@@ -12,6 +12,7 @@ import { PERSIST_VERSION, persistedSlice, useStore } from '@/store'
 
 export function DemoResetButton() {
   const resetDemo = useStore((s) => s.resetDemo)
+  const setView = useStore((s) => s.setView)
   const askConfirm = useStore((s) => s.askConfirm)
   const [busy, setBusy] = useState(false)
 
@@ -29,6 +30,9 @@ export function DemoResetButton() {
             // asked for a fresh demo, and the snapshot is the safety net rather than a gate.
             void writeSnapshot(persistedSlice(useStore.getState()), PERSIST_VERSION)
             resetDemo()
+            // A reset is a new workspace, not a board inside the old one: land on the home where
+            // the person can see what came back.
+            setView('boards')
             setBusy(false)
           },
         })

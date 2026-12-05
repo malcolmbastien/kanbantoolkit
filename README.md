@@ -192,6 +192,7 @@ For TLS, configuration and the full install path, see [`docs/install.md`](docs/i
 - [The guide, browsable](https://github.com/malcolmbastien/kanbantoolkit/wiki) — installing, running
   and using the application; generated from `docs/`.
 - [`docs/README.md`](docs/README.md) — the index: architecture, data model, installation and the API.
+- [`docs/specs.md`](docs/specs.md) — the OpenSpec behaviour specifications and the change workflow.
 - [`docs/install.md`](docs/install.md) — running it, configuring it and keeping it going.
 - [`docs/backup.md`](docs/backup.md) — exporting and restoring your workspace.
 - [`docs/rest-api.md`](docs/rest-api.md) and [`docs/mcp.md`](docs/mcp.md) — the machine doors: a token,

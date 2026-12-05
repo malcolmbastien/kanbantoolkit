@@ -4557,6 +4557,10 @@ describe('the connections lens', () => {
 
     s().setBoardConnections('b-atlas', false)
     expect(s().connectionsOn).toEqual({ 'b-nova': true })
+
+    // Loading a board is a fresh reading: no lens carries over from the last visit.
+    s().selectBoard('b-atlas')
+    expect(s().connectionsOn).toEqual({})
   })
 })
 

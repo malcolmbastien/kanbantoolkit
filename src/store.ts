@@ -42,7 +42,6 @@ import { DEFAULT_TIMELINE_ZOOM, type TimelineZoom } from '@/domain/timelineZoom'
 import { AUTO_ARCHIVE_DAYS } from '@/domain/autoArchive'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import { isBoardDetail, type BoardDetail } from '@/domain/boardDetail'
-import { readBoardConnections, writeBoardConnections } from '@/lib/connections'
 import { isDemoWorkspace } from '@/lib/demo'
 import { noteVisit, pruneFavourites, pruneVisits, toggleFavourite, type BoardVisit } from '@/domain/boardShortcuts'
 import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, FlowState, InitiativeType, IssueType, Item, ItemLogEntry, KeyResult, Lane, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
@@ -1312,7 +1311,7 @@ const initialView: ViewState = {
   metricsServiceBasis: DEFAULT_SERVICE_BASIS,
   metricsServiceShare: DEFAULT_SERVICE_SHARE,
   boardDetail: {},
-  connectionsOn: readBoardConnections(),
+  connectionsOn: {},
   connectionScopeId: null,
   timelineZoom: DEFAULT_TIMELINE_ZOOM,
   recentItemIds: [],
@@ -1577,6 +1576,9 @@ export const useStore = create<Store>()(
           metricsServiceShare: DEFAULT_SERVICE_SHARE,
           boundaryId: null,
           connectionScopeId: null,
+          // A lens is off whenever a board is loaded: it is a reading asked for now, not a
+          // preference that follows the person from their last visit.
+          connectionsOn: {},
           multiSelect: [],
           cardMenu: null,
           // Opening a board is what the recent list means. Only a board that is here is a visit:
@@ -2172,7 +2174,6 @@ export const useStore = create<Store>()(
         const next = { ...get().connectionsOn }
         if (on) next[boardId] = true
         else delete next[boardId]
-        writeBoardConnections(next)
         set({ connectionsOn: next, ...(on ? {} : { connectionScopeId: null }) })
       },
       setConnectionScope: (id) => set({ connectionScopeId: id }),

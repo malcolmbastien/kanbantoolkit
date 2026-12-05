@@ -64,6 +64,7 @@ the container is the install this project expects.
 | **[Webhooks](webhooks.md)** | signed outbound events, the envelope, verification and retries |
 | **[MCP](mcp.md)** | the agent's door: the tool list and both transports |
 | **[The data model](data-model-v2.md)** | what a workspace is made of |
+| **[Behaviour specifications](specs.md)** | the OpenSpec capability specs and the workflow that keeps them current |
 | **[Admin, identity and roles](admin.md)** | the two axes — instance and workspace — and the roles each answers |
 | **[Lean metrics](metrics.md)** | what the Flow view measures, and what it will not become |
 | **[Collaboration](collaboration.md)** | how two people edit at once without losing a change |
@@ -89,6 +90,8 @@ the container is the install this project expects.
   It is rendered from these files, so a change is made here and republished; a page edited in the wiki
   is replaced by the next publish. The engineering pages stay in this directory, and the guide links
   to one where a page needs it.
+- **The behaviour specs are checked.** `npm run spec:validate` validates every
+  capability and change under `openspec/`; CI runs it with the other checks.
 - **The links are checked.** `npm run docs:check` fails when a relative link points at a file that
   does not exist, when a file in this directory is not listed above, or when the commands quoted in
   these pages are not the commands `package.json` runs.

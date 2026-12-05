@@ -14,6 +14,15 @@ year from now will need. -->
 
 <!-- A unit test for a rule in src/domain, an e2e for a flow a person performs. -->
 
+**Behaviour change**
+
+<!-- Delete this section for a change with no observable behaviour change. An OpenSpec change is the
+contract for behaviour work; the assistant captures it from the request. -->
+
+- [ ] The OpenSpec change is included, its tasks are complete, and it is archived so `openspec/specs/` is current
+- [ ] `npm run spec:validate` passes
+- [ ] No observable behaviour changed — reason: …
+
 **Checks run**
 
 - [ ] `npm test`

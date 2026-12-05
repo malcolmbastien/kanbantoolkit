@@ -122,8 +122,8 @@ card, arrow on the external card. The strings sit above the workflow headers, ne
 dependency counts, the external dependency cards and the drawer already say the same relationships
 in words.
 
-The view is off by default and is remembered in this browser per board; it is a reading, not a
-permission or workspace data. Turning it off leaves every card and placement untouched.
+The view is off whenever a board is loaded; it is a reading asked for now, not a permission or
+workspace data. Turning it off leaves every card and placement untouched.
 
 ## Multiple cards workflows
 

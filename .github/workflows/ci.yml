@@ -42,6 +42,11 @@ jobs:
       - name: Test
         run: npm test
 
+      # The behaviour contract: every capability under openspec/specs is a source of
+      # truth for what the system does, and validate checks its structure and deltas.
+      - name: Behaviour specs
+        run: npm run spec:validate
+
       # The hard rule in AGENTS.md, enforced rather than remembered. The script is the single
       # source of truth: the same command a person runs locally.
       - name: Dependency scan

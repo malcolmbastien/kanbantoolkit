@@ -25,7 +25,7 @@ npm test             # the domain, the store, and the server's routes
 npm run scan         # the dependency rule: no forbidden services
 ```
 
-CI runs those and the rest — `npm run build`, `npm run lint`, `npm run test:e2e`, `npm run site:check`,
+CI runs those and the rest — `npm run build`, `npm run lint`, `npm run spec:validate`, `npm run test:e2e`, `npm run site:check`,
 `npm run docs:check`, `npm run size`, `npm run smoke:node`. Run the ones your change touches.
 
 The browser suite needs its engines once:
@@ -43,6 +43,11 @@ sudo npx playwright install-deps webkit
 ```
 
 That installs, on Debian/Ubuntu, `libicu74` and `libflite1`. Chromium and Firefox do not need it.
+
+Behaviour changes start as an OpenSpec change under `openspec/changes/`; add the delta spec before
+the code, then archive it when the work is done. You do not need to know the OpenSpec commands: ask
+the assistant for the change in ordinary language and it should capture the capability, show you the
+scenarios, implement the tasks and archive the change. See [docs/specs.md](docs/specs.md).
 
 The full suite runs on **Chromium**. A smoke spec — the board draws, a card opens, a card moves —
 runs on **Firefox**, **WebKit** and a **mobile Safari** profile. That is the matrix CI enforces;

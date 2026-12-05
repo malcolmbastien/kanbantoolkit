@@ -228,17 +228,18 @@ test('the boundary band is part of the same graph', async ({ page }) => {
   await expect(boundary.locator('path')).toHaveAttribute('marker-end', /connection-arrow/)
 })
 
-test('the choice belongs to this browser and this board', async ({ page }) => {
+test('the lens is off whenever a board is loaded', async ({ page }) => {
   await onNova(page)
   await page.getByRole('button', { name: 'Connections', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Connections', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
+  // A reload loads the board fresh: the lens is a reading asked for now, not a saved preference.
   await page.reload()
   await expect(page.locator('[data-workflow="cards"] [data-card-id]').first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Connections', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('[data-connection-link]').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Connections', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-connection-link]')).toHaveCount(0)
 
-  // Atlas has its own choice; opening it does not inherit Nova's.
+  // Another board is the same rule.
   await openBoard(page)
   await expect(page.getByRole('button', { name: 'Connections', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('[data-connection-link]')).toHaveCount(0)

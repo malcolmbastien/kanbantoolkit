@@ -23,6 +23,36 @@ truth: the browser keeps a cache, and the server's answer to an accepted change 
 keeps (`src/lib/repository.ts`). The same build is served by a Cloudflare Worker (`wrangler.jsonc`) or by
 the self-hosted Node entry.
 
+## OpenSpec: the behaviour source of truth
+
+`openspec/specs/` is the normative description of observable behaviour. `AGENTS.md` keeps the
+implementation invariants and house rules; `docs/` explains the product to people. When code, a guide
+and a spec disagree, the spec is the reading to reconcile against — fix the one that is wrong rather
+than leaving two answers.
+
+An observable behaviour change starts as `openspec/changes/<change>/` with a proposal, a delta spec,
+a design when the decision needs one, and a task checklist. Implement it, then archive it; archiving
+merges the delta into the capability specs. A pure refactor or docs-only change sets `skip_specs:
+true` rather than inventing a requirement. Taskmaster remains the candidate backlog; OpenSpec is the
+contract for an active change and the current capability truth.
+
+Use `npm run spec:validate` with the other checks. The installed OpenCode skills are
+`/openspec-propose`, `/openspec-apply-change`, `/openspec-update-change`,
+`/openspec-archive-change`, `/openspec-sync-specs` and `/openspec-explore`.
+
+**Capture the spec from ordinary conversation — do not make the person learn OpenSpec.** When a
+request changes observable behaviour, name the capability it belongs to, read the existing spec, and
+create or reuse a change under `openspec/changes/<name>/` with a proposal, delta spec, design when the
+decision needs one, and a task checklist. Summarise the capability, the scenarios that define done, and
+anything explicitly out of scope; ask only about decisions that change the behaviour. Then implement,
+keep `tasks.md` current, update the guides, and archive the change so `openspec/specs/` is current in
+the same pull request. Use the installed skills rather than making the person type the CLI commands.
+
+For a bugfix, first check whether an existing requirement already states the intended behaviour. If it
+does, fix the code and add the regression test; do not invent a delta. A pure refactor or docs/tests-only
+change uses `skip_specs: true` with a one-line reason. Taskmaster is the backlog; the OpenSpec change is
+the contract for the work in hand.
+
 ## One application, two places to run it
 
 Kanban Toolkit is both a service and a project someone can run themselves, so the server is a `fetch`
@@ -45,6 +75,7 @@ Before finishing any task, run:
 
 ```bash
 npm run scan      # scripts/scan-deps.sh — the same command CI runs
+npm run spec:validate
 ```
 
 It must pass. A bare `google` is no longer a violation, which is why the scan names the forbidden
@@ -222,7 +253,7 @@ task-master list            # terminal 2
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
 - Before finishing any task, run the checks CI runs for code: `npm run typecheck`, `npm run lint`,
-  `npm test`, `npm run scan` and `npm run portable`. Changes to the build, the site, the docs or the
+  `npm test`, `npm run spec:validate`, `npm run scan` and `npm run portable`. Changes to the build, the site, the docs or the
   Node entry also need `npm run build`, `npm run site:check`, `npm run docs:check` and
   `npm run smoke:node`.
 

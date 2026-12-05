@@ -68,8 +68,8 @@ card record — a card still on the board links into its drawer, and a deleted c
 [Reading a board](reading-a-board.md#board-activity) has the reading in full.
 
 The same secondary bar has a **Connections** toggle. It
-is a reading aid: off by default, remembered in this browser per board, and it does not change the
-work or intercept a click. A card's drawer adds a **Connections** button that narrows the same lens
+is a reading aid: off whenever a board is loaded, and it does not change the work or intercept a
+click. A card's drawer adds a **Connections** button that narrows the same lens
 to that item's own strings until the drawer closes or the board changes.
 
 Every board has four fixed stages: **Backlog**, **Not Started**, **In Progress** and **Done**. The
