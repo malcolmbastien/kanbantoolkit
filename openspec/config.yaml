@@ -1,0 +1,22 @@
+schema: spec-driven
+
+# What an agent should know before writing a spec for this project. The house rules
+# live in AGENTS.md; this is the context that is not visible from the file tree alone.
+context: |
+  Kanban Toolkit is a brownfield TypeScript application: a static React client, a
+  portable Hono server that runs on Node and Cloudflare, and one SQLite schema.
+  AGENTS.md holds the product invariants. OpenSpec specs describe observable
+  behaviour; they must not restate AGENTS.md, the user guide, or implementation
+  detail. An initiative's section is derived from its rollup, a card's placement is
+  explicit, and "warning" and "enforced" are different words throughout the product.
+
+rules:
+  proposal:
+    - State what is out of scope as well as what changes.
+    - Name the capability that owns the behaviour, not the implementation task.
+  specs:
+    - Use SHALL or MUST for normative requirements.
+    - Use the product's own words: initiative, section, cell, stage, rollup, warning.
+    - Keep each requirement to one observable behaviour and give it a scenario.
+  tasks:
+    - Each task names how its completion is verified.

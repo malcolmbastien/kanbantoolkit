@@ -1,0 +1,77 @@
+# Behaviour specifications
+
+The normative description of what Kanban Toolkit does lives in
+[`openspec/specs/`](../openspec/specs/). Each capability is a small spec with
+requirements and testable scenarios. The guides in this directory explain the
+product to a person; the specs are the contract the implementation and tests answer
+to.
+
+## What is here
+
+| Capability | What it owns |
+| --- | --- |
+| [`board-model`](../openspec/specs/board-model/spec.md) | The four typed stages, flows, placements and rollups. |
+| [`initiative-hierarchy`](../openspec/specs/initiative-hierarchy/spec.md) | A mapped initiative as a root, a nested initiative inheriting its parent's objective, and the explicit act of clearing one. |
+| [`initiative-wip`](../openspec/specs/initiative-wip/spec.md) | An initiatives section's derived load and its warning-only WIP state. |
+| [`wip-policy`](../openspec/specs/wip-policy/spec.md) | Cards-flow WIP counting, at/over states and the board's visualize/justify/block policy. |
+| [`dependencies`](../openspec/specs/dependencies/spec.md) | Dependency links, derived state, external boundary work and the Connections reading. |
+| [`board-home`](../openspec/specs/board-home/spec.md) | The flat board list, per-board readings, descriptions, search and the home tab. |
+| [`dashboard-health`](../openspec/specs/dashboard-health/spec.md) | Dashboard status, attention signals and the separation of health level from warning reasons. |
+
+More capabilities are added as behaviour changes land. A capability is named for a
+durable system behaviour, not for the change that introduced it.
+
+## Working with an agent
+
+You do not need to call the OpenSpec commands yourself. Ask for the change in ordinary language; the
+agent should identify the capability, read the existing spec, create the change folder, show you the
+scenarios that define done, implement it, and archive it. The CLI and the installed OpenCode skills are
+the agent's tools, not a prerequisite for the person asking.
+
+For a bugfix that restores behaviour an existing spec already describes, the agent should fix the code
+and add the regression test rather than manufacture a new requirement. A pure refactor or docs/tests
+change uses `skip_specs: true` and says why.
+
+## The workflow
+
+A behaviour change starts as a change folder, not as a direct edit to a main spec:
+
+```text
+openspec/changes/<change-name>/
+├── proposal.md       why the change is needed, and its capabilities
+├── specs/            the behaviour delta, one folder per capability
+├── design.md         technical decisions, when they need one
+└── tasks.md          the implementation checklist
+```
+
+In OpenCode the installed skills are `/openspec-propose`,
+`/openspec-apply-change`, `/openspec-update-change`,
+`/openspec-archive-change`, `/openspec-sync-specs` and
+`/openspec-explore`. In plain language, ask the agent to propose, apply or archive
+a named change.
+
+After implementation, archive the change. Archiving merges its delta into the
+capability spec and moves the change under `openspec/changes/archive/`. A pure
+refactor with no observable behaviour change sets `skip_specs: true` rather than
+inventing a requirement.
+
+## Rules
+
+- **The spec is the behaviour.** If code, a guide or a test disagrees with a spec,
+  fix the one that is wrong; do not leave both readings in place.
+- **The spec is not a guide.** `docs/` keeps the explanations, screenshots and
+  operator instructions. A spec states observable behaviour and moves on.
+- **The spec is not a backlog.** Taskmaster remains the queue of candidate work;
+  OpenSpec is the contract for an active change and the current capability truth.
+- **Every change names its capabilities.** A change with no capability and no
+  `skip_specs` marker is a plan that has not decided what it changes.
+- **Validate before finishing.**
+
+```bash
+npm run spec:validate
+```
+
+The same command runs in CI. CI checks that specs and changes are structurally valid; it does not try
+to infer whether a code diff changed behaviour. That judgement belongs in review and in the agent's
+definition of done, where it can distinguish a bugfix from a refactor. The PR template records the
+decision.
