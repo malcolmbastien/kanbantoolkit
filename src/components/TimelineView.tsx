@@ -1,12 +1,13 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChartNoAxesGantt, Minus, Plus } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChartNoAxesGantt, ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react'
 import { Card } from './Card'
 import { stageCountsOf } from './StageProgressBar'
 import { PersonAvatar } from './PersonAvatar'
 import { boardInitiatives, isPortfolio, portfolioInitiatives } from '@/domain/board'
 import { checklistProgress, isDiscarded, type Graph } from '@/domain/derive'
 import { buildBoardModel } from '@/domain/boardModel'
-import { layoutTimeline, type TimelineDay } from '@/domain/timelineLayout'
+import { programTimelineGroups } from '@/domain/programTimeline'
+import { layoutProgramTimeline, layoutTimeline, type TimelineDay, type TimelineGroupLayout, type TimelineRow } from '@/domain/timelineLayout'
 import { TIMELINE_DAY_PX, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, zoomIn, zoomOut } from '@/domain/timelineZoom'
 import { peopleOf } from '@/domain/users'
 import { parseDay } from '@/domain/filters'
@@ -89,6 +90,115 @@ function PeopleStack({ people, className }: { people: ReturnType<typeof peopleOf
 }
 
 /**
+ * One row of the frozen label column.
+ *
+ * A Program timeline's header row carries the collapse control and the top-level initiative; a
+ * child row is indented by its depth and names the board that carries it, because a card below a
+ * nested initiative usually lives on another board. The flat timeline keeps its own simpler row:
+ * every row there is a scheduled initiative, with no group to draw.
+ */
+function TimelineLabelRow({
+  row,
+  group,
+  people,
+  percent,
+  onOpen,
+  onToggle,
+}: {
+  row: TimelineRow
+  group?: TimelineGroupLayout
+  people: ReturnType<typeof peopleOf>
+  percent?: number
+  onOpen: (id: string) => void
+  onToggle: (id: string) => void
+}) {
+  const shown = row.bar
+    ? row.bar.kind === 'span'
+      ? fmtRange(row.bar.dateIso, row.bar.endIso!)
+      : fmtDay(row.bar.dateIso)
+    : 'No target dates'
+  const who = people.map((person) => person.name).join(', ')
+  const title = `${row.entry.title} \u00b7 ${shown}${row.entry.boardName ? ` \u00b7 ${row.entry.boardName}` : ''} \u00b7 ${
+    STAGE_LABELS[row.entry.bucket]
+  }${who ? ` \u00b7 ${who}` : ''}`
+  const dot = chipColors(STAGE_ACCENT[row.entry.bucket]).background
+
+  if (row.header) {
+    const notes = [group?.hidden ? `${group.hidden} hidden` : '', group?.undated ? `${group.undated} undated` : '']
+      .filter(Boolean)
+      .join(' \u00b7 ')
+    return (
+      <div
+        data-timeline-group-id={row.groupId}
+        data-timeline-label-id={row.entry.id}
+        title={title}
+        className="flex items-center gap-1 border-b border-slate-200 bg-slate-50 px-1.5"
+        style={{ height: ROW_PX }}
+      >
+        <button
+          type="button"
+          data-timeline-group-toggle={row.groupId}
+          onClick={() => onToggle(row.groupId)}
+          aria-expanded={!group?.collapsed}
+          aria-label={`${group?.collapsed ? 'Expand' : 'Collapse'} ${row.entry.title}`}
+          className="grid h-5 w-5 shrink-0 place-items-center rounded text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
+        >
+          {group?.collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+        </button>
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} />
+        <button type="button" onClick={() => onOpen(row.entry.id)} className="min-w-0 flex-1 text-left">
+          <span className="block truncate text-meta font-semibold text-slate-800 hover:text-indigo-700">
+            {row.entry.title}
+          </span>
+          <span className="block truncate text-micro text-slate-500">
+            {shown}
+            {notes ? ` \u00b7 ${notes}` : ''}
+          </span>
+        </button>
+        <span
+          className="shrink-0 text-micro font-semibold tabular-nums text-slate-600"
+          title="Share of the work below that is done"
+        >
+          {percent ?? 0}%
+        </span>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      data-timeline-label-id={row.entry.id}
+      data-timeline-child={row.entry.itemKind}
+      title={title}
+      className="flex items-center gap-1.5 border-b border-slate-100 px-2"
+      style={{ height: ROW_PX, paddingLeft: 8 + Math.min(row.depth, 4) * 10 }}
+    >
+      <span
+        className={cn('h-1.5 w-1.5 shrink-0', row.entry.itemKind === 'card' ? 'rounded-[2px]' : 'rounded-full')}
+        style={{ background: dot }}
+      />
+      <button type="button" onClick={() => onOpen(row.entry.id)} className="min-w-0 flex-1 text-left">
+        <span className="block truncate text-meta font-medium text-slate-800 hover:text-indigo-700">
+          {row.entry.title}
+        </span>
+        <span className="block truncate text-micro text-slate-500">
+          {shown}
+          {row.entry.boardName ? ` \u00b7 ${row.entry.boardName}` : ''}
+        </span>
+      </button>
+      {row.entry.itemKind === 'initiative' && (
+        <span
+          className="shrink-0 text-micro font-semibold tabular-nums text-slate-600"
+          title="Share of the work below that is done"
+        >
+          {percent ?? 0}%
+        </span>
+      )}
+    </div>
+  )
+}
+
+/**
  * The axis's rhythm: one line per day boundary, and a stronger one where a week or a month begins.
  *
  * Drawn as lines at the *left* edge of each day rather than as a border on each cell. A per-cell
@@ -150,6 +260,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const typeOf = (typeId: string): IssueType =>
     issueTypes.find((t) => t.id === typeId) ?? { id: typeId, name: 'Item', color: '#64748b' }
   const board = boards.find((b) => b.id === boardId)
+  // A Program board reads the plan below its own top-level initiatives; a team or portfolio board
+  // keeps the flat list of the initiatives it holds. The population is the same in every case.
+  const program = board?.band === 'program'
   // A portfolio holds no initiatives of its own: its timeline reads the outcomes in its remit and
   // those linked to its objectives, wherever their board sits.
   const initiatives = useMemo(
@@ -159,27 +272,53 @@ export function TimelineView({ boardId }: { boardId: string }) {
         : boardInitiatives(graph, boardId, issueTypes),
     [board, boards, boardId, edges, issueTypes, items, lanes, links, placements],
   )
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
+  // Collapse is a reading, not a design: a different board starts with every swimlane open.
+  useEffect(() => setCollapsedGroups(new Set()), [boardId])
+  const toggleGroup = (id: string) =>
+    setCollapsedGroups((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const groups = useMemo(
+    () =>
+      program
+        ? programTimelineGroups(graph, boards, boardId, issueTypes, (id) => model.rollup.get(id)?.bucket ?? 'backlog')
+        : [],
+    [program, boards, boardId, edges, issueTypes, items, lanes, links, placements, model],
+  )
   const layout = useMemo(
     () =>
-      layoutTimeline(
-        initiatives.map((i) => ({
-          id: i.id,
-          title: i.title,
-          targetStartDate: i.targetStartDate,
-          targetEndDate: i.targetEndDate,
-          bucket: model.rollup.get(i.id)?.bucket ?? 'backlog',
-        })),
-      ),
-    [initiatives, model],
+      program
+        ? layoutProgramTimeline(groups, { collapsed: collapsedGroups })
+        : layoutTimeline(
+            initiatives.map((i) => ({
+              id: i.id,
+              title: i.title,
+              targetStartDate: i.targetStartDate,
+              targetEndDate: i.targetEndDate,
+              bucket: model.rollup.get(i.id)?.bucket ?? 'backlog',
+            })),
+          ),
+    [program, groups, collapsedGroups, initiatives, model],
+  )
+  const groupByRow = useMemo(
+    () => new Map((layout.groups ?? []).map((group) => [group.row, group])),
+    [layout.groups],
   )
 
   // One width for the whole axis, and the people of every block resolved once for the three places
-  // a block can show them.
+  // a block can show them. A grouped timeline's rows carry cards as well as initiatives, so the
+  // directory is read for every entry the layout draws.
   const dayPx = TIMELINE_DAY_PX[timelineZoom]
-  const peopleByBar = useMemo(
-    () => new Map(initiatives.map((i) => [i.id, peopleOf(users, i.assignees)])),
-    [initiatives, users],
-  )
+  const peopleByBar = useMemo(() => {
+    const ids = program
+      ? groups.flatMap((group) => [group.root.id, ...group.children.map((child) => child.id)])
+      : initiatives.map((initiative) => initiative.id)
+    return new Map(ids.map((id) => [id, peopleOf(users, model.itemsById.get(id)?.assignees)]))
+  }, [program, groups, initiatives, users, model])
 
   /**
    * Zooming keeps the reader's place.
@@ -245,6 +384,11 @@ export function TimelineView({ boardId }: { boardId: string }) {
             <span>
               <span className="font-semibold text-slate-800">{initiatives.length}</span> initiatives
             </span>
+            {program && (
+              <span title="Top-level initiatives, each heading a swimlane">
+                <span className="font-semibold text-slate-800">{groups.length}</span> top-level
+              </span>
+            )}
             <span>
               <span className={cn('font-semibold', layout.unscheduled.length > 0 ? 'text-amber-700' : 'text-slate-800')}>
                 {layout.unscheduled.length}
@@ -317,46 +461,60 @@ export function TimelineView({ boardId }: { boardId: string }) {
                     style={{ height: HEADER_PX }}
                     className="flex items-center border-b border-slate-200 px-2 text-meta font-bold uppercase tracking-wide text-slate-600"
                   >
-                    Initiative
+                    {program ? 'Initiative / work' : 'Initiative'}
                   </div>
-                  {layout.bars.map((bar) => {
-                    const shown = bar.kind === 'span' ? fmtRange(bar.dateIso, bar.endIso!) : fmtDay(bar.dateIso)
-                    // The people are the block's, drawn where the work is; the column is the name
-                    // and the share. The names still travel in the row's title, so a reader who
-                    // wants them does not have to open the block to ask.
-                    const who = (peopleByBar.get(bar.id) ?? []).map((person) => person.name).join(', ')
-                    return (
-                      <div
-                        key={bar.id}
-                        data-timeline-label-id={bar.id}
-                        title={`${bar.title} \u00b7 ${shown} \u00b7 ${STAGE_LABELS[bar.bucket]}${who ? ` \u00b7 ${who}` : ''}`}
-                        // The hairline under each row is the chart's own row separation — the
-                        // same line the Initiative column draws, continued across the axis.
-                        className="flex items-center gap-1.5 border-b border-slate-100 px-2"
-                        style={{ height: ROW_PX }}
-                      >
-                        {/* The bucket is the work's, not a setting — so it is a dot here, the
-                            same fact the bar's colour carries. */}
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ background: chipColors(STAGE_ACCENT[bar.bucket]).background }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => openItem(bar.id)}
-                          className="min-w-0 flex-1 text-left"
+                  {layout.rows ? (
+                    layout.rows.map((row) => (
+                      <TimelineLabelRow
+                        key={row.header ? `group-${row.groupId}` : row.entry.id}
+                        row={row}
+                        group={row.header ? groupByRow.get(row.row) : undefined}
+                        people={peopleByBar.get(row.entry.id) ?? []}
+                        percent={model.rollup.get(row.entry.id)?.percent}
+                        onOpen={openItem}
+                        onToggle={toggleGroup}
+                      />
+                    ))
+                  ) : (
+                    layout.bars.map((bar) => {
+                      const shown = bar.kind === 'span' ? fmtRange(bar.dateIso, bar.endIso!) : fmtDay(bar.dateIso)
+                      // The people are the block's, drawn where the work is; the column is the name
+                      // and the share. The names still travel in the row's title, so a reader who
+                      // wants them does not have to open the block to ask.
+                      const who = (peopleByBar.get(bar.id) ?? []).map((person) => person.name).join(', ')
+                      return (
+                        <div
+                          key={bar.id}
+                          data-timeline-label-id={bar.id}
+                          title={`${bar.title} \u00b7 ${shown} \u00b7 ${STAGE_LABELS[bar.bucket]}${who ? ` \u00b7 ${who}` : ''}`}
+                          // The hairline under each row is the chart's own row separation — the
+                          // same line the Initiative column draws, continued across the axis.
+                          className="flex items-center gap-1.5 border-b border-slate-100 px-2"
+                          style={{ height: ROW_PX }}
                         >
-                          <span className="block truncate text-meta font-medium text-slate-800 hover:text-indigo-700">
-                            {bar.title}
+                          {/* The bucket is the work's, not a setting — so it is a dot here, the
+                              same fact the bar's colour carries. */}
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ background: chipColors(STAGE_ACCENT[bar.bucket]).background }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => openItem(bar.id)}
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <span className="block truncate text-meta font-medium text-slate-800 hover:text-indigo-700">
+                              {bar.title}
+                            </span>
+                            <span className="block truncate text-micro text-slate-500">{shown}</span>
+                          </button>
+                          <span className="shrink-0 text-micro font-semibold tabular-nums text-slate-600" title="Share of the work below that is done">
+                            {model.rollup.get(bar.id)?.percent ?? 0}%
                           </span>
-                          <span className="block truncate text-micro text-slate-500">{shown}</span>
-                        </button>
-                        <span className="shrink-0 text-micro font-semibold tabular-nums text-slate-600" title="Share of the work below that is done">
-                          {model.rollup.get(bar.id)?.percent ?? 0}%
-                        </span>
-                      </div>
-                    )
-                  })}
+                        </div>
+                      )
+                    })
+                  )}
                 </div>
 
                 {/* The axis: months over days, the days' own grid down the body, and the bars. */}
@@ -444,13 +602,23 @@ export function TimelineView({ boardId }: { boardId: string }) {
                     // it does not have, and a face is the same kind of claim.
                     const people = peopleByBar.get(bar.id) ?? []
                     const who = people.map((person) => person.name).join(', ')
-                    const label = `${bar.title} \u00b7 ${shown} \u00b7 ${STAGE_LABELS[bar.bucket]}${who ? ` \u00b7 ${who}` : ''}`
+                    const label = `${bar.title} \u00b7 ${shown}${bar.boardName ? ` \u00b7 ${bar.boardName}` : ''} \u00b7 ${
+                      STAGE_LABELS[bar.bucket]
+                    }${who ? ` \u00b7 ${who}` : ''}`
                     const width = (bar.end - bar.start) * dayPx
+                    const grouped = bar.groupId
+                      ? {
+                          'data-timeline-group': bar.groupId,
+                          'data-timeline-depth': bar.depth ?? 0,
+                          'data-timeline-item-kind': bar.itemKind,
+                        }
+                      : {}
                     return bar.kind === 'span' ? (
                       <button
                         key={bar.id}
                         data-timeline-bar-id={bar.id}
                         data-timeline-bucket={bar.bucket}
+                        {...grouped}
                         onClick={() => openItem(bar.id)}
                         title={label}
                         className="absolute flex items-center overflow-hidden rounded-md px-1.5 text-left shadow-sm transition hover:brightness-95"
@@ -483,6 +651,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         key={bar.id}
                         data-timeline-milestone-id={bar.id}
                         data-timeline-bucket={bar.bucket}
+                        {...grouped}
                         onClick={() => openItem(bar.id)}
                         title={label}
                         className="group absolute flex items-center transition hover:brightness-95"

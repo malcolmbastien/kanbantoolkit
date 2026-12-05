@@ -13,6 +13,10 @@ import { parseDay } from './filters'
  * An initiative with neither date is never placed at an invented day — it comes back in an
  * unscheduled tray. A single date marks one day. Two equal dates are a point, not a one-day
  * bar. Two dates backwards are shown as the span they evidently meant.
+ *
+ * A **grouped** layout adds swimlanes: a Program board's top-level initiatives head a row, and
+ * their dated descendants sit on indented rows beneath. The axis is still the data's own span;
+ * grouping changes rows, never days.
  */
 
 /** One initiative, already scoped to the board, carrying its derived stage. */
@@ -23,6 +27,12 @@ export interface TimelineEntry {
   targetEndDate?: string
   /** Derived from the work beneath via `rollupOf` — the only colour a bar may claim. */
   bucket: RollupBucket
+  /** Grouped timeline: how far below the top-level initiative this entry sits; 0 for the root. */
+  depth?: number
+  /** Grouped timeline: a card is work, an initiative is an outcome. */
+  itemKind?: 'initiative' | 'card'
+  /** Grouped timeline: the board that carries the item, when it has one. */
+  boardName?: string
 }
 
 export interface TimelineBar {
@@ -44,6 +54,52 @@ export interface TimelineBar {
   /** Exclusive end offset. A span covers its end date, so this is one past it; a milestone is zero-width. */
   end: number
   bucket: RollupBucket
+  /** Grouped timeline: the swimlane this bar belongs to. */
+  groupId?: string
+  /** Grouped timeline: 0 for the top-level initiative, 1+ below it. */
+  depth?: number
+  /** Grouped timeline: a card is work, an initiative is an outcome. */
+  itemKind?: 'initiative' | 'card'
+  /** Grouped timeline: the board that carries the item, when it has one. */
+  boardName?: string
+}
+
+/** One swimlane: the top-level initiative and the descendants to draw beneath it. */
+export interface TimelineGroupInput {
+  /** The top-level initiative: its row heads the swimlane. */
+  root: TimelineEntry
+  /** The descendants, already in depth-first order. */
+  children: TimelineEntry[]
+}
+
+/** One row of a grouped timeline — a swimlane header or a dated descendant. */
+export interface TimelineRow {
+  row: number
+  groupId: string
+  depth: number
+  /** True for the top-level initiative's own row. */
+  header: boolean
+  entry: TimelineEntry
+  /** The bar this row draws; absent when a top-level initiative has no target dates. */
+  bar?: TimelineBar
+  /** On a collapsed header: how many dated descendants are hidden. */
+  hidden?: number
+}
+
+/** The swimlane's own reading, for its label and collapse control. */
+export interface TimelineGroupLayout {
+  id: string
+  title: string
+  bucket: RollupBucket
+  /** Row of the swimlane's header. */
+  row: number
+  collapsed: boolean
+  /** Dated descendants drawn below the header. */
+  shown: number
+  /** Descendants with no target dates. */
+  undated: number
+  /** Dated descendants hidden by collapsing. */
+  hidden: number
 }
 
 /** One whole calendar month of the axis, positioned. */
@@ -96,11 +152,20 @@ export interface TimelineLayout {
   days: TimelineDay[]
   /** Day offset of today, or null when today lies outside the domain. */
   today: number | null
+  /** Grouped timelines only: one row per swimlane header or drawn descendant. */
+  rows?: TimelineRow[]
+  /** Grouped timelines only: every swimlane on the axis, in row order. */
+  groups?: TimelineGroupLayout[]
 }
 
 export interface TimelineOptions {
   /** The day the today marker is drawn for; defaults to now. Tests inject a fixed day. */
   today?: Date
+}
+
+export interface ProgramTimelineOptions extends TimelineOptions {
+  /** Swimlanes the reader has closed. A closed lane hides its descendant rows. */
+  collapsed?: ReadonlySet<string>
 }
 
 const DAY = 86_400_000
@@ -114,41 +179,44 @@ const monthLength = (year: number, month: number): number => new Date(year, mont
 const isoOf = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export function layoutTimeline(entries: readonly TimelineEntry[], options: TimelineOptions = {}): TimelineLayout {
-  const source = options.today ?? new Date()
-  const today = new Date(source.getFullYear(), source.getMonth(), source.getDate())
+/** One entry with dates, normalised to the shape every layout needs. */
+interface Placed {
+  entry: TimelineEntry
+  index: number
+  kind: 'span' | 'milestone'
+  from?: 'start' | 'end' | 'both'
+  dateIso: string
+  endIso?: string
+  start: Date
+  end: Date
+}
 
-  // Parse once and normalise. `end` is inclusive for a span, equal to `start` for a milestone.
-  const placed: Array<{
-    entry: TimelineEntry
-    index: number
-    kind: 'span' | 'milestone'
-    from?: 'start' | 'end' | 'both'
-    dateIso: string
-    endIso?: string
-    start: Date
-    end: Date
-  }> = []
-  const unscheduled: TimelineEntry[] = []
+/** Parse one entry into a placed shape, or `undefined` when it has no dates to place. */
+function placeEntry(entry: TimelineEntry, index: number): Placed | undefined {
+  const s = parseDay(entry.targetStartDate)
+  const e = parseDay(entry.targetEndDate)
+  if (!s && !e) return undefined
+  if (s && e) {
+    if (s.getTime() === e.getTime())
+      return { entry, index, kind: 'milestone', from: 'both', dateIso: entry.targetStartDate!, start: s, end: s }
+    if (s < e)
+      return { entry, index, kind: 'span', dateIso: entry.targetStartDate!, endIso: entry.targetEndDate, start: s, end: e }
+    return { entry, index, kind: 'span', dateIso: entry.targetEndDate!, endIso: entry.targetStartDate, start: e, end: s }
+  }
+  const day = (s ?? e)!
+  return {
+    entry,
+    index,
+    kind: 'milestone',
+    from: s ? 'start' : 'end',
+    dateIso: (s ? entry.targetStartDate : entry.targetEndDate)!,
+    start: day,
+    end: day,
+  }
+}
 
-  entries.forEach((entry, index) => {
-    const s = parseDay(entry.targetStartDate)
-    const e = parseDay(entry.targetEndDate)
-    if (!s && !e) {
-      unscheduled.push(entry)
-    } else if (s && e) {
-      if (s.getTime() === e.getTime())
-        placed.push({ entry, index, kind: 'milestone', from: 'both', dateIso: entry.targetStartDate!, start: s, end: s })
-      else if (s < e)
-        placed.push({ entry, index, kind: 'span', dateIso: entry.targetStartDate!, endIso: entry.targetEndDate, start: s, end: e })
-      else
-        placed.push({ entry, index, kind: 'span', dateIso: entry.targetEndDate!, endIso: entry.targetStartDate, start: e, end: s })
-    } else {
-      const day = (s ?? e)!
-      placed.push({ entry, index, kind: 'milestone', from: s ? 'start' : 'end', dateIso: (s ? entry.targetStartDate : entry.targetEndDate)!, start: day, end: day })
-    }
-  })
-
+/** The visible domain and its calendar, from the work that has dates. */
+function axisOf(placed: readonly Placed[], today: Date): Pick<TimelineLayout, 'start' | 'totalDays' | 'months' | 'days' | 'today'> {
   // The domain is the data's own span, widened to whole months so the axis starts and ends
   // on a boundary and every month in it is complete. With nothing scheduled, it is the
   // current month — an empty board still deserves an axis.
@@ -192,51 +260,173 @@ export function layoutTimeline(entries: readonly TimelineEntry[], options: Timel
 
   const todayOffset = daysBetween(today, start)
 
-  const shapes = placed.map((p) => ({
-    entry: p.entry,
-    index: p.index,
-    kind: p.kind,
-    from: p.from,
-    dateIso: p.dateIso,
-    endIso: p.endIso,
-    start: daysBetween(p.start, start),
-    end: p.kind === 'span' ? daysBetween(p.end, start) + 1 : daysBetween(p.start, start),
-  }))
+  return {
+    start,
+    totalDays,
+    months,
+    days,
+    today: todayOffset >= 0 && todayOffset < totalDays ? todayOffset : null,
+  }
+}
+
+/** One placed shape as the bar the surface draws, at the row the caller assigned. */
+function barOf(placed: Placed, row: number, origin: Date, groupId?: string): TimelineBar {
+  return {
+    id: placed.entry.id,
+    title: placed.entry.title,
+    kind: placed.kind,
+    from: placed.from,
+    dateIso: placed.dateIso,
+    endIso: placed.endIso,
+    row,
+    start: daysBetween(placed.start, origin),
+    end: placed.kind === 'span' ? daysBetween(placed.end, origin) + 1 : daysBetween(placed.start, origin),
+    bucket: placed.entry.bucket,
+    ...(groupId ? { groupId } : {}),
+    ...(placed.entry.depth !== undefined ? { depth: placed.entry.depth } : {}),
+    ...(placed.entry.itemKind ? { itemKind: placed.entry.itemKind } : {}),
+    ...(placed.entry.boardName ? { boardName: placed.entry.boardName } : {}),
+  }
+}
+
+const midnight = (source?: Date): Date => {
+  const d = source ?? new Date()
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
+}
+
+export function layoutTimeline(entries: readonly TimelineEntry[], options: TimelineOptions = {}): TimelineLayout {
+  const today = midnight(options.today)
+
+  // Parse once and normalise. `end` is inclusive for a span, equal to `start` for a milestone.
+  const placed: Placed[] = []
+  const unscheduled: TimelineEntry[] = []
+
+  entries.forEach((entry, index) => {
+    const value = placeEntry(entry, index)
+    if (value) placed.push(value)
+    else unscheduled.push(entry)
+  })
+
+  const axis = axisOf(placed, today)
 
   // One row per scheduled initiative — a list over time, not a packed grid. Overlapping work
   // sharing a row would save space but muddy whose bar is whose, and the row is what makes a
   // glance trustworthy. Chronological, longest first on ties, input order on full ties:
   // deterministic, and the top row is the earliest work.
-  const order = shapes
+  const order = placed
     .map((_, i) => i)
     .sort(
       (a, b) =>
-        shapes[a].start - shapes[b].start || shapes[b].end - shapes[a].end || shapes[a].index - shapes[b].index,
+        placed[a].start.getTime() - placed[b].start.getTime() ||
+        placed[b].end.getTime() - placed[a].end.getTime() ||
+        placed[a].index - placed[b].index,
     )
-  const bars: TimelineBar[] = order.map((i, row) => {
-    const shape = shapes[i]
-    return {
-      id: shape.entry.id,
-      title: shape.entry.title,
-      kind: shape.kind,
-      from: shape.from,
-      dateIso: shape.dateIso,
-      endIso: shape.endIso,
-      row,
-      start: shape.start,
-      end: shape.end,
-      bucket: shape.entry.bucket,
-    }
-  })
+  const bars: TimelineBar[] = order.map((i, row) => barOf(placed[i], row, axis.start))
 
   return {
-    start,
-    totalDays,
+    ...axis,
     bars,
     rowCount: bars.length,
     unscheduled,
-    months,
-    days,
-    today: todayOffset >= 0 && todayOffset < totalDays ? todayOffset : null,
+  }
+}
+
+/**
+ * Lay a Program board's swimlanes out over the same axis.
+ *
+ * The header row is always drawn — a top-level initiative with no dates is still the heading of
+ * its work — while only dated descendants get a row. A collapsed swimlane keeps its header and
+ * closes the gap where its descendants were, so the rows beneath it do not leave a hole.
+ *
+ * A swimlane with no dated item anywhere in its subtree is not on the axis at all: its top-level
+ * initiative returns in the unscheduled tray, exactly as a flat timeline treats an undated
+ * initiative.
+ */
+export function layoutProgramTimeline(
+  groups: readonly TimelineGroupInput[],
+  options: ProgramTimelineOptions = {},
+): TimelineLayout {
+  const today = midnight(options.today)
+
+  const normalised = groups.map((group) => {
+    const root = placeEntry(group.root, 0)
+    const children = group.children
+      .map((child, index) => placeEntry(child, index + 1))
+      .filter((child): child is Placed => Boolean(child))
+    return { group, root, children }
+  })
+
+  const placed = normalised.flatMap((g) => [...(g.root ? [g.root] : []), ...g.children])
+  const axis = axisOf(placed, today)
+
+  const unscheduled: TimelineEntry[] = []
+  const onAxis: typeof normalised = []
+  for (const value of normalised) {
+    if (value.root || value.children.length > 0) onAxis.push(value)
+    else unscheduled.push(value.group.root)
+  }
+
+  const earliest = (value: (typeof normalised)[number]): number =>
+    [...(value.root ? [value.root] : []), ...value.children].reduce(
+      (min, placedValue) => Math.min(min, placedValue.start.getTime()),
+      Number.POSITIVE_INFINITY,
+    )
+  // The heading's own target window orders the lanes; only a top-level initiative with no dates
+  // borrows its earliest dated descendant's place. Ordering by a card below the heading would let
+  // one early team card reorder the whole program.
+  const order = (value: (typeof normalised)[number]): number => (value.root ? value.root.start.getTime() : earliest(value))
+  onAxis.sort((a, b) => order(a) - order(b) || a.group.root.title.localeCompare(b.group.root.title))
+
+  const rows: TimelineRow[] = []
+  const lanes: TimelineGroupLayout[] = []
+  let row = 0
+
+  for (const value of onAxis) {
+    const { group, root, children } = value
+    const collapsed = options.collapsed?.has(group.root.id) ?? false
+    const headerRow = row++
+    const header: TimelineRow = {
+      row: headerRow,
+      groupId: group.root.id,
+      depth: 0,
+      header: true,
+      entry: group.root,
+      ...(root ? { bar: barOf(root, headerRow, axis.start, group.root.id) } : {}),
+      ...(collapsed && children.length > 0 ? { hidden: children.length } : {}),
+    }
+    rows.push(header)
+    lanes.push({
+      id: group.root.id,
+      title: group.root.title,
+      bucket: group.root.bucket,
+      row: headerRow,
+      collapsed,
+      shown: collapsed ? 0 : children.length,
+      undated: group.children.length - children.length,
+      hidden: collapsed ? children.length : 0,
+    })
+    if (collapsed) continue
+    for (const child of children) {
+      const childRow = row++
+      rows.push({
+        row: childRow,
+        groupId: group.root.id,
+        depth: child.entry.depth ?? 1,
+        header: false,
+        entry: child.entry,
+        bar: barOf(child, childRow, axis.start, group.root.id),
+      })
+    }
+  }
+
+  const bars = rows.flatMap((r) => (r.bar ? [r.bar] : []))
+
+  return {
+    ...axis,
+    bars,
+    rowCount: rows.length,
+    unscheduled,
+    rows,
+    groups: lanes,
   }
 }

@@ -33,6 +33,13 @@ belongs to the team that does it.
 A program answers what a single team cannot: which initiatives are moving, which are blocked or
 waiting, which teams depend on each other.
 
+On the **Timeline**, a program board groups the board's own top-level initiatives into collapsible
+swimlanes. Each lane heads with the top-level initiative's own target window, then every dated
+descendant — nested initiatives and the cards that carry them, wherever those live — on an indented
+row beneath. A card row names the board that carries it. Work with no target dates is counted on the
+lane rather than given an invented day, and a top-level initiative with no dated work at all stays in
+the unscheduled tray.
+
 Each linked band is **read-only**: it is a rollup of that board's initiatives, and the band says so
 at its header. To move an initiative or change its details, use **Open board**. The work stays on the
 board that owns it.

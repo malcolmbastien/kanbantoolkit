@@ -219,7 +219,10 @@ Its parent is set from **Change parent** in the panel or **Set parent…** in th
   its bar is outside the visible slice; a small edge pill points the way to that bar and brings it
   into view when pressed. The grid is one line per day with the weeks and months a shade stronger. It zooms from **Compact** to **Wide** — the narrowest step is
   still wide enough to print a day number with room around it — and the width is kept in the page's
-  address.
+  address. On a **Program** board the timeline goes below the board's top-level initiatives: each
+  heads a collapsible swimlane, and every dated descendant — a nested initiative or a team card —
+  sits on an indented row beneath it, naming the board that carries it. Undated descendants are
+  counted on the heading rather than given a day.
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,
   throughput, aging work, WIP by age, net flow, a service level you can read from either end (a

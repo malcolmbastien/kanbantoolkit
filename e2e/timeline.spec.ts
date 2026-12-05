@@ -131,3 +131,36 @@ test('a shared link opens the reading it names, and a width it does not know is 
   await expect(page.locator('[data-timeline-zoom]')).toHaveText('Normal')
   await expect(page).not.toHaveURL(/zoom=/)
 })
+
+test('a Program board groups the plan below its top-level initiatives', async ({ page }) => {
+  await page.goto('/app?board=b-lob&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+
+  // Two top-level outcomes head the board's own work; a nested initiative is a row inside one,
+  // never a swimlane of its own.
+  await expect(page.locator('[data-timeline-group-id="init-revenue"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-group-id="init-margin"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-group-id="init-selfserve"]')).toHaveCount(0)
+
+  const selfserve = page.locator('[data-timeline-label-id="init-selfserve"]')
+  await expect(selfserve).toBeVisible()
+  await expect(selfserve).toHaveAttribute('data-timeline-child', 'initiative')
+
+  // A team board's card below the nested initiative is part of the plan, and says whose it is.
+  const invoice = page.locator('[data-timeline-label-id="st-invoice-numbering"]')
+  await expect(invoice).toBeVisible()
+  await expect(invoice).toHaveAttribute('data-timeline-child', 'card')
+  await expect(invoice).toContainText('Team Atlas')
+
+  // Collapsing closes the child rows and keeps the heading and the other swimlane.
+  await page.locator('[data-timeline-group-toggle="init-revenue"]').click()
+  await expect(page.locator('[data-timeline-group-toggle="init-revenue"]')).toHaveAttribute('aria-expanded', 'false')
+  await expect(selfserve).toHaveCount(0)
+  await expect(page.locator('[data-timeline-group-id="init-margin"]')).toBeVisible()
+  await page.locator('[data-timeline-group-toggle="init-revenue"]').click()
+  await expect(selfserve).toBeVisible()
+
+  // A child row is a way into the item, not a reschedule.
+  await selfserve.getByRole('button', { name: /Self-serve growth/ }).click()
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+})

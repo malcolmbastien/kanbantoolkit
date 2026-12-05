@@ -16,7 +16,7 @@ rules:
     - Name the capability that owns the behaviour, not the implementation task.
   specs:
     - Use SHALL or MUST for normative requirements.
-    - Use the product's own words: initiative, section, cell, stage, rollup, warning.
+    - "Use the product's own words: initiative, section, cell, stage, rollup, warning."
     - Keep each requirement to one observable behaviour and give it a scenario.
   tasks:
     - Each task names how its completion is verified.

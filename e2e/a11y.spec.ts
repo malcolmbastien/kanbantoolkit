@@ -98,6 +98,16 @@ test('the Timeline view has no barrier a machine can find', async ({ page }) => 
   expect(await barriers(page)).toEqual([])
 })
 
+test('the Program Timeline has no barrier a machine can find', async ({ page }) => {
+  await page.goto('/app?board=b-lob&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  // The top-level initiatives are named, expandable rows, and a collapsed lane is still reachable.
+  const toggle = page.locator('[data-timeline-group-toggle="init-revenue"]')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(toggle).toHaveAccessibleName('Collapse Recurring revenue engine')
+  expect(await barriers(page)).toEqual([])
+})
+
 test('a card open in its panel has none either', async ({ page }) => {
   await page.goto('/app?board=b-atlas')
   await page.locator('[data-workflow="cards"] [data-card-id]').first().click()

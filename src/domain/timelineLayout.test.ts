@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { layoutTimeline, type TimelineEntry } from './timelineLayout'
+import { layoutProgramTimeline, layoutTimeline, type TimelineEntry, type TimelineGroupInput } from './timelineLayout'
 
 const entry = (id: string, patch: Partial<TimelineEntry> = {}): TimelineEntry => ({
   id,
   title: id,
   bucket: 'notStarted',
   ...patch,
+})
+
+const child = (id: string, depth: number, patch: Partial<TimelineEntry> = {}): TimelineEntry =>
+  entry(id, { depth, itemKind: 'card', ...patch })
+
+const group = (
+  id: string,
+  root: Partial<TimelineEntry> = {},
+  children: TimelineEntry[] = [],
+): TimelineGroupInput => ({
+  root: entry(id, { depth: 0, itemKind: 'initiative', ...root }),
+  children,
 })
 
 const TODAY = new Date('2026-12-15T00:00:00')
@@ -205,5 +217,133 @@ describe('timeline layout', () => {
     expect(l.bars.find((b) => b.id === 'a')!.bucket).toBe('inProgress')
     expect(l.bars.find((b) => b.id === 'b')!.bucket).toBe('done')
     expect(l.unscheduled[0].bucket).toBe('backlog')
+  })
+})
+
+describe('program timeline layout', () => {
+  it('heads a swimlane with a header row and indents its dated descendants', () => {
+    const l = layoutProgramTimeline(
+      [
+        group(
+          'a',
+          { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10' },
+          [
+            child('a1', 1, { targetStartDate: '2026-11-02', targetEndDate: '2026-11-03' }),
+            child('a2', 2, { targetStartDate: '2026-11-04', targetEndDate: '2026-11-05' }),
+          ],
+        ),
+        group('b', { targetStartDate: '2026-11-20', targetEndDate: '2026-11-21' }),
+      ],
+      { today: TODAY },
+    )
+
+    expect(l.rows!.map((row) => [row.entry.id, row.row, row.header, row.depth])).toEqual([
+      ['a', 0, true, 0],
+      ['a1', 1, false, 1],
+      ['a2', 2, false, 2],
+      ['b', 3, true, 0],
+    ])
+    expect(l.groups).toEqual([
+      { id: 'a', title: 'a', bucket: 'notStarted', row: 0, collapsed: false, shown: 2, undated: 0, hidden: 0 },
+      { id: 'b', title: 'b', bucket: 'notStarted', row: 3, collapsed: false, shown: 0, undated: 0, hidden: 0 },
+    ])
+    expect(l.bars.map((bar) => [bar.id, bar.row, bar.groupId, bar.depth, bar.itemKind])).toEqual([
+      ['a', 0, 'a', 0, 'initiative'],
+      ['a1', 1, 'a', 1, 'card'],
+      ['a2', 2, 'a', 2, 'card'],
+      ['b', 3, 'b', 0, 'initiative'],
+    ])
+    expect(l.rowCount).toBe(4)
+  })
+
+  it('collapses a swimlane without moving the rows beneath it', () => {
+    const l = layoutProgramTimeline(
+      [
+        group(
+          'a',
+          { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10' },
+          [
+            child('a1', 1, { targetStartDate: '2026-11-02' }),
+            child('a2', 2, { targetStartDate: '2026-11-03' }),
+          ],
+        ),
+        group('b', { targetStartDate: '2026-11-20', targetEndDate: '2026-11-21' }),
+      ],
+      { today: TODAY, collapsed: new Set(['a']) },
+    )
+    expect(l.rows!.map((row) => row.entry.id)).toEqual(['a', 'b'])
+    expect(l.rows![0].hidden).toBe(2)
+    expect(l.groups![0]).toMatchObject({ collapsed: true, shown: 0, hidden: 2 })
+    expect(l.groups![1].row).toBe(1)
+    expect(l.bars.map((bar) => bar.id)).toEqual(['a', 'b'])
+  })
+
+  it('keeps the header row when the top-level initiative has no dates, and places its dated child', () => {
+    const l = layoutProgramTimeline(
+      [group('a', {}, [child('a1', 1, { targetStartDate: '2026-11-02', targetEndDate: '2026-11-04' })])],
+      { today: TODAY },
+    )
+    expect(l.rows!.map((row) => row.entry.id)).toEqual(['a', 'a1'])
+    expect(l.rows![0].bar).toBeUndefined()
+    expect(l.rows![1].bar!.id).toBe('a1')
+    expect(l.bars.map((bar) => bar.id)).toEqual(['a1'])
+    expect(l.groups![0]).toMatchObject({ row: 0, shown: 1, undated: 0 })
+  })
+
+  it('counts undated descendants instead of placing them', () => {
+    const l = layoutProgramTimeline(
+      [
+        group('a', { targetStartDate: '2026-11-01' }, [
+          child('a1', 1, { targetStartDate: '2026-11-02' }),
+          child('a2', 2),
+        ]),
+      ],
+      { today: TODAY },
+    )
+    expect(l.rows!.map((row) => row.entry.id)).toEqual(['a', 'a1'])
+    expect(l.groups![0].undated).toBe(1)
+  })
+
+  it('sends a swimlane with no dated work to the unscheduled tray', () => {
+    const l = layoutProgramTimeline([group('a', {}, [child('a1', 1), child('a2', 2)])], { today: TODAY })
+    expect(l.rows).toEqual([])
+    expect(l.rowCount).toBe(0)
+    expect(l.groups).toEqual([])
+    expect(l.unscheduled.map((entry) => entry.id)).toEqual(['a'])
+  })
+
+  it('orders swimlanes by their own target window, with an undated heading falling back to its work', () => {
+    const l = layoutProgramTimeline(
+      [
+        group('a', { targetStartDate: '2026-12-01' }, [child('a1', 1, { targetStartDate: '2026-11-01' })]),
+        group('b', { targetStartDate: '2026-11-15' }),
+      ],
+      { today: TODAY },
+    )
+    expect(l.rows!.map((row) => row.entry.id)).toEqual(['b', 'a', 'a1'])
+
+    const undatedRoot = layoutProgramTimeline(
+      [
+        group('a', {}, [child('a1', 1, { targetStartDate: '2026-11-01' })]),
+        group('b', { targetStartDate: '2026-11-15' }),
+      ],
+      { today: TODAY },
+    )
+    expect(undatedRoot.rows!.map((row) => row.entry.id)).toEqual(['a', 'a1', 'b'])
+  })
+
+  it('uses one axis for every swimlane and does not mutate its input', () => {
+    const groups: TimelineGroupInput[] = [
+      group('a', { targetStartDate: '2026-11-01' }, [child('a1', 1, { targetStartDate: '2027-01-10' })]),
+      group('b', { targetStartDate: '2026-11-20' }),
+    ]
+    const l = layoutProgramTimeline(groups, { today: TODAY })
+    // November and December 2026, January 2027.
+    expect(l.start.getFullYear()).toBe(2026)
+    expect(l.start.getMonth()).toBe(10)
+    expect(l.totalDays).toBe(92)
+    expect(l.groups!.map((lane) => lane.row)).toEqual([0, 2])
+    expect(groups.map((item) => item.root.id)).toEqual(['a', 'b'])
+    expect(groups[0].children).toHaveLength(1)
   })
 })
