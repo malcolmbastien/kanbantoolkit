@@ -565,7 +565,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         style={{ left: (layout.today + 0.5) * dayPx }}
                       />
                       <span
-                        className="absolute top-0 z-10 -translate-x-1/2 rounded-b-md bg-rose-500 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-white"
+                        className="absolute top-0 z-10 -translate-x-1/2 rounded-b-md bg-rose-700 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-white"
                         style={{ left: (layout.today + 0.5) * dayPx }}
                       >
                         Today
