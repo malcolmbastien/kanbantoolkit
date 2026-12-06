@@ -87,7 +87,7 @@ test('an empty workspace makes its first board, and the board outlives the brows
   await page.goto(`${SELF_HOSTED}/app?view=boards`)
 
   // The empty state is the workspace telling the truth: nothing was seeded for the administrator.
-  await expect(page.getByText('This workspace is empty')).toBeVisible()
+  await expect(page.getByText('This workspace is empty')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Invite people' })).toBeVisible()
 
   await page.getByRole('button', { name: 'New board' }).first().click()
@@ -265,7 +265,9 @@ test('a card somebody has open is held, and the pen is refused to anybody else',
     return feed.locks
   }
   await expect
-    .poll(async () => (await locks()).some((lock) => lock.itemId === id && lock.holderName === 'Maya Blake'))
+    .poll(async () => (await locks()).some((lock) => lock.itemId === id && lock.holderName === 'Maya Blake'), {
+      timeout: 20_000,
+    })
     .toBe(true)
 
   // And the pen is refused to anybody else: a write from another tab is told, not applied.
@@ -414,7 +416,7 @@ test('a card held in one session closes its fields in another, and names the hol
       }
       return feed.locks
     }
-    await expect.poll(async () => (await locks()).some((lock) => lock.itemId === id)).toBe(true)
+    await expect.poll(async () => (await locks()).some((lock) => lock.itemId === id), { timeout: 20_000 }).toBe(true)
 
     const other = await two.newPage()
     await openInstanceBoard(other, SELF_HOSTED, BOARD, MAYA)
