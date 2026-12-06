@@ -29,6 +29,7 @@ export function programTimelineGroups(
 
   const itemsById = new Map(graph.items.map((item) => [item.id, item]))
   const placedIds = new Set(population.map((item) => item.id))
+  const typeNameById = new Map(issueTypes.map((type) => [type.id, type.name]))
   // One pass over the decomposition: the walk asks for a node's children many times, and a
   // filter over every edge per node would make a large program quadratic.
   const childrenById = new Map<string, string[]>()
@@ -53,16 +54,22 @@ export function programTimelineGroups(
   const isInitiative = (item: Item): boolean =>
     isInitiativeItem(item, issueTypes) || (childrenById.get(item.id)?.length ?? 0) > 0
 
-  const entryOf = (item: Item, depth: number): TimelineEntry => ({
-    id: item.id,
-    title: item.title,
-    targetStartDate: item.targetStartDate,
-    targetEndDate: item.targetEndDate,
-    bucket: bucketOf(item.id),
-    depth,
-    itemKind: isInitiative(item) ? 'initiative' : 'card',
-    ...(boardOf.get(item.id) ? { boardName: boardOf.get(item.id)!.name } : {}),
-  })
+  const entryOf = (item: Item, depth: number): TimelineEntry => {
+    const initiative = isInitiative(item)
+    const typeName = initiative ? undefined : typeNameById.get(item.typeId)
+    return {
+      id: item.id,
+      title: item.title,
+      targetStartDate: item.targetStartDate,
+      targetEndDate: item.targetEndDate,
+      dueDate: item.dueDate,
+      bucket: bucketOf(item.id),
+      depth,
+      itemKind: initiative ? 'initiative' : 'card',
+      ...(boardOf.get(item.id) ? { boardName: boardOf.get(item.id)!.name } : {}),
+      ...(typeName ? { typeName } : {}),
+    }
+  }
 
   /** The date a sibling is ordered by; undated work sorts after dated work. */
   const dateKey = (item: Item): string => item.targetStartDate ?? item.targetEndDate ?? '\uffff'

@@ -153,7 +153,8 @@ export default function App() {
         target?.closest('[data-board-activity-toggle]') ||
         target?.closest('[data-board-search]') ||
         target?.closest('[data-detail-dial]') ||
-        target?.closest('[data-connections-toggle]')
+        target?.closest('[data-connections-toggle]') ||
+        target?.closest('[data-timeline-controls]')
       ) {
         return
       }

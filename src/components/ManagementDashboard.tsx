@@ -15,8 +15,6 @@ import {
 import { BAND_STYLES } from './BandBadge'
 import { StageProgressBar, stageCountsOf } from './StageProgressBar'
 import { PRIORITY_META } from './PriorityBadge'
-import { ChildPip } from './Card'
-import { childSymbols } from './childSymbols'
 import type { Graph } from '@/domain/derive'
 import { buildBoardModel } from '@/domain/boardModel'
 import { boardInitiatives, initiativeTypeById, isPortfolio, portfolioInitiatives, tagsOf } from '@/domain/board'
@@ -106,8 +104,6 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
   const issueTypes = useStore((s) => s.issueTypes)
   const boards = useStore((s) => s.boards)
   const openItem = useStore((s) => s.openItem)
-  const revealItem = useStore((s) => s.revealItem)
-  const users = useStore((s) => s.users)
   const setView = useStore((s) => s.setView)
   const selectedItemId = useStore((s) => s.selectedItemId)
   // Narrowing the review list is view state: it never touches the board's saved filters, and it
@@ -178,19 +174,6 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
             blocked: model.blockedBelow.get(item.id) ?? 0,
             due,
             childInits,
-            // The pips are built by the same helper the board's initiative cards use, so a child
-            // cannot wear one status on the board and another in the table.
-            symbols: childSymbols(item.id, {
-              graph,
-              model,
-              boards,
-              placements,
-              lanes,
-              flows,
-              issueTypes,
-              flagsOf: (id) => initiativeHealth(id, graph).flags,
-              boardId,
-            }),
             health: initiativeHealth(item.id, graph),
             // The kind is the board's own label, resolved wherever it is defined — and "None" is the
             // absence of one, so the column is never blank in a way that needs explaining.
@@ -356,7 +339,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ item, roll, due, childInits, symbols, health }) => {
+              {rows.map(({ item, roll, due, childInits, health }) => {
                 const type = typeOf(item.typeId)
                 const bucket = roll.bucket as Stage
                 return (
@@ -380,21 +363,11 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                       </div>
                       <div className="truncate text-body font-semibold text-slate-800">{item.title}</div>
                       {childInits > 0 && (
-                        <div className="mt-0.5 flex min-w-0 items-center gap-1.5" title={`${childInits} child initiatives`}>
-                          {/* The same pips the board draws — stage colour, rose for blocked, amber
-                              for a warning — with the child's own reading on hover. The count is
-                              the history; the pips are the children that count toward progress. */}
-                          <span data-child-pips className="flex shrink-0 items-center gap-0.5">
-                            {symbols.slice(0, 5).map((symbol) => (
-                              <ChildPip key={symbol.id} symbol={symbol} onOpen={revealItem} users={users} />
-                            ))}
-                            {symbols.length > 5 && (
-                              <span className="text-micro font-semibold text-slate-600">+{symbols.length - 5}</span>
-                            )}
-                          </span>
-                          <span className="truncate text-micro text-slate-600">
-                            {childInits} child initiative{childInits === 1 ? '' : 's'}
-                          </span>
+                        <div
+                          className="mt-0.5 truncate text-micro text-slate-600"
+                          title={`${childInits} child initiative${childInits === 1 ? '' : 's'}`}
+                        >
+                          {childInits} child initiative{childInits === 1 ? '' : 's'}
                         </div>
                       )}
                     </td>
@@ -502,20 +475,28 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                             data-health-warnings
                             className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-slate-600"
                           >
-                            {health.flags.map((f) => (
-                              <span
-                                key={f.flag}
-                                data-health-warning={f.flag}
-                                title={f.why}
-                                className="inline-flex items-center gap-1 whitespace-nowrap"
-                              >
+                            {health.flags.map((f) => {
+                              const named = (f.items ?? [])
+                                .map((id) => model.itemsById.get(id)?.title)
+                                .filter((title): title is string => Boolean(title))
+                              const title = named.length
+                                ? `${f.why} — ${named.slice(0, 3).join(', ')}${named.length > 3 ? ` +${named.length - 3} more` : ''}`
+                                : f.why
+                              return (
                                 <span
-                                  aria-hidden
-                                  className={cn('h-1.5 w-1.5 shrink-0 rounded-full', f.tone === 'risk' ? 'bg-rose-500' : 'bg-amber-500')}
-                                />
-                                {f.label}
-                              </span>
-                            ))}
+                                  key={f.flag}
+                                  data-health-warning={f.flag}
+                                  title={title}
+                                  className="inline-flex items-center gap-1 whitespace-nowrap"
+                                >
+                                  <span
+                                    aria-hidden
+                                    className={cn('h-1.5 w-1.5 shrink-0 rounded-full', f.tone === 'risk' ? 'bg-rose-500' : 'bg-amber-500')}
+                                  />
+                                  {f.label}
+                                </span>
+                              )
+                            })}
                           </div>
                         )}
                       </div>

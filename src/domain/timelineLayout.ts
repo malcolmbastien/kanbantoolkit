@@ -33,6 +33,13 @@ export interface TimelineEntry {
   itemKind?: 'initiative' | 'card'
   /** Grouped timeline: the board that carries the item, when it has one. */
   boardName?: string
+  /** Grouped timeline: a card's type name, when the workspace defines one. */
+  typeName?: string
+  /** A promise day, marked on the row in addition to any target window. */
+  dueDate?: string
+  /** The earliest and latest days the dated work below covers; derived, never stored. */
+  rollupStartDate?: string
+  rollupEndDate?: string
 }
 
 export interface TimelineBar {
@@ -40,8 +47,8 @@ export interface TimelineBar {
   title: string
   /** A `span` covers a range of days; a `milestone` marks a single day. */
   kind: 'span' | 'milestone'
-  /** A milestone's single date: a start alone, an end alone, or both on the same day. */
-  from?: 'start' | 'end' | 'both'
+  /** A milestone's single date: a start alone, an end alone, both on one day, or a due date. */
+  from?: 'start' | 'end' | 'both' | 'due'
   /** The day a milestone marks, or a span's first day — ISO, as laid out: a backwards span is
    * labelled in the order it renders, not the order it was typed. */
   dateIso: string
@@ -54,6 +61,20 @@ export interface TimelineBar {
   /** Exclusive end offset. A span covers its end date, so this is one past it; a milestone is zero-width. */
   end: number
   bucket: RollupBucket
+  /** The due date's day offset, when the item carries a promise. */
+  due?: number
+  /** The due date itself, ISO. */
+  dueIso?: string
+  /** True when the promise falls before the item's target end (or its only target date). */
+  dueBeforeTarget?: boolean
+  /** The child-derived span, as day offsets; the roll-up rail is drawn from these. */
+  rollupStart?: number
+  rollupEnd?: number
+  /** The child-derived span, ISO, for the row's words. */
+  rollupStartIso?: string
+  rollupEndIso?: string
+  /** True when the bar itself is the child-derived span, because the item has no own dates. */
+  derived?: boolean
   /** Grouped timeline: the swimlane this bar belongs to. */
   groupId?: string
   /** Grouped timeline: 0 for the top-level initiative, 1+ below it. */
@@ -62,6 +83,8 @@ export interface TimelineBar {
   itemKind?: 'initiative' | 'card'
   /** Grouped timeline: the board that carries the item, when it has one. */
   boardName?: string
+  /** Grouped timeline: a card's type name, when the workspace defines one. */
+  typeName?: string
 }
 
 /** One swimlane: the top-level initiative and the descendants to draw beneath it. */
@@ -96,6 +119,8 @@ export interface TimelineGroupLayout {
   collapsed: boolean
   /** Dated descendants drawn below the header. */
   shown: number
+  /** Every non-archived descendant, dated or not. */
+  below: number
   /** Descendants with no target dates. */
   undated: number
   /** Dated descendants hidden by collapsing. */
@@ -107,9 +132,9 @@ export interface TimelineMonth {
   year: number
   /** 0-based, the `Date` convention. */
   month: number
-  /** Day offset of the month's first day from the domain start. */
+  /** Day offset of the band's first visible day from the domain start. */
   start: number
-  /** Calendar length in days. */
+  /** Visible calendar days in this band; the first and last month are clipped to the work. */
   days: number
 }
 
@@ -173,8 +198,6 @@ const DAY = 86_400_000
 /** Local-midnight day difference — rounding absorbs the 23h and 25h days DST makes. */
 const daysBetween = (a: Date, b: Date): number => Math.round((a.getTime() - b.getTime()) / DAY)
 
-const monthLength = (year: number, month: number): number => new Date(year, month + 1, 0).getDate()
-
 /** An ISO 'YYYY-MM-DD' for a local date — read back by `parseDay`, never through UTC. */
 const isoOf = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -184,27 +207,92 @@ interface Placed {
   entry: TimelineEntry
   index: number
   kind: 'span' | 'milestone'
-  from?: 'start' | 'end' | 'both'
+  from?: 'start' | 'end' | 'both' | 'due'
   dateIso: string
   endIso?: string
   start: Date
   end: Date
+  /** The promise day, when it is not the target window that placed the item. */
+  due?: Date
+  dueIso?: string
+  /** The child-derived span, when the item has dated descendants. */
+  rollupStart?: Date
+  rollupEnd?: Date
+  /** True when the item's own dates are absent and this span is what places it. */
+  derived?: boolean
 }
 
 /** Parse one entry into a placed shape, or `undefined` when it has no dates to place. */
 function placeEntry(entry: TimelineEntry, index: number): Placed | undefined {
   const s = parseDay(entry.targetStartDate)
   const e = parseDay(entry.targetEndDate)
-  if (!s && !e) return undefined
+  const due = parseDay(entry.dueDate)
+  const rollupStart = parseDay(entry.rollupStartDate)
+  const rollupEnd = parseDay(entry.rollupEndDate)
+  const rollup =
+    rollupStart && rollupEnd
+      ? rollupStart <= rollupEnd
+        ? { start: rollupStart, end: rollupEnd }
+        : { start: rollupEnd, end: rollupStart }
+      : undefined
+
+  /** Add the promise and the child span to a target-window placement. */
+  const extras = (placed: Omit<Placed, 'due' | 'dueIso' | 'rollupStart' | 'rollupEnd'>): Placed => ({
+    ...placed,
+    ...(due ? { due, dueIso: entry.dueDate } : {}),
+    ...(rollup ? { rollupStart: rollup.start, rollupEnd: rollup.end } : {}),
+  })
+
+  if (!s && !e && !due) {
+    // An initiative whose own dates are unset still has a plan if its work below does. The bar is
+    // drawn as derived, so it cannot be mistaken for a window somebody typed on the initiative.
+    if (!rollup) return undefined
+    if (rollup.start.getTime() === rollup.end.getTime())
+      return extras({
+        entry,
+        index,
+        kind: 'milestone',
+        from: 'both',
+        dateIso: isoOf(rollup.start),
+        start: rollup.start,
+        end: rollup.end,
+        derived: true,
+      })
+    return extras({
+      entry,
+      index,
+      kind: 'span',
+      dateIso: isoOf(rollup.start),
+      endIso: isoOf(rollup.end),
+      start: rollup.start,
+      end: rollup.end,
+      derived: true,
+    })
+  }
+
+  if (!s && !e) {
+    // A promise is a key date of its own: a card whose plan has not been written still has a day
+    // somebody is holding it to, so it is placed as a due milestone rather than left in the tray.
+    return extras({
+      entry,
+      index,
+      kind: 'milestone',
+      from: 'due',
+      dateIso: entry.dueDate!,
+      start: due!,
+      end: due!,
+    })
+  }
+
   if (s && e) {
     if (s.getTime() === e.getTime())
-      return { entry, index, kind: 'milestone', from: 'both', dateIso: entry.targetStartDate!, start: s, end: s }
+      return extras({ entry, index, kind: 'milestone', from: 'both', dateIso: entry.targetStartDate!, start: s, end: s })
     if (s < e)
-      return { entry, index, kind: 'span', dateIso: entry.targetStartDate!, endIso: entry.targetEndDate, start: s, end: e }
-    return { entry, index, kind: 'span', dateIso: entry.targetEndDate!, endIso: entry.targetStartDate, start: e, end: s }
+      return extras({ entry, index, kind: 'span', dateIso: entry.targetStartDate!, endIso: entry.targetEndDate, start: s, end: e })
+    return extras({ entry, index, kind: 'span', dateIso: entry.targetEndDate!, endIso: entry.targetStartDate, start: e, end: s })
   }
   const day = (s ?? e)!
-  return {
+  return extras({
     entry,
     index,
     kind: 'milestone',
@@ -212,21 +300,32 @@ function placeEntry(entry: TimelineEntry, index: number): Placed | undefined {
     dateIso: (s ? entry.targetStartDate : entry.targetEndDate)!,
     start: day,
     end: day,
-  }
+  })
 }
 
 /** The visible domain and its calendar, from the work that has dates. */
 function axisOf(placed: readonly Placed[], today: Date): Pick<TimelineLayout, 'start' | 'totalDays' | 'months' | 'days' | 'today'> {
-  // The domain is the data's own span, widened to whole months so the axis starts and ends
-  // on a boundary and every month in it is complete. With nothing scheduled, it is the
-  // current month — an empty board still deserves an axis.
+  // The domain is the data's own span, not the calendar's: an axis that begins on the first of
+  // the month spends days before the work exists, and at a wide zoom that can be a whole screen
+  // with nothing on it. Whole months still shape the headers below, clipped to this span.
   let start: Date
   let endExclusive: Date
   if (placed.length > 0) {
-    const earliest = placed.reduce((m, p) => (p.start < m ? p.start : m), placed[0].start)
-    const latest = placed.reduce((m, p) => (p.end > m ? p.end : m), placed[0].end)
-    start = new Date(earliest.getFullYear(), earliest.getMonth(), 1)
-    endExclusive = new Date(latest.getFullYear(), latest.getMonth() + 1, 1)
+    const earliest = placed.reduce((m, p) => {
+      let day = p.start
+      if (p.due && p.due < day) day = p.due
+      if (p.rollupStart && p.rollupStart < day) day = p.rollupStart
+      return day < m ? day : m
+    }, placed[0].start)
+    const latest = placed.reduce((m, p) => {
+      let day = p.end
+      if (p.due && p.due > day) day = p.due
+      if (p.rollupEnd && p.rollupEnd > day) day = p.rollupEnd
+      return day > m ? day : m
+    }, placed[0].end)
+    start = new Date(earliest.getFullYear(), earliest.getMonth(), earliest.getDate())
+    // The last day is inclusive, and the exclusive end is the next local midnight.
+    endExclusive = new Date(latest.getFullYear(), latest.getMonth(), latest.getDate() + 1)
   } else {
     start = new Date(today.getFullYear(), today.getMonth(), 1)
     endExclusive = new Date(today.getFullYear(), today.getMonth() + 1, 1)
@@ -235,7 +334,18 @@ function axisOf(placed: readonly Placed[], today: Date): Pick<TimelineLayout, 's
 
   const months: TimelineMonth[] = []
   for (let y = start.getFullYear(), m = start.getMonth(); new Date(y, m, 1) < endExclusive; ) {
-    months.push({ year: y, month: m, start: daysBetween(new Date(y, m, 1), start), days: monthLength(y, m) })
+    const monthStart = new Date(y, m, 1)
+    const monthEnd = new Date(y, m + 1, 1)
+    // The first and last band are clipped to the work's own span; a partial month is drawn only
+    // for the days it actually contributes.
+    const bandStart = monthStart < start ? start : monthStart
+    const bandEnd = monthEnd < endExclusive ? monthEnd : endExclusive
+    months.push({
+      year: y,
+      month: m,
+      start: daysBetween(bandStart, start),
+      days: daysBetween(bandEnd, bandStart),
+    })
     m += 1
     if (m > 11) {
       m = 0
@@ -271,6 +381,11 @@ function axisOf(placed: readonly Placed[], today: Date): Pick<TimelineLayout, 's
 
 /** One placed shape as the bar the surface draws, at the row the caller assigned. */
 function barOf(placed: Placed, row: number, origin: Date, groupId?: string): TimelineBar {
+  // The latest target date is the plan's finish; a promise before it says the plan outlasts the
+  // promise. A milestone from a start alone has only that start to compare with, and a due-only
+  // item has no target to be early against.
+  const target = placed.from === 'due' ? undefined : placed.kind === 'span' ? placed.end : placed.start
+  const dueBeforeTarget = Boolean(placed.due && target && placed.due < target)
   return {
     id: placed.entry.id,
     title: placed.entry.title,
@@ -286,6 +401,17 @@ function barOf(placed: Placed, row: number, origin: Date, groupId?: string): Tim
     ...(placed.entry.depth !== undefined ? { depth: placed.entry.depth } : {}),
     ...(placed.entry.itemKind ? { itemKind: placed.entry.itemKind } : {}),
     ...(placed.entry.boardName ? { boardName: placed.entry.boardName } : {}),
+    ...(placed.entry.typeName ? { typeName: placed.entry.typeName } : {}),
+    ...(placed.dueIso ? { dueIso: placed.dueIso, due: daysBetween(placed.due!, origin), dueBeforeTarget } : {}),
+    ...(placed.rollupStart && placed.rollupEnd
+      ? {
+          rollupStart: daysBetween(placed.rollupStart, origin),
+          rollupEnd: daysBetween(placed.rollupEnd, origin) + 1,
+          rollupStartIso: isoOf(placed.rollupStart),
+          rollupEndIso: isoOf(placed.rollupEnd),
+        }
+      : {}),
+    ...(placed.derived ? { derived: true } : {}),
   }
 }
 
@@ -402,6 +528,7 @@ export function layoutProgramTimeline(
       row: headerRow,
       collapsed,
       shown: collapsed ? 0 : children.length,
+      below: group.children.length,
       undated: group.children.length - children.length,
       hidden: collapsed ? children.length : 0,
     })

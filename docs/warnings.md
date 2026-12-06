@@ -98,6 +98,11 @@ way back from a filter rather than a signal of its own, the one tile with no ton
 
 The dashboard's initiatives table also shows the **Health** column with each flag. Its **Dates**
 column reads the target window, with the initiative's due date — and its own overdue chip — under it.
+The initiative cell names the initiative and, when it has child initiatives, how many; the child card
+pips are not repeated there, because **Work progress** and **Health** already carry those readings.
+A health reason that names particular cards names them in its explanation, and opening one of those
+cards shows the same reason under **From the parent initiative**, with a link back to the initiative.
+A rule the card already shows as its own warning is not repeated in the parent section.
 
 ## On a portfolio board
 

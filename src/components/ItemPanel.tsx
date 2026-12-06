@@ -715,6 +715,56 @@ export function ItemPanel({ itemId }: Props) {
     const ownAge = ageDays(placement, now)
     return attentionSignals(item, ownStage, ownAge, now, graph)
   })()
+  // One string, so the parent-warning memo does not recompute for a new array on every keystroke.
+  const cardWarningKeys = cardWarnings.map((warning) => warning.key).join(',')
+
+  /**
+   * The parent initiatives' findings that name this card.
+   *
+   * A warning like "1 card below is still in Backlog while this initiative is committed" is a fact
+   * about the relationship, not about the card alone, so the card's own rules cannot raise it.
+   * The nearest ancestor that raises a rule wins: the same warning is not repeated for every
+   * committed initiative above it. A rule the card already carries itself (blocked, waiting, late
+   * start, unowned) is not repeated here.
+   */
+  const parentWarnings = useMemo(() => {
+    if (isInitiative || item.archived || complete) return []
+    const g: Graph = { items, edges, links, placements, lanes }
+    const ownKeys = new Set(cardWarningKeys.split(',').filter(Boolean))
+    const seen = new Set<string>()
+    const rows: Array<{ key: string; parent: Item; label: string; why: string; tone: 'risk' | 'watch' }> = []
+    for (const ancestor of lineageOf(item.id, g).slice(0, -1).reverse()) {
+      if (ancestor.typeId !== initiativeTypeId) continue
+      for (const flag of initiativeHealth(ancestor.id, g, Date.now()).flags) {
+        if (!flag.items?.includes(item.id) || seen.has(flag.flag)) continue
+        if (flag.flag === 'blocked' && ownKeys.has('blocked')) continue
+        if (flag.flag === 'waiting' && ownKeys.has('waiting')) continue
+        if (flag.flag === 'lateStart' && ownKeys.has('lateStart')) continue
+        if (flag.flag === 'unowned' && ownKeys.has('unassigned')) continue
+        seen.add(flag.flag)
+        rows.push({
+          key: `parent-${ancestor.id}-${flag.flag}`,
+          parent: ancestor,
+          label: flag.label,
+          why: flag.why,
+          tone: flag.tone,
+        })
+      }
+    }
+    return rows
+  }, [
+    isInitiative,
+    item.id,
+    item.archived,
+    complete,
+    items,
+    edges,
+    links,
+    placements,
+    lanes,
+    initiativeTypeId,
+    cardWarningKeys,
+  ])
 
   /**
    * The hierarchy reading above the children: the rollup, the risks the health rules and the card
@@ -1700,6 +1750,44 @@ export function ItemPanel({ itemId }: Props) {
                     <li key={warning.key} data-card-warning={warning.key} className="flex flex-wrap items-start gap-1.5">
                       <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[warning.tone], 'shrink-0')}>{warning.label}</span>
                       <span className="min-w-0 flex-1 text-meta leading-snug text-slate-700">{warning.why}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {!isInitiative && !archived && parentWarnings.length > 0 && (
+              <section
+                data-parent-warnings
+                aria-label={`${parentWarnings.length} parent initiative warning${parentWarnings.length === 1 ? '' : 's'}`}
+                className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200"
+              >
+                <div className="flex items-center gap-1.5 text-meta font-semibold text-amber-900">
+                  <TriangleAlert size={14} className="shrink-0" />
+                  From the parent initiative
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {parentWarnings.map((warning) => (
+                    <li
+                      key={warning.key}
+                      data-parent-warning={warning.key}
+                      className="flex flex-wrap items-start gap-1.5"
+                    >
+                      <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[warning.tone], 'shrink-0')}>
+                        {warning.label}
+                      </span>
+                      <span className="min-w-0 flex-1 text-meta leading-snug text-slate-700">
+                        <button
+                          type="button"
+                          onClick={() => goTo(warning.parent.id)}
+                          title={`Open ${warning.parent.title}`}
+                          className="font-medium text-indigo-700 hover:underline"
+                        >
+                          {warning.parent.title}
+                        </button>
+                        {' \u00b7 '}
+                        {warning.why}
+                      </span>
                     </li>
                   ))}
                 </ul>

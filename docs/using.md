@@ -215,14 +215,24 @@ Its parent is set from **Change parent** in the panel or **Set parent…** in th
   item's priority and leads with the highest one.
 - **Timeline** — the same initiatives over their target dates. Each block carries its own people,
   as initials beside its dates; a bar too narrow for them keeps its title, and the names travel in
-  its tooltip. The frozen Initiative column names each target window, so a row remains readable when
-  its bar is outside the visible slice; a small edge pill points the way to that bar and brings it
-  into view when pressed. The grid is one line per day with the weeks and months a shade stronger. It zooms from **Compact** to **Wide** — the narrowest step is
-  still wide enough to print a day number with room around it — and the width is kept in the page's
-  address. On a **Program** board the timeline goes below the board's top-level initiatives: each
-  heads a collapsible swimlane, and every dated descendant — a nested initiative or a team card —
-  sits on an indented row beneath it, naming the board that carries it. Undated descendants are
-  counted on the heading rather than given a day.
+  its tooltip. The frozen Initiative column names the target window, board, status, card type and
+  progress, so a row remains readable when its bar is outside the visible slice; a small edge pill
+  points the way to that bar and brings it into view when pressed. A due date is a rose diamond on
+  the row and is named beside the target dates; an item with only a due date is placed on that day.
+  When the promise falls before the target end, the diamond carries an amber ring and the row says
+  **due before target** — the plan would finish after the promise.
+  The grid is one line per day with the weeks and months a shade stronger. The axis begins on the
+  earliest dated work and ends on the latest, so it does not open on blank days before the plan; the
+  first and last month headers cover only the days inside that span, and a milestone on the final day
+  labels itself to the left so its name stays in the grid. The zoom switch shows
+  **Compact**, **Normal** and **Wide** at once; **Today** scrolls back to today, and a board opens
+  centered on today when today is inside its dates. On a **Program** board the timeline goes below
+  the board's top-level initiatives: each heads a collapsible swimlane, guides in the frozen column
+  tie every child to its parent, and every dated descendant — a nested initiative or a team card —
+  sits on an indented row beneath it, naming the board that carries it. An initiative with work
+  below it also carries a dashed child range — the earliest start and latest end its descendants
+  cover. When the initiative has no dates of its own, that range is its bar, dashed and marked
+  **rolled up from children**; it is derived, never written onto the initiative. Undated descendants are counted on the heading rather than given a day.
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,
   throughput, aging work, WIP by age, net flow, a service level you can read from either end (a

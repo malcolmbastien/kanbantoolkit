@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChartNoAxesGantt, ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react'
+import { CalendarDays, ChartNoAxesGantt, ChevronDown, ChevronRight } from 'lucide-react'
 import { Card } from './Card'
 import { stageCountsOf } from './StageProgressBar'
 import { PersonAvatar } from './PersonAvatar'
@@ -7,8 +7,9 @@ import { boardInitiatives, isPortfolio, portfolioInitiatives } from '@/domain/bo
 import { checklistProgress, isDiscarded, type Graph } from '@/domain/derive'
 import { buildBoardModel } from '@/domain/boardModel'
 import { programTimelineGroups } from '@/domain/programTimeline'
-import { layoutProgramTimeline, layoutTimeline, type TimelineDay, type TimelineGroupLayout, type TimelineRow } from '@/domain/timelineLayout'
-import { TIMELINE_DAY_PX, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, zoomIn, zoomOut } from '@/domain/timelineZoom'
+import { childWindowsOf } from '@/domain/timelineWindows'
+import { layoutProgramTimeline, layoutTimeline, type TimelineBar, type TimelineDay, type TimelineEntry, type TimelineGroupLayout, type TimelineRow } from '@/domain/timelineLayout'
+import { TIMELINE_DAY_PX, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS } from '@/domain/timelineZoom'
 import { peopleOf } from '@/domain/users'
 import { parseDay } from '@/domain/filters'
 import { STAGE_LABELS } from '@/domain/lanes'
@@ -25,10 +26,18 @@ import type { IssueType, Item } from '@/domain/types'
  * its panel: a two-day bar with three faces and no words would say less, not more.
  */
 const PEOPLE_MIN_PX = 140
+/** The room a milestone's label and faces need; near the axis end the label flips to its left. */
+const MILESTONE_LABEL_PX = 260
 /** The height of one row — the bar's band, and the label beside it. */
 const ROW_PX = 56
+/** The horizontal step between a parent's name and a child's, used by both indentation and guides. */
+const TREE_STEP = 14
+/** The centre of a child's status dot at a depth; the branch ends here. */
+const childDotX = (depth: number): number => 33 + depth * TREE_STEP
+/** The vertical guide that enters a depth; it descends from the parent's dot. */
+const trunkX = (level: number): number => (level === 1 ? 34 : 33 + (level - 1) * TREE_STEP)
 /** The initiative column: every row's own name, frozen while the axis scrolls under it. */
-const LABEL_PX = 224
+const LABEL_PX = 280
 /**
  * The axis's two bands, and their heights. The month band names the period; the day band is the
  * tick row. They are explicit rather than font-sized, because the initiative column's header has
@@ -53,6 +62,25 @@ const fmtRange = (fromIso: string, toIso: string): string => {
     ? `${day(from)} \u2013 ${day(to)}, ${from.getFullYear()}`
     : `${day(from)}, ${from.getFullYear()} \u2013 ${day(to)}, ${to.getFullYear()}`
 }
+
+/**
+ * The dates a row states: its target window, a due-only promise, or a target milestone with the
+ * promise beside it. A due date is never folded into the target window — they answer different
+ * questions, and a bar that claims one as the other would be lying.
+ */
+const barDates = (bar: Pick<TimelineBar, 'kind' | 'from' | 'dateIso' | 'endIso' | 'dueIso'>): string => {
+  if (bar.kind === 'span') {
+    const range = fmtRange(bar.dateIso, bar.endIso!)
+    return bar.dueIso ? `${range} \u00b7 due ${fmtDay(bar.dueIso)}` : range
+  }
+  if (bar.from === 'due') return `Due ${fmtDay(bar.dateIso)}`
+  const day = fmtDay(bar.dateIso)
+  return bar.dueIso && bar.dueIso !== bar.dateIso ? `${day} \u00b7 due ${fmtDay(bar.dueIso)}` : day
+}
+
+/** A compact range for the dense third line; the full dates stay in the row's title. */
+const fmtShortRange = (fromIso: string, toIso: string): string =>
+  `${fmtDay(fromIso)} \u2013 ${fmtDay(toIso)}`
 
 /**
  * A block's people, as a short row of faces.
@@ -102,6 +130,7 @@ function TimelineLabelRow({
   group,
   people,
   percent,
+  nextDepth,
   onOpen,
   onToggle,
 }: {
@@ -109,22 +138,52 @@ function TimelineLabelRow({
   group?: TimelineGroupLayout
   people: ReturnType<typeof peopleOf>
   percent?: number
+  /** The depth of the next row, so a tree trunk knows whether it continues. */
+  nextDepth?: number
   onOpen: (id: string) => void
   onToggle: (id: string) => void
 }) {
-  const shown = row.bar
-    ? row.bar.kind === 'span'
-      ? fmtRange(row.bar.dateIso, row.bar.endIso!)
-      : fmtDay(row.bar.dateIso)
-    : 'No target dates'
+  const shown = row.bar ? barDates(row.bar) : 'No target dates'
   const who = people.map((person) => person.name).join(', ')
-  const title = `${row.entry.title} \u00b7 ${shown}${row.entry.boardName ? ` \u00b7 ${row.entry.boardName}` : ''} \u00b7 ${
-    STAGE_LABELS[row.entry.bucket]
-  }${who ? ` \u00b7 ${who}` : ''}`
+  const rollup =
+    row.bar?.rollupStartIso && row.bar.rollupEndIso ? fmtRange(row.bar.rollupStartIso, row.bar.rollupEndIso) : undefined
+  const derived = row.bar?.derived === true
+  const rollupNote = derived
+    ? 'rolled up from children'
+    : row.bar?.rollupStartIso && row.bar.rollupEndIso
+      ? `children ${fmtShortRange(row.bar.rollupStartIso, row.bar.rollupEndIso)}`
+      : undefined
+  const rollupTitle = derived ? 'rolled up from children' : rollup ? `children ${rollup}` : undefined
+  const title = [
+    row.entry.title,
+    shown,
+    row.entry.boardName,
+    STAGE_LABELS[row.entry.bucket],
+    row.entry.typeName,
+    who,
+    rollupTitle,
+  ]
+    .filter(Boolean)
+    .join(' \u00b7 ')
   const dot = chipColors(STAGE_ACCENT[row.entry.bucket]).background
+  const early = row.bar?.dueBeforeTarget === true
+  const tree = Boolean(row.groupId)
+  const childTrunk = tree && nextDepth !== undefined && nextDepth > row.depth ? trunkX(row.depth + 1) : undefined
+  const ancestors =
+    tree && row.depth > 0
+      ? Array.from({ length: row.depth }, (_, i) => {
+          const level = i + 1
+          return { level, x: trunkX(level), continues: nextDepth !== undefined && nextDepth >= level }
+        })
+      : []
 
   if (row.header) {
-    const notes = [group?.hidden ? `${group.hidden} hidden` : '', group?.undated ? `${group.undated} undated` : '']
+    const notes = [
+      STAGE_LABELS[row.entry.bucket],
+      group?.below ? `${group.below} below` : 'No work below',
+      group?.undated ? `${group.undated} undated` : '',
+      group?.collapsed && group.hidden ? `${group.hidden} hidden` : '',
+    ]
       .filter(Boolean)
       .join(' \u00b7 ')
     return (
@@ -132,27 +191,39 @@ function TimelineLabelRow({
         data-timeline-group-id={row.groupId}
         data-timeline-label-id={row.entry.id}
         title={title}
-        className="flex items-center gap-1 border-b border-slate-200 bg-slate-50 px-1.5"
-        style={{ height: ROW_PX }}
+        className="relative flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 pr-2"
+        style={{ height: ROW_PX, paddingLeft: 30 }}
       >
+        {childTrunk !== undefined && (
+          <span
+            data-timeline-connector="trunk"
+            className="pointer-events-none absolute w-px bg-slate-400"
+            style={{ left: childTrunk, top: ROW_PX / 2, height: ROW_PX / 2 }}
+          />
+        )}
         <button
           type="button"
           data-timeline-group-toggle={row.groupId}
           onClick={() => onToggle(row.groupId)}
           aria-expanded={!group?.collapsed}
           aria-label={`${group?.collapsed ? 'Expand' : 'Collapse'} ${row.entry.title}`}
-          className="grid h-5 w-5 shrink-0 place-items-center rounded text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
+          className="absolute top-1/2 left-1 z-10 grid h-5 w-5 -translate-y-1/2 place-items-center rounded text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
         >
           {group?.collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
         </button>
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} />
         <button type="button" onClick={() => onOpen(row.entry.id)} className="min-w-0 flex-1 text-left">
-          <span className="block truncate text-meta font-semibold text-slate-800 hover:text-indigo-700">
+          <span className="block truncate text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700">
             {row.entry.title}
           </span>
-          <span className="block truncate text-micro text-slate-500">
+          <span className="block truncate text-micro leading-tight text-slate-500">
+            {row.entry.boardName ? `${row.entry.boardName} \u00b7 ` : ''}
             {shown}
-            {notes ? ` \u00b7 ${notes}` : ''}
+          </span>
+          <span className="block truncate text-micro leading-tight text-slate-500">
+            {notes}
+            {early && <span className="text-amber-700">{' \u00b7 due before target'}</span>}
+            {rollupNote && <span className="text-slate-500">{` \u00b7 ${rollupNote}`}</span>}
           </span>
         </button>
         <span
@@ -165,25 +236,54 @@ function TimelineLabelRow({
     )
   }
 
+  const indent = row.groupId ? 30 + row.depth * TREE_STEP : 8 + Math.min(row.depth, 5) * 10
+  const notes = [STAGE_LABELS[row.entry.bucket], row.entry.typeName].filter(Boolean).join(' \u00b7 ')
   return (
     <div
       data-timeline-label-id={row.entry.id}
       data-timeline-child={row.entry.itemKind}
       title={title}
-      className="flex items-center gap-1.5 border-b border-slate-100 px-2"
-      style={{ height: ROW_PX, paddingLeft: 8 + Math.min(row.depth, 4) * 10 }}
+      className="relative flex items-center gap-1.5 border-b border-slate-100 pr-2"
+      style={{ height: ROW_PX, paddingLeft: indent }}
     >
+      {ancestors.map(({ level, x, continues }) => (
+        <span
+          key={level}
+          data-timeline-connector="trunk"
+          className="pointer-events-none absolute w-px bg-slate-400"
+          style={{ left: x, top: 0, height: continues ? ROW_PX : ROW_PX / 2 }}
+        />
+      ))}
+      {tree && row.depth > 0 && (
+        <span
+          data-timeline-connector="branch"
+          className="pointer-events-none absolute h-px bg-slate-400"
+          style={{ left: trunkX(row.depth), top: ROW_PX / 2, width: childDotX(row.depth) - trunkX(row.depth) }}
+        />
+      )}
+      {childTrunk !== undefined && (
+        <span
+          data-timeline-connector="trunk"
+          className="pointer-events-none absolute w-px bg-slate-400"
+          style={{ left: childTrunk, top: ROW_PX / 2, height: ROW_PX / 2 }}
+        />
+      )}
       <span
         className={cn('h-1.5 w-1.5 shrink-0', row.entry.itemKind === 'card' ? 'rounded-[2px]' : 'rounded-full')}
         style={{ background: dot }}
       />
       <button type="button" onClick={() => onOpen(row.entry.id)} className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-meta font-medium text-slate-800 hover:text-indigo-700">
+        <span className="block truncate text-meta font-medium leading-tight text-slate-800 hover:text-indigo-700">
           {row.entry.title}
         </span>
-        <span className="block truncate text-micro text-slate-500">
+        <span className="block truncate text-micro leading-tight text-slate-500">
+          {row.entry.boardName ? `${row.entry.boardName} \u00b7 ` : ''}
           {shown}
-          {row.entry.boardName ? ` \u00b7 ${row.entry.boardName}` : ''}
+        </span>
+        <span className="block truncate text-micro leading-tight text-slate-500">
+          {notes}
+          {early && <span className="text-amber-700">{' \u00b7 due before target'}</span>}
+          {rollupNote && <span className="text-slate-500">{` \u00b7 ${rollupNote}`}</span>}
         </span>
       </button>
       {row.entry.itemKind === 'initiative' && (
@@ -272,6 +372,12 @@ export function TimelineView({ boardId }: { boardId: string }) {
         : boardInitiatives(graph, boardId, issueTypes),
     [board, boards, boardId, edges, issueTypes, items, lanes, links, placements],
   )
+  // The earliest and latest day each initiative's work below covers. One pass over the
+  // decomposition, shared by the flat and grouped readings so they cannot disagree.
+  const childWindows = useMemo(
+    () => childWindowsOf(graph),
+    [items, edges, links, placements, lanes],
+  )
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
   // Collapse is a reading, not a design: a different board starts with every swimlane open.
   useEffect(() => setCollapsedGroups(new Set()), [boardId])
@@ -282,31 +388,56 @@ export function TimelineView({ boardId }: { boardId: string }) {
       else next.add(id)
       return next
     })
-  const groups = useMemo(
-    () =>
-      program
-        ? programTimelineGroups(graph, boards, boardId, issueTypes, (id) => model.rollup.get(id)?.bucket ?? 'backlog')
-        : [],
-    [program, boards, boardId, edges, issueTypes, items, lanes, links, placements, model],
-  )
+  const groups = useMemo(() => {
+    if (!program) return []
+    const withWindow = (entry: TimelineEntry): TimelineEntry => {
+      if (entry.itemKind !== 'initiative') return entry
+      const window = childWindows.get(entry.id)
+      return window ? { ...entry, rollupStartDate: window.start, rollupEndDate: window.end } : entry
+    }
+    return programTimelineGroups(graph, boards, boardId, issueTypes, (id) => model.rollup.get(id)?.bucket ?? 'backlog').map(
+      (group) => ({ root: withWindow(group.root), children: group.children.map(withWindow) }),
+    )
+  }, [program, boards, boardId, edges, issueTypes, items, lanes, links, placements, model, childWindows])
   const layout = useMemo(
     () =>
       program
         ? layoutProgramTimeline(groups, { collapsed: collapsedGroups })
         : layoutTimeline(
-            initiatives.map((i) => ({
-              id: i.id,
-              title: i.title,
-              targetStartDate: i.targetStartDate,
-              targetEndDate: i.targetEndDate,
-              bucket: model.rollup.get(i.id)?.bucket ?? 'backlog',
-            })),
+            initiatives.map((i) => {
+              const window = childWindows.get(i.id)
+              return {
+                id: i.id,
+                title: i.title,
+                targetStartDate: i.targetStartDate,
+                targetEndDate: i.targetEndDate,
+                dueDate: i.dueDate,
+                ...(window ? { rollupStartDate: window.start, rollupEndDate: window.end } : {}),
+                bucket: model.rollup.get(i.id)?.bucket ?? 'backlog',
+              }
+            }),
           ),
-    [program, groups, collapsedGroups, initiatives, model],
+    [program, groups, collapsedGroups, initiatives, model, childWindows],
   )
   const groupByRow = useMemo(
     () => new Map((layout.groups ?? []).map((group) => [group.row, group])),
     [layout.groups],
+  )
+  // The flat timeline has one row per scheduled initiative; the grouped one already carries its
+  // header and child rows. Both are drawn by the same label component, so dates, status, board and
+  // a due promise read the same way on every board type.
+  const labelRows = useMemo<TimelineRow[]>(
+    () =>
+      layout.rows ??
+      layout.bars.map((bar) => ({
+        row: bar.row,
+        groupId: '',
+        depth: 0,
+        header: false,
+        entry: { id: bar.id, title: bar.title, bucket: bar.bucket, itemKind: 'initiative' as const },
+        bar,
+      })),
+    [layout.rows, layout.bars],
   )
 
   // One width for the whole axis, and the people of every block resolved once for the three places
@@ -330,6 +461,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
    */
   const scroller = useRef<HTMLDivElement>(null)
   const drawnAt = useRef(dayPx)
+  const centeredFor = useRef<string | null>(null)
   useLayoutEffect(() => {
     const el = scroller.current
     const previous = drawnAt.current
@@ -369,6 +501,29 @@ export function TimelineView({ boardId }: { boardId: string }) {
     el.scrollTo({ left: Math.min(target, end), behavior: 'smooth' })
   }
 
+  /** Put today in the middle of the visible axis. */
+  const scrollToToday = (behavior: ScrollBehavior = 'smooth') => {
+    const el = scroller.current
+    if (!el || layout.today === null) return
+    const visible = Math.max(0, el.clientWidth - LABEL_PX)
+    const target = Math.max(0, (layout.today + 0.5) * dayPx - visible / 2)
+    const end = Math.max(0, el.scrollWidth - el.clientWidth)
+    el.scrollTo({ left: Math.min(target, end), behavior })
+  }
+
+  // The first reading of a board opens on today, not on the first month the work happens to
+  // mention. One centering per board: after that a zoom, a collapse or a scroll is the reader's.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el || layout.today === null) return
+    if (centeredFor.current === boardId) return
+    centeredFor.current = boardId
+    const visible = Math.max(0, el.clientWidth - LABEL_PX)
+    const target = Math.max(0, (layout.today + 0.5) * dayPx - visible / 2)
+    const end = Math.max(0, el.scrollWidth - el.clientWidth)
+    el.scrollLeft = Math.min(target, end)
+  }, [boardId, layout.today, layout.totalDays, dayPx])
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
       <div className="mx-auto w-full">
@@ -380,7 +535,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
             </div>
             <div className="text-heading font-semibold text-slate-800">{board?.name ?? 'Board'}</div>
           </div>
-          <div className="ml-auto flex items-center gap-4 text-meta text-slate-600">
+          <div data-timeline-controls className="ml-auto flex items-center gap-4 text-meta text-slate-600">
             <span>
               <span className="font-semibold text-slate-800">{initiatives.length}</span> initiatives
             </span>
@@ -395,41 +550,46 @@ export function TimelineView({ boardId }: { boardId: string }) {
               </span>{' '}
               unscheduled
             </span>
-            {/* How wide a day is drawn. Two ends and the step between them: the narrowest and the
-                widest are where the control stops, so a press that would do nothing is disabled
-                rather than refused. The step is announced when it changes. */}
+            <button
+              type="button"
+              data-timeline-today-button
+              onClick={() => scrollToToday()}
+              disabled={layout.today === null || initiatives.length === 0}
+              aria-label="Go to today"
+              title={
+                layout.today === null || initiatives.length === 0 ? 'Today is outside this timeline' : 'Scroll to today'
+              }
+              className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-700 transition enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+            >
+              <CalendarDays size={13} /> Today
+            </button>
+            {/* Every width is offered at once, and the selected one says so: a reader should not
+                have to press an arrow to discover what the other steps are. */}
             <div
               role="group"
               aria-label="Zoom"
-              className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-1 py-0.5"
+              className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5"
             >
-              <button
-                type="button"
-                onClick={() => setTimelineZoom(zoomOut(timelineZoom))}
-                disabled={timelineZoom === TIMELINE_ZOOMS[0]}
-                aria-label="Zoom out"
-                title="Narrower days"
-                className="grid h-6 w-6 place-items-center rounded text-slate-600 transition enabled:hover:bg-slate-100 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-              >
-                <Minus size={13} />
-              </button>
-              <span
-                data-timeline-zoom={timelineZoom}
-                aria-live="polite"
-                className="min-w-14 text-center text-meta font-medium text-slate-700"
-              >
+              {TIMELINE_ZOOMS.map((zoom) => (
+                <button
+                  key={zoom}
+                  type="button"
+                  data-timeline-zoom-option={zoom}
+                  onClick={() => setTimelineZoom(zoom)}
+                  aria-pressed={timelineZoom === zoom}
+                  className={cn(
+                    'rounded px-2 py-1 text-meta font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
+                    timelineZoom === zoom
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                  )}
+                >
+                  {TIMELINE_ZOOM_LABELS[zoom]}
+                </button>
+              ))}
+              <span data-timeline-zoom={timelineZoom} aria-live="polite" className="sr-only">
                 {TIMELINE_ZOOM_LABELS[timelineZoom]}
               </span>
-              <button
-                type="button"
-                onClick={() => setTimelineZoom(zoomIn(timelineZoom))}
-                disabled={timelineZoom === TIMELINE_ZOOMS[TIMELINE_ZOOMS.length - 1]}
-                aria-label="Zoom in"
-                title="Wider days"
-                className="grid h-6 w-6 place-items-center rounded text-slate-600 transition enabled:hover:bg-slate-100 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-              >
-                <Plus size={13} />
-              </button>
             </div>
           </div>
         </div>
@@ -463,58 +623,18 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   >
                     {program ? 'Initiative / work' : 'Initiative'}
                   </div>
-                  {layout.rows ? (
-                    layout.rows.map((row) => (
-                      <TimelineLabelRow
-                        key={row.header ? `group-${row.groupId}` : row.entry.id}
-                        row={row}
-                        group={row.header ? groupByRow.get(row.row) : undefined}
-                        people={peopleByBar.get(row.entry.id) ?? []}
-                        percent={model.rollup.get(row.entry.id)?.percent}
-                        onOpen={openItem}
-                        onToggle={toggleGroup}
-                      />
-                    ))
-                  ) : (
-                    layout.bars.map((bar) => {
-                      const shown = bar.kind === 'span' ? fmtRange(bar.dateIso, bar.endIso!) : fmtDay(bar.dateIso)
-                      // The people are the block's, drawn where the work is; the column is the name
-                      // and the share. The names still travel in the row's title, so a reader who
-                      // wants them does not have to open the block to ask.
-                      const who = (peopleByBar.get(bar.id) ?? []).map((person) => person.name).join(', ')
-                      return (
-                        <div
-                          key={bar.id}
-                          data-timeline-label-id={bar.id}
-                          title={`${bar.title} \u00b7 ${shown} \u00b7 ${STAGE_LABELS[bar.bucket]}${who ? ` \u00b7 ${who}` : ''}`}
-                          // The hairline under each row is the chart's own row separation — the
-                          // same line the Initiative column draws, continued across the axis.
-                          className="flex items-center gap-1.5 border-b border-slate-100 px-2"
-                          style={{ height: ROW_PX }}
-                        >
-                          {/* The bucket is the work's, not a setting — so it is a dot here, the
-                              same fact the bar's colour carries. */}
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ background: chipColors(STAGE_ACCENT[bar.bucket]).background }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => openItem(bar.id)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <span className="block truncate text-meta font-medium text-slate-800 hover:text-indigo-700">
-                              {bar.title}
-                            </span>
-                            <span className="block truncate text-micro text-slate-500">{shown}</span>
-                          </button>
-                          <span className="shrink-0 text-micro font-semibold tabular-nums text-slate-600" title="Share of the work below that is done">
-                            {model.rollup.get(bar.id)?.percent ?? 0}%
-                          </span>
-                        </div>
-                      )
-                    })
-                  )}
+                  {labelRows.map((row, index) => (
+                    <TimelineLabelRow
+                      key={row.header ? `group-${row.groupId}` : row.entry.id}
+                      row={row}
+                      group={row.header ? groupByRow.get(row.row) : undefined}
+                      people={peopleByBar.get(row.entry.id) ?? []}
+                      percent={model.rollup.get(row.entry.id)?.percent}
+                      nextDepth={labelRows[index + 1]?.depth}
+                      onOpen={openItem}
+                      onToggle={toggleGroup}
+                    />
+                  ))}
                 </div>
 
                 {/* The axis: months over days, the days' own grid down the body, and the bars. */}
@@ -592,20 +712,52 @@ export function TimelineView({ boardId }: { boardId: string }) {
                       />
                     ))}
 
+                  {/* An initiative with its own dates can still have a wider plan below it. The
+                      child window is a dashed range on the bar's own line, so only the part that
+                      reaches beyond the bar is seen: the solid bar keeps the dates somebody wrote
+                      on the initiative, the range names the span its work covers. */}
+                  {layout.bars.map((bar) => {
+                    if (bar.derived || bar.rollupStart === undefined || bar.rollupEnd === undefined) return null
+                    return (
+                      <div
+                        key={`rollup-${bar.id}`}
+                        data-timeline-rollup-id={bar.id}
+                        data-timeline-rollup-start={bar.rollupStartIso}
+                        data-timeline-rollup-end={bar.rollupEndIso}
+                        className="pointer-events-none absolute"
+                        style={{
+                          left: bar.rollupStart * dayPx,
+                          top: bar.row * ROW_PX + ROW_PX / 2,
+                          width: (bar.rollupEnd - bar.rollupStart) * dayPx,
+                        }}
+                      >
+                        <div className="h-0 border-t-2 border-dashed border-slate-400" />
+                        <span className="absolute -top-1 -left-px h-2 w-px rounded bg-slate-400" />
+                        <span className="absolute -top-1 -right-px h-2 w-px rounded bg-slate-400" />
+                      </div>
+                    )
+                  })}
+
                   {/* Bars and milestones — position, row and colour straight from the layout.
                       The colour is the bucket the work beneath derived: a bar cannot claim a
                       stage it does not have, because nothing here accepts a setting. */}
                   {layout.bars.map((bar) => {
                     const chip = chipColors(STAGE_ACCENT[bar.bucket])
-                    const shown = bar.kind === 'span' ? fmtRange(bar.dateIso, bar.endIso!) : fmtDay(bar.dateIso)
+                    const shown = barDates(bar)
                     // The block's own people, never the children's: a bar refuses to claim a bucket
                     // it does not have, and a face is the same kind of claim.
                     const people = peopleByBar.get(bar.id) ?? []
                     const who = people.map((person) => person.name).join(', ')
-                    const label = `${bar.title} \u00b7 ${shown}${bar.boardName ? ` \u00b7 ${bar.boardName}` : ''} \u00b7 ${
-                      STAGE_LABELS[bar.bucket]
-                    }${who ? ` \u00b7 ${who}` : ''}`
+                    const label = `${bar.title} \u00b7 ${shown}${bar.boardName ? ` \u00b7 ${bar.boardName}` : ''}${
+                      bar.typeName ? ` \u00b7 ${bar.typeName}` : ''
+                    } \u00b7 ${STAGE_LABELS[bar.bucket]}${who ? ` \u00b7 ${who}` : ''}`
                     const width = (bar.end - bar.start) * dayPx
+                    // A milestone at the right edge would carry its label off the grid; it reads
+                    // to the left there instead, so the month column the reader is looking at is
+                    // still where the work is named.
+                    const milestoneAtEnd =
+                      bar.kind === 'milestone' &&
+                      (bar.start + 0.5) * dayPx + MILESTONE_LABEL_PX > layout.totalDays * dayPx
                     const grouped = bar.groupId
                       ? {
                           'data-timeline-group': bar.groupId,
@@ -618,17 +770,22 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         key={bar.id}
                         data-timeline-bar-id={bar.id}
                         data-timeline-bucket={bar.bucket}
+                        data-timeline-derived={bar.derived ? 'true' : undefined}
                         {...grouped}
                         onClick={() => openItem(bar.id)}
                         title={label}
-                        className="absolute flex items-center overflow-hidden rounded-md px-1.5 text-left shadow-sm transition hover:brightness-95"
+                        className={cn(
+                          'absolute flex items-center overflow-hidden rounded-md px-1.5 text-left transition hover:brightness-95',
+                          bar.derived ? 'border border-dashed shadow-none' : 'shadow-sm',
+                        )}
                         style={{
                           left: bar.start * dayPx,
                           width,
                           top: bar.row * ROW_PX + 10,
                           height: ROW_PX - 20,
-                          background: chip.background,
-                          color: chip.color,
+                          ...(bar.derived
+                            ? { background: '#f8fafc', color: '#334155', borderColor: chip.background }
+                            : { background: chip.background, color: chip.color }),
                         }}
                       >
                         {/* The words, then the faces directly after them — not pushed to the far
@@ -651,31 +808,86 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         key={bar.id}
                         data-timeline-milestone-id={bar.id}
                         data-timeline-bucket={bar.bucket}
+                        data-timeline-derived={bar.derived ? 'true' : undefined}
                         {...grouped}
+                        {...(bar.from === 'due'
+                          ? {
+                              'data-timeline-due-id': bar.id,
+                              'data-timeline-due-date': bar.dueIso,
+                              'data-timeline-due-before-target': bar.dueBeforeTarget ? 'true' : 'false',
+                            }
+                          : {})}
                         onClick={() => openItem(bar.id)}
                         title={label}
                         className="group absolute flex items-center transition hover:brightness-95"
                         style={{ left: (bar.start + 0.5) * dayPx, top: bar.row * ROW_PX + 10, height: ROW_PX - 20 }}
                       >
-                        {/* Three distinct marks, centred on the day: a hollow circle where the
-                            work begins, a filled diamond where it is due, a filled dot for an
-                            initiative that is a single day. */}
+                        {/* Distinct marks, centred on the day: a hollow circle where the work
+                            begins, a filled diamond where it is due or ends, a filled dot for an
+                            initiative that is a single day, and a rose diamond for a promise with
+                            no target window beside it. */}
                         <span
                           data-timeline-milestone-from={bar.from}
                           className={cn(
                             'shrink-0 -translate-x-1/2 shadow-sm',
                             bar.from === 'end' && 'h-2.5 w-2.5 rotate-45 rounded-[2px] ring-1 ring-inset ring-slate-900/20',
                             bar.from === 'both' && 'h-2.5 w-2.5 rounded-full ring-1 ring-inset ring-slate-900/20',
+                            bar.from === 'due' && 'h-2.5 w-2.5 rotate-45 rounded-[2px] ring-1 ring-white/50',
                             bar.from === 'start' && 'h-3 w-3 rounded-full border-[3px] bg-white',
+                            bar.derived && 'border-2 border-dashed bg-white shadow-none',
                           )}
-                          style={bar.from === 'start' ? { borderColor: chip.background } : { background: chip.background }}
+                          style={
+                            bar.derived
+                              ? { borderColor: chip.background, background: '#ffffff' }
+                              : bar.from === 'start'
+                                ? { borderColor: chip.background }
+                                : bar.from === 'due'
+                                  ? { background: '#e11d48' }
+                                  : { background: chip.background }
+                          }
                         />
-                        <span className="ml-1 flex min-w-0 max-w-44 items-baseline">
-                          <span className="truncate text-meta text-slate-700 group-hover:text-slate-900">{bar.title}</span>
-                          <span className="shrink-0 text-micro text-slate-600">&nbsp;· {shown}</span>
+                        <span
+                          data-timeline-milestone-label
+                          className={cn(
+                            'flex min-w-0 max-w-64 items-center',
+                            milestoneAtEnd ? 'absolute right-full mr-2' : 'ml-1',
+                          )}
+                        >
+                          <span className="flex min-w-0 max-w-44 items-baseline">
+                            <span className="truncate text-meta text-slate-700 group-hover:text-slate-900">
+                              {bar.title}
+                            </span>
+                            <span className="shrink-0 text-micro text-slate-600">&nbsp;· {shown}</span>
+                          </span>
+                          <PeopleStack people={people} className="ml-1.5" />
                         </span>
-                        <PeopleStack people={people} className="ml-1.5" />
                       </button>
+                    )
+                  })}
+
+                  {/* A due date is a promise beside the plan, so it is a mark on the row rather
+                      than a second bar: it stays visible when the target window does not cover it,
+                      and a due-only item is already drawn as a due milestone above. */}
+                  {layout.bars.map((bar) => {
+                    if (bar.due === undefined || bar.from === 'due') return null
+                    const due = fmtDay(bar.dueIso!)
+                    return (
+                      <span
+                        key={`due-${bar.id}`}
+                        data-timeline-due-id={bar.id}
+                        data-timeline-due-date={bar.dueIso}
+                        data-timeline-due-before-target={bar.dueBeforeTarget ? 'true' : 'false'}
+                        title={`Due ${due}${bar.dueBeforeTarget ? ' — before the target date' : ''}`}
+                        aria-hidden
+                        className={cn(
+                          'pointer-events-none absolute z-10 -translate-x-1/2 rotate-45 rounded-[1px] bg-rose-600',
+                          bar.dueBeforeTarget ? 'h-2.5 w-2.5 ring-2 ring-amber-500' : 'h-2 w-2 ring-1 ring-white',
+                        )}
+                        style={{
+                          left: (bar.due + 0.5) * dayPx,
+                          top: bar.row * ROW_PX + (ROW_PX - (bar.dueBeforeTarget ? 10 : 8)) / 2,
+                        }}
+                      />
                     )
                   })}
 
@@ -696,7 +908,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         data-timeline-edge-hint-id={bar.id}
                         onClick={() => revealBar(bar)}
                         aria-label={`${edge === 'left' ? '← ' : ''}${date}${edge === 'right' ? ' →' : ''} — ${bar.title}. Scroll into view.`}
-                        title={`${bar.title} \u00b7 ${fmtRange(bar.dateIso, bar.endIso ?? bar.dateIso)}`}
+                        title={`${bar.title} \u00b7 ${barDates(bar)}`}
                         className="absolute z-10 flex items-center rounded-full bg-white/95 px-2 py-0.5 text-micro font-semibold text-slate-600 shadow-sm ring-1 ring-slate-300 transition hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                         style={{
                           top: bar.row * ROW_PX + 14,
@@ -750,10 +962,10 @@ export function TimelineView({ boardId }: { boardId: string }) {
                 initiatives workflow draws, so the tray reads as work, not as buttons. */}
             {layout.unscheduled.length > 0 && (
               <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-                <div className="text-meta font-semibold uppercase tracking-wide text-slate-600">Unscheduled — no target dates</div>
+                <div className="text-meta font-semibold uppercase tracking-wide text-slate-600">Unscheduled — no dates</div>
                 <p className="mt-1 text-micro text-slate-600">
-                  These initiatives have no start or end date, so they are not placed on the chart. Set a target date in
-                  an initiative&rsquo;s panel to schedule it.
+                  These initiatives have no target or due date, so they are not placed on the chart. Set a date in an
+                  initiative&rsquo;s panel to schedule it.
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {layout.unscheduled.map((u) => {

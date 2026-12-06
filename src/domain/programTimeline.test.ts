@@ -82,6 +82,16 @@ describe('program timeline swimlanes', () => {
     expect(group.children.map((child) => child.id)).not.toContain('st-signup-design')
   })
 
+  it('carries a due date and a card type into the lane', () => {
+    const items = fixture.items.map((item) =>
+      item.id === 'st-signup-design' ? { ...item, dueDate: '2026-11-20' } : item,
+    )
+    const [group] = programTimelineGroups(graphOf(items), fixture.boards, 'b-lob', fixture.issueTypes, bucket)
+    const card = group.children.find((child) => child.id === 'st-signup-design')!
+    expect(card.dueDate).toBe('2026-11-20')
+    expect(card.typeName).toBe('User Story')
+  })
+
   it('carries the derived bucket in, never a setting', () => {
     const [group] = programTimelineGroups(
       graphOf(),

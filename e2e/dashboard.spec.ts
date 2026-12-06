@@ -126,26 +126,33 @@ test('health separates the level from the warnings behind it', async ({ page }) 
   await expect(warnings).toBeVisible()
   await expect(warnings.locator('[data-health-warning]')).not.toHaveCount(0)
   await expect(warnings.getByText('1 blocked')).toBeVisible()
+  // A reason that names particular cards names them, so the reader can see the work it means.
+  await expect(warnings.locator('[data-health-warning="uncommitted"]')).toHaveAttribute(
+    'title',
+    /Split the pricing experiment framework/,
+  )
 })
 
-test('the initiatives table reads a child without leaving the summary', async ({ page }) => {
+test('the initiatives table does not repeat the child pips', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=dashboard')
   const row = page.locator('[data-item-row="init-revenue"]')
-  const pip = row.locator('[data-child-pip][data-pip-for="init-selfserve"]')
-  await expect(pip).toBeVisible()
-  await expect(pip).toHaveAttribute('data-pip-stage', /^(backlog|notStarted|inProgress|done)$/)
+
+  // Progress is the Work progress column and issues are the Health column; the initiative cell
+  // keeps the child count, not a second set of pips.
+  await expect(row.locator('[data-child-pip]')).toHaveCount(0)
   await expect(row.locator('td').first()).toContainText('1 child initiative')
+})
 
-  // The hover is the board's own child reading: the title, the status and where the child lives.
-  await pip.hover()
-  const preview = page.locator('[data-pip-preview]')
-  await expect(preview).toContainText('Self-serve growth')
-  await expect(preview.getByText('Status', { exact: true })).toBeVisible()
-  await expect(preview).toContainText('Board')
+test('a parent initiative warning is visible on the child card', async ({ page }) => {
+  await page.goto('/app?board=b-nova&item=st-cost-attribution')
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
 
-  // A pip opens its child, not the initiative whose row it sits in.
-  await pip.click()
-  await expect(page.locator('[data-item-panel]')).toHaveAttribute('aria-label', 'Card details: Self-serve growth')
+  // The initiative says one card below is still in Backlog; opening that card now says the same.
+  const parentWarnings = panel.locator('[data-parent-warnings]')
+  await expect(parentWarnings).toBeVisible()
+  await expect(parentWarnings).toContainText('1 backlog')
+  await expect(parentWarnings).toContainText('still in Backlog while this initiative is committed')
 })
 
 test('the target range shares the due value column and never breaks a date', async ({ page }) => {

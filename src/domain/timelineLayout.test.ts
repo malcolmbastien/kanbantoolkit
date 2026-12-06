@@ -23,7 +23,7 @@ const group = (
 const TODAY = new Date('2026-12-15T00:00:00')
 
 describe('timeline layout', () => {
-  it('maps dates to day offsets from the first of the earliest month', () => {
+  it('maps dates to day offsets from the earliest date', () => {
     const l = layoutTimeline(
       [
         entry('a', { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10' }),
@@ -44,7 +44,7 @@ describe('timeline layout', () => {
     expect(b.start).toBe(65) // 30 (Nov) + 31 (Dec) + 4
     expect(b.end).toBe(67)
     expect(b.dateIso).toBe('2027-01-05')
-    expect(l.totalDays).toBe(92)
+    expect(l.totalDays).toBe(67)
   })
 
   it('crosses a year boundary in its month headers', () => {
@@ -58,7 +58,7 @@ describe('timeline layout', () => {
     expect(l.months).toEqual([
       { year: 2026, month: 10, start: 0, days: 30 },
       { year: 2026, month: 11, start: 30, days: 31 },
-      { year: 2027, month: 0, start: 61, days: 31 },
+      { year: 2027, month: 0, start: 61, days: 6 },
     ])
   })
 
@@ -84,8 +84,8 @@ describe('timeline layout', () => {
     )
     expect(l.unscheduled.map((u) => u.id)).toEqual(['x'])
     expect(l.bars.every((b) => b.id !== 'x')).toBe(true)
-    // The tray does not stretch the domain: it is still November's 30 days.
-    expect(l.totalDays).toBe(30)
+    // The tray does not stretch the domain: it is still the ten days of dated work.
+    expect(l.totalDays).toBe(10)
   })
 
   it('lays out a tray of only unscheduled work on the current month with no bars', () => {
@@ -116,13 +116,13 @@ describe('timeline layout', () => {
     expect(e.from).toBe('end')
     expect(e.dateIso).toBe('2026-11-15')
     expect(e.endIso).toBeUndefined()
-    expect(e.start).toBe(14)
-    expect(e.end).toBe(14) // zero width
+    expect(e.start).toBe(12)
+    expect(e.end).toBe(12) // zero width
     const s = l.bars.find((b) => b.id === 'start-only')!
     expect(s.kind).toBe('milestone')
     expect(s.from).toBe('start')
     expect(s.dateIso).toBe('2026-11-03')
-    expect(s.start).toBe(2)
+    expect(s.start).toBe(0)
   })
 
   it('renders a zero-width span as a milestone rather than a one-day bar', () => {
@@ -133,8 +133,8 @@ describe('timeline layout', () => {
     expect(l.bars[0].kind).toBe('milestone')
     expect(l.bars[0].from).toBe('both') // a start and an end on the same day
     expect(l.bars[0].dateIso).toBe('2026-11-05')
-    expect(l.bars[0].start).toBe(4)
-    expect(l.bars[0].end).toBe(4)
+    expect(l.bars[0].start).toBe(0)
+    expect(l.bars[0].end).toBe(0)
   })
 
   it('shows backwards dates as the span they evidently meant', () => {
@@ -142,8 +142,8 @@ describe('timeline layout', () => {
       today: TODAY,
     })
     expect(l.bars[0].kind).toBe('span')
-    expect(l.bars[0].start).toBe(1)
-    expect(l.bars[0].end).toBe(10)
+    expect(l.bars[0].start).toBe(0)
+    expect(l.bars[0].end).toBe(9)
     // Labelled as rendered: the meant order, not the typed one.
     expect(l.bars[0].dateIso).toBe('2026-11-02')
     expect(l.bars[0].endIso).toBe('2026-11-10')
@@ -151,8 +151,8 @@ describe('timeline layout', () => {
 
   it('draws the today marker only when today lies inside the domain', () => {
     const nov = [entry('a', { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10' })]
-    expect(layoutTimeline(nov, { today: new Date('2026-11-15T00:00:00') }).today).toBe(14)
-    expect(layoutTimeline(nov, { today: TODAY }).today).toBeNull() // after the domain
+    expect(layoutTimeline(nov, { today: new Date('2026-11-05T00:00:00') }).today).toBe(4)
+    expect(layoutTimeline(nov, { today: new Date('2026-11-15T00:00:00') }).today).toBeNull() // after the domain
     expect(layoutTimeline(nov, { today: new Date('2026-09-01T00:00:00') }).today).toBeNull() // before it
   })
 
@@ -171,31 +171,20 @@ describe('timeline layout', () => {
     const l = layoutTimeline([entry('a', { targetStartDate: '2026-11-28', targetEndDate: '2026-12-02' })], {
       today: TODAY,
     })
-    expect(l.days).toHaveLength(l.totalDays) // November and December, whole months
-    // 1 Nov 2026 is a Sunday, and it is where the axis restates the month.
-    expect(l.days[0]).toEqual({ offset: 0, dateIso: '2026-11-01', day: 1, monthStart: true, weekend: true, weekStart: false })
-    expect(l.days[31]).toEqual({ offset: 31, dateIso: '2026-12-02', day: 2, monthStart: false, weekend: false, weekStart: false })
-    expect(l.days.filter((d) => d.monthStart).map((d) => d.dateIso)).toEqual(['2026-11-01', '2026-12-01'])
-    // The weekends are the calendar's own: Sat 5 Dec is one, Fri 4 Dec is not.
-    expect(l.days.filter((d) => d.weekend).map((d) => d.dateIso)).toContain('2026-12-05')
-    expect(l.days.find((d) => d.dateIso === '2026-12-04')!.weekend).toBe(false)
-    // A week starts on Monday: 30 Nov 2026 is one, and the Sunday before it is not.
-    expect(l.days.filter((d) => d.weekStart).map((d) => d.dateIso)).toEqual([
-      '2026-11-02',
-      '2026-11-09',
-      '2026-11-16',
-      '2026-11-23',
-      '2026-11-30',
-      '2026-12-07',
-      '2026-12-14',
-      '2026-12-21',
-      '2026-12-28',
-    ])
-    expect(l.days.find((d) => d.dateIso === '2026-11-29')!.weekStart).toBe(false)
-    // A month's first day can be a week start as well; the grid draws the stronger line.
+    expect(l.days).toHaveLength(l.totalDays) // the work's own five days, not whole months
+    expect(l.totalDays).toBe(5)
+    expect(l.days[0]).toEqual({ offset: 0, dateIso: '2026-11-28', day: 28, monthStart: false, weekend: true, weekStart: false })
+    expect(l.days[4]).toEqual({ offset: 4, dateIso: '2026-12-02', day: 2, monthStart: false, weekend: false, weekStart: false })
+    // The month boundary inside the span is restated; the first day of the span is not.
+    expect(l.days.filter((d) => d.monthStart).map((d) => d.dateIso)).toEqual(['2026-12-01'])
+    // The weekends are the calendar's own: Sat 28 and Sun 29 November.
+    expect(l.days.filter((d) => d.weekend).map((d) => d.dateIso)).toEqual(['2026-11-28', '2026-11-29'])
+    // A week starts on Monday: 30 Nov 2026 is the only one in this short span.
+    expect(l.days.filter((d) => d.weekStart).map((d) => d.dateIso)).toEqual(['2026-11-30'])
     expect(l.days.find((d) => d.dateIso === '2026-11-30')!.monthStart).toBe(false)
+    expect(l.days.find((d) => d.dateIso === '2026-11-29')!.weekStart).toBe(false)
     // The offsets are the ones the bars are placed with, so a tick cannot drift off its column.
-    expect(l.days.map((d) => d.offset)).toEqual(l.days.map((_, i) => i))
+    expect(l.days.map((d) => d.offset)).toEqual([0, 1, 2, 3, 4])
   })
 
   it('numbers an empty board’s axis too, so the tick row is never blank', () => {
@@ -244,8 +233,8 @@ describe('program timeline layout', () => {
       ['b', 3, true, 0],
     ])
     expect(l.groups).toEqual([
-      { id: 'a', title: 'a', bucket: 'notStarted', row: 0, collapsed: false, shown: 2, undated: 0, hidden: 0 },
-      { id: 'b', title: 'b', bucket: 'notStarted', row: 3, collapsed: false, shown: 0, undated: 0, hidden: 0 },
+      { id: 'a', title: 'a', bucket: 'notStarted', row: 0, collapsed: false, shown: 2, below: 2, undated: 0, hidden: 0 },
+      { id: 'b', title: 'b', bucket: 'notStarted', row: 3, collapsed: false, shown: 0, below: 0, undated: 0, hidden: 0 },
     ])
     expect(l.bars.map((bar) => [bar.id, bar.row, bar.groupId, bar.depth, bar.itemKind])).toEqual([
       ['a', 0, 'a', 0, 'initiative'],
@@ -338,12 +327,141 @@ describe('program timeline layout', () => {
       group('b', { targetStartDate: '2026-11-20' }),
     ]
     const l = layoutProgramTimeline(groups, { today: TODAY })
-    // November and December 2026, January 2027.
+    // November and December 2026, then the first ten days of January 2027.
     expect(l.start.getFullYear()).toBe(2026)
     expect(l.start.getMonth()).toBe(10)
-    expect(l.totalDays).toBe(92)
+    expect(l.totalDays).toBe(71)
     expect(l.groups!.map((lane) => lane.row)).toEqual([0, 2])
     expect(groups.map((item) => item.root.id)).toEqual(['a', 'b'])
     expect(groups[0].children).toHaveLength(1)
+  })
+})
+
+describe('due dates on the timeline', () => {
+  it('places a due-only item as a milestone on its promise day', () => {
+    const l = layoutTimeline([entry('a', { dueDate: '2026-11-15' })], { today: TODAY })
+    expect(l.unscheduled).toEqual([])
+    expect(l.bars).toHaveLength(1)
+    const bar = l.bars[0]
+    expect(bar.kind).toBe('milestone')
+    expect(bar.from).toBe('due')
+    expect(bar.dateIso).toBe('2026-11-15')
+    expect(bar.dueIso).toBe('2026-11-15')
+    expect(bar.start).toBe(0)
+    expect(bar.end).toBe(0)
+    expect(bar.due).toBe(0)
+  })
+
+  it('marks a due date beside a target window without folding it into the window', () => {
+    const l = layoutTimeline(
+      [entry('a', { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10', dueDate: '2026-11-20' })],
+      { today: TODAY },
+    )
+    const bar = l.bars[0]
+    expect(bar.kind).toBe('span')
+    expect(bar.start).toBe(0)
+    expect(bar.end).toBe(10)
+    expect(bar.dueIso).toBe('2026-11-20')
+    expect(bar.due).toBe(19)
+    expect(bar.dueBeforeTarget).toBe(false) // the promise is after the planned finish
+  })
+
+  it('flags a promise that falls before the target end', () => {
+    const before = layoutTimeline(
+      [entry('a', { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10', dueDate: '2026-11-05' })],
+      { today: TODAY },
+    )
+    expect(before.bars[0].dueBeforeTarget).toBe(true)
+
+    const onEnd = layoutTimeline(
+      [entry('a', { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10', dueDate: '2026-11-10' })],
+      { today: TODAY },
+    )
+    expect(onEnd.bars[0].dueBeforeTarget).toBe(false)
+
+    const startOnly = layoutTimeline(
+      [entry('a', { targetStartDate: '2026-11-05', dueDate: '2026-11-01' })],
+      { today: TODAY },
+    )
+    expect(startOnly.bars[0].dueBeforeTarget).toBe(true)
+
+    const dueOnly = layoutTimeline([entry('a', { dueDate: '2026-11-05' })], { today: TODAY })
+    expect(dueOnly.bars[0].dueBeforeTarget).toBe(false) // no target to be early against
+  })
+
+  it('widens the axis to hold a promise outside the target window', () => {
+    const l = layoutTimeline(
+      [entry('a', { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10', dueDate: '2027-01-05' })],
+      { today: TODAY },
+    )
+    // November and December 2026, then the first five days of January 2027.
+    expect(l.totalDays).toBe(66)
+    expect(l.bars[0].due).toBe(65)
+  })
+
+  it('counts a due-only descendant as dated in a swimlane', () => {
+    const l = layoutProgramTimeline(
+      [group('a', { targetStartDate: '2026-11-01' }, [child('a1', 1, { dueDate: '2026-11-20' })])],
+      { today: TODAY },
+    )
+    expect(l.groups![0]).toMatchObject({ shown: 1, below: 1, undated: 0 })
+    expect(l.rows!.map((row) => row.entry.id)).toEqual(['a', 'a1'])
+    expect(l.rows![1].bar).toMatchObject({ from: 'due', dueIso: '2026-11-20' })
+  })
+})
+
+describe('child roll-ups on the timeline', () => {
+  it('places an undated initiative on its child window and marks the bar derived', () => {
+    const l = layoutTimeline(
+      [entry('ini', { rollupStartDate: '2026-11-01', rollupEndDate: '2026-11-10' })],
+      { today: TODAY },
+    )
+    expect(l.bars).toHaveLength(1)
+    expect(l.bars[0]).toMatchObject({
+      id: 'ini',
+      kind: 'span',
+      dateIso: '2026-11-01',
+      endIso: '2026-11-10',
+      start: 0,
+      end: 10,
+      derived: true,
+    })
+    expect(l.unscheduled).toEqual([])
+  })
+
+  it('keeps the initiative’s own bar and carries the child window beside it', () => {
+    const l = layoutTimeline(
+      [
+        entry('ini', {
+          targetStartDate: '2026-11-05',
+          targetEndDate: '2026-11-20',
+          rollupStartDate: '2026-10-01',
+          rollupEndDate: '2026-12-01',
+        }),
+      ],
+      { today: TODAY },
+    )
+    const bar = l.bars[0]
+    expect(bar.derived).toBeUndefined()
+    expect(bar.dateIso).toBe('2026-11-05')
+    expect(bar.endIso).toBe('2026-11-20')
+    expect(bar.rollupStart).toBe(0) // October 1 is the axis start
+    expect(bar.rollupEnd).toBe(62) // exclusive, through December 1
+    expect(bar.rollupStartIso).toBe('2026-10-01')
+    expect(bar.rollupEndIso).toBe('2026-12-01')
+  })
+
+  it('draws a same-day child window as a derived milestone', () => {
+    const l = layoutTimeline(
+      [entry('ini', { rollupStartDate: '2026-11-05', rollupEndDate: '2026-11-05' })],
+      { today: TODAY },
+    )
+    expect(l.bars[0]).toMatchObject({ kind: 'milestone', from: 'both', dateIso: '2026-11-05', derived: true })
+  })
+
+  it('leaves an initiative with neither its own dates nor a child window unscheduled', () => {
+    const l = layoutTimeline([entry('ini')], { today: TODAY })
+    expect(l.bars).toEqual([])
+    expect(l.unscheduled.map((item) => item.id)).toEqual(['ini'])
   })
 })

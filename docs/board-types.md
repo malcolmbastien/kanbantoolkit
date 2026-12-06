@@ -36,9 +36,12 @@ waiting, which teams depend on each other.
 On the **Timeline**, a program board groups the board's own top-level initiatives into collapsible
 swimlanes. Each lane heads with the top-level initiative's own target window, then every dated
 descendant — nested initiatives and the cards that carry them, wherever those live — on an indented
-row beneath. A card row names the board that carries it. Work with no target dates is counted on the
-lane rather than given an invented day, and a top-level initiative with no dated work at all stays in
-the unscheduled tray.
+row beneath. Guides in the frozen column tie each row to its parent. A card row names the board that
+carries it. An initiative with work below it also shows a dashed child range — its earliest
+descendant's start to its latest descendant's end; when the initiative has no dates of its own, that
+derived range is its bar. A due date is a rose diamond on the row, separate from the target window.
+Work with neither a target date nor a due date is counted on the lane rather than given an invented
+day, and a top-level initiative with no dated work at all stays in the unscheduled tray.
 
 Each linked band is **read-only**: it is a rollup of that board's initiatives, and the band says so
 at its header. To move an initiative or change its details, use **Open board**. The work stays on the

@@ -77,10 +77,15 @@ test('a long block draws its people inside the bar', async ({ page }) => {
   await expect(bar).toHaveAccessibleName(/Maya Blake/)
 })
 
-test('the axis zooms, and the zoom is part of the link', async ({ page }) => {
+test('the axis zooms from a control that shows every step, and the zoom is part of the link', async ({ page }) => {
   await openTimeline(page)
   await expect(page.locator('[data-timeline-zoom]')).toHaveText('Normal')
   expect(await dayWidth(page)).toBe(28)
+
+  // Every step is visible at once, and the selected one says so.
+  const zoom = page.getByRole('group', { name: 'Zoom' })
+  await expect(zoom.getByRole('button')).toHaveCount(3)
+  await expect(zoom.getByRole('button', { name: 'Normal', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   // Zooming keeps the day under the axis's left edge where it was: 10 days in at 28px is 280px,
   // and at 56px that same day is 560px in.
@@ -89,13 +94,11 @@ test('the axis zooms, and the zoom is part of the link', async ({ page }) => {
     el.scrollLeft = 280
   })
 
-  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await zoom.getByRole('button', { name: 'Wide', exact: true }).click()
   await expect(page.locator('[data-timeline-zoom]')).toHaveText('Wide')
+  await expect(zoom.getByRole('button', { name: 'Wide', exact: true })).toHaveAttribute('aria-pressed', 'true')
   expect(await dayWidth(page)).toBe(56)
   await expect.poll(() => scroller.evaluate((el) => Math.round(el.scrollLeft))).toBe(560)
-
-  // The widest step is the end of the control, and the link says which reading it is.
-  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeDisabled()
   await expect(page).toHaveURL(/board=b-atlas&view=timeline&zoom=wide$/)
 
   // A reload — or the link somebody was sent — lands on the same width.
@@ -103,19 +106,59 @@ test('the axis zooms, and the zoom is part of the link', async ({ page }) => {
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   await expect(page.locator('[data-timeline-zoom]')).toHaveText('Wide')
   expect(await dayWidth(page)).toBe(56)
+  await expect(page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: 'Wide', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
-  // All the way out: the narrowest step still prints its days, and the control stops there.
-  await page.getByRole('button', { name: 'Zoom out' }).click()
-  await page.getByRole('button', { name: 'Zoom out' }).click()
+  // The narrowest step still prints its days.
+  await page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: 'Compact', exact: true }).click()
   await expect(page.locator('[data-timeline-zoom]')).toHaveText('Compact')
   expect(await dayWidth(page)).toBe(20)
-  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
   await expect(page).toHaveURL(/zoom=compact$/)
 
   // Back to the default, and the parameter leaves the link: the shortest true thing to say.
-  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: 'Normal', exact: true }).click()
   await expect(page.locator('[data-timeline-zoom]')).toHaveText('Normal')
   await expect(page).not.toHaveURL(/zoom=/)
+})
+
+test('the timeline opens on today, and the Today action returns to it', async ({ page }) => {
+  await openTimeline(page)
+  const marker = page.locator('[data-timeline-today]')
+  // Visible means in the axis's own slice, beside the frozen column rather than under it.
+  const markerIsVisible = () =>
+    marker.evaluate((el) => {
+      const scroller = el.closest('[data-timeline-scroll]')!.getBoundingClientRect()
+      const labels = el.closest('[data-timeline-scroll]')!.querySelector('[data-timeline-labels]')!.getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      return box.right >= labels.right && box.left <= scroller.right
+    })
+  await expect.poll(markerIsVisible).toBe(true)
+
+  const scroller = page.locator('[data-timeline-scroll]')
+  await scroller.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+  })
+  await expect.poll(markerIsVisible).toBe(false)
+
+  await page.getByRole('button', { name: 'Go to today' }).click()
+  await expect.poll(markerIsVisible).toBe(true)
+})
+
+test('the timeline controls act without dismissing an open item panel', async ({ page }) => {
+  await openTimeline(page)
+  await page
+    .locator('[data-timeline-label-id="init-signup-redesign"]')
+    .getByRole('button', { name: /^Signup redesign/ })
+    .click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+
+  // The mousedown that precedes these clicks must not be read as a click on empty space.
+  await page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: 'Wide', exact: true }).click()
+  await expect(page.locator('[data-timeline-zoom]')).toHaveText('Wide')
+  await expect(panel).toBeVisible()
+
+  await page.getByRole('button', { name: 'Go to today' }).click()
+  await expect(panel).toBeVisible()
 })
 
 test('a shared link opens the reading it names, and a width it does not know is dropped', async ({ page }) => {
@@ -146,11 +189,48 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   await expect(selfserve).toBeVisible()
   await expect(selfserve).toHaveAttribute('data-timeline-child', 'initiative')
 
+  // The heading is the leftmost label in its lane; the first child is indented to its right.
+  const [parentTitle, childTitle] = await Promise.all([
+    page.locator('[data-timeline-label-id="init-revenue"]').getByRole('button', { name: /^Recurring revenue engine/ }).boundingBox(),
+    selfserve.getByRole('button', { name: /^Self-serve growth/ }).boundingBox(),
+  ])
+  expect(parentTitle, 'the heading is drawn').not.toBeNull()
+  expect(childTitle, 'the child is drawn').not.toBeNull()
+  expect(parentTitle!.x).toBeLessThan(childTitle!.x)
+
+  // The frozen side panel carries the heading's board, load and undated work, not just a title.
+  const revenue = page.locator('[data-timeline-group-id="init-revenue"]')
+  await expect(revenue).toContainText('Digital line of business')
+  await expect(revenue).toContainText('below')
+  await expect(revenue).toContainText('undated')
+  await expect(revenue).toContainText(/children /)
+
+  // Guides tie a child to its parent, and a dashed rail marks the window the work below covers.
+  await expect(page.locator('[data-timeline-connector="branch"]').first()).toBeVisible()
+  await expect(page.locator('[data-timeline-connector="trunk"]').first()).toBeVisible()
+  await expect(page.locator('[data-timeline-rollup-id="init-revenue"]')).toHaveCount(1)
+
   // A team board's card below the nested initiative is part of the plan, and says whose it is.
   const invoice = page.locator('[data-timeline-label-id="st-invoice-numbering"]')
   await expect(invoice).toBeVisible()
   await expect(invoice).toHaveAttribute('data-timeline-child', 'card')
   await expect(invoice).toContainText('Team Atlas')
+  await expect(invoice).toContainText('User Story')
+
+  // A due date is a promise beside the target window: it is written in the row and marked on
+  // the axis, even though the task's target end is a later day. A promise before that target is
+  // called out; a promise on the target end is not.
+  const redesign = page.locator('[data-timeline-label-id="init-signup-redesign"]')
+  await expect(redesign).toContainText(/due Nov 4/)
+  await expect(redesign).toContainText('due before target')
+  await expect(page.locator('[data-timeline-due-id="init-signup-redesign"]')).toHaveAttribute(
+    'data-timeline-due-before-target',
+    'true',
+  )
+  await expect(page.locator('[data-timeline-due-id="st-payment-retries"]')).toHaveAttribute(
+    'data-timeline-due-before-target',
+    'false',
+  )
 
   // Collapsing closes the child rows and keeps the heading and the other swimlane.
   await page.locator('[data-timeline-group-toggle="init-revenue"]').click()
@@ -163,4 +243,27 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   // A child row is a way into the item, not a reschedule.
   await selfserve.getByRole('button', { name: /Self-serve growth/ }).click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
+})
+
+test('the axis begins and ends on the work, and the last milestone labels inward', async ({ page }) => {
+  await page.goto('/app?board=b-delivery&view=timeline&zoom=wide')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+
+  const days = page.locator('[data-timeline-day]')
+  await expect(days.first()).toHaveAttribute('data-timeline-day', '2026-09-25')
+  await expect(days.last()).toHaveAttribute('data-timeline-day', '2027-04-30')
+
+  // September is the six days that carry work, not a whole blank month before the plan.
+  const september = page.locator('[data-timeline-month="2026-9"]')
+  await expect(september).toHaveCount(1)
+  expect(Math.round((await september.boundingBox())!.width)).toBe(6 * 56)
+
+  const milestone = page.locator('[data-timeline-milestone-id="init-data"]')
+  const marker = milestone.locator('[data-timeline-milestone-from]')
+  const label = milestone.locator('[data-timeline-milestone-label]')
+  const [markerBox, labelBox] = await Promise.all([marker.boundingBox(), label.boundingBox()])
+  expect(markerBox, 'the marker is drawn').not.toBeNull()
+  expect(labelBox, 'the label is drawn').not.toBeNull()
+  // The label names the final day from inside the axis, to the left of its marker.
+  expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(markerBox!.x + 1)
 })
