@@ -125,7 +125,7 @@ describe('initiative health', () => {
     graph.placements = graph.placements.map((p) => ({ ...p, laneEnteredAt: NOW - 30 * DAY }))
     const stale = initiativeHealth('init', graph, NOW)
     expect(stale.flags.map((f) => f.flag)).toEqual(['stale'])
-    expect(stale.flags[0].label).toBe('still 30d')
+    expect(stale.flags[0].label).toBe('Stale 30d')
     expect(stale.level).toBe('watch') // a watch, not a hard stop: nobody has said it is stuck
 
     // One card moving resets it: the newest arrival governs, not the oldest.
@@ -136,7 +136,7 @@ describe('initiative health', () => {
     graph.placements = graph.placements.map((p) => ({ ...p, laneEnteredAt: undefined }))
     expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
 
-    // And a delivered initiative is not "still" anything, however long ago it stopped.
+    // And a delivered initiative is not "Stale" anything, however long ago it stopped.
     graph.placements = graph.placements.map((p) => ({ ...p, laneEnteredAt: NOW - 30 * DAY, laneId: 'done' }))
     expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
   })

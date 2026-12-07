@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ATTENTION_TILES, boardAttention, orderRows } from './attention'
+import { ATTENTION_TILES, boardAttention, linkedBoardAttention, orderRows } from './attention'
 import type { Graph } from './derive'
 import { STALE_AFTER_DAYS } from './filters'
 import type { Board, BoardFlow, Edge, IssueType, Item, Lane, Placement, Stage } from './types'
@@ -319,12 +319,14 @@ describe('the status column', () => {
 
 describe('board attention on a coordination board', () => {
   const initiativeType: IssueType = { id: 't-initiative', name: 'Initiative', color: '#6366f1' }
-  const program: Board = { id: 'p', name: 'Programme', band: 'program', description: '' }
+  const program: Board = { id: 'p', name: 'Programme', band: 'program', description: '', linkedBoardIds: ['t'] }
+  const team: Board = { id: 't', name: 'Team', band: 'team', description: '' }
 
-  it('reads the board\'s own initiatives through the health rules', () => {
+  it('reads linked initiatives through the health rules, not the program\'s own', () => {
     const items = [
       card('init', { typeId: 't-initiative', dueDate: '2026-10-01' }),
       card('init2', { typeId: 't-initiative', assignees: ['u-1'], dueDate: iso(NOW + 3 * DAY), targetStartDate: iso(NOW - 5 * DAY) }),
+      card('own', { typeId: 't-initiative', dueDate: '2026-10-01' }),
       card('k1', { assignees: [], blocked: true }),
       card('k2', { assignees: [] }),
     ]
@@ -338,30 +340,35 @@ describe('board attention on a coordination board', () => {
       // k1 waits on k2: the initiative's work below has an open dependency.
       links: [{ id: 'l1', from: 'k2', to: 'k1' }],
       placements: [
-        at('init', 'init-ip', NOW - 30 * DAY, 'p'),
-        at('init2', 'init-backlog', NOW - 2 * DAY, 'p'),
+        // The program's own initiative has a signal, but it is not linked work.
+        at('own', 'own-init', NOW - 30 * DAY, 'p'),
+        at('init', 'team-init-ip', NOW - 30 * DAY, 't'),
+        at('init2', 'team-init-backlog', NOW - 2 * DAY, 't'),
         // The work below lives on a team board; only its stage and stamp are read here.
         at('k1', 'team-ip', NOW - 30 * DAY, 't'),
         at('k2', 'team-ip', NOW - 30 * DAY, 't'),
       ],
       lanes: [
         root('p', INIT),
-        lane('init-ip', 'inProgress', 'p', INIT),
-        lane('init-backlog', 'backlog', 'p', INIT),
+        lane('own-init', 'inProgress', 'p', INIT),
         root('t'),
         lane('team-ip', 'inProgress', 't'),
+        lane('team-init-ip', 'inProgress', 't', INIT),
+        lane('team-init-backlog', 'backlog', 't', INIT),
       ],
     }
 
-    const attention = boardAttention(graph, 'p', [initiativeType], flows('p'), { boards: [program], now: NOW })
-    expect(attention.population).toBe('initiatives')
+    const attention = linkedBoardAttention(graph, 'p', [initiativeType], { boards: [program, team], now: NOW })
+    expect(attention.population).toBe('linked')
     expect(attention.rows).toHaveLength(2)
     const row = attention.rows[0]
     expect(row.item.id).toBe('init')
     // Its section is derived from the work below, so it reads in the same words as the column.
     expect(row.status).toBe('In Progress')
     expect(row.stage).toBe('inProgress')
+    expect(row.boardId).toBe('t')
     expect(row.ageDays).toBe(30)
+    expect(attention.rows.map((r) => r.item.id)).not.toContain('own')
     expect(row.signals.map((s) => s.key)).toEqual(['blocked', 'waiting', 'overdue', 'stale', 'unassigned'])
     expect(row.signals.find((s) => s.key === 'blocked')?.why).toContain('blocked')
     expect(row.signals.find((s) => s.key === 'waiting')?.why).toContain('waits')
@@ -381,6 +388,27 @@ describe('board attention on a coordination board', () => {
       stale: 1,
       unassigned: 1,
     })
+  })
+
+  it('keeps the board\'s own initiatives as its attention population', () => {
+    const graph: Graph = {
+      items: [
+        card('own', { typeId: 't-initiative', dueDate: '2026-10-01' }),
+        card('linked', { typeId: 't-initiative', dueDate: '2026-10-01' }),
+      ],
+      edges: [],
+      links: [],
+      placements: [at('own', 'own-init', NOW - 30 * DAY, 'p'), at('linked', 'team-init-ip', NOW - 30 * DAY, 't')],
+      lanes: [
+        root('p', INIT),
+        lane('own-init', 'inProgress', 'p', INIT),
+        root('t'),
+        lane('team-init-ip', 'inProgress', 't', INIT),
+      ],
+    }
+    const attention = boardAttention(graph, 'p', [initiativeType], flows('p'), { boards: [program, team], now: NOW })
+    expect(attention.population).toBe('initiatives')
+    expect(attention.rows.map((row) => row.item.id)).toEqual(['own'])
   })
 
   it('leaves finished initiatives out of the population', () => {

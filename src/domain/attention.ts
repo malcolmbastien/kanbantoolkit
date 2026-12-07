@@ -51,6 +51,8 @@ export interface AttentionSignal {
 
 export interface AttentionRow {
   item: Item
+  /** The board this row was read from, when it is not the board in front of the reader. */
+  boardId?: string
   /** Where it sits: the lane path on a card, the derived section on an initiative. */
   status: string
   /** The stage the row reads as, when it has one. */
@@ -73,7 +75,7 @@ export interface AttentionCounts {
 
 export interface Attention {
   /** Which workflow the board was read for, so a surface can explain itself honestly. */
-  population: 'cards' | 'initiatives'
+  population: 'cards' | 'initiatives' | 'linked'
   /** Every attention item, those with signals first. The counts are taken from this array. */
   rows: AttentionRow[]
   counts: AttentionCounts
@@ -109,6 +111,27 @@ export function boardAttention(
 ): Attention {
   const makesCards = !isAggregating(boards.find((b) => b.id === boardId))
   const rows = makesCards ? cardRows(graph, boardId, flows, now) : initiativeRows(graph, boardId, issueTypes, now, boards)
+  return { population: makesCards ? 'cards' : 'initiatives', rows: orderRows(rows), counts: countsOf(rows) }
+}
+
+/**
+ * The linked work a program coordinates, for the dashboard's Needs attention reading.
+ *
+ * This is deliberately separate from `boardAttention`: a program's own attention population is
+ * still its own initiatives, which is what the workspace card and the API read. The dashboard asks
+ * a second question — what is happening on the boards this program links — and this answers it.
+ */
+export function linkedBoardAttention(
+  graph: Graph,
+  boardId: string,
+  issueTypes: IssueType[],
+  { boards = [], now = Date.now() }: { boards?: Board[]; now?: number } = {},
+): Attention {
+  const rows = linkedInitiativeRows(graph, boardId, issueTypes, now, boards)
+  return { population: 'linked', rows: orderRows(rows), counts: countsOf(rows) }
+}
+
+function countsOf(rows: AttentionRow[]): AttentionCounts {
   const counts: AttentionCounts = {
     blocked: 0,
     waiting: 0,
@@ -119,7 +142,7 @@ export function boardAttention(
     unassigned: 0,
   }
   for (const row of rows) for (const signal of row.signals) counts[signal.key] += 1
-  return { population: makesCards ? 'cards' : 'initiatives', rows: orderRows(rows), counts }
+  return counts
 }
 
 /** Loudest first; work nobody has judged goes after every priority. */
@@ -168,6 +191,7 @@ function cardRows(graph: Graph, boardId: string, flows: BoardFlow[], now: number
     const age = ageDays(placement, now)
     rows.push({
       item,
+      boardId,
       status: cardStatus(graph, placement, stage),
       stage,
       ...(age !== undefined ? { ageDays: age } : {}),
@@ -295,84 +319,124 @@ function initiativeRows(
   const population = isPortfolio(boards.find((b) => b.id === boardId))
     ? portfolioInitiatives(graph, boards, boardId, issueTypes)
     : boardInitiatives(graph, boardId, issueTypes)
+  return population.flatMap((item) => {
+    const row = initiativeRow(graph, item, boardId, now)
+    return row ? [row] : []
+  })
+}
+
+/**
+ * The work a program coordinates, read from the boards it links.
+ *
+ * A program's own initiatives are already in the Initiatives table with their health; the linked
+ * boards' initiatives are the work it can otherwise only see by opening a band. An initiative
+ * placed on the program itself stays out of this list: it is the program's own work, not a linked
+ * board's. A linked board is read directly; its bands are its own initiatives, so nesting the
+ * humans' aggregation again is not this reading.
+ */
+function linkedInitiativeRows(
+  graph: Graph,
+  boardId: string,
+  issueTypes: IssueType[],
+  now: number,
+  boards: Board[],
+): AttentionRow[] {
+  const board = boards.find((b) => b.id === boardId)
+  const own = new Set(boardInitiatives(graph, boardId, issueTypes).map((item) => item.id))
+  const seen = new Set<string>()
   const rows: AttentionRow[] = []
-  for (const item of population) {
-    const bucket = rollupOf(item.id, graph).bucket
-    if (bucket === 'done') continue
-    const placement = graph.placements.find((p) => p.boardId === boardId && p.itemId === item.id)
-    const age = ageDays(placement, now)
-    const health = initiativeHealth(item.id, graph, now)
-    const stale = health.flags.find((f) => f.flag === 'stale')
-    const unowned = health.flags.find((f) => f.flag === 'unowned')
-
-    const signals: AttentionSignal[] = []
-    const blockedFlag = health.flags.find((f) => f.flag === 'blocked')
-    if (item.blocked) {
-      signals.push({
-        key: 'blocked',
-        label: 'Blocked',
-        why: item.blockedReason ? `Blocked — ${item.blockedReason}` : 'It is explicitly blocked',
-        tone: 'risk',
-      })
-    } else if (blockedFlag) {
-      signals.push({ key: 'blocked', label: 'Blocked', why: blockedFlag.why, tone: 'risk' })
+  for (const linkedId of new Set(board?.linkedBoardIds ?? [])) {
+    const linked = boards.find((b) => b.id === linkedId)
+    if (!linked || linked.archived) continue
+    for (const item of boardInitiatives(graph, linked.id, issueTypes)) {
+      if (own.has(item.id) || seen.has(item.id)) continue
+      const row = initiativeRow(graph, item, linked.id, now)
+      if (!row) continue
+      seen.add(item.id)
+      rows.push(row)
     }
-
-    // The initiative's own dependency links first, then the work below: both mean it cannot
-    // proceed, and the health flag already says the second in the same words as the health column.
-    const ownWaits = openDependenciesOf(item.id, graph)
-    const waitingFlag = health.flags.find((f) => f.flag === 'waiting')
-    if (ownWaits.length > 0) {
-      signals.push({
-        key: 'waiting',
-        label: 'Waiting on',
-        why: `Waits on ${ownWaits.length} item${ownWaits.length === 1 ? '' : 's'} that ${ownWaits.length === 1 ? 'is' : 'are'} not done`,
-        tone: 'risk',
-      })
-    } else if (waitingFlag) {
-      signals.push({ key: 'waiting', label: 'Waiting on', why: waitingFlag.why, tone: 'risk' })
-    }
-
-    if (isOverdue(item, false, now)) {
-      signals.push({
-        key: 'overdue',
-        label: 'Overdue',
-        why: `Its due date (${item.dueDate}) has passed`,
-        tone: 'risk',
-      })
-    }
-    const due = dueState(item.dueDate, false, now)
-    if (due?.tone === 'soon') {
-      signals.push({
-        key: 'dueSoon',
-        label: 'Due soon',
-        why:
-          due.days === 0
-            ? `Due today — ${dueDay(due.date)}`
-            : `Due ${dueDay(due.date)} — in ${due.days} day${due.days === 1 ? '' : 's'}`,
-        tone: 'watch',
-      })
-    }
-    const lateStart = lateStartDay(item.targetStartDate, bucket, now)
-    if (lateStart) {
-      signals.push({
-        key: 'lateStart',
-        label: 'Late start',
-        why: `Its planned start (${lateStart}) passed and it has not started`,
-        tone: 'watch',
-      })
-    }
-    // Staleness and ownership below are the health rules' own readings, so the dashboard and the
-    // initiative's health column speak about the same work in the same words.
-    if (stale) signals.push({ key: 'stale', label: 'Stale', why: stale.why, tone: 'watch' })
-    if (unowned) signals.push({ key: 'unassigned', label: 'Unowned', why: unowned.why, tone: 'watch' })
-    rows.push({
-      item,
-      status: STAGE_LABELS[bucket],
-      stage: bucket,
-      ...(age !== undefined ? { ageDays: age } : {}),
-      signals,
-    })
   }
   return rows
+}
+
+/** One initiative's attention reading, from the board that carries it. */
+function initiativeRow(graph: Graph, item: Item, boardId: string, now: number): AttentionRow | undefined {
+  if (item.archived) return undefined
+  const bucket = rollupOf(item.id, graph).bucket
+  if (bucket === 'done') return undefined
+  const placement = graph.placements.find((p) => p.boardId === boardId && p.itemId === item.id)
+  const age = ageDays(placement, now)
+  const health = initiativeHealth(item.id, graph, now)
+  const stale = health.flags.find((f) => f.flag === 'stale')
+  const unowned = health.flags.find((f) => f.flag === 'unowned')
+
+  const signals: AttentionSignal[] = []
+  const blockedFlag = health.flags.find((f) => f.flag === 'blocked')
+  if (item.blocked) {
+    signals.push({
+      key: 'blocked',
+      label: 'Blocked',
+      why: item.blockedReason ? `Blocked — ${item.blockedReason}` : 'It is explicitly blocked',
+      tone: 'risk',
+    })
+  } else if (blockedFlag) {
+    signals.push({ key: 'blocked', label: 'Blocked', why: blockedFlag.why, tone: 'risk' })
+  }
+
+  // The initiative's own dependency links first, then the work below: both mean it cannot
+  // proceed, and the health flag already says the second in the same words as the health column.
+  const ownWaits = openDependenciesOf(item.id, graph)
+  const waitingFlag = health.flags.find((f) => f.flag === 'waiting')
+  if (ownWaits.length > 0) {
+    signals.push({
+      key: 'waiting',
+      label: 'Waiting on',
+      why: `Waits on ${ownWaits.length} item${ownWaits.length === 1 ? '' : 's'} that ${ownWaits.length === 1 ? 'is' : 'are'} not done`,
+      tone: 'risk',
+    })
+  } else if (waitingFlag) {
+    signals.push({ key: 'waiting', label: 'Waiting on', why: waitingFlag.why, tone: 'risk' })
+  }
+
+  if (isOverdue(item, false, now)) {
+    signals.push({
+      key: 'overdue',
+      label: 'Overdue',
+      why: `Its due date (${item.dueDate}) has passed`,
+      tone: 'risk',
+    })
+  }
+  const due = dueState(item.dueDate, false, now)
+  if (due?.tone === 'soon') {
+    signals.push({
+      key: 'dueSoon',
+      label: 'Due soon',
+      why:
+        due.days === 0
+          ? `Due today — ${dueDay(due.date)}`
+          : `Due ${dueDay(due.date)} — in ${due.days} day${due.days === 1 ? '' : 's'}`,
+      tone: 'watch',
+    })
+  }
+  const lateStart = lateStartDay(item.targetStartDate, bucket, now)
+  if (lateStart) {
+    signals.push({
+      key: 'lateStart',
+      label: 'Late start',
+      why: `Its planned start (${lateStart}) passed and it has not started`,
+      tone: 'watch',
+    })
+  }
+  // Staleness and ownership below are the health rules' own readings, so the dashboard and the
+  // initiative's health column speak about the same work in the same words.
+  if (stale) signals.push({ key: 'stale', label: 'Stale', why: stale.why, tone: 'watch' })
+  if (unowned) signals.push({ key: 'unassigned', label: 'Unowned', why: unowned.why, tone: 'watch' })
+  return {
+    item,
+    boardId,
+    status: STAGE_LABELS[bucket],
+    stage: bucket,
+    ...(age !== undefined ? { ageDays: age } : {}),
+    signals,
+  }
 }

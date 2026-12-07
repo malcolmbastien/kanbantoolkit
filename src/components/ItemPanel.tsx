@@ -664,7 +664,7 @@ export function ItemPanel({ itemId }: Props) {
    * the description field would be a drawer that stutters.
    */
   // One of the rules counts days, so the day is part of the key: a drawer left open overnight must
-  // not go on saying "still 12d".
+  // not go on saying "Stale 12d".
   const today = Math.floor(Date.now() / 86_400_000)
   const warnings = useMemo(() => {
     if (!isInitiative || item.archived || complete) return []

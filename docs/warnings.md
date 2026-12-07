@@ -62,7 +62,7 @@ The flags themselves:
 | **N blocked** | risk | N cards below are explicitly blocked and still open. | They are unblocked or finished. |
 | **N waiting** | risk | N cards below wait on work that is not done. | That work is done, or the links are removed. |
 | **N discarded** | watch | N items below were discarded. They remain in the hierarchy as history but no longer count toward progress. Reported in the drawer and the dashboard's health reading, not as a badge on the card face. | The items are restored, or the initiative is discarded or re-planned. |
-| **still Nd** | watch | The initiative is committed (Not Started or In Progress) and nothing below it has moved for at least 14 days. Where the last movement is unknown, the flag is not raised. | Something below moves. |
+| **Stale Nd** | watch | The initiative is committed (Not Started or In Progress) and nothing below it has moved for at least 14 days. Where the last movement is unknown, the flag is not raised. | Something below moves. |
 | **N unowned** | watch | N cards in progress below have no assignee. | Each gets an owner, or leaves In Progress. |
 | **N late start** | watch | N cards below are past their planned target start and have not begun. The rule is the same one a card's own **Late start** badge and the dashboard's attention list read, so a child cannot be late in one place and not another. | The work starts, or each target start moves. |
 | **N backlog** | watch | The initiative is committed, but N of the items below are in Backlog. | Those cards leave Backlog, or the initiative returns to Backlog. |
@@ -85,7 +85,7 @@ them:
 | **Overdue** | risk | Its due date has passed and it is not done. | It is done, or the date is moved. |
 | **Due soon** | watch | Its due date falls inside the next seven days — the window the board's **Due soon** filter names — and it is not done. A row never carries both **Overdue** and **Due soon**: a passed day is late, not soon. | It is done, or the date moves out of the window. |
 | **Late start** | watch | Its planned target start has passed and it has **not started**: a card in Backlog or Not Started, an initiative whose derived section is Backlog or Not Started. The date is the plan; the board's stage records whether work began, so an item under way is not late. An item with no planned start says nothing. | The work starts, or the target start is moved. |
-| **Stale** | watch | On a card: it has sat in Not Started or In Progress for at least 14 days. On an initiative: the health rule **still Nd**. A card in Backlog can show an age badge but is not stale. | It moves. |
+| **Stale** | watch | On a card: it has sat in Not Started or In Progress for at least 14 days. On an initiative: the health rule **Stale Nd**. A card in Backlog can show an age badge but is not stale. | It moves. |
 | **Unowned** | watch | On a card: it is **In Progress** and nobody is assigned. On an initiative: the health rule **N unowned**, counting In Progress cards below with no owner. Work that has not started does not need an owner yet. | Assign somebody, or the work leaves In Progress. |
 
 The table also names each item's **Priority** — Urgent, High, Medium or Low; an unprioritised item
@@ -93,16 +93,27 @@ shows a dash. The list leads with the highest priority, so an urgent card with o
 before a low card with several. Within a priority the order is unchanged: more signals first, then
 the longest-known age, then the title. Work nobody has prioritised comes after the judged rows.
 
-The band opens with **All issues**, the default view: every item carrying at least one signal. It is a
-way back from a filter rather than a signal of its own, the one tile with no tone.
+On a team board the band opens with **All issues** — every card carrying a signal. On a program
+board it opens with **All linked** — every linked initiative carrying a signal. On a portfolio board
+no tile is selected until you choose one; the table below starts with every initiative. The all tile
+is a way back from a filter rather than a signal of its own, the one tile with no tone.
 
 The dashboard's initiatives table also shows the **Health** column with each flag. Its **Dates**
 column reads the target window, with the initiative's due date — and its own overdue chip — under it.
-The initiative cell names the initiative and, when it has child initiatives, how many; the child card
-pips are not repeated there, because **Work progress** and **Health** already carry those readings.
+The initiative cell names the initiative, its board's **Kind** where one is set, and when it has child
+initiatives, how many; the child card pips are not repeated there, because **Work progress** and
+**Health** already carry those readings.
 A health reason that names particular cards names them in its explanation, and opening one of those
 cards shows the same reason under **From the parent initiative**, with a link back to the initiative.
 A rule the card already shows as its own warning is not repeated in the parent section.
+On a **program** board the Initiatives table is the work the board tracks; **Needs attention** is its
+own list of initiatives from the boards it links. Each linked row names the board that carries it,
+and opening a row takes you to that board. A program's own initiatives are not repeated in the linked
+list. **Linked work** summarises each linked board's initiatives by derived status, open count and
+attention count; choosing a card opens that board. On a **portfolio** board the band is a filter for the Initiatives table: no tile is selected
+until you choose one, **All warnings** narrows to the initiatives carrying any signal, and clearing
+the filter returns to every initiative. On a **team** board the band is its own review list of cards,
+which is a different population from the initiative table.
 
 ## On a portfolio board
 

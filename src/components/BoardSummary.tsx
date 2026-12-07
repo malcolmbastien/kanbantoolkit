@@ -139,7 +139,7 @@ export function BoardSummary({
    * is most of them — does not touch the work, so it does not recompute this.
    *
    * The day is part of the key because one of the rules counts days: without it a board left open
-   * overnight would go on saying "still 12d".
+   * overnight would go on saying "Stale 12d".
    */
   const today = Math.floor(Date.now() / 86_400_000)
   // The ids as one string, because the array is rebuilt on every render by whoever passes it and

@@ -33,6 +33,13 @@ belongs to the team that does it.
 A program answers what a single team cannot: which initiatives are moving, which are blocked or
 waiting, which teams depend on each other.
 
+On the **Dashboard**, the Initiatives table is the program's own tracked work; **Needs attention**
+reads the initiatives from the boards it links, names the board that carries each one, and opens that
+board when a row is chosen. In place of a cards-flow reading, **Linked work** summarises each linked
+board: its initiatives by derived status, how many are open, and how many need attention. Choosing a
+card opens that board. An initiative row shows its board's **Kind** where one is set; the generic
+**Initiative** type is not repeated.
+
 On the **Timeline**, a program board groups the board's own top-level initiatives into collapsible
 swimlanes. Each lane heads with the top-level initiative's own target window, then every dated
 descendant — nested initiatives and the cards that carry them, wherever those live — on an indented
@@ -56,7 +63,8 @@ one objective, and mapping it to another moves it.
 
 A portfolio has no cards flow and no bands. Its links to programs still exist for the rollup, but this
 surface reads the work by objective rather than by team, so a reader sees whether the strategy is
-covered rather than which squad is busiest.
+covered rather than which squad is busiest. Its dashboard does not show a cards-flow reading either;
+cards live on the team boards beneath it.
 
 <img src="img/guide/portfolio-overview.webp" alt="The Company Strategy portfolio board: Portfolio at a glance above objective flows for Grow activation, Improve reliability and Reduce cost to serve" width="1100">
 

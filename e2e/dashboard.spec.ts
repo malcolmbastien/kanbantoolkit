@@ -54,6 +54,81 @@ test('the attention tiles fill every row, and All issues is the way back', async
   await expect(page.locator('[data-attention-summary]')).toContainText('need a look')
 })
 
+test('a program dashboard separates its own initiatives from linked attention', async ({ page }) => {
+  await page.goto('/app?board=b-delivery&view=dashboard')
+  await expect(page.getByText(/The initiatives this board tracks/)).toBeVisible()
+  // A program holds no cards; in their place, the linked boards' initiatives are summarised.
+  await expect(page.getByRole('heading', { name: 'Linked work' })).toBeVisible()
+  await expect(page.getByText('Initiatives from the boards this program links.')).toBeVisible()
+  const linkedWork = page.locator('[data-linked-work-board]')
+  await expect(linkedWork).toHaveCount(2)
+  await expect(linkedWork.filter({ hasText: 'Team Atlas' })).toBeVisible()
+  await expect(linkedWork.filter({ hasText: 'Team Nova' })).toBeVisible()
+  await expect(page.getByText('Cards per column, and how long they have sat there.')).toHaveCount(0)
+
+  const own = page
+    .locator('table')
+    .filter({ has: page.getByRole('columnheader', { name: 'Initiative' }) })
+    .first()
+  await expect(own.locator('[data-item-row="init-checkout"]')).toBeVisible()
+  await expect(own.locator('[data-item-row="init-data"]')).toBeVisible()
+
+  const attention = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention' }) })
+  await expect(attention.locator('[data-attention-tile="all"]')).toContainText('All linked')
+  await expect(attention.getByRole('columnheader', { name: 'Initiative' })).toBeVisible()
+  // The program's own initiatives are not repeated as linked work.
+  await expect(attention.locator('[data-item-row="init-checkout"]')).toHaveCount(0)
+  await expect(attention.locator('[data-item-row="init-data"]')).toHaveCount(0)
+
+  // The linked rows say which board they came from, and include the linked initiative that needs a look.
+  await expect(attention.locator('[data-attention-board]').first()).toHaveText(/Team (Atlas|Nova)/)
+  await expect(attention).toContainText('Team Atlas')
+  await expect(attention).toContainText('Team Nova')
+  await expect(attention.locator('[data-item-row="init-signup-redesign"]')).toBeVisible()
+
+  // Linked initiatives carry the same status pill as the Initiatives table, not plain text.
+  const trialStatus = attention.locator('[data-item-row="init-trial"] [data-attention-status="notStarted"]')
+  await expect(trialStatus).toHaveText('Not Started')
+  await expect(trialStatus).toHaveClass(/bg-blue-50/)
+})
+
+test('a coordination dashboard filters its initiatives instead of listing them twice', async ({ page }) => {
+  await page.goto('/app?board=b-strategy&view=dashboard')
+  const attention = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention' }) })
+
+  // The band is a filter over the Initiatives table, not a second table of the same rows.
+  await expect(attention.getByRole('table')).toHaveCount(0)
+  const all = attention.locator('[data-attention-tile="all"]')
+  await expect(all).toContainText('All warnings')
+  await expect(all).not.toHaveAttribute('aria-pressed', 'true')
+
+  const rows = page
+    .locator('table')
+    .filter({ has: page.getByRole('columnheader', { name: 'Initiative' }) })
+    .locator('tbody tr[data-item-row]')
+  // The default table is every initiative, including the ones without a warning.
+  await expect(rows).toHaveCount(4)
+
+  // All warnings means every initiative that carries any warning, not every initiative.
+  await all.click()
+  await expect(all).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows).toHaveCount(3)
+  await expect(page.locator('[data-attention-summary]')).toContainText('All warnings')
+  await expect(page.locator('[data-attention-summary]')).toContainText('3 of 4 initiatives')
+
+  await all.click()
+  await expect(rows).toHaveCount(4)
+
+  const blocked = attention.locator('[data-attention-tile="blocked"]')
+  await blocked.click()
+  await expect(rows).toHaveCount(2)
+  await expect(page.locator('[data-attention-summary]')).toContainText('Blocked')
+  await expect(page.locator('[data-attention-summary]')).toContainText('2 of 4 initiatives')
+
+  await blocked.click()
+  await expect(rows).toHaveCount(4)
+})
+
 test('Needs attention shows priority, and the urgent work leads', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=dashboard')
   const attention = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention' }) })
@@ -66,6 +141,11 @@ test('Needs attention shows priority, and the urgent work leads', async ({ page 
   // the board, so its ancestors would be context the reader cannot see.
   const sso = rows.filter({ hasText: 'Add SSO for enterprise tenants' })
   await expect(sso.locator('td').nth(2)).toHaveText('Dev')
+  // The attention table uses the same stage pill as the Initiatives table, even when the row
+  // names a more specific lane like Dev.
+  const statusPill = sso.locator('[data-attention-status="inProgress"]')
+  await expect(statusPill).toHaveText('Dev')
+  await expect(statusPill).toHaveClass(/bg-violet-50/)
   // Not Started work with no owner is not a finding; In Progress work is.
   const notStarted = rows.filter({ hasText: 'Migrate invoice numbering' })
   await expect(notStarted).not.toContainText('Unowned')
@@ -141,6 +221,14 @@ test('the initiatives table does not repeat the child pips', async ({ page }) =>
   // keeps the child count, not a second set of pips.
   await expect(row.locator('[data-child-pip]')).toHaveCount(0)
   await expect(row.locator('td').first()).toContainText('1 child initiative')
+})
+
+test('an initiative row shows its board kind when one is set', async ({ page }) => {
+  await page.goto('/app?board=b-lob&view=dashboard')
+  const attention = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention' }) })
+  const kind = attention.locator('[data-attention-kind]').first()
+  await expect(kind).toBeVisible()
+  await expect(kind).toHaveText('Workstream')
 })
 
 test('a parent initiative warning is visible on the child card', async ({ page }) => {

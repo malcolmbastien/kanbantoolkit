@@ -126,7 +126,7 @@ export function initiativeHealth(id: string, graph: Graph, now = Date.now()): In
     const days = Math.floor((now - newest) / DAY_MS)
     flags.push({
       flag: 'stale',
-      label: `still ${days}d`,
+      label: `Stale ${days}d`,
       why: `Nothing below it has moved for ${days} days`,
       tone: 'watch',
     })
