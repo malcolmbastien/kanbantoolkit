@@ -28,6 +28,17 @@ npm run scan         # the dependency rule: no forbidden services
 CI runs those and the rest — `npm run build`, `npm run lint`, `npm run spec:validate`, `npm run test:e2e`, `npm run site:check`,
 `npm run docs:check`, `npm run size`, `npm run smoke:node`. Run the ones your change touches.
 
+To run the whole CI surface before pushing:
+
+```bash
+npm run ci:local
+```
+
+It runs `npm ci`, every check above and the full browser matrix with `CI=1`. That last part matters:
+without it Playwright reuses a local server, so a stale build, database or lock can make a local run
+green while CI starts fresh and fails. Add `-- --no-install` to skip the reinstall, and stop any
+running dev or test server first so the fresh CI servers can bind their ports.
+
 The browser suite needs its engines once:
 
 ```bash

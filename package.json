@@ -36,6 +36,7 @@
     "scan": "bash scripts/scan-deps.sh",
     "portable": "bash scripts/check-portable.sh",
     "test:e2e": "playwright test",
+    "ci:local": "bash scripts/ci-local.sh",
     "site:check": "node scripts/check-site.mjs",
     "docs:check": "node scripts/check-docs.mjs",
     "spec:validate": "openspec validate --all --strict",

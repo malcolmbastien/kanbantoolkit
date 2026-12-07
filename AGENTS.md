@@ -282,4 +282,5 @@ npm test             # vitest: the unit and server tests
 npm run scan         # the forbidden-services rule (scripts/scan-deps.sh)
 npm run portable     # the portable core imports no Cloudflare binding
 npm run test:e2e     # Playwright, against the built app
+npm run ci:local     # the CI checks and browser matrix, with CI=1
 ```
