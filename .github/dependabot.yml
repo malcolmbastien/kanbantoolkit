@@ -1,0 +1,36 @@
+version: 2
+updates:
+  # The lockfile is what an instance installs. Group security updates so a fix is one review, and
+  # keep ordinary version bumps separate so a feature change is not hidden inside it.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+      development:
+        applies-to: version-updates
+        dependency-type: development
+        update-types: ['minor', 'patch']
+    ignore:
+      # A major is a decision with its own task, not a bot commit.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  # Actions are pinned by commit in the workflow. Dependabot moves the pin and the comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  # The Dockerfile names a multi-architecture digest. Dependabot proposes the next one.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

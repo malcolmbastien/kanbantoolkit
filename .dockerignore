@@ -21,3 +21,13 @@ backups
 *.log
 .opencode
 .taskmaster
+
+# Secrets and machine state. A `.env` copied into the build context can land in a layer that anyone
+# who pulls the image can read, so the whole family is excluded except the documented example.
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler
+*.sqlite
+*.sqlite3

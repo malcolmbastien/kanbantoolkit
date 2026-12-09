@@ -68,6 +68,7 @@ the container is the install this project expects.
 | **[Admin, identity and roles](admin.md)** | the two axes — instance and workspace — and the roles each answers |
 | **[Lean metrics](metrics.md)** | what the Flow view measures, and what it will not become |
 | **[Collaboration](collaboration.md)** | how two people edit at once without losing a change |
+| **[Supply chain](security.md)** | how dependencies, Actions and the container base are pinned and audited |
 | **[The public site](public-site.md)** | what the project's site says, and why each page exists |
 
 ## If you are contributing

@@ -55,7 +55,7 @@
     "@tiptap/react": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
     "hono": "^4.13.21",
-    "ws": "^8.22.0"
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

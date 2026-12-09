@@ -16,6 +16,7 @@ import { serve, upgradeWebSocket } from '@hono/node-server'
 import type { Handler } from 'hono'
 import { WebSocketServer } from 'ws'
 import { createApp } from './app'
+import { clientIpFor } from './client-ip'
 import { consoleMailer } from './mail'
 import { smtpMailer } from './mail-smtp'
 import { liveCaller, publish, subscribe } from './live'
@@ -23,7 +24,7 @@ import { WORKSPACE_ID } from './auth/session'
 import { migrate } from './migrate'
 import type { Migration } from './migrate'
 import { openSqlite } from './sqlite'
-import { isProduction, saltProblem, workspaceName } from './config'
+import { devAuthProblem, isProduction, publicUrlProblem, saltProblem, trustProxy, workspaceName } from './config'
 import { JOBS, jobEnabled, runJob } from './jobs'
 import { fileBackups } from './file-backup'
 import { record } from './audit'
@@ -48,6 +49,22 @@ if (saltIssue) {
     process.exit(1)
   }
   console.warn(`kanbantoolkit: ${saltIssue}. This run generates one for the process instead.`)
+}
+
+/**
+ * Two misconfigurations that turn a served instance into somebody else's: a development door with
+ * no lock, and a public address whose cookie is not Secure. Both are refused here, before a port is
+ * bound, because neither is repairable by a request.
+ */
+const devAuthIssue = devAuthProblem(process.env)
+if (devAuthIssue) {
+  console.error(`kanbantoolkit cannot start: ${devAuthIssue}`)
+  process.exit(1)
+}
+const publicUrlIssue = publicUrlProblem(process.env)
+if (publicUrlIssue) {
+  console.error(`kanbantoolkit cannot start: ${publicUrlIssue}`)
+  process.exit(1)
 }
 
 /**
@@ -133,12 +150,28 @@ for (const job of JOBS) {
 const version = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string }).version
 const backups = databasePath === ':memory:' ? undefined : fileBackups(databasePath)
 
+/**
+ * The peer each request arrived from, captured from Node's socket.
+ *
+ * The runtime's `clientIp` receives a `Request`, and an address header on it is a claim rather than
+ * a fact. The socket is the fact, so the adapter's bindings are read once per request and kept here
+ * for the duration of that request. Nothing else stores an address.
+ */
+const peerByRequest = new WeakMap<Request, string>()
+const behindProxy = trustProxy(process.env)
+
 const app = createApp(
   {
     database: () => db,
-    // The runtime's own header. A self-hoster behind a proxy gets the forwarded address; anyone
-    // else gets `unknown` rather than a guess.
-    clientIp: (request) => request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown',
+    // The socket's peer by default. `X-Forwarded-For` is honoured only when the operator says a
+    // proxy they control sets it (`TRUST_PROXY`), because otherwise any client can name its own
+    // address and walk past the rate limits keyed on it.
+    clientIp: (request) =>
+      clientIpFor({
+        peer: peerByRequest.get(request),
+        forwardedFor: request.headers.get('x-forwarded-for'),
+        trustProxy: behindProxy,
+      }),
     // The bell, from this runtime's side: one process, one map of listeners.
     ...(live && { live: { publish: (_env: unknown, workspaceId: string, revision: number) => publish(workspaceId, revision) } }),
     ...(mail && { mail }),
@@ -311,6 +344,11 @@ serve(
   {
     fetch: (request, bindings) => {
       const env = bindings && typeof bindings === 'object' ? Object.assign(bindings, process.env) : process.env
+      // The socket peer, before the route reads it. A request that did not come through Node's
+      // adapter has no entry and is recorded as `unknown`, never as a guess.
+      const incoming = (bindings as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming
+      const peer = incoming?.socket?.remoteAddress
+      if (typeof peer === 'string' && peer) peerByRequest.set(request, peer)
       return app.fetch(request, env)
     },
     port,

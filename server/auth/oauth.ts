@@ -133,9 +133,10 @@ export async function profile(provider: Provider, accessToken: string): Promise<
   return {
     subject,
     email,
-    // An issuer that says an address is unverified is believed; one that says nothing is trusted,
-    // which is the usual shape for a tenant a company controls. Only an explicit `false` is refused.
-    emailVerified: raw.email_verified !== false,
+    // A claim that is not there is not a promise. Linking by address, admitting a domain and
+    // matching an invitation all read this, so only an explicit `true` from the issuer counts;
+    // absent and `false` are both "not verified" (task 263).
+    emailVerified: raw.email_verified === true,
     name: text(raw.name) || email,
   }
 }

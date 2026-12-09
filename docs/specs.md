@@ -18,6 +18,8 @@ to.
 | [`board-home`](../openspec/specs/board-home/spec.md) | The flat board list, per-board readings, descriptions, search and the home tab. |
 | [`dashboard-health`](../openspec/specs/dashboard-health/spec.md) | Dashboard status, attention signals and the separation of health level from warning reasons. |
 | [`card-alerts`](../openspec/specs/card-alerts/spec.md) | Where a card shows blocked and warning state at each detail level. |
+| [`timeline`](../openspec/specs/timeline/spec.md) | A Program board's timeline: swimlanes, dated descendants, the axis and its controls. |
+| [`auth-access`](../openspec/specs/auth-access/spec.md) | What an instance refuses at boot, which address a request is counted from, and when an issuer's address is trusted. |
 
 More capabilities are added as behaviour changes land. A capability is named for a
 durable system behaviour, not for the change that introduced it.

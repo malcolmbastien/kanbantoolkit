@@ -29,7 +29,8 @@ binding or an environment variable to a setting.
 | `DB_PATH` | `./kanbantoolkit.db` | The SQLite file. Unset puts it beside the working directory. The file **is** the instance. |
 | `STATIC_DIR` | `./dist` | Where the built site and app are. Unset assumes `dist/` under the working directory. |
 | `WORKSPACE_NAME` | `Kanban Toolkit` | What the installation calls the team, used when the workspace is created. It changes later only while the name is still the default set then; a name someone chose is never overwritten. |
-| `PUBLIC_URL` | the request's own origin | The address people use to reach the instance. Sign-in redirects are built from it, and an `https` address makes the session cookie `Secure`. Set it behind a proxy. |
+| `PUBLIC_URL` | the request's own origin | The address people use to reach the instance. Sign-in redirects are built from it, and an `https` address makes the session cookie `Secure`. Set it behind a proxy. A production instance **refuses to start** with a non-loopback `http` address, because that cookie is not `Secure`. |
+| `TRUST_PROXY` | off | Believe the first address in `X-Forwarded-For`. Set it only when a proxy you control sits in front and sets that header; without it the socket's peer is the address rate limits and audit hashes use. |
 | `LIVE` | on | Set to `0` to switch the live channel off. The app then polls the same feed, as on any host without a socket server. |
 | `WEBHOOKS` | on | Set to `0` to stop the outbound delivery timer. Events are still recorded; nothing is sent. |
 | `BACKUP_DIR` | a `backups` folder beside `DB_PATH` | Where Admin's file copies and the `backup` command write. |
@@ -62,7 +63,7 @@ and by the reset link an administrator mints.
 | `AUTH_OIDC_AUTHORIZE_ENDPOINT`, `AUTH_OIDC_TOKEN_ENDPOINT`, `AUTH_OIDC_USERINFO_ENDPOINT` | — | Where that issuer lives. All three are required and used as given. |
 | `AUTH_OIDC_LABEL` | the issuer's host | What the button says. |
 | `AUTH_OIDC_SCOPE` | `openid email profile` | What Kanban Toolkit asks for: an address and a name. |
-| `AUTH_DEV` | off | `AUTH_DEV=1` turns on a development identity: sign in with an address, no provider, no password. **Never set it on an instance anybody can reach** — it is a door with no lock. |
+| `AUTH_DEV` | off | `AUTH_DEV=1` turns on a development identity: sign in with an address, no provider, no password. **A production instance refuses to start with it set**, and the route answers 404 — it is a local trial's door with no lock. |
 
 ## Provisioning
 

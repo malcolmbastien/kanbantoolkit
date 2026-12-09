@@ -131,9 +131,60 @@ export function httpsConfigured(env: unknown): boolean {
 /**
  * The development identity switch. It is off unless it is asked for by name, so an instance that
  * is merely running locally is not an instance anyone can walk into.
+ *
+ * A production process refuses it outright (see `devAuthProblem`), and answers 404 regardless: a
+ * door with no lock is a local trial's convenience, never a served instance's sign-in.
  */
 export function devAuth(env: unknown): boolean {
-  return value(env, 'AUTH_DEV') === '1'
+  return value(env, 'AUTH_DEV') === '1' && !isProduction(env)
+}
+
+/** What is wrong with asking for the development door on a served instance, or nothing. */
+export function devAuthProblem(env: unknown): string | undefined {
+  if (!isProduction(env) || value(env, 'AUTH_DEV') !== '1') return undefined
+  return 'AUTH_DEV=1 is a sign-in with no lock, and this is a production instance. Unset AUTH_DEV'
+}
+
+/**
+ * Whether a reverse proxy stands in front of this instance.
+ *
+ * `X-Forwarded-For` is written by whoever sends the request, so trusting it without a proxy in
+ * front lets anybody claim any address — and the address is what rate limits and audit hashes are
+ * keyed on. Off by default: the socket's peer is the truth. Set `TRUST_PROXY=1` only when a proxy
+ * you control sets the header.
+ */
+export function trustProxy(env: unknown): boolean {
+  const configured = (value(env, 'TRUST_PROXY') ?? '').toLowerCase()
+  return configured === '1' || configured === 'true' || configured === 'yes' || configured === 'on'
+}
+
+/** Whether a host is this machine, which is allowed to speak plain http. */
+function loopbackHost(host: string): boolean {
+  const bare = host.replace(/^\[|\]$/g, '').toLowerCase()
+  return bare === 'localhost' || bare === '127.0.0.1' || bare === '::1' || bare.endsWith('.localhost')
+}
+
+/**
+ * What is wrong with the configured public address, or nothing.
+ *
+ * The session cookie is `Secure` only when `PUBLIC_URL` is https (see `session.ts`), and a
+ * non-loopback http address in production therefore hands out a cookie any network reader can
+ * replay. A localhost trial is exempt: it cannot be reached from another machine, and https on it
+ * is more ceremony than the trial needs.
+ */
+export function publicUrlProblem(env: unknown): string | undefined {
+  if (!isProduction(env)) return undefined
+  const configured = publicBase(env)
+  if (!configured) return undefined
+
+  let url: URL
+  try {
+    url = new URL(configured)
+  } catch {
+    return `PUBLIC_URL is "${configured}", which is not a URL`
+  }
+  if (url.protocol !== 'http:' || loopbackHost(url.hostname)) return undefined
+  return `PUBLIC_URL is "${configured}" over http, so the session cookie is not Secure. Serve it over https, or terminate TLS in front of this instance and set PUBLIC_URL to the https address`
 }
 
 /**

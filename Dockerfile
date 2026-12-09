@@ -12,7 +12,10 @@
 # the work. The image runs as an unprivileged user and ships no credentials.
 
 # ---- build ---------------------------------------------------------------------------------------
-FROM node:26-alpine AS build
+# Both stages name the exact multi-architecture index, not a moving tag: a rebuild a month from now
+# produces the same base unless somebody deliberately changes this line. Dependabot proposes the
+# next digest; `docker buildx imagetools inspect node:26-alpine` prints the current one.
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS build
 
 WORKDIR /app
 
@@ -32,7 +35,7 @@ RUN npm run build:app && npm run build:server
 # `gcr.io/distroless/nodejs` has 22 and 24, not 26 (24 is 204 MB but the wrong major). Chainguard's
 # node:latest is 26.12.1 and 251 MB, about the same as this alpine base, and its image includes a
 # shell. `node:26-slim` is 350 MB. Alpine keeps the runtime at Node 26 and a shell for debugging.
-FROM node:26-alpine
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
 
 # Every value an operator can set is documented in docs/configure.md. These three are the defaults
 # the image would otherwise have to guess: where the build is, where the database is, and the port.

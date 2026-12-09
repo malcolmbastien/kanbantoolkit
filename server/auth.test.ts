@@ -66,10 +66,13 @@ function fakeProvider(profile: Record<string, unknown>) {
 /** Walk the whole flow and hand back the session token, the way a browser would. */
 async function signIn(
   env: Record<string, string>,
-  profile: Record<string, unknown>,
+  claims: Record<string, unknown>,
   fake = instance(env),
   invite?: string,
 ) {
+  // A provider that vouches for the address, which is what the doors that link by address require.
+  // A test that wants the unverified shape passes `email_verified: false` or omits it explicitly.
+  const profile = { email_verified: true, ...claims }
   const fetchMock = fakeProvider(profile)
   vi.stubGlobal('fetch', fetchMock)
   try {
@@ -182,6 +185,23 @@ describe('signing in', () => {
     expect(callback.status).toBe(400)
   })
 
+  it('refuses an address when the provider says nothing about verification', async () => {
+    // Some issuers simply leave the claim out. Absent is not a promise, so the address is not
+    // trusted for linking, domain admission or invitation matching (task 263).
+    const fake = instance(OIDC)
+    vi.stubGlobal('fetch', fakeProvider({ sub: 's1', email: 'ada@example.com' }))
+    try {
+      const start = await fake.request('/api/auth/start?provider=oidc')
+      const state = cookie(start, 'fl_oauth')!
+      const callback = await fake.request(`/api/auth/callback?code=code-1&state=${state}`, {
+        headers: { cookie: `fl_oauth=${state}` },
+      })
+      expect(callback.status).toBe(400)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('refuses a callback this browser did not start', async () => {
     const fake = instance(OIDC)
     const start = await fake.request('/api/auth/start?provider=oidc')
@@ -274,7 +294,7 @@ describe('invitations', () => {
       [await sha256(token), new Date(Date.now() + 86_400_000).toISOString()],
     )
 
-    const fetchMock = fakeProvider({ sub: 's1', email: 'ada@example.com', name: 'Ada' })
+    const fetchMock = fakeProvider({ sub: 's1', email: 'ada@example.com', email_verified: true, name: 'Ada' })
     vi.stubGlobal('fetch', fetchMock)
     try {
       const start = await request(`/api/auth/start?provider=oidc&invite=${token}`)

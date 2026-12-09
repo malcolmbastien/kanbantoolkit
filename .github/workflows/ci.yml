@@ -21,9 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           # Pinned to the line the app is developed on (26.12.0 locally) and recorded in the
           # README: a major, because a patch bump is not a decision worth failing a build over.
@@ -32,6 +32,15 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      # What ships is what an audit must clear. A high or critical advisory in a production
+      # dependency fails the build; development-only findings are printed for review without
+      # blocking, because they are tools rather than the application (task 262).
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Development dependency report
+        run: npm audit --audit-level=high || true
 
       - name: Typecheck
         run: npm run typecheck
@@ -91,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Built as `kanbantoolkit:local`, the tag compose.yaml expects, so the next steps run the file an
       # operator runs rather than a lookalike.
@@ -100,7 +109,7 @@ jobs:
 
       - name: One command, one volume
         run: |
-          AUTH_DEV=1 WORKSPACE_NAME="Team Atlas" ERROR_SALT=ci docker compose up -d
+          NODE_ENV=development AUTH_DEV=1 WORKSPACE_NAME="Team Atlas" ERROR_SALT=ci docker compose up -d
           for i in $(seq 1 40); do
             if curl -sf http://127.0.0.1:8787/api/health >/dev/null; then break; fi
             sleep 1
@@ -114,6 +123,16 @@ jobs:
           test "$(docker inspect --format '{{.Name}}' kanbantoolkit)" = "/kanbantoolkit"
           docker compose exec -T kanbantoolkit test -f /data/kanbantoolkit.db
 
+      - name: A production instance refuses the development door
+        # The CI sign-in above deliberately runs as development. The posture an operator gets by
+        # default must not offer that door: the process stops before it binds a port.
+        run: |
+          if docker run --rm -e NODE_ENV=production -e AUTH_DEV=1 -e ERROR_SALT=ci \
+            kanbantoolkit:local; then
+            echo "a production instance started with AUTH_DEV=1" >&2
+            exit 1
+          fi
+
       - name: The first sign-in is the workspace
         run: |
           curl -s -c /tmp/jar -X POST http://127.0.0.1:8787/api/auth/dev \
@@ -124,7 +143,7 @@ jobs:
       - name: The work outlives the container
         run: |
           docker compose down
-          AUTH_DEV=1 ERROR_SALT=ci docker compose up -d
+          NODE_ENV=development AUTH_DEV=1 ERROR_SALT=ci docker compose up -d
           for i in $(seq 1 40); do
             if curl -sf http://127.0.0.1:8787/api/health >/dev/null; then break; fi
             sleep 1
@@ -153,7 +172,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: What it is called
         id: image
@@ -162,10 +181,10 @@ jobs:
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -173,7 +192,7 @@ jobs:
 
       - name: Both architectures, three tags
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -203,7 +222,7 @@ jobs:
           docker pull "$PUBLISHED"
           docker volume create kanbantoolkit-published
           docker run -d --name kanbantoolkit-published -p 127.0.0.1:8787:8787 -v kanbantoolkit-published:/data \
-            -e AUTH_DEV=1 -e WORKSPACE_NAME="Team Atlas" -e ERROR_SALT=ci "$PUBLISHED"
+            -e NODE_ENV=development -e AUTH_DEV=1 -e WORKSPACE_NAME="Team Atlas" -e ERROR_SALT=ci "$PUBLISHED"
           for i in $(seq 1 40); do
             if curl -sf http://127.0.0.1:8787/api/health >/dev/null; then break; fi
             sleep 1
@@ -234,8 +253,8 @@ jobs:
     # `--with-deps` is for. The extra engine time is two smoke checks each.
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
           cache: npm
@@ -243,7 +262,7 @@ jobs:
       # Keyed on the lockfile, so a Playwright upgrade misses the cache and re-downloads, and
       # nothing else does.
       - name: Cache the browser
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -254,7 +273,7 @@ jobs:
       - name: End-to-end
         run: npm run test:e2e
       # A failed run is only worth having if it can be read: traces, screenshots and video.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
           name: e2e-trace
@@ -282,8 +301,8 @@ jobs:
       # canonical points at somebody else's domain asks to be de-indexed.
       SITE_URL: https://kanbantoolkit.com
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
           cache: npm
@@ -291,7 +310,7 @@ jobs:
       - run: npm run build
       - name: Deploy to Cloudflare
         if: env.CLOUDFLARE_API_TOKEN != ''
-        uses: cloudflare/wrangler-action@v4
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         with:
           apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
@@ -309,8 +328,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
           cache: npm
@@ -318,7 +337,7 @@ jobs:
       - run: npm run build
       - name: Upload a preview version
         if: env.CLOUDFLARE_API_TOKEN != ''
-        uses: cloudflare/wrangler-action@v4
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         with:
           apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}

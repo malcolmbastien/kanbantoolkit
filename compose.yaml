@@ -28,6 +28,10 @@ services:
       - "127.0.0.1:8787:8787"
 
     environment:
+      # The posture the process runs in. The image sets production; a trial that wants the
+      # development door must say `development` explicitly, because a production instance refuses
+      # `AUTH_DEV=1` rather than serve a door with no lock (docs/configure.md).
+      NODE_ENV: ${NODE_ENV:-production}
       # The name of the team. The installation gives it, and it is what a person types to confirm
       # deleting the workspace later.
       WORKSPACE_NAME: ${WORKSPACE_NAME:-Kanban Toolkit}

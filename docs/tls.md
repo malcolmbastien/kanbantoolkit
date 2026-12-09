@@ -8,8 +8,11 @@ sign-in providers will not accept your redirect URI.
 
 1. **Terminate TLS** for the instance's address, with a certificate valid for it.
 2. **Forward to the process** — `127.0.0.1:8787` in the examples here.
-3. **Pass the client's address** in `X-Forwarded-For`. The error endpoint hashes it (never stores it)
-   and rate-limits by it; without the header, every request looks like the proxy's address.
+3. **Pass the client's address** in `X-Forwarded-For`, and set `TRUST_PROXY=1` on the instance so it
+   believes it. The error endpoint hashes the address (never stores it) and rate-limits by it;
+   without the header and the setting, every request looks like the proxy's address. Do not set
+   `TRUST_PROXY` when nothing in front of the app sets the header: the header is a claim, and a
+   client can write any address into it.
 4. **Upgrade the socket** at `/api/workspace/live` for the live channel. Without the upgrade the app
    still works: it polls the same feed.
 5. **Set the response headers** a browser needs. On Cloudflare these come from `public/_headers`; on a
@@ -82,7 +85,8 @@ server {
 
 **`PUBLIC_URL` must be the https address.** It builds the redirect URI and makes the session cookie
 `Secure`. Unset, the cookie is issued for whatever the request's origin was — usually `http` behind a
-proxy.
+proxy. A production instance with a non-loopback `http` address refuses to start rather than serve a
+cookie any network reader can replay; `http://localhost` is allowed for a trial on this machine.
 
 **The callback address must match exactly.** Register `https://kanbantoolkit.example/api/auth/callback`
 as written, no trailing slash or port; the provider compares it character for character.
