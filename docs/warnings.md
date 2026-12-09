@@ -19,7 +19,11 @@ initiative with nothing below it raises nothing.
 A **tag** is the board's vocabulary, not a warning: it wears a soft pill with a small tag mark.
 A **warning** is a state the card is in: it wears a rounded amber or rose badge with a small
 triangle. The shape and the mark say which is which before the words are read, so `tech-debt` and
-**Unowned** cannot be mistaken for the same kind of thing.
+**Unowned** cannot be mistaken for the same kind of thing. On a Full team card the badges sit in the
+top-right corner, in the slot **Blocked** uses; a blocked card shows **Blocked** alone there, at
+every detail level, with the reason still in its title and drawer. A Full initiative card draws no
+aggregate warning badges: its child pips carry each child's blocked or warning marker, and their
+previews name the reasons.
 
 ## On a card
 
@@ -46,8 +50,9 @@ The Assignee filter's **Unassigned** is the wider reading — any card with no o
 
 ## On an initiative
 
-Health is shown on the initiative's card in the initiatives flow, in its panel, and in the
-dashboard's **Health** column:
+Health is shown in the initiative's panel and in the dashboard's **Health** column. On the
+initiative card itself the aggregate flags are not badges — with many children they would crowd the
+title — so the child pips carry the per-child markers instead:
 
 | Level | Meaning |
 | --- | --- |
@@ -68,8 +73,9 @@ The flags themselves:
 | **N backlog** | watch | The initiative is committed, but N of the items below are in Backlog. | Those cards leave Backlog, or the initiative returns to Backlog. |
 | **N ending later** | watch | N cards below are planned to end after the initiative's target end date. About the plan's window, not the due date: two promises on different days is not an inconsistency. | The target dates are brought into line, or the cards finish. |
 
-In the item panel, warnings are gathered under one **N warnings** heading. On a card it lists each
-rule and its reason. An initiative's
+In the item panel, warnings are gathered under one **N warnings** heading. On a team card it lists each
+rule and its reason; on an initiative card the aggregate flags live there and on the dashboard, while
+the face relies on the child pips. An initiative's
 chips open the particular cards a rule found.
 
 ## On the dashboard

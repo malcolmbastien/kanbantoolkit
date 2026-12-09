@@ -126,6 +126,31 @@ test('a blocked card with no reason keeps the badge, not an empty reason box', a
   await expect(card).not.toContainText('Blocker reason:')
 })
 
+test('a blocked card shows only Blocked, at every detail level', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="st-invoice-numbering"]')
+  await expect(card).toContainText('Late start')
+
+  await card.click()
+  const panel = page.locator('[data-item-panel]')
+  await panel.getByRole('button', { name: 'Mark blocked' }).click()
+  await panel.getByPlaceholder('Why is it blocked? (optional)').press('Enter')
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  await expect(card).toHaveAttribute('data-card-blocked', '')
+  await expect(card.getByText('Blocked', { exact: true })).toBeVisible()
+  await expect(card).not.toContainText('Late start')
+
+  await choose(page, 'Summary')
+  await expect(card).toContainText('Blocked')
+  await expect(card.locator('[data-card-warning-summary]')).toHaveCount(0)
+
+  await choose(page, 'Mini')
+  await expect(card.locator('[data-card-marker="blocked"]')).toBeVisible()
+  await expect(card.locator('[data-card-marker="warning"]')).toHaveCount(0)
+  await expect(card).not.toHaveAttribute('data-card-warning', '')
+})
+
 test('Summary keeps the title, type, due date and people, and drops the extras', async ({ page }) => {
   await openBoard(page)
   await expect(page.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')

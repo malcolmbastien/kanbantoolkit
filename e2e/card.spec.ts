@@ -125,7 +125,16 @@ test('a planned start that slipped is a watch on a card that has not begun', asy
   // Not Started, with a planned start eight days ago: the plan says it should have begun.
   const late = page.locator('[data-card-id="st-invoice-numbering"]')
   await expect(late).toContainText('Late start')
-  await expect(late.getByTitle(/planned start .* passed and it has not started/)).toBeVisible()
+  const badge = late.getByTitle(/planned start .* passed and it has not started/)
+  await expect(badge).toBeVisible()
+  // The badge sits with Blocked in the header, above the parent line it used to follow.
+  const [cardBox, badgeBox, parentBox] = await Promise.all([
+    late.boundingBox(),
+    badge.boundingBox(),
+    late.locator('[title^="Rolls up to"]').boundingBox(),
+  ])
+  expect(badgeBox!.y).toBeLessThan(parentBox!.y)
+  expect(cardBox!.x + cardBox!.width - (badgeBox!.x + badgeBox!.width)).toBeLessThan(24)
 
   // In Progress with a past start is not late: the stage says the work has begun.
   const started = page.locator('[data-card-id="st-payment-retries"]')

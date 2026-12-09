@@ -17,6 +17,7 @@ to.
 | [`dependencies`](../openspec/specs/dependencies/spec.md) | Dependency links, derived state, external boundary work and the Connections reading. |
 | [`board-home`](../openspec/specs/board-home/spec.md) | The flat board list, per-board readings, descriptions, search and the home tab. |
 | [`dashboard-health`](../openspec/specs/dashboard-health/spec.md) | Dashboard status, attention signals and the separation of health level from warning reasons. |
+| [`card-alerts`](../openspec/specs/card-alerts/spec.md) | Where a card shows blocked and warning state at each detail level. |
 
 More capabilities are added as behaviour changes land. A capability is named for a
 durable system behaviour, not for the change that introduced it.

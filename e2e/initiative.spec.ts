@@ -71,8 +71,13 @@ test('the progress bar is the children by stage, not a single fill', async ({ pa
   await expect(bar.locator('[data-stage-segment="notStarted"]')).toHaveAttribute('style', /width: 40%/)
   await expect(bar.locator('[data-stage-segment="inProgress"]')).toHaveAttribute('style', /width: 40%/)
   await expect(bar.locator('[data-stage-segment="done"]')).toHaveCount(0)
-  // An item whose planned start has passed is a warning on the initiative's face, not only in the drawer.
-  await expect(billing).toContainText('1 late start')
+  // Aggregate health flags are not badges on an initiative's face: with five children they would
+  // crowd the title. The child pips carry the warnings instead — the late child wears the warning
+  // marker, and the blocked child wears the blocked marker.
+  await expect(billing).not.toContainText('1 late start')
+  await expect(billing.locator('[data-card-warning-badges]')).toHaveCount(0)
+  await expect(billing.locator('[data-pip-for="st-invoice-numbering"]')).toHaveAttribute('data-pip-marker', 'warning')
+  await expect(billing.locator('[data-pip-for="st-coupon-retire"]')).toHaveAttribute('data-pip-marker', 'blocked')
 
   // The pips read in the bar's order too: in progress, not started, backlog. The stage is its own
   // attribute, so a marker added to the pip's name does not change the order being read.

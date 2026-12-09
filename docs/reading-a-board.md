@@ -36,9 +36,11 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
   footer band Full uses. An initiative also keeps its **progress bar** and percentage. It carries no **warning words**: a small red or amber triangle
   marks that warnings exist, with their sentences in its title — and opening the card gathers those
   warnings at the top of the drawer, whichever detail level drew it. The description, tags, checklist,
-  links, parent, age, priority, counts and warning badges are not drawn.
+  links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
+  its **Blocked** badge, with no warning triangle beside it.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour, a red marker
-  when the card is blocked, and an amber marker when it has a warning. Hovering or focusing a tile
+  when the card is blocked, and an amber marker when it has a warning. A blocked card shows only the
+  red marker. Hovering or focusing a tile
   opens a reading card with the title and type, what it rolls up to, who is assigned (or
   **Unassigned**) and the reason behind each red or amber marker — the same words the tile's
   accessible name carries. The layer is visual only: it takes no click, and it closes on a press,
@@ -47,6 +49,11 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
 
 Changing the Detail dial redraws the cards; it does not close the open card drawer or clear an
 active card selection.
+
+At Full detail a team card's warning badges sit in that same top-right corner as **Blocked** — in the
+header, above the title and parent line. An initiative card draws no aggregate warning badges: its
+child pips carry each child's blocked or warning marker, and hovering a pip names its warnings. When
+the card itself is blocked, **Blocked** is the only badge there.
 
 A card that waits on open work wears a **Waiting on N** door in its top row at Full detail; its title
 names up to two of the blockers. The count is open links only — a satisfied or closed link stays in

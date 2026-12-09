@@ -871,9 +871,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   }
 
   if (detail === 'summary') {
-    // Summary keeps the warning's presence, not its sentence. The card's own Blocked badge already
-    // says the loudest one, so it is not repeated here; a small triangle carries the rest.
-    const summaryWarnings = attention(false).filter((warning) => !(blocked && warning.label === 'Blocked'))
+    // Summary keeps the warning's presence, not its sentence — unless the card is blocked, when
+    // the Blocked badge alone carries the top-right corner and the triangle would be a second answer.
+    const summaryWarnings = blocked ? [] : attention(false)
     // The foot is a band only when it has something to hold: an empty band on a lean card is
     // chrome pretending to be information.
     const summaryFoot = Boolean(item.dueDate) || assignees.length > 0
@@ -1037,7 +1037,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   }
 
   if (detail === 'mini') {
-    const warned = miniAttention.some((warning) => warning.label !== 'Blocked')
+    const warned = !blocked && miniAttention.some((warning) => warning.label !== 'Blocked')
     // The tile's accessible name is the same reading the hover layer gives a pointer: what it is,
     // what it rolls up to, who has it, and why it is marked.
     const label = [
@@ -1186,34 +1186,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     // backlog. The pips and the bar beside them are the same reading at two sizes.
     const pips = [...(symbols ?? [])].sort((a, b) => PROGRESS_STAGE_ORDER.indexOf(a.bucket) - PROGRESS_STAGE_ORDER.indexOf(b.bucket))
     const MAX_PIPS = 12
-    // One set, one place. The health rules are the source — the same words and tones the
-    // dashboard reads — with one exception the card is responsible for: a blockage rolled up from
-    // team cards keeps the softer tone the card has always given it, so a programme reader is not
-    // shouted at with a fact three levels down. Dependencies are counted separately, not folded
-    // into this list: they are not a health flag.
-    const badges: { key: string; label: string; why: string; tone: 'risk' | 'watch' }[] = complete
-      ? []
-      : [
-          ...(flags ?? []).map((f) => {
-            const soft = f.flag === 'blocked' && blockedTone === 'aggregate'
-            return {
-              key: f.flag,
-              label: soft ? `${summary.blockedBelow} blocked below` : f.label,
-              why: soft ? `${summary.blockedBelow} blocked below — rolled up from team cards` : f.why,
-              tone: soft ? ('watch' as const) : f.tone,
-            }
-          }),
-          ...(lateStart
-            ? [
-                {
-                  key: 'lateStart',
-                  label: 'Late start',
-                  why: `Its planned start (${lateStart}) passed and it has not started`,
-                  tone: 'watch' as const,
-                },
-              ]
-            : []),
-        ]
+    // Aggregate health flags are not drawn as badges on an initiative card: with many children
+    // they become a second report beside the title. The child pips below carry each child's
+    // blocked/warning marker, and their previews name the reasons; the drawer and dashboard keep
+    // the aggregate rules. The initiative's own late start, when it has one, is the only warning
+    // badge this face draws, in the top-right slot Blocked uses — and Blocked supersedes it.
 
     return (
       <div
@@ -1306,7 +1283,16 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 />
               )}
               <PriorityBadge priority={item.priority} />
-              {blocked && <span className={BLOCKED_BADGE}>Blocked</span>}
+              {blocked ? (
+                <span className={BLOCKED_BADGE}>Blocked</span>
+              ) : !complete && lateStart ? (
+                <span data-card-warning-badges>
+                  <WarningBadge
+                    label="Late start"
+                    why={`Its planned start (${lateStart}) passed and it has not started`}
+                  />
+                </span>
+              ) : null}
             </span>
           </div>
 
@@ -1372,20 +1358,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             </div>
           )}
 
-          {/* What the card is asking a reader to look at: its own blockage, then the warnings. The
-              rollup of blockages below is one of the warnings, so it is not also a chip of its own. */}
+          {/* The initiative's own blocker reason. Aggregate warnings from the work below are not
+              badges on this face: the child pips carry them, one marker per child. */}
           {blockedAlert}
 
-          {/* The warnings, as one set of badges in one place — always here, above the rule, so a
-              reader scanning a column knows where to look. Dependencies are counted in the header
-              of the card, not folded into this list: they are not a health flag. */}
-          {badges.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1">
-              {badges.map((b) => (
-                <WarningBadge key={b.key} label={b.label} why={b.why} tone={b.tone} />
-              ))}
-            </div>
-          )}
 
         </div>
 
@@ -1503,7 +1479,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           {/* `ml-auto` and not only the row's `justify-between`: a card of type None has no
               leading chip, and with one child the row would start the marks at the left edge.
               The weight a reader scans for stays in the top-right corner whatever the type. */}
-          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+          <span className="ml-auto flex min-w-0 max-w-[70%] flex-wrap items-center justify-end gap-1.5">
             {held && (
               <span
                 title={`${held.holderName} has this card open. You can read it and move it.`}
@@ -1523,7 +1499,22 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               />
             )}
             <PriorityBadge priority={item.priority} />
-            {blocked && <span className={BLOCKED_BADGE}>Blocked</span>}
+            {blocked ? (
+              <span className={BLOCKED_BADGE}>Blocked</span>
+            ) : (
+              <>
+                {rolledUpBlocked}
+                {!complete && lateStart && (
+                  <WarningBadge
+                    label="Late start"
+                    why={`Its planned start (${lateStart}) passed and it has not started`}
+                  />
+                )}
+                {!complete && summary.unowned && (
+                  <WarningBadge label="Unowned" why="It is in progress and nobody is assigned" />
+                )}
+              </>
+            )}
           </span>
         </div>
 
@@ -1545,16 +1536,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             </div>
           )}
 
-          {/* What the card is asking a reader to look at: its own blockage, a rolled-up blockage.
-              All of it above the telemetry row, so nothing there can be read as one of these. */}
+          {/* The blocker's reason stays here, under the lineage; the badges themselves are in the
+              header above, where Blocked sits. */}
           {blockedAlert}
-          {rolledUpBlocked}
-          {!complete && lateStart && (
-            <WarningBadge label="Late start" why={`Its planned start (${lateStart}) passed and it has not started`} />
-          )}
-          {!complete && summary.unowned && (
-            <WarningBadge label="Unowned" why="It is in progress and nobody is assigned" />
-          )}
         </div>
 
         {/* Tier 3 — execution telemetry and ownership, on one quiet rule at the foot. */}
