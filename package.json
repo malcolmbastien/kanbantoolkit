@@ -88,5 +88,8 @@
     "vitest": "^4.1.12",
     "wrangler": "^4.171.0",
     "zustand": "^5.1.0"
+  },
+  "overrides": {
+    "tar": "^8.1.6"
   }
 }
