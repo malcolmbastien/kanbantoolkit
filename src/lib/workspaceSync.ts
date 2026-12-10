@@ -16,7 +16,7 @@
 import { create } from 'zustand'
 import { PERSIST_VERSION, useStore } from '@/store'
 import { noteStructureRev } from './structure'
-import { noteVocabularyRev, scheduleVocabularyWrite, vocabularyChanged, vocabularyDocument } from './vocabularySync'
+import { noteVocabularyRev, pendingVocabularyDocument, scheduleVocabularyWrite, vocabularyChanged } from './vocabularySync'
 import { useAuth } from './auth'
 import type { VocabularyDocument } from './vocabularySync'
 import { isDemoWorkspace } from './demo'
@@ -81,15 +81,11 @@ export type AccountLoad = 'adopted' | 'offered' | 'held' | 'empty' | 'mismatch' 
 export async function reflectAccount(userId: string): Promise<AccountLoad> {
   if (queue.size() > 0) return 'held'
 
-  // The words as this browser holds them before the read. An edit made while the read is in flight
-  // is newer than the answer that comes back, and adoption must not overwrite it: the answer
-  // replaces the store wholesale, so without this the edit is lost before its debounced write
-  // ever fires — and the next write then sends the server's older words back over the server.
-  const wordsAtStart = JSON.stringify(vocabularyDocument())
-  const wordsEditedInFlight = (): ReturnType<typeof vocabularyDocument> | undefined => {
-    const now = vocabularyDocument()
-    return JSON.stringify(now) === wordsAtStart ? undefined : now
-  }
+  // Words this browser has edited but the server has not been told about yet. Adoption replaces
+  // the store wholesale, so they are captured before the import and put back on top of it (below):
+  // overwriting them would lose the edit before its debounced write ever fires, and the next write
+  // would then send the server's older words back over the server.
+  const pendingWords = () => pendingVocabularyDocument()
 
   let body: Record<string, unknown>
   try {
@@ -144,7 +140,7 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
     }
     // The account's workspace is empty, and empty is what it shows — its people included, because
     // the roster is where an assignee and an author point.
-    const editedWords = wordsEditedInFlight()
+    const editedWords = pendingWords()
     useStore.getState().importWorkspace({ ...body }, PERSIST_VERSION, { allowEmpty: true })
     const account = useAuth.getState().user
     useStore.getState().setUser(personFor(account, useStore.getState().users)?.id)
@@ -155,7 +151,7 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
     noteVocabularyRev(vocabularyRev, spokenBy(body))
     // Words edited while the read was in flight come back on top of the adoption, based on the
     // revision just read: the watcher then sends them, and nothing typed in the meantime is lost.
-    if (editedWords) {
+    if (editedWords && JSON.stringify(editedWords) !== JSON.stringify(spokenBy(body))) {
       useStore.setState({
         issueTypes: editedWords.issueTypes,
         boardTemplates: editedWords.boardTemplates,
@@ -177,7 +173,7 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
   // workspace's: the browser decides who its person is, and the import's whitelist is what decides
   // which keys the store may take.
   const { schema: _schema, meUserId: _me, structureRev: _rev, vocabularyRev: _vocabularyRev, ...slice } = body
-  const editedWords = wordsEditedInFlight()
+  const editedWords = pendingWords()
   useStore.getState().importWorkspace(slice, PERSIST_VERSION)
 
   // One rule for which person an account is here — the same one "My work" and the author of a
@@ -191,7 +187,7 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
   noteVocabularyRev(vocabularyRev, spokenBy(body))
   // As on a fresh instance: words edited while the read was in flight go back on top of the
   // adoption, so the debounced write sends them against the revision just read.
-  if (editedWords) {
+  if (editedWords && JSON.stringify(editedWords) !== JSON.stringify(spokenBy(body))) {
     useStore.setState({
       issueTypes: editedWords.issueTypes,
       boardTemplates: editedWords.boardTemplates,

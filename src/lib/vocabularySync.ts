@@ -112,6 +112,21 @@ export function vocabularyChanged(): boolean {
 }
 
 /**
+ * The local words the server has not been told about, or nothing.
+ *
+ * Adoption asks this before it replaces the store: an edit whose write has not landed — still in
+ * its debounce, or made while the adoption read was in flight — is about to be overwritten by the
+ * server's older document, and then lost for good, because the next write would send the adopted
+ * words back. `null` lastSent means this session has heard nothing from the server yet, so there
+ * is no acknowledged baseline to measure an edit against: the account's words win, as they should
+ * for a browser that was signed out.
+ */
+export function pendingVocabularyDocument(): VocabularyDocument | undefined {
+  if (lastSent === null) return undefined
+  return vocabularyChanged() ? vocabularyDocument() : undefined
+}
+
+/**
  * Send the document once the edits have settled.
  *
  * The timer is module state rather than an effect's, so a second change replaces the first write
