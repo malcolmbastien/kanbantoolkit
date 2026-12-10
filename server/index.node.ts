@@ -297,25 +297,56 @@ app.get('/', (c) => c.redirect('/app', 302))
 
 /** The app's document, read once at boot rather than from disk on every navigation. */
 const shellHtml = readFileSync(join(staticDir, 'app/index.html'))
-const shell = () => new Response(shellHtml, { headers: { 'content-type': TYPES['.html'] } })
+// The document is the entry point and names content-hashed chunks, so it must be revalidated; the
+// chunks themselves never change under the same name.
+const shell = () =>
+  new Response(shellHtml, { headers: { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' } })
 app.get('/app', shell)
 app.get('/app/*', shell)
 
-/** The app's own files: its chunks under `/assets`, and the icon its document asks for. */
+/**
+ * The app's own files: its chunks under `/assets`, and the icon its document asks for.
+ *
+ * A file is read once and kept while there is room. The cap keeps a long-lived process from
+ * becoming a second copy of the build in memory: a cold read is a page-cache hit, so the cap costs
+ * nothing worth measuring. Entries are least-recently-used when the cap is reached.
+ */
+const ASSET_CACHE_BYTES = 16 * 1024 * 1024
 const assetCache = new Map<string, Buffer>()
+let assetCacheBytes = 0
 const assetBytes = (file: string): Buffer => {
   const cached = assetCache.get(file)
-  if (cached) return cached
+  if (cached) {
+    assetCache.delete(file)
+    assetCache.set(file, cached)
+    return cached
+  }
   const bytes = readFileSync(file)
   assetCache.set(file, bytes)
+  assetCacheBytes += bytes.byteLength
+  for (const [oldFile, oldBytes] of assetCache) {
+    if (assetCacheBytes <= ASSET_CACHE_BYTES) break
+    assetCache.delete(oldFile)
+    assetCacheBytes -= oldBytes.byteLength
+  }
   return bytes
 }
 app.get('/assets/*', (c) => {
   const file = staticFile(new URL(c.req.url).pathname)
   if (!file) return c.notFound()
-  return new Response(assetBytes(file), { headers: { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' } })
+  return new Response(assetBytes(file), {
+    headers: {
+      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+      // A hashed name is a promise: this exact byte sequence will never be served under it again.
+      'cache-control': 'public, max-age=31536000, immutable',
+    },
+  })
 })
-app.get('/favicon.svg', () => new Response(assetBytes(join(staticDir, 'favicon.svg')), { headers: { 'content-type': TYPES['.svg'] } }))
+app.get('/favicon.svg', () =>
+  new Response(assetBytes(join(staticDir, 'favicon.svg')), {
+    headers: { 'content-type': TYPES['.svg'], 'cache-control': 'public, max-age=86400' },
+  }),
+)
 
 /** An instance is one team's private work: no crawler has any business here. */
 app.get('/robots.txt', () => new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': TYPES['.txt'] } }))

@@ -170,3 +170,15 @@ describe('request body ceilings', () => {
     expect((await send('/api/errors', 9 * 1024)).status).toBe(413)
   })
 })
+
+describe('browser baseline headers', () => {
+  it('sets the security headers and a private cache on an API answer', async () => {
+    const response = await app().request('/api/health')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
+    expect(response.headers.get('x-frame-options')).toBe('DENY')
+    expect(response.headers.get('permissions-policy')).toContain('camera=()')
+    expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+  })
+})

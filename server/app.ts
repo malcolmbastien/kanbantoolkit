@@ -115,6 +115,41 @@ export function createApp(runtime: Runtime, extras: AppExtras = {}) {
   })
 
   /**
+   * The baseline a browser needs, on both runtimes.
+   *
+   * The Cloudflare build also ships these in `public/_headers` for the static host; setting them in
+   * the app means a self-hosted Node instance exposed directly is not naked, and the API gets the
+   * same treatment as a page. A proxy may add HSTS at the TLS terminator; it should not have to
+   * supply these. `connect-src` allows the live channel's socket, same-origin or upgraded.
+   */
+  const CONTENT_SECURITY_POLICY = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self' ws: wss:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ')
+
+  app.use('*', async (c, next) => {
+    await next()
+    const headers = c.res.headers
+    headers.set('x-content-type-options', 'nosniff')
+    headers.set('referrer-policy', 'strict-origin-when-cross-origin')
+    headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
+    headers.set('x-frame-options', 'DENY')
+    headers.set('content-security-policy', CONTENT_SECURITY_POLICY)
+    // An authenticated API answer is for this browser and this moment, never a shared cache.
+    if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/mcp') || c.req.path.startsWith('/scim/')) {
+      headers.set('cache-control', 'private, no-store')
+    }
+  })
+
+  /**
    * Whether this instance can serve. It asks the database rather than assuming, so a deployment
    * whose storage is misconfigured says so instead of answering 200 and failing later.
    */

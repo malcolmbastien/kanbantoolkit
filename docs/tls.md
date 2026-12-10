@@ -15,8 +15,11 @@ sign-in providers will not accept your redirect URI.
    client can write any address into it.
 4. **Upgrade the socket** at `/api/workspace/live` for the live channel. Without the upgrade the app
    still works: it polls the same feed.
-5. **Set the response headers** a browser needs. On Cloudflare these come from `public/_headers`; on a
-   Node deployment the proxy applies them.
+5. **Add HSTS at the TLS terminator, if you want it.** The application sets its own baseline —
+   CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors` and cache
+   rules — on both runtimes, so a directly exposed Node instance is not naked. A proxy may tighten a
+   header; it is not required to supply one. `Strict-Transport-Security` belongs at the proxy, where
+   the certificate is.
 
 ## Caddy
 

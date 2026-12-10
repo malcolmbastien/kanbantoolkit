@@ -97,6 +97,8 @@ try {
 
   const health = await fetch(`${base}/api/health`)
   check('health answers 200', health.status === 200, String(health.status))
+  check('an API answer is not cached', health.headers.get('cache-control') === 'private, no-store', health.headers.get('cache-control') ?? '')
+  check('an API answer is not sniffed', health.headers.get('x-content-type-options') === 'nosniff')
   check('health says the database is reachable', (await health.json()).database === 'ok')
 
   // An instance is the application (task 173): `/` sends you to it, and the app's document answers
@@ -107,6 +109,13 @@ try {
   const page = await fetch(`${base}/app?board=b-atlas&item=init-signup`)
   check('a deep link serves the app', page.status === 200, String(page.status))
   check('a deep link serves HTML', (page.headers.get('content-type') ?? '').includes('text/html'))
+  check('the app document is revalidated', page.headers.get('cache-control') === 'no-cache', page.headers.get('cache-control') ?? '')
+  check(
+    'the app document forbids framing',
+    (page.headers.get('content-security-policy') ?? '').includes("frame-ancestors 'none'"),
+    page.headers.get('content-security-policy') ?? '',
+  )
+  check('the app document is not sniffed', page.headers.get('x-content-type-options') === 'nosniff')
 
   const shell = await (await fetch(`${base}/app`)).text()
   const asset = shell.match(/src="(\/assets\/[^"]+)/)?.[1]
@@ -114,6 +123,11 @@ try {
   if (asset) {
     const chunk = await fetch(`${base}${asset}`)
     check('the app’s chunk is served', chunk.status === 200, String(chunk.status))
+    check(
+      'the app’s chunk is immutable',
+      (chunk.headers.get('cache-control') ?? '').includes('immutable'),
+      chunk.headers.get('cache-control') ?? '',
+    )
   }
   check('the icon is served', (await fetch(`${base}/favicon.svg`)).status === 200)
 
