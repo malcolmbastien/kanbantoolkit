@@ -58,6 +58,7 @@ the container is the install this project expects.
 | | |
 | --- | --- |
 | **[Architecture](architecture.md)** | the layers, the workspace boundary, and how a request becomes work |
+| **[Performance](performance.md)** | what is measured, the first-download budget, and the decision on board scaling |
 | **[The two runtimes](server-runtime.md)** | Worker and Node from one codebase |
 | **[The API](api.md)** | every route, what it answers, and how a session is carried |
 | **[The REST API](rest-api.md)** | `/api/v1`: the supported surface and its conventions |

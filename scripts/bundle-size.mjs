@@ -74,13 +74,14 @@ const DIST = 'dist'
  * build that printed "171.0 KB" and "over by 0.0 KB". The budget is a ceiling with room to move,
  * not a trap.
  *
- * 200 is a temporary regression ceiling, not a target. The tight budget was useful while the board
- * path was being split; now ordinary board features arrive close enough to the line that the check
- * mostly costs attention without answering a current question. Keep measuring and keep the report,
- * but fail only on a clear regression. `SIZE_LIMIT_KB=172 npm run size` still answers the old
- * question deliberately; tighten the default again when the next first-download pass is planned.
+ * 200 was a temporary regression ceiling while the item drawer still pulled TipTap into its chunk
+ * and the coordination surfaces sat on the board path. Task 269 moved the description editor and
+ * the programme/portfolio surfaces behind dynamic imports, which took the drawer chunk from 159 KB
+ * to 25 KB gzipped and the first download from 195.9 to 190.4. The ceiling returns to a planned
+ * budget: 196 KB, five kilobytes of room against gzip variance, and CI fails on a regression past
+ * it. `SIZE_LIMIT_KB=172 npm run size` still answers the older question deliberately.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 200)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 196)
 
 let manifest
 try {
@@ -114,6 +115,19 @@ const kb = Math.round((total / 1024) * 10) / 10
 
 console.log(`First download: ${kb.toFixed(1)} KB compressed, in ${files.size} file(s)`)
 for (const file of files) console.log(`  ${(gz(file) / 1024).toFixed(1).padStart(6)} KB  ${file}`)
+
+// Dynamic chunks are screens and editors, not the first download — but an editor that quietly
+// doubles is a cost on the drawer's first open, so name the largest ones. This is a report, not a
+// second ceiling: a screen may legitimately be big, while the first download may not.
+const dynamic = Object.entries(manifest)
+  .filter(([key]) => !files.has(manifest[key].file))
+  .map(([key, chunk]) => ({ key, file: chunk.file, kb: gz(chunk.file) / 1024 }))
+  .sort((a, b) => b.kb - a.kb)
+  .slice(0, 5)
+if (dynamic.length) {
+  console.log('Largest dynamic chunks (loaded when their screen opens):')
+  for (const chunk of dynamic) console.log(`  ${chunk.kb.toFixed(1).padStart(6)} KB  ${chunk.key}`)
+}
 
 if (kb > LIMIT_KB) {
   console.error(`Over the ${LIMIT_KB} KB limit by ${(kb - LIMIT_KB).toFixed(1)} KB.`)

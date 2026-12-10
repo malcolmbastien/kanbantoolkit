@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Target, Trash2, TriangleAlert, X } from 'lucide-react'
 import {
   archiveOutcome,
@@ -23,7 +23,15 @@ import { initiativeFlowReading } from '@/domain/initiativeFlow'
 import { cardFlowReading, cycleTimes, deliveredSince, flowRecordFromMoves, MIN_SAMPLE, percentile, windowStart, type StageMove } from '@/domain/metrics'
 import { insertMention, mentionQueryAt, mentionedIds } from '@/domain/mentions'
 import { renderCommentMarkdown } from '@/lib/mentionMarkup'
-import { DescriptionEditor } from './DescriptionEditor'
+/**
+ * The description editor is a screen-sized dependency: TipTap and ProseMirror are most of the
+ * drawer's chunk, and a reader opening a card to check a date should not download an editor first.
+ * It arrives when the panel does, beside a read-only fallback with the same role and height, so the
+ * drawer never jumps and a keyboard reader still finds a textbox (task 269).
+ */
+const DescriptionEditor = lazy(() =>
+  import('./DescriptionEditor').then((module) => ({ default: module.DescriptionEditor })),
+)
 import { PRIORITY_META, PRIORITY_ORDER } from './PriorityBadge'
 import { DueChip } from './DueChip'
 import { FORMER_MEMBER, initialsOf, nameOfUser } from '@/domain/users'
@@ -2190,14 +2198,29 @@ export function ItemPanel({ itemId }: Props) {
             )}
 
             <Section label="Description">
-              <DescriptionEditor
-                key={item.id}
-                value={item.description ?? ''}
-                locked={locked}
-                onChange={(description) => setItemFields(item.id, { description })}
-                onFocus={() => startTextEdit(item.id, 'description', item.description ?? '')}
-                onBlur={() => endTextEdit('description')}
-              />
+              <Suspense
+                fallback={
+                  <div
+                    role="textbox"
+                    aria-label="Description"
+                    aria-multiline="true"
+                    aria-readonly={locked}
+                    data-description-editor
+                    className="rich-text max-h-72 min-h-[96px] overflow-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-meta leading-relaxed text-slate-700"
+                  >
+                    {item.description ?? ''}
+                  </div>
+                }
+              >
+                <DescriptionEditor
+                  key={item.id}
+                  value={item.description ?? ''}
+                  locked={locked}
+                  onChange={(description) => setItemFields(item.id, { description })}
+                  onFocus={() => startTextEdit(item.id, 'description', item.description ?? '')}
+                  onBlur={() => endTextEdit('description')}
+                />
+              </Suspense>
             </Section>
 
             {/* Checklist — a card's sub-tasks. They are not work of their own: no

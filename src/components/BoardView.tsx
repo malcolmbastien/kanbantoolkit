@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Activity, Archive, ChevronDown, ChevronUp, CopyPlus, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BoardCanvas } from './BoardCanvas'
@@ -6,9 +6,16 @@ import { DetailDial } from './DetailDial'
 import { ConnectionsLegend, ConnectionsToggle } from './ConnectionsToggle'
 import { ConnectionsLinks } from './ConnectionsLinks'
 import { InlineEdit } from './InlineEdit'
-import { BoundaryWorkflow } from './BoundaryWorkflow'
 import { BoardSummary } from './BoardSummary'
-import { ManagementBoard } from './ManagementBoard'
+// Coordination surfaces are for a programme or portfolio board; a team board should not download
+// them to draw a column of cards. Boundary work is a section below the cards and arrives the same
+// way. Both keep their space while they load, so the board does not jump under the pointer.
+const ManagementBoard = lazy(() =>
+  import('./ManagementBoard').then((module) => ({ default: module.ManagementBoard })),
+)
+const BoundaryWorkflow = lazy(() =>
+  import('./BoundaryWorkflow').then((module) => ({ default: module.BoundaryWorkflow })),
+)
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
 import { activeFilterCount } from '@/domain/filters'
@@ -92,7 +99,13 @@ export function BoardView({ requestMove }: Props) {
   }
 
   // Coordination/strategic boards aggregate; operational boards render the flow.
-  if (isAggregating(board)) return <ManagementBoard boardId={boardId} />
+  if (isAggregating(board)) {
+    return (
+      <Suspense fallback={<div className="min-h-[24rem]" aria-busy="true" />}>
+        <ManagementBoard boardId={boardId} />
+      </Suspense>
+    )
+  }
 
   const accent = BAND_ACCENT[board?.band ?? 'team']
   const initiativesKey = `initiatives:${boardId}`
@@ -385,7 +398,9 @@ export function BoardView({ requestMove }: Props) {
 
         {/* Boundary work: the edge of this board, as a workflow of its own — below the cards, in
             the same four stages, and read-only. It renders nothing when nothing crosses the edge. */}
-        <BoundaryWorkflow key={boardId} boardId={boardId} />
+        <Suspense fallback={<div className="min-h-24" aria-busy="true" />}>
+          <BoundaryWorkflow key={boardId} boardId={boardId} />
+        </Suspense>
         </div>
       </div>
     </div>
