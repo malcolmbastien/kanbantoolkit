@@ -173,11 +173,20 @@ describe('the health screen', () => {
       expected: number
       database: string
       counts: { accounts: number; admins: number; members: number }
+      operations: {
+        jobs: Array<{ name: string; status: string }>
+        webhooks: { pending: number; failed: number }
+        database: { bytes: number }
+      }
     }
 
     expect(body.schema).toBe(body.expected)
     expect(body.database).toBe('ok')
     expect(body.counts).toMatchObject({ accounts: 2, admins: 1, members: 2 })
+    // The operational readings are present even when nothing has run or been delivered yet.
+    expect(Array.isArray(body.operations.jobs)).toBe(true)
+    expect(body.operations.webhooks).toEqual({ pending: 0, failed: 0 })
+    expect(body.operations.database.bytes).toBeGreaterThan(0)
   })
 
   it('reads the inbox task 107 promised, and opens one without a query or an address', async () => {

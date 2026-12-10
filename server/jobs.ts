@@ -14,6 +14,7 @@ import { sendDigests } from './digest'
 import { dispatchDue } from './webhooks'
 import { allowPrivateWebhooks } from './webhook-safety'
 import { changeRetentionDays, pruneChanges } from './workspace/changes'
+import { logError } from './log'
 
 export interface JobContext {
   db: Database
@@ -74,9 +75,33 @@ export function jobEnabled(job: Job, ctx: JobContext): boolean {
 /** Run one job, keeping its failure out of the next tick and naming it in the log. */
 export async function runJob(job: Job, ctx: JobContext): Promise<void> {
   if (!jobEnabled(job, ctx)) return
+  const startedAt = Date.now()
+  // The reading the admin health page shows. A failed write here must not stop the job itself, so
+  // it is best-effort: a job that works is more important than its diary.
+  await ctx.db
+    .run(
+      `INSERT INTO job_runs (name, last_started_at, last_status) VALUES (?1, ?2, 'running')
+       ON CONFLICT (name) DO UPDATE SET last_started_at = ?2, last_status = 'running'`,
+      [job.name, startedAt],
+    )
+    .catch(() => undefined)
   try {
     await job.run(ctx)
+    await ctx.db
+      .run("UPDATE job_runs SET last_finished_at = ?2, last_status = 'ok', last_error = NULL WHERE name = ?1", [
+        job.name,
+        Date.now(),
+      ])
+      .catch(() => undefined)
   } catch (error) {
-    console.error(`${job.name} failed`, error)
+    const message = error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300)
+    await ctx.db
+      .run("UPDATE job_runs SET last_finished_at = ?2, last_status = 'failed', last_error = ?3 WHERE name = ?1", [
+        job.name,
+        Date.now(),
+        message,
+      ])
+      .catch(() => undefined)
+    logError('job.failed', { job: job.name, error }, { env: ctx.env })
   }
 }

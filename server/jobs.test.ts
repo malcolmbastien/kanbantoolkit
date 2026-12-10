@@ -25,10 +25,14 @@ describe('the shared periodic jobs', () => {
     await runJob(disabled, ctx())
     expect(skipped).not.toHaveBeenCalled()
 
+    const run = vi.fn(async () => ({ changes: 1 }))
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const failed: Job = { name: 'failed job', everyMs: 1, run: async () => { throw new Error('boom') } }
-    await expect(runJob(failed, ctx())).resolves.toBeUndefined()
-    expect(logged).toHaveBeenCalledWith('failed job failed', expect.any(Error))
+    await expect(runJob(failed, { db: { run } as unknown as Database, env: {} })).resolves.toBeUndefined()
+    const line = JSON.parse(String(logged.mock.calls[0]?.[0])) as Record<string, unknown>
+    expect(line).toMatchObject({ event: 'job.failed', job: 'failed job' })
+    // The run is recorded, so the health page can say a job is failing even when nobody read the log.
+    expect(run).toHaveBeenCalled()
     logged.mockRestore()
   })
 })

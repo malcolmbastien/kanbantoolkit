@@ -17,6 +17,7 @@ import { record } from './audit'
 import { schemaVersion } from './migrate'
 import { REQUIRED_SCHEMA } from './workspace/schema'
 import type { Runtime } from './runtime'
+import { logError } from './log'
 
 const NAME = /^kanbantoolkit-[0-9T.-]+\.db$/
 const MAX_UPLOAD = 64 * 1024 * 1024
@@ -77,7 +78,7 @@ export function backupRoutes(runtime: Runtime) {
     } catch (error) {
       const known = knownBackupFailure(error)
       if (known) return c.json({ error: known }, 422)
-      console.error('backup create failed', error)
+      logError('backup.create.failed', { error })
       return c.json({ error: 'the copy could not be taken' }, 500)
     }
   })
@@ -131,7 +132,7 @@ export function backupRoutes(runtime: Runtime) {
     } catch (error) {
       const known = knownBackupFailure(error)
       if (known) return c.json({ error: known }, 422)
-      console.error('backup restore failed', error)
+      logError('backup.restore.failed', { error })
       return c.json({ error: 'that file is not a database this instance can read' }, 422)
     }
   })

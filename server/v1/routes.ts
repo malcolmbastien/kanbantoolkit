@@ -13,6 +13,7 @@
  */
 
 import { Hono } from 'hono'
+import { logError } from '../log'
 import type { Context } from 'hono'
 import { can, type Action, type Role } from '../../src/domain/roles'
 import { grants, type Scope } from '../../src/domain/scopes'
@@ -604,7 +605,7 @@ export function v1Routes(runtime: Runtime) {
         return await spec.handler(c, caller)
       } catch (error) {
         // A route that throws is a bug, not a refusal: it says so without pretending to know why.
-        console.error('v1 route failed', spec.method, spec.path, error)
+        logError('v1.route.failed', { method: spec.method, path: spec.path, error })
         return failure(c, 503, 'internal', 'this request could not be completed')
       }
     })

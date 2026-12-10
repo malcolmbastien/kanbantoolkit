@@ -21,6 +21,7 @@ import type { WebhookEventType } from '../src/domain/webhooks'
 import type { Database, Statement } from './db'
 import { readWorkspace } from './workspace/read'
 import { syncAutoWatches } from './watch'
+import { logError } from './log'
 
 const newId = () => crypto.randomUUID()
 
@@ -352,7 +353,7 @@ export async function emitItemChange(
     }
   } catch (error) {
     // A receiver's problem is not the card's. The write has landed; the next change will try again.
-    console.error('outbound event failed', error)
+    logError('event.outbound.failed', { error })
   }
 }
 
@@ -368,6 +369,6 @@ export async function emitObjectiveMapping(
   try {
     await emitEvent(db, workspaceId, mapped ? 'objective.mapped' : 'objective.unmapped', { objectiveId, itemId }, actorId)
   } catch (error) {
-    console.error('objective event failed', error)
+    logError('event.objective.failed', { error })
   }
 }

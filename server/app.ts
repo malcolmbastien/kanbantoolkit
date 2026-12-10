@@ -36,6 +36,7 @@ import { salt } from './config'
 import { LIVE_PATH } from './live'
 import type { Runtime } from './runtime'
 import { parseReport } from './report'
+import { logError, requestId } from './log'
 import { pruneErrors } from './errors'
 
 /** A report is a few kilobytes at most; anything larger is not one of ours. */
@@ -90,14 +91,31 @@ export interface AppExtras {
 export function createApp(runtime: Runtime, extras: AppExtras = {}) {
   // `object` rather than a shape: the app never reads a binding itself. Whatever the runtime
   // passes arrives at `Runtime`, which is the only code that knows what a binding is.
-  const app = new Hono<{ Bindings: object }>()
+  const app = new Hono<{ Bindings: object; Variables: { requestId: string } }>()
 
   // One last line for a route that did not expect its failure. The answer is the same on both
   // runtimes and says nothing about the internals; the detail goes to the process log, where an
   // operator can find it without it becoming a response body.
   app.onError((error, c) => {
-    console.error(`unhandled route error: ${c.req.method} ${c.req.path}`, error)
+    // The path, never the query: board and item ids live there, and a log is not the workspace.
+    logError('request.failed', {
+      requestId: c.get('requestId'),
+      method: c.req.method,
+      path: c.req.path,
+      error,
+    })
     return c.json({ error: 'something went wrong' }, 500)
+  })
+
+  /**
+   * One id per request, on the answer as well as in the log, so a person reporting a failure and an
+   * operator reading the log can point at the same line.
+   */
+  app.use('*', async (c, next) => {
+    const id = requestId()
+    c.set('requestId', id)
+    await next()
+    c.res.headers.set('x-request-id', id)
   })
 
   /**

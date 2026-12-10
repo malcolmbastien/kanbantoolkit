@@ -204,6 +204,26 @@ export function auditRoutes(runtime: Runtime) {
       'SELECT COUNT(*) AS total, MAX(at) AS newest FROM errors',
     )
 
+    // The operational readings. Each is small and bounded; the page asks for them when it opens.
+    // A table introduced by a newer schema is read only when the schema has it, so a behind
+    // instance still answers with the rest rather than failing the whole reading.
+    const jobs = version >= 52
+      ? await caller.db.all<{ name: string; last_started_at: number; last_finished_at: number | null; last_status: string; last_error: string | null }>(
+          'SELECT name, last_started_at, last_finished_at, last_status, last_error FROM job_runs ORDER BY name',
+        )
+      : []
+    const webhooks = await caller.db.get<{ pending: number | null; failed: number | null; last: number | null }>(
+      `SELECT SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+              SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+              MAX(updated_at) AS last
+         FROM webhook_deliveries`,
+    )
+    // SQLite answers both pragmas; a runtime that does not simply has no size to report.
+    const page = await caller.db.get<{ page_count: number }>('PRAGMA page_count').catch(() => undefined)
+    const pageSize = await caller.db.get<{ page_size: number }>('PRAGMA page_size').catch(() => undefined)
+    const databaseBytes = (page?.page_count ?? 0) * (pageSize?.page_size ?? 0)
+    const newestBackup = runtime.backups?.list().slice().sort((a, b) => b.createdAt - a.createdAt)[0]
+
     return c.json({
       schema: version,
       expected: REQUIRED_SCHEMA,
@@ -216,6 +236,30 @@ export function auditRoutes(runtime: Runtime) {
         members: counts?.members ?? 0,
       },
       errors: { total: errors?.total ?? 0, newest: errors?.newest ?? undefined },
+      operations: {
+        jobs: jobs.map((job) => ({
+          name: job.name,
+          startedAt: job.last_started_at,
+          finishedAt: job.last_finished_at ?? undefined,
+          status: job.last_status,
+          ...(job.last_error ? { error: job.last_error } : {}),
+        })),
+        webhooks: {
+          pending: webhooks?.pending ?? 0,
+          failed: webhooks?.failed ?? 0,
+          ...(webhooks?.last ? { lastAt: webhooks.last } : {}),
+        },
+        database: { bytes: databaseBytes },
+        ...(newestBackup
+          ? {
+              backup: {
+                name: newestBackup.name,
+                bytes: newestBackup.bytes,
+                createdAt: newestBackup.createdAt,
+              },
+            }
+          : {}),
+      },
     })
   })
 

@@ -17,6 +17,7 @@
  */
 
 import { publicBase } from './config'
+import { logError } from './log'
 import type { Database } from './db'
 import type { Mail } from './mail'
 import { mailToken } from './mail-token'
@@ -446,7 +447,7 @@ export async function sendDigests(db: Database, options: DigestOptions = {}): Pr
         await remember(db, workspaceId, recipient.id, now, newest)
       } catch (error) {
         // The cursor stays where it was, so the next run tries again rather than losing the news.
-        console.error('mail digest failed', error)
+        logError('mail.digest.failed', { error })
         skipped += 1
       }
     }

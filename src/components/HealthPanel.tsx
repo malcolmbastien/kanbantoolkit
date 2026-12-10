@@ -19,6 +19,12 @@ interface HealthView {
   release?: string
   counts: { accounts: number; inactive: number; admins: number; members: number }
   errors: { total: number; newest?: string }
+  operations?: {
+    jobs: Array<{ name: string; startedAt: number; finishedAt?: number; status: string; error?: string }>
+    webhooks: { pending: number; failed: number; lastAt?: number }
+    database: { bytes: number }
+    backup?: { name: string; bytes: number; createdAt: number }
+  }
 }
 
 interface ErrorRow {
@@ -38,6 +44,9 @@ interface ErrorDetail extends ErrorRow {
 const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
 
 const when = (at: string | undefined) => (at === undefined ? '—' : new Date(at).toLocaleString())
+const whenMs = (at: number | undefined) => (at === undefined ? '—' : new Date(at).toLocaleString())
+const bytesLabel = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : bytes >= 1024 ? `${Math.round(bytes / 1024)} KB` : `${bytes} B`
 
 async function json<T>(path: string): Promise<T> {
   const response = await fetch(path, { headers: { accept: 'application/json' } })
@@ -142,6 +151,41 @@ export function HealthPanel({ onOpenTab }: { onOpenTab?: (tab: 'backups' | 'webh
               <Reading label="Errors" value={String(health.errors.total)} note={health.errors.newest ? `newest ${when(health.errors.newest)}` : 'none reported'} />
               <Reading label="Release" value={health.release ?? '—'} note={health.release ? 'running build' : 'not reported'} />
             </div>
+            {health.operations && (
+              <div data-health-operations className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <Reading
+                  label="Jobs"
+                  value={
+                    health.operations.jobs.length === 0
+                      ? '—'
+                      : health.operations.jobs.some((job) => job.status === 'failed')
+                        ? `${health.operations.jobs.filter((job) => job.status === 'failed').length} failing`
+                        : 'all ok'
+                  }
+                  note={
+                    health.operations.jobs.find((job) => job.status === 'failed')?.name ??
+                    (health.operations.jobs[0] ? `last ${whenMs(health.operations.jobs[0].finishedAt ?? health.operations.jobs[0].startedAt)}` : 'none recorded')
+                  }
+                />
+                <Reading
+                  label="Webhooks"
+                  value={`${health.operations.webhooks.pending} queued`}
+                  note={
+                    health.operations.webhooks.failed > 0
+                      ? `${health.operations.webhooks.failed} failed`
+                      : health.operations.webhooks.lastAt
+                        ? `last ${whenMs(health.operations.webhooks.lastAt)}`
+                        : 'nothing sent yet'
+                  }
+                />
+                <Reading
+                  label="Last backup"
+                  value={health.operations.backup ? bytesLabel(health.operations.backup.bytes) : 'none'}
+                  note={health.operations.backup ? whenMs(health.operations.backup.createdAt) : 'no file backups here'}
+                />
+                <Reading label="Database" value={bytesLabel(health.operations.database.bytes)} note="SQLite pages" />
+              </div>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-micro text-slate-600">
               <span data-health-database={health.database} className={cn('rounded px-1.5 py-0.5 font-medium', health.database === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800')}>
                 Database {health.database}

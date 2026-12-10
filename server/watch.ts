@@ -18,6 +18,7 @@
  */
 
 import { Hono } from 'hono'
+import { logError } from './log'
 import type { Runtime } from './runtime'
 import { requireWorkspace } from './access'
 import type { Database } from './db'
@@ -108,7 +109,7 @@ export async function syncAutoWatches(
     // A subscription is a consequence of the write, never a condition of it. A person whose row
     // vanished between the write and this insert loses their watch; the card is still saved, and
     // the change is still in the outbox for the people who are here.
-    console.error('watching a changed item failed', error)
+    logError('watch.changed.failed', { error })
   }
 }
 
