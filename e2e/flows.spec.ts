@@ -364,7 +364,7 @@ test('an expanding workflow opens its body under its header, not above the fold'
   expect(geometry.bodyTop).toBeLessThan(geometry.scrollerBottom)
 })
 
-test('a workflow folds away and keeps its name and count in view', async ({ page }) => {
+test('a workflow folds away and keeps its name in view', async ({ page }) => {
   await openBoard(page)
   const cards = flowBand(page, 'Cards')
   const initiatives = page.locator('[data-workflow="initiatives"]')
@@ -372,10 +372,9 @@ test('a workflow folds away and keeps its name and count in view', async ({ page
 
   await expect(cards.locator('[data-workflow="cards"]')).toBeVisible()
   await page.getByRole('button', { name: 'Collapse Cards' }).click()
-  // The body goes; the band the reader is looking at does not. Its heading and count stay.
+  // The body goes; the band the reader is looking at does not. Its heading stays.
   await expect(cards.locator('[data-workflow="cards"]')).toHaveCount(0)
   await expect(cards.getByRole('heading', { name: 'Cards' })).toBeVisible()
-  await expect(cards.getByText(/^\d+ cards$/)).toBeVisible()
   await page.getByRole('button', { name: 'Expand Cards' }).click()
   await expect(cards.locator('[data-workflow="cards"]')).toBeVisible()
 
@@ -387,10 +386,10 @@ test('a workflow folds away and keeps its name and count in view', async ({ page
   await expect(initiatives).toBeVisible()
 
   await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(4)
-  await page.getByRole('button', { name: 'Collapse External dependencies' }).click()
+  await page.getByRole('button', { name: 'Collapse Dependencies from other boards' }).click()
   await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(0)
-  await expect(boundary.getByRole('heading', { name: 'External dependencies' })).toBeVisible()
-  await page.getByRole('button', { name: 'Expand External dependencies' }).click()
+  await expect(boundary.getByRole('heading', { name: 'Dependencies from other boards' })).toBeVisible()
+  await page.getByRole('button', { name: 'Expand Dependencies from other boards' }).click()
   await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(4)
 })
 

@@ -17,6 +17,8 @@ import { useSync } from './lib/sync'
 // The seam's guard reads the source it is guarding. `?raw` keeps the test in the browser project
 // rather than reaching for node's filesystem, which the app's own config does not allow.
 import storeSource from './store.ts?raw'
+import storeSyncSource from './store/sync.ts?raw'
+import storeWorkspaceSource from './store/workspace.ts?raw'
 import { viewOf, type ViewName } from './lib/url'
 import { BUILT_IN_TEMPLATES } from './domain/seed'
 import { createFixture } from './domain/fixture'
@@ -3400,8 +3402,11 @@ describe("an item's revision", () => {
     // takes rather than something that slips past. The maps that left this file are the moves':
     // they live in `src/domain/move.ts` now, and a move is arrangement, so it never bumps a
     // revision — the rule those maps were an exception to. A bulk move uses that same domain rule,
-    // so it no longer has a map here either.
-    const raw = [...storeSource.matchAll(/state\.items\.map\(/g)].length
+    // so it no longer has a map here either. The queue's adopt-the-server's-answer map lives in
+    // `store/sync.ts`; the count covers the store and its write queue together.
+    const raw = [...storeSource.matchAll(/state\.items\.map\(/g)].length +
+      [...storeSyncSource.matchAll(/state\.items\.map\(/g)].length +
+      [...storeWorkspaceSource.matchAll(/state\.items\.map\(/g)].length
     expect(raw).toBe(7)
   })
 
