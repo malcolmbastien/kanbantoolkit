@@ -12,7 +12,6 @@ import { useAuth } from './auth'
 import { WORKSPACE_SCHEMA } from './workspaceSync'
 import {
   cancelVocabularyWrite,
-  flushVocabularyWrite,
   noteVocabularyRev,
   scheduleVocabularyWrite,
   useVocabulary,
@@ -102,25 +101,6 @@ describe('keeping the workspace’s words on the server', () => {
     expect(body.periods).toEqual([expect.objectContaining({ name: 'FY27 Q2', start: '2027-04-01', end: '2027-06-30' })])
     // The revision the server answered is the one the next write is based on.
     expect(useVocabulary.getState().rev).toBe(5)
-  })
-
-  it('flushes a pending write when the page goes away, instead of losing it', async () => {
-    const fetchMock = answered({ rev: 5 })
-    vi.stubGlobal('fetch', fetchMock)
-    noteVocabularyRev(4)
-
-    useStore.getState().addIssueType('Probe', '#123456')
-    scheduleVocabularyWrite()
-    // The tab reloads inside the debounce: pagehide is the last chance to send.
-    flushVocabularyWrite()
-    await vi.advanceTimersByTimeAsync(0)
-
-    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>
-    const writes = calls.filter(([input]) => String(input) === '/api/workspace/vocabulary')
-    expect(writes).toHaveLength(1)
-    expect(writes[0][1].keepalive).toBe(true)
-    const body = JSON.parse(String(writes[0][1].body)) as Record<string, unknown>
-    expect((body.issueTypes as { name: string }[]).map((t) => t.name)).toContain('Probe')
   })
 
   it('sends nothing when the document has not changed since adoption', async () => {

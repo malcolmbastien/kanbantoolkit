@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '@/store'
 import { useAuth } from './auth'
 import { queue } from './queue'
+import { noteVocabularyRev } from './vocabularySync'
 import {
   copyToAccount,
   declineImport,
@@ -93,6 +94,8 @@ describe('what this browser should show, given the account', () => {
     // a type. The answer replaces the store wholesale, so the edit has to go back on top — based
     // on the revision just read — or the debounced write sends the server's older words instead.
     useAuth.setState({ providers: [], user: { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }, dev: false, loaded: true })
+    // A baseline adoption has happened this session, so an edit now is unacknowledged work.
+    noteVocabularyRev(3)
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
