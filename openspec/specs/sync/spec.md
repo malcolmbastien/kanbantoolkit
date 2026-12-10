@@ -1,0 +1,56 @@
+# sync Specification
+
+## Purpose
+
+Defines how a browser's working copy, the server's workspace and two editors of one card stay
+consistent, including while a tab is offline.
+
+## Requirements
+
+### Requirement: The server's answer is the version the app keeps
+
+An accepted write SHALL answer with the server's stored version of the changed entity, and the
+browser SHALL replace its cache with that answer. A write SHALL name the revision it was based on; a
+write based on a revision the workspace has moved past SHALL be refused with `409` and the current
+value, never applied and never silently dropped.
+
+#### Scenario: A stale card edit
+
+- **WHEN** a browser saves a card from revision 3 after the server has stored revision 4
+- **THEN** the save is refused with 409
+- **AND** the answer carries the stored card
+
+### Requirement: A card somebody has open is leased
+
+Opening a card SHALL take a lease for that tab, and another tab SHALL see the holder rather than an
+editable card. A refused lease SHALL be read-only and SHALL name the holder. A lease SHALL expire so a
+closed tab cannot lock a card forever.
+
+#### Scenario: A second tab opens a held card
+
+- **WHEN** a card is held by another session
+- **THEN** the second tab's fields are read-only
+- **AND** it names who holds the card
+
+### Requirement: A change made offline is queued and replayed
+
+A write made while the server is unreachable SHALL be kept by the browser and replayed when the
+connection returns. A replayed create or update SHALL be idempotent: the same change applied twice
+SHALL leave one result.
+
+#### Scenario: A card made offline
+
+- **WHEN** a card is created while the server is unreachable
+- **THEN** it appears in the browser immediately
+- **AND** it reaches the server when the connection returns
+
+### Requirement: A change is announced, never carried
+
+The live channel SHALL tell a listening browser that the workspace's feed moved, and SHALL NOT carry
+the changed data. A browser that cannot hold a socket SHALL poll the same feed.
+
+#### Scenario: Another person moves a card
+
+- **WHEN** one browser moves a card
+- **THEN** another signed-in browser is nudged to read the feed
+- **AND** the nudge itself contains no card content

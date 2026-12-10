@@ -34,6 +34,7 @@
     "coverage": "vitest run --coverage",
     "bench:reads": "tsx scripts/bench-reads.ts",
     "bench:health": "tsx scripts/bench-health.ts",
+    "bench:storage": "tsx scripts/bench-storage.ts",
     "typecheck": "tsc -b --noEmit",
     "taskmaster:proxy": "node scripts/opencode-go-proxy.mjs",
     "scan": "bash scripts/scan-deps.sh",

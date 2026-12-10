@@ -26,6 +26,12 @@ to.
 | [`operations`](../openspec/specs/operations/spec.md) | Structured logs, recorded job runs and the admin health reading. |
 | [`backup`](../openspec/specs/backup/spec.md) | Which restore files are accepted, how they are staged, and what applying one keeps. |
 
+| [`sync`](../openspec/specs/sync/spec.md) | The browser cache, leases, queued writes and the live nudge. |
+| [`import-export`](../openspec/specs/import-export/spec.md) | Importing another tool's board, and exporting a workspace faithfully. |
+| [`metrics`](../openspec/specs/metrics/spec.md) | Flow readings from recorded moves, and what the view will not invent. |
+| [`search`](../openspec/specs/search/spec.md) | What a query finds on a card and how the match is explained. |
+| [`admin-access`](../openspec/specs/admin-access/spec.md) | Instance and workspace authority, tokens, SCIM and the audit trail. |
+
 More capabilities are added as behaviour changes land. A capability is named for a
 durable system behaviour, not for the change that introduced it.
 

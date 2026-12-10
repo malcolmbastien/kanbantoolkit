@@ -141,4 +141,23 @@ if (problems.length) {
   process.exit(1)
 }
 
-console.log(`docs: ${files.length} documents, every link, every listing and every command checked.`)
+// ---- every capability in openspec/specs is indexed ----
+//
+// A spec nobody can find is a spec that will be forgotten. `docs/specs.md` is the index; a new
+// capability directory must appear there in the same change that adds it.
+const SPECS = join(ROOT, 'openspec', 'specs')
+if (existsSync(SPECS)) {
+  const specsIndex = readFileSync(join(DOCS, 'specs.md'), 'utf8')
+  for (const name of readdirSync(SPECS)) {
+    if (!statSync(join(SPECS, name)).isDirectory()) continue
+    if (!specsIndex.includes(`../openspec/specs/${name}/spec.md`)) {
+      fail(`openspec/specs/${name} is not indexed in docs/specs.md`)
+    }
+  }
+}
+
+if (problems.length) {
+  console.error(`docs: ${problems.length} problem(s)\n${problems.map((problem) => `  - ${problem}`).join('\n')}`)
+  process.exit(1)
+}
+console.log(`docs: ${files.length} documents, every link, every listing, every command and every capability checked.`)

@@ -49,10 +49,36 @@ whose target is outside the window. The 1,000-card Mini test is the current evid
 is usable without it. Add windowing only when a profile above shows a long task that scrolling cannot
 avoid, and design the keyboard and drag fallbacks in the same change.
 
-The same rule applies to persistence: the browser keeps the workspace in `localStorage`, and the
-storage layer already surfaces a quota failure rather than losing writes. Moving the primary copy to
-IndexedDB is a behaviour change for sync and backup, so it waits for a measured ceiling rather than a
-guess.
+For a repeatable profile of the board itself:
+
+```bash
+PERF=1 npx playwright test e2e/stress.spec.ts --project=chromium --reporter=line
+```
+
+That reports time to usable, cards drawn and DOMContentLoaded at 5,000 cards. It prints; it does not
+gate. The last run on a development machine: **usable in 9.0 s, 1,784 Full cards drawn, DOMContentLoaded
+47 ms**. The generator also makes initiatives and filed-away work, which the board does not draw as
+cards; the number is the population the board actually rendered, not the generator's input.
+
+The same rule applies to persistence. The browser keeps the workspace in `localStorage`, and the
+storage layer already surfaces a quota failure rather than losing writes. Measured by
+`npm run bench:storage`, with history excluded because the client reads it on demand:
+
+| Cards | Serialized | Write | Read |
+| --- | --- | --- | --- |
+| 1,000 | 0.84 MB | 4 ms | 3 ms |
+| 5,000 | 3.88 MB | 15 ms | 12 ms |
+| 10,000 | 7.74 MB | 24 ms | 24 ms |
+
+**The decision:** `localStorage` stays the primary copy of a demo and the cache of an instance. It
+is comfortably inside a typical 5 MB origin at 1,000 and 5,000 cards; at 10,000 the slice alone is
+over that quota. A static demo at that size is not the product's target — an instance keeps the
+workspace on the server and this slice is a cache — and the escape hatch is the workspace export.
+
+Moving the primary copy to IndexedDB is a behaviour change for sync, snapshots and backup, so it
+waits for a measured need, not a hunch. The threshold is recorded rather than guessed: a slice that
+approaches 4 MB, or a hydration that takes longer than the board's first paint, is the point to
+prototype the hybrid behind `repository.ts`.
 
 ## Server reads
 
