@@ -27,7 +27,7 @@ test('boundary work is a workflow below the cards, in the four typed stages', as
   // It is a lens: nothing in it is a card on this board, so nothing leaks into a count or a drag.
   await expect(workflow.locator('[data-card-id]')).toHaveCount(0)
   // The band says what it is: linked work from other boards.
-  await expect(workflow.getByRole('heading', { name: 'External dependencies' })).toBeVisible()
+  await expect(workflow.getByRole('heading', { name: 'Dependencies from other boards' })).toBeVisible()
 })
 
 test('a dependency card names the cards here that wait on it, and each counts what it waits for', async ({ page }) => {
