@@ -23,6 +23,10 @@ updates:
       # A major is a decision with its own task, not a bot commit.
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # Vite 8.4 waits on Taskmaster task 277 (the vocabulary adoption race it exposes). Remove
+      # this rule when that lands, not when a new 8.4.x patch appears.
+      - dependency-name: 'vite'
+        versions: ['>=8.4.0 <9.0.0']
 
   # Actions are pinned by commit in the workflow. Dependabot moves the pin and the comment together.
   - package-ecosystem: github-actions
