@@ -924,12 +924,17 @@ describe('a move is the domain’s move', () => {
     // same one. A second implementation would have to be written somewhere, and there is nowhere for
     // it to hide — a placement write in the operations or route file would be one. (The writer in
     // `workspace/write.ts` is the only place arrangement is stored.)
-    const operations = readFileSync(new URL('./operations.ts', import.meta.url), 'utf8')
+    // The move rule lives in the resource module now; every operations module and the route file
+    // are still checked for a second placement write.
+    const items = readFileSync(new URL('./operations/items.ts', import.meta.url), 'utf8')
     const routes = readFileSync(new URL('./v1/routes.ts', import.meta.url), 'utf8')
     const store = readFileSync(new URL('../src/store.ts', import.meta.url), 'utf8')
-    expect(operations).toContain("from '../src/domain/move'")
+    expect(items).toContain("from '../../src/domain/move'")
     expect(store).toContain("from '@/domain/move'")
-    for (const source of [routes, operations]) {
+    const operationSources = readdirSync(new URL('./operations/', import.meta.url))
+      .filter((name) => name.endsWith('.ts'))
+      .map((name) => readFileSync(new URL(`./operations/${name}`, import.meta.url), 'utf8'))
+    for (const source of [routes, ...operationSources]) {
       expect(source).not.toMatch(/UPDATE\s+placements/i)
       expect(source).not.toMatch(/INSERT\s+INTO\s+placements/i)
     }

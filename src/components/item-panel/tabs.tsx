@@ -1,0 +1,175 @@
+/**
+ * The drawer's conversation and its history, as sections of their own.
+ *
+ * Both are lists: comments are the notes a person reads, history is everything else the card
+ * records. They take what they draw and nothing else, which is what lets them live outside the
+ * panel's 2,700-line render path (task 270).
+ */
+
+import type { ReactNode, RefObject } from 'react'
+import { FORMER_MEMBER } from '@/domain/users'
+import { renderCommentMarkdown } from '@/lib/mentionMarkup'
+import type { LogPage } from '@/lib/history'
+import type { ItemLogEntry, User } from '@/domain/types'
+import { cn } from '@/lib/utils'
+import { PersonAvatar } from '../PersonAvatar'
+import { Section } from '../ItemHierarchySections'
+import { whenLabel } from './parts'
+
+export function CommentsTab({
+  comments,
+  historyLoading,
+  commentFocusId,
+  userById,
+  users,
+  authorOf,
+  commentsEnd,
+  historyPage,
+  loadEarlier,
+  historyBusy,
+}: {
+  comments: ItemLogEntry[]
+  historyLoading: boolean
+  commentFocusId: string | null
+  userById: (id: string) => User | undefined
+  users: User[]
+  authorOf: (entry: ItemLogEntry) => string | undefined
+  commentsEnd: RefObject<HTMLDivElement | null>
+  historyPage?: LogPage | null
+  loadEarlier: () => void
+  historyBusy: boolean
+}) {
+  return (
+    <Section label="Comments" count={comments.length} aside={<span className="text-micro text-slate-600">Oldest first</span>}>
+      {comments.length === 0 ? (
+        historyLoading ? (
+          <p className="text-meta text-slate-600" data-comments-loading>
+            Loading comments…
+          </p>
+        ) : (
+          <p className="text-meta text-slate-600">No comments yet.</p>
+        )
+      ) : (
+        <div className="space-y-2">
+          {comments.map((entry) => {
+            const author = entry.by ? userById(entry.by) : undefined
+            return (
+              <article
+                key={entry.id}
+                data-comment-entry={entry.id}
+                data-comment-focus={commentFocusId === entry.id ? '' : undefined}
+                className={cn(
+                  'rounded-lg border border-slate-200 bg-white px-2.5 py-2',
+                  commentFocusId === entry.id && 'border-indigo-300 bg-indigo-50/60 ring-2 ring-indigo-200',
+                )}
+              >
+                <div className="flex items-center gap-1.5 text-micro text-slate-600">
+                  {entry.by ? (
+                    <>
+                      <PersonAvatar user={author ?? { name: authorOf(entry) ?? FORMER_MEMBER }} gone={!author} small />
+                      <span className="font-semibold text-slate-700">{authorOf(entry) ?? FORMER_MEMBER}</span>
+                      <span aria-hidden>·</span>
+                    </>
+                  ) : null}
+                  <span>{whenLabel(entry.at)}</span>
+                  {entry.via ? <span className="text-slate-500">· via {entry.via}</span> : null}
+                </div>
+                <div
+                  className="mt-1 text-meta leading-relaxed text-slate-700"
+                  dangerouslySetInnerHTML={{
+                    __html: renderCommentMarkdown(entry.note ?? '', entry.mentions ?? [], users),
+                  }}
+                />
+              </article>
+            )
+          })}
+          <div ref={commentsEnd} />
+          {historyPage?.nextCursor && (
+            <button
+              type="button"
+              data-history-more
+              onClick={() => void loadEarlier()}
+              disabled={historyBusy}
+              className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-meta text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {historyBusy ? 'Loading…' : 'Load earlier comments'}
+            </button>
+          )}
+        </div>
+      )}
+    </Section>
+  )
+}
+
+export function HistoryTab({
+  isInitiative,
+  initiativeFlow,
+  flowDetail,
+  historyEntries,
+  historyLoading,
+  historyPage,
+  historyBusy,
+  loadEarlier,
+  historyTotal,
+  logLength,
+  authorOf,
+  logStyles,
+}: {
+  isInitiative: boolean
+  initiativeFlow: ReactNode
+  flowDetail: ReactNode
+  historyEntries: ItemLogEntry[]
+  historyLoading: boolean
+  historyPage?: LogPage | null
+  historyBusy: boolean
+  loadEarlier: () => void
+  historyTotal: number
+  logLength: number
+  authorOf: (entry: ItemLogEntry) => string | undefined
+  logStyles: Record<string, string>
+}) {
+  return (
+    <>
+      {isInitiative ? initiativeFlow : flowDetail}
+      <Section label="History" count={historyEntries.length} aside={<span className="text-micro text-slate-600">Newest first</span>}>
+        {historyLoading ? (
+          <p className="text-meta text-slate-600" data-history-loading>
+            Loading history…
+          </p>
+        ) : historyEntries.length === 0 ? (
+          <p className="text-meta text-slate-600">No changes yet.</p>
+        ) : (
+          <div className="space-y-1">
+            {[...historyEntries].reverse().map((entry) => (
+              <div key={entry.id} className="flex items-start gap-2 rounded-lg border border-slate-200 px-2.5 py-2">
+                <span className={cn('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', logStyles[entry.kind] ?? 'bg-slate-300')} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-meta text-slate-700">
+                    <span className="font-medium capitalize">{entry.kind}</span>
+                    {entry.note ? ` — ${entry.note}` : ''}
+                  </div>
+                  <div className="text-micro text-slate-600">
+                    {whenLabel(entry.at)}
+                    {authorOf(entry) ? ` · ${authorOf(entry)}` : ''}
+                    {entry.via ? <span className="text-slate-500"> · via {entry.via}</span> : null}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {historyPage?.nextCursor && (
+              <button
+                type="button"
+                data-history-more
+                onClick={() => void loadEarlier()}
+                disabled={historyBusy}
+                className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-meta text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {historyBusy ? 'Loading…' : `Load earlier history (${Math.max(0, historyTotal - logLength)} more)`}
+              </button>
+            )}
+          </div>
+        )}
+      </Section>
+    </>
+  )
+}

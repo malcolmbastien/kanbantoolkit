@@ -38,7 +38,7 @@ A dependency's state SHALL be derived from the two endpoints' statuses. No depen
 
 ### Requirement: External dependencies are boundary work, not placements
 
-An item placed on another board SHALL appear in the External dependencies band as a reading. It SHALL NOT create a placement, WIP, card count or rollup on the reading board.
+An item placed on another board SHALL appear in the dependencies-from-other-boards band as a reading. It SHALL NOT create a placement, WIP, card count or rollup on the reading board.
 
 #### Scenario: A card waits on another board
 

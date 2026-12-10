@@ -99,7 +99,6 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
 
   if (entries.length === 0) return null
 
-  const count = entries.filter((entry) => entry.state !== 'Closed' && entry.state !== 'Satisfied').length
   const boardName = (id: string | undefined) => boards.find((b) => b.id === id)?.name ?? 'another board'
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
   const typeOf = (id: string): IssueType => typeIndex.get(id) ?? unknownIssueType(id)
@@ -117,30 +116,13 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
       }}
     >
       <WorkflowHeader
-        name="External dependencies"
+        name="Dependencies from other boards"
         collapsed={collapsed}
         onToggle={toggleWorkflow}
         dot="bg-amber-600"
-        title="External dependencies"
+        title="Dependencies from other boards"
         titleId="boundary-workflow-title"
-        description={
-          <>
-            <span className="hidden shrink-0 rounded-full bg-white px-2 py-0.5 text-micro font-semibold text-slate-600 ring-1 ring-amber-200 sm:inline">
-              {countLabel(entries.length)}
-            </span>
-            <span className="truncate text-meta text-slate-600">
-              linked work this board waits on from other boards — read where it lives, never moved here
-            </span>
-          </>
-        }
-        right={
-          <>
-            {cardFiltersActive && <NotFilteredBadge />}
-            <span className="hidden shrink-0 text-micro text-slate-600 sm:inline">
-              {count} open · {entries.length - count} cleared
-            </span>
-          </>
-        }
+        right={cardFiltersActive ? <NotFilteredBadge /> : undefined}
       />
 
       {/* Four stages in one row, as the cards workflow's columns are: the board is read across, and
@@ -202,8 +184,6 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
     </section>
   )
 }
-
-const countLabel = (n: number) => `${n} ${n === 1 ? 'dependency' : 'dependencies'}`
 
 /**
  * One external dependency, in its own column.
