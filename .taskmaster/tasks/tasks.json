@@ -5714,7 +5714,7 @@
         "description": "Split the largest client/server modules behind existing facades so changes are reviewable and tests stay local.",
         "details": "Evidence: src/store.ts 3954 lines; src/components/ItemPanel.tsx 2922; MetricsView.tsx 1918; Card.tsx 1773; BoardCanvas.tsx 1234; server/operations.ts 1709. Store already has migrations split out; domain rules are pure and well tested. OpenSpec: skip_specs:true per slice if behaviour is parity-identical.",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [
@@ -5723,20 +5723,22 @@
             "title": "Split src/store.ts into view, workspace, sync and persistence slices",
             "description": "Keep useStore as the facade and persistedSlice/migrate behaviour byte-identical.",
             "details": "Move sync queue/lease/retry helpers, view state, and workspace CRUD/archive helpers into focused modules. Run store, sync, persistence and e2e board tests after each slice.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 270,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-10T01:22:40.245Z"
           },
           {
             "id": 2,
             "title": "Split ItemPanel into tab sections and hooks",
             "description": "Overview fields, comments, relationships and flow/history should not live in one 2900-line component.",
             "details": "Extract useItemWarnings/useLease/useHistory-style hooks and per-tab components without changing drawer behaviour. Keep warning parent-section logic parity-tested.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 270,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-10T01:22:42.417Z"
           },
           {
             "id": 3,
@@ -5754,23 +5756,25 @@
             "title": "Split MetricsView charts and BoardCanvas drag/lane sections",
             "description": "Isolate chart primitives and drag/lane mechanics from page composition.",
             "details": "Keep metrics domain functions untouched; move presentation components/hooks only. Verify Flow e2e and drag e2e.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 270,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-10T01:22:46.346Z"
           },
           {
             "id": 5,
             "title": "Split server/operations.ts by resource",
             "description": "Boards/items/attention/activity/people/objectives should be reviewable modules over the shared ops contract.",
             "details": "Keep caller/scope/rate-limit helpers shared; move resource handlers without changing routes, shapes or errors. Run v1/MCP/server tests.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 270,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-10T01:22:48.392Z"
           }
         ],
-        "updatedAt": "2026-12-10T00:35:34.039Z"
+        "updatedAt": "2026-12-10T01:22:48.392Z"
       },
       {
         "id": "271",
@@ -6086,9 +6090,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-10T00:36:23.674Z",
+      "lastModified": "2026-12-10T01:22:48.392Z",
       "taskCount": 275,
-      "completedCount": 244,
+      "completedCount": 245,
       "tags": [
         "backlog"
       ]
