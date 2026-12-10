@@ -370,12 +370,12 @@ A parent is a hierarchy edit, not a way off the board: an initiative that is giv
 same board keeps its own card and the cell it was arranged in, and the parent's pips count it among
 their children.
 
-## External dependencies — linked work from other boards
+## Dependencies from other boards — linked work
 
-Some work waits on something that lives on **another board**. The **External dependencies** section
+Some work waits on something that lives on **another board**. The **Dependencies from other boards** section
 below the cards is where that edge is read.
 
-<img src="img/guide/boundary-workflow.webp" alt="The External dependencies workflow, with external items in their stages and the cards here that wait on them" width="1000">
+<img src="img/guide/boundary-workflow.webp" alt="The dependencies-from-other-boards workflow, with external items in their stages and the cards here that wait on them" width="1000">
 
 *The section is a lens over external work: the item is shown in the stage its own rollup gives it,
 and the cards here that wait on it are named beside it.*

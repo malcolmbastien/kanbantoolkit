@@ -18,7 +18,7 @@ const ManagementBoard = lazy(() =>
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
 import { activeFilterCount } from '@/domain/filters'
-import { canRemoveFlow, cardsFlows, FLOW_DESCRIPTION_LIMIT, flowLaneIds, initiativesFlow } from '@/domain/flows'
+import { canRemoveFlow, cardsFlows, FLOW_DESCRIPTION_LIMIT, initiativesFlow } from '@/domain/flows'
 import { effectiveStage } from '@/domain/lanes'
 import { BAND_ACCENT } from '@/lib/colors'
 import { stillScrolling, useStillScroll } from '@/lib/useStillScroll'
@@ -128,16 +128,6 @@ export function BoardView({ requestMove }: Props) {
   // an initiative is not a card, so neither inflates it.
   const flowsOnBoard = cardsFlows(flows, boardId)
   const initiativesBand = initiativesFlow(flows, boardId)
-  const laneOf = new Map(placements.filter((p) => p.boardId === boardId).map((p) => [p.itemId, p.laneId] as const))
-  const counts = Object.fromEntries(
-    flowsOnBoard.map((flow) => {
-      const laneIds = flowLaneIds(lanes, flow.id)
-      const cards = onBoard.filter(
-        (i) => !isInitiativeItem(i, issueTypes) && laneIds.has(laneOf.get(i.id) ?? ''),
-      ).length
-      return [flow.id, cards]
-    }),
-  )
 
   // The board's secondary bar: board-scoped controls live with the board. On the left,
   // the board's state; Filters sits at the far right, in the corner where its panel opens —
@@ -271,7 +261,6 @@ export function BoardView({ requestMove }: Props) {
             names itself, counts its own work, and carries its own design controls in edit mode. */}
         {flowsOnBoard.map((flow, index) => {
           const name = flow.name
-          const count = counts[flow.id] ?? 0
           const removable = canRemoveFlow(flows, flow.id, lanes, placements)
           const collapsed = collapsedWorkflows[flow.id] === true
           return (
@@ -360,9 +349,6 @@ export function BoardView({ requestMove }: Props) {
                         </button>
                       </>
                     )}
-                    <span className="text-micro font-semibold text-slate-600">
-                      {count} {count === 1 ? 'card' : 'cards'}
-                    </span>
                   </>
                 }
               />
