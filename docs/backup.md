@@ -105,3 +105,25 @@ backups, so the manual steps above are still needed.
 - **Configuration.** The provider's client secrets and the database path live in the environment;
   they are documented in [configure.md](configure.md) and should be kept wherever the operator keeps
   secrets.
+
+## Encryption, retention and off-site copies
+
+A backup file is a plain SQLite database. Anyone who can read the file has the workspace, including
+every note and every card. "It is only on the host" is a security decision, not a property of the
+backup:
+
+- **Encrypt the volume or the copies.** LUKS/FileVault/BitLocker on the host, or encrypt the files
+  after copying (`age`, `gpg`, an object store with encryption at rest). Keep the key somewhere other
+  than the directory that holds the backups.
+- **Keep a copy off the host.** A backup on the same disk survives a bad deploy, not a dead disk, a
+  lost machine or a deleted volume. Copy nightly to another machine or an encrypted bucket. Verify
+  the copy is readable before trusting it.
+- **Retain beyond the next mistake.** `BACKUP_KEEP_DAYS` defaults to 30; a corruption noticed on day
+  40 has nothing left if the only copy rotates every 30 days. Keep a monthly copy somewhere the
+  job's retention cannot reach.
+- **Rehearse the restore.** Run the drill above on a scratch database, not the live one. A backup
+  that has never been restored is a file, not a backup. Record who ran it and when.
+
+The restore refuses a file from a newer schema at staging time, and keeps the previous database as
+`pre-restore-<timestamp>.db` beside the live one. Neither is a substitute for a copy taken before an
+upgrade.

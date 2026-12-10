@@ -48,7 +48,7 @@ Follow these in order.
 | 2b. **[Identity](identity.md)** | signing in through an issuer, and provisioning people from a directory (SCIM) |
 | 3. **[TLS and the proxy](tls.md)** | certificates and a proxy, with Caddy and nginx |
 | 4. **[Upgrade](upgrade.md)** | what a release does to your database, and how to go back |
-| 5. **[Backup and restore](backup.md)** | the copy, the schedule, and the drill that proves it |
+| 5. **[Backup and restore](backup.md)** | the copy, the schedule, encryption and off-site copies, and the drill that proves it |
 | 6. **[Runbook](runbook.md)** | what to check first when the schema, a job, the webhook queue or a backup looks wrong |
 
 Without Docker — from source or a systemd unit — [install.md](install.md) has the development path;

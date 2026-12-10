@@ -62,4 +62,32 @@ describe('the Node filesystem backup runtime', () => {
     expect(() => backups.stageRestore(new Uint8Array(readFileSync(junk)))).toThrow()
     expect(existsSync(join(scratch!, 'pending-restore.db'))).toBe(false)
   })
+
+  it('refuses a backup from a newer schema, at upload rather than at the next boot', async () => {
+    const live = working()
+    const backups = fileBackups(live)
+    const copy = await backups.create(new Date('2026-10-30T02:00:00Z'))
+    const newer = join(scratch!, 'newer.db')
+    writeFileSync(newer, readFileSync(join(scratch!, 'backups', copy.name)))
+    const raw = new DatabaseSync(newer)
+    raw.exec("INSERT INTO schema_migrations (version, name) VALUES (999, 'from-the-future')")
+    raw.close()
+
+    expect(() => backups.stageRestore(new Uint8Array(readFileSync(newer)))).toThrow(/newer version/)
+    expect(existsSync(join(scratch!, 'pending-restore.db'))).toBe(false)
+  })
+
+  it('refuses an empty database with no schema at all', async () => {
+    const live = working()
+    const backups = fileBackups(live)
+    const copy = await backups.create(new Date('2026-10-30T02:00:00Z'))
+    const empty = join(scratch!, 'unmigrated.db')
+    writeFileSync(empty, readFileSync(join(scratch!, 'backups', copy.name)))
+    const raw = new DatabaseSync(empty)
+    raw.exec('DELETE FROM schema_migrations')
+    raw.close()
+
+    expect(() => backups.stageRestore(new Uint8Array(readFileSync(empty)))).toThrow(/no schema/)
+    expect(existsSync(join(scratch!, 'pending-restore.db'))).toBe(false)
+  })
 })

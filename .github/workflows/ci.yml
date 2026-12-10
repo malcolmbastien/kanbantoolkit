@@ -140,15 +140,30 @@ jobs:
           curl -s -b /tmp/jar http://127.0.0.1:8787/api/admin/workspace \
             | grep -q '"name":"Team Atlas"'
 
-      - name: The work outlives the container
+      - name: A backup restores, and the restore is staged rather than applied live
+        run: |
+          name=$(curl -s -b /tmp/jar -X POST http://127.0.0.1:8787/api/admin/backups \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).name))")
+          test -n "$name"
+          curl -s -b /tmp/jar "http://127.0.0.1:8787/api/admin/backups/$name" -o /tmp/backup.db
+          test -s /tmp/backup.db
+          curl -s -b /tmp/jar -X POST --data-binary @/tmp/backup.db \
+            -H 'content-type: application/octet-stream' \
+            http://127.0.0.1:8787/api/admin/backups/restore | grep -q '"staged":true'
+          # Staged means the live database is untouched until the operator says so on the next boot.
+          curl -s -b /tmp/jar http://127.0.0.1:8787/api/auth/session | grep -q 'ada@example.com'
+
+      - name: The work outlives the container, and a staged restore applies on the next boot
         run: |
           docker compose down
-          NODE_ENV=development AUTH_DEV=1 ERROR_SALT=ci docker compose up -d
+          NODE_ENV=development AUTH_DEV=1 RESTORE_CONFIRM=yes ERROR_SALT=ci docker compose up -d
           for i in $(seq 1 40); do
             if curl -sf http://127.0.0.1:8787/api/health >/dev/null; then break; fi
             sleep 1
           done
           curl -s -b /tmp/jar http://127.0.0.1:8787/api/auth/session | grep -q 'ada@example.com'
+          # The pre-restore copy is beside the database: a restore that goes wrong is undoable.
+          docker compose exec -T kanbantoolkit sh -c 'ls /data/pre-restore-*.db >/dev/null'
 
       - name: Logs, when something went wrong
         if: failure()

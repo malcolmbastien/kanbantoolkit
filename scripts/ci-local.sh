@@ -8,6 +8,7 @@
 #
 #   npm run ci:local                 # npm ci, every check, the whole browser matrix
 #   npm run ci:local -- --no-install # same, without reinstalling node_modules
+#   npm run ci:local -- --docker    # also build and prove the image, on a private port/volume
 #
 # Stop any running dev or test server first: a fresh CI server cannot bind a port somebody else
 # already holds.
@@ -15,9 +16,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 install=1
+docker=0
 for arg in "$@"; do
   case "$arg" in
     --no-install) install=0 ;;
+    --docker) docker=1 ;;
     *)
       printf 'Unknown option: %s\n' "$arg" >&2
       exit 2
@@ -72,6 +75,11 @@ if ! npm run test:e2e; then
   printf '\nThe browser suite failed. If it could not launch a browser, install the engines once:\n' >&2
   printf '  npx playwright install --with-deps chromium firefox webkit\n' >&2
   exit 1
+fi
+
+if [ "$docker" -eq 1 ]; then
+  printf '\n==> Docker image and restore drill\n'
+  bash scripts/docker-smoke.sh
 fi
 
 printf '\nCI checks and the browser matrix passed.\n'

@@ -14,6 +14,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { REQUIRED_SCHEMA } from './workspace/schema'
 
 export interface Backup {
   path: string
@@ -102,6 +103,20 @@ export function restoreDatabase(input: { from: string; to: string; force?: boole
   try {
     const integrity = db.prepare('PRAGMA integrity_check').get() as { integrity_check?: string } | undefined
     if (integrity?.integrity_check !== 'ok') throw new Error(`the restored database is not sound: ${integrity?.integrity_check}`)
+
+    // The file must be a schema this build can host. A newer one has tables or columns this code
+    // does not know; an unmigrated one is not a workspace at all. Refusing at restore time is the
+    // difference between a clear sentence now and a server that fails to boot after the restart.
+    const schema = db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get() as
+      | { version: number | null }
+      | undefined
+    const version = schema?.version ?? 0
+    if (version > REQUIRED_SCHEMA) {
+      throw new Error(
+        `the backup was written by a newer version of Kanban Toolkit (schema ${version}, this build reads ${REQUIRED_SCHEMA})`,
+      )
+    }
+    if (version < 1) throw new Error('the backup has no schema this instance can read')
 
     const counts = db
       // The whole instance, by design: a backup is of everything this database holds.

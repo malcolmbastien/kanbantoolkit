@@ -24,6 +24,7 @@ to.
 | [`integrations`](../openspec/specs/integrations/spec.md) | Where a webhook may be delivered and which profile pictures are accepted. |
 | [`http-hardening`](../openspec/specs/http-hardening/spec.md) | Browser security headers and cache rules on both runtimes. |
 | [`operations`](../openspec/specs/operations/spec.md) | Structured logs, recorded job runs and the admin health reading. |
+| [`backup`](../openspec/specs/backup/spec.md) | Which restore files are accepted, how they are staged, and what applying one keeps. |
 
 More capabilities are added as behaviour changes land. A capability is named for a
 durable system behaviour, not for the change that introduced it.
