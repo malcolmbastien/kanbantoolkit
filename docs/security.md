@@ -12,8 +12,8 @@ checks below keep the second part small, current and reproducible.
 - **`npm audit --audit-level=high`** prints development-only findings without failing the build.
   Development tools run on the build machine, not on the instance, but a finding there is still
   worth reading and upgrading.
-- **`npm run scan`** enforces the hard rule in `AGENTS.md`: no Firebase, no Google tracking or cloud
-  AI, no Google Fonts.
+- **`npm run scan`** enforces the hard rule in `AGENTS.md`: no vendor analytics, tracking, cloud AI or
+  third-party font host.
 
 ## Pins and updates
 
