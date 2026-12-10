@@ -35,12 +35,10 @@ test('the attention tiles fill every row, and All issues is the way back', async
   // A middle width gives two rows of four, and narrow gives four pairs: eight divides evenly, so
   // the grid's gap ground is never left showing as an empty cell.
   await page.setViewportSize({ width: 1000, height: 900 })
-  await page.waitForTimeout(200)
-  expect(new Set((await boxes()).map((box) => box.top)).size, 'two rows of four').toBe(2)
+  await expect.poll(async () => new Set((await boxes()).map((box) => box.top)).size, 'two rows of four').toBe(2)
   await page.setViewportSize({ width: 700, height: 900 })
-  await page.waitForTimeout(200)
+  await expect.poll(async () => new Set((await boxes()).map((box) => box.top)).size, 'four pairs').toBe(4)
   const narrow = await boxes()
-  expect(new Set(narrow.map((box) => box.top)).size, 'four pairs').toBe(4)
   expect(new Set(narrow.map((box) => box.width)).size, 'every cell is the same width').toBe(1)
 
   // All issues is the default and the way back from any signal filter.

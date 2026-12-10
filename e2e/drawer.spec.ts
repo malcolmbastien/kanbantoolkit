@@ -205,8 +205,10 @@ test('a field is as wide as what it holds, and its chips stay inside it', async 
     await picker.click()
     const options = panel.getByRole('listbox').getByRole('option')
     if (!(await options.count())) break
+    const chipsBefore = await people.locator('span[title]').count()
     await options.first().click()
-    await page.waitForTimeout(60)
+    // A multi-select stays open; the chip appearing is the proof the choice landed.
+    await expect(people.locator('span[title]')).toHaveCount(chipsBefore + 1)
   }
   await page.keyboard.press('Escape')
   const well = (await people.boundingBox())!

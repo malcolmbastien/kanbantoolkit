@@ -341,9 +341,10 @@ test('an expanding workflow opens its body under its header, not above the fold'
   // The folded header is brought to the top, with the next workflow below it — the shape where the
   // scroll keeper used to hold that next card still and push the newly opened body above the fold.
   await cards.evaluate((element) => element.scrollIntoView({ block: 'start' }))
-  await page.waitForTimeout(150)
+  await page.evaluate(() => new Promise(requestAnimationFrame))
   await page.getByRole('button', { name: 'Expand Cards' }).click()
-  await page.waitForTimeout(150)
+  await expect(page.getByRole('button', { name: 'Collapse Cards' })).toBeVisible()
+  await page.evaluate(() => new Promise(requestAnimationFrame))
 
   const geometry = await page.evaluate(() => {
     const scroller = document.querySelector('[data-board-scroll]')!

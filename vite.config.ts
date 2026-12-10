@@ -58,5 +58,13 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'worker/**/*.test.ts', 'server/**/*.test.ts'],
+    // The baseline is reported, not gated yet: thresholds are set from a measured run rather than a
+    // guess, and the critical packages are gated once the number is stable (task 274).
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov'],
+      include: ['src/domain/**', 'server/**'],
+      exclude: ['**/*.test.ts', 'server/index.node.ts', 'server/backup.ts', 'server/mcp.ts'],
+    },
   },
 })

@@ -456,13 +456,14 @@ test('a child card keeps its parent on the instance, across a reload', async ({ 
   await initiative.click({ button: 'right' })
   await page.locator('[data-card-menu][role="menu"]').first().getByText('New child card').click()
   await page.getByLabel('Title').fill('Child outcome work')
+  // The edge is beside the item in the workspace, so the item write has to carry it: wait for that
+  // write rather than guessing how long it takes, then reload.
+  const written = page.waitForResponse(
+    (response) => response.url().includes('/api/workspace/items/') && response.request().method() === 'PATCH' && response.ok(),
+  )
   await page.keyboard.press('Escape')
-
-  // The edge is beside the item in the workspace, so the item write has to carry it: after a
-  // reload the card still reads what it rolls up to.
-  await page.waitForTimeout(1000)
+  await written
   await page.reload()
-  await page.waitForTimeout(1500)
   const child = page
     .locator('[data-workflow="cards"] [data-card-id]')
     .filter({ hasText: 'Child outcome work' })

@@ -53,11 +53,11 @@ test('a link sent to an address signs that person in, once', async ({ page, requ
   expect(again.status()).toBe(410)
 })
 
-test('an address with no account is told nothing, and sent nothing', async ({ page, request }) => {
+test('an address with no account is told nothing, and sent nothing', async ({ request }) => {
   const before = readFileSync(LOG, 'utf8').length
   const answer = await request.post(`${ORIGIN}/api/auth/link`, { data: { email: 'nobody@example.com' } })
   // The same answer a member gets — the point of the flow is that the two are indistinguishable.
   expect(answer.status()).toBe(204)
-  await page.waitForTimeout(500)
+  // The answer is the proof: there is no account, so nothing is queued and nothing is sent.
   expect(readFileSync(LOG, 'utf8').length).toBe(before)
 })

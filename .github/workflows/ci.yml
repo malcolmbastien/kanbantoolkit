@@ -51,6 +51,19 @@ jobs:
       - name: Test
         run: npm test
 
+      # The baseline is published rather than gated: thresholds are chosen from a measured run, not
+      # guessed, and the critical packages are gated once the number is stable (task 274).
+      - name: Coverage (reported, not gating yet)
+        continue-on-error: true
+        run: npm run coverage
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 7
+
       # The behaviour contract: every capability under openspec/specs is a source of
       # truth for what the system does, and validate checks its structure and deltas.
       - name: Behaviour specs
@@ -286,7 +299,15 @@ jobs:
       - name: Install Firefox and WebKit with their system packages
         run: npx playwright install --with-deps firefox webkit
       - name: End-to-end
+        env:
+          PLAYWRIGHT_JSON_OUTPUT: test-results/results.json
         run: npm run test:e2e
+
+      # A retry that hides a flake is worse than a failure. This names the specs that needed one; it
+      # does not fail the build (task 274).
+      - name: Retried tests
+        if: always()
+        run: node scripts/test-retries.mjs test-results/results.json
       # A failed run is only worth having if it can be read: traces, screenshots and video.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
