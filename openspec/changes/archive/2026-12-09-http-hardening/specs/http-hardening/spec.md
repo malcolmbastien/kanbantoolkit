@@ -8,10 +8,13 @@ Defines the browser headers and cache rules an instance answers with, whichever 
 
 An HTML or API response SHALL carry `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that denies camera,
-microphone, geolocation, payment and USB, `X-Frame-Options: DENY`, and a
-`Content-Security-Policy` whose `frame-ancestors` is `'none'`, whose scripts, styles, fonts and
-images are same-origin (images may also be `data:` and `blob:` and `blob:`), and whose `connect-src` permits the same origin
-and the `ws:`/`wss:` schemes for the live channel.
+microphone, geolocation, payment and USB, and `X-Frame-Options: DENY`.
+
+### Requirement: The content security policy names the app's own origins
+
+A response SHALL carry a `Content-Security-Policy` whose `frame-ancestors` is `'none'`, whose
+scripts, styles and fonts are same-origin, whose images are same-origin or `data:`/`blob:`, and
+whose `connect-src` permits the same origin and the `ws:`/`wss:` schemes for the live channel.
 
 #### Scenario: A self-hosted instance without a proxy
 
