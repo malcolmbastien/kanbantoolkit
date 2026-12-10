@@ -1,9 +1,8 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeftRight, Ban, Check, Clock, CornerDownRight, Link2, ListChecks, Lock, TriangleAlert } from 'lucide-react'
+import { ArrowLeftRight, Ban, Check, CornerDownRight, Link2, ListChecks, Lock, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { BUCKET_DOT, softChipColors, STAGE_COLOR, tintOn } from '@/lib/colors'
-import { dueLabel, dueState } from '@/domain/due'
 import type { BoardDetail } from '@/domain/boardDetail'
 import { NONE_TYPE_ID } from '@/domain/board'
 import { STAGE_LABELS } from '@/domain/lanes'
@@ -14,6 +13,8 @@ import { dependencyTone } from '@/domain/derive'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { InitiativeType, Tag } from '@/domain/types'
 import { DoneStamp, ExternalLinkChip, footerSurface, KindBand, TagChips, WarningBadge } from './CardParts'
+import { CardFooter } from './card/CardFooter'
+import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
 import { PROGRESS_STAGE_ORDER, StageProgressBar, type StageCounts } from './StageProgressBar'
 import { PriorityBadge } from './PriorityBadge'
@@ -723,7 +724,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   // card's own values line, beside the size and the people.
   const aged = !complete && summary.ageDays !== undefined && summary.ageDays >= STALE_AFTER_DAYS
   const checklist = summary.checklist
-  const hasChecklist = Boolean(checklist && checklist.total > 0)
   const checklistDone = checklist?.done ?? 0
   const checklistTotal = checklist?.total ?? 0
   const checklistPct = checklistTotal > 0 ? Math.round((checklistDone / checklistTotal) * 100) : 0
@@ -734,56 +734,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
    * the blocked work below it, an initiative's health flags, what it waits on, and who waits on it.
    * A due date joins only the Mini tile's marker — Summary already carries the Due chip.
    */
-  const attention = (withDue: boolean) => {
-    const found: Array<{ label: string; tone: 'risk' | 'watch'; why?: string }> = []
-    if (item.blocked && !complete) {
-      found.push({
-        label: 'Blocked',
-        tone: 'risk',
-        why: item.blockedReason ? `Blocked: ${item.blockedReason}` : 'Blocked',
-      })
-    }
-    if (!complete && !item.blocked && summary.blockedBelow > 0) {
-      found.push({
-        label: `${summary.blockedBelow} blocked below`,
-        tone: blockedTone === 'aggregate' ? 'watch' : 'risk',
-        why:
-          blockedTone === 'aggregate'
-            ? `${summary.blockedBelow} blocked below — rolled up from team cards`
-            : `${summary.blockedBelow} blocked below`,
-      })
-    }
-    if (!complete) {
-      for (const flag of flags ?? []) found.push({ label: flag.label, tone: flag.tone, why: flag.why })
-    }
-    if (!complete && lateStart) {
-      found.push({
-        label: 'Late start',
-        tone: 'watch',
-        why: `Its planned start (${lateStart}) passed and it has not started`,
-      })
-    }
-    if (!complete && summary.unowned) {
-      found.push({
-        label: 'Unowned',
-        tone: 'watch',
-        why: 'It is in progress and nobody is assigned',
-      })
-    }
-    if (aged) {
-      found.push({
-        label: `${summary.ageDays}d in lane`,
-        tone: 'watch',
-        why: `${summary.ageDays} days in this lane — work that has stopped moving`,
-      })
-    }
-    if (withDue) {
-      const due = dueState(item.dueDate, complete)
-      if (due?.tone === 'overdue') found.push({ label: dueLabel(due), tone: 'risk' })
-      else if (due?.tone === 'soon') found.push({ label: dueLabel(due), tone: 'watch' })
-    }
-    return [...new Map(found.map((entry) => [entry.label, entry])).values()]
-  }
+  const attention = (withDue: boolean) => cardAttention(item, { complete, summary, flags, lateStart, blockedTone, aged, withDue })
   const miniAttention = attention(true)
   const openDependenciesDoor = onOpenDependencies && !locked && !inert ? () => onOpenDependencies(item.id) : undefined
 
@@ -1478,62 +1429,18 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           {blockedAlert}
         </div>
 
-        {/* Tier 3 — execution telemetry and ownership, on one quiet rule at the foot. */}
-        {(hasChecklist || aged || summary.done || assignees.length > 0 || Boolean(item.dueDate) || hasExternalLink(item)) && (
-          <div
-            data-card-footer
-            className={cn(
-              'mt-auto flex items-center justify-between gap-2 border-t px-3 py-1.5',
-              footerSurface(blocked, Boolean(summary.done)),
-            )}
-          >
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {hasChecklist && (
-                <span
-                  className="flex shrink-0 items-center gap-1 rounded bg-white px-1.5 py-0.5 text-micro text-slate-600 ring-1 ring-slate-200"
-                  title={`Checklist: ${checklistDone} of ${checklistTotal} sub-tasks done`}
-                >
-                  <ListChecks size={12} className="shrink-0 text-indigo-600" />
-                  <span className="font-semibold tabular-nums text-slate-700">
-                    {checklistDone}/{checklistTotal}
-                  </span>
-                  <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200" title={`${checklistPct}% of the checklist done`}>
-                    <span
-                      className="block h-full rounded-full transition-all"
-                      style={{ width: `${checklistPct}%`, backgroundColor: checklistDone === checklistTotal ? STAGE_COLOR.done : STAGE_COLOR.inProgress }}
-                    />
-                  </span>
-                </span>
-              )}
-              <DueChip item={item} complete={complete} />
-              <ExternalLinkChip item={item} />
-              {aged && (
-                <span
-                  className="flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-micro font-semibold text-amber-700 ring-1 ring-amber-200"
-                  title={`${summary.ageDays} days in this lane`}
-                >
-                  <Clock size={11} /> {summary.ageDays}d in lane
-                </span>
-              )}
-              {summary.done && <DoneStamp />}
-            </div>
-            {assignees.length > 0 && (
-              <span className="flex shrink-0 items-center -space-x-1.5">
-                {assignees.slice(0, 3).map((u) => (
-                  <PersonAvatar key={u.id} user={u} gone={u.gone} className="ring-2 ring-white" />
-                ))}
-                {assignees.length > 3 && (
-                  <span
-                    className="grid h-6 w-6 place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600 ring-2 ring-white"
-                    title={assignees.map((u) => u.name).join(', ')}
-                  >
-                    +{assignees.length - 3}
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
-        )}
+        <CardFooter
+          item={item}
+          complete={complete}
+          blocked={blocked}
+          done={Boolean(summary.done)}
+          ageDays={summary.ageDays}
+          aged={aged}
+          checklistDone={checklistDone}
+          checklistTotal={checklistTotal}
+          checklistPct={checklistPct}
+          assignees={assignees}
+        />
       </div>
       {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
     </div>
