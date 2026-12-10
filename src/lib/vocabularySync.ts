@@ -123,6 +123,31 @@ export function scheduleVocabularyWrite(delay = DEBOUNCE): void {
     timer = undefined
     void send()
   }, delay)
+  listenForPageHide()
+}
+
+/**
+ * A pending write must not die with the page.
+ *
+ * The debounce is memory: reload or close the tab within the window and the edit is simply gone —
+ * the words were never sent, and the next load adopts the server's older document over them. The
+ * lease release uses the same signal for the same reason (see `lease.ts`): on `pagehide`, send what
+ * is pending with `keepalive`, which is the browser's promise to finish the request after unload.
+ */
+let pageHideListening = false
+
+function listenForPageHide(): void {
+  if (pageHideListening || typeof window === 'undefined') return
+  pageHideListening = true
+  window.addEventListener('pagehide', () => flushVocabularyWrite())
+}
+
+/** Send a pending write now, for the page going away. Exported for tests. */
+export function flushVocabularyWrite(): void {
+  if (timer === undefined) return
+  clearTimeout(timer)
+  timer = undefined
+  void send({ keepalive: true })
 }
 
 /** Let a pending write go — what unmounting the watcher does, and what a test starts from. */
@@ -131,7 +156,7 @@ export function cancelVocabularyWrite(): void {
   timer = undefined
 }
 
-async function send(): Promise<void> {
+async function send(options: { keepalive?: boolean } = {}): Promise<void> {
   const rev = useVocabulary.getState().rev
   const user = useAuth.getState().user
   // With nobody signed in there is no server to keep the words on, and with no revision known (the
@@ -151,6 +176,7 @@ async function send(): Promise<void> {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ rev, ...document }),
+      ...(options.keepalive ? { keepalive: true } : {}),
     })
 
     if (response.status === 409) {

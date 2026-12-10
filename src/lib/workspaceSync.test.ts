@@ -88,6 +88,26 @@ describe('what this browser should show, given the account', () => {
     expect(useStore.getState().boards.length).toBeGreaterThan(0)
   })
 
+  it('keeps a word edited while the adoption read was in flight', async () => {
+    // The race the vocabulary e2e caught: sign-in adoption is still answering when a person adds
+    // a type. The answer replaces the store wholesale, so the edit has to go back on top — based
+    // on the revision just read — or the debounced write sends the server's older words instead.
+    useAuth.setState({ providers: [], user: { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }, dev: false, loaded: true })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        useStore.setState((state) => ({
+          issueTypes: [...state.issueTypes, { id: 't-probe', name: 'Probe Type', color: '#64748b' }],
+        }))
+        return new Response(JSON.stringify({ ...slice, schema: WORKSPACE_SCHEMA, vocabularyRev: 3 }))
+      }),
+    )
+
+    expect(await reflectAccount('u_account')).toBe('adopted')
+    expect(useStore.getState().boards.map((board) => board.id)).toEqual(['b-server'])
+    expect(useStore.getState().issueTypes.map((type) => type.name)).toContain('Probe Type')
+  })
+
   it('does not adopt over edits that have not been sent', async () => {
     queue.add({ key: 'k', item: { id: 'i', title: 'Waiting', typeId: 't', createdAt: 1 }, baseRev: 0, at: 1 })
     const fetchMock = answers({ ...slice, schema: WORKSPACE_SCHEMA })
