@@ -64,6 +64,14 @@ describe('the salt', () => {
     expect(isProduction({})).toBe(false)
   })
 
+  it('the Compose file passes a staged restore through to the container', () => {
+    const compose = readFileSync(new URL('../compose.yaml', import.meta.url), 'utf8')
+    // Compose passes only the variables this file names. A `RESTORE_CONFIRM=yes` typed in the shell
+    // is invisible to the process without this line — the staged file is then never applied, and
+    // the next boot silently keeps the old database.
+    expect(compose).toMatch(/^\s*RESTORE_CONFIRM:\s*\$\{RESTORE_CONFIRM:-\}\s*$/m)
+  })
+
   it('the Compose file ships no salt of its own', () => {
     const compose = readFileSync(new URL('../compose.yaml', import.meta.url), 'utf8')
 
