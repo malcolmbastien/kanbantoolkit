@@ -16,7 +16,7 @@
 import { create } from 'zustand'
 import { PERSIST_VERSION, useStore } from '@/store'
 import { noteStructureRev } from './structure'
-import { noteVocabularyRev, scheduleVocabularyWrite, vocabularyChanged } from './vocabularySync'
+import { noteVocabularyRev, scheduleVocabularyWrite, vocabularyChanged, vocabularyDocument } from './vocabularySync'
 import { useAuth } from './auth'
 import type { VocabularyDocument } from './vocabularySync'
 import { isDemoWorkspace } from './demo'
@@ -81,6 +81,16 @@ export type AccountLoad = 'adopted' | 'offered' | 'held' | 'empty' | 'mismatch' 
 export async function reflectAccount(userId: string): Promise<AccountLoad> {
   if (queue.size() > 0) return 'held'
 
+  // The words as this browser holds them before the read. An edit made while the read is in flight
+  // is newer than the answer that comes back, and adoption must not overwrite it: the answer
+  // replaces the store wholesale, so without this the edit is lost before its debounced write
+  // ever fires — and the next write then sends the server's older words back over the server.
+  const wordsAtStart = JSON.stringify(vocabularyDocument())
+  const wordsEditedInFlight = (): ReturnType<typeof vocabularyDocument> | undefined => {
+    const now = vocabularyDocument()
+    return JSON.stringify(now) === wordsAtStart ? undefined : now
+  }
+
   let body: Record<string, unknown>
   try {
     const response = await fetch('/api/workspace', { headers: { accept: 'application/json' } })
@@ -134,6 +144,7 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
     }
     // The account's workspace is empty, and empty is what it shows — its people included, because
     // the roster is where an assignee and an author point.
+    const editedWords = wordsEditedInFlight()
     useStore.getState().importWorkspace({ ...body }, PERSIST_VERSION, { allowEmpty: true })
     const account = useAuth.getState().user
     useStore.getState().setUser(personFor(account, useStore.getState().users)?.id)
@@ -142,6 +153,18 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
     // vocabulary then differs, and the watcher sends it — a new workspace needs its issue types
     // before a parent can be recognised, or a card could not be put under an initiative.
     noteVocabularyRev(vocabularyRev, spokenBy(body))
+    // Words edited while the read was in flight come back on top of the adoption, based on the
+    // revision just read: the watcher then sends them, and nothing typed in the meantime is lost.
+    if (editedWords) {
+      useStore.setState({
+        issueTypes: editedWords.issueTypes,
+        boardTemplates: editedWords.boardTemplates,
+        periods: editedWords.periods,
+        objectives: editedWords.objectives,
+        keyResults: editedWords.keyResults,
+      })
+      scheduleVocabularyWrite()
+    }
     // A fresh instance keeps no words of its own, and the app merges its built-in types in so a
     // card can be made at all. Those types are a change the server has not heard yet: send them,
     // or a parent cannot be recognised as an initiative on the instance.
@@ -154,6 +177,7 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
   // workspace's: the browser decides who its person is, and the import's whitelist is what decides
   // which keys the store may take.
   const { schema: _schema, meUserId: _me, structureRev: _rev, vocabularyRev: _vocabularyRev, ...slice } = body
+  const editedWords = wordsEditedInFlight()
   useStore.getState().importWorkspace(slice, PERSIST_VERSION)
 
   // One rule for which person an account is here — the same one "My work" and the author of a
@@ -165,6 +189,18 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
   // the ones the next vocabulary write is based on.
   noteStructureRev(rev)
   noteVocabularyRev(vocabularyRev, spokenBy(body))
+  // As on a fresh instance: words edited while the read was in flight go back on top of the
+  // adoption, so the debounced write sends them against the revision just read.
+  if (editedWords) {
+    useStore.setState({
+      issueTypes: editedWords.issueTypes,
+      boardTemplates: editedWords.boardTemplates,
+      periods: editedWords.periods,
+      objectives: editedWords.objectives,
+      keyResults: editedWords.keyResults,
+    })
+    scheduleVocabularyWrite()
+  }
   useWorkspaceSync.setState({ offer: false, error: undefined })
   return 'adopted'
 }
