@@ -12,6 +12,7 @@ import { pruneAudit } from './audit'
 import { pruneErrors } from './errors'
 import { sendDigests } from './digest'
 import { dispatchDue } from './webhooks'
+import { allowPrivateWebhooks } from './webhook-safety'
 import { changeRetentionDays, pruneChanges } from './workspace/changes'
 
 export interface JobContext {
@@ -40,7 +41,7 @@ export const JOBS: Job[] = [
     name: 'webhook dispatch',
     everyMs: 15_000,
     enabled: ({ env }) => setting(env, 'WEBHOOKS') !== '0',
-    run: ({ db }) => dispatchDue(db),
+    run: ({ db, env }) => dispatchDue(db, { allowPrivate: allowPrivateWebhooks(env) }),
   },
   {
     name: 'change feed prune',

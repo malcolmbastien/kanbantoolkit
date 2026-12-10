@@ -16,6 +16,7 @@ import { schemaVersion } from './migrate'
 import { REQUIRED_SCHEMA } from './workspace/schema'
 import type { Runtime } from './runtime'
 import { dispatchDue, newSecret, queueTestEvent, retryDelivery } from './webhooks'
+import { allowPrivateWebhooks, webhookDestinationProblem } from './webhook-safety'
 import { WEBHOOK_EVENT_TYPES, type WebhookDeliveryView, type WebhookEndpointView, type WebhookEventType } from '../src/domain/webhooks'
 
 interface EndpointRow {
@@ -97,6 +98,8 @@ export function webhookRoutes(runtime: Runtime) {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
     const url = validUrl(body?.url)
     if (!url) return c.json({ error: 'a webhook URL must be an http or https address' }, 400)
+    const destination = webhookDestinationProblem(url, { allowPrivate: allowPrivateWebhooks(c.env) })
+    if (destination) return c.json({ error: destination }, 400)
     const eventTypes = body?.eventTypes === undefined ? [] : validTypes(body.eventTypes)
     if (!eventTypes) return c.json({ error: 'eventTypes must name events this instance emits' }, 400)
 
@@ -131,6 +134,8 @@ export function webhookRoutes(runtime: Runtime) {
     if (!body) return c.json({ error: 'a JSON body is required' }, 400)
     const url = body.url === undefined ? current.url : validUrl(body.url)
     if (!url) return c.json({ error: 'a webhook URL must be an http or https address' }, 400)
+    const destination = webhookDestinationProblem(url, { allowPrivate: allowPrivateWebhooks(c.env) })
+    if (destination) return c.json({ error: destination }, 400)
     const eventTypes = body.eventTypes === undefined ? parseTypes(current.event_types) : validTypes(body.eventTypes)
     if (!eventTypes) return c.json({ error: 'eventTypes must name events this instance emits' }, 400)
     if (body.active !== undefined && typeof body.active !== 'boolean') {
@@ -258,7 +263,7 @@ export function webhookRoutes(runtime: Runtime) {
   routes.post('/webhooks/dispatch', async (c) => {
     const caller = await callerOf(c)
     if (caller instanceof Response) return caller
-    return c.json(await dispatchDue(caller.db, { limit: 25 }))
+    return c.json(await dispatchDue(caller.db, { limit: 25, allowPrivate: allowPrivateWebhooks(c.env) }))
   })
 
   return routes

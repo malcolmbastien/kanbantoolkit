@@ -20,7 +20,9 @@ import type { Board, BoardFlow, IssueType, Item, Stage, User } from './types'
  *
  * A field is exported exactly as it is: nothing is prefixed to a value that starts with `=`, `+`
  * or `-`, because an export is a copy of the person's own data and quietly editing it would make
- * the file a lie about what they hold.
+ * the file a lie about what they hold. A spreadsheet may read such a value as a formula; the
+ * operator's answer is to open an untrusted export without executing formulas, not for the file to
+ * stop matching the board. `docs/security.md` states the trade-off.
  */
 export function csvField(value: unknown): string {
   const text = value === undefined || value === null ? '' : String(value)

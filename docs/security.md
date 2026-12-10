@@ -42,6 +42,17 @@ image survey in the `Dockerfile` before switching family.
 `.wrangler`, local SQLite files and `backups/`. A secret copied into a build context can be read from
 the image layer by anyone who pulls it, and excluding it here is cheaper than rotating it later.
 
+## CSV exports
+
+A CSV export is a copy of the workspace's own data, and fields are written exactly as they are —
+including a title that starts with `=`, `+`, `-` or `@`. That is deliberate: a spreadsheet may read
+such a value as a formula, but prefixing or stripping it would make the export disagree with the
+board it claims to copy. Open an export from somebody you do not trust in a spreadsheet that does not
+execute formulas, or import it as plain text first. The alternative — a lossy export — hides the
+same problem while breaking the file's purpose.
+
+The fidelity rule is documented in `src/domain/csv.ts` beside the serialiser, and the tests assert it.
+
 ## Reporting a vulnerability
 
 See [`../SECURITY.md`](../SECURITY.md) for the private channel and the scope of what is in scope.

@@ -31,6 +31,7 @@ binding or an environment variable to a setting.
 | `WORKSPACE_NAME` | `Kanban Toolkit` | What the installation calls the team, used when the workspace is created. It changes later only while the name is still the default set then; a name someone chose is never overwritten. |
 | `PUBLIC_URL` | the request's own origin | The address people use to reach the instance. Sign-in redirects are built from it, and an `https` address makes the session cookie `Secure`. Set it behind a proxy. A production instance **refuses to start** with a non-loopback `http` address, because that cookie is not `Secure`. |
 | `TRUST_PROXY` | off | Believe the first address in `X-Forwarded-For`. Set it only when a proxy you control sits in front and sets that header; without it the socket's peer is the address rate limits and audit hashes use. |
+| `ALLOW_PRIVATE_WEBHOOKS` | off | `1` lets a webhook deliver to a receiver on this machine or a private network. Off, a webhook must reach the public internet; loopback, private and reserved addresses are refused. See [Webhooks](webhooks.md). |
 | `LIVE` | on | Set to `0` to switch the live channel off. The app then polls the same feed, as on any host without a socket server. |
 | `WEBHOOKS` | on | Set to `0` to stop the outbound delivery timer. Events are still recorded; nothing is sent. |
 | `BACKUP_DIR` | a `backups` folder beside `DB_PATH` | Where Admin's file copies and the `backup` command write. |

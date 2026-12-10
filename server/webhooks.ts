@@ -12,9 +12,13 @@
 
 import type { Database } from './db'
 import type { EventEnvelope } from './events'
+import { webhookDestinationProblem } from './webhook-safety'
 
 const MAX_ATTEMPTS = 5
 const TIMEOUT_MS = 10_000
+/** A redirect chain longer than this is a loop or a tarpit, not a delivery. */
+const MAX_REDIRECTS = 3
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 /** After the first failure: one minute, then five, thirty, two hours, six. */
 export const BACKOFF_MS = [60_000, 300_000, 1_800_000, 7_200_000, 21_600_000] as const
 
@@ -105,7 +109,7 @@ async function dueJobs(db: Database, now: number, limit: number): Promise<Delive
  */
 export async function dispatchDue(
   db: Database,
-  options: { now?: number; limit?: number; fetchImpl?: typeof fetch } = {},
+  options: { now?: number; limit?: number; fetchImpl?: typeof fetch; allowPrivate?: boolean } = {},
 ): Promise<DispatchResult> {
   const now = options.now ?? Date.now()
   const jobs = await dueJobs(db, now, Math.max(1, Math.min(options.limit ?? 25, 100)))
@@ -121,13 +125,45 @@ export async function dispatchDue(
 
     const timestamp = now
     try {
+      // Where this may go is checked before a byte leaves the process, and again at every redirect
+      // hop: a public host is allowed to answer with a location that points inward, and that is
+      // exactly the shape of an SSRF attempt.
+      const destination = webhookDestinationProblem(job.url, { allowPrivate: options.allowPrivate })
+      if (destination) {
+        await db.run(
+          "UPDATE webhook_deliveries SET status = 'failed', attempts = ?1, error = ?2, updated_at = ?3 WHERE id = ?4",
+          [job.attempts + 1, `refused destination: ${destination}`, now, job.deliveryId],
+        )
+        result.failed++
+        continue
+      }
+
       const signature = await sign(job.secret, timestamp, job.payload)
-      const response = await request(job.url, {
-        method: 'POST',
-        headers: header(job.eventType, job.deliveryId, timestamp, signature),
-        body: job.payload,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      })
+      let target = job.url
+      let response: Response | undefined
+      for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+        response = await request(target, {
+          method: 'POST',
+          headers: header(job.eventType, job.deliveryId, timestamp, signature),
+          body: job.payload,
+          redirect: 'manual',
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        })
+        const location = response.headers.get('location')
+        if (!REDIRECT_STATUSES.has(response.status) || !location) break
+        const next = new URL(location, target).toString()
+        const blocked = webhookDestinationProblem(next, { allowPrivate: options.allowPrivate })
+        if (blocked) {
+          // The receiver is not where the administrator said it was. Refuse the whole delivery
+          // rather than follow it inward.
+          throw new Error(`refused redirect destination: ${blocked}`)
+        }
+        await response.body?.cancel().catch(() => {})
+        target = next
+      }
+      // A body is never read. Releasing it keeps a receiver from streaming into this process.
+      if (!response) throw new Error('no response from the receiver')
+      await response.body?.cancel().catch(() => {})
       const attempts = job.attempts + 1
       if (response.ok) {
         await db.run(

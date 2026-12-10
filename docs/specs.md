@@ -21,6 +21,7 @@ to.
 | [`timeline`](../openspec/specs/timeline/spec.md) | A Program board's timeline: swimlanes, dated descendants, the axis and its controls. |
 | [`auth-access`](../openspec/specs/auth-access/spec.md) | What an instance refuses at boot, which address a request is counted from, and when an issuer's address is trusted. |
 | [`api-limits`](../openspec/specs/api-limits/spec.md) | Request-body ceilings per route and the `413` answer. |
+| [`integrations`](../openspec/specs/integrations/spec.md) | Where a webhook may be delivered and which profile pictures are accepted. |
 
 More capabilities are added as behaviour changes land. A capability is named for a
 durable system behaviour, not for the change that introduced it.

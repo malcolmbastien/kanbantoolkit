@@ -240,3 +240,72 @@ describe('objective mapping', () => {
     expect((await events(db)).map((event) => event.type)).toEqual(['objective.mapped', 'objective.unmapped'])
   })
 })
+
+describe('where a webhook may go', () => {
+  it('refuses a private destination without sending anything', async () => {
+    const db = database()
+    await endpoint(db, { url: 'http://169.254.169.254/latest/meta-data/' })
+    await emitEvent(db, 'workspace', 'item.created', { itemId: 'i-1' })
+    let calls = 0
+    const result = await dispatchDue(db, {
+      now: Date.now() + 1_000,
+      fetchImpl: async () => {
+        calls++
+        return new Response('', { status: 200 })
+      },
+    })
+    expect(result).toEqual({ delivered: 0, retried: 0, failed: 1 })
+    expect(calls).toBe(0)
+    expect(await db.get('SELECT status, error FROM webhook_deliveries')).toMatchObject({
+      status: 'failed',
+      error: expect.stringMatching(/private or reserved/),
+    })
+  })
+
+  it('follows a public redirect and refuses one that points inward', async () => {
+    const db = database()
+    await endpoint(db, { id: 'redirects', url: 'https://receiver.example/events' })
+    await emitEvent(db, 'workspace', 'item.created', { itemId: 'i-1' })
+    const targets: string[] = []
+    await dispatchDue(db, {
+      now: Date.now() + 1_000,
+      fetchImpl: async (url) => {
+        targets.push(String(url))
+        if (targets.length === 1) {
+          return new Response('', { status: 302, headers: { location: 'https://other.example/hook' } })
+        }
+        return new Response('', { status: 200 })
+      },
+    })
+    expect(targets).toEqual(['https://receiver.example/events', 'https://other.example/hook'])
+
+    await endpoint(db, { id: 'inward', url: 'https://receiver.example/again', eventTypes: ['item.moved'] })
+    await emitEvent(db, 'workspace', 'item.moved', { itemId: 'i-1' })
+    const refused = await dispatchDue(db, {
+      now: Date.now() + 2_000,
+      fetchImpl: async () =>
+        new Response('', { status: 302, headers: { location: 'http://127.0.0.1:8787/api/admin' } }),
+    })
+    expect(refused.failed + refused.retried).toBeGreaterThanOrEqual(1)
+    expect(await db.get("SELECT status, error FROM webhook_deliveries WHERE endpoint_id = 'inward'")).toMatchObject({
+      error: expect.stringMatching(/private/),
+    })
+  })
+
+  it('lets an operator opt in to a receiver on this machine', async () => {
+    const db = database()
+    await endpoint(db, { url: 'http://127.0.0.1:9000/hook' })
+    await emitEvent(db, 'workspace', 'item.created', { itemId: 'i-1' })
+    let calls = 0
+    const result = await dispatchDue(db, {
+      now: Date.now() + 1_000,
+      allowPrivate: true,
+      fetchImpl: async () => {
+        calls++
+        return new Response('', { status: 200 })
+      },
+    })
+    expect(result).toEqual({ delivered: 1, retried: 0, failed: 0 })
+    expect(calls).toBe(1)
+  })
+})

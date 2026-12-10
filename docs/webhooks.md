@@ -97,8 +97,18 @@ now** on the admin screen asks for an immediate pass.
 
 - The secret is 32 random bytes, returned once. A read never carries it again.
 - Only a workspace administrator can create, change, pause, test or delete an endpoint.
-- The URL is administrator-supplied and the request leaves the instance, so treat webhook access as
-  an administrative power: it can reach any address the server can reach.
+- **The destination is checked.** A URL must be http or https, carry no credentials, and resolve to
+  the public internet: loopback, link-local, private and reserved addresses and private names such
+  as `localhost` and `*.internal` are refused when the endpoint is saved and again when a delivery is
+  dispatched. Redirects are followed by hand, up to three hops, and each one is checked the same way,
+  so a public host cannot redirect the request inward.
+- **A local receiver needs an explicit opt-in.** Set `ALLOW_PRIVATE_WEBHOOKS=1` to deliver to a
+  receiver on the same machine — development, or an internal relay the operator trusts. It relaxes
+  only the address rule, never the scheme or credentials rule.
+- A response body is never read. The connection is cancelled after the status and headers, so a slow
+  or hostile receiver cannot stream into the instance.
+- The request leaves the instance, so treat webhook access as an administrative power. The destination
+  rule narrows where it can go; it does not make an arbitrary receiver trustworthy.
 - A receiver that is down, slow or malicious cannot fail the write that caused the event. Delivery
   is a separate, retrying process.
 

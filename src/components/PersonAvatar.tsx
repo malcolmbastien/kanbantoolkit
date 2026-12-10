@@ -41,6 +41,11 @@ export function PersonAvatar({
         src={user.avatarUrl}
         alt=""
         title={user.name}
+        // A picture is loaded without telling its host who is looking, and without a cross-origin
+        // request that could carry credentials. The server only stores a same-origin path or an
+        // embedded image (task 265).
+        referrerPolicy="no-referrer"
+        crossOrigin="anonymous"
         className={cn(size, 'shrink-0 rounded-full object-cover', className)}
       />
     )

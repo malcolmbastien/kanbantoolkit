@@ -126,6 +126,17 @@ describe('a profile the person owns', () => {
     expect((await patch({ avatarUrl: 'data:image/png;base64,not base64 at all!!' })).status).toBe(422)
   })
 
+  it('accepts a same-origin picture and refuses an external one', async () => {
+    const { patch } = await me()
+
+    expect((await patch({ avatarUrl: '/avatars/ada.png' })).status).toBe(204)
+    // Not a path: a scheme, a protocol-relative host and an external tracker are all refused, so a
+    // profile cannot report who viewed it (task 265).
+    for (const external of ['javascript:alert(1)', '//tracker.example/a.png', 'http://tracker.example/a.png', 'https://tracker.example/a.png']) {
+      expect((await patch({ avatarUrl: external })).status).toBe(422)
+    }
+  })
+
   it('lists the ways in, and keeps the last one', async () => {
     const { db, request, cookie } = await me()
     await db.run("INSERT INTO identities (provider, subject, user_id, email) VALUES ('oidc', 'g-1', (SELECT id FROM users WHERE email = 'ada@example.com'), 'ada@example.com')")

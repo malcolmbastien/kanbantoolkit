@@ -61,8 +61,12 @@ export function readAvatar(value: unknown): { ok: true; avatarUrl?: string } | {
   if (typeof value !== 'string') return { ok: false, reason: 'the picture must be a string' }
 
   if (!value.startsWith('data:')) {
-    // A path or an https URL: no size to measure here, and nothing to decode.
-    return value.length <= 2_000 ? { ok: true, avatarUrl: value } : { ok: false, reason: 'that address is too long' }
+    if (value.length > 2_000) return { ok: false, reason: 'that address is too long' }
+    // A picture from this instance, or a picture embedded in the profile. An external address is
+    // refused: it would let a profile report who viewed it, and the app's own CSP does not load one
+    // anyway (task 265). A protocol-relative `//host/path` is not a same-origin path.
+    if (/^\/[^/\\]/.test(value) || value === '/') return { ok: true, avatarUrl: value }
+    return { ok: false, reason: 'the picture must be a path on this instance or an embedded image' }
   }
 
   const match = /^data:([^;,]+);base64,([a-z0-9+/=]+)$/i.exec(value)
