@@ -15,6 +15,10 @@ updates:
         applies-to: version-updates
         dependency-type: development
         update-types: ['minor', 'patch']
+      # Every @tiptap package peers on the exact same version of the others, so a one-package bump
+      # cannot resolve (ERESOLVE). They move together or not at all.
+      tiptap:
+        patterns: ['@tiptap/*']
     ignore:
       # A major is a decision with its own task, not a bot commit.
       - dependency-name: '*'
