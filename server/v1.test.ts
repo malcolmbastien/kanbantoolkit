@@ -319,6 +319,18 @@ describe('reading', () => {
     }
     expect(body.data).toHaveLength(1)
     expect(body.data[0]).toMatchObject({ id: 'i-2', match: { field: 'description', matched: 'retries' } })
+
+    // A note is found without loading every note in the workspace: SQL narrows to the matching
+    // rows and only those are attached to their card.
+    await db.run(
+      "INSERT INTO item_log (item_id, id, at, kind, note, workspace_id) VALUES ('i-3', 'l_search_note', ?1, 'noted', 'we agreed the rollout plan', 'workspace')",
+      [Date.now()],
+    )
+    const note = (await (await reader.call('/search?q=rollout%20plan')).json()) as {
+      data: Array<{ id: string; match: { field: string; matched: string } }>
+    }
+    expect(note.data).toHaveLength(1)
+    expect(note.data[0]).toMatchObject({ id: 'i-3', match: { field: 'note', matched: 'rollout plan' } })
   })
 
   it('says who the token speaks for, so "my" has an id', async () => {

@@ -62,8 +62,14 @@ function group<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
 async function readBoards(db: Database, workspaceId: string): Promise<Board[]> {
   const [boards, kinds, tags] = await Promise.all([
     db.all<Row>('SELECT * FROM boards WHERE workspace_id = ?1 ORDER BY position, id', [workspaceId]),
-    db.all<Row>('SELECT * FROM board_initiative_types ORDER BY board_id, position'),
-    db.all<Row>('SELECT * FROM board_tags ORDER BY board_id, position'),
+    db.all<Row>(
+      'SELECT k.* FROM board_initiative_types k JOIN boards b ON b.id = k.board_id WHERE b.workspace_id = ?1 ORDER BY k.board_id, k.position',
+      [workspaceId],
+    ),
+    db.all<Row>(
+      'SELECT t.* FROM board_tags t JOIN boards b ON b.id = t.board_id WHERE b.workspace_id = ?1 ORDER BY t.board_id, t.position',
+      [workspaceId],
+    ),
   ])
 
   const kindsByBoard = group(kinds, (row) => text(row.board_id))
@@ -183,7 +189,10 @@ function laneFrom(row: Row): Lane {
 async function readItems(db: Database, workspaceId: string, history: boolean): Promise<Item[]> {
   const [items, checklists, logs] = await Promise.all([
     db.all<Row>('SELECT * FROM items WHERE workspace_id = ?1 ORDER BY created_at, id', [workspaceId]),
-    db.all<Row>('SELECT * FROM item_checklist ORDER BY item_id, position'),
+    db.all<Row>(
+      'SELECT c.* FROM item_checklist c JOIN items i ON i.id = c.item_id WHERE i.workspace_id = ?1 ORDER BY c.item_id, c.position',
+      [workspaceId],
+    ),
     // The client reads history on demand, so the workspace document does not carry it. Server
     // callers that derive from a card (the v1 operations) still read it.
     history
@@ -507,6 +516,49 @@ async function readSettings(db: Database, workspaceId: string): Promise<{ boardI
   }
 }
 
+/** The people directory, without the workspace around it. Mention resolution and people lists need no more. */
+export async function readUsers(db: Database, workspaceId: string = WORKSPACE_ROW): Promise<User[]> {
+  const rows = await db.all<Row>('SELECT * FROM people WHERE workspace_id = ?1 ORDER BY id', [workspaceId])
+  return rows.map((row) => {
+    const user: User = { id: text(row.id), name: text(row.name) }
+    const avatarUrl = maybeText(row.avatar_url)
+    if (avatarUrl !== undefined) user.avatarUrl = avatarUrl
+    return user
+  })
+}
+
+/**
+ * The notes that carry a query, without reading every note in the workspace.
+ *
+ * Search needs the note text and the card it belongs to, nothing else: the SQL match narrows to the
+ * notes that could be a hit, and the results are grouped by card. Archived cards are left out, so
+ * the answer is the same as searching the visible items.
+ */
+export async function readNotesMatching(
+  db: Database,
+  workspaceId: string,
+  query: string,
+): Promise<Map<string, ItemLogEntry[]>> {
+  const rows = await db.all<Row>(
+    // The log is scoped by its workspace_id, and again through the card it belongs to.
+    `SELECT l.* FROM item_log l
+       JOIN items i ON i.id = l.item_id
+      WHERE l.workspace_id = ?1 AND l.kind = 'noted' AND l.note IS NOT NULL
+        AND i.workspace_id = ?1 AND COALESCE(i.archived, 0) = 0
+        AND instr(lower(l.note), lower(?2)) > 0
+      ORDER BY l.item_id, l.at, l.id`,
+    [workspaceId, query],
+  )
+  const byItem = new Map<string, ItemLogEntry[]>()
+  for (const row of rows) {
+    const itemId = text(row.item_id)
+    const bucket = byItem.get(itemId)
+    if (bucket) bucket.push(logEntryFrom(row))
+    else byItem.set(itemId, [logEntryFrom(row)])
+  }
+  return byItem
+}
+
 /**
  * How much of a card's history a read carries.
  *
@@ -539,18 +591,13 @@ export async function readWorkspace(
       db.all<Row>('SELECT * FROM objectives WHERE workspace_id = ?1 ORDER BY position, id', [workspaceId]),
       db.all<Row>('SELECT * FROM key_results WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
       readTemplates(db, workspaceId),
-      db.all<Row>('SELECT * FROM people WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
+      readUsers(db, workspaceId),
       db.all<Row>('SELECT * FROM issue_types WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
     ])
 
   return {
     ...settings,
-    users: users.map((row): User => {
-      const user: User = { id: text(row.id), name: text(row.name) }
-      const avatarUrl = maybeText(row.avatar_url)
-      if (avatarUrl !== undefined) user.avatarUrl = avatarUrl
-      return user
-    }),
+    users,
     issueTypes: issueTypes.map(issueTypeFrom),
     items,
     edges: edges.map(edgeFrom),

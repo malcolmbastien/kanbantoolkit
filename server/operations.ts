@@ -27,7 +27,7 @@ import { statement } from './audit'
 import type { Database, Statement } from './db'
 import { randomToken } from './auth/oauth'
 import type { AuthUser } from './auth/session'
-import { boardFromRow, itemBelongsElsewhere, itemFromRow, readItem, readWorkspace } from './workspace/read'
+import { boardFromRow, itemBelongsElsewhere, itemFromRow, readItem, readNotesMatching, readUsers, readWorkspace } from './workspace/read'
 import { appendHistory, appliedItemOf, writeItemAndPlacements, writeWorkspace } from './workspace/write'
 import { heldByOther } from './workspace/locks'
 import { readVocabulary } from './workspace/vocabulary'
@@ -431,7 +431,8 @@ export async function listItems(caller: OpCaller, filters: ItemFilters): Promise
 }
 
 export async function getBoard(caller: OpCaller, boardId: string) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  // A board reading is cards and columns: no card's history is part of the answer.
+  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
   const board = state.boards.find((b) => b.id === boardId)
   if (!board) return no(404, 'not_found', 'no such board')
 
@@ -480,7 +481,7 @@ export async function getItem(caller: OpCaller, itemId: string) {
 }
 
 export async function listObjectives(caller: OpCaller) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
   return ok({
     data: state.objectives.map((objective) => {
       // The window is the period's, not the objective's: an objective is due when its period ends,
@@ -511,8 +512,9 @@ export async function listObjectives(caller: OpCaller) {
 }
 
 export async function listPeople(caller: OpCaller) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
-  return ok({ data: state.users.map((user) => ({ id: user.id, name: user.name, ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}) })) })
+  // A directory is the people table, not the workspace it sits in.
+  const users = await readUsers(caller.db, caller.workspaceId)
+  return ok({ data: users.map((user) => ({ id: user.id, name: user.name, ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}) })) })
 }
 
 /**
@@ -578,7 +580,8 @@ const emptyCounts = (): AttentionCounts => ({
  * the question is about the work, not about a placement.
  */
 export async function listAttention(caller: OpCaller, filters: AttentionFilters = {}) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  // Signals are derived from state and structure; a card's prose and history do not feed them.
+  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
   const now = Date.now()
 
   let boardId: string | undefined
@@ -798,11 +801,19 @@ export async function listActivity(caller: OpCaller, filters: ActivityFilters = 
 
 export async function search(caller: OpCaller, q: string, limit?: unknown) {
   if (!q.trim()) return ok({ data: [] })
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  // Cards are read without their history; only the notes that could match are read, in SQL,
+  // and attached to the card they belong to. Loading every note to search a word was the cost
+  // this avoids (task 267).
+  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
+  const notes = await readNotesMatching(caller.db, caller.workspaceId, q.trim())
   const placements = new Map(state.placements.map((p) => [p.itemId, p]))
+  const items = state.items.map((item) => {
+    const matching = notes.get(item.id)
+    return matching ? { ...item, log: matching } : item
+  })
   // The matching line travels with the item, additively: a client that only knows the old shape
   // still reads the same item, and a client that knows the field can say why it matched.
-  const rows = searchHits(state.items.filter((item) => !item.archived), q).map((hit) => ({
+  const rows = searchHits(items.filter((item) => !item.archived), q).map((hit) => ({
     ...compactItem(hit.item, placements.get(hit.item.id)),
     match: hit.match,
   }))
@@ -840,7 +851,7 @@ export async function addNote(caller: OpCaller, itemId: string, body: NoteInput)
 
   // A mention is only looked for when the sentence carries one: a plain note does not need the
   // people directory read at all.
-  const mentions = text.includes('@') ? mentionedIds(text, (await readWorkspace(caller.db, caller.workspaceId)).users) : []
+  const mentions = text.includes('@') ? mentionedIds(text, await readUsers(caller.db, caller.workspaceId)) : []
   const at = Date.now()
   const entry: ItemLogEntry = {
     id: newId('l'),
@@ -864,7 +875,7 @@ export async function addNote(caller: OpCaller, itemId: string, body: NoteInput)
 
 /** What an agent reads before it plans: the shape of the workspace, not every card in it. */
 export async function workspaceSummary(caller: OpCaller) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
   const placements = new Map(state.placements.map((p) => [p.itemId, p]))
   const inLane = (laneId: string) => state.items.filter((item) => placements.get(item.id)?.laneId === laneId && !item.archived).length
   return ok({
@@ -913,7 +924,8 @@ export async function exportFile(caller: OpCaller) {
 }
 
 export async function importFile(caller: OpCaller, body: unknown) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  // The only question is whether the workspace is empty; history is not part of it.
+  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
   if (state.boards.length) {
     return no(409, 'not_empty', 'this workspace already has boards; import is for a fresh instance', { boards: state.boards.length })
   }
@@ -964,7 +976,8 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
     }
   }
 
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  // Creating a card needs the board, its lanes and the vocabulary — never another card's history.
+  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
   const board = state.boards.find((b) => b.id === String(body.boardId ?? ''))
   if (!board) return no(422, 'invalid', '`boardId` must be a board on this instance', { field: 'boardId' })
 
