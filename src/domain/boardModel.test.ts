@@ -5,6 +5,7 @@ import { stressBoard } from './stressBoard'
 import { buildBoardModel } from './boardModel'
 import {
   blockedBelow,
+  discardedBelowItems,
   openDependenciesOf,
   openDescendants,
   rollupOf,
@@ -35,6 +36,18 @@ describe('the board model', () => {
         [...(model.openDependencies.get(item.id) ?? [])].sort(),
         `${item.id} open dependencies`,
       ).toEqual(openDependenciesOf(item.id, graph).map((dependency) => dependency.dependency.id).sort())
+      expect([...(model.openDescendantIds.get(item.id) ?? [])].sort(), `${item.id} open descendants`).toEqual(
+        openDescendants(item.id, graph).map((child) => child.id).sort(),
+      )
+      expect([...(model.discardedDescendantIds.get(item.id) ?? [])].sort(), `${item.id} discarded`).toEqual(
+        discardedBelowItems(item.id, graph).map((child) => child.id).sort(),
+      )
+      const stamps = openDescendants(item.id, graph)
+        .map((child) => graph.placements.find((placement) => placement.itemId === child.id)?.laneEnteredAt)
+        .filter((stamp): stamp is number => typeof stamp === 'number')
+      expect(model.newestArrival.get(item.id), `${item.id} newest arrival`).toBe(
+        stamps.length ? Math.max(...stamps) : undefined,
+      )
     }
   })
 
@@ -107,6 +120,12 @@ describe('the board model', () => {
       expect(model.rollup.get(item.id), `${item.id} rollup`).toEqual(rollupOf(item.id, graph))
       expect(model.openDescendants.get(item.id), `${item.id} open below`).toBe(openDescendants(item.id, graph).length)
       expect(model.blockedBelow.get(item.id), `${item.id} blocked below`).toBe(blockedBelow(item.id, graph))
+      expect([...(model.openDescendantIds.get(item.id) ?? [])].sort()).toEqual(
+        openDescendants(item.id, graph).map((child) => child.id).sort(),
+      )
+      expect([...(model.discardedDescendantIds.get(item.id) ?? [])].sort()).toEqual(
+        discardedBelowItems(item.id, graph).map((child) => child.id).sort(),
+      )
     }
   })
 })

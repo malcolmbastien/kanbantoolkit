@@ -149,10 +149,13 @@ export function BoardSummary({
     const now = Date.now()
     const only = onlyKey === null ? null : new Set(onlyKey.split(',').filter(Boolean))
     const found = new Map<string, HealthFlagInfo[]>()
+    // One model for every initiative on this board: the rules ask the same questions of the same
+    // graph, so they should not each re-index it.
+    const model = buildBoardModel({ items, edges, links, placements, lanes })
     for (const c of items) {
       if (!isInitiativeItem(c, issueTypes)) continue
       if (only && !only.has(c.id)) continue
-      found.set(c.id, initiativeHealth(c.id, { items, edges, links, placements, lanes }, now).flags)
+      found.set(c.id, initiativeHealth(c.id, { items, edges, links, placements, lanes }, now, model).flags)
     }
     return found
   }, [items, edges, links, placements, lanes, issueTypes, today, onlyKey])

@@ -32,6 +32,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench:reads": "tsx scripts/bench-reads.ts",
+    "bench:health": "tsx scripts/bench-health.ts",
     "typecheck": "tsc -b --noEmit",
     "taskmaster:proxy": "node scripts/opencode-go-proxy.mjs",
     "scan": "bash scripts/scan-deps.sh",

@@ -1,4 +1,5 @@
 import { objectiveRollup, type Graph, type Rollup } from './derive'
+import { buildBoardModel, type BoardModel } from './boardModel'
 import { initiativeHealth, type HealthFlag, type HealthLevel } from './health'
 import { periodRank, periodsInOrder } from './periods'
 import type { Item, Objective, Period } from './types'
@@ -72,6 +73,7 @@ function rowOf(
   now: number,
   attributed: Set<string>,
   itemById: Map<string, Item>,
+  model: BoardModel,
 ): PortfolioRow {
   // The work an objective is committed for may live on any board: a mapped initiative names the
   // outcome, wherever the team or programme that carries it sits.
@@ -89,7 +91,7 @@ function rowOf(
   let risk = 0
   let watch = 0
   for (const initiative of serving) {
-    const health = initiativeHealth(initiative.id, graph, now)
+    const health = initiativeHealth(initiative.id, graph, now, model)
     for (const flag of health.flags) {
       if (flag.tone === 'risk') risk++
       else watch++
@@ -133,6 +135,7 @@ export function portfolioHeatmap(
   periods: Period[],
   graph: Graph,
   now = Date.now(),
+  model: BoardModel = buildBoardModel(graph),
 ): PortfolioHeatmap {
   // One pass over the attribution edges and the items, so a portfolio of many objectives does not
   // rescan the whole workspace once per row.
@@ -147,7 +150,7 @@ export function portfolioHeatmap(
 
   const rows = objectives
     .map((objective) =>
-      rowOf(objective, periods, graph, now, attributedByObjective.get(objective.id) ?? new Set(), itemById),
+      rowOf(objective, periods, graph, now, attributedByObjective.get(objective.id) ?? new Set(), itemById, model),
     )
     .sort(
       (a, b) =>

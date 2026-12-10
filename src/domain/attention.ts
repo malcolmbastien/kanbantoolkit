@@ -3,6 +3,7 @@ import { boardInitiatives, isAggregating, isPortfolio, portfolioInitiatives } fr
 import { ageDays, isOverdue, STALE_AFTER_DAYS } from './filters'
 import { dueDay, dueState, lateStartDay } from './due'
 import { initiativeHealth } from './health'
+import { buildBoardModel, type BoardModel } from './boardModel'
 import { cardsFlows } from './flows'
 import { effectiveStage, lanePath, STAGE_LABELS, workflowLanes } from './lanes'
 import type { Board, BoardFlow, IssueType, Item, Placement, Stage } from './types'
@@ -107,10 +108,15 @@ export function boardAttention(
   boardId: string,
   issueTypes: IssueType[],
   flows: BoardFlow[],
-  { boards = [], now = Date.now() }: { boards?: Board[]; now?: number } = {},
+  { boards = [], now = Date.now(), model }: { boards?: Board[]; now?: number; model?: BoardModel } = {},
 ): Attention {
   const makesCards = !isAggregating(boards.find((b) => b.id === boardId))
-  const rows = makesCards ? cardRows(graph, boardId, flows, now) : initiativeRows(graph, boardId, issueTypes, now, boards)
+  // One indexed model for every initiative this reading touches; a caller reading several boards
+  // passes the model it already built.
+  const board = model ?? buildBoardModel(graph)
+  const rows = makesCards
+    ? cardRows(graph, boardId, flows, now)
+    : initiativeRows(graph, boardId, issueTypes, now, boards, board)
   return { population: makesCards ? 'cards' : 'initiatives', rows: orderRows(rows), counts: countsOf(rows) }
 }
 
@@ -125,9 +131,9 @@ export function linkedBoardAttention(
   graph: Graph,
   boardId: string,
   issueTypes: IssueType[],
-  { boards = [], now = Date.now() }: { boards?: Board[]; now?: number } = {},
+  { boards = [], now = Date.now(), model }: { boards?: Board[]; now?: number; model?: BoardModel } = {},
 ): Attention {
-  const rows = linkedInitiativeRows(graph, boardId, issueTypes, now, boards)
+  const rows = linkedInitiativeRows(graph, boardId, issueTypes, now, boards, model ?? buildBoardModel(graph))
   return { population: 'linked', rows: orderRows(rows), counts: countsOf(rows) }
 }
 
@@ -313,6 +319,7 @@ function initiativeRows(
   issueTypes: IssueType[],
   now: number,
   boards: Board[],
+  model: BoardModel,
 ): AttentionRow[] {
   // A portfolio holds no initiatives of its own: it reads those in its remit and those linked to
   // its objectives, wherever the board that carries them sits.
@@ -320,7 +327,7 @@ function initiativeRows(
     ? portfolioInitiatives(graph, boards, boardId, issueTypes)
     : boardInitiatives(graph, boardId, issueTypes)
   return population.flatMap((item) => {
-    const row = initiativeRow(graph, item, boardId, now)
+    const row = initiativeRow(graph, item, boardId, now, model)
     return row ? [row] : []
   })
 }
@@ -340,6 +347,7 @@ function linkedInitiativeRows(
   issueTypes: IssueType[],
   now: number,
   boards: Board[],
+  model: BoardModel,
 ): AttentionRow[] {
   const board = boards.find((b) => b.id === boardId)
   const own = new Set(boardInitiatives(graph, boardId, issueTypes).map((item) => item.id))
@@ -350,7 +358,7 @@ function linkedInitiativeRows(
     if (!linked || linked.archived) continue
     for (const item of boardInitiatives(graph, linked.id, issueTypes)) {
       if (own.has(item.id) || seen.has(item.id)) continue
-      const row = initiativeRow(graph, item, linked.id, now)
+      const row = initiativeRow(graph, item, linked.id, now, model)
       if (!row) continue
       seen.add(item.id)
       rows.push(row)
@@ -360,13 +368,13 @@ function linkedInitiativeRows(
 }
 
 /** One initiative's attention reading, from the board that carries it. */
-function initiativeRow(graph: Graph, item: Item, boardId: string, now: number): AttentionRow | undefined {
+function initiativeRow(graph: Graph, item: Item, boardId: string, now: number, model: BoardModel): AttentionRow | undefined {
   if (item.archived) return undefined
   const bucket = rollupOf(item.id, graph).bucket
   if (bucket === 'done') return undefined
   const placement = graph.placements.find((p) => p.boardId === boardId && p.itemId === item.id)
   const age = ageDays(placement, now)
-  const health = initiativeHealth(item.id, graph, now)
+  const health = initiativeHealth(item.id, graph, now, model)
   const stale = health.flags.find((f) => f.flag === 'stale')
   const unowned = health.flags.find((f) => f.flag === 'unowned')
 

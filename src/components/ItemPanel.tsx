@@ -666,10 +666,15 @@ export function ItemPanel({ itemId }: Props) {
   // One of the rules counts days, so the day is part of the key: a drawer left open overnight must
   // not go on saying "Stale 12d".
   const today = Math.floor(Date.now() / 86_400_000)
+  // One indexed model for the drawer's health reading and the parent-warning reading below.
+  const healthModel = useMemo(
+    () => buildBoardModel({ items, edges, links, placements, lanes }),
+    [items, edges, links, placements, lanes],
+  )
   const warnings = useMemo(() => {
     if (!isInitiative || item.archived || complete) return []
     const g: Graph = { items, edges, links, placements, lanes }
-    const rows = initiativeHealth(item.id, g, Date.now()).flags.map((f) => ({
+    const rows = initiativeHealth(item.id, g, Date.now(), healthModel).flags.map((f) => ({
       key: f.flag as string,
       label: f.label,
       why: f.why,
@@ -697,7 +702,7 @@ export function ItemPanel({ itemId }: Props) {
       rows.push({ ...signal, key: `own-${signal.key}`, cards: [] })
     }
     return rows
-  }, [isInitiative, item.id, item.archived, complete, items, edges, links, placements, lanes, issueTypes, today, scopedStage, boardPlacement])
+  }, [isInitiative, item.id, item.archived, complete, items, edges, links, placements, lanes, issueTypes, today, scopedStage, boardPlacement, healthModel])
   const openWarningRow = warnings.find((w) => w.key === openWarning)
 
   /**
@@ -735,7 +740,7 @@ export function ItemPanel({ itemId }: Props) {
     const rows: Array<{ key: string; parent: Item; label: string; why: string; tone: 'risk' | 'watch' }> = []
     for (const ancestor of lineageOf(item.id, g).slice(0, -1).reverse()) {
       if (ancestor.typeId !== initiativeTypeId) continue
-      for (const flag of initiativeHealth(ancestor.id, g, Date.now()).flags) {
+      for (const flag of initiativeHealth(ancestor.id, g, Date.now(), healthModel).flags) {
         if (!flag.items?.includes(item.id) || seen.has(flag.flag)) continue
         if (flag.flag === 'blocked' && ownKeys.has('blocked')) continue
         if (flag.flag === 'waiting' && ownKeys.has('waiting')) continue

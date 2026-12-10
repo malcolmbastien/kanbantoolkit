@@ -177,7 +177,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
             blocked: model.blockedBelow.get(item.id) ?? 0,
             due,
             childInits,
-            health: initiativeHealth(item.id, graph),
+            health: initiativeHealth(item.id, graph, Date.now(), model),
           },
         ]
       }),

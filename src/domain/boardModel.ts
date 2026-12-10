@@ -33,6 +33,14 @@ export interface BoardModel {
   dependentsOf: ReadonlyMap<string, readonly string[]>
   /** The still-open dependencies of this item, excluding work that has been filed away. */
   openDependencies: ReadonlyMap<string, ReadonlySet<string>>
+  /** Every descendant id at any depth, whatever its state or archive flag. */
+  descendantIds: ReadonlyMap<string, readonly string[]>
+  /** The open descendants — not resolved, not archived — in the order the edges name them. */
+  openDescendantIds: ReadonlyMap<string, readonly string[]>
+  /** The discarded descendants, in the same order. */
+  discardedDescendantIds: ReadonlyMap<string, readonly string[]>
+  /** The newest arrival stamp among the open descendants, when any of them carries one. */
+  newestArrival: ReadonlyMap<string, number | undefined>
 }
 
 
@@ -178,6 +186,43 @@ export function buildBoardModel(graph: Graph): BoardModel {
     openBelow(item.id)
   }
 
+  // The descendant lists health reads, built once rather than walked per flag. A descendant is
+  // open when it is neither resolved nor archived, exactly as `openDescendants` in derive.ts reads
+  // it, and discarded by the same rule the rollup uses.
+  const descendantIds = new Map<string, readonly string[]>()
+  const openDescendantIds = new Map<string, readonly string[]>()
+  const discardedDescendantIds = new Map<string, readonly string[]>()
+  const newestArrival = new Map<string, number | undefined>()
+  const descendantList = (id: string): readonly string[] => {
+    const cached = descendantIds.get(id)
+    if (cached) return cached
+    const all: string[] = []
+    for (const kid of childrenOf.get(id) ?? []) {
+      all.push(kid, ...descendantList(kid))
+    }
+    descendantIds.set(id, all)
+    return all
+  }
+  for (const item of graph.items) {
+    const all = descendantList(item.id)
+    const openIds: string[] = []
+    const goneIds: string[] = []
+    const stamps: number[] = []
+    for (const id of all) {
+      const child = itemsById.get(id)
+      if (!child) continue
+      if (discarded(id)) goneIds.push(id)
+      if (!child.archived && !status.get(id)?.resolved) {
+        openIds.push(id)
+        const stamp = placementByItem.get(id)?.laneEnteredAt
+        if (typeof stamp === 'number') stamps.push(stamp)
+      }
+    }
+    openDescendantIds.set(item.id, openIds)
+    discardedDescendantIds.set(item.id, goneIds)
+    newestArrival.set(item.id, stamps.length ? Math.max(...stamps) : undefined)
+  }
+
   return {
     itemsById,
     placementByItem,
@@ -192,5 +237,9 @@ export function buildBoardModel(graph: Graph): BoardModel {
     dependenciesOf,
     dependentsOf,
     openDependencies,
+    descendantIds,
+    openDescendantIds,
+    discardedDescendantIds,
+    newestArrival,
   }
 }

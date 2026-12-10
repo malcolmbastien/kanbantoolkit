@@ -1,13 +1,6 @@
-import {
-  blockedBelowItems,
-  discardedBelowItems,
-  openDependenciesOf,
-  openDescendants,
-  progressLeaves,
-  rollupOf,
-  stageOf,
-  type Graph,
-} from './derive'
+import { progressLeaves, type Graph } from './derive'
+import { buildBoardModel, type BoardModel } from './boardModel'
+import type { Item } from './types'
 import { parseDay, STALE_AFTER_DAYS } from './filters'
 import { lateStartDay } from './due'
 
@@ -63,26 +56,30 @@ const DAY_MS = 86_400_000
 const plural = (n: number) => (n === 1 ? '' : 's')
 
 /**
- * When the work below last *arrived* somewhere: the newest arrival stamp among the open leaves.
- * `undefined` when none of them carries one — the placement clock is deliberately optional, and
- * an initiative nobody has a stamp for must not be accused of standing still.
+ * The health of one initiative, as the rules find it.
+ *
+ * The graph is read through a `BoardModel`, which indexes the descendants, rollups, stages and
+ * dependencies once. Callers that already hold a model pass it; one that does not gets a model
+ * built for this reading. The answers are the same as the per-rule scans they replace, which
+ * `health.test.ts` checks against the derive functions.
  */
-function newestArrival(id: string, graph: Graph): number | undefined {
-  const stamps = openDescendants(id, graph)
-    .map((i) => graph.placements.find((p) => p.itemId === i.id)?.laneEnteredAt)
-    .filter((t): t is number => typeof t === 'number')
-  return stamps.length > 0 ? Math.max(...stamps) : undefined
-}
-
-/** The health of one initiative, as the rules find it. */
-export function initiativeHealth(id: string, graph: Graph, now = Date.now()): InitiativeHealth {
-  const roll = rollupOf(id, graph)
-  const open = openDescendants(id, graph)
-  const item = graph.items.find((i) => i.id === id)
+export function initiativeHealth(
+  id: string,
+  graph: Graph,
+  now = Date.now(),
+  model: BoardModel = buildBoardModel(graph),
+): InitiativeHealth {
+  const roll = model.rollup.get(id) ?? { total: 0, done: 0, inProgress: 0, notStarted: 0, uncommitted: 0, percent: 0, bucket: 'backlog' as const }
+  const open = (model.openDescendantIds.get(id) ?? [])
+    .map((childId) => model.itemsById.get(childId))
+    .filter((child): child is Item => Boolean(child))
+  const item = model.itemsById.get(id)
   const flags: HealthFlagInfo[] = []
+  const stageOf = (childId: string) => model.stage.get(childId)
+  const openDependenciesOf = (childId: string) => model.openDependencies.get(childId)?.size ?? 0
 
   // A hard stop, and the one signal that is a person's own word rather than a derivation.
-  const blocked = blockedBelowItems(id, graph)
+  const blocked = open.filter((child) => child.blocked === true)
   if (blocked.length > 0) {
     flags.push({
       flag: 'blocked',
@@ -94,7 +91,7 @@ export function initiativeHealth(id: string, graph: Graph, now = Date.now()): In
   }
 
   // Dependency risk: work below that waits on something still open.
-  const waiting = open.filter((i) => openDependenciesOf(i.id, graph).length > 0)
+  const waiting = open.filter((i) => openDependenciesOf(i.id) > 0)
   if (waiting.length > 0) {
     flags.push({
       flag: 'waiting',
@@ -107,7 +104,9 @@ export function initiativeHealth(id: string, graph: Graph, now = Date.now()): In
 
   // Work that was thrown away is still in the hierarchy as history, but it is no longer part of
   // this initiative's progress. Say so quietly: a discard is a decision, not a fault.
-  const discarded = discardedBelowItems(id, graph)
+  const discarded = (model.discardedDescendantIds.get(id) ?? [])
+    .map((childId) => model.itemsById.get(childId))
+    .filter((child): child is Item => Boolean(child))
   if (discarded.length > 0) {
     flags.push({
       flag: 'discarded',
@@ -121,7 +120,7 @@ export function initiativeHealth(id: string, graph: Graph, now = Date.now()): In
   // Stale progress: committed work nothing has moved for longer than the staleness threshold —
   // the same threshold a card's own aging cue speaks at, so the surfaces agree on "too long".
   const committed = roll.bucket === 'notStarted' || roll.bucket === 'inProgress'
-  const newest = newestArrival(id, graph)
+  const newest = model.newestArrival.get(id)
   if (committed && newest !== undefined && now - newest >= STALE_AFTER_DAYS * DAY_MS) {
     const days = Math.floor((now - newest) / DAY_MS)
     flags.push({
@@ -134,7 +133,7 @@ export function initiativeHealth(id: string, graph: Graph, now = Date.now()): In
 
   // Uncovered work: work under way below that nobody owns. Not Started is still a plan and
   // Backlog is inventory, so neither needs an owner yet.
-  const unowned = open.filter((i) => stageOf(i.id, graph) === 'inProgress' && (i.assignees ?? []).length === 0)
+  const unowned = open.filter((i) => stageOf(i.id) === 'inProgress' && (i.assignees ?? []).length === 0)
   if (unowned.length > 0) {
     flags.push({
       flag: 'unowned',
@@ -149,7 +148,7 @@ export function initiativeHealth(id: string, graph: Graph, now = Date.now()): In
   // stage still says it has not started. The rule is `lateStartDay`'s — the same one the board's
   // Needs attention and a card's own badge read — so a child cannot be late in one place and not
   // in the other. The initiative's own start is read there too; this is the work below it.
-  const late = open.filter((i) => lateStartDay(i.targetStartDate, rollupOf(i.id, graph).bucket, now) !== undefined)
+  const late = open.filter((i) => lateStartDay(i.targetStartDate, model.rollup.get(i.id)?.bucket, now) !== undefined)
   if (late.length > 0) {
     flags.push({
       flag: 'lateStart',
@@ -184,7 +183,7 @@ export function initiativeHealth(id: string, graph: Graph, now = Date.now()): In
   // The rollup anomaly the cards themselves already warn about: committed over uncommitted. The
   // list is taken rather than the count so the badge can point at the cards it means — the same
   // leaves, in the same order, that `rollupOf` counted.
-  const backlog = committed ? progressLeaves(id, graph).filter((l) => stageOf(l.id, graph) === 'backlog') : []
+  const backlog = committed ? progressLeaves(id, graph).filter((leaf) => stageOf(leaf.id) === 'backlog') : []
   if (backlog.length > 0) {
     flags.push({
       flag: 'uncommitted',

@@ -15,6 +15,7 @@
 import { isInitiativeItem } from '../src/domain/board'
 import { decompositionParent, type Graph } from '../src/domain/derive'
 import { initiativeHealth, type InitiativeHealth } from '../src/domain/health'
+import { buildBoardModel } from '../src/domain/boardModel'
 import type { Item, IssueType } from '../src/domain/types'
 import type { WebhookEventType } from '../src/domain/webhooks'
 import type { Database, Statement } from './db'
@@ -333,9 +334,13 @@ export async function emitItemChange(
     }
 
     const now = Date.now()
+    // Each side is one graph revision, so each gets one model. Every initiative above the change
+    // then reads the same index rather than walking the edges again.
+    const beforeModel = buildBoardModel(beforeGraph)
+    const afterModel = buildBoardModel(afterGraph)
     for (const initiativeId of ids) {
-      const beforeHealth = healthWords(initiativeHealth(initiativeId, beforeGraph, now))
-      const afterHealth = healthWords(initiativeHealth(initiativeId, afterGraph, now))
+      const beforeHealth = healthWords(initiativeHealth(initiativeId, beforeGraph, now, beforeModel))
+      const afterHealth = healthWords(initiativeHealth(initiativeId, afterGraph, now, afterModel))
       if (JSON.stringify(beforeHealth) === JSON.stringify(afterHealth)) continue
       await emitEvent(
         db,
