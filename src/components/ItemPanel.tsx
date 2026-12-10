@@ -1,4 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useItemWarnings } from './item-panel/useItemWarnings'
+import { BoardTarget, IconButton, PlanRow, stageCount, whenLabel } from './item-panel/parts'
+import { CommentsTab, HistoryTab } from './item-panel/tabs'
 import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Target, Trash2, TriangleAlert, X } from 'lucide-react'
 import {
   archiveOutcome,
@@ -16,14 +19,11 @@ import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiati
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
 import { dueDay } from '@/domain/due'
-import { initiativeHealth } from '@/domain/health'
-import { parentWarningRows } from '@/domain/warnings'
 import { attentionSignals } from '@/domain/attention'
-import { initiativeHierarchyReading, type HierarchyProgress } from '@/domain/initiativeHierarchy'
+import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
 import { cardFlowReading, cycleTimes, deliveredSince, flowRecordFromMoves, MIN_SAMPLE, percentile, windowStart, type StageMove } from '@/domain/metrics'
 import { insertMention, mentionQueryAt, mentionedIds } from '@/domain/mentions'
-import { renderCommentMarkdown } from '@/lib/mentionMarkup'
 /**
  * The description editor is a screen-sized dependency: TipTap and ProseMirror are most of the
  * drawer's chunk, and a reader opening a card to check a date should not download an editor first.
@@ -676,91 +676,28 @@ export function ItemPanel({ itemId }: Props) {
   // not go on saying "Stale 12d".
   const today = Math.floor(Date.now() / 86_400_000)
   // One indexed model for the drawer's health reading and the parent-warning reading below.
-  const healthModel = useMemo(
-    () => buildBoardModel({ items, edges, links, placements, lanes }),
-    [items, edges, links, placements, lanes],
-  )
-  const warnings = useMemo(() => {
-    if (!isInitiative || item.archived || complete) return []
-    const g: Graph = { items, edges, links, placements, lanes }
-    const rows = initiativeHealth(item.id, g, Date.now(), healthModel).flags.map((f) => ({
-      key: f.flag as string,
-      label: f.label,
-      why: f.why,
-      tone: f.tone,
-      cards: (f.items ?? []).map((id) => items.find((i) => i.id === id)).filter((i): i is Item => Boolean(i)),
-    }))
-    const depending = dependentsOf(item.id, g)
-    if (depending.length > 0) {
-      rows.push({
-        key: 'dependents',
-        label: `${depending.length} depend${depending.length === 1 ? 's' : ''} on it`,
-        why: `${depending.length} item${depending.length === 1 ? '' : 's'} ${depending.length === 1 ? 'depends' : 'depend'} on this — if it slips, they are blocked`,
-        tone: 'watch',
-        cards: depending.map((d) => d.dependent),
-      })
-    }
-    // The initiative's own promise and its own blockage are facts about this outcome, not about the
-    // work below it. Health names the children; the top warning section must not send the reader to
-    // the due-date field to discover that the outcome itself is late.
-    const ownStage = scopedStage
-    const ownPlacement = boardPlacement ?? placements.find((p) => p.itemId === item.id)
-    const own = attentionSignals(item, ownStage, ageDays(ownPlacement, Date.now()), Date.now(), g)
-    for (const signal of own) {
-      if (signal.key !== 'blocked' && signal.key !== 'overdue' && signal.key !== 'dueSoon' && signal.key !== 'lateStart') continue
-      rows.push({ ...signal, key: `own-${signal.key}`, cards: [] })
-    }
-    return rows
-  }, [isInitiative, item.id, item.archived, complete, items, edges, links, placements, lanes, issueTypes, today, scopedStage, boardPlacement, healthModel])
-  const openWarningRow = warnings.find((w) => w.key === openWarning)
-
-  /**
-   * A card's own warnings, in the same words its face uses.
-   *
-   * Mini and Summary keep only a marker; this is where a reader who opened the card can see
-   * which rule fired and why. The signals are `attentionSignals`' — the same reading the
-   * dashboard's attention band uses — rather than a second warning vocabulary. An initiative
-   * reads its rollup instead, so this is the card half of the same question.
-   */
-  const cardWarnings = (() => {
-    if (isInitiative || item.archived || complete) return []
-    const placement = boardPlacement ?? itemPlacements[0]
-    const ownStage = placement ? effectiveStage(lanes, placement.laneId) ?? stage : stage
-    const ownAge = ageDays(placement, now)
-    return attentionSignals(item, ownStage, ownAge, now, graph)
-  })()
-  // One string, so the parent-warning memo does not recompute for a new array on every keystroke.
-  const cardWarningKeys = cardWarnings.map((warning) => warning.key).join(',')
-
-  /**
-   * The parent initiatives' findings that name this card.
-   *
-   * A warning like "1 card below is still in Backlog while this initiative is committed" is a fact
-   * about the relationship, not about the card alone, so the card's own rules cannot raise it.
-   * The nearest ancestor that raises a rule wins: the same warning is not repeated for every
-   * committed initiative above it. A rule the card already carries itself (blocked, waiting, late
-   * start, unowned) is not repeated here.
-   */
-  const parentWarnings = useMemo(() => {
-    if (isInitiative || item.archived || complete) return []
-    const g: Graph = { items, edges, links, placements, lanes }
-    const ownKeys = new Set(cardWarningKeys.split(',').filter(Boolean))
-    // One derivation with the card's provenance, shared with the face and the API.
-    return parentWarningRows(item, g, initiativeTypeId, Date.now(), ownKeys, healthModel)
-  }, [
+  // The drawer's three warning readings, composed once from the same rules the face and the
+  // dashboard use.
+  const { warnings, cardWarnings, parentWarnings } = useItemWarnings({
+    graph,
+    item,
     isInitiative,
-    item.id,
-    item.archived,
     complete,
     items,
     edges,
     links,
     placements,
     lanes,
+    issueTypes,
     initiativeTypeId,
-    cardWarningKeys,
-    healthModel,
-  ])
+    scopedStage,
+    stage,
+    boardPlacement,
+    itemPlacements,
+    today,
+    now,
+  })
+  const openWarningRow = warnings.find((w) => w.key === openWarning)
 
   /**
    * The hierarchy reading above the children: the rollup, the risks the health rules and the card
@@ -2629,113 +2566,35 @@ export function ItemPanel({ itemId }: Props) {
         )}
 
         {tab === 'comments' && (
-          <Section label="Comments" count={comments.length} aside={<span className="text-micro text-slate-600">Oldest first</span>}>
-            {comments.length === 0 ? (
-              historyLoading ? (
-                <p className="text-meta text-slate-600" data-comments-loading>
-                  Loading comments…
-                </p>
-              ) : (
-                <p className="text-meta text-slate-600">No comments yet.</p>
-              )
-            ) : (
-              <div className="space-y-2">
-                {comments.map((entry) => {
-                  const author = entry.by ? userById(entry.by) : undefined
-                  return (
-                    <article
-                      key={entry.id}
-                      data-comment-entry={entry.id}
-                      data-comment-focus={commentFocusId === entry.id ? '' : undefined}
-                      className={cn(
-                        'rounded-lg border border-slate-200 bg-white px-2.5 py-2',
-                        commentFocusId === entry.id && 'border-indigo-300 bg-indigo-50/60 ring-2 ring-indigo-200',
-                      )}
-                    >
-                      <div className="flex items-center gap-1.5 text-micro text-slate-600">
-                        {entry.by ? (
-                          <>
-                            <PersonAvatar
-                              user={author ?? { name: authorOf(entry) ?? FORMER_MEMBER }}
-                              gone={!author}
-                              small
-                            />
-                            <span className="font-semibold text-slate-700">{authorOf(entry) ?? FORMER_MEMBER}</span>
-                            <span aria-hidden>·</span>
-                          </>
-                        ) : null}
-                        <span>{whenLabel(entry.at)}</span>
-                        {entry.via ? <span className="text-slate-500">· via {entry.via}</span> : null}
-                      </div>
-                      <div
-                        className="mt-1 text-meta leading-relaxed text-slate-700"
-                        dangerouslySetInnerHTML={{
-                          __html: renderCommentMarkdown(entry.note ?? '', entry.mentions ?? [], users),
-                        }}
-                      />
-                    </article>
-                  )
-                })}
-                <div ref={commentsEnd} />
-                {historyPage?.nextCursor && (
-                  <button
-                    type="button"
-                    data-history-more
-                    onClick={() => void loadEarlier()}
-                    disabled={historyBusy}
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-meta text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    {historyBusy ? 'Loading…' : 'Load earlier comments'}
-                  </button>
-                )}
-              </div>
-            )}
-          </Section>
+          <CommentsTab
+            comments={comments}
+            historyLoading={historyLoading}
+            commentFocusId={commentFocusId}
+            userById={userById}
+            users={users}
+            authorOf={authorOf}
+            commentsEnd={commentsEnd}
+            historyPage={historyPage}
+            loadEarlier={loadEarlier}
+            historyBusy={historyBusy}
+          />
         )}
 
         {tab === 'history' && (
-          <>
-            {isInitiative ? initiativeFlow : flowDetail}
-            <Section label="History" count={historyEntries.length} aside={<span className="text-micro text-slate-600">Newest first</span>}>
-              {historyLoading ? (
-                <p className="text-meta text-slate-600" data-history-loading>
-                  Loading history…
-                </p>
-              ) : historyEntries.length === 0 ? (
-                <p className="text-meta text-slate-600">No changes yet.</p>
-              ) : (
-                <div className="space-y-1">
-                  {[...historyEntries].reverse().map((entry) => (
-                    <div key={entry.id} className="flex items-start gap-2 rounded-lg border border-slate-200 px-2.5 py-2">
-                      <span className={cn('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', LOG_STYLES[entry.kind] ?? 'bg-slate-300')} />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-meta text-slate-700">
-                          <span className="font-medium capitalize">{entry.kind}</span>
-                          {entry.note ? ` — ${entry.note}` : ''}
-                        </div>
-                        <div className="text-micro text-slate-600">
-                          {whenLabel(entry.at)}
-                          {authorOf(entry) ? ` · ${authorOf(entry)}` : ''}
-                          {entry.via ? <span className="text-slate-500"> · via {entry.via}</span> : null}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  {historyPage?.nextCursor && (
-                    <button
-                      type="button"
-                      data-history-more
-                      onClick={() => void loadEarlier()}
-                      disabled={historyBusy}
-                      className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-meta text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
-                    >
-                      {historyBusy ? 'Loading…' : `Load earlier history (${Math.max(0, historyTotal - log.length)} more)`}
-                    </button>
-                  )}
-                </div>
-              )}
-            </Section>
-          </>
+          <HistoryTab
+            isInitiative={isInitiative}
+            initiativeFlow={initiativeFlow}
+            flowDetail={flowDetail}
+            historyEntries={historyEntries}
+            historyLoading={historyLoading}
+            historyPage={historyPage}
+            historyBusy={historyBusy}
+            loadEarlier={loadEarlier}
+            historyTotal={historyTotal}
+            logLength={log.length}
+            authorOf={authorOf}
+            logStyles={LOG_STYLES}
+          />
         )}
       </div>
       </fieldset>
@@ -2839,95 +2698,5 @@ export function ItemPanel({ itemId }: Props) {
       </div>
       )}
     </aside>
-  )
-}
-
-/**
- * When something happened, as a person says it: today, yesterday, or the date.
- *
- * The full timestamp is what the log holds; a drawer read at a glance wants the day, and the time
- * only when it is the same day — where "14:32" is the useful part and the date is noise.
- */
-function whenLabel(at: number): string {
-  const then = new Date(at)
-  const now = new Date()
-  const day = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-  const time = then.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  if (day(then) === day(now)) return `Today at ${time}`
-  const yesterday = new Date(now.getTime() - 86_400_000)
-  if (day(then) === day(yesterday)) return `Yesterday at ${time}`
-  return then.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function IconButton({
-  children,
-  title,
-  onClick,
-  active,
-  danger,
-}: {
-  children: React.ReactNode
-  title: string
-  onClick: () => void
-  active?: boolean
-  danger?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      title={title}
-      className={cn(
-        'grid h-7 w-7 place-items-center rounded-lg transition',
-        danger
-          ? 'text-slate-500 hover:bg-rose-50 hover:text-rose-600'
-          : active
-            ? 'bg-indigo-50 text-indigo-600'
-            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-/**
- * Where a linked item lives, as the trailing fact on its row.
- *
- * A board other than the one in front is a way out, so it reads as one: a tinted chip with an
- * arrow, inside the row's own target — clicking the name goes where it says. On the board
- * already in front the name stays quiet text, because there is nowhere to go. An item with no
- * board at all says so with the same dash the rest of the panel uses.
- */
-function BoardTarget({ name, away }: { name?: string; away: boolean }) {
-  if (!away) return <span className="shrink-0 max-w-[45%] truncate text-micro text-slate-600">{name ?? '—'}</span>
-  return (
-    <span className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 text-micro font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200 transition group-hover:bg-indigo-100 group-hover:ring-indigo-300">
-      <span className="min-w-0 truncate">{name}</span>
-      <ArrowRight size={11} className="shrink-0" />
-    </span>
-  )
-}
-
-/**
- * A named part of the panel: a small heading, the count of what is in it, and — where there is
- * one — the action or the summary that belongs at the heading's right edge. One shape for every
- * section, so the eye can find the next one without reading.
- */
-/** One stage's count, from the reading the progress bar and the stage row share. */
-function stageCount(progress: HierarchyProgress, stage: Stage): number {
-  if (stage === 'backlog') return progress.backlog
-  if (stage === 'notStarted') return progress.notStarted
-  if (stage === 'inProgress') return progress.inProgress
-  return progress.finished
-}
-
-/** One row of the planned-date table: the label, this initiative's date and the children's. */
-function PlanRow({ label, own, children: below }: { label: string; own: string; children: string }) {
-  return (
-    <>
-      <span className="min-w-0 truncate text-slate-600">{label}</span>
-      <span className="text-right tabular-nums text-slate-700">{own}</span>
-      <span className="text-right tabular-nums text-slate-700">{below}</span>
-    </>
   )
 }

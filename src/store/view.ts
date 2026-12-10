@@ -1,0 +1,84 @@
+/**
+ * What a fresh store believes before it has read a URL or a workspace.
+ *
+ * View state is deliberately not persisted: a selection, a filter and a multi-select are where a
+ * person is, not a fact about the work. The seed fills the workspace; this fills the screen.
+ */
+
+import { NO_FILTERS } from '@/domain/filters'
+import { DEFAULT_FLOW_WINDOW } from '@/domain/flowWindow'
+import { DEFAULT_TIMELINE_ZOOM } from '@/domain/timelineZoom'
+import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE } from '@/lib/url'
+import type { InboxState, ViewState } from '../store'
+
+export const initialView: ViewState = {
+  boardId: 'b-portfolio',
+  selectedItemId: null,
+  panelTab: 'overview',
+  titleFocusItemId: null,
+  commentFocusId: null,
+  search: '',
+  editMode: false,
+  draft: null,
+  showBoardSettings: false,
+  showDashboard: false,
+  showTimeline: false,
+  showArchive: false,
+  // The store's fallback is the board. The app's home is the workspace home, applied from the URL
+  // before the first paint (`useUrl`), so a link that names a board still opens that board without
+  // loading the home screen first.
+  showBoards: false, homeTab: 'boards', showAdmin: false,
+  showMyWork: false,
+  showMetrics: false,
+  flowWindow: DEFAULT_FLOW_WINDOW,
+  metricsFlowId: null,
+  metricsTypeId: null,
+  metricsServiceBasis: DEFAULT_SERVICE_BASIS,
+  metricsServiceShare: DEFAULT_SERVICE_SHARE,
+  boardDetail: {},
+  connectionsOn: {},
+  connectionScopeId: null,
+  timelineZoom: DEFAULT_TIMELINE_ZOOM,
+  recentItemIds: [],
+  favouriteBoardIds: [],
+  recentBoards: [],
+  collapsedLanes: {},
+  collapsedWorkflows: {},
+  showFilters: false,
+  showBoardActivity: false,
+  showSearch: false,
+  boardSearch: '',
+  filters: NO_FILTERS,
+  filterDisplay: 'dim',
+  savedFilters: [],
+  boundaryId: null,
+  parentPickId: null,
+  childPickId: null,
+  multiSelect: [],
+  confirm: null,
+  wipPrompt: null,
+  cardMenu: null,
+}
+
+export const initialInbox: InboxState = {
+  watchedItemIds: [],
+  watchStartedAt: {},
+  inboxReadAt: 0,
+  inboxRows: [],
+  inboxUnread: 0,
+}
+
+/**
+ * Whether the board surface is the one on screen. The one definition every reader of `isBoardSurface`
+ * shares; it lived in the store's body and now sits beside the state it reads.
+ */
+export const isBoardSurface = (
+  s: Pick<ViewState, 'showDashboard' | 'showTimeline' | 'showArchive' | 'showBoards' | 'showMetrics' | 'showSearch' | 'showAdmin'>,
+): boolean =>
+  !s.showDashboard &&
+  !s.showTimeline &&
+  !s.showArchive &&
+  !s.showBoards &&
+  !s.showMetrics &&
+  !s.showSearch &&
+  !s.showAdmin
