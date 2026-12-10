@@ -6086,12 +6086,24 @@
           }
         ],
         "updatedAt": "2026-12-10T00:36:23.674Z"
+      },
+      {
+        "id": "277",
+        "title": "Close the vocabulary adoption race, then take vite 8.4",
+        "description": "A vocabulary edit whose debounced write has not fired can still be lost when a workspace adoption (reflectAccount) replaces the store after a reload: the pending write is flushed on pagehide, but the adoption read on the next load can complete before the keepalive PUT is processed, and nothing re-reads the words afterwards. Vite 8.4.1 (held at 8.3.4 in PR #2) makes the vocabulary e2e fail deterministically on this.",
+        "details": "Proper fix: persist the pending vocabulary document (or its acknowledgement revision) across reloads so adoption can tell unsent local edits from stale local state, re-send them against the adopted revision, and re-read when the server rev advances past the adopted one. Mitigations already on main: preserve unacknowledged edits across adoption (5290ef0, caddc71) and flush pending writes on pagehide (d93b5d6). Then bump vite to the latest 8.4.x.",
+        "testStrategy": "Run e2e/vocabulary.spec.ts repeatedly under CI=1 with vite 8.4.x (including a forced reload inside the debounce window), plus src/lib/vocabularySync.test.ts and src/lib/workspaceSync.test.ts; confirm no lost type/template/objective after reload.",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-10T03:16:23.536534Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-10T01:22:48.392Z",
-      "taskCount": 275,
+      "lastModified": "2026-12-10T03:16:23.536534Z",
+      "taskCount": 276,
       "completedCount": 245,
       "tags": [
         "backlog"
