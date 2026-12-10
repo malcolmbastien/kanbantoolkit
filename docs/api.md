@@ -391,3 +391,10 @@ trail — and older reports are pruned when a new one is accepted.
 ---
 
 **Last verified:** 0.1.0, against the route table in `server/app.ts` and each route file beside it.
+
+## Request size
+
+A request body is refused with `413` and `{"error":"request body is too large"}` before a handler
+parses it. The ceiling depends on the kind of write: 2 MB for an ordinary write, 16 MB for a
+whole-workspace import, structure or vocabulary document, 64 MB for a backup restore, 8 KB for an
+error report, and 64 KB for the unauthenticated auth and invite doors.

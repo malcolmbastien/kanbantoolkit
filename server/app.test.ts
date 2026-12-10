@@ -147,3 +147,26 @@ describe('an unexpected route failure', () => {
     logged.mockRestore()
   })
 })
+
+describe('request body ceilings', () => {
+  const send = (path: string, bytes: number, method = 'POST') =>
+    app().request(path, { method, body: 'x'.repeat(bytes), headers: { 'content-type': 'application/json' } })
+
+  it('refuses an oversized auth body before the door reads it', async () => {
+    expect((await send('/api/auth/password', 70 * 1024)).status).toBe(413)
+  })
+
+  it('refuses an ordinary write larger than its ceiling', async () => {
+    expect((await send('/api/workspace/items/i_1', 3 * 1024 * 1024, 'PATCH')).status).toBe(413)
+  })
+
+  it('gives a whole-workspace import the larger ceiling', async () => {
+    // Past the ordinary ceiling, under the document one: it reaches the door, which refuses the
+    // unauthenticated caller with 401 rather than the middleware refusing the size with 413.
+    expect((await send('/api/workspace/import', 3 * 1024 * 1024)).status).toBe(401)
+  })
+
+  it('keeps the error report at eight kilobytes', async () => {
+    expect((await send('/api/errors', 9 * 1024)).status).toBe(413)
+  })
+})

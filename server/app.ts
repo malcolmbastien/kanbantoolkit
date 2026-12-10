@@ -14,6 +14,7 @@
 
 import { Hono } from 'hono'
 import type { Handler } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { adminRoutes } from './admin'
 import { auditRoutes } from './audit-routes'
 import { groupsRoutes } from './groups'
@@ -41,6 +42,30 @@ import { pruneErrors } from './errors'
 const MAX_BODY = 8 * 1024
 /** One address may report this many failures an hour before the endpoint stops listening. */
 const PER_HOUR = 30
+
+/**
+ * How large a request body may be, before it is read into memory.
+ *
+ * Most writes are one card, one note or one event, so two megabytes is generous. Two documents are
+ * whole-workspace writes — an import, the board design, the vocabulary — and the backup restore is
+ * a database file. Each gets its own ceiling rather than making every route pay for the largest.
+ * The error report keeps its small cap, and the unauthenticated doors get a small one of their own
+ * so a flood cannot allocate before the rate limit is consulted.
+ */
+const DEFAULT_BODY = 2 * 1024 * 1024
+const DOCUMENT_BODY = 16 * 1024 * 1024
+const RESTORE_BODY = 64 * 1024 * 1024
+const DOOR_BODY = 64 * 1024
+
+function bodyLimitFor(path: string): number {
+  if (path === '/api/errors') return MAX_BODY
+  if (path === '/api/admin/backups/restore') return RESTORE_BODY
+  if (path === '/api/workspace/import' || path === '/api/workspace/structure' || path === '/api/workspace/vocabulary') {
+    return DOCUMENT_BODY
+  }
+  if (path.startsWith('/api/auth/') || path.startsWith('/api/invite/')) return DOOR_BODY
+  return DEFAULT_BODY
+}
 
 async function hash(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
@@ -73,6 +98,20 @@ export function createApp(runtime: Runtime, extras: AppExtras = {}) {
   app.onError((error, c) => {
     console.error(`unhandled route error: ${c.req.method} ${c.req.path}`, error)
     return c.json({ error: 'something went wrong' }, 500)
+  })
+
+  /**
+   * The ceiling is chosen per request from the route, then applied by Hono's body limit, which
+   * rejects a declared `Content-Length` before reading and counts a streamed body as it arrives.
+   * Nothing below sees a body larger than its route's ceiling, so no handler has to read first and
+   * check later.
+   */
+  app.use('*', async (c, next) => {
+    const limit = bodyLimit({
+      maxSize: bodyLimitFor(c.req.path),
+      onError: (context) => context.json({ error: 'request body is too large' }, 413),
+    })
+    return limit(c, next)
   })
 
   /**
