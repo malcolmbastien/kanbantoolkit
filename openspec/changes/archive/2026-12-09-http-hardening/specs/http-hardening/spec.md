@@ -10,16 +10,16 @@ An HTML or API response SHALL carry `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that denies camera,
 microphone, geolocation, payment and USB, and `X-Frame-Options: DENY`.
 
+#### Scenario: A self-hosted instance without a proxy
+
+- **WHEN** the Node entry answers a page or an API request directly
+- **THEN** the baseline headers are present
+
 ### Requirement: The content security policy names the app's own origins
 
 A response SHALL carry a `Content-Security-Policy` whose `frame-ancestors` is `'none'`, whose
 scripts, styles and fonts are same-origin, whose images are same-origin or `data:`/`blob:`, and
 whose `connect-src` permits the same origin and the `ws:`/`wss:` schemes for the live channel.
-
-#### Scenario: A self-hosted instance without a proxy
-
-- **WHEN** the Node entry answers a page or an API request directly
-- **THEN** the baseline headers are present
 
 #### Scenario: The live channel
 
