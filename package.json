@@ -55,9 +55,9 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@tiptap/pm": "^3.35.0",
-    "@tiptap/react": "^3.35.1",
-    "@tiptap/starter-kit": "^3.35.0",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "hono": "^4.13.21",
     "ws": "^8.23.2"
   },
