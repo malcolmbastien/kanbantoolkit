@@ -112,6 +112,21 @@ export function vocabularyChanged(): boolean {
 }
 
 /**
+ * The local words the server has not been told about, or nothing.
+ *
+ * Adoption asks this before it replaces the store: an edit whose write has not landed — still in
+ * its debounce, or made while the adoption read was in flight — is about to be overwritten by the
+ * server's older document, and then lost for good, because the next write would send the adopted
+ * words back. `null` lastSent means this session has heard nothing from the server yet, so there
+ * is no acknowledged baseline to measure an edit against: the account's words win, as they should
+ * for a browser that was signed out.
+ */
+export function pendingVocabularyDocument(): VocabularyDocument | undefined {
+  if (lastSent === null) return undefined
+  return vocabularyChanged() ? vocabularyDocument() : undefined
+}
+
+/**
  * Send the document once the edits have settled.
  *
  * The timer is module state rather than an effect's, so a second change replaces the first write
@@ -123,31 +138,6 @@ export function scheduleVocabularyWrite(delay = DEBOUNCE): void {
     timer = undefined
     void send()
   }, delay)
-  listenForPageHide()
-}
-
-/**
- * A pending write must not die with the page.
- *
- * The debounce is memory: reload or close the tab within the window and the edit is simply gone —
- * the words were never sent, and the next load adopts the server's older document over them. The
- * lease release uses the same signal for the same reason (see `lease.ts`): on `pagehide`, send what
- * is pending with `keepalive`, which is the browser's promise to finish the request after unload.
- */
-let pageHideListening = false
-
-function listenForPageHide(): void {
-  if (pageHideListening || typeof window === 'undefined') return
-  pageHideListening = true
-  window.addEventListener('pagehide', () => flushVocabularyWrite())
-}
-
-/** Send a pending write now, for the page going away. Exported for tests. */
-export function flushVocabularyWrite(): void {
-  if (timer === undefined) return
-  clearTimeout(timer)
-  timer = undefined
-  void send({ keepalive: true })
 }
 
 /** Let a pending write go — what unmounting the watcher does, and what a test starts from. */
@@ -156,7 +146,7 @@ export function cancelVocabularyWrite(): void {
   timer = undefined
 }
 
-async function send(options: { keepalive?: boolean } = {}): Promise<void> {
+async function send(): Promise<void> {
   const rev = useVocabulary.getState().rev
   const user = useAuth.getState().user
   // With nobody signed in there is no server to keep the words on, and with no revision known (the
@@ -176,7 +166,6 @@ async function send(options: { keepalive?: boolean } = {}): Promise<void> {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ rev, ...document }),
-      ...(options.keepalive ? { keepalive: true } : {}),
     })
 
     if (response.status === 409) {
