@@ -10,6 +10,7 @@
  * names them, so the drawer can be read-only from its first frame rather than after the next poll.
  */
 
+import { ApiError, apiFetch } from './api'
 import { TAB } from './presence'
 
 /** Comfortably inside the sixty-second lease, so one slow request does not lose it. */
@@ -38,31 +39,28 @@ const headers = (): HeadersInit => ({ 'x-kanbantoolkit-tab': TAB })
 
 async function take(itemId: string): Promise<LeaseAnswer> {
   try {
-    const response = await fetch(`/api/workspace/items/${encodeURIComponent(itemId)}/lock`, {
+    await apiFetch(`/api/workspace/items/${encodeURIComponent(itemId)}/lock`, {
       method: 'POST',
       headers: headers(),
     })
-    if (response.ok) return { ok: true }
+    return { ok: true }
+  } catch (error) {
     // A refusal names the holder: the drawer says who has it without waiting for the feed to catch up.
-    if (response.status === 423) {
-      const body = (await response.json().catch(() => null)) as
-        | { holder?: { userId?: string; holderName?: string } | null }
-        | null
-      return { ok: false, holderName: body?.holder?.holderName, holderId: body?.holder?.userId }
+    if (error instanceof ApiError && error.status === 423) {
+      const holder = (error.body as { holder?: { userId?: string; holderName?: string } | null } | undefined)?.holder
+      return { ok: false, holderName: holder?.holderName, holderId: holder?.userId }
     }
-    return { ok: false, unreachable: true }
-  } catch {
     return { ok: false, unreachable: true }
   }
 }
 
 async function renew(itemId: string): Promise<boolean> {
   try {
-    const response = await fetch(`/api/workspace/items/${encodeURIComponent(itemId)}/heartbeat`, {
+    await apiFetch(`/api/workspace/items/${encodeURIComponent(itemId)}/heartbeat`, {
       method: 'POST',
       headers: headers(),
     })
-    return response.ok
+    return true
   } catch {
     return false
   }

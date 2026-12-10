@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Link2, Rows3 } from 'lucide-react'
+import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { boundaryInStage, boundaryEntries, type BoundaryEntry } from '@/domain/boundary'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
 import { softChipColors, STAGE_COLUMN, STAGE_DOT, tintOn } from '@/lib/colors'
@@ -100,7 +101,8 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
 
   const count = entries.filter((entry) => entry.state !== 'Closed' && entry.state !== 'Satisfied').length
   const boardName = (id: string | undefined) => boards.find((b) => b.id === id)?.name ?? 'another board'
-  const typeOf = (id: string): IssueType => issueTypes.find((t) => t.id === id) ?? { id, name: 'Item', color: '#64748b' }
+  const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
+  const typeOf = (id: string): IssueType => typeIndex.get(id) ?? unknownIssueType(id)
 
   return (
     <section

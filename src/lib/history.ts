@@ -13,6 +13,7 @@
 
 import type { BoardActivityEvent, ItemLogEntry, Stage } from '@/domain/types'
 import type { StageMove } from '@/domain/metrics'
+import { apiFetch, apiFetchOrUndefined } from './api'
 import { useAuth } from './auth'
 
 export interface LogPage {
@@ -42,15 +43,9 @@ const hosted = () => Boolean(useAuth.getState().user)
 
 async function getJson<T>(path: string): Promise<T | undefined> {
   if (!hosted()) return undefined
-  try {
-    const response = await fetch(path, { headers: { accept: 'application/json' } })
-    if (!response.ok) return undefined
-    return (await response.json()) as T
-  } catch {
-    // A host that answers an API path with the app's HTML is a static host; a dropped connection
-    // is a connection. Either way the caller has a local copy to fall back to.
-    return undefined
-  }
+  // A host that answers an API path with the app's HTML is a static host; a dropped connection is a
+  // connection. Either way the caller has a local copy to fall back to.
+  return apiFetchOrUndefined<T>(path)
 }
 
 /**
@@ -64,12 +59,8 @@ async function getJson<T>(path: string): Promise<T | undefined> {
 export async function appendHistory(itemId: string, entries: ItemLogEntry[]): Promise<boolean> {
   if (!hosted() || !entries.length) return false
   try {
-    const response = await fetch(`/api/workspace/items/${encodeURIComponent(itemId)}/log`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ entries }),
-    })
-    return response.ok
+    await apiFetch(`/api/workspace/items/${encodeURIComponent(itemId)}/log`, { json: { entries } })
+    return true
   } catch {
     return false
   }

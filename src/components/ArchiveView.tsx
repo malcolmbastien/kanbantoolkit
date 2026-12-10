@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Archive, RotateCcw, Search } from 'lucide-react'
+import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { archiveOutcome, type Graph } from '@/domain/derive'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
@@ -29,7 +30,8 @@ export function ArchiveView() {
   const [q, setQ] = useState('')
 
   const graph: Graph = { items, edges, links, placements, lanes }
-  const typeOf = (id: string): IssueType => issueTypes.find((t) => t.id === id) ?? { id, name: 'Item', color: '#64748b' }
+  const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
+  const typeOf = (id: string): IssueType => typeIndex.get(id) ?? unknownIssueType(id)
 
   const board = boards.find((b) => b.id === boardId)
   // A board's archive is the work filed from *that* board: the placement is what says where an

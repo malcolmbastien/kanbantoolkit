@@ -5,6 +5,7 @@
  * profile dialog is not. Only the profile imports this, so only the profile carries it.
  */
 
+import { apiFetch, apiFetchOrUndefined } from './api'
 import { useAuth } from './auth'
 
 /** One of this person's sessions, as the server describes it. */
@@ -21,20 +22,15 @@ export interface SessionInfo {
 
 /** Where this person is signed in. Empty when there is no server, like everything else here. */
 export async function mySessions(): Promise<SessionInfo[]> {
-  try {
-    const response = await fetch('/api/me/sessions', { headers: { accept: 'application/json' } })
-    if (!response.ok) return []
-    return ((await response.json()) as { sessions: SessionInfo[] }).sessions
-  } catch {
-    return []
-  }
+  const body = await apiFetchOrUndefined<{ sessions: SessionInfo[] }>('/api/me/sessions')
+  return body?.sessions ?? []
 }
 
 /** End one session. `false` when the server could not be asked. */
 export async function revokeSession(id: string): Promise<boolean> {
   try {
-    const response = await fetch(`/api/me/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' })
-    return response.ok
+    await apiFetch(`/api/me/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    return true
   } catch {
     return false
   }
@@ -46,8 +42,7 @@ export async function revokeSession(id: string): Promise<boolean> {
  */
 export async function signOutEverywhere(): Promise<boolean> {
   try {
-    const response = await fetch('/api/me/signout-everywhere', { method: 'POST' })
-    if (!response.ok) return false
+    await apiFetch('/api/me/signout-everywhere', { method: 'POST' })
   } catch {
     return false
   }

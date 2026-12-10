@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
+import { indexIssueTypes, noIssueType } from '@/domain/lookups'
 import { boardInitiatives, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import {
   BOARD_SEARCH_PAGE_SIZE,
@@ -72,7 +73,8 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   const types = [...issueTypes].sort((a, b) =>
     a.id === NONE_TYPE_ID ? -1 : b.id === NONE_TYPE_ID ? 1 : 0,
   )
-  const typeOf = (typeId: string) => issueTypes.find((type) => type.id === typeId) ?? { id: typeId, name: 'No type', color: '#64748b' }
+  const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
+  const typeOf = (typeId: string) => typeIndex.get(typeId) ?? noIssueType(typeId)
   const initiativesHere = useMemo(
     () => boardInitiatives(graph, boardId, issueTypes).sort((a, b) => a.title.localeCompare(b.title)),
     [boardId, graph, issueTypes],

@@ -14,6 +14,7 @@ import {
   canPlaceInSection,
   type Graph,
 } from '@/domain/derive'
+import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { buildBoardModel } from '@/domain/boardModel'
 import { initiativeHealth, type HealthFlagInfo } from '@/domain/health'
 import { boardInitiatives, canAddInitiative, canSetParent, initiativeCellOf, initiativeRanks, initiativeTypeById, initiativeTypeId, isInitiativeItem, parentRefusal, tagsOf } from '@/domain/board'
@@ -159,8 +160,8 @@ export function BoardSummary({
     }
     return found
   }, [items, edges, links, placements, lanes, issueTypes, today, onlyKey])
-  const typeOf = (typeId: string): IssueType =>
-    issueTypes.find((t) => t.id === typeId) ?? { id: typeId, name: 'Item', color: '#64748b' }
+  const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
+  const typeOf = (typeId: string): IssueType => typeIndex.get(typeId) ?? unknownIssueType(typeId)
 
   // Initiative-level work only — the same computation the dashboard and the timeline read, so
   // the surfaces cannot disagree about what this board's initiatives are. Every initiative

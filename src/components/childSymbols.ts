@@ -1,4 +1,5 @@
 import { isDiscarded, type Graph } from '@/domain/derive'
+import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { type BoardModel } from '@/domain/boardModel'
 import { initiativeTypeById, isInitiativeItem, tagsOf } from '@/domain/board'
 import { dueLabel, dueState, dueWhy, lateStartDay } from '@/domain/due'
@@ -34,8 +35,8 @@ export interface ChildSymbolContext {
  * normal stage pip, the same rule the card has always used.
  */
 export function childSymbols(parentId: string, ctx: ChildSymbolContext): CardSymbol[] {
-  const typeOf = (typeId: string): IssueType =>
-    ctx.issueTypes.find((t) => t.id === typeId) ?? { id: typeId, name: 'Item', color: '#64748b' }
+  const typeIndex = indexIssueTypes(ctx.issueTypes)
+  const typeOf = (typeId: string): IssueType => typeIndex.get(typeId) ?? unknownIssueType(typeId)
 
   return (ctx.model.childrenOf.get(parentId) ?? [])
     .map((id) => ctx.model.itemsById.get(id))

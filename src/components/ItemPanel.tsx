@@ -17,6 +17,7 @@ import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
 import { dueDay } from '@/domain/due'
 import { initiativeHealth } from '@/domain/health'
+import { parentWarningRows } from '@/domain/warnings'
 import { attentionSignals } from '@/domain/attention'
 import { initiativeHierarchyReading, type HierarchyProgress } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
@@ -744,27 +745,8 @@ export function ItemPanel({ itemId }: Props) {
     if (isInitiative || item.archived || complete) return []
     const g: Graph = { items, edges, links, placements, lanes }
     const ownKeys = new Set(cardWarningKeys.split(',').filter(Boolean))
-    const seen = new Set<string>()
-    const rows: Array<{ key: string; parent: Item; label: string; why: string; tone: 'risk' | 'watch' }> = []
-    for (const ancestor of lineageOf(item.id, g).slice(0, -1).reverse()) {
-      if (ancestor.typeId !== initiativeTypeId) continue
-      for (const flag of initiativeHealth(ancestor.id, g, Date.now(), healthModel).flags) {
-        if (!flag.items?.includes(item.id) || seen.has(flag.flag)) continue
-        if (flag.flag === 'blocked' && ownKeys.has('blocked')) continue
-        if (flag.flag === 'waiting' && ownKeys.has('waiting')) continue
-        if (flag.flag === 'lateStart' && ownKeys.has('lateStart')) continue
-        if (flag.flag === 'unowned' && ownKeys.has('unassigned')) continue
-        seen.add(flag.flag)
-        rows.push({
-          key: `parent-${ancestor.id}-${flag.flag}`,
-          parent: ancestor,
-          label: flag.label,
-          why: flag.why,
-          tone: flag.tone,
-        })
-      }
-    }
-    return rows
+    // One derivation with the card's provenance, shared with the face and the API.
+    return parentWarningRows(item, g, initiativeTypeId, Date.now(), ownKeys, healthModel)
   }, [
     isInitiative,
     item.id,
@@ -777,6 +759,7 @@ export function ItemPanel({ itemId }: Props) {
     lanes,
     initiativeTypeId,
     cardWarningKeys,
+    healthModel,
   ])
 
   /**

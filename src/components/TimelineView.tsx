@@ -5,6 +5,7 @@ import { stageCountsOf } from './StageProgressBar'
 import { PersonAvatar } from './PersonAvatar'
 import { boardInitiatives, isPortfolio, portfolioInitiatives } from '@/domain/board'
 import { checklistProgress, isDiscarded, type Graph } from '@/domain/derive'
+import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { buildBoardModel } from '@/domain/boardModel'
 import { programTimelineGroups } from '@/domain/programTimeline'
 import { childWindowsOf } from '@/domain/timelineWindows'
@@ -357,8 +358,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
     // The graph object is rebuilt each render; these are the identities that can change.
     [items, edges, links, placements, lanes],
   )
-  const typeOf = (typeId: string): IssueType =>
-    issueTypes.find((t) => t.id === typeId) ?? { id: typeId, name: 'Item', color: '#64748b' }
+  const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
+  const typeOf = (typeId: string): IssueType => typeIndex.get(typeId) ?? unknownIssueType(typeId)
   const board = boards.find((b) => b.id === boardId)
   // A Program board reads the plan below its own top-level initiatives; a team or portfolio board
   // keeps the flat list of the initiatives it holds. The population is the same in every case.

@@ -19,6 +19,7 @@ import {
   checklistProgress,
   type Graph,
 } from '@/domain/derive'
+import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { boardCardTypeId, tagsOf } from '@/domain/board'
 import { detailFor, type BoardDetail } from '@/domain/boardDetail'
 import { lateStartDay } from '@/domain/due'
@@ -177,8 +178,8 @@ function LaneBox({
   // a transposed swimlane cell, whose header is the shared row/column grid rather than its own.
   const canCollapse = !isRoot && !hideHeader
   const collapsed = ctx.collapsedLanes[lane.id] === true && canCollapse
-  const typeOf = (typeId: string): IssueType =>
-    issueTypes.find((t) => t.id === typeId) ?? { id: typeId, name: 'Item', color: '#64748b' }
+  const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
+  const typeOf = (typeId: string): IssueType => typeIndex.get(typeId) ?? unknownIssueType(typeId)
 
   const countInLane = (laneId: string) => {
     const ids = new Set(subtreeIds(lanes, laneId))

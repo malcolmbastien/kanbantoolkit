@@ -17,6 +17,7 @@ import { StageProgressBar, stageCountsOf } from './StageProgressBar'
 import { PRIORITY_META } from './PriorityBadge'
 import { rollupOf, type Graph } from '@/domain/derive'
 import { buildBoardModel } from '@/domain/boardModel'
+import { indexBoards } from '@/domain/lookups'
 import { boardInitiatives, initiativeTypeById, isAggregating, isPortfolio, portfolioInitiatives } from '@/domain/board'
 import { ATTENTION_TILES, boardAttention, linkedBoardAttention, type AttentionKey } from '@/domain/attention'
 import { HEALTH_META, initiativeHealth } from '@/domain/health'
@@ -115,7 +116,8 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
   const graph: Graph = { items, edges, links, placements, lanes }
   // The board's readings, built once: the model indexes the arrays the per-row scans used to walk.
   const model = useMemo(() => buildBoardModel(graph), [items, edges, links, placements, lanes])
-  const board = boards.find((b) => b.id === boardId)
+  const boardIndex = useMemo(() => indexBoards(boards), [boards])
+  const board = boardIndex.get(boardId)
   // A program or portfolio coordinates work; it does not hold cards. The demo still carries an
   // empty cards flow on those boards, so the presence of a flow is not the answer — the board's
   // type is. A team board's empty columns are a real reading.
@@ -142,7 +144,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
   const accent = BAND_ACCENT[band]
   const bandStyle = BAND_STYLES[band] ?? BAND_STYLES.team
   const teamBoardNames = (board?.linkedBoardIds ?? [])
-    .map((id) => boards.find((b) => b.id === id)?.name)
+    .map((id) => boardIndex.get(id)?.name)
     .filter((n): n is string => Boolean(n))
 
   // Board-local top-level initiatives — the same computation the initiatives workflow and the
@@ -204,7 +206,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
       if (row.boardId && row.signals.length > 0) flagged.set(row.boardId, (flagged.get(row.boardId) ?? 0) + 1)
     }
     return (board.linkedBoardIds ?? [])
-      .map((id) => boards.find((entry) => entry.id === id))
+      .map((id) => boardIndex.get(id))
       .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry && !entry.archived))
       .map((linked) => {
         const population = boardInitiatives(graph, linked.id, issueTypes)
@@ -389,7 +391,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                     const kind = initiativeTypeById(boards, item.initiativeTypeId)
                     const priority = item.priority ? PRIORITY_META[item.priority] : undefined
                     const PriorityIcon = priority?.icon
-                    const rowBoard = linkedAttention ? boards.find((entry) => entry.id === rowBoardId) : undefined
+                    const rowBoard = linkedAttention && rowBoardId ? boardIndex.get(rowBoardId) : undefined
                     const rowBoardName = rowBoard?.name
                     const openRow = (boardView: boolean) => {
                       if (rowBoardId && rowBoardId !== boardId) {
