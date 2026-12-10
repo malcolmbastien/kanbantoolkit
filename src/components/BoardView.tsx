@@ -7,14 +7,13 @@ import { ConnectionsLegend, ConnectionsToggle } from './ConnectionsToggle'
 import { ConnectionsLinks } from './ConnectionsLinks'
 import { InlineEdit } from './InlineEdit'
 import { BoardSummary } from './BoardSummary'
-// Coordination surfaces are for a programme or portfolio board; a team board should not download
-// them to draw a column of cards. Boundary work is a section below the cards and arrives the same
-// way. Both keep their space while they load, so the board does not jump under the pointer.
+import { BoundaryWorkflow } from './BoundaryWorkflow'
+// A coordination surface is for a programme or portfolio board; a team board should not download
+// it to draw a column of cards. Boundary work stays static: it is a section of the board on first
+// paint, and a placeholder that changes height after it loads moves the bottom of the board under
+// the reader.
 const ManagementBoard = lazy(() =>
   import('./ManagementBoard').then((module) => ({ default: module.ManagementBoard })),
-)
-const BoundaryWorkflow = lazy(() =>
-  import('./BoundaryWorkflow').then((module) => ({ default: module.BoundaryWorkflow })),
 )
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
@@ -398,9 +397,7 @@ export function BoardView({ requestMove }: Props) {
 
         {/* Boundary work: the edge of this board, as a workflow of its own — below the cards, in
             the same four stages, and read-only. It renders nothing when nothing crosses the edge. */}
-        <Suspense fallback={<div className="min-h-24" aria-busy="true" />}>
-          <BoundaryWorkflow key={boardId} boardId={boardId} />
-        </Suspense>
+        <BoundaryWorkflow key={boardId} boardId={boardId} />
         </div>
       </div>
     </div>

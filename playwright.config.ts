@@ -147,7 +147,7 @@ export default defineConfig({
        * sending anything to the internet.
        */
       command:
-        'mkdir -p node_modules/.tmp && rm -f node_modules/.tmp/e2e-webhooks.db && AUTH_DEV=1 PORT=4181 DB_PATH=node_modules/.tmp/e2e-webhooks.db STATIC_DIR=dist npm run --silent server',
+        'mkdir -p node_modules/.tmp && rm -f node_modules/.tmp/e2e-webhooks.db && ALLOW_PRIVATE_WEBHOOKS=1 AUTH_DEV=1 PORT=4181 DB_PATH=node_modules/.tmp/e2e-webhooks.db STATIC_DIR=dist npm run --silent server',
       url: 'http://localhost:4181/api/health',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

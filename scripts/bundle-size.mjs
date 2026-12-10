@@ -77,9 +77,11 @@ const DIST = 'dist'
  * 200 was a temporary regression ceiling while the item drawer still pulled TipTap into its chunk
  * and the coordination surfaces sat on the board path. Task 269 moved the description editor and
  * the programme/portfolio surfaces behind dynamic imports, which took the drawer chunk from 159 KB
- * to 25 KB gzipped and the first download from 195.9 to 190.4. The ceiling returns to a planned
- * budget: 196 KB, five kilobytes of room against gzip variance, and CI fails on a regression past
- * it. `SIZE_LIMIT_KB=172 npm run size` still answers the older question deliberately.
+ * to 25 KB gzipped and the first download from 195.9 to 192.7. The boundary section deliberately
+ * stayed on the board path: it is drawn on first paint, and a lazy placeholder that changes height
+ * moves the bottom of the board under a reader mid-scroll. The ceiling returns to a planned budget:
+ * 196 KB, about three kilobytes of room against gzip variance, and CI fails on a regression past it.
+ * `SIZE_LIMIT_KB=172 npm run size` still answers the older question deliberately.
  */
 const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 196)
 

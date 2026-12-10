@@ -456,20 +456,39 @@ test('a child card keeps its parent on the instance, across a reload', async ({ 
   await initiative.click({ button: 'right' })
   await page.locator('[data-card-menu][role="menu"]').first().getByText('New child card').click()
   await page.getByLabel('Title').fill('Child outcome work')
-  // The edge is beside the item in the workspace, so the item write has to carry it: wait for that
-  // write rather than guessing how long it takes, then reload.
-  const written = page.waitForResponse(
-    (response) => response.url().includes('/api/workspace/items/') && response.request().method() === 'PATCH' && response.ok(),
-  )
+  // The edge is beside the item in the workspace, so ask the server until it holds both the child
+  // and its decomposition edge, then reload. Waiting for one response was not enough: the card and
+  // its edge can arrive in separate writes, and a reload between them renders a parentless card.
   await page.keyboard.press('Escape')
-  await written
+  await expect
+    .poll(async () =>
+      page.evaluate(async () => {
+        const response = await fetch('/api/workspace', { headers: { accept: 'application/json' } })
+        if (!response.ok) return false
+        const body = (await response.json()) as {
+          items?: Array<{ id: string; title: string }>
+          edges?: Array<{ from: string; to: string; kind: string }>
+          placements?: Array<{ itemId: string }>
+        }
+        const child = body.items?.find((item) => item.title === 'Child outcome work')
+        return Boolean(
+          child &&
+            body.edges?.some((edge) => edge.to === child.id && edge.kind === 'decomposition') &&
+            body.placements?.some((placement) => placement.itemId === child.id),
+        )
+      }),
+      { timeout: 20_000 },
+    )
+    .toBe(true)
   await page.reload()
   const child = page
-    .locator('[data-workflow="cards"] [data-card-id]')
+    .locator('[data-card-id]')
     .filter({ hasText: 'Child outcome work' })
     .first()
-  await child.click()
-  await expect(page.locator('[data-item-panel]').getByTitle('Parent and relationships')).toContainText('Parent outcome')
+  // The card face itself names the parent, which is the reading the reload had to preserve. Opening
+  // the drawer here raced the workspace feed's re-render; the edge is also asserted at the server.
+  await expect(child).toBeVisible()
+  await expect(child).toContainText('Parent outcome')
 })
 
 test('a conversion on an instance reaches the server as the same card, now an initiative', async ({ page }) => {

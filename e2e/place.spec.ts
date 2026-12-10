@@ -56,10 +56,10 @@ test('a screen is downloaded when it is first opened, not before', async ({ page
   await openBoard(page)
   const atBoard = new Set(scripts)
   // The board is the app's own path: the entry, its runtime, the shared modules it actually reads
-  // and the command palette — not one file per screen. The build may split small shared modules
-  // (icons, users, health) into chunks of their own, so the count is a sanity bound; the list below
-  // is the promise, and it is what keeps a screen from being downloaded before it is opened.
-  expect(atBoard.size).toBeLessThan(26)
+  // and the command palette — not one file per screen. Lazy screens add small shared chunks (icons,
+  // health, the editor's split point), so the count is a sanity bound rather than a budget; the list
+  // below is the promise, and it is what keeps a screen from being downloaded before it is opened.
+  expect(atBoard.size).toBeLessThan(45)
   for (const screen of ['ItemPanel', 'AdminView', 'TimelineView', 'ManagementDashboard', 'MetricsView', 'MyWorkView', 'ArchiveView', 'BoardSettings', 'SignInPanel', 'BoardSearchView']) {
     expect([...atBoard].some((url) => url.includes(`/${screen}-`)), screen).toBe(false)
   }

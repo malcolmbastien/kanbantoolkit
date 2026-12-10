@@ -10,7 +10,7 @@ An HTML or API response SHALL carry `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that denies camera,
 microphone, geolocation, payment and USB, `X-Frame-Options: DENY`, and a
 `Content-Security-Policy` whose `frame-ancestors` is `'none'`, whose scripts, styles, fonts and
-images are same-origin (images may also be `data:`), and whose `connect-src` permits the same origin
+images are same-origin (images may also be `data:` and `blob:` and `blob:`), and whose `connect-src` permits the same origin
 and the `ws:`/`wss:` schemes for the live channel.
 
 #### Scenario: A self-hosted instance without a proxy

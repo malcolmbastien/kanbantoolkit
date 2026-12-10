@@ -144,7 +144,7 @@ export function createApp(runtime: Runtime, extras: AppExtras = {}) {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self' ws: wss:",
     "object-src 'none'",
