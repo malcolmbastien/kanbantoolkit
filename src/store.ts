@@ -2955,6 +2955,9 @@ export const useStore = create<Store>()(
           .filter((c) => c.id && c.text.trim() && !seen.has(c.id) && seen.add(c.id))
           .slice(0, MAX_EXIT_CRITERIA)
           .map((c) => ({ id: c.id, text: c.text.slice(0, MAX_CRITERION_TEXT) }))
+        // Leaving the field without a change is no change: nothing written, nothing in the board's log.
+        const before = lane.exitCriteria ?? []
+        if (kept.length === before.length && kept.every((c, i) => c.id === before[i]!.id && c.text === before[i]!.text)) return
         set({
           lanes: get().lanes.map((l) => {
             if (l.id !== laneId) return l

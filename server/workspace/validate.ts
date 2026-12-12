@@ -188,9 +188,8 @@ export function parseItem(input: unknown): Item | null {
   const assignees = strings(raw.assignees)
   if (assignees !== undefined) item.assignees = assignees
   // Six hex digits, or nothing: a colour that is not one is dropped rather than stored as a value
-  // no card could paint.
-  const color = text(raw.color, 6)
-  if (color !== undefined && COLOR.test(color)) item.color = color
+  // no card could paint. It is checked as it was sent, so a longer value is not cut into one.
+  if (typeof raw.color === 'string' && COLOR.test(raw.color)) item.color = raw.color
   // A card is never related to itself, and naming another twice is naming it once.
   const related = strings(raw.relatedIds)
   if (related !== undefined) {

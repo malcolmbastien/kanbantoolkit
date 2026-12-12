@@ -2967,6 +2967,27 @@ describe('store actions', () => {
     expect(JSON.stringify(s().placements)).toBe(placementsBefore)
   })
 
+  it('writes nothing and logs nothing when the exit criteria stay the same', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    const lanes = s().lanes
+    const logged = s().boardActivity?.length ?? 0
+    // The field is left without a change: the same list, or one the same after the rules (a blank one dropped).
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'blank', text: '  ' }, { id: 'k2', text: 'Paid' }])
+    expect(s().lanes).toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged)
+    // A lane without criteria that gets none.
+    const ip = laneByName('b-atlas', 'In Progress')
+    s().setLaneExitCriteria(ip.id, [])
+    expect(s().lanes).toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged)
+    // A real change is still written and logged.
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed twice' }, { id: 'k2', text: 'Paid' }])
+    expect(s().lanes).not.toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged + 1)
+  })
+
   it('ticks an exit criterion on a card, keeps the tick when the card moves, and refuses an unknown one', () => {
     const ns = laneByName('b-atlas', 'Not Started')
     const ip = laneByName('b-atlas', 'In Progress')

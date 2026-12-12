@@ -78,6 +78,8 @@ describe('card colour and related cards', () => {
     expect((await store(card('i1', { color: 'rot' })))?.color).toBeUndefined()
     expect((await store(card('i2', { color: '#e53935' })))?.color).toBeUndefined()
     expect((await store(card('i3', { color: 'E53935' })))?.color).toBeUndefined()
+    // Too long is not a colour either: it is not cut down to one.
+    expect((await store(card('i4', { color: 'e53935ff' })))?.color).toBeUndefined()
   })
 
   it('removes itself and duplicates from related', async () => {
