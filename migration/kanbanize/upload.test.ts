@@ -366,19 +366,62 @@ describe('uploadAttachments', () => {
     expect(w.blobs.keys()).toHaveLength(2)
   })
 
-  it('reports a changed file under a known id as failed with the status and code', async () => {
+  it('reports a file that changed under a known id as `changed`, and sends nothing', async () => {
     const w = await world()
     const dir = files()
     const p = prepared()
     await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
     await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, dir), w.target, w.fetchFn)
-    // The manifest now says another file: same id, other checksum.
+    // The export now holds another file under the same id: same attachment, other checksum.
+    writeFileSync(join(dir, '103', '5001_flyer-draft.txt'), 'changed on disk')
+    p.exp.attachments[0]!.sha256 = sha('changed on disk')
+    const posts = w.posts()
+
+    const result = await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, dir), w.target, w.fetchFn)
+
+    expect(result.failed).toEqual([{ id: 'kz-att-5001', reason: 'changed' }])
+    expect(result).toMatchObject({ uploaded: 0, alreadyThere: 1, noFile: 1 })
+    expect(w.posts()).toBe(posts)
+    expect(result.cards.failed).toEqual(['kz-card-103'])
+  })
+
+  it('reports a converter-rewritten description original as `changed` too', async () => {
+    const w = await world()
+    const p = prepared()
+    const out = outFolder(p)
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+    await uploadAttachments(planUploads(p.exp, p.cardIds, join(out, 'ueberlang'), files()), w.target, w.fetchFn)
+    writeFileSync(join(out, 'ueberlang', '107.html'), '<p>rewritten by a later conversion</p>')
+
+    const result = await uploadAttachments(planUploads(p.exp, p.cardIds, join(out, 'ueberlang'), files()), w.target, w.fetchFn)
+
+    expect(result.failed).toEqual([{ id: 'kz-desc-107', reason: 'changed' }])
+    expect(result).toMatchObject({ uploaded: 0, alreadyThere: 2 })
+  })
+
+  it('counts a listed id without a checksum on the job as alreadyThere', async () => {
+    const w = await world()
+    const p = prepared()
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+    await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, files()), w.target, w.fetchFn)
+    p.exp.attachments[0]!.sha256 = null
+    const result = await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, files()), w.target, w.fetchFn)
+    expect(result).toMatchObject({ uploaded: 0, alreadyThere: 2, failed: [] })
+  })
+
+  it('maps a 409 checksum_conflict found by a race to `changed`', async () => {
+    const w = await world()
+    const dir = files()
+    const p = prepared()
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+    await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, dir), w.target, w.fetchFn)
     writeFileSync(join(dir, '103', '5001_flyer-draft.txt'), 'changed on disk')
     p.exp.attachments[0]!.sha256 = sha('changed on disk')
 
+    // The list says "nothing yet" (somebody uploaded in between); the route knows better.
     const result = await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, dir), w.target, w.blind)
 
-    expect(result.failed).toEqual([{ id: 'kz-att-5001', reason: '409 checksum_conflict' }])
+    expect(result.failed).toEqual([{ id: 'kz-att-5001', reason: 'changed' }])
     expect(result).toMatchObject({ uploaded: 0, alreadyThere: 1 })
   })
 
@@ -462,6 +505,141 @@ describe('uploadAttachments', () => {
     const w = await world()
     await expect(uploadAttachments([], { url: 'http://kanban.example.com', token: 'x' }, w.fetchFn)).rejects.toThrowError(/--url/)
     expect(w.calls).toEqual([])
+  })
+
+  it('counts a stop on a POST once: all outcomes plus notTried are the number of jobs', async () => {
+    const w = await world()
+    const dir = files()
+    // Two more files on card 103: three jobs on one card.
+    for (const [n, text] of [[5011, 'one'], [5012, 'two']] as const) {
+      writeFileSync(join(dir, '103', `${n}_extra.txt`), text)
+    }
+    const p = prepared((e) => {
+      for (const [n, text] of [[5011, 'one'], [5012, 'two']] as const) {
+        e.attachments.push({ cardId: 103, attachmentId: n, source: 'card', fileName: `extra-${n}.txt`, path: `103/${n}_extra.txt`, bytes: 3, sha256: sha(text), contentType: null, error: null })
+      }
+    })
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+    const refusing = ((input: string | URL | Request, init?: RequestInit) =>
+      init?.method === 'POST' ? Promise.resolve(Response.json({ error: { code: 'invalid_token', message: 'x' } }, { status: 401 })) : w.fetchFn(input, init)) as typeof fetch
+    const jobs = planUploads(p.exp, p.cardIds, NO_DIR, dir)
+    expect(jobs.filter((j) => j.itemId === 'kz-card-103')).toHaveLength(3)
+
+    const result = await uploadAttachments(jobs, w.target, refusing)
+
+    expect(result.stopped).toEqual({ reason: expect.stringContaining('401'), notTried: 4 })
+    // 3 jobs on card 103 and 1 on card 107 are not tried; 5003 is a noFile that needs no request.
+    expect(result.uploaded + result.alreadyThere + result.noFile + result.noCard + result.failed.length + result.stopped!.notTried).toBe(jobs.length)
+    expect(result.noFile).toBe(1)
+  })
+
+  it('counts every entry once when an attachment id appears twice, preferring the converted card', async () => {
+    const w = await world()
+    const dir = files()
+    const p = prepared((e) => {
+      // The same id on a card that was not imported (first) and on card 103 (second), and a third copy on 103.
+      e.attachments.unshift({ ...e.attachments[0]!, cardId: 9999 })
+      e.attachments.push({ ...e.attachments[1]!, attachmentId: 5001, cardId: 103 })
+    })
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+    const jobs = planUploads(p.exp, p.cardIds, NO_DIR, dir)
+    expect(jobs).toHaveLength(p.exp.attachments.length + 0)
+
+    const result = await uploadAttachments(jobs, w.target, w.fetchFn)
+
+    expect(result.uploaded + result.alreadyThere + result.noFile + result.noCard + result.failed.length).toBe(jobs.length)
+    expect(result.uploaded).toBe(2)
+    expect(result.failed).toEqual([
+      { id: 'kz-att-5001', reason: 'duplicate' },
+      { id: 'kz-att-5001', reason: 'duplicate' },
+    ])
+    expect((await w.list('kz-card-103')).map((a) => a.id)).toEqual(['kz-att-5001'])
+  })
+
+  it('names the cause of a 403 and of a 503 in a fixed sentence', async () => {
+    const answer = (status: number, code: string, message: string) =>
+      (() => Promise.resolve(Response.json({ error: { code, message: `${message} SECRET-TEXT` } }, { status }))) as typeof fetch
+    const p = prepared()
+    const jobs = planUploads(p.exp, p.cardIds, NO_DIR, files())
+    const reasonFor = async (fetchFn: typeof fetch) => (await uploadAttachments(jobs, { url: URL_BASE, token: 'kt_x' }, fetchFn)).stopped!.reason
+
+    const scope = await reasonFor(answer(403, 'scope_required', 'this credential cannot item.read'))
+    const role = await reasonFor(answer(403, 'role_forbidden', 'a viewer may not item.write'))
+    const store = await reasonFor(answer(503, 'not_configured', 'attachments are not configured'))
+    const notReady = await reasonFor(answer(503, 'not_configured', 'this instance has not finished migrating'))
+
+    expect(scope).toContain('scope_required')
+    expect(scope).toContain('items:write')
+    expect(role).toContain('role_forbidden')
+    expect(store).toContain('Dateispeicher')
+    expect(notReady).toContain('noch nicht bereit')
+    expect(new Set([scope, role, store, notReady]).size).toBe(4)
+    for (const reason of [scope, role, store, notReady]) expect(reason).not.toContain('SECRET-TEXT')
+  })
+
+  it('leaves createdAt out of the upload when the card has no readable creation time', async () => {
+    const w = await world()
+    const p = prepared((e) => {
+      e.cards.find((c) => c.id === 103)!.times.createdAt = 'not a time'
+    })
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+    const jobs = planUploads(p.exp, p.cardIds, NO_DIR, files())
+    expect(jobs.find((j) => j.id === 'kz-att-5001')).not.toHaveProperty('createdAt')
+
+    await uploadAttachments(jobs, w.target, w.fetchFn)
+
+    // The server stamps its own time (now), not 0.
+    const [attachment] = await w.list('kz-card-103')
+    expect(attachment!.createdAt).toBeGreaterThan(Date.now() - 60_000)
+  })
+
+  it('keeps a name with umlauts and spaces as it is', async () => {
+    const w = await world()
+    const dir = files()
+    const p = prepared((e) => {
+      e.attachments[0]!.fileName = 'Prüfung März.pdf'
+    })
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+    await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, dir), w.target, w.fetchFn)
+    expect((await w.list('kz-card-103'))[0]).toMatchObject({ id: 'kz-att-5001', fileName: 'Prüfung März.pdf' })
+  })
+
+  it('uploads a file of 0 bytes: the server stores it as an empty file (201)', async () => {
+    const w = await world()
+    const dir = files()
+    writeFileSync(join(dir, '103', 'empty.txt'), '')
+    const p = prepared((e) => {
+      e.attachments[0] = { ...e.attachments[0]!, path: '103/empty.txt', bytes: 0, sha256: sha('') }
+    })
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+
+    const result = await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, dir), w.target, w.fetchFn)
+
+    expect(result).toMatchObject({ uploaded: 2, failed: [] })
+    expect((await w.list('kz-card-103'))[0]).toMatchObject({ id: 'kz-att-5001', size: 0, sha256: sha('') })
+  })
+
+  it('treats a redirect as a failure with its status and does not follow it with the token', async () => {
+    const w = await world()
+    const p = prepared()
+    await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+    const seen: { url: string; redirect?: string }[] = []
+    const redirecting = ((input: string | URL | Request, init?: RequestInit) => {
+      seen.push({ url: String(input), redirect: init?.redirect })
+      if (init?.method === 'POST') return Promise.resolve(new Response(null, { status: 302, headers: { location: 'https://elsewhere.invalid/steal' } }))
+      return w.fetchFn(input, init)
+    }) as typeof fetch
+
+    const result = await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, files()), w.target, redirecting)
+
+    expect(result.failed).toEqual([
+      { id: 'kz-att-5001', reason: '302' },
+      { id: 'kz-att-5002', reason: '302' },
+    ])
+    // Every request asked not to follow, and none went to the redirect target.
+    expect(seen.every((r) => r.redirect === 'manual')).toBe(true)
+    expect(seen.some((r) => r.url.includes('elsewhere'))).toBe(false)
+    expect(JSON.stringify(result)).not.toContain('elsewhere')
   })
 })
 
@@ -637,5 +815,31 @@ describe('the commands', () => {
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain('schon Boards')
     expect(lines[0]).toContain('nicht verändert')
+  })
+
+  it('does not print what an invalid workspace.json or manifest quotes', async () => {
+    const w = await world()
+    const p = prepared()
+    const out = outFolder(p)
+    const root = exportFolder(files())
+    const { lines, deps } = collect()
+    const env = { KT_TOKEN: w.token }
+    const marker = 'PERSONAL-MARKER-Mueller'
+
+    // A broken workspace.json: V8 quotes the start of the text in `Unexpected token`.
+    writeFileSync(join(out, 'workspace.json'), `oops {"items": [{"id": "kz-card-1", "title": "${marker}"}]}`)
+    expect(await runAnhaenge({ exportDir: root, outDir: out, url: URL_BASE }, env, { ...deps, fetchFn: w.fetchFn })).toBe(1)
+    // A broken manifest, with a good workspace.json.
+    writeFileSync(join(out, 'workspace.json'), JSON.stringify(p.workspace))
+    writeFileSync(join(root, 'anhaenge', 'manifest.json'), `oops [{"dateiname": "${marker}.pdf"}]`)
+    expect(await runAnhaenge({ exportDir: root, outDir: out, url: URL_BASE }, env, { ...deps, fetchFn: w.fetchFn })).toBe(1)
+    // And a broken file for einspielen: the answer is the server's, never the file's text.
+    writeFileSync(join(out, 'bad.json'), `oops {"items": "${marker}"}`)
+    await runEinspielen({ datei: join(out, 'bad.json'), url: URL_BASE }, env, { ...deps, fetchFn: w.fetchFn })
+
+    expect(lines.length).toBeGreaterThanOrEqual(3)
+    expect(lines.join('\n')).not.toContain(marker)
+    expect(lines.join('\n')).not.toContain('oops')
+    expect(lines.some((l) => l.includes('Cannot parse'))).toBe(true)
   })
 })

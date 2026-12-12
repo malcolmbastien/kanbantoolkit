@@ -31,58 +31,62 @@ argument (the usage is printed). The same export always gives byte-identical `wo
 
 ## Einspielen und Anhänge
 
-Die Reihenfolge einer Migration: `konvertieren`, dann `einspielen`, dann `anhaenge`. Die ersten beiden laufen einmal; `anhaenge` darf beliebig oft laufen, weil der Export noch Dateien nachliefert.
+The order of a migration is `konvertieren`, then `einspielen`, then `anhaenge`. The first two run once; `anhaenge` can run as often as you like, because the export is still receiving files.
 
 ```
-npm run migrate:kanbanize -- einspielen --datei <out>/workspace.json --url <Instanz>
-npm run migrate:kanbanize -- anhaenge   --export <Ordner> --out <out> --url <Instanz> [--boards 20,23,24,25,26]
+npm run migrate:kanbanize -- einspielen --datei <out>/workspace.json --url <instance>
+npm run migrate:kanbanize -- anhaenge   --export <folder> --out <out> --url <instance> [--boards 20,23,24,25,26]
 ```
 
-**Token.** Das Token steht nur in der Umgebungsvariablen `KT_TOKEN`, nie in einem Argument, einer Datei oder einer Ausgabe (auch nicht in einer Fehlermeldung: was die Netzwerkschicht zitiert, wird auf ein festes Wort gekürzt). Es ist ein API-Token der Instanz mit diesen Rechten:
+**Token.** The token lives only in the environment variable `KT_TOKEN`: never in an argument, a file or an output, and not in an error message either (what the network layer quotes is cut down to a fixed word). It is an API token of the instance with these scopes:
 
-| Befehl | Route | Recht des Tokens |
+| Command | Route | Scope of the token |
 | --- | --- | --- |
-| `einspielen` | `POST /api/v1/workspace` | `workspace:admin` (der Besitzer des Tokens muss in der Instanz Administrator sein) |
-| `anhaenge` | `GET` und `POST /api/v1/items/:itemId/attachments` | `items:read` und `items:write` |
+| `einspielen` | `POST /api/v1/workspace` | `workspace:admin` (the token's owner must be an administrator of the instance) |
+| `anhaenge` | `GET` and `POST /api/v1/items/:itemId/attachments` | `items:read` and `items:write` (the owner needs a role that may change cards) |
 
 ```
-export KT_TOKEN=…   # nicht in die Shell-Historie schreiben
+export KT_TOKEN=…   # keep it out of the shell history
 ```
 
-**`--url`** ist die Adresse der Instanz. Erlaubt ist `https://`, und `http://` nur für `localhost` und `127.0.0.1`; alles andere (und eine Adresse mit Benutzername oder Passwort) lehnt der Befehl ab, damit das Token nie im Klartext über ein Netz geht.
+**`--url`** is the address of the instance. `https://` is accepted, and `http://` only for `localhost` and `127.0.0.1`; anything else (and an address with a user name or password) is refused, so a token never crosses a network in clear text.
 
-**Was die Instanz braucht.** Für `einspielen` eine leere Instanz: hat sie schon Boards, antwortet sie mit 409, der Befehl sagt es, beendet sich mit Code 1 und ändert nichts. Für `anhaenge` einen eingerichteten Dateispeicher (Bucket, Variablen `S3_*`); ohne ihn antwortet die Instanz mit 503 `attachments are not configured`, und der Befehl bricht nach der ersten Anfrage ab. Die Route für `einspielen` nimmt höchstens 2 MiB Körper an (`/api/v1/…` hat die allgemeine Grenze, nur `/api/workspace/import` darf 16 MiB); eine größere Datei beantwortet die Instanz mit 413, und es ändert sich nichts.
+**What the instance needs.** For `einspielen` an empty instance: if it already has boards it answers 409, the command says so, exits with 1 and changes nothing. For `anhaenge` a configured file store (a bucket, the `S3_*` variables); without one the instance answers 503 `attachments are not configured` and the command stops after the first request. `POST /api/v1/workspace` takes a body of up to 16 MiB, like the session import; a larger file is answered with 413 and nothing changes.
 
 ### `einspielen`
 
-Liest `--datei`, sendet sie an die Instanz und druckt die Zahlen, mit denen die Instanz antwortet (`Boards`, `Karten`), sonst nichts. Exit 0 bei Erfolg, 1 bei jeder Ablehnung (409: schon Boards; 413: zu groß; 422: nicht lesbar; 401/403: Token).
+Reads `--datei`, posts it to the instance and prints the counts the instance answers with (`Boards`, `Karten`) and nothing else. Exit 0 on success, 1 on every refusal (409: the instance has boards; 413: too large; 422: not readable; 401/403: token).
 
 ### `anhaenge`
 
-Lädt die Dateien des Exports an die Karten und schreibt das Ergebnis nach `<out>/anhaenge-bericht.json`.
+Uploads the files of the export to the cards and writes the result to `<out>/anhaenge-bericht.json`.
 
-- Welche Karten zählen: die Karten aus `<out>/workspace.json` (Ids `kz-card-<card_id>`), also genau die, die eingespielt wurden, nicht eine neue Umwandlung. `--boards` engt weiter ein (Karten anderer Boards zählen dann als `noCard`).
-- Aufträge: je Eintrag von `anhaenge/manifest.json` mit Datei ein Auftrag mit der Id `kz-att-<attachment_id>`, dem Originalnamen, der Prüfsumme aus dem Manifest und dem Anlegedatum der Karte; je Datei `<out>/ueberlang/<card_id>.html` ein Auftrag mit der Id `kz-desc-<card_id>`, dem Namen `beschreibung-original.html`, dem Typ `text/html` und der Prüfsumme der Datei.
-- Wiederholbar: vor dem Senden fragt der Befehl je Karte, welche Anhänge sie schon hat (`GET`), und überspringt sie. Ein zweiter Lauf sendet keine Bytes; liegt eine neue Datei im Export, kommt nur sie dazu. Die Instanz erkennt eine wiederholte Id auch selbst (200 statt 201).
-- Vor dem Senden wird die Prüfsumme der Datei gegen das Manifest gerechnet; weicht sie ab, wird nichts gesendet. Eine Datei wird immer einzeln gelesen, nie alle auf einmal.
-- Nichts hält den Lauf an, außer einer Antwort, die jeden weiteren Upload gleich treffen würde: 401 (Token abgelehnt), 403 (Recht fehlt) und 503 `attachments are not configured`. Dann steht im Bericht `stopped` mit dem Grund und der Zahl der nicht versuchten Aufträge, eine Meldung erscheint, Exit 1.
+- Which cards count: the cards in `<out>/workspace.json` (ids `kz-card-<card_id>`), that is, exactly the ones that were imported, not a fresh conversion. `--boards` narrows further (cards of other boards then count as `noCard`).
+- Jobs: every entry of `anhaenge/manifest.json` with a file is one job with the id `kz-att-<attachment_id>`, the original name, the checksum from the manifest and the creation time of the card (left out of the upload when the card has none); every file `<out>/ueberlang/<card_id>.html` is one job with the id `kz-desc-<card_id>`, the name `beschreibung-original.html`, the type `text/html` and the checksum of the file.
+- Repeatable: before sending, the command asks the instance for each card which attachments it has (`GET`) and skips those. A second run sends no bytes; a new file in the export is the only thing that is added. A 200 from the upload route (somebody else uploaded in between) also counts as `alreadyThere`.
+- The checksum of the file is computed and compared with the manifest before sending; if it differs, nothing is sent. One file is read at a time, never all of them at once.
+- Nothing stops the run except an answer that every further upload would get as well: 401 (token refused), 403 (`scope_required`: a scope is missing; `role_forbidden`: the owner's role is too low), 503 `attachments are not configured` (no file store) and 503 because the instance has not finished migrating. Then `stopped` in the report holds the reason and the number of jobs not tried, one message is printed, and the exit code is 1.
 
-Ausgabe und Bericht nennen Ids, Zahlen und Gründe, nie einen Dateinamen. Exit 0, wenn nichts fehlgeschlagen und nichts abgebrochen ist (`noFile` und `noCard` sind kein Fehler: sie warten auf Dateien), sonst 1.
+Output and report name ids, counts and reasons, never a file name. Exit 0 if nothing failed and nothing was stopped (`noFile` and `noCard` are not errors: they wait for files), otherwise 1.
 
-**`anhaenge-bericht.json`** (ohne Uhrzeit: derselbe Stand ergibt dieselben Bytes; wird unter einem Hilfsnamen geschrieben und dann umbenannt). Jeder Auftrag landet in genau einer der Zahlen:
+**`anhaenge-bericht.json`** has no time in it, so the same state gives the same bytes; it is written under a temporary name and then renamed. Every job lands in exactly one of the counts:
 
-| Feld | Bedeutung |
+| Field | Meaning |
 | --- | --- |
-| `uploaded` | Die Datei wurde hochgeladen (201). |
-| `alreadyThere` | Die Karte hatte den Anhang schon (laut Liste), oder die Instanz antwortete auf den Upload mit 200. Es wurden keine Bytes übernommen. |
-| `noFile` | Es gibt (noch) keine Datei: ein Manifesteintrag ohne Datei (`pfad: null`), eine Datei, die laut Manifest da sein müsste, aber auf dem Datenträger fehlt, oder ein Anhang, den die Karte nennt und das Manifest nicht kennt. Ein späterer Lauf holt sie nach, sobald der Export sie hat. |
-| `noCard` | Die Karte wurde nicht umgewandelt oder eingespielt (nicht in `workspace.json`, oder durch `--boards` ausgeschlossen). |
-| `failed` | Liste `{ id, reason }`. Gründe: `checksum` (Datei weicht vom Manifest ab, nichts gesendet), `too_large` (über 25 MB), `name_too_long` (über 255 Zeichen), `name_empty`, `read_error`, `network`, `bad_response`, sonst der Statuscode, bei einigen mit dem Code der Instanz (`409 checksum_conflict`, `409 conflict`, `422 checksum_mismatch`, `404 not_found`). Nie ein Text der Antwort. |
-| `ids` | Die Anhang-Ids je Ergebnis (`uploaded`, `alreadyThere`, `noFile`, `noCard`); die der fehlgeschlagenen stehen in `failed`. |
-| `cards` | Die Karten-Ids je Ergebnis, dazu `failed`. |
-| `stopped` | Nur bei vorzeitigem Ende: `reason` und `notTried` (Aufträge, die nicht mehr versucht wurden; sie stehen in keiner der Zahlen). |
+| `uploaded` | The file was uploaded (201). |
+| `alreadyThere` | The card had the attachment already, with the same checksum (or the instance holds none), or the instance answered the upload with 200. No bytes were sent. |
+| `noFile` | There is no file (yet): a manifest entry without a file (`pfad: null`), a file the manifest names that is missing on disk, or an attachment the card lists that the manifest does not know. A later run picks it up once the export has it. |
+| `noCard` | The card was not converted or imported (not in `workspace.json`, or excluded by `--boards`). |
+| `failed` | A list of `{ id, reason }`. Reasons: `checksum` (the file differs from the manifest; nothing sent), `changed` (see below), `duplicate` (see below), `too_large` (over 25 MB), `name_too_long` (over 255 characters), `name_empty`, `read_error`, `network`, `bad_response`, otherwise the status code, for some with the instance's code (`409 conflict`, `422 checksum_mismatch`, `404 not_found`). Never a text from the answer, so a redirect (3xx) is its status code. |
+| `ids` | The attachment ids per outcome (`uploaded`, `alreadyThere`, `noFile`, `noCard`); the failed ones are in `failed`. |
+| `cards` | The card ids per outcome, and `failed`. |
+| `stopped` | Only when the run ended early: `reason` and `notTried` (jobs that were not tried; they are in none of the counts). |
 
-Die Zahlen ergeben zusammen die Zahl der Aufträge (Manifesteinträge, an der Karte genannte Anhänge ohne Manifesteintrag und Originale gekürzter Beschreibungen), bei einem Abbruch plus `notTried`.
+The counts add up to the number of jobs (manifest entries, attachments a card lists without a manifest entry, and originals of shortened descriptions), and after a stop plus `notTried`.
+
+**`changed`.** The instance already holds that attachment id with a different checksum: the export replaced the file under the same `attachment_id`, or a later conversion rewrote `ueberlang/<card_id>.html`. Nothing is sent, and the stale file stays. To replace it, delete the attachment on the card in the app, then run `anhaenge` again.
+
+**`duplicate`.** The manifest has several entries for one `attachment_id`. One stands for it (the one whose card was imported, then the one with a file, then the first); every other entry is counted as failed with this reason and nothing is sent for it.
 
 ## Regeln der Umwandlung
 

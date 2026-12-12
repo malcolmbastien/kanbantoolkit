@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { describeError } from './convert.ts'
 import { readExport } from './read.ts'
 import type { KzExport, KzManifestEntry } from './types.ts'
 
@@ -28,10 +29,13 @@ export interface UploadJob {
   contentType?: string
   /** What the file must hash to; it is checked before anything is sent. */
   sha256?: string
-  /** The card's creation time, in epoch milliseconds. */
-  createdAt: number
-  /** Set when there is nothing to send: no file, or a card that was not converted. Counted, not tried. */
-  skip?: 'noFile' | 'noCard'
+  /** The card's creation time, in epoch milliseconds; absent when the card has no readable one (the upload then leaves the field out). */
+  createdAt?: number
+  /**
+   * Set when there is nothing to send: no file, a card that was not converted, or a second entry for an
+   * attachment id that another entry already stands for (`duplicate`, counted as failed). Counted, not tried.
+   */
+  skip?: 'noFile' | 'noCard' | 'duplicate'
 }
 
 type Outcome = 'uploaded' | 'alreadyThere' | 'noFile' | 'noCard'
@@ -90,9 +94,9 @@ export function checkUrl(value: string): string {
 
 const sha256Of = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex')
 
-const ms = (iso: string): number => {
+const ms = (iso: string): number | undefined => {
   const at = Date.parse(iso)
-  return Number.isFinite(at) ? at : 0
+  return Number.isFinite(at) ? at : undefined
 }
 
 /** `path` below `dir`, or `null` when it would leave it. */
@@ -116,25 +120,37 @@ export function planUploads(exp: KzExport, cardIds: Set<number>, oversizedDir: s
   const converted = (id: number) => cardIds.has(id) && cards.has(id)
   const createdAt = (id: number) => {
     const card = cards.get(id)
-    return card ? ms(card.times.createdAt) : 0
+    return card ? ms(card.times.createdAt) : undefined
   }
-  const marked = (id: string, cardId: number, skip: 'noFile' | 'noCard'): UploadJob => ({
+  const stamp = (id: number) => {
+    const at = createdAt(id)
+    return at === undefined ? {} : { createdAt: at }
+  }
+  const marked = (id: string, cardId: number, skip: 'noFile' | 'noCard' | 'duplicate'): UploadJob => ({
     id,
     itemId: `kz-card-${cardId}`,
     fileName: '',
     path: '',
-    createdAt: createdAt(cardId),
+    ...stamp(cardId),
     skip,
   })
 
-  // One entry per attachment; one with a file wins over one without.
+  // One entry stands for an attachment id: the one whose card was converted, then the one with a file,
+  // then the first. Every other entry with that id is a `duplicate`, so each entry is counted once.
+  const rank = (entry: KzManifestEntry) => (converted(entry.cardId) ? 2 : 0) + (entry.path !== null ? 1 : 0)
   const entries = new Map<number, KzManifestEntry>()
+  const dropped: KzManifestEntry[] = []
   for (const entry of exp.attachments) {
     const earlier = entries.get(entry.attachmentId)
-    if (!earlier || (earlier.path === null && entry.path !== null)) entries.set(entry.attachmentId, entry)
+    if (!earlier) entries.set(entry.attachmentId, entry)
+    else if (rank(entry) > rank(earlier)) {
+      entries.set(entry.attachmentId, entry)
+      dropped.push(earlier)
+    } else dropped.push(entry)
   }
 
   const jobs: UploadJob[] = []
+  for (const entry of dropped) jobs.push(marked(`kz-att-${entry.attachmentId}`, entry.cardId, 'duplicate'))
   for (const entry of entries.values()) {
     const id = `kz-att-${entry.attachmentId}`
     if (!converted(entry.cardId)) {
@@ -153,7 +169,7 @@ export function planUploads(exp: KzExport, cardIds: Set<number>, oversizedDir: s
       path,
       ...(entry.contentType ? { contentType: entry.contentType } : {}),
       ...(entry.sha256 ? { sha256: entry.sha256 } : {}),
-      createdAt: createdAt(entry.cardId),
+      ...stamp(entry.cardId),
     })
   }
 
@@ -185,7 +201,7 @@ export function planUploads(exp: KzExport, cardIds: Set<number>, oversizedDir: s
       path,
       contentType: 'text/html',
       sha256: sha256Of(readFileSync(path)),
-      createdAt: createdAt(cardId),
+      ...stamp(cardId),
     })
   }
   return jobs
@@ -197,25 +213,43 @@ export function planUploads(exp: KzExport, cardIds: Set<number>, oversizedDir: s
 type Verdict = { stop: string } | { status: number; code?: string }
 
 const STOP_TOKEN = 'Die Instanz hat das Token abgelehnt (401). KT_TOKEN prüfen.'
-const STOP_SCOPE = 'Das Token darf das nicht (403). Es braucht die Rechte items:read und items:write.'
+const STOP_SCOPE = 'Das Token darf das nicht (403, scope_required). Es braucht die Rechte items:read und items:write.'
+const STOP_ROLE = 'Der Besitzer des Tokens darf das in dieser Instanz nicht (403, role_forbidden). Er braucht eine Rolle, die Karten ändern darf (Editor oder Administrator).'
+const STOP_FORBIDDEN = 'Die Instanz verweigert den Zugriff (403).'
+const STOP_NOT_READY = 'Die Instanz ist noch nicht bereit (503, sie migriert oder hat keine Datenbank); später noch einmal versuchen.'
 const STOP_STORE = 'Die Instanz hat keinen Dateispeicher eingerichtet (attachments are not configured); es kann nichts hochgeladen werden.'
 
-/** The code of an error body when it is one the API documents; the body itself is never quoted. */
-async function codeOf(response: Response): Promise<string | undefined> {
+/**
+ * What an error body says, as far as this tool uses it: the `code`, and the `message` only to tell two
+ * answers apart that share a code. Neither is ever printed; every text the commands print is fixed here.
+ */
+async function bodyOf(response: Response): Promise<{ code?: string; message?: string }> {
   try {
-    const body = (await response.json()) as { error?: { code?: unknown } }
-    const code = body?.error?.code
-    return typeof code === 'string' ? code : undefined
+    const error = ((await response.json()) as { error?: { code?: unknown; message?: unknown } })?.error
+    return {
+      ...(typeof error?.code === 'string' ? { code: error.code } : {}),
+      ...(typeof error?.message === 'string' ? { message: error.message } : {}),
+    }
   } catch {
-    return undefined
+    return {}
   }
 }
 
+const codeOf = async (response: Response) => (await bodyOf(response)).code
+
+/**
+ * What an answer means for a run. 401, 403 and the 503s of a missing store or an instance that is not
+ * ready end it, each with its own fixed sentence (`/api/v1` gives a 403 as `scope_required` or
+ * `role_forbidden`, and both 503s the code `not_configured`, told apart by their message).
+ */
 async function verdict(response: Response): Promise<Verdict> {
   if (response.status === 401) return { stop: STOP_TOKEN }
-  if (response.status === 403) return { stop: STOP_SCOPE }
-  const code = await codeOf(response)
-  if (response.status === 503 && code === 'not_configured') return { stop: STOP_STORE }
+  const { code, message } = await bodyOf(response)
+  if (response.status === 403) return { stop: code === 'role_forbidden' ? STOP_ROLE : code === 'scope_required' ? STOP_SCOPE : STOP_FORBIDDEN }
+  if (response.status === 503 && code === 'not_configured') {
+    if (message?.includes('attachments are not configured')) return { stop: STOP_STORE }
+    if (message?.includes('migrating') || message?.includes('no database')) return { stop: STOP_NOT_READY }
+  }
   return { status: response.status, ...(code && KNOWN_CODES.has(code) ? { code } : {}) }
 }
 
@@ -230,9 +264,10 @@ async function send(fetchFn: typeof fetch, url: string, init: RequestInit, token
   }
 }
 
-type Listed = { ids: Set<string> } | { stop: string } | { failed: string }
+/** The files a card has: each id with the checksum the instance holds for it (none if it holds none). */
+type Listed = { have: Map<string, string | undefined> } | { stop: string } | { failed: string }
 
-/** The ids of the files a card already has. */
+/** The ids, and checksums, of the files a card already has. */
 async function listed(base: string, itemId: string, target: Target, fetchFn: typeof fetch): Promise<Listed> {
   const response = await send(fetchFn, `${base}/api/v1/items/${encodeURIComponent(itemId)}/attachments`, { method: 'GET' }, target.token)
   if (response === 'network') return { failed: 'network' }
@@ -243,7 +278,11 @@ async function listed(base: string, itemId: string, target: Target, fetchFn: typ
   try {
     const body = (await response.json()) as { data?: unknown }
     if (!Array.isArray(body.data)) return { failed: 'bad_response' }
-    return { ids: new Set(body.data.map((a) => (a as { id?: unknown }).id).filter((id): id is string => typeof id === 'string')) }
+    const have = new Map<string, string | undefined>()
+    for (const entry of body.data as { id?: unknown; sha256?: unknown }[]) {
+      if (typeof entry?.id === 'string') have.set(entry.id, typeof entry.sha256 === 'string' ? entry.sha256.trim().toLowerCase() : undefined)
+    }
+    return { have }
   } catch {
     return { failed: 'bad_response' }
   }
@@ -272,14 +311,16 @@ async function sendOne(job: UploadJob, base: string, target: Target, fetchFn: ty
   const form = new FormData()
   form.append('file', new File([bytes as Uint8Array<ArrayBuffer>], job.fileName, job.contentType ? { type: job.contentType } : {}))
   form.append('id', job.id)
-  form.append('createdAt', String(job.createdAt))
+  if (job.createdAt !== undefined) form.append('createdAt', String(job.createdAt))
   form.append('sha256', sha256)
   const response = await send(fetchFn, `${base}/api/v1/items/${encodeURIComponent(job.itemId)}/attachments`, { method: 'POST', body: form }, target.token)
   if (response === 'network') return { failed: 'network' }
   if (response.status === 201) return { outcome: 'uploaded' }
   if (response.status === 200) return { outcome: 'alreadyThere' }
   const v = await verdict(response)
-  return 'stop' in v ? v : { failed: reasonOf(v) }
+  if ('stop' in v) return v
+  // The id is held with another checksum: the same case as a listed one, found by a race.
+  return { failed: v.status === 409 && v.code === 'checksum_conflict' ? 'changed' : reasonOf(v) }
 }
 
 const natural = new Intl.Collator('en', { numeric: true }).compare
@@ -316,6 +357,10 @@ export async function uploadAttachments(jobs: UploadJob[], target: Target, fetch
   // What needs no request is counted first, so an early stop still gives a complete picture of it.
   const byCard = new Map<string, UploadJob[]>()
   for (const job of jobs) {
+    if (job.skip === 'duplicate') {
+      fail(job, 'duplicate')
+      continue
+    }
     if (job.skip) {
       done(job.skip, job)
       continue
@@ -340,19 +385,24 @@ export async function uploadAttachments(jobs: UploadJob[], target: Target, fetch
       for (const job of group) fail(job, have.failed)
       continue
     }
-    for (const [index, job] of group.entries()) {
+    for (const job of group) {
       if (stop) {
         notTried += 1
         continue
       }
-      if (have.ids.has(job.id)) {
-        done('alreadyThere', job)
+      if (have.have.has(job.id)) {
+        // The id is there. The same file is `alreadyThere`; another one under that id is a change the
+        // instance would refuse (409), which an operator has to settle: nothing is sent.
+        const held = have.have.get(job.id)
+        if (held !== undefined && job.sha256 !== undefined && job.sha256.trim().toLowerCase() !== held) fail(job, 'changed')
+        else done('alreadyThere', job)
         continue
       }
       const sent = await sendOne(job, base, target, fetchFn)
       if ('stop' in sent) {
+        // This job was tried and not sent; the rest of the group is counted by the turns that follow.
         stop = sent.stop
-        notTried += group.length - index
+        notTried += 1
       } else if ('failed' in sent) fail(job, sent.failed)
       else done(sent.outcome, job)
     }
@@ -400,7 +450,13 @@ export async function importWorkspace(
     case 401:
       return { ok: false, message: 'Die Instanz hat das Token abgelehnt (401). KT_TOKEN prüfen.' }
     case 403:
-      return { ok: false, message: `Das Token darf das nicht (403). Es braucht das Recht ${SCOPE_HINT}.` }
+      return {
+        ok: false,
+        message:
+          code === 'role_forbidden'
+            ? 'Der Besitzer des Tokens darf das in dieser Instanz nicht (403, role_forbidden). Nur ein Administrator darf einspielen.'
+            : `Das Token darf das nicht (403). Es braucht das Recht ${SCOPE_HINT}.`,
+      }
     case 409:
       return { ok: false, message: 'Die Instanz hat schon Boards; sie wurde nicht verändert. einspielen gilt nur für eine leere Instanz.' }
     case 413:
@@ -416,7 +472,8 @@ export async function importWorkspace(
 
 /** The message of an error with the token taken out, in case a layer below quoted it. */
 function plain(error: unknown, token: string | undefined): string {
-  let message = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
+  // `describeError` cuts a JSON parse error down to the file: the text V8 quotes may be the export's own.
+  let message = describeError(error)
   if (token) message = message.split(token).join('***')
   return message
 }
@@ -457,7 +514,14 @@ export async function runEinspielen(args: { datei: string; url: string }, env: R
 /** The card ids `konvertieren` put into `workspace.json`. */
 function convertedCards(workspaceFile: string): Set<number> {
   if (!existsSync(workspaceFile)) throw new Error(`${workspaceFile} fehlt: erst konvertieren, dann einspielen`)
-  const items = (JSON.parse(readFileSync(workspaceFile, 'utf8')) as { items?: { id?: unknown }[] }).items ?? []
+  let file: { items?: { id?: unknown }[] }
+  try {
+    file = JSON.parse(readFileSync(workspaceFile, 'utf8'))
+  } catch {
+    // No cause: the parser quotes the text around the fault, and that text is the export's.
+    throw new Error(`Cannot parse ${workspaceFile}: not valid JSON; convert again`)
+  }
+  const items = Array.isArray(file?.items) ? file.items : []
   const ids = new Set<number>()
   for (const item of items) {
     const match = typeof item.id === 'string' ? /^kz-card-(\d+)$/.exec(item.id) : null
