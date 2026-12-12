@@ -370,6 +370,8 @@ function toCard(merged: Raw, state: KzCardState, where: string): KzCard {
     archivedAt: strOrNull(merged, 'archived_at'),
     discardedAt: strOrNull(merged, 'discarded_at'),
     discardComment: strOrNull(merged, 'discard_comment'),
+    revision: numOrNull(merged, 'revision'),
+    commentCount: numOrNull(merged, 'comment_count') ?? 0,
   }
 }
 

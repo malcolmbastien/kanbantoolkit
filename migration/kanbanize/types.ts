@@ -241,6 +241,10 @@ export interface KzCard {
   archivedAt: string | null
   discardedAt: string | null
   discardComment: string | null
+  /** The card's revision counter (`revision`), `null` when the export has none. */
+  revision: number | null
+  /** How many comments Kanbanize says the card has (`comment_count`); the comment list may hold fewer. */
+  commentCount: number
 }
 
 export interface KzComment {
