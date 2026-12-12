@@ -245,6 +245,28 @@ describe('convertStructure', () => {
     expect(structure.cellFor(card(exp, 201))).toEqual({ laneId: 'kz-col-1006-11', boardId: BOARD, substituted: 'column' })
   })
 
+  it('gives a board without a cards workflow an empty cards flow', () => {
+    const exp = readExport(FIXTURE)
+    const s = exp.structures.get(20)!
+    exp.structures.set(20, { ...s, workflows: s.workflows.filter((w) => w.type === 1) })
+    const { structure, report } = convert(exp)
+    expect(structure.flows.map((f) => [f.id, f.kind, f.name, f.order])).toEqual([
+      ['kz-flow-cards-20', 'cards', 'Cards', 0],
+      ['kz-flow-4-41', 'initiatives', 'Initiatives', 0],
+    ])
+    expect(topLevelLanes(structure.lanes, 'kz-flow-cards-20').map((l) => l.id)).toEqual(STAGES.map((st) => `kz-stage-cards-20-${st}`))
+    expect(rootLane(structure.lanes, 'kz-flow-cards-20')!.id).toBe('kz-root-cards-20')
+    expect(report.counts.board_ohne_kartenablauf).toBe(1)
+    expect(report.warnings).toContainEqual({ code: 'board_ohne_kartenablauf', ref: '20' })
+    const { boards, flows, lanes } = structure
+    expect(readDesign(JSON.parse(JSON.stringify({ boards, flows, lanes, placements: [] })))?.lanes).toHaveLength(lanes.length)
+    // A card of a workflow that is gone lands in it: Done when archived, Backlog otherwise.
+    expect(structure.cellFor(card(exp, 102))).toEqual({ laneId: 'kz-stage-cards-20-backlog', boardId: BOARD, substituted: 'column' })
+    expect(structure.cellFor(card(exp, 203))).toEqual({ laneId: 'kz-stage-cards-20-done', boardId: BOARD, substituted: 'column' })
+    // The fixture as it is needs no such flow.
+    expect(convert().report.counts.board_ohne_kartenablauf).toBeUndefined()
+  })
+
   it('produces a design the server accepts', () => {
     const { boards, flows, lanes } = convert().structure
     const design = readDesign(JSON.parse(JSON.stringify({ boards, flows, lanes, placements: [] })))

@@ -26,8 +26,8 @@ export interface Structure {
    * of Backlog otherwise (`substituted: 'column'`, which wins when both are gone). A card of the
    * initiatives workflow goes to the typed column of its section. A card whose workflow is gone or was
    * not converted goes to the board's first cards flow, Done or Backlog as above, `substituted:
-   * 'column'`. `undefined` only when the card's board was not converted (or, which a board should not
-   * be, has no cards flow at all). Counting substitutions is the caller's business.
+   * 'column'`. Every converted board has a cards flow, so `undefined` means only that the card's board
+   * was not converted. Counting substitutions is the caller's business.
    */
   cellFor(card: KzCard): { laneId: string; boardId: string; substituted?: 'lane' | 'column' } | undefined
   /** Whether this workflow became its board's initiatives flow. */
@@ -40,7 +40,7 @@ const INITIATIVE_TYPE: IssueType = { id: 'kz-type-initiative', name: 'Initiative
 
 const boardId = (id: number) => `kz-board-${id}`
 
-/** The ids of one flow's spine. `key` is `<workflow>-<lane>`, or `init-<board>` for an empty initiatives flow. */
+/** The ids of one flow's spine. `key` is `<workflow>-<lane>`, `init-<board>` for an empty initiatives flow, `cards-<board>` for an empty cards flow. */
 function flowIds(key: string) {
   return {
     flow: `kz-flow-${key}`,
@@ -351,6 +351,17 @@ export function convertStructure(exp: KzExport, boardIds: number[], report: Repo
         if (!firstCardsFlow.has(kzBoardId)) firstCardsFlow.set(kzBoardId, info.flows.get(laneId)!)
       }
       workflows.set(workflow.id, info)
+    }
+
+    // A board needs a cards flow; one whose workflows gave none gets an empty one, as the app names it.
+    if (!firstCardsFlow.has(kzBoardId)) {
+      const key = `cards-${kzBoardId}`
+      const emptyLanes = spine(board, key)
+      flows.push({ id: flowIds(key).flow, boardId: board, kind: 'cards', name: 'Cards', order: 0 })
+      lanes.push(...emptyLanes)
+      firstCardsFlow.set(kzBoardId, flowInfo(emptyLanes, key))
+      count(report, 'board_ohne_kartenablauf')
+      warn(report, 'board_ohne_kartenablauf', String(kzBoardId))
     }
 
     // The initiatives flow keeps only the four typed columns; a board without one gets an empty one.
