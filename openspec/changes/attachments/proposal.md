@@ -14,7 +14,8 @@ and a public link to a file is the wrong way to hand one out.
 - The app lists, uploads, downloads and removes them under `/api/workspace`; a download is a `302`
   to a signed address valid for 300 seconds, naming the file per RFC 5987.
 - `/api/v1` lists and uploads them, with an optional `id`, `createdAt` and `sha256`, so an import can
-  be repeated without duplicates and checked against its source.
+  be repeated without duplicates and checked against its source. A known `id` with a different
+  `sha256` is a changed file and answers 409 `checksum_conflict`.
 - A file is at most 25 MB (413), its name at most 255 characters; a missing type becomes
   `application/octet-stream`. An instance without a bucket answers 503.
 - Deleting a workspace deletes its rows and asks the bucket to remove each object; a failure there is

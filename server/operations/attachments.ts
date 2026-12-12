@@ -81,6 +81,18 @@ async function digest(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/**
+ * An upload whose id is already this card's. Without a checksum, or with the stored one, it is the
+ * same file again and is answered from the table. With another checksum the file under that id has
+ * changed, and reporting success would hide it: refused, and nothing is written.
+ */
+function repeated(row: Row, claimed: string | undefined): Op<{ attachment: Attachment; created: boolean }> {
+  if (claimed !== undefined && claimed.trim().toLowerCase() !== (row.sha256 ?? '')) {
+    return no(409, 'checksum_conflict', 'that id already holds a different file', { field: 'sha256' })
+  }
+  return ok({ attachment: attachmentFrom(row), created: false })
+}
+
 /** A card's files, oldest first. */
 export async function listAttachments(caller: AttachmentCaller, itemId: string): Promise<Op<{ data: Attachment[] }>> {
   if (!(await itemHere(caller, itemId))) return noItem()
@@ -95,8 +107,9 @@ export async function listAttachments(caller: AttachmentCaller, itemId: string):
  * Keep a file on a card.
  *
  * `created` is false when the id was already this card's: a retry is answered with what is stored
- * and uploads nothing. An `id` and `createdAt` are an importer's, so a second run lands on the same
- * rows; a `sha256` that does not match the bytes refuses the file before anything is written.
+ * and uploads nothing — unless it names a different checksum, which is a changed file (409). An `id`
+ * and `createdAt` are an importer's, so a second run lands on the same rows; a `sha256` that does not
+ * match the bytes refuses the file before anything is written.
  */
 export async function addAttachment(
   caller: AttachmentCaller,
@@ -117,7 +130,7 @@ export async function addAttachment(
       // The same file again: answered from the table. Anything else with that id is a different
       // file, and saying where it lives would be saying too much.
       if (existing.workspace_id === caller.workspaceId && existing.item_id === itemId) {
-        return ok({ attachment: attachmentFrom(existing), created: false })
+        return repeated(existing, typeof input.sha256 === 'string' ? input.sha256 : input.sha256 === undefined ? undefined : '')
       }
       return no(409, 'conflict', 'that id is already used by another attachment', { field: 'id' })
     }
@@ -172,7 +185,7 @@ export async function addAttachment(
   if (!written.changes) {
     // Two uploads with one id raced, and the other one landed first: its row is the answer.
     const winner = await stored(caller, id)
-    if (winner && winner.item_id === itemId) return ok({ attachment: attachmentFrom(winner), created: false })
+    if (winner && winner.item_id === itemId) return repeated(winner, sha256)
     return no(409, 'conflict', 'that id is already used by another attachment', { field: 'id' })
   }
   return ok({ attachment, created: true })

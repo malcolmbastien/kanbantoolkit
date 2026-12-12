@@ -133,7 +133,9 @@ its name is kept as given (at most 255 characters), and a file sent without a ty
 `application/octet-stream`. Three optional fields make an import repeatable: `id` (letters, digits,
 `.`, `_` and `-`, at most 100), `createdAt` in epoch milliseconds, and `sha256`, the hex digest of the
 file. A new file answers `201`. An `id` that is already this item's answers `200` with the stored
-record and uploads nothing; an `id` used elsewhere is `409`. A `sha256` that does not match the bytes
+record and uploads nothing, when the request sends no `sha256` or the stored one. A different
+`sha256` under that `id` means the file has changed: `409 checksum_conflict`, and nothing is stored
+or changed. An `id` used by another item is `409 conflict`. A `sha256` that does not match the bytes
 is `422 checksum_mismatch`, and nothing is stored. An instance without a bucket answers
 `503 not_configured`. The file's bytes are not part of v1: the app downloads them through a
 five-minute signed address.

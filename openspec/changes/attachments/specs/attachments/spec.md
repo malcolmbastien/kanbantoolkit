@@ -68,14 +68,21 @@ need `items:read` and uploading `items:write`.
 
 `POST /api/v1/items/{itemId}/attachments` SHALL accept the optional fields `id`, `createdAt`
 (epoch milliseconds) and `sha256`. An `id` already stored for that card SHALL be answered with 200
-and the stored attachment, uploading nothing. A `sha256` that does not match the content SHALL be
-refused with 422 and store nothing.
+and the stored attachment, uploading nothing, when the request gives no `sha256` or the stored one.
+A different `sha256` under that `id` SHALL be refused with 409 `checksum_conflict`, changing
+nothing. A `sha256` that does not match the content SHALL be refused with 422 and store nothing.
 
 #### Scenario: The same upload twice
 
 - **WHEN** a token uploads a file with id `kz-att-7` twice
 - **THEN** the first answer is 201 and the second is 200 with the stored attachment
 - **AND** the bucket holds one object
+
+#### Scenario: A changed file under a known id
+
+- **WHEN** a token uploads `kz-att-7` again with a `sha256` other than the stored one
+- **THEN** the answer is 409 with `checksum_conflict`
+- **AND** the stored attachment and the bucket are unchanged
 
 #### Scenario: A wrong checksum
 

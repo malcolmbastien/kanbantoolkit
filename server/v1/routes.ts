@@ -414,7 +414,7 @@ export function v1Routes(runtime: Runtime) {
     {
       method: 'POST',
       path: '/items/:itemId/attachments',
-      summary: 'Put a file on an item, as multipart/form-data. An `id` that is already this item’s is answered with what is stored and uploads nothing.',
+      summary: 'Put a file on an item, as multipart/form-data. An `id` that is already this item’s is answered with what is stored and uploads nothing, unless the `sha256` sent differs from the stored one.',
       scope: 'items:write',
       action: 'item.write',
       bodyType: 'multipart/form-data',
@@ -432,7 +432,7 @@ export function v1Routes(runtime: Runtime) {
         '201': { description: 'The attachment' },
         '200': { description: 'The attachment already stored under that id' },
         '404': { description: 'No such item' },
-        '409': { description: 'The id belongs to another attachment' },
+        '409': { description: 'The id belongs to another attachment (`conflict`), or already holds a file with a different `sha256` (`checksum_conflict`)' },
         '413': { description: 'The file is larger than 25 MB' },
         '422': { description: 'An invalid field, or `checksum_mismatch`' },
         '503': { description: 'This instance has no file storage configured' },

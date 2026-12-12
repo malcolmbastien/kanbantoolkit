@@ -226,6 +226,49 @@ describe('attachments through the app', () => {
     expect(blobs.keys()).toHaveLength(1)
   })
 
+  it('refuses a file name over 255 characters', async () => {
+    const { blobs, db, signIn } = await world()
+    const editor = await signIn('editor@example.com')
+
+    const answer = await editor.call('/api/workspace/items/i-1/attachments', {
+      method: 'POST',
+      body: upload('hello', `${'a'.repeat(252)}.txt`, 'text/plain'),
+    })
+    expect(answer.status).toBe(422)
+    expect(await answer.json()).toEqual({ error: 'a file name is at most 255 characters' })
+    expect(blobs.keys()).toEqual([])
+    expect(await db.get('SELECT COUNT(*) AS n FROM attachments')).toEqual({ n: 0 })
+
+    // 255 exactly is a name the card keeps.
+    const atLimit = await editor.call('/api/workspace/items/i-1/attachments', {
+      method: 'POST',
+      body: upload('hello', `${'a'.repeat(251)}.txt`, 'text/plain'),
+    })
+    expect(atLimit.status).toBe(201)
+  })
+
+  it('refuses a file without a name', async () => {
+    const { blobs, db, signIn } = await world()
+    const editor = await signIn('editor@example.com')
+
+    // A FormData client drops an empty name and sends a plain field instead, so the empty name is
+    // written as the multipart a hand-made client would send: `filename=""`.
+    const boundary = 'attachment-test-boundary'
+    const empty: RequestInit = {
+      method: 'POST',
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      body: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename=""\r\nContent-Type: text/plain\r\n\r\nhello\r\n--${boundary}--\r\n`,
+    }
+    const blank: RequestInit = { method: 'POST', body: upload('hello', '   ', 'text/plain') }
+    for (const [label, init] of [['empty', empty], ['blank', blank]] as const) {
+      const answer = await editor.call('/api/workspace/items/i-1/attachments', init)
+      expect(answer.status, label).toBe(422)
+      expect(await answer.json()).toEqual({ error: 'the file needs a name' })
+    }
+    expect(blobs.keys()).toEqual([])
+    expect(await db.get('SELECT COUNT(*) AS n FROM attachments')).toEqual({ n: 0 })
+  })
+
   it('uses application/octet-stream when no type is given', async () => {
     const { signIn } = await world()
     const editor = await signIn('editor@example.com')
@@ -403,6 +446,61 @@ describe('attachments through a token', () => {
     const listed = await v1('/items/i-1/attachments')
     expect(listed.status).toBe(200)
     expect(((await listed.json()) as { data: Attachment[] }).data).toEqual([stored])
+  })
+
+  it('refuses a repeated id whose checksum differs from what is stored', async () => {
+    const { blobs, db, signIn, token } = await world()
+    const editor = await signIn('editor@example.com')
+    const v1 = await token(editor, ['items:read', 'items:write'])
+
+    const first = await v1('/items/i-1/attachments', {
+      method: 'POST',
+      body: upload('scan', 'Scan 1.png', 'image/png', { id: 'kz-att-7', sha256: await sha256('scan') }),
+    })
+    expect(first.status).toBe(201)
+    const stored = (await first.json()) as Attachment
+
+    // The export grew and the file under that id changed: that is not the same upload again.
+    const changed = await v1('/items/i-1/attachments', {
+      method: 'POST',
+      body: upload('scan v2', 'Scan 1.png', 'image/png', { id: 'kz-att-7', sha256: await sha256('scan v2') }),
+    })
+    expect(changed.status).toBe(409)
+    const error = (await changed.json()) as { error: { code: string; message: string } }
+    expect(error.error.code).toBe('checksum_conflict')
+    expect(error.error.message).toContain('different file')
+    expect(blobs.keys()).toEqual(['ws/workspace/items/i-1/kz-att-7'])
+    expect(await db.get('SELECT COUNT(*) AS n FROM attachments')).toEqual({ n: 1 })
+    const listed = (await (await v1('/items/i-1/attachments')).json()) as { data: Attachment[] }
+    expect(listed.data).toEqual([stored])
+
+    // The same checksum again is the same file, answered from the table.
+    const same = await v1('/items/i-1/attachments', {
+      method: 'POST',
+      body: upload('scan', 'Scan 1.png', 'image/png', { id: 'kz-att-7', sha256: await sha256('scan') }),
+    })
+    expect(same.status).toBe(200)
+    expect(await same.json()).toEqual(stored)
+  })
+
+  it('refuses an id that belongs to another card', async () => {
+    const { blobs, db, signIn, token } = await world()
+    await db.run(
+      "INSERT INTO items (id, title, type_id, created_at, rev, workspace_id) VALUES ('i-2', 'Another card', 't-card', 0, 1, 'workspace')",
+    )
+    const editor = await signIn('editor@example.com')
+    const v1 = await token(editor, ['items:read', 'items:write'])
+
+    const first = await v1('/items/i-1/attachments', { method: 'POST', body: upload('scan', 'Scan 1.png', 'image/png', { id: 'kz-att-9' }) })
+    expect(first.status).toBe(201)
+    const stored = (await first.json()) as Attachment
+
+    const elsewhere = await v1('/items/i-2/attachments', { method: 'POST', body: upload('scan', 'Scan 1.png', 'image/png', { id: 'kz-att-9' }) })
+    expect(elsewhere.status).toBe(409)
+    expect(((await elsewhere.json()) as { error: { code: string } }).error.code).toBe('conflict')
+    expect(blobs.keys()).toEqual(['ws/workspace/items/i-1/kz-att-9'])
+    expect(((await (await v1('/items/i-2/attachments')).json()) as { data: Attachment[] }).data).toEqual([])
+    expect(((await (await v1('/items/i-1/attachments')).json()) as { data: Attachment[] }).data).toEqual([stored])
   })
 
   it('refuses a file whose checksum does not match', async () => {
