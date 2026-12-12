@@ -1,4 +1,5 @@
 import TurndownService from 'turndown'
+import { safeMarkdownUrl } from '../../src/lib/richText.ts'
 
 /**
  * Kanbanize writes descriptions, subtasks and comments as HTML. The Toolkit stores Markdown and
@@ -18,6 +19,19 @@ import TurndownService from 'turndown'
  * - links: `mailto:`, `http:` and `https:` stay links (the Toolkit renders no others); a `tel:` link becomes
  *   text that keeps the number, a relative link keeps its text only;
  * - `&nbsp;` is a normal space; runs of blank lines collapse.
+ *
+ * The result is written for the Toolkit's description editor, which loads `renderMarkdown(value)` and
+ * writes back `htmlToMarkdown(...)` (see `roundtrip.ts`): a description the editor would rewrite is
+ * rewritten by the client the first time somebody opens the card. So the text is already in the form
+ * that round trip leaves alone:
+ * - every block (paragraph, heading, code block, list) is separated from the next by one blank line,
+ *   only the lines of one list follow each other directly; a line break is a new paragraph;
+ * - headings go to level 3 at most, numbered lists count from 1, lines have no blanks at either end
+ *   and no runs of blanks, empty list items are left out;
+ * - the renderer reads any two `*` as emphasis and has no escape, so a literal `*` becomes U+2217;
+ * - a line of plain text that would read as a list or heading (`- x`, `1. x`, `# x`) gets a U+2060 WORD
+ *   JOINER after its marker, which nothing shows;
+ * - a link target is the URL as the editor writes it (`new URL(...).href`), with `(`, `)` and `*` encoded.
  */
 
 /** The part of a DOM element the rules read; the DOM types are not in this project's Node setup. */
@@ -29,6 +43,14 @@ interface Element {
 }
 
 const CELL_END = '\uE000'
+// Marks of the structure the rules write; the pass at the end (`canonical`) takes them out again.
+const BULLET = '\uE001'
+const ORDERED = '\uE002'
+const HEADING = '\uE003'
+const FENCE = '\uE004'
+const MARKS = /[\uE000-\uE004]/g
+const STAR = '\u2217'
+const JOINER = '\u2060'
 const KEPT_SCHEMES = /^(https?|mailto):/i
 
 /** `a/b/file%20x.png?v=1` → `file x.png`. */
@@ -43,7 +65,23 @@ function fileNameOf(src: string): string {
 
 /** A link target that survives the Toolkit's renderer, which stops a target at a space or `)`. */
 function target(href: string): string {
-  return href.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29')
+  return href.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\*/g, '%2A')
+}
+
+/** How many literal stars the conversion in progress replaced. */
+let stars = 0
+const unstar = (text: string): string =>
+  text.replace(/\*/g, () => {
+    stars += 1
+    return STAR
+  })
+
+const INLINE_MARKS = new Set(['STRONG', 'B', 'EM', 'I', 'A', 'CODE'])
+function insideMark(node: { parentNode: unknown }): boolean {
+  for (let up = node.parentNode as { nodeName: string; parentNode: unknown } | null; up; up = up.parentNode as typeof up | null) {
+    if (INLINE_MARKS.has(up.nodeName)) return true
+  }
+  return false
 }
 
 /** A phone link as text: the label if it already shows the number, else the label with the number after it. */
@@ -70,18 +108,21 @@ function makeService(): TurndownService {
     strongDelimiter: '**',
     br: '',
   })
-  // The Toolkit's Markdown has no escapes: a backslash would show as a backslash.
-  service.escape = (text) => text
+  // The Toolkit's Markdown has no escapes (a backslash would show as one), and it reads any two stars
+  // as emphasis: a literal star is another character. Nothing else is escaped.
+  service.escape = unstar
   service.remove(['style', 'script', 'head'])
 
   service.addRule('link', {
     filter: (node) => node.nodeName === 'A',
     replacement: (content, node) => {
       const href = (node as Element).getAttribute('href')?.trim() ?? ''
-      const label = content.trim().replace(/[[\]]/g, '')
+      const label = content.trim().replace(/[[\]]/g, '').replace(/\s*\n\s*/g, ' ')
       if (/^tel:/i.test(href)) return telText(label, href)
-      if (!KEPT_SCHEMES.test(href)) return label
-      return `[${label || href}](${target(href)})`
+      // The address as the editor writes it back, so that opening the card changes nothing.
+      const safe = KEPT_SCHEMES.test(href) ? safeMarkdownUrl(href) : undefined
+      if (!safe) return label
+      return `[${label || unstar(safe)}](${target(safe)})`
     },
   })
 
@@ -110,12 +151,9 @@ function makeService(): TurndownService {
     replacement: (content, node) => {
       const body = content.replace(/^\n+/, '').replace(/\n+$/, '').replace(/\n{2,}/g, '\n')
       const parent = node.parentNode as Element | null
-      let prefix = '- '
-      if (parent?.nodeName === 'OL') {
-        const start = Number(parent.getAttribute('start') ?? 1)
-        const index = Array.prototype.indexOf.call(parent.children, node)
-        prefix = `${(Number.isFinite(start) ? start : 1) + index}. `
-      }
+      let prefix = `${BULLET}- `
+      // The editor numbers a list from 1 whatever `start` says.
+      if (parent?.nodeName === 'OL') prefix = `${ORDERED}${Array.prototype.indexOf.call(parent.children, node) + 1}. `
       return `${prefix}${body}${node.nextSibling ? '\n' : ''}`
     },
   })
@@ -140,6 +178,35 @@ function makeService(): TurndownService {
     replacement: (content) => `\n\n${content.trim()}\n\n`,
   })
 
+  service.addRule('heading', {
+    filter: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
+    replacement: (content, node) => {
+      // The editor has three heading levels; a deeper one would load as a paragraph.
+      const level = Math.min(3, Number(node.nodeName[1]))
+      const text = content.replace(/\s*\n\s*/g, ' ').trim()
+      return text ? `\n\n${HEADING}${'#'.repeat(level)} ${text}\n\n` : ''
+    },
+  })
+  service.addRule('codeBlock', {
+    filter: 'pre',
+    replacement: (_content, node) => {
+      const code = (node.textContent ?? '').replace(/\n$/, '')
+      return code.trim() ? `\n\n${FENCE}\`\`\`\n${code}\n${FENCE}\`\`\`\n\n` : ''
+    },
+  })
+  service.addRule('code', {
+    filter: (node) => node.nodeName === 'CODE' && node.parentNode?.nodeName !== 'PRE',
+    replacement: (_content, node) => {
+      const code = unstar((node.textContent ?? '').replace(/\s*\n\s*/g, ' ')).trim()
+      return code ? `\`${code}\`` : ''
+    },
+  })
+  // A line break is a new paragraph; inside a mark it would cut the mark in two, so it is a space there.
+  service.addRule('lineBreak', {
+    filter: 'br',
+    replacement: (_content, node) => (insideMark(node) ? ' ' : '\n'),
+  })
+
   service.addRule('quote', {
     filter: 'blockquote',
     replacement: (content) => `\n\n${content.trim()}\n\n`,
@@ -158,19 +225,91 @@ let service: TurndownService | undefined
  * empty elements before any rule sees them, so it becomes a link first.
  */
 export function htmlToMarkdown(html: string): string {
+  return convertToMarkdown(html).markdown
+}
+
+/** As `htmlToMarkdown`, with the number of literal stars it replaced. */
+export function convertToMarkdown(html: string): { markdown: string; stars: number } {
   service ??= makeService()
+  stars = 0
   const prepared = html
+    .replace(MARKS, '')
     .replace(/<oembed\b[^>]*?\burl\s*=\s*(["'])(.*?)\1[^>]*>(?:\s*<\/oembed>)?/gi, (_m, _q, url: string) => {
       const safe = decode(url).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       return `<a href="${safe}">${safe}</a>`
     })
     .replace(/&nbsp;|\u00a0/g, ' ')
-  return service
-    .turndown(prepared)
-    .replace(/\u00a0/g, ' ')
-    .replace(/[ \t]+$/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
+  // Two neighbouring marks of one kind (`<strong>a</strong><strong>b</strong>`) are one mark to the editor.
+  const joined = joinMarks(prepared)
+  const markdown = canonical(service.turndown(joined))
+  return { markdown, stars }
+}
+
+/** `<x>a</x><x>b</x>` as `<x>ab</x>` for the marks the Toolkit writes (bold, italics, code). */
+function joinMarks(html: string): string {
+  let current = html
+  for (;;) {
+    const next = current
+      .replace(/<\/(strong|b)><(?:strong|b)(?:\s[^>]*)?>/gi, '')
+      .replace(/<\/(em|i)><(?:em|i)(?:\s[^>]*)?>/gi, '')
+      .replace(/<\/code><code(?:\s[^>]*)?>/gi, '')
+    if (next === current) return current
+    current = next
+  }
+}
+
+type Kind = 'blank' | 'bullet' | 'ordered' | 'other'
+
+/**
+ * The lines the rules wrote, in the form the editor leaves alone: marks out, blanks collapsed and
+ * trimmed outside code blocks, one blank line between blocks (the lines of one list excepted), a
+ * line of text that looks like a list or heading kept apart from them.
+ */
+function canonical(raw: string): string {
+  const out: string[] = []
+  let previous = 'blank' as Kind
+  let fenced = false
+  let ordinal = 0
+  const add = (line: string, kind: Exclude<Kind, 'blank'>) => {
+    const sameList = (kind === 'bullet' || kind === 'ordered') && kind === previous
+    if (out.length > 0 && previous !== 'blank' && !sameList) out.push('')
+    out.push(line)
+    previous = kind
+  }
+  for (const line of raw.replace(/\u00a0/g, ' ').split('\n')) {
+    if (line.startsWith(FENCE)) {
+      if (!fenced) add('```', 'other')
+      else {
+        out.push('```')
+        previous = 'other'
+      }
+      fenced = !fenced
+      continue
+    }
+    if (fenced) {
+      out.push(line)
+      continue
+    }
+    const tidy = (text: string) => text.replace(/\s+/g, ' ').trim()
+    if (line.startsWith(BULLET) || line.startsWith(ORDERED)) {
+      const kind = line.startsWith(BULLET) ? 'bullet' : 'ordered'
+      const body = tidy(line.slice(1).replace(/^(- |\d+\. )/, ''))
+      if (!body) continue
+      // A list the text of an item cut in two starts again at 1, as the editor reads it.
+      ordinal = kind === 'ordered' ? (previous === 'ordered' ? ordinal + 1 : 1) : 0
+      add(`${kind === 'ordered' ? `${ordinal}. ` : '- '}${body}`, kind)
+    } else if (line.startsWith(HEADING)) {
+      add(tidy(line.slice(1)), 'other')
+    } else {
+      const text = tidy(line)
+      if (!text) {
+        previous = previous === 'blank' ? 'blank' : 'other'
+        continue
+      }
+      add(text.replace(/^(#{1,6}|[-*]|\d+\.)(?=\s)/, `$1${JOINER}`), 'other')
+    }
+  }
+  return out.join('\n').trim()
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }

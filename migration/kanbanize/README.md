@@ -144,6 +144,8 @@ Warnings (`warnungen`) have a code and an id (`ref`, a Kanbanize id or a pair `a
 | `prioritaet_unbekannt` | Warnung | The priority is not 1 to 4 (detail: the value); no priority is set. |
 | `text_gekuerzt` | Warnung | A title, note or checklist text was cut to the server's length (detail: the original length; not fatal). |
 | `beschreibung_gekuerzt` | Warnung | A description over 20,000 characters was shortened; the full HTML is in `ueberlang/<card_id>.html` (not fatal). |
+| `beschreibung_nicht_stabil` | Warnung | The Toolkit's description editor would rewrite this description when the card is opened (checked by running its own functions, `roundtrip.ts`). Nothing is cut; the text is kept as converted. Seen only for text the renderer cannot read, such as three backticks inside a line. |
+| `sterne_ersetzt` | Zähler | Number of cards whose description had a literal `*` replaced by U+2217, because the Toolkit reads any two stars as emphasis and has no escape. |
 | `checkliste_gekuerzt` | Warnung, **fatal** | A card has more than 200 checklist entries (limit 200). |
 | `haken_gekuerzt` | Warnung, **fatal** | A card has more than 500 ticked criteria (limit 500). |
 | `verlauf_gekuerzt` | Warnung, **fatal** | A card has more than 2,000 history entries (limit 2,000). |
@@ -195,13 +197,13 @@ Lane 99 and column 999 do not exist in the structure.
 | 102 Book the hall | live | 1, 11, 1004 (nested) | blocked with a comment, priority 2, colour `e67e22`; link parent to 101; three subtasks (finished with owner and deadline, open with owner and deadline, open without either); a `last_comment` and no comment file; attachment 5003 whose file is missing |
 | 103 Print flyers | live | 1, 11, 1002 | description with heading, list, link, table and check boxes; no type, no owner; two tags, two stickers; links relative to 101 and parent to 109; attachment 5001 |
 | 104 Draft the schedule | live | 1, 12, 1001 | priority 4; planned start and end; links predecessor 105 and parent 110 |
-| 105 Send invitations | live | 1, 12, 1005 (flow type 2) | link successor 104; a link to card 9999, which is not in the export |
+| 105 Send invitations | live | 1, 12, 1005 (flow type 2) | link successor 104; a link to card 9999, which is not in the export; description with a `<br>` inside a paragraph |
 | 106 Collect feedback | live | 1, 12, 1004 | type 2; a comment file (two comments) that wins over `last_comment` |
 | 107 Write the annual report | live | 1, 12, 1002 | description over 20,000 characters; no single card file, so no links or tags; attachment 5002 |
 | 108 Close the books | live | 1, 12, 1006 | ticked criteria 2 (no comment) and 3 (with a comment), in the second lane |
 | 109 Open day programme | live | 4, 41, 4003 | initiative with children 110 and 103; planned start and end; owner, type, priority 2, tag |
 | 110 Stage talks | live | 4, 41, 4002 | initiative that is a child of 109 and the parent of card 104 |
-| 111 Season timeline | live | 5, 51, 5003 | card in the timeline workflow with planned start and end |
+| 111 Season timeline | live | 5, 51, 5003 | card in the timeline workflow with planned start and end; description with literal asterisks |
 | 112 Sweep the yard | live | 1, 11, 1001 | bare card with every default; the single file has `priority: null`; link relative to the archived card 201 (one-sided) |
 | 201 Old poster design | archived (page 1) | 2, 21, 2003 | card of a disabled workflow; `last_comment` only; no single file, no links of its own (112 links to it) |
 | 202 Retired idea | archived (page 1) | 1, 99, 1001 | lane that no longer exists |

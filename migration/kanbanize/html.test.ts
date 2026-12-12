@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { htmlToMarkdown, htmlToText } from './html.ts'
+import { editorRoundTrip } from './roundtrip.ts'
 
 describe('htmlToMarkdown', () => {
   it('turns headings, lists, links and emphasis into Markdown', () => {
@@ -20,7 +21,7 @@ describe('htmlToMarkdown', () => {
     const table =
       '<figure class="table"><table><tbody><tr><th>Size</th><th>Copies</th></tr><tr><td>A5</td><td></td><td><p>200</p></td></tr>' +
       '<tr><td>&nbsp;</td><td></td></tr></tbody></table></figure>'
-    expect(htmlToMarkdown(table)).toBe('Size | Copies\nA5 | 200')
+    expect(htmlToMarkdown(table)).toBe('Size | Copies\n\nA5 | 200')
 
     const todo =
       '<ul class="todo-list"><li><label class="todo-list__label"><input type="checkbox" checked="checked" disabled="disabled">' +
@@ -42,7 +43,7 @@ describe('htmlToMarkdown', () => {
 
   it('keeps mail, phone and web links and reduces a relative link to its text', () => {
     expect(htmlToMarkdown('<p><a href="mailto:a@example.invalid">a@example.invalid</a> <a href="http://example.invalid">old</a></p>')).toBe(
-      '[a@example.invalid](mailto:a@example.invalid) [old](http://example.invalid)',
+      '[a@example.invalid](mailto:a@example.invalid) [old](http://example.invalid/)',
     )
     expect(htmlToMarkdown('<p><a href="/files/x.pdf">the file</a> and <a href="#top">top</a></p>')).toBe('the file and top')
     expect(htmlToMarkdown('<p><a href="https://example.invalid/a (b)">odd</a></p>')).toBe('[odd](https://example.invalid/a%20%28b%29)')
@@ -58,7 +59,7 @@ describe('htmlToMarkdown', () => {
   it('keeps an image from reading as a link, and escapes an oembed address', () => {
     expect(htmlToMarkdown('<p><img src="/a/b.png">(see above)</p>')).toBe('[Bild: b.png] (see above)')
     expect(htmlToMarkdown('<oembed url="https://v.invalid/?a=1&amp;b=&quot;x&quot;&lt;"></oembed>')).toBe(
-      '[https://v.invalid/?a=1&b="x"<](https://v.invalid/?a=1&b="x"<)',
+      '[https://v.invalid/?a=1&b="x"<](https://v.invalid/?a=1&b=%22x%22%3C)',
     )
   })
 
@@ -67,9 +68,9 @@ describe('htmlToMarkdown', () => {
     expect(htmlToMarkdown('<p>Before</p><blockquote><p>Quoted</p></blockquote><hr><p>After</p>')).toBe('Before\n\nQuoted\n\nAfter')
   })
 
-  it('turns &nbsp; into a space, collapses blank runs and does not escape', () => {
+  it('turns &nbsp; into a space, collapses blank runs and does not escape (a star is another character)', () => {
     expect(htmlToMarkdown('<p>c&#160;d&#xa0;e&nbsp;</p>')).toBe('c d e')
-    expect(htmlToMarkdown('<p>a&nbsp;b</p><p>&nbsp;</p><p></p><p><br></p><p>snake_case * 2</p>')).toBe('a b\n\nsnake_case * 2')
+    expect(htmlToMarkdown('<p>a&nbsp;b</p><p>&nbsp;</p><p></p><p><br></p><p>snake_case * 2</p>')).toBe('a b\n\nsnake_case \u2217 2')
   })
 
   it('leaves out styles and meta tags of pasted mail', () => {
@@ -90,5 +91,74 @@ describe('htmlToText', () => {
     expect(htmlToText('  <p>One &lt;1&gt; &quot;q&quot; &#233;&nbsp;x</p><p><strong>Two</strong></p> ')).toBe('One <1> "q" é x\nTwo')
     expect(htmlToText('plain text')).toBe('plain text')
     expect(htmlToText('')).toBe('')
+  })
+})
+
+describe('htmlToMarkdown and the editor', () => {
+  const fixedPoint = (html: string, expected?: string) => {
+    const markdown = htmlToMarkdown(html)
+    expect(editorRoundTrip(markdown), html).toBe(markdown)
+    if (expected !== undefined) expect(markdown, html).toBe(expected)
+    return markdown
+  }
+
+  it('writes a line break in a paragraph as a paragraph of its own', () => {
+    fixedPoint('<p>x<br>y</p>', 'x\n\ny')
+    fixedPoint('<p><strong>T:</strong><br>y</p>', '**T:**\n\ny')
+    fixedPoint('<p>a<br><br>b</p>', 'a\n\nb')
+  })
+
+  it('replaces a literal star by U+2217 and keeps every word and space', () => {
+    const markdown = fixedPoint('<p>(a-b * c * d * e)</p>', '(a-b \u2217 c \u2217 d \u2217 e)')
+    expect(markdown).not.toContain('*')
+    fixedPoint('<p>5 * 3</p><p>*x*</p>', '5 \u2217 3\n\n\u2217x\u2217')
+    // The stars the converter writes itself stay markup.
+    fixedPoint('<p><strong>a * b</strong> and <em>c</em></p>', '**a \u2217 b** and *c*')
+    fixedPoint('<p><code>a*b*c</code></p>', '`a\u2217b\u2217c`')
+    fixedPoint('<p><a href="https://x.example/a*b*">l*i</a></p>', '[l\u2217i](https://x.example/a%2Ab%2A)')
+    fixedPoint('<pre><code>a*b*c\n</code></pre>', '```\na*b*c\n```')
+  })
+
+  it('keeps lists, headings, code, links and phone text as they are', () => {
+    fixedPoint('<ul><li>a</li><li>b</li></ul>', '- a\n- b')
+    fixedPoint('<ol start="3"><li>a</li><li>b</li></ol>', '1. a\n2. b')
+    fixedPoint('<h2>Plan</h2><p>text</p>', '## Plan\n\ntext')
+    fixedPoint('<h5>Deep</h5>', '### Deep')
+    fixedPoint('<pre><code>one\n\n  two\n</code></pre>', '```\none\n\n  two\n```')
+    fixedPoint('<p>See <a href="http://example.invalid">the page</a> and <a href="https://example.invalid/x?a=1">more</a>.</p>')
+    fixedPoint('<p><a href="mailto:a@example.invalid">mail</a> <a href="tel:+4912345">call</a></p>')
+    fixedPoint('<p><a href="https://example.invalid/a (b)">odd</a></p>')
+  })
+
+  it('separates paragraphs from lists and lists from each other', () => {
+    fixedPoint('<p>before</p><ul><li>a</li></ul>', 'before\n\n- a')
+    fixedPoint('<ul><li>a</li></ul><p>after</p>', '- a\n\nafter')
+    fixedPoint('<ul><li>a</li></ul><ol><li>b</li></ol>', '- a\n\n1. b')
+    fixedPoint('<ul><li>Outer<ul><li>Inner</li></ul></li><li>Next</li></ul>', '- Outer\n- Inner\n- Next')
+    fixedPoint('<ol><li>One<ul><li>Sub</li></ul></li></ol>', '1. One\n\n- Sub')
+    fixedPoint('<ul><li>a<br>b</li><li>c</li></ul>', '- a\n\nb\n\n- c')
+    fixedPoint('<ol><li>a<br>b</li><li>c</li></ol>', '1. a\n\nb\n\n1. c')
+    fixedPoint('<p><strong>a</strong><strong>b</strong> <em>c</em><em>d</em> <code>e</code><code>f</code></p>', '**ab** *cd* `ef`')
+    fixedPoint('<ul><li></li><li>x</li></ul>', '- x')
+    fixedPoint('<ul class="todo-list"><li><label><input type="checkbox" checked="checked"><span>Done</span></label></li></ul>', '- [x] Done')
+  })
+
+  it('keeps a line that looks like a list or a heading a paragraph', () => {
+    for (const line of ['# not a heading', '- not a list', '1. not a list', '## deep', '* star']) {
+      const markdown = fixedPoint(`<p>${line}</p>`)
+      expect(markdown.replace(/[\u2060\u2217]/g, (c) => (c === '\u2217' ? '*' : '')), line).toBe(line)
+    }
+    fixedPoint('<p>first</p><p>- second</p>')
+    fixedPoint('<p>x<br>- y</p>')
+  })
+
+  it('trims and collapses blanks the editor would', () => {
+    fixedPoint('<p>  lead  and   trail  </p>', 'lead and trail')
+    fixedPoint('<p>a&nbsp;&nbsp;b&#160;c</p>', 'a b c')
+    fixedPoint('<p>a\tb</p>', 'a b')
+    fixedPoint('<p>&nbsp;</p><p>x</p><p></p><p>y</p>', 'x\n\ny')
+    fixedPoint('<table><tbody><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></tbody></table>', 'a | b\n\nc | d')
+    fixedPoint('<p>a <b>b</b><br> c <i>d</i></p>')
+    fixedPoint('<p><strong>a<br>b</strong></p>')
   })
 })

@@ -1,8 +1,9 @@
 import { NONE_TYPE_ID, initiativeTypeId } from '../../src/domain/board.ts'
 import { MAX_CRITERIA_CHECKS } from '../../src/domain/exitCriteria.ts'
 import type { ChecklistEntry, CriterionCheck, InitiativeType, Item, ItemLogEntry, Placement, Stage } from '../../src/domain/types.ts'
-import { htmlToMarkdown, htmlToText } from './html.ts'
+import { convertToMarkdown, htmlToText } from './html.ts'
 import { count, warn, type Report } from './report.ts'
+import { editorRoundTrip } from './roundtrip.ts'
 import type { Structure } from './structure.ts'
 import type { KzCard, KzComment, KzExport } from './types.ts'
 
@@ -129,11 +130,17 @@ function titleOf(card: KzCard, report: Report): string {
 
 /** The Markdown of the description, shortened to the limit; the original HTML goes to `oversized`. */
 function descriptionOf(card: KzCard, result: CardsResult, report: Report): string | undefined {
-  const markdown = htmlToMarkdown(card.description)
-  if (markdown.length <= LIMITS.description) return markdown || undefined
-  result.oversized.push({ cardId: card.id, html: card.description })
-  warn(report, 'beschreibung_gekuerzt', String(card.id), String(markdown.length))
-  return markdown.slice(0, SHORTENED_TO) + SHORTENED_NOTE
+  const { markdown, stars } = convertToMarkdown(card.description)
+  if (stars > 0) count(report, 'sterne_ersetzt')
+  let description = markdown
+  if (markdown.length > LIMITS.description) {
+    result.oversized.push({ cardId: card.id, html: card.description })
+    warn(report, 'beschreibung_gekuerzt', String(card.id), String(markdown.length))
+    description = markdown.slice(0, SHORTENED_TO).trimEnd() + SHORTENED_NOTE
+  }
+  // The editor rewrites a description it would not write back as it is, the first time a card is opened.
+  if (description && editorRoundTrip(description) !== description) warn(report, 'beschreibung_nicht_stabil', String(card.id))
+  return description || undefined
 }
 
 /** The plain fields: what is set and not the default. */

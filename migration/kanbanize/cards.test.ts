@@ -6,6 +6,7 @@ import { NONE_TYPE_ID, initiativeTypeId } from '../../src/domain/board.ts'
 import type { Item } from '../../src/domain/types.ts'
 import { convertCards } from './cards.ts'
 import { readExport } from './read.ts'
+import { editorRoundTrip } from './roundtrip.ts'
 import { newReport } from './report.ts'
 import { convertStructure } from './structure.ts'
 import type { KzCard, KzComment, KzExport } from './types.ts'
@@ -126,6 +127,7 @@ describe('convertCards', () => {
         'Template: [flyer template](https://example.invalid/flyer)',
         '',
         'Size | Copies',
+        '',
         'A5 | 200',
         '',
         '- [x] Text approved',
@@ -133,6 +135,31 @@ describe('convertCards', () => {
       ].join('\n'),
     )
     expect(item(items, 108).description).toBeUndefined()
+  })
+
+  it('writes descriptions the editor leaves as they are', () => {
+    const { items, report } = convert()
+    const described = items.filter((i) => i.description !== undefined)
+    expect(described.length).toBeGreaterThanOrEqual(7)
+    for (const one of described) expect(editorRoundTrip(one.description!), one.id).toBe(one.description)
+    expect(report.warnings.filter((w) => w.code === 'beschreibung_nicht_stabil')).toEqual([])
+    // A line break in a paragraph and literal stars, the two things the real run showed.
+    expect(item(items, 105).description).toBe('**Note:**\n\nSend them by Friday.')
+    expect(item(items, 111).description).toBe('Weights (10 \u2217 3 \u2217 2) and a \u2217 b are final.')
+    expect(report.counts.sterne_ersetzt).toBe(1)
+  })
+
+  it('counts the cards that had a literal star replaced, once each', () => {
+    const { items, report } = convert((exp) => edit(exp, 112, { description: '<p>a * b</p><p>c * d</p>' }))
+    expect(item(items, 112).description).toBe('a \u2217 b\n\nc \u2217 d')
+    expect(report.counts.sterne_ersetzt).toBe(2)
+  })
+
+  it('warns, with the card id only, about a description the editor would rewrite', () => {
+    // Three backticks inside a line: the Toolkit's renderer reads them as a code fence of its own.
+    const { items, report } = convert((exp) => edit(exp, 112, { description: '<p>see ```odd``` here</p>' }))
+    expect(item(items, 112).description).toContain('```odd```')
+    expect(report.warnings.filter((w) => w.code === 'beschreibung_nicht_stabil')).toEqual([{ code: 'beschreibung_nicht_stabil', ref: '112' }])
   })
 
   it('names a card without a title', () => {
