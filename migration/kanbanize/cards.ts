@@ -130,8 +130,10 @@ function titleOf(card: KzCard, report: Report): string {
 
 /** The Markdown of the description, shortened to the limit; the original HTML goes to `oversized`. */
 function descriptionOf(card: KzCard, result: CardsResult, report: Report): string | undefined {
-  const { markdown, stars } = convertToMarkdown(card.description)
+  const { markdown, stars, protectedLines, droppedNumbers } = convertToMarkdown(card.description)
   if (stars > 0) count(report, 'sterne_ersetzt')
+  if (protectedLines) count(report, 'marker_geschuetzt')
+  if (droppedNumbers) count(report, 'listennummer_entfaellt')
   let description = markdown
   if (markdown.length > LIMITS.description) {
     result.oversized.push({ cardId: card.id, html: card.description })

@@ -1,3 +1,4 @@
+import domino from '@mixmark-io/domino'
 import TurndownService from 'turndown'
 import { safeMarkdownUrl } from '../../src/lib/richText.ts'
 
@@ -31,16 +32,10 @@ import { safeMarkdownUrl } from '../../src/lib/richText.ts'
  * - the renderer reads any two `*` as emphasis and has no escape, so a literal `*` becomes U+2217;
  * - a line of plain text that would read as a list or heading (`- x`, `1. x`, `# x`) gets a U+2060 WORD
  *   JOINER after its marker, which nothing shows;
- * - a link target is the URL as the editor writes it (`new URL(...).href`), with `(`, `)` and `*` encoded.
+ * - a link target is the URL as the editor writes it (`new URL(...).href`), with `(`, `)` and `*` encoded;
+ * - bold and italics are written per run of text, as the editor reads them: nested or neighbouring marks of
+ *   one kind are one mark, a mark around a link goes inside it, code takes no other mark and no link.
  */
-
-/** The part of a DOM element the rules read; the DOM types are not in this project's Node setup. */
-interface Element {
-  getAttribute(name: string): string | null
-  hasAttribute(name: string): boolean
-  nodeName: string
-  children: ArrayLike<unknown>
-}
 
 const CELL_END = '\uE000'
 // Marks of the structure the rules write; the pass at the end (`canonical`) takes them out again.
@@ -68,8 +63,10 @@ function target(href: string): string {
   return href.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\*/g, '%2A')
 }
 
-/** How many literal stars the conversion in progress replaced. */
+/** What the conversion in progress changed beyond the markup: stars replaced, lines protected, list numbers dropped. */
 let stars = 0
+let protectedLines = 0
+let droppedNumbers = 0
 const unstar = (text: string): string =>
   text.replace(/\*/g, () => {
     stars += 1
@@ -92,6 +89,7 @@ function telText(label: string, href: string): string {
   } catch {
     // keep it as written
   }
+  number = unstar(number)
   const digits = number.replace(/\D/g, '')
   if (!label) return number
   if (!digits) return label
@@ -134,9 +132,8 @@ function makeService(): TurndownService {
       if (!src || /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) return ''
       const name = fileNameOf(src)
       if (!name) return ''
-      // A `(` right after the brackets would read as the target of a link.
-      const next = (node as unknown as { nextSibling: { nodeType: number; textContent: string | null } | null }).nextSibling
-      return `[Bild: ${name}]${next?.nodeType === 3 && next.textContent?.startsWith('(') ? ' ' : ''}`
+      const shown = unstar(name)
+      return `[Bild: ${shown}]`
     },
   })
 
@@ -153,7 +150,11 @@ function makeService(): TurndownService {
       const parent = node.parentNode as Element | null
       let prefix = `${BULLET}- `
       // The editor numbers a list from 1 whatever `start` says.
-      if (parent?.nodeName === 'OL') prefix = `${ORDERED}${Array.prototype.indexOf.call(parent.children, node) + 1}. `
+      if (parent?.nodeName === 'OL') {
+        prefix = `${ORDERED}${Array.prototype.indexOf.call(parent.children, node) + 1}. `
+        const start = parent.getAttribute('start')
+        if (start !== null && Number(start) !== 1) droppedNumbers = 1
+      }
       return `${prefix}${body}${node.nextSibling ? '\n' : ''}`
     },
   })
@@ -228,10 +229,15 @@ export function htmlToMarkdown(html: string): string {
   return convertToMarkdown(html).markdown
 }
 
-/** As `htmlToMarkdown`, with the number of literal stars it replaced. */
-export function convertToMarkdown(html: string): { markdown: string; stars: number } {
+/**
+ * As `htmlToMarkdown`, with what it changed beyond the markup: the number of literal stars replaced, and
+ * whether a line was protected by U+2060 or a list number other than 1 was dropped.
+ */
+export function convertToMarkdown(html: string): { markdown: string; stars: number; protectedLines: boolean; droppedNumbers: boolean } {
   service ??= makeService()
   stars = 0
+  protectedLines = 0
+  droppedNumbers = 0
   const prepared = html
     .replace(MARKS, '')
     .replace(/<oembed\b[^>]*?\burl\s*=\s*(["'])(.*?)\1[^>]*>(?:\s*<\/oembed>)?/gi, (_m, _q, url: string) => {
@@ -239,22 +245,114 @@ export function convertToMarkdown(html: string): { markdown: string; stars: numb
       return `<a href="${safe}">${safe}</a>`
     })
     .replace(/&nbsp;|\u00a0/g, ' ')
-  // Two neighbouring marks of one kind (`<strong>a</strong><strong>b</strong>`) are one mark to the editor.
-  const joined = joinMarks(prepared)
-  const markdown = canonical(service.turndown(joined))
-  return { markdown, stars }
+  const root = domino.createDocument(`<!doctype html><html><body>${prepared}</body></html>`).body
+  normalise(root)
+  const markdown = canonical(service.turndown(root as unknown as TurndownService.Node))
+  return { markdown, stars, protectedLines: protectedLines > 0, droppedNumbers: droppedNumbers > 0 }
 }
 
-/** `<x>a</x><x>b</x>` as `<x>ab</x>` for the marks the Toolkit writes (bold, italics, code). */
-function joinMarks(html: string): string {
-  let current = html
-  for (;;) {
-    const next = current
-      .replace(/<\/(strong|b)><(?:strong|b)(?:\s[^>]*)?>/gi, '')
-      .replace(/<\/(em|i)><(?:em|i)(?:\s[^>]*)?>/gi, '')
-      .replace(/<\/code><code(?:\s[^>]*)?>/gi, '')
-    if (next === current) return current
-    current = next
+// ---- the tree the rules walk ---------------------------------------------------------------------
+
+const all = (root: Element, selector: string): Element[] => Array.prototype.slice.call(root.querySelectorAll(selector)) as Element[]
+
+function unwrap(node: Node): void {
+  const parent = node.parentNode
+  if (!parent) return
+  while (node.firstChild) parent.insertBefore(node.firstChild, node)
+  parent.removeChild(node)
+}
+
+const isRelative = (src: string): boolean => src.trim() !== '' && !/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src.trim())
+const blank = (node: Node | null): boolean => node?.nodeType === 3 && !(node.textContent ?? '').trim()
+const addressOf = (link: Element): string | undefined => {
+  const href = link.getAttribute('href')?.trim() ?? ''
+  return KEPT_SCHEMES.test(href) ? safeMarkdownUrl(href) : undefined
+}
+
+/** A run of text with one mark set: `<strong>`, `<em>` or `<strong><em>`, tagged so that neighbours can be joined. */
+const RUN = 'data-kz-run'
+const runOf = (node: Node | null): string | null => (node?.nodeType === 1 ? (node as Element).getAttribute(RUN) : null)
+const innermost = (run: Element): Element => (run.firstChild?.nodeType === 1 && (run.firstChild as Element).hasAttribute(RUN + '-inner') ? (run.firstChild as Element) : run)
+
+/**
+ * The tree as the editor reads it, so that the markdown of it is the markdown the editor writes back:
+ * - spans and the like carry nothing, so they go; code takes no link and no other mark;
+ * - a link with nothing to show is left out, neighbouring links to one address are one link;
+ * - bold and italics belong to runs of text: nested marks of one kind are one mark, a mark around a link
+ *   or around part of another mark is cut into the runs it covers, and runs of one kind next to each other
+ *   (or with only blanks between) are one run.
+ */
+function normalise(root: Element): void {
+  for (const el of all(root, 'span, u, s, strike, del, ins, font, mark, sub, sup, small, big')) unwrap(el)
+  for (const el of all(root, 'a code')) unwrap(el)
+
+  for (const link of all(root, 'a')) {
+    const shown = (link.textContent ?? '').trim() !== '' || all(link, 'img').some((img) => isRelative(img.getAttribute('src') ?? ''))
+    if (!shown) link.parentNode?.removeChild(link)
+  }
+  for (const link of all(root, 'a')) {
+    const address = addressOf(link)
+    while (address && link.nextSibling?.nodeName === 'A' && addressOf(link.nextSibling as Element) === address) {
+      const next = link.nextSibling
+      while (next.firstChild) link.appendChild(next.firstChild)
+      next.parentNode?.removeChild(next)
+    }
+  }
+  // Which marks each text has, read before the marks come off.
+  const texts: { text: Node; bold: boolean; italic: boolean }[] = []
+  const walk = (node: Node, bold: boolean, italic: boolean, code: boolean) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3) {
+        if (!code && (bold || italic) && (child.textContent ?? '').trim()) texts.push({ text: child, bold, italic })
+      } else if (child.nodeType === 1) {
+        const name = child.nodeName
+        walk(child, bold || name === 'STRONG' || name === 'B', italic || name === 'EM' || name === 'I', code || name === 'CODE')
+      }
+    }
+  }
+  walk(root, false, false, false)
+  for (const el of all(root, 'strong, b, em, i')) unwrap(el)
+  for (const code of all(root, 'code')) {
+    if (code.parentNode?.nodeName === 'PRE') continue
+    while (code.nextSibling?.nodeName === 'CODE') {
+      const next = code.nextSibling
+      while (next.firstChild) code.appendChild(next.firstChild)
+      next.parentNode?.removeChild(next)
+    }
+  }
+  const document = root.ownerDocument
+  for (const { text, bold, italic } of texts) {
+    const outer = document.createElement(bold ? 'strong' : 'em')
+    outer.setAttribute(RUN, `${bold ? 'b' : ''}${italic ? 'i' : ''}`)
+    let inner = outer
+    if (bold && italic) {
+      inner = document.createElement('em')
+      inner.setAttribute(RUN + '-inner', '')
+      outer.appendChild(inner)
+    }
+    text.parentNode?.insertBefore(outer, text)
+    inner.appendChild(text)
+  }
+  for (const parent of [root, ...all(root, '*')]) {
+    let child = parent.firstChild
+    while (child) {
+      const kind = runOf(child)
+      let probe = child.nextSibling
+      const gap: Node[] = []
+      while (blank(probe)) {
+        gap.push(probe!)
+        probe = probe!.nextSibling
+      }
+      if (kind && probe && runOf(probe) === kind) {
+        const into = innermost(child as Element)
+        for (const space of gap) into.appendChild(space)
+        const from = innermost(probe as Element)
+        while (from.firstChild) into.appendChild(from.firstChild)
+        probe.parentNode?.removeChild(probe)
+        continue
+      }
+      child = child.nextSibling
+    }
   }
 }
 
@@ -290,7 +388,8 @@ function canonical(raw: string): string {
       out.push(line)
       continue
     }
-    const tidy = (text: string) => text.replace(/\s+/g, ' ').trim()
+    // A `(` right after `[Bild: …]` would read as the address of a link.
+    const tidy = (text: string) => text.replace(/\s+/g, ' ').replace(/(\[Bild: [^\]]*\])\(/g, '$1 (').trim()
     if (line.startsWith(BULLET) || line.startsWith(ORDERED)) {
       const kind = line.startsWith(BULLET) ? 'bullet' : 'ordered'
       const body = tidy(line.slice(1).replace(/^(- |\d+\. )/, ''))
@@ -306,7 +405,9 @@ function canonical(raw: string): string {
         previous = previous === 'blank' ? 'blank' : 'other'
         continue
       }
-      add(text.replace(/^(#{1,6}|[-*]|\d+\.)(?=\s)/, `$1${JOINER}`), 'other')
+      const guarded = text.replace(/^(#{1,6}|[-*]|\d+\.)(?=\s)/, `$1${JOINER}`)
+      if (guarded !== text) protectedLines = 1
+      add(guarded, 'other')
     }
   }
   return out.join('\n').trim()

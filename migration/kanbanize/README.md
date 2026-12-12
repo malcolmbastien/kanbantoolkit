@@ -109,6 +109,29 @@ The counts add up to the number of jobs (manifest entries, attachments a card li
   `relative` a pair of related cards. What the Toolkit's rules refuse is kept as related cards.
 - What the server would cut is an error (see the fatal codes below), not a warning.
 
+## What the editor forces on a description
+
+The Toolkit's description editor loads `renderMarkdown(text)` and writes back what it makes of it; a
+description that differs afterwards is saved again the first time somebody opens the card. So the
+converter writes descriptions in the one form that round trip leaves alone, and that changes the
+source in these ways (all of them are also in the Markdown, none is reported per card except where a
+code is named):
+
+- Every block is a paragraph of its own with one blank line between blocks; a line break in a paragraph
+  starts a new paragraph, a table row is a paragraph (cell texts joined with ` | `).
+- Headings deeper than level 3 become level 3. Numbered lists count from 1 (`listennummer_entfaellt`).
+- A literal `*` becomes U+2217 (`sterne_ersetzt`): the renderer reads any two stars as emphasis and has no escape.
+- A line of plain text that begins like a list or heading gets an invisible U+2060 after its marker
+  (`marker_geschuetzt`).
+- A link address is written the way the editor writes it back (`http://a.invalid` becomes
+  `http://a.invalid/`, special characters are percent-encoded, `(`, `)` and `*` are encoded). A link
+  with nothing to show is dropped, neighbouring links to one address are one link.
+- Bold and italics are written per run of text: nested or neighbouring marks of one kind are one mark,
+  a mark around a link goes inside the link, code takes neither a link nor another mark.
+- The private-use characters U+E000 to U+E004 in the source are removed (the converter uses them
+  internally).
+- Runs of blanks and blanks at the line ends are removed, outside code blocks.
+
 ## Warn- und Zählercodes
 
 Warnings (`warnungen`) have a code and an id (`ref`, a Kanbanize id or a pair `a-b`); counters
@@ -144,7 +167,9 @@ Warnings (`warnungen`) have a code and an id (`ref`, a Kanbanize id or a pair `a
 | `prioritaet_unbekannt` | Warnung | The priority is not 1 to 4 (detail: the value); no priority is set. |
 | `text_gekuerzt` | Warnung | A title, note or checklist text was cut to the server's length (detail: the original length; not fatal). |
 | `beschreibung_gekuerzt` | Warnung | A description over 20,000 characters was shortened; the full HTML is in `ueberlang/<card_id>.html` (not fatal). |
-| `beschreibung_nicht_stabil` | Warnung | The Toolkit's description editor would rewrite this description when the card is opened (checked by running its own functions, `roundtrip.ts`). Nothing is cut; the text is kept as converted. Seen only for text the renderer cannot read, such as three backticks inside a line. |
+| `beschreibung_nicht_stabil` | Warnung | The Toolkit's description editor would rewrite this description when the card is opened (checked by running its own functions, `roundtrip.ts`). Nothing is cut; the text is kept as converted. After the conversions listed under "What the editor forces", only these inputs stay unstable: a single backtick or three backticks in running text (the renderer pairs them across blocks or turns them into a placeholder), text that looks like a link (`[a](b)`), a cut at 20,000 characters inside a code block, and marks the editor cannot keep apart. |
+| `marker_geschuetzt` | Zähler | Number of cards whose description has a line of plain text that begins like a list or a heading (`- `, `1. `, `# `); it got U+2060 after the marker. |
+| `listennummer_entfaellt` | Zähler | Number of cards whose description has a numbered list that did not start at 1; the editor numbers every list from 1, so the start value is gone. |
 | `sterne_ersetzt` | Zähler | Number of cards whose description had a literal `*` replaced by U+2217, because the Toolkit reads any two stars as emphasis and has no escape. |
 | `checkliste_gekuerzt` | Warnung, **fatal** | A card has more than 200 checklist entries (limit 200). |
 | `haken_gekuerzt` | Warnung, **fatal** | A card has more than 500 ticked criteria (limit 500). |

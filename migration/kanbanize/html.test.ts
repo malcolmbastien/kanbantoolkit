@@ -161,4 +161,46 @@ describe('htmlToMarkdown and the editor', () => {
     fixedPoint('<p>a <b>b</b><br> c <i>d</i></p>')
     fixedPoint('<p><strong>a<br>b</strong></p>')
   })
+
+  it('writes an ampersand in an address as it is', () => {
+    fixedPoint('<p><a href="https://a.invalid/?a=1&amp;b=2">x</a></p>', '[x](https://a.invalid/?a=1&b=2)')
+    fixedPoint('<figure class="media"><oembed url="https://v.invalid/watch?v=1&amp;t=2"></oembed></figure>', '[https://v.invalid/watch?v=1&t=2](https://v.invalid/watch?v=1&t=2)')
+  })
+
+  it('replaces stars in an image name and in a phone number', () => {
+    fixedPoint('<p><img src="/a/b*c.png"> text <img src="/a/d*e.png"></p>', '[Bild: b\u2217c.png] text [Bild: d\u2217e.png]')
+    fixedPoint('<p>x <a href="tel:*21#">(*21#)</a> y <a href="tel:*31#">call</a></p>', 'x (\u221721#) y call (\u221731#)')
+  })
+
+  it('makes one bold of nested and neighbouring bold', () => {
+    fixedPoint('<p>Bitte <strong id="mention-1"><span><strong>@</strong></span></strong><strong id="mention-2"><span><strong>M Beispiel</strong></span></strong> fragen</p>', 'Bitte **@M Beispiel** fragen')
+    fixedPoint('<p><strong>Firma</strong><span style="color:red"><strong>Name</strong></span><strong> | Angebot</strong></p>', '**FirmaName | Angebot**')
+    fixedPoint('<p><strong>a</strong> <strong>b</strong></p>', '**a b**')
+    fixedPoint('<p><em>a</em><i>b</i> <em>c</em></p>', '*ab c*')
+    fixedPoint('<p><b><strong>x</strong></b></p>', '**x**')
+    fixedPoint('<p>a<strong> x </strong>b</p>', 'a **x** b')
+    fixedPoint('<p>a<strong></strong>b <em> </em>c</p>', 'ab c')
+  })
+
+  it('keeps bold in italic and the other way round a fixed point', () => {
+    fixedPoint('<p><em><strong>x</strong></em></p>', '***x***')
+    fixedPoint('<p><strong><em>x</em></strong></p>', '***x***')
+    fixedPoint('<p><em>it <strong>b</strong> more</em></p>', '*it* ***b*** *more*')
+    fixedPoint('<p><strong>bold <em>it</em> more</strong></p>', '**bold** ***it*** **more**')
+    fixedPoint('<p><strong>a<br>b</strong></p>', '**a**\n\n**b**')
+  })
+
+  it('puts marks inside a link and drops what the editor cannot keep together', () => {
+    fixedPoint('<p><strong><a href="https://a.invalid/">x</a></strong></p>', '[**x**](https://a.invalid/)')
+    fixedPoint('<p><em>see <a href="https://a.invalid/">x</a></em></p>')
+    fixedPoint('<p><a href="https://a.invalid/"><code>c</code></a></p>', '[c](https://a.invalid/)')
+    fixedPoint('<p><strong><code>c</code></strong></p>', '`c`')
+  })
+
+  it('leaves out a link without text and joins neighbouring links to one target', () => {
+    fixedPoint('<p><a href="https://b.invalid">Seite</a><a href="https://b.invalid"></a></p>', '[Seite](https://b.invalid/)')
+    fixedPoint('<p><a href="https://b.invalid"> </a>text</p>', 'text')
+    fixedPoint('<p><a href="https://b.invalid">a</a><a href="https://b.invalid">b</a> <a href="https://b.invalid">c</a></p>', '[ab](https://b.invalid/) [c](https://b.invalid/)')
+    fixedPoint('<p><a href="https://b.invalid">a</a><a href="https://c.invalid">b</a></p>', '[a](https://b.invalid/)[b](https://c.invalid/)')
+  })
 })
