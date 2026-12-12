@@ -149,6 +149,34 @@ describe('convertCards', () => {
     expect(report.counts.sterne_ersetzt).toBe(1)
   })
 
+  it('keeps the content of image links, refused addresses, list items and literal links', () => {
+    const { items, report } = convert()
+    expect(item(items, 110).description).toBe('Follow us: [Examplenet](https://social.invalid/seite?v=1&utm_source=mail)')
+    expect(item(items, 301).description).toBe('See Document (x-webdoc://ABC-123) and [Page](https://www.example.invalid/page)')
+    expect(item(items, 202).description).toBe('1. **Title one** Explanation one.\n2. **Title two** Explanation two.')
+    expect(item(items, 203).description).toBe('see [Page](https://b.invalid/)[](https://b.invalid) and more')
+    expect(report.counts.link_als_text).toBe(1)
+    expect(report.counts.marker_geschuetzt).toBeUndefined()
+    expect(report.warnings.filter((w) => w.code === 'beschreibung_nicht_stabil')).toEqual([])
+    // Counted once per card, however many links.
+    const more = convert((exp) => {
+      edit(exp, 112, { description: '<p><a href="x-a://1">a</a> <a href="/b">b</a></p>' })
+      edit(exp, 104, { description: '<p>[a](ftp://x.invalid/) [b](ftp://y.invalid/)</p>' })
+    })
+    expect(more.report.counts.link_als_text).toBe(2)
+    expect(more.report.counts.marker_geschuetzt).toBe(1)
+  })
+
+  it('counts a list number only for a start that is a number other than 1', () => {
+    const count = (html: string) => convert((exp) => edit(exp, 112, { description: html })).report.counts.listennummer_entfaellt
+    expect(count('<ol start="1"><li>a</li></ol>')).toBeUndefined()
+    expect(count('<ol start=""><li>a</li></ol>')).toBeUndefined()
+    expect(count('<ol start="x"><li>a</li></ol>')).toBeUndefined()
+    expect(count('<ol><li>a</li></ol>')).toBeUndefined()
+    expect(count('<ol start="0"><li>a</li></ol>')).toBe(1)
+    expect(count('<ol start="3"><li>a</li></ol>')).toBe(1)
+  })
+
   it('counts the cards that had a literal star replaced, once each', () => {
     const { items, report } = convert((exp) => edit(exp, 112, { description: '<p>a * b</p><p>c * d</p>' }))
     expect(item(items, 112).description).toBe('a \u2217 b\n\nc \u2217 d')

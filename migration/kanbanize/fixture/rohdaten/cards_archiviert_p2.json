@@ -18,7 +18,7 @@
     "is_blocked": 0,
     "last_column_id": 999,
     "last_lane_id": 11,
-    "description": "",
+    "description": "<p>see [Page](https://b.invalid)[](https://b.invalid) and more</p>",
     "size": null,
     "priority": 3,
     "deadline": null,

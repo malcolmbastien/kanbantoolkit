@@ -45,7 +45,7 @@ describe('htmlToMarkdown', () => {
     expect(htmlToMarkdown('<p><a href="mailto:a@example.invalid">a@example.invalid</a> <a href="http://example.invalid">old</a></p>')).toBe(
       '[a@example.invalid](mailto:a@example.invalid) [old](http://example.invalid/)',
     )
-    expect(htmlToMarkdown('<p><a href="/files/x.pdf">the file</a> and <a href="#top">top</a></p>')).toBe('the file and top')
+    expect(htmlToMarkdown('<p><a href="/files/x.pdf">the file</a> and <a href="#top">top</a></p>')).toBe('the file (/files/x.pdf) and top (#top)')
     expect(htmlToMarkdown('<p><a href="https://example.invalid/a (b)">odd</a></p>')).toBe('[odd](https://example.invalid/a%20%28b%29)')
   })
 
@@ -136,8 +136,8 @@ describe('htmlToMarkdown and the editor', () => {
     fixedPoint('<ul><li>a</li></ul><ol><li>b</li></ol>', '- a\n\n1. b')
     fixedPoint('<ul><li>Outer<ul><li>Inner</li></ul></li><li>Next</li></ul>', '- Outer\n- Inner\n- Next')
     fixedPoint('<ol><li>One<ul><li>Sub</li></ul></li></ol>', '1. One\n\n- Sub')
-    fixedPoint('<ul><li>a<br>b</li><li>c</li></ul>', '- a\n\nb\n\n- c')
-    fixedPoint('<ol><li>a<br>b</li><li>c</li></ol>', '1. a\n\nb\n\n1. c')
+    fixedPoint('<ul><li>a<br>b</li><li>c</li></ul>', '- a b\n- c')
+    fixedPoint('<ol><li>a<br>b</li><li>c</li></ol>', '1. a b\n2. c')
     fixedPoint('<p><strong>a</strong><strong>b</strong> <em>c</em><em>d</em> <code>e</code><code>f</code></p>', '**ab** *cd* `ef`')
     fixedPoint('<ul><li></li><li>x</li></ul>', '- x')
     fixedPoint('<ul class="todo-list"><li><label><input type="checkbox" checked="checked"><span>Done</span></label></li></ul>', '- [x] Done')
@@ -202,5 +202,37 @@ describe('htmlToMarkdown and the editor', () => {
     fixedPoint('<p><a href="https://b.invalid"> </a>text</p>', 'text')
     fixedPoint('<p><a href="https://b.invalid">a</a><a href="https://b.invalid">b</a> <a href="https://b.invalid">c</a></p>', '[ab](https://b.invalid/) [c](https://b.invalid/)')
     fixedPoint('<p><a href="https://b.invalid">a</a><a href="https://c.invalid">b</a></p>', '[a](https://b.invalid/)[b](https://c.invalid/)')
+  })
+
+  it('keeps a link that holds only an image, with the alternative text as its label', () => {
+    fixedPoint('<p><a id="x" href="https://social.invalid/seite?v=1&amp;utm_source=mail" target="_blank"><img border="0" src="https://cdn.invalid/icons/a.png" width="32" alt="Examplenet"></a></p>', '[Examplenet](https://social.invalid/seite?v=1&utm_source=mail)')
+    fixedPoint('<p><a href="https://x.invalid/"><img src="/i/logo.png"></a></p>', '[Bild: logo.png](https://x.invalid/)')
+    fixedPoint('<p><a href="https://x.invalid/"><img src="https://cdn.invalid/a.png"></a></p>', '[https://x.invalid/](https://x.invalid/)')
+    fixedPoint('<p>a<a href="https://x.invalid/"></a><a href="https://y.invalid/"><img alt=" "></a>b</p>')
+    fixedPoint('<p>a<a href="https://x.invalid/"></a>b</p>', 'ab')
+  })
+
+  it('writes an address the Toolkit does not link behind its text', () => {
+    fixedPoint('<p><a href="x-webdoc://ABC-123">Dokument</a></p>', 'Dokument (x-webdoc://ABC-123)')
+    fixedPoint('<p><a href="https://[name.invalid]/">name.invalid</a></p>', 'name.invalid (https://[name.invalid]/)')
+    fixedPoint('<p><a href="www.beispiel.invalid/seite">Seite</a></p>', '[Seite](https://www.beispiel.invalid/seite)')
+    fixedPoint('<p><a href="x-webdoc://A">x-webdoc://A</a> <a href="/x">x</a> <a href="#y">y</a></p>', 'x-webdoc://A x (/x) y (#y)')
+    fixedPoint('<p><a href="x-doc://a*b*">D</a> <a href="x-doc://a(b)">E</a> <a href="seite.html">F</a></p>', 'D (x-doc://a\u2217b\u2217) E (x-doc://a(b)) F (seite.html)')
+    fixedPoint('<p><a href="x-doc://q"></a><a href="x-doc://r"><img src="/i/p.png"></a></p>', 'Bild: p.png (x-doc://r)')
+  })
+
+  it('keeps a list item with a line break one line, and the list one list', () => {
+    fixedPoint('<ol><li><p><strong>Titel eins</strong><br>Erklärung eins.</p></li><li><p><strong>Titel zwei</strong><br>Erklärung zwei.</p></li></ol>', '1. **Titel eins** Erklärung eins.\n2. **Titel zwei** Erklärung zwei.')
+    fixedPoint('<ul><li>Text<br><code>code</code></li><li>x</li></ul>', '- Text `code`\n- x')
+    fixedPoint('<ul class="todo-list"><li><label><input type="checkbox"><span>a<br>b</span></label></li><li><label><input type="checkbox" checked="checked"><span>c</span></label></li></ul>', '- [ ] a b\n- [x] c')
+    fixedPoint('<ul><li>a<br>b<ul><li>c</li></ul></li><li>d</li></ul>', '- a b\n- c\n- d')
+    fixedPoint('<ol><li>a</li><li></li><li><p>b</p><p>c</p></li><li>d</li></ol>', '1. a\n2. b c\n3. d')
+  })
+
+  it('treats a literal [text](address) the way the Toolkit reads it', () => {
+    fixedPoint('<p>siehe [Seite](https://b.invalid)[](https://b.invalid) und mehr</p>', 'siehe [Seite](https://b.invalid/)[](https://b.invalid) und mehr')
+    fixedPoint('<p>x [a](javascript:alert(1)) y [b](ftp://z.invalid/f) z</p>', 'x [a]\u2060(javascript:alert(1)) y [b]\u2060(ftp://z.invalid/f) z')
+    fixedPoint('<p>[a b](https://q.invalid/a*b)</p>', '[a b](https://q.invalid/a%E2%88%97b)')
+    fixedPoint('<p><a href="https://real.invalid/">real</a>[](https://b.invalid)</p>', '[real](https://real.invalid/)[](https://b.invalid)')
   })
 })

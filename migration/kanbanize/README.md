@@ -120,6 +120,14 @@ code is named):
 - Every block is a paragraph of its own with one blank line between blocks; a line break in a paragraph
   starts a new paragraph, a table row is a paragraph (cell texts joined with ` | `).
 - Headings deeper than level 3 become level 3. Numbered lists count from 1 (`listennummer_entfaellt`).
+- A line break or paragraph inside a list item becomes a single space: an item is one line, the list keeps
+  its numbering, and an empty item is left out.
+- A link with only an image is written with the image's alternative text (else `Bild: <file name>`, else
+  the address) as its label. An address the Toolkit does not link (another scheme, a path, an anchor, an
+  address it cannot read) is written behind the text, `Text (address)` (`link_als_text`).
+- Typed text that looks like a link, `[text](address)`, is written with the address in the form the
+  editor gives it back; if the Toolkit would not take the address, U+2060 sits between `]` and `(`
+  (`marker_geschuetzt`).
 - A literal `*` becomes U+2217 (`sterne_ersetzt`): the renderer reads any two stars as emphasis and has no escape.
 - A line of plain text that begins like a list or heading gets an invisible U+2060 after its marker
   (`marker_geschuetzt`).
@@ -167,9 +175,10 @@ Warnings (`warnungen`) have a code and an id (`ref`, a Kanbanize id or a pair `a
 | `prioritaet_unbekannt` | Warnung | The priority is not 1 to 4 (detail: the value); no priority is set. |
 | `text_gekuerzt` | Warnung | A title, note or checklist text was cut to the server's length (detail: the original length; not fatal). |
 | `beschreibung_gekuerzt` | Warnung | A description over 20,000 characters was shortened; the full HTML is in `ueberlang/<card_id>.html` (not fatal). |
-| `beschreibung_nicht_stabil` | Warnung | The Toolkit's description editor would rewrite this description when the card is opened (checked by running its own functions, `roundtrip.ts`). Nothing is cut; the text is kept as converted. After the conversions listed under "What the editor forces", only these inputs stay unstable: a single backtick or three backticks in running text (the renderer pairs them across blocks or turns them into a placeholder), text that looks like a link (`[a](b)`), a cut at 20,000 characters inside a code block, and marks the editor cannot keep apart. |
+| `beschreibung_nicht_stabil` | Warnung | The Toolkit's description editor would rewrite this description when the card is opened (checked by running its own functions, `roundtrip.ts`). Nothing is cut; the text is kept as converted. After the conversions listed under "What the editor forces", only these inputs stay unstable: a single backtick or three backticks in running text (the renderer pairs them across blocks or turns them into a placeholder), a cut at 20,000 characters inside a code block, and marks the editor cannot keep apart. |
 | `marker_geschuetzt` | Zähler | Number of cards whose description has a line of plain text that begins like a list or a heading (`- `, `1. `, `# `); it got U+2060 after the marker. |
 | `listennummer_entfaellt` | Zähler | Number of cards whose description has a numbered list that did not start at 1; the editor numbers every list from 1, so the start value is gone. |
+| `link_als_text` | Zähler | Number of cards with a link whose address the Toolkit does not link (another scheme such as `x-webdoc://`, a relative path, an anchor, an unreadable address); the address is written behind the text as `Text (address)`. |
 | `sterne_ersetzt` | Zähler | Number of cards whose description had a literal `*` replaced by U+2217, because the Toolkit reads any two stars as emphasis and has no escape. |
 | `checkliste_gekuerzt` | Warnung, **fatal** | A card has more than 200 checklist entries (limit 200). |
 | `haken_gekuerzt` | Warnung, **fatal** | A card has more than 500 ticked criteria (limit 500). |
@@ -227,13 +236,13 @@ Lane 99 and column 999 do not exist in the structure.
 | 107 Write the annual report | live | 1, 12, 1002 | description over 20,000 characters; no single card file, so no links or tags; attachment 5002 |
 | 108 Close the books | live | 1, 12, 1006 | ticked criteria 2 (no comment) and 3 (with a comment), in the second lane |
 | 109 Open day programme | live | 4, 41, 4003 | initiative with children 110 and 103; planned start and end; owner, type, priority 2, tag |
-| 110 Stage talks | live | 4, 41, 4002 | initiative that is a child of 109 and the parent of card 104 |
+| 110 Stage talks | live | 4, 41, 4002 | initiative that is a child of 109 and the parent of card 104; description with a link that holds only an image |
 | 111 Season timeline | live | 5, 51, 5003 | card in the timeline workflow with planned start and end; description with literal asterisks |
 | 112 Sweep the yard | live | 1, 11, 1001 | bare card with every default; the single file has `priority: null`; link relative to the archived card 201 (one-sided) |
 | 201 Old poster design | archived (page 1) | 2, 21, 2003 | card of a disabled workflow; `last_comment` only; no single file, no links of its own (112 links to it) |
-| 202 Retired idea | archived (page 1) | 1, 99, 1001 | lane that no longer exists |
-| 203 Cancelled stall | archived (page 2) | 1, 11, 999 | column that no longer exists |
-| 301 Duplicate booking | discarded | 1, 12, 1002 | discarded card, no comment, no discard comment |
+| 202 Retired idea | archived (page 1) | 1, 99, 1001 | lane that no longer exists; description with list items that contain a line break |
+| 203 Cancelled stall | archived (page 2) | 1, 11, 999 | column that no longer exists; description with a literal `[text](address)` |
+| 301 Duplicate booking | discarded | 1, 12, 1002 | discarded card, no comment, no discard comment; description with links the Toolkit does not link (other scheme, no scheme) |
 
 Other files: `rohdaten/comments/106.json` is the only comment file. `anhaenge/manifest.json` has three
 entries: 5001 and 5002 exist on disk with correct `bytes` and `sha256` (5002 has no `content_type`),

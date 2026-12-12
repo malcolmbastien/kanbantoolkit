@@ -18,7 +18,7 @@
     "is_blocked": 0,
     "last_column_id": 1002,
     "last_lane_id": 12,
-    "description": "",
+    "description": "<p>See <a href=\"x-webdoc://ABC-123\">Document</a> and <a href=\"www.example.invalid/page\">Page</a></p>",
     "size": null,
     "priority": 3,
     "deadline": null,

@@ -72,7 +72,7 @@
     "is_blocked": 0,
     "last_column_id": 1001,
     "last_lane_id": 99,
-    "description": "",
+    "description": "<ol><li><p><strong>Title one</strong><br>Explanation one.</p></li><li><p><strong>Title two</strong><br>Explanation two.</p></li></ol>",
     "size": null,
     "priority": 3,
     "deadline": null,

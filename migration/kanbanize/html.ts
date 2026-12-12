@@ -43,7 +43,8 @@ const BULLET = '\uE001'
 const ORDERED = '\uE002'
 const HEADING = '\uE003'
 const FENCE = '\uE004'
-const MARKS = /[\uE000-\uE004]/g
+const IMAGE_END = '\uE005'
+const MARKS = /[\uE000-\uE005]/g
 const STAR = '\u2217'
 const JOINER = '\u2060'
 const KEPT_SCHEMES = /^(https?|mailto):/i
@@ -67,11 +68,34 @@ function target(href: string): string {
 let stars = 0
 let protectedLines = 0
 let droppedNumbers = 0
+let linksAsText = 0
 const unstar = (text: string): string =>
   text.replace(/\*/g, () => {
     stars += 1
     return STAR
   })
+
+/**
+ * Text that the Toolkit would read as a link, `[text](address)`, typed into the source as it is. The
+ * address goes the way it comes back from the editor when the Toolkit takes it; when it does not take
+ * it, U+2060 between `]` and `(` keeps it from being thrown away.
+ */
+function literalLinks(text: string): string {
+  return text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label: string, address: string) => {
+    const safe = safeMarkdownUrl(address)
+    if (safe) return `[${label}](${target(safe)})`
+    protectedLines = 1
+    return `[${label}]${JOINER}(${address})`
+  })
+}
+
+/** An address without a scheme that is meant as a web address (`www.x.invalid/page`), not a file or a path. */
+const FILE_ENDING = /\.(html?|php|aspx?|pdf|png|jpe?g|gif|txt|docx?|xlsx?|zip|css|js)$/i
+function looksLikeHost(href: string): boolean {
+  if (/^www\./i.test(href)) return true
+  const host = href.split(/[/?#]/)[0]!
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(host) && !FILE_ENDING.test(host)
+}
 
 const INLINE_MARKS = new Set(['STRONG', 'B', 'EM', 'I', 'A', 'CODE'])
 function insideMark(node: { parentNode: unknown }): boolean {
@@ -108,7 +132,7 @@ function makeService(): TurndownService {
   })
   // The Toolkit's Markdown has no escapes (a backslash would show as one), and it reads any two stars
   // as emphasis: a literal star is another character. Nothing else is escaped.
-  service.escape = unstar
+  service.escape = (text) => literalLinks(unstar(text))
   service.remove(['style', 'script', 'head'])
 
   service.addRule('link', {
@@ -117,10 +141,15 @@ function makeService(): TurndownService {
       const href = (node as Element).getAttribute('href')?.trim() ?? ''
       const label = content.trim().replace(/[[\]]/g, '').replace(/\s*\n\s*/g, ' ')
       if (/^tel:/i.test(href)) return telText(label, href)
+      if (!href) return label
       // The address as the editor writes it back, so that opening the card changes nothing.
-      const safe = KEPT_SCHEMES.test(href) ? safeMarkdownUrl(href) : undefined
-      if (!safe) return label
-      return `[${label || unstar(safe)}](${target(safe)})`
+      const web = KEPT_SCHEMES.test(href) || (!/^[a-z][a-z0-9+.-]*:/i.test(href) && looksLikeHost(href))
+      const safe = web ? safeMarkdownUrl(href) : undefined
+      if (safe) return `[${label || unstar(safe)}](${target(safe)})`
+      // An address the Toolkit would not link stays, behind the text.
+      linksAsText = 1
+      const shown = unstar(href.replace(/\s+/g, ' '))
+      return !label ? shown : label.includes(shown) ? label : `${label} (${shown})`
     },
   })
 
@@ -133,7 +162,7 @@ function makeService(): TurndownService {
       const name = fileNameOf(src)
       if (!name) return ''
       const shown = unstar(name)
-      return `[Bild: ${shown}]`
+      return `[Bild: ${shown}]${IMAGE_END}`
     },
   })
 
@@ -146,14 +175,21 @@ function makeService(): TurndownService {
   service.addRule('listItem', {
     filter: 'li',
     replacement: (content, node) => {
-      const body = content.replace(/^\n+/, '').replace(/\n+$/, '').replace(/\n{2,}/g, '\n')
+      // The Toolkit has no list item of several lines: a break or a paragraph inside an item is a blank.
+      // Nested items stay lines of their own, after the text of the item.
+      const lines = content.split('\n')
+      const nestedLine = (line: string) => line.startsWith(BULLET) || line.startsWith(ORDERED)
+      const text = content.includes(FENCE) ? content.replace(/^\n+/, '').replace(/\n+$/, '') : lines.filter((line) => !nestedLine(line)).map((line) => line.replace(/[\uE000-\uE004]/g, '').trim()).filter(Boolean).join(' ')
+      const nested = content.includes(FENCE) ? [] : lines.filter(nestedLine)
+      const body = [text, ...nested].filter(Boolean).join('\n')
+      if (!body) return ''
       const parent = node.parentNode as Element | null
       let prefix = `${BULLET}- `
       // The editor numbers a list from 1 whatever `start` says.
       if (parent?.nodeName === 'OL') {
         prefix = `${ORDERED}${Array.prototype.indexOf.call(parent.children, node) + 1}. `
         const start = parent.getAttribute('start')
-        if (start !== null && Number(start) !== 1) droppedNumbers = 1
+        if (start !== null && start.trim() !== '' && Number.isFinite(Number(start)) && Number(start) !== 1) droppedNumbers = 1
       }
       return `${prefix}${body}${node.nextSibling ? '\n' : ''}`
     },
@@ -233,11 +269,12 @@ export function htmlToMarkdown(html: string): string {
  * As `htmlToMarkdown`, with what it changed beyond the markup: the number of literal stars replaced, and
  * whether a line was protected by U+2060 or a list number other than 1 was dropped.
  */
-export function convertToMarkdown(html: string): { markdown: string; stars: number; protectedLines: boolean; droppedNumbers: boolean } {
+export function convertToMarkdown(html: string): { markdown: string; stars: number; protectedLines: boolean; droppedNumbers: boolean; linksAsText: boolean } {
   service ??= makeService()
   stars = 0
   protectedLines = 0
   droppedNumbers = 0
+  linksAsText = 0
   const prepared = html
     .replace(MARKS, '')
     .replace(/<oembed\b[^>]*?\burl\s*=\s*(["'])(.*?)\1[^>]*>(?:\s*<\/oembed>)?/gi, (_m, _q, url: string) => {
@@ -248,7 +285,7 @@ export function convertToMarkdown(html: string): { markdown: string; stars: numb
   const root = domino.createDocument(`<!doctype html><html><body>${prepared}</body></html>`).body
   normalise(root)
   const markdown = canonical(service.turndown(root as unknown as TurndownService.Node))
-  return { markdown, stars, protectedLines: protectedLines > 0, droppedNumbers: droppedNumbers > 0 }
+  return { markdown, stars, protectedLines: protectedLines > 0, droppedNumbers: droppedNumbers > 0, linksAsText: linksAsText > 0 }
 }
 
 // ---- the tree the rules walk ---------------------------------------------------------------------
@@ -285,10 +322,29 @@ const innermost = (run: Element): Element => (run.firstChild?.nodeType === 1 && 
 function normalise(root: Element): void {
   for (const el of all(root, 'span, u, s, strike, del, ins, font, mark, sub, sup, small, big')) unwrap(el)
   for (const el of all(root, 'a code')) unwrap(el)
+  // An item with nothing in it is no item.
+  for (const li of all(root, 'li')) {
+    if ((li.textContent ?? '').trim() === '' && all(li, 'img, input, li').length === 0) li.parentNode?.removeChild(li)
+  }
 
   for (const link of all(root, 'a')) {
-    const shown = (link.textContent ?? '').trim() !== '' || all(link, 'img').some((img) => isRelative(img.getAttribute('src') ?? ''))
-    if (!shown) link.parentNode?.removeChild(link)
+    if ((link.textContent ?? '').trim() !== '') continue
+    const images = all(link, 'img')
+    if (images.length === 0) {
+      link.parentNode?.removeChild(link)
+      continue
+    }
+    // A link that holds only an image: the alternative text, else what the image rule writes, else the address.
+    const image = images[0]!
+    const alt = (image.getAttribute('alt') ?? '').trim()
+    const src = (image.getAttribute('src') ?? '').trim()
+    const label = alt || (isRelative(src) ? `Bild: ${fileNameOf(src)}` : (link.getAttribute('href') ?? '').trim())
+    if (!label) {
+      link.parentNode?.removeChild(link)
+      continue
+    }
+    while (link.firstChild) link.removeChild(link.firstChild)
+    link.appendChild(link.ownerDocument.createTextNode(label))
   }
   for (const link of all(root, 'a')) {
     const address = addressOf(link)
@@ -389,7 +445,7 @@ function canonical(raw: string): string {
       continue
     }
     // A `(` right after `[Bild: …]` would read as the address of a link.
-    const tidy = (text: string) => text.replace(/\s+/g, ' ').replace(/(\[Bild: [^\]]*\])\(/g, '$1 (').trim()
+    const tidy = (text: string) => text.replace(/\s+/g, ' ').replace(/\uE005\(/g, ' (').replace(/\uE005/g, '').trim()
     if (line.startsWith(BULLET) || line.startsWith(ORDERED)) {
       const kind = line.startsWith(BULLET) ? 'bullet' : 'ordered'
       const body = tidy(line.slice(1).replace(/^(- |\d+\. )/, ''))
