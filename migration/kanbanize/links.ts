@@ -57,6 +57,13 @@ const itemIdOf = (card: number): string => `kz-card-${card}`
 const pairRef = (a: number, b: number): string => `${a}-${b}`
 const byPair = (x: Relation, y: Relation): number => x.a - y.a || x.b - y.b
 
+/** The item as if it were not filed away; the same object when it is live already. */
+function live(item: Item): Item {
+  if (!item.archived) return item
+  const { archived: _archived, ...rest } = item
+  return rest
+}
+
 // ---- collecting ----------------------------------------------------------------------------------
 
 /**
@@ -100,7 +107,7 @@ function collect(exp: KzExport, converted: Set<number>, report: Report): Relatio
 
 /**
  * Decomposition edges, one per child. By child, then by parent, so a card that names two parents
- * keeps the smaller id. Whatever `canSetParent` refuses (a parent that is no initiative, an archived
+ * keeps the smaller id. Whatever `canSetParent` refuses (a parent that is no initiative, a loop
  * card, a loop) is handed back to be related instead.
  */
 function buildHierarchy(relations: Relation[], graph: Graph, structure: Structure, report: Report): Relation[] {
@@ -129,7 +136,7 @@ function buildHierarchy(relations: Relation[], graph: Graph, structure: Structur
 
 /**
  * Dependencies from predecessor to successor, in order of predecessor, then successor. What
- * `canDepend` refuses (along the hierarchy, a loop, an archived card) is handed back to be related.
+ * `canDepend` refuses (along the hierarchy, a loop, a link that exists) is handed back to be related.
  */
 function buildDependencies(relations: Relation[], graph: Graph, report: Report): Relation[] {
   const refused: Relation[] = []
@@ -199,13 +206,16 @@ function sectionCells(boardId: string, structure: Structure): string[] {
 /**
  * Moves each initiative whose cell `canPlaceInSection` refuses to the first section that accepts it.
  * `rank` and `laneEnteredAt` stay. An initiative with no work below accepts every cell, and an
- * archived one cannot have work below (the Toolkit gives it no children), so neither moves.
+ * archived or discarded one stays where Task 8 put it: it is off the board, nobody moves it, and
+ * `canPlaceInSection` is a rule for a move (nothing in the Toolkit reads it as a state of an archived
+ * item; `rollupOf` reads its leaves whatever the cell).
  */
 function placeInitiatives(graph: Graph, structure: Structure, report: Report): Placement[] {
   const initiativeType = initiativeTypeId(structure.issueTypes)
   const initiatives = new Set(graph.items.filter((i) => initiativeType !== undefined && i.typeId === initiativeType).map((i) => i.id))
+  const archived = new Set(graph.items.filter((i) => i.archived).map((i) => i.id))
   return graph.placements.map((placement) => {
-    if (!initiatives.has(placement.itemId) || canPlaceInSection(placement.itemId, placement.laneId, graph)) return placement
+    if (!initiatives.has(placement.itemId) || archived.has(placement.itemId) || canPlaceInSection(placement.itemId, placement.laneId, graph)) return placement
     const target = sectionCells(placement.boardId, structure).find((cell) => canPlaceInSection(placement.itemId, cell, graph))
     const ref = String(cardNumber(placement.itemId))
     if (target === undefined) {
@@ -226,8 +236,12 @@ export function convertLinks(exp: KzExport, structure: Structure, cards: CardsRe
 
   // The graph the Toolkit's rules read. Edges and links are added to it as they are decided.
   const graph: Graph = { items: cards.items, edges: [], links: [], placements: cards.placements, lanes: structure.lanes }
-  const notParents = buildHierarchy(relations.hierarchy, graph, structure, report)
-  const notDependencies = buildDependencies(relations.dependencies, graph, report)
+  // An archived card is no new work in the running app, but a migrated link is one that already
+  // exists, as the Toolkit keeps when a card is filed away. So the rules judge it as if it were live.
+  // The copies share the edge and link lists with `graph`; the items given are not touched.
+  const judged: Graph = { ...graph, items: cards.items.map(live) }
+  const notParents = buildHierarchy(relations.hierarchy, judged, structure, report)
+  const notDependencies = buildDependencies(relations.dependencies, judged, report)
 
   const items = relate(cards.items, [...relations.related, ...notParents, ...notDependencies].sort(byPair), report)
   const placements = placeInitiatives({ ...graph, items }, structure, report)

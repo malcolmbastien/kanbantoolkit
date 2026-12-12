@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parseItem } from '../../server/workspace/validate.ts'
 import { canSetParent } from '../../src/domain/board.ts'
-import { canDepend, canPlaceInSection, type Graph } from '../../src/domain/derive.ts'
+import { canDepend, canPlaceInSection, rollupOf, type Graph } from '../../src/domain/derive.ts'
 import { effectiveStage } from '../../src/domain/lanes.ts'
 import { relatedOf } from '../../src/domain/related.ts'
 import type { Item } from '../../src/domain/types.ts'
@@ -146,17 +146,23 @@ describe('convertLinks', () => {
     expect(item(items, 108).relatedIds).toEqual(['kz-card-106'])
   })
 
-  it('never makes a dependency or a parent of an archived card', () => {
-    const { edges, links, items, report } = convert((exp) => {
+  it('gives an archived card its edge and its dependency, seen from the live side only', () => {
+    const { edges, links, items, report, cards, graph } = convert((exp) => {
       addLink(exp, 112, { cardId: 201, type: 'successor' })
       addLink(exp, 109, { cardId: 201, type: 'child' })
+      replace(exp, 201, { columnId: 2004 }) // filed from Done, so it counts as completed work
     })
-    // The Toolkit refuses both for an archived card, so both become related cards.
-    expect(links.some((l) => l.from === 'kz-card-201' || l.to === 'kz-card-201')).toBe(false)
-    expect(edges.some((e) => e.to === 'kz-card-201')).toBe(false)
-    expect(item(items, 201).relatedIds).toEqual(['kz-card-109', 'kz-card-112'])
-    expect(warnings(report, 'abhaengigkeit_zu_verwandt')).toHaveLength(1)
-    expect(warnings(report, 'eltern_zu_verwandt')).toContainEqual({ code: 'eltern_zu_verwandt', ref: '109-201', detail: 'archived' })
+    // 201 is archived and carries no links; the live cards name it. Archived alone refuses nothing.
+    expect(edges).toContainEqual({ id: 'kz-edge-decomposition-201', kind: 'decomposition', from: 'kz-card-109', to: 'kz-card-201' })
+    expect(links).toContainEqual({ id: 'kz-link-112-201', from: 'kz-card-112', to: 'kz-card-201' })
+    expect(report.warnings.filter((w) => w.code === 'eltern_zu_verwandt' || w.code === 'abhaengigkeit_zu_verwandt' ).map((w) => w.ref)).toEqual(['101-102'])
+    // The archived card is still archived in the items, and the items given were not touched.
+    expect(item(items, 201).archived).toBe(true)
+    expect(cards.items.find((i) => i.id === 'kz-card-201')!.archived).toBe(true)
+    // It still counts in the parent's rollup: one of the three leaves of 109 is done.
+    const roll = rollupOf('kz-card-109', graph)
+    expect(roll.total).toBe(3)
+    expect(roll.done).toBe(1)
   })
 
   it('warns about a target outside the converted boards', () => {
@@ -211,14 +217,32 @@ describe('convertLinks', () => {
     expect(report.counts.initiative_umgesetzt).toBe(1)
   })
 
-  it('leaves an archived initiative where it is', () => {
-    const { placements, cards, edges, report } = convert((exp) => {
+  it('keeps the hierarchy of an archived initiative and its cell', () => {
+    const { placements, cards, edges, report, graph } = convert((exp) => {
       replace(exp, 110, { state: 'archived', archivedAt: '2026-02-01T09:00:00Z' })
     })
-    // An archived card takes no parent and is no parent in the Toolkit: no edge touches 110, it keeps its cell.
-    expect(edges.some((e) => e.from === 'kz-card-110' || e.to === 'kz-card-110')).toBe(false)
+    // 110 is archived and still the child of 109 and the parent of 104.
+    expect(edges.map((e) => e.id)).toEqual(['kz-edge-decomposition-103', 'kz-edge-decomposition-104', 'kz-edge-decomposition-110'])
+    expect(warnings(report, 'eltern_zu_verwandt').map((w) => w.detail)).not.toContain('archived')
+    // An archived initiative keeps the cell Task 8 gave it.
     expect(placements.find((p) => p.itemId === 'kz-card-110')).toEqual(cards.placements.find((p) => p.itemId === 'kz-card-110'))
-    expect(warnings(report, 'eltern_zu_verwandt').map((w) => [w.ref, w.detail])).toContainEqual(['109-110', 'archived'])
+    // A live initiative above it is placed by what is below: 110 counts as completed work.
+    const live = graph.items.filter((i) => i.typeId === 'kz-type-initiative' && !i.archived)
+    expect(live.map((i) => i.id)).toEqual(['kz-card-109'])
+    expect(canPlaceInSection('kz-card-109', placements.find((p) => p.itemId === 'kz-card-109')!.laneId, graph)).toBe(true)
+  })
+
+  it('places a live initiative whose children are all discarded in Backlog', () => {
+    const { placements, structure, graph, edges } = convert((exp) => {
+      replace(exp, 110, { state: 'discarded', discardedAt: '2026-02-01T09:00:00Z' })
+      replace(exp, 103, { state: 'discarded', discardedAt: '2026-02-02T09:00:00Z' })
+    })
+    expect(edges.filter((e) => e.from === 'kz-card-109').map((e) => e.to)).toEqual(['kz-card-103', 'kz-card-110'])
+    // Discarded work is not counted: nothing is below, so the bucket is Backlog.
+    expect(rollupOf('kz-card-109', graph).total).toBe(0)
+    const cell = placements.find((p) => p.itemId === 'kz-card-109')!.laneId
+    expect(effectiveStage(structure.lanes, cell)).toBe('backlog')
+    expect(canPlaceInSection('kz-card-109', cell, graph)).toBe(true)
   })
 
   it('agrees with canSetParent and canDepend for everything it wrote', () => {
