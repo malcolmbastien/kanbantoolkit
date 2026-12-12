@@ -41,11 +41,24 @@ describe('htmlToMarkdown', () => {
   })
 
   it('keeps mail, phone and web links and reduces a relative link to its text', () => {
-    expect(htmlToMarkdown('<p><a href="mailto:a@example.invalid">a@example.invalid</a> <a href="tel:+4912345">call</a> <a href="http://example.invalid">old</a></p>')).toBe(
-      '[a@example.invalid](mailto:a@example.invalid) [call](tel:+4912345) [old](http://example.invalid)',
+    expect(htmlToMarkdown('<p><a href="mailto:a@example.invalid">a@example.invalid</a> <a href="http://example.invalid">old</a></p>')).toBe(
+      '[a@example.invalid](mailto:a@example.invalid) [old](http://example.invalid)',
     )
     expect(htmlToMarkdown('<p><a href="/files/x.pdf">the file</a> and <a href="#top">top</a></p>')).toBe('the file and top')
     expect(htmlToMarkdown('<p><a href="https://example.invalid/a (b)">odd</a></p>')).toBe('[odd](https://example.invalid/a%20%28b%29)')
+  })
+
+  it('turns a phone link into text that keeps the number', () => {
+    expect(htmlToMarkdown('<p><a href="tel:+4912345">call</a></p>')).toBe('call (+4912345)')
+    expect(htmlToMarkdown('<p><a href="tel:+49 123-45">+49 123 45</a></p>')).toBe('+49 123 45')
+    expect(htmlToMarkdown('<p><a href="tel:0815">0815</a></p>')).toBe('0815')
+  })
+
+  it('keeps an image from reading as a link, and escapes an oembed address', () => {
+    expect(htmlToMarkdown('<p><img src="/a/b.png">(see above)</p>')).toBe('[Bild: b.png] (see above)')
+    expect(htmlToMarkdown('<oembed url="https://v.invalid/?a=1&amp;b=&quot;x&quot;&lt;"></oembed>')).toBe(
+      '[https://v.invalid/?a=1&b="x"<](https://v.invalid/?a=1&b="x"<)',
+    )
   })
 
   it('drops underline and strike-through but keeps the text; quotes and rules become paragraphs', () => {
@@ -54,6 +67,7 @@ describe('htmlToMarkdown', () => {
   })
 
   it('turns &nbsp; into a space, collapses blank runs and does not escape', () => {
+    expect(htmlToMarkdown('<p>c&#160;d&#xa0;e&nbsp;</p>')).toBe('c d e')
     expect(htmlToMarkdown('<p>a&nbsp;b</p><p>&nbsp;</p><p></p><p><br></p><p>snake_case * 2</p>')).toBe('a b\n\nsnake_case * 2')
   })
 

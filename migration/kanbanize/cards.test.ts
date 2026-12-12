@@ -159,6 +159,7 @@ describe('convertCards', () => {
     expect(item(items, 102).checklist).toHaveLength(200)
     expect(item(items, 102).checklist![0]!.text).toHaveLength(2_000)
     expect(report.warnings).toContainEqual({ code: 'checkliste_gekuerzt', ref: '102', detail: '201' })
+    expect(report.warnings).toContainEqual({ code: 'text_gekuerzt', ref: '102', detail: '2500' })
   })
 
   it('carries ticked criteria under the id of the card’s own lane', () => {
@@ -205,12 +206,18 @@ describe('convertCards', () => {
       edit(exp, 112, { times: { ...times, firstRequestTime: times.createdAt, firstStartTime: null } })
     })
     expect(item(items, 112).log!.map((e) => e.kind)).toEqual(['created'])
-    // Request and start at the same moment: one entry, for the first of them.
+    // Request and start at the same moment (Backlog straight to In Progress): the later stage is kept.
     const same = convert((exp) => {
       const times = exp.cards.find((c) => c.id === 112)!.times
       edit(exp, 112, { times: { ...times, firstStartTime: times.firstRequestTime } })
     })
-    expect(item(same.items, 112).log!.map((e) => e.toStage ?? e.kind)).toEqual(['created', 'notStarted'])
+    expect(item(same.items, 112).log!.map((e) => e.toStage ?? e.kind)).toEqual(['created', 'inProgress'])
+    // Start and end at the same moment: done is kept.
+    const ended = convert((exp) => {
+      const times = exp.cards.find((c) => c.id === 201)!.times
+      edit(exp, 201, { times: { ...times, lastEndTime: times.firstStartTime } })
+    })
+    expect(item(ended.items, 201).log!.map((e) => e.toStage ?? e.kind)).toEqual(['created', 'notStarted', 'done', 'noted', 'archived'])
   })
 
   it('moves a card to done at its last end time only when it is in section 4 or 5, or archived', () => {
@@ -347,6 +354,55 @@ describe('convertCards', () => {
     expect(item(items, 104).log!.find((e) => e.kind === 'noted')!.by).toBeUndefined()
   })
 
+  it('reports every text cut to a limit with the card id', () => {
+    const long = '<p>' + 'y'.repeat(2_100) + '</p>'
+    const { items, report } = convert((exp) => {
+      edit(exp, 102, { blockComment: long })
+      edit(exp, 108, { checkedCriteria: exp.cards.find((c) => c.id === 108)!.checkedCriteria.map((t) => ({ ...t, comment: long })) })
+      edit(exp, 301, { discardComment: long })
+      exp.comments.set(112, [{ id: 5, type: 'regular', text: long, authorUserId: 1, createdAt: '2026-01-10T09:00:00Z', lastModified: '2026-01-10T09:00:00Z' }])
+    })
+    expect(item(items, 102).blockedReason).toHaveLength(2_000)
+    const cut = report.warnings.filter((w) => w.code === 'text_gekuerzt').map((w) => w.ref)
+    expect(cut.sort()).toEqual(['102', '108', '108', '112', '301'])
+  })
+
+  it('reports values it drops, with the card id', () => {
+    const { report, items } = convert((exp) => {
+      edit(exp, 101, { priority: 9, color: 'red' })
+      edit(exp, 112, { times: { ...exp.cards.find((c) => c.id === 112)!.times, createdAt: '' } })
+      edit(exp, 108, { checkedCriteria: exp.cards.find((c) => c.id === 108)!.checkedCriteria.map((t) => ({ ...t, checkedAt: 'never' })) })
+      edit(exp, 109, { typeId: 77 })
+      exp.comments.set(104, [
+        { id: 1, type: 'regular', text: '<p>x</p>', authorUserId: 1, createdAt: '', lastModified: '' },
+        { id: 2, type: 'regular', text: '<p> </p>', authorUserId: 1, createdAt: '2026-01-10T09:00:00Z', lastModified: '' },
+      ])
+    })
+    const codes = report.warnings.map((w) => `${w.code}:${w.ref}`)
+    for (const expected of ['prioritaet_unbekannt:101', 'farbe_unbekannt:101', 'zeit_fehlt:112', 'art_fehlt:109']) expect(codes, expected).toContain(expected)
+    expect(codes.filter((c) => c === 'eintrag_ohne_zeit:108')).toHaveLength(2)
+    expect(codes.filter((c) => c === 'eintrag_ohne_zeit:104')).toHaveLength(2)
+    expect(item(items, 108).criteriaChecks).toBeUndefined()
+  })
+
+  it('warns about a tick on a card whose lane was replaced', () => {
+    const { report } = convert((exp) => edit(exp, 202, { checkedCriteria: [{ itemId: 1, comment: '', checkedAt: '2026-01-10T09:00:00Z' }] }))
+    expect(report.warnings).toContainEqual({ code: 'kriterium_ohne_zelle', ref: '202', detail: '1' })
+  })
+
+  it('names a card of a converted board that has no cell, and still counts one out of scope', () => {
+    const exp = readExport(FIXTURE)
+    edit(exp, 111, { boardId: 99 })
+    const report = newReport()
+    const structure = convertStructure(exp, [20], report)
+    const real = structure.cellFor
+    structure.cellFor = (card) => (card.id === 104 ? undefined : real(card))
+    const { items } = convertCards(exp, structure, report)
+    expect(items.some((i) => i.id === 'kz-card-104')).toBe(false)
+    expect(report.warnings.filter((w) => w.code === 'karte_ohne_platz')).toEqual([{ code: 'karte_ohne_platz', ref: '104' }])
+    expect(report.counts.karten_ausserhalb).toBe(1)
+  })
+
   it('keeps titles and texts out of the report', () => {
     const { report, exp } = convert((e) => edit(e, 108, { title: 'T'.repeat(400) }))
     const printed = JSON.stringify(report)
@@ -354,7 +410,7 @@ describe('convertCards', () => {
       if (card.title.length > 4) expect(printed, String(card.id)).not.toContain(card.title)
       for (const comment of exp.comments.get(card.id) ?? []) expect(printed).not.toContain(comment.text)
     }
-    expect(report.warnings).toContainEqual({ code: 'titel_gekuerzt', ref: '108' })
+    expect(report.warnings).toContainEqual({ code: 'text_gekuerzt', ref: '108', detail: '400' })
   })
 
   it('produces items the server accepts unchanged', () => {

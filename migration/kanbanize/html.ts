@@ -15,7 +15,8 @@ import TurndownService from 'turndown'
  * - `oembed`: a link to its `url`;
  * - underline, strike-through: the text stays, the mark goes;
  * - block quote and horizontal rule: plain paragraphs;
- * - links: `mailto:`, `tel:`, `http:` and `https:` stay links, a relative link keeps its text only;
+ * - links: `mailto:`, `http:` and `https:` stay links (the Toolkit renders no others); a `tel:` link becomes
+ *   text that keeps the number, a relative link keeps its text only;
  * - `&nbsp;` is a normal space; runs of blank lines collapse.
  */
 
@@ -28,7 +29,7 @@ interface Element {
 }
 
 const CELL_END = ''
-const KEPT_SCHEMES = /^(https?|mailto|tel):/i
+const KEPT_SCHEMES = /^(https?|mailto):/i
 
 /** `a/b/file%20x.png?v=1` → `file x.png`. */
 function fileNameOf(src: string): string {
@@ -43,6 +44,20 @@ function fileNameOf(src: string): string {
 /** A link target that survives the Toolkit's renderer, which stops a target at a space or `)`. */
 function target(href: string): string {
   return href.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29')
+}
+
+/** A phone link as text: the label if it already shows the number, else the label with the number after it. */
+function telText(label: string, href: string): string {
+  let number = href.replace(/^tel:/i, '').trim()
+  try {
+    number = decodeURIComponent(number)
+  } catch {
+    // keep it as written
+  }
+  const digits = number.replace(/\D/g, '')
+  if (!label) return number
+  if (digits && label.replace(/\D/g, '').includes(digits)) return label
+  return `${label} (${number})`
 }
 
 function makeService(): TurndownService {
@@ -63,6 +78,7 @@ function makeService(): TurndownService {
     replacement: (content, node) => {
       const href = (node as Element).getAttribute('href')?.trim() ?? ''
       const label = content.trim().replace(/[[\]]/g, '')
+      if (/^tel:/i.test(href)) return telText(label, href)
       if (!KEPT_SCHEMES.test(href)) return label
       return `[${label || href}](${target(href)})`
     },
@@ -75,7 +91,10 @@ function makeService(): TurndownService {
       // A scheme, or `//host/...`, is somebody else's server: not a file of this card.
       if (!src || /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) return ''
       const name = fileNameOf(src)
-      return name ? `[Bild: ${name}]` : ''
+      if (!name) return ''
+      // A `(` right after the brackets would read as the target of a link.
+      const next = (node as unknown as { nextSibling: { nodeType: number; textContent: string | null } | null }).nextSibling
+      return `[Bild: ${name}]${next?.nodeType === 3 && next.textContent?.startsWith('(') ? ' ' : ''}`
     },
   })
 
@@ -140,10 +159,14 @@ let service: TurndownService | undefined
 export function htmlToMarkdown(html: string): string {
   service ??= makeService()
   const prepared = html
-    .replace(/<oembed\b[^>]*?\burl\s*=\s*(["'])(.*?)\1[^>]*>(?:\s*<\/oembed>)?/gi, (_m, _q, url: string) => `<a href="${url}">${url}</a>`)
+    .replace(/<oembed\b[^>]*?\burl\s*=\s*(["'])(.*?)\1[^>]*>(?:\s*<\/oembed>)?/gi, (_m, _q, url: string) => {
+      const safe = decode(url).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      return `<a href="${safe}">${safe}</a>`
+    })
     .replace(/&nbsp;| /g, ' ')
   return service
     .turndown(prepared)
+    .replace(/\u00a0/g, ' ')
     .replace(/[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()

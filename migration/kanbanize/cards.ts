@@ -44,6 +44,13 @@ function day(value: string | null | undefined): string | undefined {
   return value && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : undefined
 }
 
+/** `text` cut to `limit`; a cut is reported with the card id and the length it had. */
+function clip(text: string, limit: number, report: Report, cardId: number): string {
+  if (text.length <= limit) return text
+  warn(report, 'text_gekuerzt', String(cardId), String(text.length))
+  return text.slice(0, limit)
+}
+
 /** What the conversion of one card shares with its helpers. */
 interface Context {
   exp: KzExport
@@ -76,7 +83,10 @@ function userId(kzId: number | null, context: Context, missing: Set<number>): st
 function kindOf(card: KzCard, context: Context): string | undefined {
   if (card.typeId === null) return undefined
   const type = context.exp.cardTypes.find((t) => t.id === card.typeId)
-  if (!type) return undefined
+  if (!type) {
+    warn(context.report, 'art_fehlt', String(card.id), String(card.typeId))
+    return undefined
+  }
   const board = context.structure.boards.find((b) => b.id === `kz-board-${card.boardId}`)
   if (!board) return undefined
   const id = `kz-kind-${type.id}`
@@ -114,8 +124,7 @@ function tagsOf(card: KzCard, context: Context): string[] {
 function titleOf(card: KzCard, report: Report): string {
   const title = card.title.trim()
   if (!title) return NO_TITLE
-  if (title.length > LIMITS.title) warn(report, 'titel_gekuerzt', String(card.id))
-  return title.slice(0, LIMITS.title)
+  return clip(title, LIMITS.title, report, card.id)
 }
 
 /** The Markdown of the description, shortened to the limit; the original HTML goes to `oversized`. */
@@ -141,9 +150,12 @@ function fieldsOf(card: KzCard, initiative: boolean, context: Context, missing: 
   const assignees = [...new Set([card.ownerUserId, ...card.coOwnerIds].map((id) => userId(id, context, missing)).filter((id): id is string => id !== undefined))]
   if (assignees.length > 0) fields.assignees = assignees
   const color = card.color.replace(/^#/, '').toLowerCase()
-  if (/^[0-9a-f]{6}$/.test(color) && color !== DEFAULT_COLOR) fields.color = color
+  if (/^[0-9a-f]{6}$/.test(color)) {
+    if (color !== DEFAULT_COLOR) fields.color = color
+  } else if (card.color !== '') warn(context.report, 'farbe_unbekannt', String(card.id))
   const priority = card.priority === null ? undefined : PRIORITY[card.priority]
   if (priority) fields.priority = priority
+  else if (card.priority !== null && card.priority !== 3) warn(context.report, 'prioritaet_unbekannt', String(card.id), String(card.priority))
   const targetStartDate = day(card.plannedStartDate)
   if (targetStartDate) fields.targetStartDate = targetStartDate
   const targetEndDate = day(card.plannedEndDate)
@@ -153,7 +165,7 @@ function fieldsOf(card: KzCard, initiative: boolean, context: Context, missing: 
   if (card.revision !== null) fields.rev = card.revision
   if (card.isBlocked) {
     fields.blocked = true
-    if (card.blockComment) fields.blockedReason = htmlToText(card.blockComment).slice(0, LIMITS.text)
+    if (card.blockComment) fields.blockedReason = clip(htmlToText(card.blockComment), LIMITS.text, context.report, card.id)
   }
   return fields
 }
@@ -165,7 +177,7 @@ function checklistOf(card: KzCard, context: Context, missing: Set<number>): Chec
   if (ordered.length > LIMITS.checklist) warn(context.report, 'checkliste_gekuerzt', String(card.id), String(ordered.length))
   return ordered.slice(0, LIMITS.checklist).map((task): ChecklistEntry => {
     const doneAt = ms(task.finishedAt)
-    const entry: ChecklistEntry = { id: `kz-sub-${task.id}`, text: htmlToText(task.description).slice(0, LIMITS.text), done: doneAt !== undefined }
+    const entry: ChecklistEntry = { id: `kz-sub-${task.id}`, text: clip(htmlToText(task.description), LIMITS.text, context.report, card.id), done: doneAt !== undefined }
     const assigneeId = userId(task.ownerUserId, context, missing)
     if (assigneeId) entry.assigneeId = assigneeId
     const dueDate = day(task.deadline)
@@ -176,16 +188,22 @@ function checklistOf(card: KzCard, context: Context, missing: Set<number>): Chec
 }
 
 /** The ticked exit criteria, under the id of the card's own Kanbanize lane (the lane the criteria were copied for). */
-function criteriaChecksOf(card: KzCard, report: Report): CriterionCheck[] {
+function criteriaChecksOf(card: KzCard, substituted: 'lane' | 'column' | undefined, report: Report): CriterionCheck[] {
   const seen = new Set<string>()
   const checks: CriterionCheck[] = []
   for (const tick of card.checkedCriteria) {
     const at = ms(tick.checkedAt)
     const criterionId = `kz-crit-${tick.itemId}-${card.laneId}`
-    if (at === undefined || seen.has(criterionId)) continue
+    if (at === undefined) {
+      warn(report, 'eintrag_ohne_zeit', String(card.id), 'Haken')
+      continue
+    }
+    if (seen.has(criterionId)) continue
     seen.add(criterionId)
+    // The criteria exist for the lanes of the structure only; a card put into another lane ticked one that is not there.
+    if (substituted === 'lane') warn(report, 'kriterium_ohne_zelle', String(card.id), String(tick.itemId))
     const check: CriterionCheck = { criterionId, at }
-    const note = htmlToText(tick.comment).slice(0, LIMITS.text)
+    const note = clip(htmlToText(tick.comment), LIMITS.text, report, card.id)
     if (note) check.note = note
     checks.push(check)
   }
@@ -229,27 +247,29 @@ function historyOf(card: KzCard, boardId: string, createdById: string | undefine
   const createdAt = ms(card.times.createdAt)
   if (createdAt !== undefined) drafts.push({ at: createdAt, kind: 'created', ...(createdById ? { by: createdById } : {}) })
 
-  let last = createdAt
   const reached: [Stage, string | null, boolean][] = [
     ['notStarted', card.times.firstRequestTime, true],
     ['inProgress', card.times.firstStartTime, true],
     ['done', card.times.lastEndTime, finished(card)],
   ]
-  for (const [toStage, time, applies] of reached) {
+  const stages = reached.flatMap(([toStage, time, applies]) => {
     const at = applies ? ms(time) : undefined
-    if (at === undefined || at === last) continue
-    last = at
+    return at === undefined ? [] : [{ toStage, at }]
+  })
+  // Two stages at one moment (a card straight from Backlog to In Progress): the later one is where it went.
+  // A stage at the moment of creation is where it was made, not a move.
+  for (const { toStage, at } of stages.filter((s, i) => !stages.slice(i + 1).some((later) => later.at === s.at) && s.at !== createdAt)) {
     drafts.push({ at, kind: 'moved', note: `into ${STAGE_NOTE[toStage]}`, boardId, toStage })
   }
 
   if (initiative) {
     const column = context.exp.structures.get(card.boardId)?.columns.find((c) => c.id === card.columnId)
     const at = ms(card.times.inCurrentPositionSince) ?? createdAt
-    if (column && at !== undefined) drafts.push({ at, kind: 'noted', note: `Kanbanize column: ${column.name}`.slice(0, LIMITS.text) })
+    if (column && at !== undefined) drafts.push({ at, kind: 'noted', note: clip(`Kanbanize column: ${column.name}`, LIMITS.text, context.report, card.id) })
   }
 
   for (const comment of context.exp.comments.get(card.id) ?? []) {
-    const entry = commentEntry(comment, context, missing)
+    const entry = commentEntry(card.id, comment, context, missing)
     if (entry) drafts.push(entry)
   }
   if ((context.exp.comments.get(card.id)?.length ?? 0) < card.commentCount) {
@@ -262,7 +282,7 @@ function historyOf(card: KzCard, boardId: string, createdById: string | undefine
     if (at !== undefined) drafts.push({ at, kind: 'archived' })
   } else if (card.state === 'discarded') {
     const at = ms(card.discardedAt)
-    const note = card.discardComment ? htmlToText(card.discardComment).slice(0, LIMITS.text) : ''
+    const note = card.discardComment ? clip(htmlToText(card.discardComment), LIMITS.text, context.report, card.id) : ''
     if (at !== undefined) drafts.push({ at, kind: 'discarded', ...(note ? { note } : {}) })
   }
 
@@ -272,13 +292,15 @@ function historyOf(card: KzCard, boardId: string, createdById: string | undefine
   return ordered.slice(0, LIMITS.log).map((draft, i) => ({ id: `kz-log-${card.id}-${i + 1}`, ...draft }))
 }
 
-function commentEntry(comment: KzComment, context: Context, missing: Set<number>): Draft | undefined {
+function commentEntry(cardId: number, comment: KzComment, context: Context, missing: Set<number>): Draft | undefined {
   const at = ms(comment.createdAt)
   const text = htmlToText(comment.text)
-  if (at === undefined || !text) return undefined
-  if (text.length > LIMITS.text) count(context.report, 'kommentare_gekuerzt')
+  if (at === undefined || !text) {
+    warn(context.report, 'eintrag_ohne_zeit', String(cardId), at === undefined ? 'Kommentar ohne Zeit' : 'Kommentar ohne Text')
+    return undefined
+  }
   const by = userId(comment.authorUserId, context, missing)
-  return { at, kind: 'noted', note: text.slice(0, LIMITS.text), ...(by ? { by } : {}) }
+  return { at, kind: 'noted', note: clip(text, LIMITS.text, context.report, cardId), ...(by ? { by } : {}) }
 }
 
 // ---- entry point ---------------------------------------------------------------------------------
@@ -300,20 +322,25 @@ export function convertCards(exp: KzExport, structure: Structure, report: Report
     initiativeType: initiativeTypeId(structure.issueTypes),
   }
   const missingUsers = new Set<number>()
+  const boards = new Set(structure.boards.map((b) => b.id))
 
   for (const card of exp.cards) {
     const cell = structure.cellFor(card)
     if (!cell) {
-      count(report, 'karten_ausserhalb')
+      // Out of scope, or a converted board whose cell the structure cannot name: the second is a fault.
+      if (boards.has(`kz-board-${card.boardId}`)) warn(report, 'karte_ohne_platz', String(card.id))
+      else count(report, 'karten_ausserhalb')
       continue
     }
     if (cell.substituted) warn(report, 'platz_ersetzt', String(card.id), cell.substituted)
 
     const initiative = structure.isInitiativeFlow(card.workflowId)
+    const created = ms(card.times.createdAt)
+    if (created === undefined) warn(report, 'zeit_fehlt', String(card.id))
     const fields = fieldsOf(card, initiative, context, missingUsers)
     const description = descriptionOf(card, result, report)
     const checklist = checklistOf(card, context, missingUsers)
-    const criteriaChecks = criteriaChecksOf(card, report)
+    const criteriaChecks = criteriaChecksOf(card, cell.substituted, report)
     const log = historyOf(card, cell.boardId, fields.createdById, initiative, context, missingUsers)
 
     result.items.push({
@@ -322,7 +349,7 @@ export function convertCards(exp: KzExport, structure: Structure, report: Report
       ...(description ? { description } : {}),
       typeId: typeOf(card, initiative, context),
       ...fields,
-      createdAt: ms(card.times.createdAt) ?? 0,
+      createdAt: created ?? 0,
       ...stateOf(card, report),
       ...(checklist.length > 0 ? { checklist } : {}),
       ...(criteriaChecks.length > 0 ? { criteriaChecks } : {}),
