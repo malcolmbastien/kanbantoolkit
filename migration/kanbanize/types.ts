@@ -138,7 +138,13 @@ export interface KzSubtask {
 /** `type` is the raw `link_type`: child, parent, relative, predecessor or successor. */
 export type KzLinkType = 'child' | 'parent' | 'relative' | 'predecessor' | 'successor'
 
-/** A link as seen from the card that holds it: `cardId` is the other end. It may be outside the export. */
+/**
+ * A link as seen from the card that holds it. `type` is the role of the linked card relative to this
+ * card: `{ cardId: 105, type: 'predecessor' }` on card 104 means 105 is the predecessor of 104. Among
+ * live cards a link is written on both cards with the inverse type (child and parent, predecessor
+ * and successor, relative and relative). Archived and discarded cards carry no links, so a link to
+ * one exists on the live side only. `cardId` may also be outside the export.
+ */
 export interface KzLink {
   cardId: number
   type: KzLinkType

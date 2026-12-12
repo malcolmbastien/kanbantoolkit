@@ -41,8 +41,8 @@ Lane 99 and column 999 do not exist in the structure.
 | 109 Open day programme | live | 4, 41, 4003 | initiative with children 110 and 103; planned start and end; owner, type, priority 2, tag |
 | 110 Stage talks | live | 4, 41, 4002 | initiative that is a child of 109 and the parent of card 104 |
 | 111 Season timeline | live | 5, 51, 5003 | card in the timeline workflow with planned start and end |
-| 112 Sweep the yard | live | 1, 11, 1001 | bare card with every default; the single file has `priority: null` |
-| 201 Old poster design | archived (page 1) | 2, 21, 2003 | card of a disabled workflow; `last_comment` only; its single file brings a link, a tag, a sticker and a co-owner |
+| 112 Sweep the yard | live | 1, 11, 1001 | bare card with every default; the single file has `priority: null`; link relative to the archived card 201 (one-sided) |
+| 201 Old poster design | archived (page 1) | 2, 21, 2003 | card of a disabled workflow; `last_comment` only; no single file, no links of its own (112 links to it) |
 | 202 Retired idea | archived (page 1) | 1, 99, 1001 | lane that no longer exists |
 | 203 Cancelled stall | archived (page 2) | 1, 11, 999 | column that no longer exists |
 | 301 Duplicate booking | discarded | 1, 12, 1002 | discarded card, no comment, no discard comment |
@@ -53,8 +53,8 @@ entries: 5001 and 5002 exist on disk with correct `bytes` and `sha256` (5002 has
 
 ### Assumptions about the layout
 
-`export-aufbau.md` lists keys and types, not how a single file is wrapped. The fixture stores
-`rohdaten/cards/<id>.json` as one bare card object and `rohdaten/comments/<id>.json` as a bare list of
-comments; the reader also accepts a `{ "data": ... }` wrapper and a one-element list for a card file.
-Check boxes in a description are written as `<input type="checkbox">` items. Neither is confirmed
-against the real files.
+As in the real export, `rohdaten/cards/<id>.json` is `{ "data": { card } }` and
+`rohdaten/comments/<id>.json` is `{ "data": [ comments ] }`; the reader also accepts the bare forms.
+Links among live cards are written on both cards with the inverse type; `link_type` is the role of the
+linked card relative to the card that holds the link. Check boxes in a description use the CKEditor
+`todo-list` markup of the real export.

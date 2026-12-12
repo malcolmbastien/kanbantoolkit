@@ -177,7 +177,7 @@
     "type_id": null,
     "color": "34a97b",
     "is_blocked": 0,
-    "description": "<h2>Flyer checklist</h2><ul><li>Pick the paper</li><li>Proof the text</li></ul><p>Template: <a href=\"https://example.invalid/flyer\">flyer template</a></p><table><tbody><tr><th>Size</th><th>Copies</th></tr><tr><td>A5</td><td>200</td></tr></tbody></table><ul class=\"task-list\"><li><input type=\"checkbox\" checked=\"checked\"> Text approved</li><li><input type=\"checkbox\"> Paper ordered</li></ul>",
+    "description": "<h2>Flyer checklist</h2><ul><li>Pick the paper</li><li>Proof the text</li></ul><p>Template: <a href=\"https://example.invalid/flyer\">flyer template</a></p><table><tbody><tr><th>Size</th><th>Copies</th></tr><tr><td>A5</td><td>200</td></tr></tbody></table><ul class=\"todo-list\"><li><label class=\"todo-list__label\"><input type=\"checkbox\" checked=\"checked\" disabled=\"disabled\"><span class=\"todo-list__label__description\">Text approved</span></label></li><li><label class=\"todo-list__label\"><input type=\"checkbox\" disabled=\"disabled\"><span class=\"todo-list__label__description\">Paper ordered</span></label></li></ul>",
     "size": null,
     "priority": 3,
     "deadline": null,

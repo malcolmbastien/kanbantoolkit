@@ -43,9 +43,10 @@ describe('readExport', () => {
     const old = cards.find((c) => c.id === 201)!
     expect(old).toMatchObject({ state: 'archived', columnId: 2003, laneId: 21, section: null, position: null })
     expect(old.archivedAt).not.toBeNull()
-    // the single file of an archived card still brings its links and tags
-    expect(old.linkedCards).toEqual([{ cardId: 101, type: 'relative' }])
-    expect(old.tagIds).toEqual([3])
+    // archived cards carry no links of their own; the live card names them
+    expect(old.linkedCards).toEqual([])
+    expect(old.tagIds).toEqual([])
+    expect(cards.find((c) => c.id === 112)!.linkedCards).toEqual([{ cardId: 201, type: 'relative' }])
     // ids that no longer exist in the structure are kept as they are
     expect(cards.find((c) => c.id === 202)).toMatchObject({ laneId: 99, columnId: 1001 })
     expect(cards.find((c) => c.id === 203)).toMatchObject({ laneId: 11, columnId: 999 })
@@ -126,6 +127,17 @@ describe('readExport', () => {
     expect(exp.tags.map((t) => t.id)).toEqual([1, 2, 3])
   })
 
+  it('reads a bare card file and a bare comment file too', () => {
+    const dir = copyOfFixture()
+    for (const [path, pick] of [['cards/101.json', 'data'], ['comments/106.json', 'data']] as const) {
+      const file = join(dir, 'rohdaten', path)
+      writeFileSync(file, JSON.stringify(JSON.parse(readFileSync(file, 'utf8'))[pick]))
+    }
+    const exp = readExport(dir)
+    expect(exp.cards.find((c) => c.id === 101)!.linkedCards).toHaveLength(2)
+    expect(exp.comments.get(106)).toHaveLength(2)
+  })
+
   it('takes comments from the comment file, else last_comment, else nothing', () => {
     const { comments } = readExport(FIXTURE)
     expect(comments.size).toBe(16)
@@ -149,7 +161,9 @@ describe('readExport', () => {
     ])
     expect(blocked.attachments).toEqual([{ id: 5003, fileName: 'hall-plan.txt', link: 'https://example.invalid/files/5003' }])
     const rich = cards.get(103)!
-    for (const part of ['<h2>', '<ul>', '<a href=', '<table>', 'type="checkbox"']) expect(rich.description).toContain(part)
+    for (const part of ['<h2>', '<ul>', '<a href=', '<table>', 'class="todo-list"']) expect(rich.description).toContain(part)
+    expect(rich.description.match(/<input type="checkbox"/g)).toHaveLength(2)
+    expect(rich.description.match(/checked="checked"/g)).toHaveLength(1)
     expect(rich).toMatchObject({ typeId: null, ownerUserId: null, tagIds: [1, 2] })
     expect(rich.stickers).toEqual([{ id: 1, stickerId: 1 }, { id: 2, stickerId: 2 }])
     expect(cards.get(104)).toMatchObject({ priority: 4, plannedStartDate: '2026-04-01', plannedEndDate: '2026-04-10' })
@@ -160,6 +174,22 @@ describe('readExport', () => {
     expect(cards.get(109)).toMatchObject({ workflowId: 4, laneId: 41 })
     expect(cards.get(109)!.linkedCards.map((l) => l.type)).toEqual(['child', 'child'])
     expect(cards.get(111)).toMatchObject({ workflowId: 5, laneId: 51 })
+  })
+
+  it('writes every link between live cards on both ends with the inverse type', () => {
+    const cards = readExport(FIXTURE).cards
+    const live = new Map(cards.filter((c) => c.state === 'live').map((c) => [c.id, c]))
+    const inverse = { child: 'parent', parent: 'child', relative: 'relative', predecessor: 'successor', successor: 'predecessor' } as const
+    let checked = 0
+    for (const card of live.values()) {
+      for (const link of card.linkedCards) {
+        const other = live.get(link.cardId)
+        if (!other) continue
+        expect(other.linkedCards).toContainEqual({ cardId: card.id, type: inverse[link.type] })
+        checked++
+      }
+    }
+    expect(checked).toBeGreaterThan(8)
   })
 
   it('keeps a long description and falls back to the list when there is no single file', () => {
