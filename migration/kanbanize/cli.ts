@@ -1,5 +1,5 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { DEFAULT_BOARDS, buildBericht, convert, describeError, summaryLines } from './convert.ts'
 import { readExport } from './read.ts'
@@ -21,15 +21,28 @@ interface Command {
 
 class UsageError extends Error {}
 
-/** Writes `text` to `path` under a temporary name first, so a failure leaves no half-written file behind. */
-function writeAtomically(path: string, text: string): void {
-  const temporary = `${path}.${process.pid}.tmp`
+/**
+ * Writes the three outputs of one run into a fresh directory beside `out` (same parent, so a rename
+ * stays on one file system) and only then replaces `workspace.json`, `bericht.json` and `ueberlang/`
+ * in `out`. Other files in `out` are left alone. On an error the temporary directory is removed and
+ * `out` is as it was (a failure while moving the three into place is the one case that can leave a mix).
+ */
+function writeOutputs(out: string, files: { workspace: string; bericht: string; oversized: { cardId: number; html: string }[] }): void {
+  mkdirSync(dirname(out), { recursive: true })
+  const staging = mkdtempSync(join(dirname(out), `.${basename(out)}.neu-`))
   try {
-    writeFileSync(temporary, text)
-    renameSync(temporary, path)
-  } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
+    mkdirSync(join(staging, 'ueberlang'))
+    for (const { cardId, html } of files.oversized) writeFileSync(join(staging, 'ueberlang', `${cardId}.html`), html)
+    writeFileSync(join(staging, 'bericht.json'), files.bericht)
+    writeFileSync(join(staging, 'workspace.json'), files.workspace)
+
+    mkdirSync(out, { recursive: true })
+    rmSync(join(out, 'ueberlang'), { recursive: true, force: true })
+    renameSync(join(staging, 'ueberlang'), join(out, 'ueberlang'))
+    renameSync(join(staging, 'bericht.json'), join(out, 'bericht.json'))
+    renameSync(join(staging, 'workspace.json'), join(out, 'workspace.json'))
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
   }
 }
 
@@ -48,15 +61,13 @@ const COMMANDS: Record<string, Command> = {
     run(values) {
       const boards = boardsOf(values.boards)
       const out = resolve(values.out!)
-      // Everything is worked out before the first file is written.
       const converted = convert(readExport(resolve(values.export!)), { boards })
       const bericht = buildBericht(converted)
-      const workspace = JSON.stringify(converted.workspace)
-
-      mkdirSync(join(out, 'ueberlang'), { recursive: true })
-      for (const { cardId, html } of converted.oversized) writeFileSync(join(out, 'ueberlang', `${cardId}.html`), html)
-      writeFileSync(join(out, 'bericht.json'), `${JSON.stringify(bericht, null, 2)}\n`)
-      writeAtomically(join(out, 'workspace.json'), workspace)
+      writeOutputs(out, {
+        workspace: JSON.stringify(converted.workspace),
+        bericht: `${JSON.stringify(bericht, null, 2)}\n`,
+        oversized: converted.oversized,
+      })
 
       for (const line of summaryLines(bericht)) console.log(line)
       console.log(`workspace.json: ${join(out, 'workspace.json')}`)

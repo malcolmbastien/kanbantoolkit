@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,7 +12,7 @@ import { parseWorkspace } from '../../server/workspace/validate.ts'
 import { readDesign } from '../../server/workspace/structure.ts'
 import type { Workspace } from '../../server/workspace/types.ts'
 import { NONE_TYPE_ID } from '../../src/domain/board.ts'
-import { FATAL, buildBericht, convert, describeError, summaryLines } from './convert.ts'
+import { FATAL, assertComplete, assertNothingCut, buildBericht, convert, describeError, summaryLines } from './convert.ts'
 import { readExport } from './read.ts'
 import type { KzCard, KzExport } from './types.ts'
 
@@ -177,6 +177,45 @@ describe('convert', () => {
   })
 })
 
+describe('the guards on the assembled workspace', () => {
+  const copy = () => JSON.parse(JSON.stringify(run().workspace)) as Workspace
+
+  it('passes the converted fixture', () => {
+    const ws = copy()
+    expect(() => assertComplete(ws)).not.toThrow()
+    expect(() => assertNothingCut(ws)).not.toThrow()
+  })
+
+  it('refuses a card without a placement', () => {
+    const ws = copy()
+    ws.placements = ws.placements.filter((p) => p.itemId !== 'kz-card-112')
+    expect(() => assertComplete(ws)).toThrowError('Card 112 has no place')
+  })
+
+  it('refuses a board with two initiatives flows, and one with none', () => {
+    const two = copy()
+    two.flows.push({ ...two.flows.find((f) => f.kind === 'initiatives')!, id: 'kz-flow-extra' })
+    expect(() => assertComplete(two)).toThrowError('Board kz-board-20 has 2 initiatives flows, not one')
+    const none = copy()
+    none.flows = none.flows.filter((f) => f.kind !== 'initiatives')
+    expect(() => assertComplete(none)).toThrowError('Board kz-board-20 has 0 initiatives flows, not one')
+  })
+
+  it('refuses a card the server would change, naming the card and the field but not the value', () => {
+    const upper = copy()
+    upper.items.find((i) => i.id === 'kz-card-102')!.color = 'E67E22'
+    expect(() => assertNothingCut(upper)).toThrowError('Card 102: the server would change the field color')
+    const long = copy()
+    long.items.find((i) => i.id === 'kz-card-112')!.title = 'T'.repeat(301)
+    expect(() => assertNothingCut(long)).toThrowError('Card 112: the server would change the field title')
+    try {
+      assertNothingCut(long)
+    } catch (error) {
+      expect((error as Error).message).not.toContain('TTTT')
+    }
+  })
+})
+
 describe('the report', () => {
   /** Every text of the export that must never show up in what is written or printed. */
   function secrets(exp: KzExport): string[] {
@@ -248,7 +287,8 @@ describe('the import', () => {
   }
 
   it('imports into an empty instance', async () => {
-    const { workspace } = run()
+    // Card 102 gets what the fixture only has on 101: ticked criteria. It has a colour, checklist details and related cards already.
+    const { workspace } = run((exp) => replace(exp, 102, { checkedCriteria: exp.cards.find((c) => c.id === 101)!.checkedCriteria }))
     const db = database()
     const app = createApp({ database: () => db, clientIp: () => '203.0.113.9' })
     const request = (path: string, init: RequestInit = {}) => app.request(path, init, { AUTH_DEV: '1' })
@@ -289,6 +329,18 @@ describe('the import', () => {
     expect(card(back.items, 101).relatedIds!.length).toBeGreaterThan(0)
     expect(card(back.items, 103).relatedIds).toContain('kz-card-101')
 
+    // One card with colour, checklist details, ticks and related cards, whole. Left out: `log`, which the
+    // workspace read does not return (history is read on its own), and `rev` when the export gave the card none (the server counts it).
+    const sent = JSON.parse(JSON.stringify(card(workspace.items, 102))) as Record<string, unknown>
+    const got = { ...card(back.items, 102) } as Record<string, unknown>
+    expect(sent.color).toBe('e67e22')
+    expect((sent.checklist as unknown[]).length).toBeGreaterThan(0)
+    expect((sent.criteriaChecks as unknown[]).length).toBeGreaterThan(0)
+    expect((sent.relatedIds as unknown[]).length).toBeGreaterThan(0)
+    if (!('rev' in sent)) delete got.rev
+    delete sent.log
+    expect(got).toEqual(sent)
+
     // A cell with a kind and exit criteria (1006 has three, 1004 is an activity, 1005 a queue).
     const cell = back.lanes.find((l) => l.id === 'kz-col-1006-11')!
     expect(cell.exitCriteria).toEqual(workspace.lanes.find((l) => l.id === 'kz-col-1006-11')!.exitCriteria)
@@ -324,6 +376,42 @@ describe('the command', () => {
       }
     } finally {
       rmSync(out, { recursive: true, force: true })
+    }
+  })
+
+  it('replaces the last run as a whole and leaves other files alone', () => {
+    const out = temp()
+    try {
+      const args = ['konvertieren', '--export', FIXTURE, '--boards', '20', '--out', out]
+      expect(cli(...args).status).toBe(0)
+      // A later run shortens fewer descriptions: what the first run left behind must not stay.
+      writeFileSync(join(out, 'ueberlang', '999.html'), 'stale')
+      writeFileSync(join(out, 'anhaenge-bericht.json'), '{}')
+      writeFileSync(join(out, 'workspace.json'), 'old')
+      expect(cli(...args).status).toBe(0)
+      expect(readdirSync(join(out, 'ueberlang'))).toEqual(['107.html'])
+      expect(readFileSync(join(out, 'anhaenge-bericht.json'), 'utf8')).toBe('{}')
+      expect(JSON.parse(readFileSync(join(out, 'workspace.json'), 'utf8')).boards).toHaveLength(1)
+      expect(readdirSync(out).sort()).toEqual(['anhaenge-bericht.json', 'bericht.json', 'ueberlang', 'workspace.json'])
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
+  })
+
+  it('leaves an existing output folder byte-identical and no temporary directory when a run fails', () => {
+    const parent = temp()
+    const out = join(parent, 'out')
+    try {
+      expect(cli('konvertieren', '--export', FIXTURE, '--boards', '20', '--out', out).status).toBe(0)
+      const snapshot = () => ['workspace.json', 'bericht.json', 'ueberlang/107.html'].map((f) => readFileSync(join(out, f), 'utf8'))
+      const before = snapshot()
+      const failed = cli('konvertieren', '--export', FIXTURE, '--boards', '999', '--out', out)
+      expect(failed.status).toBe(1)
+      expect(snapshot()).toEqual(before)
+      expect(readdirSync(parent)).toEqual(['out'])
+      expect(readdirSync(out).sort()).toEqual(['bericht.json', 'ueberlang', 'workspace.json'])
+    } finally {
+      rmSync(parent, { recursive: true, force: true })
     }
   })
 

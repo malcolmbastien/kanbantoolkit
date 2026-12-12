@@ -84,9 +84,10 @@ function fatalMessage(report: Report): string | undefined {
   return `${first.code}: ${first.ref}${detail}, ${FATAL[first.code]}${more}`
 }
 
-/** Compares the lists before and after the server's parsers; throws on the first one that is shorter. */
-function assertNothingCut(workspace: Workspace): void {
-  const parsed = parseWorkspace(JSON.parse(JSON.stringify(workspace)))
+/** Compares the workspace before and after the server's parsers; throws on the first list that is shorter or the first item, placement, edge or link that is not the same. */
+export function assertNothingCut(workspace: Workspace): void {
+  const sent = JSON.parse(JSON.stringify(workspace)) as Workspace
+  const parsed = parseWorkspace(sent)
   if (!parsed) throw new Error('The server would refuse the workspace (parseWorkspace)')
   const design = readDesign(parsed)
   if (!design) throw new Error('The server would refuse the board design (readDesign)')
@@ -113,10 +114,33 @@ function assertNothingCut(workspace: Workspace): void {
       if (now < before) throw new Error(`Card ${cardRef(item.id)}: the server would keep ${now} of ${before} ${field} (limit ${limit})`)
     }
   }
+  // Content: what the parser returns must be what was sent. Only ids and field names go in the message.
+  // The order of keys is not content: the parser builds its objects in its own order.
+  const sorted = (_key: string, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value
+  const same = (a: unknown, b: unknown) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted)
+  const differing = (before: object, after: object): string | undefined => {
+    const a = before as Record<string, unknown>
+    const b = after as Record<string, unknown>
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].sort().find((key) => !same(a[key], b[key]))
+  }
+  for (const item of sent.items) {
+    const field = differing(item, kept.get(item.id)!)
+    if (field) throw new Error(`Card ${cardRef(item.id)}: the server would change the field ${field}`)
+  }
+  for (const name of ['placements', 'edges', 'links'] as const) {
+    const after = new Map<string, object>(parsed[name].map((row) => [row.id, row]))
+    for (const row of sent[name]) {
+      const field = differing(row, after.get(row.id)!)
+      if (field) throw new Error(`${name} ${row.id}: the server would change the field ${field}`)
+    }
+  }
 }
 
 /** Every card has a place, and every board has exactly one initiatives flow. */
-function assertComplete(workspace: Workspace): void {
+export function assertComplete(workspace: Workspace): void {
   const placed = new Set(workspace.placements.map((p) => p.itemId))
   for (const item of workspace.items) {
     if (!placed.has(item.id)) throw new Error(`Card ${cardRef(item.id)} has no place`)
