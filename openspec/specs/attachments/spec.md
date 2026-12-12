@@ -1,0 +1,139 @@
+# attachments Specification
+
+## Purpose
+
+Defines how a card keeps files: where the bytes and their records live, who may add, read and remove them, and what happens to them when a workspace is deleted.
+
+## Requirements
+
+### Requirement: A card keeps files in a private bucket
+
+A card SHALL be able to carry files. The server SHALL keep each file's name, type, size, checksum,
+time and author in its database and the bytes in the configured S3-compatible bucket, under the key
+`ws/<workspaceId>/items/<itemId>/<attachmentId>`. The key SHALL NOT contain the file's name or any
+other personal data.
+
+#### Scenario: A file is uploaded and listed
+
+- **WHEN** an editor uploads `Angebot März+Übersicht.pdf` to a card
+- **THEN** the answer is 201 with the attachment
+- **AND** the card's list names the file exactly as it was given, with its size and type
+- **AND** the bucket holds one object whose key contains neither the name nor its extension
+
+### Requirement: An upload is checked before it is stored
+
+A file SHALL be at most 25 MB and its name at most 255 characters; a larger file SHALL be refused
+with 413 before anything is stored. A file sent without a type SHALL be stored as
+`application/octet-stream`. An instance without a bucket SHALL answer the attachment routes with 503
+and `attachments are not configured`.
+
+#### Scenario: A file without a type
+
+- **WHEN** a file is uploaded without a content type
+- **THEN** it is stored and listed as `application/octet-stream`
+
+#### Scenario: A file that is too large
+
+- **WHEN** a file of more than 25 MB is uploaded
+- **THEN** the answer is 413
+- **AND** nothing is written to the bucket or the table
+
+#### Scenario: No bucket configured
+
+- **WHEN** an instance without a bucket receives an attachment request
+- **THEN** it answers 503 with `attachments are not configured`
+
+### Requirement: A file is reached only through a short-lived signed address
+
+Downloading a file SHALL answer 302 with a signed address that is valid for 300 seconds. The address
+SHALL set `response-content-disposition` with the file's name encoded per RFC 5987, so names with
+umlauts, spaces and `+` arrive unchanged. The bucket SHALL NOT be public.
+
+#### Scenario: A download
+
+- **WHEN** a member of the workspace asks for a file
+- **THEN** the answer is a 302 to a signed address of the store, valid for 300 seconds
+
+### Requirement: Files follow the workspace's doors
+
+Listing and downloading files SHALL need the right to read the workspace; uploading and removing SHALL
+need `item.write`. A card or file of another workspace SHALL answer 404. Over `/api/v1`, listing SHALL
+need `items:read` and uploading `items:write`.
+
+#### Scenario: A viewer
+
+- **WHEN** a viewer uploads or deletes a file
+- **THEN** the answer is 403 and the bucket is unchanged
+
+#### Scenario: Another workspace
+
+- **WHEN** a member asks for the files of a card in another workspace, or for one of its files
+- **THEN** the answer is 404
+
+### Requirement: An import can repeat an upload safely
+
+`POST /api/v1/items/{itemId}/attachments` SHALL accept the optional fields `id`, `createdAt`
+(epoch milliseconds) and `sha256`. An `id` already stored for that card SHALL be answered with 200
+and the stored attachment, uploading nothing, when the request gives no `sha256` or the stored one.
+A different `sha256` under that `id` SHALL be refused with 409 `checksum_conflict`, changing
+nothing. A `sha256` that does not match the content SHALL be refused with 422 and store nothing.
+
+#### Scenario: The same upload twice
+
+- **WHEN** a token uploads a file with id `kz-att-7` twice
+- **THEN** the first answer is 201 and the second is 200 with the stored attachment
+- **AND** the bucket holds one object
+
+#### Scenario: A changed file under a known id
+
+- **WHEN** a token uploads `kz-att-7` again with a `sha256` other than the stored one
+- **THEN** the answer is 409 with `checksum_conflict`
+- **AND** the stored attachment and the bucket are unchanged
+
+#### Scenario: A wrong checksum
+
+- **WHEN** a token uploads a file whose `sha256` does not match its content
+- **THEN** the answer is 422 and nothing is stored
+
+### Requirement: Deleting a workspace removes its files
+
+Deleting a workspace SHALL delete its attachment rows and SHALL ask the bucket to remove each of their
+objects. A failure to remove an object SHALL be logged without the file's name and SHALL NOT stop the
+deletion. The workspace file of export and import SHALL NOT contain attachments.
+
+#### Scenario: A workspace with files is deleted
+
+- **WHEN** an administrator deletes a workspace whose cards carry files
+- **THEN** the bucket no longer holds their objects
+- **AND** the table no longer holds their rows
+
+### Requirement: The card panel lists, uploads and deletes files
+
+The card panel SHALL show a "Files" section under the checklist, read from the server when the card
+opens and kept neither in the store nor in local storage. Each file SHALL link to
+`/api/workspace/attachments/:id` in a new tab. Only a person who may write to the card SHALL get
+upload and delete (with a confirmation). The panel SHALL NOT send a file over 25 MB. Where files are
+not available, the section SHALL say so and offer no upload.
+
+#### Scenario: A file is uploaded from the panel
+
+- **WHEN** an editor chooses a file under 25 MB on an open card
+- **THEN** the file is listed with its size and date once the server has stored it
+
+#### Scenario: A file that is too large
+
+- **WHEN** an editor drops a file over 25 MB
+- **THEN** nothing is sent
+- **AND** the section says the file is over 25 MB
+
+#### Scenario: A viewer
+
+- **WHEN** a viewer opens a card with files
+- **THEN** the files are listed as links
+- **AND** there is neither an upload nor a delete control
+
+#### Scenario: No storage
+
+- **WHEN** a card is opened in the demo, or on a server whose attachments answer 503
+- **THEN** the section says that files are not available
+- **AND** there is no upload control and no request is repeated
