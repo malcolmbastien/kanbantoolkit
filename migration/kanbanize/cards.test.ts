@@ -154,9 +154,11 @@ describe('convertCards', () => {
     expect(item(items, 110).description).toBe('Follow us: [Examplenet](https://social.invalid/seite?v=1&utm_source=mail)')
     expect(item(items, 301).description).toBe('See Document (x-webdoc://ABC-123) and [Page](https://www.example.invalid/page)')
     expect(item(items, 202).description).toBe('1. **Title one** Explanation one.\n2. **Title two** Explanation two.')
-    expect(item(items, 203).description).toBe('see [Page](https://b.invalid/)[](https://b.invalid) and more')
+    expect(item(items, 203).description).toBe(
+      'see [Page](https://b.invalid/)[](https://b.invalid) and more\n\n1.\u2060 **First**:\n\n- point a\n\n2.\u2060 **Second**:\n\n- point b\n\n- [ ] Block A or Block B\n- [ ] sub item\n\nand afterword',
+    )
     expect(report.counts.link_als_text).toBe(1)
-    expect(report.counts.marker_geschuetzt).toBeUndefined()
+    expect(report.counts.marker_geschuetzt).toBe(1)
     expect(report.warnings.filter((w) => w.code === 'beschreibung_nicht_stabil')).toEqual([])
     // Counted once per card, however many links.
     const more = convert((exp) => {
@@ -164,7 +166,7 @@ describe('convertCards', () => {
       edit(exp, 104, { description: '<p>[a](ftp://x.invalid/) [b](ftp://y.invalid/)</p>' })
     })
     expect(more.report.counts.link_als_text).toBe(2)
-    expect(more.report.counts.marker_geschuetzt).toBe(1)
+    expect(more.report.counts.marker_geschuetzt).toBe(2)
   })
 
   it('counts a list number only for a start that is a number other than 1', () => {
@@ -185,14 +187,14 @@ describe('convertCards', () => {
 
   it('counts the cards whose description lost a list number or got a protecting character', () => {
     const base = convert()
-    expect(base.report.counts.marker_geschuetzt).toBeUndefined()
+    expect(base.report.counts.marker_geschuetzt).toBe(1) // card 203: numbered list with sublists
     expect(base.report.counts.listennummer_entfaellt).toBeUndefined()
     const { items, report } = convert((exp) => {
       edit(exp, 112, { description: '<p>1. y</p><p>- z</p><ol start="3"><li>a</li></ol>' })
       edit(exp, 104, { description: '<ol start="1"><li>a</li></ol><ol start="4"><li>b</li></ol><ol start="5"><li>c</li></ol>' })
     })
     expect(item(items, 112).description).toBe('1.\u2060 y\n\n-\u2060 z\n\n1. a')
-    expect(report.counts.marker_geschuetzt).toBe(1)
+    expect(report.counts.marker_geschuetzt).toBe(2)
     expect(report.counts.listennummer_entfaellt).toBe(2)
     expect(report.warnings.filter((w) => w.code === 'beschreibung_nicht_stabil')).toEqual([])
   })

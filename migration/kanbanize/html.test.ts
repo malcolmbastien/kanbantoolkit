@@ -135,7 +135,7 @@ describe('htmlToMarkdown and the editor', () => {
     fixedPoint('<ul><li>a</li></ul><p>after</p>', '- a\n\nafter')
     fixedPoint('<ul><li>a</li></ul><ol><li>b</li></ol>', '- a\n\n1. b')
     fixedPoint('<ul><li>Outer<ul><li>Inner</li></ul></li><li>Next</li></ul>', '- Outer\n- Inner\n- Next')
-    fixedPoint('<ol><li>One<ul><li>Sub</li></ul></li></ol>', '1. One\n\n- Sub')
+    fixedPoint('<ol><li>One<ul><li>Sub</li></ul></li></ol>', '1.\u2060 One\n\n- Sub')
     fixedPoint('<ul><li>a<br>b</li><li>c</li></ul>', '- a b\n- c')
     fixedPoint('<ol><li>a<br>b</li><li>c</li></ol>', '1. a b\n2. c')
     fixedPoint('<p><strong>a</strong><strong>b</strong> <em>c</em><em>d</em> <code>e</code><code>f</code></p>', '**ab** *cd* `ef`')
@@ -227,6 +227,30 @@ describe('htmlToMarkdown and the editor', () => {
     fixedPoint('<ul class="todo-list"><li><label><input type="checkbox"><span>a<br>b</span></label></li><li><label><input type="checkbox" checked="checked"><span>c</span></label></li></ul>', '- [ ] a b\n- [x] c')
     fixedPoint('<ul><li>a<br>b<ul><li>c</li></ul></li><li>d</li></ul>', '- a b\n- c\n- d')
     fixedPoint('<ol><li>a</li><li></li><li><p>b</p><p>c</p></li><li>d</li></ol>', '1. a\n2. b c\n3. d')
+  })
+
+  it('keeps the numbers of a numbered list whose items hold a sublist', () => {
+    const J = '\u2060'
+    fixedPoint(
+      '<ol><li><strong>Erstens</strong>:<ul><li>Punkt a</li><li>Punkt b</li></ul></li><li><strong>Zweitens</strong>:<ul><li>Punkt c</li></ul></li><li><strong>Drittens</strong>:<ul><li>Punkt d</li></ul></li></ol>',
+      `1.${J} **Erstens**:\n\n- Punkt a\n- Punkt b\n\n2.${J} **Zweitens**:\n\n- Punkt c\n\n3.${J} **Drittens**:\n\n- Punkt d`,
+    )
+    // one item with a sublist is enough; an empty item takes no number
+    fixedPoint('<ol><li>a</li><li></li><li>b<ul><li>c</li></ul></li></ol>', `1.${J} a\n\n2.${J} b\n\n- c`)
+    // a numbered list without a sublist stays a list
+    fixedPoint('<ol><li>a</li><li>b</li></ol>', '1. a\n2. b')
+    // a numbered sublist in a bullet list follows the rule for itself
+    fixedPoint('<ul><li>x<ol><li>a</li><li>b</li></ol></li></ul>', '- x\n\n1. a\n2. b')
+    fixedPoint('<ul><li>x<ol><li>a<ul><li>c</li></ul></li><li>b</li></ol></li></ul>', `- x\n\n1.${J} a\n\n- c\n\n2.${J} b`)
+  })
+
+  it('keeps text behind the sublist it follows', () => {
+    fixedPoint(
+      '<ul class="todo-list"><li><label class="todo-list__label"><input type="checkbox" disabled="disabled"><span class="todo-list__label__description">Block A oder Block B</span></label><ul class="todo-list"><li><label class="todo-list__label"><input type="checkbox" disabled="disabled"><span class="todo-list__label__description">Unterpunkt eins</span></label></li></ul> und Nachsatz</li></ul>',
+      '- [ ] Block A oder Block B\n- [ ] Unterpunkt eins\n\nund Nachsatz',
+    )
+    fixedPoint('<ul><li>a<br>b<ul><li>c</li></ul>d<br>e</li><li>f</li></ul>', '- a b\n- c\n\nd e\n\n- f')
+    fixedPoint('<ol><li>a<ul><li>c</li></ul>d</li></ol>', '1.\u2060 a\n\n- c\n\nd')
   })
 
   it('treats a literal [text](address) the way the Toolkit reads it', () => {

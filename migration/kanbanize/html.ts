@@ -176,20 +176,53 @@ function makeService(): TurndownService {
     filter: 'li',
     replacement: (content, node) => {
       // The Toolkit has no list item of several lines: a break or a paragraph inside an item is a blank.
-      // Nested items stay lines of their own, after the text of the item.
+      // Nested items stay lines of their own, after the text of the item; text that follows a nested
+      // list in the source stays behind it, as a paragraph.
       const lines = content.split('\n')
       const nestedLine = (line: string) => line.startsWith(BULLET) || line.startsWith(ORDERED)
-      const text = content.includes(FENCE) ? content.replace(/^\n+/, '').replace(/\n+$/, '') : lines.filter((line) => !nestedLine(line)).map((line) => line.replace(/[\uE000-\uE004]/g, '').trim()).filter(Boolean).join(' ')
-      const nested = content.includes(FENCE) ? [] : lines.filter(nestedLine)
-      const body = [text, ...nested].filter(Boolean).join('\n')
+      const clean = (line: string) => line.replace(/[\uE000-\uE004]/g, '').trim()
+      let text: string
+      let rest: string[] = []
+      if (content.includes(FENCE)) {
+        text = content.replace(/^\n+/, '').replace(/\n+$/, '')
+      } else {
+        let head: string[] = []
+        let run: string[] = []
+        let seenNested = false
+        const flush = () => {
+          if (run.length > 0) rest.push(run.join(' '))
+          run = []
+        }
+        for (const line of lines) {
+          if (nestedLine(line)) {
+            if (!seenNested) {
+              head = run
+              run = []
+              seenNested = true
+            } else flush()
+            rest.push(line)
+          } else if (clean(line)) run.push(clean(line))
+        }
+        if (seenNested) flush()
+        else head = run
+        text = head.join(' ')
+      }
+      const body = [text, ...rest].filter(Boolean).join('\n')
       if (!body) return ''
       const parent = node.parentNode as Element | null
       let prefix = `${BULLET}- `
       // The editor numbers a list from 1 whatever `start` says.
       if (parent?.nodeName === 'OL') {
-        prefix = `${ORDERED}${Array.prototype.indexOf.call(parent.children, node) + 1}. `
+        const siblings = Array.from(parent.children) as Element[]
         const start = parent.getAttribute('start')
         if (start !== null && start.trim() !== '' && Number.isFinite(Number(start)) && Number(start) !== 1) droppedNumbers = 1
+        const splits = (item: Element) => all(item, 'li').some((li) => (li.textContent ?? '').trim() !== '') || all(item, 'pre').length > 0
+        if (siblings.some(splits)) {
+          // The Toolkit has no nested lists, so a numbered list whose items hold a list or a block cannot be
+          // one list: the numbers stay as text, the line protected like a typed one.
+          const number = siblings.slice(0, siblings.indexOf(node as Element)).filter((item) => (item.textContent ?? '').trim() !== '').length + 1
+          prefix = `${ORDERED}${number}.${JOINER} `
+        } else prefix = `${ORDERED}${siblings.indexOf(node as Element) + 1}. `
       }
       return `${prefix}${body}${node.nextSibling ? '\n' : ''}`
     },
@@ -322,6 +355,10 @@ const innermost = (run: Element): Element => (run.firstChild?.nodeType === 1 && 
 function normalise(root: Element): void {
   for (const el of all(root, 'span, u, s, strike, del, ins, font, mark, sub, sup, small, big')) unwrap(el)
   for (const el of all(root, 'a code')) unwrap(el)
+  // Text that follows a list inside an item starts a line of its own.
+  for (const list of all(root, 'ul, ol')) {
+    if (list.parentNode?.nodeName === 'LI' && list.nextSibling) list.parentNode.insertBefore(list.ownerDocument.createElement('br'), list.nextSibling)
+  }
   // An item with nothing in it is no item.
   for (const li of all(root, 'li')) {
     if ((li.textContent ?? '').trim() === '' && all(li, 'img, input, li').length === 0) li.parentNode?.removeChild(li)
@@ -450,6 +487,12 @@ function canonical(raw: string): string {
       const kind = line.startsWith(BULLET) ? 'bullet' : 'ordered'
       const body = tidy(line.slice(1).replace(/^(- |\d+\. )/, ''))
       if (!body) continue
+      // An item of a numbered list that holds a sublist: the number stays as protected text.
+      if (kind === 'ordered' && /^\d+\.\u2060 /.test(line.slice(1))) {
+        protectedLines = 1
+        add(body, 'other')
+        continue
+      }
       // A list the text of an item cut in two starts again at 1, as the editor reads it.
       ordinal = kind === 'ordered' ? (previous === 'ordered' ? ordinal + 1 : 1) : 0
       add(`${kind === 'ordered' ? `${ordinal}. ` : '- '}${body}`, kind)

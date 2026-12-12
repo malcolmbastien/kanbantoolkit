@@ -18,7 +18,7 @@
     "is_blocked": 0,
     "last_column_id": 999,
     "last_lane_id": 11,
-    "description": "<p>see [Page](https://b.invalid)[](https://b.invalid) and more</p>",
+    "description": "<p>see [Page](https://b.invalid)[](https://b.invalid) and more</p><ol><li><strong>First</strong>:<ul><li>point a</li></ul></li><li><strong>Second</strong>:<ul><li>point b</li></ul></li></ol><ul class=\"todo-list\"><li><label class=\"todo-list__label\"><input type=\"checkbox\" disabled=\"disabled\"><span class=\"todo-list__label__description\">Block A or Block B</span></label><ul class=\"todo-list\"><li><label class=\"todo-list__label\"><input type=\"checkbox\" disabled=\"disabled\"><span class=\"todo-list__label__description\">sub item</span></label></li></ul> and afterword</li></ul>",
     "size": null,
     "priority": 3,
     "deadline": null,

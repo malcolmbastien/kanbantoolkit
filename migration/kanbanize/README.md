@@ -120,6 +120,10 @@ code is named):
 - Every block is a paragraph of its own with one blank line between blocks; a line break in a paragraph
   starts a new paragraph, a table row is a paragraph (cell texts joined with ` | `).
 - Headings deeper than level 3 become level 3. Numbered lists count from 1 (`listennummer_entfaellt`).
+- The Toolkit has no nested lists. A numbered list with an item that holds a list or another block that
+  would split it is written as text lines `1.` + U+2060 + the item, the sublist as a bullet list after
+  each, so the numbers stay (`marker_geschuetzt`). Text after a sublist in the same item stays behind it,
+  as a paragraph.
 - A line break or paragraph inside a list item becomes a single space: an item is one line, the list keeps
   its numbering, and an empty item is left out.
 - A link with only an image is written with the image's alternative text (else `Bild: <file name>`, else
@@ -136,7 +140,7 @@ code is named):
   with nothing to show is dropped, neighbouring links to one address are one link.
 - Bold and italics are written per run of text: nested or neighbouring marks of one kind are one mark,
   a mark around a link goes inside the link, code takes neither a link nor another mark.
-- The private-use characters U+E000 to U+E004 in the source are removed (the converter uses them
+- The private-use characters U+E000 to U+E005 in the source are removed (the converter uses them
   internally).
 - Runs of blanks and blanks at the line ends are removed, outside code blocks.
 
@@ -241,7 +245,7 @@ Lane 99 and column 999 do not exist in the structure.
 | 112 Sweep the yard | live | 1, 11, 1001 | bare card with every default; the single file has `priority: null`; link relative to the archived card 201 (one-sided) |
 | 201 Old poster design | archived (page 1) | 2, 21, 2003 | card of a disabled workflow; `last_comment` only; no single file, no links of its own (112 links to it) |
 | 202 Retired idea | archived (page 1) | 1, 99, 1001 | lane that no longer exists; description with list items that contain a line break |
-| 203 Cancelled stall | archived (page 2) | 1, 11, 999 | column that no longer exists; description with a literal `[text](address)` |
+| 203 Cancelled stall | archived (page 2) | 1, 11, 999 | column that no longer exists; description with a literal `[text](address)`, a numbered list whose items hold a sublist, and text after a sublist |
 | 301 Duplicate booking | discarded | 1, 12, 1002 | discarded card, no comment, no discard comment; description with links the Toolkit does not link (other scheme, no scheme) |
 
 Other files: `rohdaten/comments/106.json` is the only comment file. `anhaenge/manifest.json` has three
