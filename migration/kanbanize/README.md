@@ -19,11 +19,11 @@ number in their id (`1001` is a column of workflow 1, `4003` of workflow 4).
 | --- | --- | --- | --- | --- |
 | 1 Event preparation | cards | yes | 11 Planning, 12 Delivery | columns 1001 to 1007: `1002` has a limit of 3 (and a cell limit of 2 in lane 11), `1003` holds the nested columns `1004` (flow type 1) and `1005` (flow type 2), `1006` has three exit criteria (items 1, 2, 3) |
 | 2 Spring market (retired) | cards | no | 21 | one archived card (201) |
-| 3 Unused workflow | cards | no | 31 | no cards |
+| 3 Unused workflow | cards | no | 32, 31 (listed in that order) | no cards; columns 3001 to 3005 plus 3006 "Extra step", listed before 3003 in section 3: the display order differs from the id order, so the reader's ordering can be tested |
 | 4 Goals | initiatives | yes | 41 | columns 4001 to 4005 |
 | 5 Season | timeline | yes | 51 | columns 5001 to 5005; `5003` has a limit of 3 and a description (a limit in a workflow with one lane) |
 
-Workflows 2 to 5 have one column per section (id base `2000`, `3000`, ... plus the section number).
+Workflows 2 to 5 have one column per section (workflow 3 one more, see above) (id base `2000`, `3000`, ... plus the section number).
 Lane 99 and column 999 do not exist in the structure.
 
 ### Cards
@@ -50,6 +50,12 @@ Lane 99 and column 999 do not exist in the structure.
 Other files: `rohdaten/comments/106.json` is the only comment file. `anhaenge/manifest.json` has three
 entries: 5001 and 5002 exist on disk with correct `bytes` and `sha256` (5002 has no `content_type`),
 5003 has `pfad: null` and an error.
+
+### Times
+
+All times are full ISO strings (`2026-01-05T09:42:00Z`), distinct per event and in the order a card
+lives them: created, first request, first start, (end), in current position since, last modified,
+archived or discarded. Comments, subtask completions and ticks fall between.
 
 ### Assumptions about the layout
 

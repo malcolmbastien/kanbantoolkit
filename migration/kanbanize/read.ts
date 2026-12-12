@@ -84,6 +84,23 @@ const idOrNull = (raw: Raw, key: string): number | null => {
 const numList = (value: unknown): number[] => (Array.isArray(value) ? value.filter((v): v is number => typeof v === 'number') : [])
 const objList = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter(isRaw) : [])
 
+/** Position in an order list; what the list does not name comes after everything it does. */
+const rankIn = (order: number[], id: number): number => {
+  const i = order.indexOf(id)
+  return i < 0 ? Number.MAX_SAFE_INTEGER : i
+}
+
+/** `{ "<key>": [id, ...] }` with the order of the lists kept (`section_columns`, `child_columns`). */
+function idLists(value: unknown, where: string): Record<number, number[]> {
+  if (value === undefined) return {}
+  const out: Record<number, number[]> = {}
+  for (const [key, list] of Object.entries(rawObject(value, where))) {
+    if (!Array.isArray(list) || !list.every((v) => typeof v === 'number')) throw new Error(`Expected a list of ids for "${key}" in ${where}`)
+    out[Number(key)] = list
+  }
+  return out
+}
+
 /** `{ "<id>": {...} }` becomes a list that carries the id; ordered by id so the result is stable. */
 function entries(value: unknown, where: string): Array<[number, Raw]> {
   if (value === undefined) return []
@@ -135,18 +152,30 @@ function readTags(path: string): KzTag[] {
 
 function readStructure(path: string): KzStructure {
   const s = rawObject(unwrap(readJson(path)), path)
-  const workflows: KzWorkflow[] = entries(s.workflows, `${path} workflows`).map(([id, w]) => ({
-    id,
-    type: num(w, 'type', `${path} workflow ${id}`) as KzWorkflowType,
-    position: numOrNull(w, 'position') ?? 0,
-    isEnabled: w.is_enabled === 1,
-    name: str(w, 'name', `${path} workflow ${id}`),
-    description: strOr(w, 'description', ''),
-    topLaneIds: numList(w.top_lanes),
-    bottomLaneIds: numList(w.bottom_lanes),
-    topColumnIds: numList(w.top_columns),
-    bottomColumnIds: numList(w.bottom_columns),
-  }))
+  const workflowOrder = numList(s.workflow_order)
+  const workflowRank = (id: number) => rankIn(workflowOrder, id)
+  const workflows: KzWorkflow[] = entries(s.workflows, `${path} workflows`)
+    .map(([id, w]): KzWorkflow => {
+      const where = `${path} workflow ${id}`
+      const type = num(w, 'type', where)
+      if (type !== 0 && type !== 1 && type !== 2) throw new Error(`Unknown workflow type ${type} in ${where}`)
+      return {
+        id,
+        type: type as KzWorkflowType,
+        position: numOrNull(w, 'position') ?? 0,
+        isEnabled: w.is_enabled === 1,
+        name: str(w, 'name', where),
+        description: strOr(w, 'description', ''),
+        topLaneIds: numList(w.top_lanes),
+        bottomLaneIds: numList(w.bottom_lanes),
+        topColumnIds: numList(w.top_columns),
+        bottomColumnIds: numList(w.bottom_columns),
+        sectionColumnIds: idLists(w.section_columns, `${where} section_columns`),
+      }
+    })
+    .sort((a, b) => workflowRank(a.id) - workflowRank(b.id) || a.position - b.position || a.id - b.id)
+  const byWorkflow = new Map(workflows.map((w) => [w.id, w]))
+  const laneRank = (workflowId: number, id: number) => rankIn(byWorkflow.get(workflowId)?.topLaneIds ?? [], id)
   const lanes: KzLane[] = entries(s.lanes, `${path} lanes`).map(([id, l]) => ({
     id,
     workflowId: num(l, 'workflow_id', `${path} lane ${id}`),
@@ -155,6 +184,10 @@ function readStructure(path: string): KzStructure {
     description: strOr(l, 'description', ''),
     color: strOr(l, 'color', ''),
   }))
+  lanes.sort(
+    (a, b) =>
+      workflowRank(a.workflowId) - workflowRank(b.workflowId) || laneRank(a.workflowId, a.id) - laneRank(b.workflowId, b.id) || a.id - b.id,
+  )
   const columns: KzColumn[] = entries(s.columns, `${path} columns`).map(([id, c]) => ({
     id,
     workflowId: num(c, 'workflow_id', `${path} column ${id}`),
@@ -168,6 +201,8 @@ function readStructure(path: string): KzStructure {
     flowType: numOrNull(c, 'flow_type') ?? 1,
     checklistItemIds: numList(c.checklist_items),
   }))
+  const columnRank = (c: KzColumn) => rankIn(byWorkflow.get(c.workflowId)?.sectionColumnIds[c.section] ?? [], c.id)
+  columns.sort((a, b) => workflowRank(a.workflowId) - workflowRank(b.workflowId) || a.section - b.section || columnRank(a) - columnRank(b) || a.id - b.id)
   const checklistItems: KzChecklistItem[] = entries(s.column_checklist_items, `${path} column_checklist_items`).map(([id, item]) => ({
     id,
     columnId: num(item, 'column_id', `${path} checklist item ${id}`),
@@ -192,11 +227,12 @@ function readStructure(path: string): KzStructure {
     name: strOr(s, 'name', ''),
     description: strOr(s, 'description', ''),
     isArchived: s.is_archived === 1,
-    workflowOrder: numList(s.workflow_order),
+    workflowOrder,
     workflows,
     lanes,
     columns,
     checklistItems,
+    childColumnIds: idLists(s.child_columns, `${path} child_columns`),
     cellLimits,
     laneSectionLimitCount: isRaw(s.lane_section_limits) ? Object.keys(s.lane_section_limits).length : 0,
     mergedAreas,
@@ -207,21 +243,46 @@ function readStructure(path: string): KzStructure {
 // ---- cards -------------------------------------------------------------------------------------
 
 /** Files like `cards_archiviert_p1.json`, in page order (`p10` after `p2`). Missing ones are not an error. */
-function pageFiles(dir: string, prefix: string): string[] {
+function pageFiles(dir: string, prefix: string): Array<{ path: string; page: number }> {
   if (!existsSync(dir)) return []
   const pattern = new RegExp(`^${prefix}_p(\\d+)\\.json$`)
   return readdirSync(dir)
     .map((name) => ({ name, page: pattern.exec(name)?.[1] }))
     .filter((f): f is { name: string; page: string } => f.page !== undefined)
-    .sort((a, b) => Number(a.page) - Number(b.page))
-    .map((f) => join(dir, f.name))
+    .map((f) => ({ path: join(dir, f.name), page: Number(f.page) }))
+    .sort((a, b) => a.page - b.page)
 }
 
-function readCardPages(paths: string[]): Raw[] {
-  return paths.flatMap((path) => {
+/** `all_pages` of a page file; a missing `pagination` counts as one page. */
+function allPages(page: Raw): number {
+  const pagination = isRaw(page.pagination) ? page.pagination : {}
+  return numOrNull(pagination, 'all_pages') ?? 1
+}
+
+/**
+ * The cards of every page file of one kind. The files must be exactly the pages 1 to `all_pages`:
+ * a page that is missing, or a file beyond the last page, fails with the name rather than leaving
+ * cards out without a word.
+ */
+function readCardPages(dir: string, prefix: string): Raw[] {
+  const files = pageFiles(dir, prefix)
+  const cards: Raw[] = []
+  let expected: number | undefined
+  for (const { path, page: n } of files) {
     const page = rawObject(unwrap(readJson(path)), path)
-    return rawList(page.data, `${path} data`)
-  })
+    const all = allPages(page)
+    if (expected !== undefined && all !== expected) throw new Error(`${path} says ${all} pages, the other ${prefix} files say ${expected}`)
+    expected = all
+    cards.push(...rawList(page.data, `${path} data`))
+    if (n > all) throw new Error(`${path} is page ${n}, but the export has only ${all} pages of ${prefix}`)
+  }
+  if (expected !== undefined) {
+    const found = new Set(files.map((f) => f.page))
+    for (let page = 1; page <= expected; page++) {
+      if (!found.has(page)) throw new Error(`Page ${page} of ${expected} is missing: ${join(dir, `${prefix}_p${page}.json`)}`)
+    }
+  }
+  return cards
 }
 
 /**
@@ -235,9 +296,10 @@ function readSingleCard(path: string): Raw | undefined {
   return rawObject(Array.isArray(value) ? value[0] : value, path)
 }
 
-function toLink(raw: Raw): KzLink | undefined {
+function toLink(raw: Raw, where: string): KzLink {
   const type = raw.link_type
-  if (typeof raw.card_id !== 'number' || typeof type !== 'string' || !LINK_TYPES.includes(type)) return undefined
+  if (typeof raw.card_id !== 'number') throw new Error(`Expected a number for "card_id" of a link in ${where}`)
+  if (typeof type !== 'string' || !LINK_TYPES.includes(type)) throw new Error(`Unknown link_type ${JSON.stringify(type)} in ${where}`)
   return { cardId: raw.card_id, type: type as KzLinkType }
 }
 
@@ -281,7 +343,7 @@ function toCard(merged: Raw, state: KzCardState, where: string): KzCard {
       createdAt: strOr(t, 'created_at', ''),
       position: numOrNull(t, 'position') ?? 0,
     })),
-    linkedCards: objList(merged.linked_cards).flatMap((l) => toLink(l) ?? []),
+    linkedCards: objList(merged.linked_cards).map((l) => toLink(l, here)),
     checkedCriteria: objList(merged.checked_column_checklist_items).map((c) => ({
       itemId: num(c, 'item_id', here),
       comment: strOr(c, 'comment', ''),
@@ -391,10 +453,13 @@ export function readExport(dir: string): KzExport {
 
   const fullPath = join(raw, 'cards_full.json')
   const fullPage = rawObject(unwrap(readJson(fullPath)), fullPath)
+  if (allPages(fullPage) > 1) {
+    throw new Error(`${fullPath} has ${allPages(fullPage)} pages, but the live cards are in this one file only: the live cards are incomplete`)
+  }
   const sources: Array<{ state: KzCardState; cards: Raw[]; where: string }> = [
     { state: 'live', cards: rawList(fullPage.data, `${fullPath} data`), where: fullPath },
-    { state: 'archived', cards: readCardPages(pageFiles(raw, 'cards_archiviert')), where: 'cards_archiviert' },
-    { state: 'discarded', cards: readCardPages(pageFiles(raw, 'cards_verworfen')), where: 'cards_verworfen' },
+    { state: 'archived', cards: readCardPages(raw, 'cards_archiviert'), where: 'cards_archiviert' },
+    { state: 'discarded', cards: readCardPages(raw, 'cards_verworfen'), where: 'cards_verworfen' },
   ]
 
   const listEntries: Raw[] = []

@@ -34,6 +34,8 @@ export interface KzWorkflow {
   bottomLaneIds: number[]
   topColumnIds: number[]
   bottomColumnIds: number[]
+  /** Ordered column ids per section (1 to 5), parents followed by their nested columns; `section_columns`. */
+  sectionColumnIds: Record<number, number[]>
 }
 
 export interface KzLane {
@@ -87,6 +89,15 @@ export interface KzMergedArea {
   columnIds: number[]
 }
 
+/**
+ * Order is carried by the lists of the structure, not by the order of keys in its maps, and the
+ * reader already applies it, so nobody downstream looks at raw JSON for it:
+ * - `workflows` are in board order (`workflowOrder`), `lanes` and `columns` by workflow in that order,
+ *   lanes within a workflow by its `topLaneIds`, columns by section and then by `sectionColumnIds`;
+ * - `topLaneIds`, `topColumnIds`, `bottomColumnIds`, `sectionColumnIds` and `childColumnIds` are the
+ *   export's ordered lists, unchanged.
+ * Whatever a list does not name comes last, by id.
+ */
 export interface KzStructure {
   boardId: number
   name: string
@@ -98,6 +109,8 @@ export interface KzStructure {
   lanes: KzLane[]
   columns: KzColumn[]
   checklistItems: KzChecklistItem[]
+  /** Ordered child column ids per parent column id; `child_columns`. */
+  childColumnIds: Record<number, number[]>
   cellLimits: KzCellLimit[]
   /** How many entries `lane_section_limits` has. They are counted, never carried, so the shape is not read. */
   laneSectionLimitCount: number

@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -201,5 +201,95 @@ describe('readExport', () => {
 
   it('keeps the list priority when the single file has none', () => {
     expect(readExport(FIXTURE).cards.find((c) => c.id === 112)!.priority).toBe(3)
+  })
+
+  it('returns structure lists in the export display order, not in key order', () => {
+    const s = readExport(FIXTURE).structures.get(20)!
+    const three = s.workflows.find((w) => w.id === 3)!
+    // workflow 3 lists its lanes as [32, 31] and its third section as [3006, 3003]
+    expect(three.topLaneIds).toEqual([32, 31])
+    expect(s.lanes.filter((l) => l.workflowId === 3).map((l) => l.id)).toEqual([32, 31])
+    expect(three.sectionColumnIds).toEqual({ 1: [3001], 2: [3002], 3: [3006, 3003], 4: [3004], 5: [3005] })
+    expect(s.columns.filter((c) => c.workflowId === 3).map((c) => c.id)).toEqual([3001, 3002, 3006, 3003, 3004, 3005])
+    expect(three.topColumnIds).toEqual([3001, 3002, 3006, 3003, 3004, 3005])
+    // the lanes of the whole board follow the workflows, and workflow 1 keeps its own order
+    expect(s.workflowOrder).toEqual([1, 2, 3, 4, 5])
+    expect(s.workflows.map((w) => w.id)).toEqual([1, 2, 3, 4, 5])
+    expect(s.lanes.map((l) => l.id)).toEqual([11, 12, 21, 32, 31, 41, 51])
+    expect(s.childColumnIds).toEqual({ 1003: [1004, 1005] })
+    expect(s.workflows[0]!.sectionColumnIds[3]).toEqual([1003, 1004, 1005])
+  })
+
+  it('sorts by workflow_order, whatever the key order', () => {
+    const dir = copyOfFixture()
+    const file = join(dir, 'rohdaten', 'boards', 'structure_20.json')
+    const raw = JSON.parse(readFileSync(file, 'utf8'))
+    raw.data.workflow_order = [5, 4, 3, 2, 1]
+    writeFileSync(file, JSON.stringify(raw))
+    const s = readExport(dir).structures.get(20)!
+    expect(s.workflows.map((w) => w.id)).toEqual([5, 4, 3, 2, 1])
+    expect(s.lanes.map((l) => l.workflowId)).toEqual([5, 4, 3, 3, 2, 1, 1])
+    expect(s.columns.map((c) => c.workflowId).filter((id, i, all) => id !== all[i - 1])).toEqual([5, 4, 3, 2, 1])
+  })
+
+  it('fails when a page of the archive is missing', () => {
+    const dir = copyOfFixture()
+    rmSync(join(dir, 'rohdaten', 'cards_archiviert_p2.json'))
+    expect(() => readExport(dir)).toThrow(/Page 2 of 2 is missing.*cards_archiviert_p2\.json/)
+  })
+
+  it('fails when the first page is renamed', () => {
+    const dir = copyOfFixture()
+    renameSync(join(dir, 'rohdaten', 'cards_verworfen_p1.json'), join(dir, 'rohdaten', 'cards_verworfen_alt.json'))
+    // no page file is left for the discarded cards, so nothing says they are missing; the archive pages still do
+    expect(readExport(dir).cards.filter((c) => c.state === 'discarded')).toHaveLength(0)
+    renameSync(join(dir, 'rohdaten', 'cards_archiviert_p1.json'), join(dir, 'rohdaten', 'cards_archiviert_alt.json'))
+    expect(() => readExport(dir)).toThrow(/Page 1 of 2 is missing/)
+  })
+
+  it('fails when a page file lies beyond the last page', () => {
+    const dir = copyOfFixture()
+    cpSync(join(dir, 'rohdaten', 'cards_archiviert_p2.json'), join(dir, 'rohdaten', 'cards_archiviert_p3.json'))
+    expect(() => readExport(dir)).toThrow(/cards_archiviert_p3\.json is page 3, but the export has only 2 pages/)
+  })
+
+  it('fails when the live cards come in more than one page', () => {
+    const dir = copyOfFixture()
+    const file = join(dir, 'rohdaten', 'cards_full.json')
+    const raw = JSON.parse(readFileSync(file, 'utf8'))
+    raw.data.pagination.all_pages = 2
+    writeFileSync(file, JSON.stringify(raw))
+    expect(() => readExport(dir)).toThrow(/live cards are incomplete/)
+  })
+
+  it('refuses a link type and a workflow type it does not know', () => {
+    const dir = copyOfFixture()
+    const card = join(dir, 'rohdaten', 'cards', '101.json')
+    const raw = JSON.parse(readFileSync(card, 'utf8'))
+    raw.data.linked_cards[0].link_type = 'duplicate'
+    writeFileSync(card, JSON.stringify(raw))
+    expect(() => readExport(dir)).toThrow(/Unknown link_type "duplicate" in .*card 101/)
+
+    const other = copyOfFixture()
+    const structure = join(other, 'rohdaten', 'boards', 'structure_20.json')
+    const s = JSON.parse(readFileSync(structure, 'utf8'))
+    s.data.workflows['3'].type = 7
+    writeFileSync(structure, JSON.stringify(s))
+    expect(() => readExport(other)).toThrow(/Unknown workflow type 7 in .*structure_20\.json workflow 3/)
+  })
+
+  it('has ISO times, in the order a card lives them', () => {
+    const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
+    const exp = readExport(FIXTURE)
+    for (const card of exp.cards) {
+      const t = card.times
+      const sequence = [t.createdAt, t.firstRequestTime, t.firstStartTime, t.lastEndTime ?? t.lastStartTime, t.inCurrentPositionSince, t.lastModified, card.archivedAt ?? card.discardedAt ?? t.lastModified]
+      for (const time of sequence) expect(time).toMatch(iso)
+      expect([...sequence].sort()).toEqual(sequence)
+      for (const s of card.subtasks) if (s.finishedAt) expect(s.finishedAt > t.firstStartTime! && s.finishedAt < t.inCurrentPositionSince).toBe(true)
+      for (const c of card.checkedCriteria) expect(c.checkedAt).toMatch(iso)
+    }
+    for (const comment of [...exp.comments.values()].flat()) expect(comment.createdAt).toMatch(iso)
+    expect(new Set(exp.cards.map((c) => c.times.createdAt)).size).toBe(exp.cards.length)
   })
 })
