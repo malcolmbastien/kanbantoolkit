@@ -27,7 +27,15 @@ function convert(exp: KzExport = readExport(FIXTURE)) {
   return { structure: convertStructure(exp, [20], report), report, exp }
 }
 
-const laneById = (lanes: Lane[], id: string): Lane => {
+/** A writable copy of the fixture, to change the order lists in. */
+function copyOfFixture(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'kz-structure-'))
+  temp.push(dir)
+  cpSync(FIXTURE, dir, { recursive: true })
+  return dir
+}
+
+const laneById =(lanes: Lane[], id: string): Lane => {
   const lane = lanes.find((l) => l.id === id)
   if (!lane) throw new Error(`no lane ${id}`)
   return lane
@@ -147,6 +155,18 @@ describe('convertStructure', () => {
       'kz-crit-2-12',
       'kz-crit-3-12',
     ])
+    // A typed column that stands for a single column carries all five: name, kind, description, limit, criteria.
+    const exp = readExport(FIXTURE)
+    const s = exp.structures.get(20)!
+    exp.structures.set(20, { ...s, columns: s.columns.map((c) => (c.id === 5003 ? { ...c, checklistItemIds: [1] } : c)) })
+    expect(laneById(convert(exp).structure.lanes, 'kz-stage-5-51-inProgress')).toMatchObject({
+      name: 'In Progress',
+      stage: 'inProgress',
+      kind: 'activity',
+      description: 'Only what runs this season',
+      wipLimit: 3,
+      exitCriteria: [{ id: 'kz-crit-1-51', text: 'Photos taken' }],
+    })
     // A column without a description, limit or criteria leaves the fields out.
     const ideas = laneById(lanes, 'kz-stage-1-11-backlog')
     expect('description' in ideas || 'wipLimit' in ideas || 'exitCriteria' in ideas).toBe(false)
@@ -169,7 +189,8 @@ describe('convertStructure', () => {
     const { structure } = convert()
     expect(structure.flows.find((f) => f.id === 'kz-flow-2-21')?.name).toBe('Spring market (retired) (deaktiviert)')
     expect(structure.flows.some((f) => f.id === 'kz-flow-3-31')).toBe(false)
-    expect(structure.lanes.some((l) => l.id.includes('-3-31'))).toBe(false)
+    expect(structure.flows.some((f) => f.id === 'kz-flow-3-32')).toBe(false)
+    expect(structure.lanes.some((l) => /-3-3[12]-|-3[12]$/.test(l.id))).toBe(false)
   })
 
   it('finds a cell for a card whose lane or column is gone', () => {
@@ -229,9 +250,7 @@ describe('convertStructure', () => {
   })
 
   it('lets a board that allows exceeding only visualize its limits', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kz-structure-'))
-    temp.push(dir)
-    cpSync(FIXTURE, dir, { recursive: true })
+    const dir = copyOfFixture()
     const path = join(dir, 'rohdaten', 'boards', 'structure_20.json')
     const raw = JSON.parse(readFileSync(path, 'utf8'))
     raw.data.allow_exceeding = 1
@@ -285,6 +304,69 @@ describe('convertStructure', () => {
     expect(flow.id).toBe('kz-flow-init-20')
     expect(topLevelLanes(structure.lanes, flow.id).map((l) => l.id)).toEqual(STAGES.map((s) => `kz-stage-init-20-${s}`))
     expect(structure.isInitiativeFlow(4)).toBe(false)
+  })
+
+  it('follows the display order of lanes and columns, not their ids', () => {
+    // Workflow 3 lists lane 32 before 31 and column 3006 before 3003; it has no cards, so enable it.
+    const exp = readExport(FIXTURE)
+    const s = exp.structures.get(20)!
+    exp.structures.set(20, { ...s, workflows: s.workflows.map((w) => (w.id === 3 ? { ...w, isEnabled: true } : w)) })
+    const { flows, lanes } = convert(exp).structure
+    expect(cardsFlows(flows, BOARD).map((f) => [f.id, f.order])).toEqual([
+      ['kz-flow-1-11', 0],
+      ['kz-flow-1-12', 1],
+      ['kz-flow-2-21', 2],
+      ['kz-flow-3-32', 3],
+      ['kz-flow-3-31', 4],
+      ['kz-flow-5-51', 5],
+    ])
+    for (const lane of [32, 31]) {
+      expect(childrenOf(lanes, `kz-stage-3-${lane}-inProgress`).map((l) => [l.id, l.order])).toEqual([
+        [`kz-col-3006-${lane}`, 0],
+        [`kz-col-3003-${lane}`, 1],
+      ])
+    }
+  })
+
+  it('follows a changed order in the export', () => {
+    const path = join(copyOfFixture(), 'rohdaten', 'boards', 'structure_20.json')
+    const raw = JSON.parse(readFileSync(path, 'utf8'))
+    raw.data.workflow_order = [5, 4, 3, 2, 1]
+    const wf1 = raw.data.workflows['1']
+    wf1.top_lanes = [12, 11]
+    wf1.section_columns['3'] = [1003, 1005, 1004]
+    raw.data.child_columns['1003'] = [1005, 1004]
+    writeFileSync(path, JSON.stringify(raw))
+    const { structure, exp } = convert(readExport(join(path, '..', '..', '..')))
+    expect(cardsFlows(structure.flows, BOARD).map((f) => [f.id, f.order])).toEqual([
+      ['kz-flow-5-51', 0],
+      ['kz-flow-2-21', 1],
+      ['kz-flow-1-12', 2],
+      ['kz-flow-1-11', 3],
+    ])
+    expect(structure.flows.map((f) => f.id)).toEqual(['kz-flow-5-51', 'kz-flow-2-21', 'kz-flow-1-12', 'kz-flow-1-11', 'kz-flow-4-41'])
+    expect(childrenOf(structure.lanes, 'kz-col-1003-11').map((l) => [l.id, l.order])).toEqual([
+      ['kz-col-1005-11', 0],
+      ['kz-col-1004-11', 1],
+    ])
+    expect(leafLanes(structure.lanes, 'kz-flow-1-12').map((l) => l.id).slice(2, 4)).toEqual(['kz-col-1005-12', 'kz-col-1004-12'])
+    // A card whose lane is gone now goes to the first lane in display order.
+    expect(structure.cellFor(card(exp, 202))).toEqual({ laneId: 'kz-stage-1-12-backlog', boardId: BOARD, substituted: 'lane' })
+  })
+
+  it('keeps a lane or column that no order list names, after the named ones', () => {
+    const path = join(copyOfFixture(), 'rohdaten', 'boards', 'structure_20.json')
+    const raw = JSON.parse(readFileSync(path, 'utf8'))
+    const wf1 = raw.data.workflows['1']
+    wf1.top_lanes = [12]
+    wf1.section_columns['3'] = [1003, 1005]
+    raw.data.child_columns['1003'] = [1005]
+    writeFileSync(path, JSON.stringify(raw))
+    const { structure } = convert(readExport(join(path, '..', '..', '..')))
+    expect(cardsFlows(structure.flows, BOARD).map((f) => f.id).slice(0, 2)).toEqual(['kz-flow-1-12', 'kz-flow-1-11'])
+    for (const lane of [11, 12]) {
+      expect(childrenOf(structure.lanes, `kz-col-1003-${lane}`).map((l) => l.id)).toEqual([`kz-col-1005-${lane}`, `kz-col-1004-${lane}`])
+    }
   })
 
   it('is the same structure on every run', () => {

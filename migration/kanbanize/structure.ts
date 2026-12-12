@@ -88,30 +88,26 @@ interface ColumnPlan {
 
 // ---- workflows -----------------------------------------------------------------------------------
 
-/** Workflows in board order: `workflow_order` first, any others after it by position. */
-function orderedWorkflows(structure: KzStructure): KzWorkflow[] {
-  const rank = (w: KzWorkflow) => {
-    const i = structure.workflowOrder.indexOf(w.id)
-    return i === -1 ? Number.MAX_SAFE_INTEGER : i
-  }
-  return [...structure.workflows].sort((a, b) => rank(a) - rank(b) || a.position - b.position || a.id - b.id)
-}
-
+/**
+ * A workflow's lanes in display order: `top_lanes` first, then any lane of the workflow the list does
+ * not name, in the reader's order, so a lane is never lost for want of a mention.
+ */
 function lanesOf(structure: KzStructure, workflow: KzWorkflow): number[] {
-  if (workflow.topLaneIds.length > 0) return [...new Set(workflow.topLaneIds)]
-  return structure.lanes.filter((l) => l.workflowId === workflow.id).map((l) => l.id)
+  const listed = [...new Set(workflow.topLaneIds)]
+  const rest = structure.lanes.filter((l) => l.workflowId === workflow.id && !listed.includes(l.id)).map((l) => l.id)
+  return [...listed, ...rest]
 }
 
 /**
  * The initiatives workflow: of the type 1 workflows, the one with the most cards that have a child,
- * the smallest position on a tie.
+ * the smallest position on a tie, then the first in board order (the sort is stable).
  */
 function chooseInitiatives(candidates: KzWorkflow[], cards: KzCard[]): KzWorkflow | undefined {
   const parents = (w: KzWorkflow) => cards.filter((c) => c.workflowId === w.id && c.linkedCards.some((l) => l.type === 'child')).length
   return candidates
     .filter((w) => w.type === 1)
     .map((w) => ({ w, n: parents(w) }))
-    .sort((a, b) => b.n - a.n || a.w.position - b.w.position || a.w.id - b.w.id)[0]?.w
+    .sort((a, b) => b.n - a.n || a.w.position - b.w.position)[0]?.w
 }
 
 // ---- columns of one cards workflow ---------------------------------------------------------------
@@ -165,36 +161,28 @@ function fieldsIn(plan: ColumnPlan, laneId: number): Partial<Lane> {
   return { ...plan.fields, exitCriteria }
 }
 
-/** The column tree of a workflow: top-level columns per typed column, and each column's children, in board order. */
-function columnTree(workflow: KzWorkflow, columns: KzColumn[], report: Report) {
+/**
+ * The column tree of a workflow: top-level columns per typed column, and each column's children, in
+ * display order. `columns` come from the reader already in that order (by section, then
+ * `section_columns`); children follow `child_columns` of their parent, and a child the list does not
+ * name comes after the named ones, in the reader's order. Nothing here sorts by id.
+ */
+function columnTree(columns: KzColumn[], childColumnIds: Record<number, number[]>, report: Report) {
   const ids = new Set(columns.map((c) => c.id))
-  const leafRank = new Map(workflow.bottomColumnIds.map((id, i) => [id, i]))
   const children = new Map<number, KzColumn[]>()
   for (const column of columns) {
     if (column.parentColumnId === null || !ids.has(column.parentColumnId)) continue
     children.set(column.parentColumnId, [...(children.get(column.parentColumnId) ?? []), column])
   }
-  // A column sits where its first leaf sits; a top-level column where `top_columns` puts it.
-  const rankCache = new Map<number, number>()
-  const rank = (column: KzColumn): number => {
-    const cached = rankCache.get(column.id)
-    if (cached !== undefined) return cached
-    const kids = children.get(column.id) ?? []
-    const own = kids.length > 0 ? Math.min(...kids.map(rank)) : (leafRank.get(column.id) ?? Number.MAX_SAFE_INTEGER)
-    rankCache.set(column.id, own)
-    return own
+  for (const [parent, kids] of children) {
+    const order = childColumnIds[parent] ?? []
+    const rank = (c: KzColumn) => (order.includes(c.id) ? order.indexOf(c.id) : Number.MAX_SAFE_INTEGER)
+    children.set(parent, kids.sort((a, b) => rank(a) - rank(b))) // stable: unnamed ones keep the reader's order
   }
-  const topRank = (column: KzColumn) => {
-    const i = workflow.topColumnIds.indexOf(column.id)
-    return i === -1 ? rank(column) : i
-  }
-  for (const [parent, kids] of children) children.set(parent, kids.sort((a, b) => rank(a) - rank(b) || a.id - b.id))
 
   const tops = new Map<Stage, KzColumn[]>(STAGES.map((s) => [s, []]))
-  const topLevel = columns
-    .filter((c) => c.parentColumnId === null || !ids.has(c.parentColumnId))
-    // Sections first, so Ready to Archive (5) follows the Done columns (4) under Done.
-    .sort((a, b) => a.section - b.section || topRank(a) - topRank(b) || a.id - b.id)
+  // Sections first (the reader's order already is), so Ready to Archive (5) follows the Done columns (4).
+  const topLevel = columns.filter((c) => c.parentColumnId === null || !ids.has(c.parentColumnId)).sort((a, b) => a.section - b.section)
   for (const column of topLevel) {
     const stage = SECTION_STAGE[column.section]
     if (!stage) {
@@ -328,7 +316,8 @@ export function convertStructure(exp: KzExport, boardIds: number[], report: Repo
     if (structure.mergedAreas.length > 0) count(report, 'nicht_uebernommen_zusammengelegte_bereiche', structure.mergedAreas.length)
 
     // A disabled workflow is carried only for the cards in it.
-    const kept = orderedWorkflows(structure).filter((w) => {
+    // Workflows come from the reader in board order (`workflow_order`, then the ones it does not name).
+    const kept = structure.workflows.filter((w) => {
       if (w.isEnabled || exp.cards.some((c) => c.workflowId === w.id)) return true
       count(report, 'workflows_deaktiviert_leer')
       return false
@@ -344,7 +333,7 @@ export function convertStructure(exp: KzExport, boardIds: number[], report: Repo
         warn(report, 'workflow_ohne_lane', String(workflow.id))
         continue
       }
-      const tree = columnTree(workflow, columns, report)
+      const tree = columnTree(columns, structure.childColumnIds, report)
       const plans = planColumns(structure, columns, laneIds.length, report)
       for (const laneId of laneIds) {
         const lane = structure.lanes.find((l) => l.id === laneId)
