@@ -4,7 +4,7 @@ Turns a Kanbanize (Businessmap) export into a workspace file for the Kanban Tool
 `read.ts` (`readExport(dir)`, output types in `types.ts`); the conversion is `convert.ts`
 (`convert(exp, { boards })`); `cli.ts` is the command line.
 
-## Aufruf
+## Usage
 
 ```
 npm run migrate:kanbanize -- konvertieren --export <Ordner> [--boards 20,23,24,25,26] --out <Ordner>
@@ -20,7 +20,7 @@ command writes
   counters (`zaehler`), all warnings with code and id (`warnungen`) and the card ids with a shortened
   description (`ueberlang`). A counter marked "Warnung, Zähler" below also has one warning per card it
   counts, with the same code: `zaehler.<code>` stays a number, and `warnungen` names the cards (see
-  "Warn- und Zählercodes"),
+  "Warning and counter codes"),
 - `ueberlang/<card_id>.html`: the full HTML of each description that had to be shortened.
 
 It prints the numbers per board, the number of warnings per code and the paths. Neither the files nor
@@ -43,7 +43,7 @@ cards with the counter `fertig_laufend`, whatever their age, so the same export 
 That is why `karten.laufend` in `bericht.json` can be higher than what the board shows after it was
 first opened: the difference is at most `fertig_laufend`, and the cards are in the Archive.
 
-## Einspielen und Anhänge
+## `einspielen` and `anhaenge`
 
 The order of a migration is `konvertieren`, then `einspielen`, then `anhaenge`. The first two run once; `anhaenge` can run as often as you like, because the export is still receiving files.
 
@@ -105,7 +105,7 @@ The counts add up to the number of jobs (manifest entries, attachments a card li
 
 **`duplicate`.** The manifest has several entries for one `attachment_id`. One stands for it (the one whose card was imported, then the one with a file, then the first); every other entry is counted as failed with this reason and nothing is sent for it.
 
-## Regeln der Umwandlung
+## Conversion rules
 
 - Board: a Kanbanize board becomes a team board `kz-board-<id>`. Tags and stickers become the board's
   tags; the card types of the initiatives become its initiative kinds. People, card types and the
@@ -193,7 +193,32 @@ these files, and the converter carries no image file over: `anhaenge` uploads th
   file name, wherever it is. An image with a `data:` address or without a name is left out and counted
   (`bild_entfaellt`).
 
-## Warn- und Zählercodes
+## Not migrated
+
+The converter reads these values and does not carry them over, or does not read them at all. None of them is
+counted or named in the report.
+
+- Board: `is_archived` (an archived board is converted like any other); `workspaces.json` is not read.
+- Workflow: its description.
+- Lane: its description and its colour.
+- Column: its colour and `cards_per_row` (its description becomes the note of the cell).
+- Card type and tag: the description of a card type, and whether a type or tag is enabled (a disabled one is
+  carried like an enabled one). A person's avatar.
+- Card: `custom_id`, `size`, `custom_fields`, the `reason_id` and `block_type` of a block (its comment
+  becomes the reason), `outcome_ids` and `links_from_outcomes`, `milestone_ids`, `watcher_ids`, `doc_ids`,
+  `annotations`, `cover_image`, of `initiative_details` everything but the planned start and end (`track`,
+  `actual_start_time`, `actual_end_time`, the date sync settings), the time counters
+  (`current_cycle_time`, `current_logged_time`, `current_block_time`), `child_card_stats`, and the times
+  `first_end_time`, `last_request_time`, `last_start_time` and `last_modified` (the history takes the
+  creation, the first request, the first start and the last end; `in_current_position_since` is when the
+  card entered its cell). The `link` of a card's attachment (the file comes from the manifest).
+- Subtask: its creation time.
+- Comment: its attachments (the reader takes the text, the author and the time only), its `type`, its
+  `last_modified` and `ai_provenance`.
+- Manifest (`anhaenge/manifest.json`): `quelle`, `bytes` and `fehler` (the checksum `sha256` is what is
+  compared; an entry without a file is `noFile`).
+
+## Warning and counter codes
 
 Warnings (`warnungen`) have a code and an id (`ref`, a Kanbanize id or a pair `a-b`); counters
 (`zaehler`) count how often something happened. A code marked **fatal** stops the command.
@@ -211,7 +236,7 @@ A code that is "Warnung, Zähler" and counts cards is both: `zaehler.<code>` is 
 ]
 ```
 
-| Code | Art | Bedeutung |
+| Code | Kind | Meaning |
 | --- | --- | --- |
 | `board_fehlt` | Warnung | A requested board has no structure in the export. |
 | `board_ohne_kartenablauf` | Warnung, Zähler | The board had no cards workflow; an empty cards flow was made. |
