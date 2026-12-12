@@ -94,6 +94,7 @@ export function workspaceRoutes(runtime: Runtime) {
         // same transaction, so `actor_id` will be nulled and this is what keeps the sentence whole.
         data: { name, by: allowed.user.name },
       }),
+      runtime.blobs,
     )
 
     return c.body(null, 204)

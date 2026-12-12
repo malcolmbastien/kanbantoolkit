@@ -21,6 +21,7 @@ import { WORKSPACE_ROW } from './types'
 const TABLES = [
   'workspace_structure',
   'board_activity',
+  'attachments',
   'item_log',
   'item_checklist',
   'placements',
@@ -66,6 +67,7 @@ const SCOPED = new Set([
   'lanes',
   'items',
   'item_log',
+  'attachments',
   'placements',
   'edges',
   'links',

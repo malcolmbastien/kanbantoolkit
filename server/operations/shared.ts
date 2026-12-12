@@ -35,7 +35,7 @@ export interface OpCaller {
 }
 
 export interface ApiFailure {
-  status: 400 | 401 | 403 | 404 | 409 | 422 | 423 | 429 | 503
+  status: 400 | 401 | 403 | 404 | 409 | 413 | 422 | 423 | 429 | 503
   code: string
   message: string
   details?: Record<string, unknown>

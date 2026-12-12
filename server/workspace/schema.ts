@@ -140,5 +140,9 @@ export const WORKSPACE_SCHEMA = 1
  * queue or an activity, what a card meets before it leaves, and what has been ticked. A database
  * without them would drop all three on every design or card write while answering as if it had kept
  * them, so it is refused rather than served.
+ *
+ * 56 adds `attachments`: the record of each file on a card, whose bytes are in the bucket. A
+ * database without it has nowhere to keep a file's name or which card it is on, so an upload would
+ * leave an object nothing points at; refused at the door like every shape before it.
  */
-export const REQUIRED_SCHEMA = 55
+export const REQUIRED_SCHEMA = 56
