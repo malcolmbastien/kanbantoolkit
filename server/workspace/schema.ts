@@ -135,5 +135,10 @@ export const WORKSPACE_SCHEMA = 1
  * 54 adds `items.color` and `items.related_ids`: a card's own colour and the cards it is related to.
  * A database without them would drop both on every card write while answering as if it had kept
  * them, so it is refused rather than served.
+ *
+ * 55 adds `lanes.kind`, `lanes.exit_criteria` and `items.criteria_checks`: whether a cell is a
+ * queue or an activity, what a card meets before it leaves, and what has been ticked. A database
+ * without them would drop all three on every design or card write while answering as if it had kept
+ * them, so it is refused rather than served.
  */
-export const REQUIRED_SCHEMA = 54
+export const REQUIRED_SCHEMA = 55

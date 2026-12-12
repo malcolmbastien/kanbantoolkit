@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { copyCardsFlow } from './flows'
+import { criteriaOf, openCriteria, toggleCriterion } from './exitCriteria'
+import type { BoardFlow, Item, Lane } from './types'
+
+const cell = (extra: Partial<Lane> = {}): Lane => ({
+  id: 'c1',
+  boardId: 'b',
+  parentId: 'r',
+  order: 0,
+  name: 'Cell',
+  flowId: 'f',
+  ...extra,
+})
+
+const item = (id: string, extra: Partial<Item> = {}): Item => ({ id, title: id, typeId: 't-card', createdAt: 0, ...extra })
+
+describe('exit criteria', () => {
+  it('reads no criteria from a cell that has none, or from no cell', () => {
+    expect(criteriaOf(cell())).toEqual([])
+    expect(criteriaOf(undefined)).toEqual([])
+  })
+
+  it('lists what is still open for the cell a card sits in', () => {
+    const lane = cell({ exitCriteria: [{ id: 'k1', text: 'Rechnung verschickt' }, { id: 'k2', text: 'Zahlung da' }] })
+    const card = item('a', { criteriaChecks: [{ criterionId: 'k1', at: 5 }] })
+    expect(openCriteria(card, lane).map((c) => c.id)).toEqual(['k2'])
+  })
+
+  it('ignores a tick that belongs to another cell', () => {
+    const lane = cell({ exitCriteria: [{ id: 'k2', text: 'Zahlung da' }] })
+    const card = item('a', { criteriaChecks: [{ criterionId: 'elsewhere', at: 5 }] })
+    expect(openCriteria(card, lane).map((c) => c.id)).toEqual(['k2'])
+  })
+
+  it('ticks and unticks one criterion', () => {
+    const once = toggleCriterion(item('a'), 'k1', 7, 'u1')
+    expect(once.criteriaChecks).toEqual([{ criterionId: 'k1', at: 7, by: 'u1' }])
+    expect(toggleCriterion(once, 'k1', 9).criteriaChecks).toBeUndefined()
+  })
+
+  it('leaves the other ticks alone and omits an unknown author', () => {
+    const two = toggleCriterion(toggleCriterion(item('a'), 'k1', 1), 'k2', 2)
+    expect(two.criteriaChecks).toEqual([{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }])
+    expect(toggleCriterion(two, 'k1', 3).criteriaChecks).toEqual([{ criterionId: 'k2', at: 2 }])
+  })
+
+  it('gives a copied flow its own criterion ids', () => {
+    const flow: BoardFlow = { id: 'f', boardId: 'b', kind: 'cards', name: 'Delivery', order: 0 }
+    const lanes = [
+      cell({ id: 'r', parentId: null, orientation: 'columns' }),
+      cell({ id: 'c1', exitCriteria: [{ id: 'k1', text: 'Rechnung verschickt' }, { id: 'k2', text: 'Zahlung da' }], kind: 'queue' }),
+    ]
+    let n = 0
+    const copy = copyCardsFlow(flow, [flow], lanes, () => `n${++n}`)!
+    const copied = copy.lanes.find((lane) => lane.exitCriteria)!
+    expect(copied.exitCriteria!.map((c) => c.text)).toEqual(['Rechnung verschickt', 'Zahlung da'])
+    expect(copied.exitCriteria!.map((c) => c.id)).not.toContain('k1')
+    expect(copied.exitCriteria!.map((c) => c.id)).not.toContain('k2')
+    expect(new Set(copied.exitCriteria!.map((c) => c.id)).size).toBe(2)
+    expect(copied.kind).toBe('queue')
+    // The source keeps its own ids.
+    expect(lanes[1].exitCriteria!.map((c) => c.id)).toEqual(['k1', 'k2'])
+  })
+})

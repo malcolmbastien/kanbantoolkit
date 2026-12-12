@@ -126,6 +126,7 @@ const EDITABLE_FIELDS: Array<{ key: keyof Item; label: string }> = [
   { key: 'tagIds', label: 'tags' },
   { key: 'color', label: 'colour' },
   { key: 'relatedIds', label: 'related cards' },
+  { key: 'criteriaChecks', label: 'exit criteria' },
   { key: 'targetStartDate', label: 'target start' },
   { key: 'targetEndDate', label: 'target end' },
   { key: 'dueDate', label: 'due date' },

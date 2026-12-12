@@ -62,6 +62,23 @@ export type SplitOrientation = 'columns' | 'rows'
  */
 export type Stage = 'backlog' | 'notStarted' | 'inProgress' | 'done'
 
+/** A cell where work waits for the next step, or where it is being done. */
+export type LaneKind = 'queue' | 'activity'
+
+/** One condition a card meets before it leaves a cell. The text is at most 2,000 characters. */
+export interface ExitCriterion {
+  id: string
+  text: string
+}
+
+/** A tick on one criterion: when, by whom and an optional note. It belongs to the card. */
+export interface CriterionCheck {
+  criterionId: string
+  at: number
+  by?: string
+  note?: string
+}
+
 /**
  * A LeanKit lane. A lane with no children is a leaf **cell** that holds cards.
  * A lane with children is a **container**; `orientation` says how its children
@@ -99,6 +116,10 @@ export interface Lane {
    * Shown on the lane header via an info icon when present.
    */
   description?: string
+  /** Whether work waits here (`queue`) or is being done (`activity`). Absent is not set. A mark only. */
+  kind?: LaneKind
+  /** What a card meets before it leaves this cell, at most 50. Shown, never enforced. */
+  exitCriteria?: ExitCriterion[]
 }
 
 /**
@@ -384,6 +405,11 @@ export interface Item {
    * dependency, so it never affects status, rollup or WIP.
    */
   relatedIds?: string[]
+  /**
+   * Ticks on the exit criteria of the cells this card has sat in, at most 500, one per criterion.
+   * They stay on the card when it leaves a cell and never affect status, rollup or WIP.
+   */
+  criteriaChecks?: CriterionCheck[]
   /**
    * Priority — a judgement the team makes, so unlike level, dependency state and status
    * it is stored rather than derived. It never affects rollup, WIP or status.

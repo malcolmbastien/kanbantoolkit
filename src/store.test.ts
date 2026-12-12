@@ -2933,6 +2933,57 @@ describe('store actions', () => {
     expect(s().lanes.find((l) => l.id === ns.id)?.description).toBeUndefined()
   })
 
+  it('a cell’s kind and exit criteria are stored on the lane and never move a card', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    const placementsBefore = JSON.stringify(s().placements)
+    s().setLaneKind(ns.id, 'queue')
+    expect(s().lanes.find((l) => l.id === ns.id)?.kind).toBe('queue')
+    s().setLaneKind(ns.id, 'pause' as never)
+    expect(s().lanes.find((l) => l.id === ns.id)?.kind).toBe('queue')
+    s().setLaneKind(ns.id, undefined)
+    expect('kind' in s().lanes.find((l) => l.id === ns.id)!).toBe(false)
+
+    // Blank texts and repeated ids are dropped, a long text is cut, and the list stops at 50.
+    const sixty = Array.from({ length: 60 }, (_, n) => ({ id: `k${n}`, text: `Criterion ${n}` }))
+    s().setLaneExitCriteria(ns.id, [{ id: 'blank', text: '   ' }, { id: 'k0', text: 'x'.repeat(2_500) }, { id: 'k0', text: 'twice' }, ...sixty])
+    const kept = s().lanes.find((l) => l.id === ns.id)?.exitCriteria
+    expect(kept).toHaveLength(50)
+    expect(kept?.[0]).toEqual({ id: 'k0', text: 'x'.repeat(2_000) })
+    s().setLaneExitCriteria(ns.id, [])
+    expect('exitCriteria' in s().lanes.find((l) => l.id === ns.id)!).toBe(false)
+    expect(JSON.stringify(s().placements)).toBe(placementsBefore)
+  })
+
+  it('ticks an exit criterion on a card, keeps the tick when the card moves, and refuses an unknown one', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    const ip = laneByName('b-atlas', 'In Progress')
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    const checks = () => s().items.find((i) => i.id === 'st-email')?.criteriaChecks
+
+    s().toggleCriterionCheck('st-email', 'no-such-criterion')
+    expect(checks()).toBeUndefined()
+
+    s().toggleCriterionCheck('st-email', 'k1')
+    expect(checks()).toMatchObject([{ criterionId: 'k1' }])
+    expect(typeof checks()?.[0].at).toBe('number')
+
+    // The tick belongs to the card: the card is free to leave, and it carries the tick along.
+    const placement = s().placements.find((p) => p.itemId === 'st-email' && p.boardId === 'b-atlas')!
+    s().moveCard('st-email', 'b-atlas', ip.id)
+    expect(s().placements.find((p) => p.id === placement.id)?.laneId).toBe(ip.id)
+    expect(checks()).toMatchObject([{ criterionId: 'k1' }])
+
+    // Unticking works even after the cell stopped asking for it.
+    s().setLaneExitCriteria(ns.id, [])
+    s().toggleCriterionCheck('st-email', 'k1')
+    expect(checks()).toBeUndefined()
+
+    s().archiveItems(['st-sso'])
+    s().setLaneExitCriteria(ns.id, [{ id: 'k3', text: 'Again' }])
+    s().toggleCriterionCheck('st-sso', 'k3')
+    expect(s().items.find((i) => i.id === 'st-sso')?.criteriaChecks).toBeUndefined()
+  })
+
   it('persists collapsed columns, while selection/filters stay view-only', () => {
     const ip = laneByName('b-atlas', 'In Progress')
     s().toggleCollapse(ip.id)

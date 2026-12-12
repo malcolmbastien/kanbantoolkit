@@ -129,6 +129,8 @@ export function copyCardsFlow(
       id: idOf.get(lane.id)!,
       flowId: copyId,
       parentId: lane.parentId ? idOf.get(lane.parentId) ?? null : null,
+      // A criterion's id is what a card's ticks point at, so the copy needs ids of its own.
+      ...(lane.exitCriteria ? { exitCriteria: lane.exitCriteria.map((criterion) => ({ ...criterion, id: uid() })) } : {}),
     })),
   }
 }

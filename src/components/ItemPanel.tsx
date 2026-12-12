@@ -19,6 +19,7 @@ import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiati
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
 import { dueDay } from '@/domain/due'
+import { criteriaOf, openCriteria } from '@/domain/exitCriteria'
 import { attentionSignals } from '@/domain/attention'
 import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
@@ -143,6 +144,7 @@ export function ItemPanel({ itemId }: Props) {
   const setParent = useStore((s) => s.setParent)
   const addChecklistEntry = useStore((s) => s.addChecklistEntry)
   const toggleChecklistEntry = useStore((s) => s.toggleChecklistEntry)
+  const toggleCriterionCheck = useStore((s) => s.toggleCriterionCheck)
   const setChecklistEntryAssignee = useStore((s) => s.setChecklistEntryAssignee)
   const setChecklistEntryDue = useStore((s) => s.setChecklistEntryDue)
   const setChecklistEntryText = useStore((s) => s.setChecklistEntryText)
@@ -613,6 +615,10 @@ export function ItemPanel({ itemId }: Props) {
   // A card's sub-tasks are a checklist rather than items: they have no placement, no WIP and
   // no status beyond ticked, so there is nothing for a type or a board to say about them.
   const checklist = checklistItems(item)
+  // The criteria of the cell this card sits in on the board that is open, and which are still open.
+  const cardCell = lanes.find((lane) => lane.id === boardPlacement?.laneId)
+  const exitCriteria = criteriaOf(cardCell)
+  const openExitCriteria = openCriteria(item, cardCell)
   const addSubtask = () => {
     const text = newSubtask.trim()
     if (!text) return
@@ -2329,6 +2335,43 @@ export function ItemPanel({ itemId }: Props) {
                   >
                     <Plus size={12} /> Add
                   </button>
+                </div>
+              </Section>
+            )}
+
+            {/* Exit criteria — what the cell this card sits in on the open board asks before a card
+                leaves it. A tick belongs to the card and stays when it moves on; nothing here
+                blocks a move. No list in the cell, no section. */}
+            {exitCriteria.length > 0 && (
+              <Section
+                label="Exit criteria"
+                count={exitCriteria.length}
+                aside={<span className="text-micro text-slate-600">{exitCriteria.length - openExitCriteria.length} of {exitCriteria.length} done</span>}
+              >
+                <div className="space-y-0.5">
+                  {exitCriteria.map((criterion) => {
+                    const ticked = !openExitCriteria.some((open) => open.id === criterion.id)
+                    return (
+                      <button
+                        key={criterion.id}
+                        type="button"
+                        onClick={() => toggleCriterionCheck(item.id, criterion.id)}
+                        aria-pressed={ticked}
+                        title={ticked ? 'Untick' : 'Tick'}
+                        className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-slate-50"
+                      >
+                        <span
+                          className={cn(
+                            'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition',
+                            ticked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white',
+                          )}
+                        >
+                          {ticked && <Check size={11} />}
+                        </span>
+                        <span className={cn('min-w-0 break-words text-body', ticked && 'text-slate-500 line-through')}>{criterion.text}</span>
+                      </button>
+                    )
+                  })}
                 </div>
               </Section>
             )}

@@ -18,8 +18,10 @@ import type {
   BoardFlow,
   BoardTemplate,
   ChecklistEntry,
+  CriterionCheck,
   Edge,
   EdgeKind,
+  ExitCriterion,
   Item,
   ItemLink,
   ItemLogEntry,
@@ -27,6 +29,7 @@ import type {
   IssueType,
   KeyResult,
   Lane,
+  LaneKind,
   Objective,
   Period,
   Placement,
@@ -169,6 +172,10 @@ function laneFrom(row: Row): Lane {
   if (limit !== undefined) lane.wipLimit = limit
   const description = maybeText(row.description)
   if (description !== undefined) lane.description = description
+  const kind = maybeText(row.kind)
+  if (kind !== undefined) lane.kind = kind as LaneKind
+  const criteria = parse<ExitCriterion[]>(row.exit_criteria)
+  if (criteria !== undefined) lane.exitCriteria = criteria
   return lane
 }
 
@@ -238,6 +245,8 @@ function itemFrom(row: Row, checklist: Row[], log: Row[]): Item {
     if (color !== undefined) item.color = color
     const relatedIds = parse<string[]>(row.related_ids)
     if (relatedIds !== undefined) item.relatedIds = relatedIds
+    const checks = parse<CriterionCheck[]>(row.criteria_checks)
+    if (checks !== undefined) item.criteriaChecks = checks
     const priority = maybeText(row.priority)
     if (priority !== undefined) item.priority = priority as Item['priority']
     const start = maybeText(row.target_start_date)

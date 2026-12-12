@@ -8,7 +8,7 @@
  */
 
 import { Fragment, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Hourglass, Plus } from 'lucide-react'
 import type { ConfirmRequest } from '@/store'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
@@ -20,7 +20,7 @@ import { childrenOf, effectiveStage, isTopLevel, laneDepth, laneHoldsCards, subt
 import { matchesFilters, type CardFilters, type FilterDisplay } from '@/domain/filters'
 import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
-import type { Board, IssueType, Item, Lane, User } from '@/domain/types'
+import type { Board, ExitCriterion, IssueType, Item, Lane, LaneKind, User } from '@/domain/types'
 import type { BoardModel } from '@/domain/boardModel'
 import { Card, type CardParent } from '../Card'
 import { LaneEditControls } from '../LaneCtl'
@@ -104,6 +104,8 @@ export interface Ctx {
   setLaneOrientation: (laneId: string, orientation: 'columns' | 'rows') => void
   setLaneWip: (laneId: string, wipLimit: number | undefined) => void
   setLaneDescription: (laneId: string, description: string | undefined) => void
+  setLaneKind: (laneId: string, kind: LaneKind | undefined) => void
+  setLaneExitCriteria: (laneId: string, criteria: ExitCriterion[]) => void
   removeLane: (laneId: string) => void
   renameLane: (laneId: string, name: string) => void
   onAddCard: (laneId: string) => void
@@ -429,6 +431,16 @@ export function LaneBox({
               {count}
               {lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
             </span>
+            {lane.kind === 'queue' && (
+              <span
+                className={cn('grid h-6 w-6 shrink-0 place-items-center', darkHeader ? 'text-white/80' : 'text-slate-600')}
+                title="Queue: work waits here"
+                role="img"
+                aria-label="Queue"
+              >
+                <Hourglass size={12} />
+              </span>
+            )}
             {lane.description && <LanePolicy policy={lane.description} onDark={darkHeader} />}
           </span>
         </div>
@@ -485,6 +497,8 @@ export function LaneBox({
             rename={(name) => ctx.renameLane(lane.id, name)}
             setWip={(w) => ctx.setLaneWip(lane.id, w)}
             setPolicy={(text) => ctx.setLaneDescription(lane.id, text)}
+            setKind={(kind) => ctx.setLaneKind(lane.id, kind)}
+            setCriteria={(criteria) => ctx.setLaneExitCriteria(lane.id, criteria)}
             remove={() => {
               setSettingsOpen(false)
               removeWithConfirm()
