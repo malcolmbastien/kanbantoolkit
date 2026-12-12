@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../server/app.ts'
 import { memoryBlobs } from '../../server/blobs/store.ts'
 import type { Database } from '../../server/db.ts'
@@ -14,6 +14,28 @@ import { convert } from './convert.ts'
 import { readExport } from './read.ts'
 import type { KzExport } from './types.ts'
 import { checkUrl, importWorkspace, planUploads, runAnhaenge, runEinspielen, uploadAttachments, type Deps } from './upload.ts'
+
+/** A sleep that does not sleep and remembers how long it was asked to, and a place for the lines a run prints. */
+function waiting() {
+  const slept: number[] = []
+  const noted: string[] = []
+  return { slept, noted, wait: { sleep: async (ms: number) => void slept.push(ms), note: (line: string) => void noted.push(line) } }
+}
+
+/** The instance, except that the first `times` requests of `method` are answered 429 (as `requireV1` does). */
+function limited(inner: typeof fetch, method: string, times: number, retry: { body?: number; header?: string } = { body: 7 }): typeof fetch {
+  let left = times
+  return ((input: string | URL | Request, init?: RequestInit) => {
+    if ((init?.method ?? 'GET') === method && left > 0) {
+      left -= 1
+      const details = retry.body === undefined ? {} : { details: { retryAfter: retry.body } }
+      return Promise.resolve(
+        Response.json({ error: { code: 'rate_limited', message: 'this token may make 120 requests a minute', ...details } }, { status: 429, headers: retry.header === undefined ? {} : { 'retry-after': retry.header } }),
+      )
+    }
+    return inner(input, init)
+  }) as typeof fetch
+}
 
 const DIR = fileURLToPath(new URL('./', import.meta.url))
 const FIXTURE = join(DIR, 'fixture')
@@ -42,11 +64,12 @@ function database(): Database {
 const sha = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 /** A running instance in memory, a way to call it like a client (`fetchFn`) and a log of what was asked. */
-async function world(options: { storage?: boolean; scopes?: string[] } = {}) {
+async function world(options: { storage?: boolean; scopes?: string[]; limit?: number } = {}) {
   const db = database()
   const blobs = memoryBlobs()
   const app = createApp({ database: () => db, clientIp: () => '203.0.113.9', ...(options.storage === false ? {} : { blobs }) })
-  const request = (path: string, init: RequestInit = {}) => Promise.resolve(app.request(path, init, { AUTH_DEV: '1' }))
+  const request = (path: string, init: RequestInit = {}) =>
+    Promise.resolve(app.request(path, init, { AUTH_DEV: '1', ...(options.limit === undefined ? {} : { API_RATE_LIMIT: String(options.limit) }) }))
   const login = await request('/api/auth/dev', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -425,20 +448,16 @@ describe('uploadAttachments', () => {
     expect(result).toMatchObject({ uploaded: 0, alreadyThere: 1 })
   })
 
-  it('reports a network error as failed and goes on', async () => {
+  it('reports a network error that repeats as failed and goes on', async () => {
     const w = await world()
     const p = prepared()
     await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
-    let first = true
     const flaky = ((input: string | URL | Request, init?: RequestInit) => {
-      if (init?.method === 'POST' && first) {
-        first = false
-        return Promise.reject(new Error(`connect refused for ${w.token}`))
-      }
+      if (init?.method === 'POST' && String(input).includes('kz-card-103')) return Promise.reject(new Error(`connect refused for ${w.token}`))
       return w.fetchFn(input, init)
     }) as typeof fetch
 
-    const result = await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, files()), w.target, flaky)
+    const result = await uploadAttachments(planUploads(p.exp, p.cardIds, NO_DIR, files()), w.target, flaky, waiting().wait)
 
     expect(result).toMatchObject({ uploaded: 1, noFile: 1, failed: [{ id: 'kz-att-5001', reason: 'network' }] })
     expect(JSON.stringify(result)).not.toContain(w.token)
@@ -641,6 +660,137 @@ describe('uploadAttachments', () => {
     expect(seen.some((r) => r.url.includes('elsewhere'))).toBe(false)
     expect(JSON.stringify(result)).not.toContain('elsewhere')
   })
+
+  describe('when the instance limits the requests', () => {
+    const first = (p: ReturnType<typeof prepared>, dir: string) => planUploads(p.exp, p.cardIds, NO_DIR, dir).filter((j) => j.id === 'kz-att-5001')
+
+    it('waits the seconds a 429 on a POST names, plus one, and uploads then', async () => {
+      const w = await world()
+      const p = prepared()
+      await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+      const { slept, noted, wait } = waiting()
+
+      const result = await uploadAttachments(first(p, files()), w.target, limited(w.fetchFn, 'POST', 1, { body: 7 }), wait)
+
+      expect(slept).toEqual([8000])
+      expect(noted).toEqual(['Warte 8 Sekunden (Anfragegrenze der Instanz)'])
+      expect(result).toMatchObject({ uploaded: 1, failed: [] })
+      expect(w.blobs.keys()).toHaveLength(1)
+    })
+
+    it('waits the same way on a 429 for the GET', async () => {
+      const w = await world()
+      const p = prepared()
+      await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+      const { slept, wait } = waiting()
+
+      const result = await uploadAttachments(first(p, files()), w.target, limited(w.fetchFn, 'GET', 1, { body: 7 }), wait)
+
+      expect(slept).toEqual([8000])
+      expect(result).toMatchObject({ uploaded: 1, failed: [] })
+      expect(w.blobs.keys()).toHaveLength(1)
+    })
+
+    it('gives up on a job after five waits, fails it with 429 and tries the next one', async () => {
+      const w = await world()
+      const p = prepared()
+      await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+      const { slept, wait } = waiting()
+      const jobs = planUploads(p.exp, p.cardIds, NO_DIR, files())
+
+      // Six answers of 429 in a row for the first POST: five waits, then the sixth stands.
+      const result = await uploadAttachments(jobs, w.target, limited(w.fetchFn, 'POST', 6, { body: 7 }), wait)
+
+      expect(slept).toEqual([8000, 8000, 8000, 8000, 8000])
+      expect(result.failed).toEqual([{ id: 'kz-att-5001', reason: '429' }])
+      expect(result).toMatchObject({ uploaded: 1, noFile: 1 })
+      expect(w.blobs.keys()).toHaveLength(1)
+    })
+
+    it('caps one wait at 120 seconds, and falls back to the Retry-After header and then to 30 seconds', async () => {
+      const w = await world()
+      const p = prepared()
+      await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+      const run = async (retry: { body?: number; header?: string }) => {
+        const { slept, wait } = waiting()
+        await uploadAttachments(first(p, files()), { url: URL_BASE, token: w.token }, limited(w.fetchFn, 'GET', 1, retry), wait)
+        return slept
+      }
+      expect(await run({ body: 500 })).toEqual([120_000])
+      expect(await run({ header: '3' })).toEqual([4000])
+      expect(await run({})).toEqual([31_000])
+    })
+
+    it('repeats a request once after a network error, with the same bytes', async () => {
+      const w = await world()
+      const p = prepared()
+      await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+      const { slept, noted, wait } = waiting()
+      const sent: string[] = []
+      let failures = 1
+      const flaky = (async (input: string | URL | Request, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          sent.push(await ((init.body as FormData).get('file') as File).text())
+          if (failures-- > 0) throw new Error(`socket hang up for Bearer ${w.token}`)
+        }
+        return w.fetchFn(input, init)
+      }) as typeof fetch
+
+      const result = await uploadAttachments(first(p, files()), w.target, flaky, wait)
+
+      expect(slept).toEqual([2000])
+      expect(noted).toEqual([])
+      expect(sent).toHaveLength(2)
+      expect(sent[0]).toBe(sent[1])
+      expect(result).toMatchObject({ uploaded: 1, failed: [] })
+    })
+
+    it('counts `network` only after the second failure', async () => {
+      const w = await world()
+      const p = prepared()
+      await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+      const { slept, wait } = waiting()
+      const down = ((input: string | URL | Request, init?: RequestInit) =>
+        init?.method === 'POST' ? Promise.reject(new Error('down')) : w.fetchFn(input, init)) as typeof fetch
+
+      const result = await uploadAttachments(first(p, files()), w.target, down, wait)
+
+      expect(slept).toEqual([2000])
+      expect(result.failed).toEqual([{ id: 'kz-att-5001', reason: 'network' }])
+    })
+
+    it('waits for the real limiter of the instance and gets all files up', async () => {
+      // The route's own limit (API_RATE_LIMIT) is set to 3 a minute; the sleep moves the clock the
+      // limiter reads, so the window passes without anybody waiting.
+      let offset = 0
+      const real = Date.now.bind(Date)
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + offset)
+      try {
+        const w = await world({ limit: 3 })
+        const p = prepared()
+        const dir = files()
+        await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
+        const slept: number[] = []
+        const wait = { sleep: async (ms: number) => void (slept.push(ms), (offset += ms)), note: () => {} }
+        const jobs = planUploads(p.exp, p.cardIds, NO_DIR, dir)
+
+        const result = await uploadAttachments(jobs, w.target, w.fetchFn, wait)
+
+        // 1 (import) + GET + POST fill the window; the next GET is answered 429 by the route itself.
+        expect(slept.length).toBeGreaterThanOrEqual(1)
+        expect(result).toMatchObject({ uploaded: 2, noFile: 1, failed: [] })
+        expect(w.blobs.keys()).toHaveLength(2)
+        // A sleep that does not move the clock leaves the window shut: the jobs fail with 429.
+        const w2 = await world({ limit: 3 })
+        await importWorkspace(JSON.stringify(p.workspace), w2.target, w2.fetchFn)
+        const stuck = await uploadAttachments(jobs, w2.target, w2.fetchFn, { sleep: async () => {}, note: () => {} })
+        expect(stuck.failed.length).toBeGreaterThan(0)
+        expect(stuck.failed.every((f) => f.reason === '429')).toBe(true)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+  })
 })
 
 describe('importWorkspace', () => {
@@ -649,6 +799,16 @@ describe('importWorkspace', () => {
     const p = prepared()
     const answer = await importWorkspace(JSON.stringify(p.workspace), w.target, w.fetchFn)
     expect(answer).toEqual({ ok: true, boards: p.workspace.boards.length, items: p.workspace.items.length })
+  })
+
+  it('waits on a 429 for its single request and then imports', async () => {
+    const w = await world()
+    const p = prepared()
+    const { slept, noted, wait } = waiting()
+    const answer = await importWorkspace(JSON.stringify(p.workspace), w.target, limited(w.fetchFn, 'POST', 1, { body: 1 }), wait)
+    expect(answer).toEqual({ ok: true, boards: p.workspace.boards.length, items: p.workspace.items.length })
+    expect(slept).toEqual([2000])
+    expect(noted).toEqual(['Warte 2 Sekunden (Anfragegrenze der Instanz)'])
   })
 
   it('says the instance already has boards on a 409, and changes nothing', async () => {
@@ -675,7 +835,8 @@ describe('the commands', () => {
     const out = outFolder(p)
     const root = exportFolder(files())
     const secret = 'kt_super_secret_value_1234567890'
-    const { lines, deps } = collect()
+    const { lines, deps: plainDeps } = collect()
+    const deps: Deps = { ...plainDeps, sleep: async () => {} }
     const file = join(out, 'workspace.json')
     /** A network layer that quotes the request headers in its error, as some do. */
     const quoting = (token: string) =>
@@ -694,6 +855,29 @@ describe('the commands', () => {
     expect(everything).not.toContain(secret)
     expect(everything).not.toContain(w.token)
     expect(lines.length).toBeGreaterThan(0)
+  })
+
+  it('prints one line per wait on a 429 and still no token and no file name', async () => {
+    const w = await world()
+    const p = prepared()
+    const out = outFolder(p)
+    const root = exportFolder(files())
+    const { lines, deps } = collect()
+    const { slept } = waiting()
+    const env = { KT_TOKEN: w.token }
+    await runEinspielen({ datei: join(out, 'workspace.json'), url: URL_BASE }, env, { ...deps, fetchFn: w.fetchFn })
+
+    const code = await runAnhaenge({ exportDir: root, outDir: out, url: URL_BASE }, env, {
+      ...deps,
+      fetchFn: limited(limited(w.fetchFn, 'POST', 1, { body: 4 }), 'GET', 1, { body: 4 }),
+      sleep: async (ms) => void slept.push(ms),
+    })
+
+    expect(code).toBe(0)
+    expect(slept).toEqual([5000, 5000])
+    expect(lines.filter((l) => l.startsWith('Warte'))).toEqual(['Warte 5 Sekunden (Anfragegrenze der Instanz)', 'Warte 5 Sekunden (Anfragegrenze der Instanz)'])
+    const everything = [...lines, readFileSync(join(out, 'anhaenge-bericht.json'), 'utf8')].join('\n')
+    for (const secret of [w.token, 'flyer-draft', 'notes.txt', 'hall-plan']) expect(everything).not.toContain(secret)
   })
 
   it('prints and reports ids and counts, never a file name', async () => {

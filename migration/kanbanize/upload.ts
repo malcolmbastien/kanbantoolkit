@@ -62,6 +62,8 @@ export interface Target {
 /** Where a command writes its lines; the defaults are the console. */
 export interface Deps {
   fetchFn?: typeof fetch
+  /** How the commands wait; the default is a timer. Tests pass one that does not sleep. */
+  sleep?: (ms: number) => Promise<void>
   out?: (line: string) => void
   err?: (line: string) => void
 }
@@ -255,12 +257,57 @@ async function verdict(response: Response): Promise<Verdict> {
 
 const reasonOf = (v: { status: number; code?: string }) => (v.code ? `${v.status} ${v.code}` : String(v.status))
 
-/** One request; a failure of the network layer is the word `network`, whatever its message said. */
-async function send(fetchFn: typeof fetch, url: string, init: RequestInit, token: string): Promise<Response | 'network'> {
+/** How a run waits and what it says before it does. */
+export interface Wait {
+  sleep?: (ms: number) => Promise<void>
+  /** Gets the one line printed before a wait for the instance's request limit. */
+  note?: (line: string) => void
+}
+
+const realSleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+/** After a 429: the most waits for one request, the longest one wait (seconds), the wait when the answer names none. */
+const MAX_WAITS = 5
+const MAX_WAIT_SECONDS = 120
+const DEFAULT_RETRY_SECONDS = 30
+const NETWORK_PAUSE_MS = 2000
+
+/** The seconds a 429 asks for: the body's `retryAfter`, else the `Retry-After` header, else 30. */
+async function retrySeconds(response: Response): Promise<number> {
   try {
-    return await fetchFn(url, { ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers as Record<string, string>) }, redirect: 'manual', signal: AbortSignal.timeout(REQUEST_MS) })
+    const details = ((await response.clone().json()) as { error?: { details?: { retryAfter?: unknown } } })?.error?.details
+    if (typeof details?.retryAfter === 'number' && Number.isFinite(details.retryAfter) && details.retryAfter >= 0) return details.retryAfter
   } catch {
-    return 'network'
+    // No readable body: the header.
+  }
+  const header = Number(response.headers.get('retry-after'))
+  return response.headers.get('retry-after') !== null && Number.isFinite(header) && header >= 0 ? header : DEFAULT_RETRY_SECONDS
+}
+
+/**
+ * One request. A 429 is waited out (the seconds the instance names plus one, at most 120, at most
+ * five times) and the same request is sent again; a failure of the network layer is repeated once
+ * after two seconds, and only the second one is the word `network`, whatever its message said.
+ * The body is the same value each time, so a file is read once and the same bytes go out again.
+ */
+async function send(fetchFn: typeof fetch, wait: Wait, url: string, init: RequestInit, token: string): Promise<Response | 'network'> {
+  const sleep = wait.sleep ?? realSleep
+  let waits = 0
+  let repeated = false
+  for (;;) {
+    let response: Response
+    try {
+      response = await fetchFn(url, { ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers as Record<string, string>) }, redirect: 'manual', signal: AbortSignal.timeout(REQUEST_MS) })
+    } catch {
+      if (repeated) return 'network'
+      repeated = true
+      await sleep(NETWORK_PAUSE_MS)
+      continue
+    }
+    if (response.status !== 429 || waits >= MAX_WAITS) return response
+    const seconds = Math.min(MAX_WAIT_SECONDS, Math.ceil(await retrySeconds(response)) + 1)
+    waits += 1
+    wait.note?.(`Warte ${seconds} Sekunden (Anfragegrenze der Instanz)`)
+    await sleep(seconds * 1000)
   }
 }
 
@@ -268,8 +315,8 @@ async function send(fetchFn: typeof fetch, url: string, init: RequestInit, token
 type Listed = { have: Map<string, string | undefined> } | { stop: string } | { failed: string }
 
 /** The ids, and checksums, of the files a card already has. */
-async function listed(base: string, itemId: string, target: Target, fetchFn: typeof fetch): Promise<Listed> {
-  const response = await send(fetchFn, `${base}/api/v1/items/${encodeURIComponent(itemId)}/attachments`, { method: 'GET' }, target.token)
+async function listed(base: string, itemId: string, target: Target, fetchFn: typeof fetch, wait: Wait): Promise<Listed> {
+  const response = await send(fetchFn, wait, `${base}/api/v1/items/${encodeURIComponent(itemId)}/attachments`, { method: 'GET' }, target.token)
   if (response === 'network') return { failed: 'network' }
   if (response.status !== 200) {
     const v = await verdict(response)
@@ -291,7 +338,7 @@ async function listed(base: string, itemId: string, target: Target, fetchFn: typ
 type Sent = { outcome: 'uploaded' | 'alreadyThere' | 'noFile' } | { failed: string } | { stop: string }
 
 /** Checks one file, reads it and sends it. Reads the one file only, so memory stays at one file. */
-async function sendOne(job: UploadJob, base: string, target: Target, fetchFn: typeof fetch): Promise<Sent> {
+async function sendOne(job: UploadJob, base: string, target: Target, fetchFn: typeof fetch, wait: Wait): Promise<Sent> {
   if (!job.fileName.trim()) return { failed: 'name_empty' }
   if (job.fileName.length > MAX_NAME) return { failed: 'name_too_long' }
 
@@ -313,7 +360,7 @@ async function sendOne(job: UploadJob, base: string, target: Target, fetchFn: ty
   form.append('id', job.id)
   if (job.createdAt !== undefined) form.append('createdAt', String(job.createdAt))
   form.append('sha256', sha256)
-  const response = await send(fetchFn, `${base}/api/v1/items/${encodeURIComponent(job.itemId)}/attachments`, { method: 'POST', body: form }, target.token)
+  const response = await send(fetchFn, wait, `${base}/api/v1/items/${encodeURIComponent(job.itemId)}/attachments`, { method: 'POST', body: form }, target.token)
   if (response === 'network') return { failed: 'network' }
   if (response.status === 201) return { outcome: 'uploaded' }
   if (response.status === 200) return { outcome: 'alreadyThere' }
@@ -332,7 +379,7 @@ const natural = new Intl.Collator('en', { numeric: true }).compare
  * upload would get as well (no token, no right, no file storage): then `stopped` says why and how
  * many jobs were not tried.
  */
-export async function uploadAttachments(jobs: UploadJob[], target: Target, fetchFn: typeof fetch = fetch): Promise<UploadResult> {
+export async function uploadAttachments(jobs: UploadJob[], target: Target, fetchFn: typeof fetch = fetch, wait: Wait = {}): Promise<UploadResult> {
   const base = checkUrl(target.url)
   const result: UploadResult = {
     uploaded: 0,
@@ -375,7 +422,7 @@ export async function uploadAttachments(jobs: UploadJob[], target: Target, fetch
       notTried += group.length
       continue
     }
-    const have = await listed(base, itemId, target, fetchFn)
+    const have = await listed(base, itemId, target, fetchFn, wait)
     if ('stop' in have) {
       stop = have.stop
       notTried += group.length
@@ -398,7 +445,7 @@ export async function uploadAttachments(jobs: UploadJob[], target: Target, fetch
         else done('alreadyThere', job)
         continue
       }
-      const sent = await sendOne(job, base, target, fetchFn)
+      const sent = await sendOne(job, base, target, fetchFn, wait)
       if ('stop' in sent) {
         // This job was tried and not sent; the rest of the group is counted by the turns that follow.
         stop = sent.stop
@@ -427,9 +474,10 @@ export async function importWorkspace(
   text: string,
   target: Target,
   fetchFn: typeof fetch = fetch,
+  wait: Wait = {},
 ): Promise<{ ok: true; boards: number; items: number } | { ok: false; message: string }> {
   const base = checkUrl(target.url)
-  const response = await send(fetchFn, `${base}/api/v1/workspace`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text }, target.token)
+  const response = await send(fetchFn, wait, `${base}/api/v1/workspace`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text }, target.token)
   if (response === 'network') return { ok: false, message: 'Die Instanz ist nicht erreichbar (Netzwerkfehler).' }
   if (response.status === 200) {
     try {
@@ -497,7 +545,7 @@ export async function runEinspielen(args: { datei: string; url: string }, env: R
       return 1
     }
     const text = readFileSync(resolve(args.datei), 'utf8')
-    const answer = await importWorkspace(text, { url: args.url, token }, deps.fetchFn)
+    const answer = await importWorkspace(text, { url: args.url, token }, deps.fetchFn, { sleep: deps.sleep, note: out })
     if (!answer.ok) {
       err(`Fehler: ${answer.message}`)
       return 1
@@ -572,7 +620,7 @@ export async function runAnhaenge(
     }
 
     const jobs = planUploads(exp, cardIds, join(outDir, 'ueberlang'), join(exportDir, 'anhaenge'))
-    const result = await uploadAttachments(jobs, { url: args.url, token }, deps.fetchFn)
+    const result = await uploadAttachments(jobs, { url: args.url, token }, deps.fetchFn, { sleep: deps.sleep, note: out })
     mkdirSync(outDir, { recursive: true })
     writeAtomically(join(outDir, 'anhaenge-bericht.json'), berichtOf(result))
 
