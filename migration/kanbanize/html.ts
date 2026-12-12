@@ -28,7 +28,7 @@ interface Element {
   children: ArrayLike<unknown>
 }
 
-const CELL_END = ''
+const CELL_END = '\uE000'
 const KEPT_SCHEMES = /^(https?|mailto):/i
 
 /** `a/b/file%20x.png?v=1` → `file x.png`. */
@@ -56,6 +56,7 @@ function telText(label: string, href: string): string {
   }
   const digits = number.replace(/\D/g, '')
   if (!label) return number
+  if (!digits) return label
   if (digits && label.replace(/\D/g, '').includes(digits)) return label
   return `${label} (${number})`
 }
@@ -163,7 +164,7 @@ export function htmlToMarkdown(html: string): string {
       const safe = decode(url).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       return `<a href="${safe}">${safe}</a>`
     })
-    .replace(/&nbsp;| /g, ' ')
+    .replace(/&nbsp;|\u00a0/g, ' ')
   return service
     .turndown(prepared)
     .replace(/\u00a0/g, ' ')
@@ -195,7 +196,7 @@ export function htmlToText(html: string): string {
     .replace(/<br\s*\/?>|<\/(p|div|li|tr|h[1-6]|blockquote|pre|ul|ol|table)>/gi, '\n')
     .replace(/<[^>]*>/g, '')
   return decode(text)
-    .replace(/ /g, ' ')
+    .replace(/\u00a0/g, ' ')
     .split('\n')
     .map((line) => line.trim())
     .join('\n')

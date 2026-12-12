@@ -52,6 +52,7 @@ describe('htmlToMarkdown', () => {
     expect(htmlToMarkdown('<p><a href="tel:+4912345">call</a></p>')).toBe('call (+4912345)')
     expect(htmlToMarkdown('<p><a href="tel:+49 123-45">+49 123 45</a></p>')).toBe('+49 123 45')
     expect(htmlToMarkdown('<p><a href="tel:0815">0815</a></p>')).toBe('0815')
+    expect(htmlToMarkdown('<p><a href="tel:">call</a></p>')).toBe('call')
   })
 
   it('keeps an image from reading as a link, and escapes an oembed address', () => {

@@ -257,8 +257,8 @@ function historyOf(card: KzCard, boardId: string, createdById: string | undefine
     return at === undefined ? [] : [{ toStage, at }]
   })
   // Two stages at one moment (a card straight from Backlog to In Progress): the later one is where it went.
-  // A stage at the moment of creation is where it was made, not a move.
-  for (const { toStage, at } of stages.filter((s, i) => !stages.slice(i + 1).some((later) => later.at === s.at) && s.at !== createdAt)) {
+  // A stage at the moment of creation is kept too (a card made in progress), after `created`.
+  for (const { toStage, at } of stages.filter((s, i) => !stages.slice(i + 1).some((later) => later.at === s.at))) {
     drafts.push({ at, kind: 'moved', note: `into ${STAGE_NOTE[toStage]}`, boardId, toStage })
   }
 

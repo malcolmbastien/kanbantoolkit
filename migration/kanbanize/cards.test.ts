@@ -200,12 +200,12 @@ describe('convertCards', () => {
     expect(item(items, 112).log!.filter((e) => e.kind === 'noted')).toEqual([])
   })
 
-  it('gives no entry for an equal or missing time', () => {
+  it('keeps the later of equal times and skips a missing one', () => {
     const { items } = convert((exp) => {
       const times = exp.cards.find((c) => c.id === 112)!.times
       edit(exp, 112, { times: { ...times, firstRequestTime: times.createdAt, firstStartTime: null } })
     })
-    expect(item(items, 112).log!.map((e) => e.kind)).toEqual(['created'])
+    expect(item(items, 112).log!.map((e) => e.kind)).toEqual(['created', 'moved'])
     // Request and start at the same moment (Backlog straight to In Progress): the later stage is kept.
     const same = convert((exp) => {
       const times = exp.cards.find((c) => c.id === 112)!.times
@@ -218,6 +218,21 @@ describe('convertCards', () => {
       edit(exp, 201, { times: { ...times, lastEndTime: times.firstStartTime } })
     })
     expect(item(ended.items, 201).log!.map((e) => e.toStage ?? e.kind)).toEqual(['created', 'notStarted', 'done', 'noted', 'archived'])
+  })
+
+  it('keeps the stage a card was created in', () => {
+    const stages = (id: number, change: (t: KzCard['times']) => KzCard['times']) => {
+      const { items } = convert((exp) => edit(exp, id, { times: change(exp.cards.find((c) => c.id === id)!.times) }))
+      const log = item(items, id).log!
+      expect(parseItem(item(items, id))).toEqual(item(items, id))
+      expect(log.map((e) => e.id)).toEqual(log.map((_, i) => `kz-log-${id}-${i + 1}`))
+      expect(log.map((e) => e.at)).toEqual(log.map((e) => e.at).sort((a, b) => a - b))
+      return log.map((e) => e.toStage ?? e.kind)
+    }
+    expect(stages(112, (t) => ({ ...t, firstRequestTime: null, firstStartTime: t.createdAt }))).toEqual(['created', 'inProgress'])
+    expect(stages(112, (t) => ({ ...t, firstRequestTime: t.createdAt }))).toEqual(['created', 'notStarted', 'inProgress'])
+    expect(stages(112, (t) => ({ ...t, firstRequestTime: t.createdAt, firstStartTime: t.createdAt }))).toEqual(['created', 'inProgress'])
+    expect(stages(201, (t) => ({ ...t, firstRequestTime: t.createdAt, firstStartTime: t.createdAt, lastEndTime: t.createdAt }))).toEqual(['created', 'done', 'noted', 'archived'])
   })
 
   it('moves a card to done at its last end time only when it is in section 4 or 5, or archived', () => {
