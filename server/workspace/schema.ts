@@ -127,5 +127,9 @@ export const WORKSPACE_SCHEMA = 1
  * 50 adds `board_activity`: a board's own event stream. A database without it cannot record what
  * happened to a board, so the activity drawer would answer with an empty history rather than the
  * truth; refused at the door like every shape before it.
+ *
+ * 53 adds `item_checklist.assignee_id`, `due_date` and `done_at`: who a checklist point is for, the
+ * day it is due and when it was ticked. A database without them would drop all three on every card
+ * write while answering as if it had kept them, so it is refused rather than served.
  */
-export const REQUIRED_SCHEMA = 52
+export const REQUIRED_SCHEMA = 53

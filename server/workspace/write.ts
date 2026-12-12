@@ -156,6 +156,9 @@ function addChecklist(statements: Statement[], item: Item, workspaceId: string):
       id: entry.id,
       text: entry.text,
       done: entry.done ? 1 : 0,
+      assignee_id: value(entry.assigneeId),
+      due_date: value(entry.dueDate),
+      done_at: value(entry.doneAt),
       position,
     }, workspaceId)
   }

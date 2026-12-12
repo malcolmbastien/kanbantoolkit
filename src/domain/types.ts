@@ -295,6 +295,12 @@ export interface ChecklistEntry {
   id: string
   text: string
   done: boolean
+  /** Who the point is for: a person's id from `users`. */
+  assigneeId?: string
+  /** The day the point is due, `YYYY-MM-DD`. */
+  dueDate?: string
+  /** When the point was ticked, in milliseconds. Set on ticking, cleared on unticking. */
+  doneAt?: number
 }
 
 export interface ItemLogEntry {

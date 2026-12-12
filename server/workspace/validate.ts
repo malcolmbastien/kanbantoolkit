@@ -89,7 +89,14 @@ function checklist(value: unknown): ChecklistEntry[] | undefined {
       const id = requiredText(raw.id, LIMITS.id)
       const line = text(raw.text, LIMITS.text)
       if (!id || line === undefined) return undefined
-      return { id, text: line, done: raw.done === true }
+      const point: ChecklistEntry = { id, text: line, done: raw.done === true }
+      const assigneeId = requiredText(raw.assigneeId, LIMITS.id)
+      if (assigneeId !== undefined) point.assigneeId = assigneeId
+      const dueDate = text(raw.dueDate, LIMITS.id)
+      if (dueDate !== undefined && DAY.test(dueDate)) point.dueDate = dueDate
+      const doneAt = number(raw.doneAt)
+      if (doneAt !== undefined) point.doneAt = doneAt
+      return point
     })
     .filter((entry): entry is ChecklistEntry => entry !== undefined)
 }

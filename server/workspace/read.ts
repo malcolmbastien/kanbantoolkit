@@ -17,6 +17,7 @@ import type {
   BoardBand,
   BoardFlow,
   BoardTemplate,
+  ChecklistEntry,
   Edge,
   EdgeKind,
   Item,
@@ -262,11 +263,16 @@ function itemFrom(row: Row, checklist: Row[], log: Row[]): Item {
     if (discarded !== undefined) item.discarded = discarded
 
     if (checklist.length) {
-      item.checklist = checklist.map((entry) => ({
-        id: text(entry.id),
-        text: text(entry.text),
-        done: entry.done === 1,
-      }))
+      item.checklist = checklist.map((entry) => {
+        const point: ChecklistEntry = { id: text(entry.id), text: text(entry.text), done: entry.done === 1 }
+        const assigneeId = maybeText(entry.assignee_id)
+        if (assigneeId !== undefined) point.assigneeId = assigneeId
+        const dueDate = maybeText(entry.due_date)
+        if (dueDate !== undefined) point.dueDate = dueDate
+        const doneAt = maybeCount(entry.done_at)
+        if (doneAt !== undefined) point.doneAt = doneAt
+        return point
+      })
     }
 
     if (log.length) item.log = log.map(logEntryFrom)

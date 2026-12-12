@@ -139,6 +139,8 @@ export function ItemPanel({ itemId }: Props) {
   const setParent = useStore((s) => s.setParent)
   const addChecklistEntry = useStore((s) => s.addChecklistEntry)
   const toggleChecklistEntry = useStore((s) => s.toggleChecklistEntry)
+  const setChecklistEntryAssignee = useStore((s) => s.setChecklistEntryAssignee)
+  const setChecklistEntryDue = useStore((s) => s.setChecklistEntryDue)
   const setChecklistEntryText = useStore((s) => s.setChecklistEntryText)
   const removeChecklistEntry = useStore((s) => s.removeChecklistEntry)
   const addDependency = useStore((s) => s.addDependency)
@@ -216,6 +218,7 @@ export function ItemPanel({ itemId }: Props) {
     textEditRef.current = null
   }
   const [editingEntry, setEditingEntry] = useState<string | null>(null)
+  const [detailsEntry, setDetailsEntry] = useState<string | null>(null)
   const [entryDraft, setEntryDraft] = useState('')
   // The link is typed before it is a link: two fields committed on blur, so a half-typed address is
   // never written and never logged. The draft is dropped when another card opens.
@@ -2159,7 +2162,8 @@ export function ItemPanel({ itemId }: Props) {
                 <div className="space-y-0.5">
                   {checklist.length === 0 && <p className="text-meta text-slate-600">No sub-tasks yet.</p>}
                   {checklist.map((entry) => (
-                    <div key={entry.id} className="group flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-slate-50">
+                    <div key={entry.id} className="rounded-lg transition hover:bg-slate-50">
+                    <div className="group flex items-center gap-2 px-1.5 py-1.5">
                       <button onClick={() => toggleChecklistEntry(item.id, entry.id)} title={entry.done ? 'Untick' : 'Tick'} className="shrink-0">
                         <span
                           className={cn(
@@ -2198,6 +2202,24 @@ export function ItemPanel({ itemId }: Props) {
                           {entry.text}
                         </button>
                       )}
+                      {entry.assigneeId && (
+                        <span
+                          className="shrink-0 rounded-full bg-slate-100 px-1.5 text-micro font-semibold text-slate-600"
+                          title={nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER}
+                        >
+                          {initialsOf(nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER)}
+                        </span>
+                      )}
+                      {entry.dueDate && <span className="shrink-0 text-micro text-slate-600">{entry.dueDate}</span>}
+                      <button
+                        onClick={() => setDetailsEntry(detailsEntry === entry.id ? null : entry.id)}
+                        title="Person and due date"
+                        aria-label={`Person and due date for ${entry.text}`}
+                        aria-expanded={detailsEntry === entry.id}
+                        className="shrink-0 text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-slate-700"
+                      >
+                        <CalendarDays size={13} />
+                      </button>
                       <button
                         onClick={() => removeChecklistEntry(item.id, entry.id)}
                         title="Remove"
@@ -2206,6 +2228,30 @@ export function ItemPanel({ itemId }: Props) {
                       >
                         <X size={13} />
                       </button>
+                    </div>
+                    {detailsEntry === entry.id && (
+                      <div className="flex items-center gap-2 px-1.5 pb-1.5 pl-8">
+                        <select
+                          value={entry.assigneeId ?? ''}
+                          onChange={(e) => setChecklistEntryAssignee(item.id, entry.id, e.target.value || undefined)}
+                          aria-label={`Person for ${entry.text}`}
+                          className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-meta text-slate-700"
+                        >
+                          <option value="">Nobody</option>
+                          {entry.assigneeId && !userById(entry.assigneeId) && <option value={entry.assigneeId}>{FORMER_MEMBER}</option>}
+                          {users.map((u) => (
+                            <option key={u.id} value={u.id}>{u.name}</option>
+                          ))}
+                        </select>
+                        <input
+                          type="date"
+                          value={entry.dueDate ?? ''}
+                          onChange={(e) => setChecklistEntryDue(item.id, entry.id, e.target.value || undefined)}
+                          aria-label={`Due date for ${entry.text}`}
+                          className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-meta text-slate-700"
+                        />
+                      </div>
+                    )}
                     </div>
                   ))}
                 </div>

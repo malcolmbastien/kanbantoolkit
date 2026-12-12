@@ -1671,6 +1671,21 @@ describe('store actions', () => {
     expect(check('st-signup-design')[0].done).toBe(true)
     expect(checklistProgress(s().items.find((i) => i.id === 'st-signup-design'))).toEqual({ done: 1, total: 2 })
 
+    // Ticking stamps the time, unticking takes it away, and the details are set and cleared per entry.
+    const firstId = check('st-signup-design')[0].id
+    expect(typeof check('st-signup-design')[0].doneAt).toBe('number')
+    s().toggleChecklistEntry('st-signup-design', firstId)
+    expect(check('st-signup-design')[0].done).toBe(false)
+    expect(check('st-signup-design')[0].doneAt).toBeUndefined()
+    s().setChecklistEntryAssignee('st-signup-design', firstId, 'u-ada')
+    s().setChecklistEntryDue('st-signup-design', firstId, '2026-12-20')
+    expect(check('st-signup-design')[0]).toMatchObject({ assigneeId: 'u-ada', dueDate: '2026-12-20' })
+    s().setChecklistEntryAssignee('st-signup-design', firstId, undefined)
+    s().setChecklistEntryDue('st-signup-design', firstId, undefined)
+    expect(check('st-signup-design')[0].assigneeId).toBeUndefined()
+    expect(check('st-signup-design')[0].dueDate).toBeUndefined()
+    s().toggleChecklistItem('st-signup-design', firstId)
+
     // Reorder.
     s().moveChecklistItem('st-signup-design', check('st-signup-design')[0].id, 1)
     expect(check('st-signup-design').map((c) => c.text)).toEqual(['Wire the API', 'Write copy'])

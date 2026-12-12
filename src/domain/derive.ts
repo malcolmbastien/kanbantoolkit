@@ -352,11 +352,42 @@ export function withChecklistEntry(item: Item, entry: ChecklistEntry): Item {
   return { ...item, checklist: [...checklistItems(item), entry] }
 }
 
-/** Tick or untick one entry. */
-export function withToggledChecklistEntry(item: Item, entryId: string): Item {
+/** Tick or untick one entry. Ticking stamps `doneAt` with `now`; unticking takes it away again. */
+export function withToggledChecklistEntry(item: Item, entryId: string, now: number): Item {
   return {
     ...item,
-    checklist: checklistItems(item).map((e) => (e.id === entryId ? { ...e, done: !e.done } : e)),
+    checklist: checklistItems(item).map((e) => {
+      if (e.id !== entryId) return e
+      if (e.done) {
+        const { doneAt: _doneAt, ...open } = e
+        return { ...open, done: false }
+      }
+      return { ...e, done: true, doneAt: now }
+    }),
+  }
+}
+
+/** Set or clear who an entry is for. */
+export function withChecklistEntryAssignee(item: Item, entryId: string, personId: string | undefined): Item {
+  return {
+    ...item,
+    checklist: checklistItems(item).map((e) => {
+      if (e.id !== entryId) return e
+      const { assigneeId: _assigneeId, ...rest } = e
+      return personId ? { ...rest, assigneeId: personId } : rest
+    }),
+  }
+}
+
+/** Set or clear the day an entry is due. */
+export function withChecklistEntryDue(item: Item, entryId: string, day: string | undefined): Item {
+  return {
+    ...item,
+    checklist: checklistItems(item).map((e) => {
+      if (e.id !== entryId) return e
+      const { dueDate: _dueDate, ...rest } = e
+      return day ? { ...rest, dueDate: day } : rest
+    }),
   }
 }
 
