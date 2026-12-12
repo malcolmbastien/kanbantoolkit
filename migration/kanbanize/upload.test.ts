@@ -819,6 +819,33 @@ describe('importWorkspace', () => {
     expect(again).toEqual({ ok: false, message: expect.stringContaining('schon Boards') })
   })
 
+  it('does not repeat the post after a network error, and says the import may have arrived', async () => {
+    const w = await world()
+    const p = prepared()
+    const { slept, wait } = waiting()
+    let posts = 0
+    // The server writes, then the connection breaks before the answer arrives.
+    const broken = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts += 1
+        await w.fetchFn(input, init)
+        throw new Error('socket hang up')
+      }
+      return w.fetchFn(input, init)
+    }) as typeof fetch
+    const answer = await importWorkspace(JSON.stringify(p.workspace), w.target, broken, wait)
+    expect(posts).toBe(1)
+    expect(slept).toEqual([])
+    expect(answer).toEqual({ ok: false, message: expect.stringContaining('unklar') })
+    expect(answer.ok === false && answer.message).toContain('prüfen')
+    expect(answer.ok === false && answer.message).not.toContain('nicht verändert')
+
+    const timedOut = (() => Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))) as typeof fetch
+    const late = await importWorkspace(JSON.stringify(p.workspace), w.target, timedOut, wait)
+    expect(late).toEqual({ ok: false, message: expect.stringContaining('unklar') })
+    expect(slept).toEqual([])
+  })
+
   it('does not echo the token when the request fails', async () => {
     const w = await world()
     const broken = (() => Promise.reject(new TypeError(`bad header value: Bearer ${w.token}`))) as typeof fetch
@@ -981,6 +1008,27 @@ describe('the commands', () => {
     expect(await runEinspielen({ datei: join(out, 'nope.json'), url: URL_BASE }, { KT_TOKEN: 'x' }, withFetch)).toBe(1)
     expect(w.calls).toEqual([])
     expect(existsSync(join(out, 'anhaenge-bericht.json'))).toBe(false)
+  })
+
+  it('einspielen exits 1 after a network error and tells to check the instance before trying again', async () => {
+    const w = await world()
+    const p = prepared()
+    const out = outFolder(p)
+    const { lines, deps } = collect()
+    let posts = 0
+    const broken = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts += 1
+        await w.fetchFn(input, init)
+        throw new Error('socket hang up')
+      }
+      return w.fetchFn(input, init)
+    }) as typeof fetch
+    expect(await runEinspielen({ datei: join(out, 'workspace.json'), url: URL_BASE }, { KT_TOKEN: w.token }, { ...deps, fetchFn: broken, sleep: async () => {} })).toBe(1)
+    expect(posts).toBe(1)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('unklar')
+    expect(lines[0]).toContain('prüfen')
   })
 
   it('einspielen prints the counts, and on a second call says the instance has boards and exits 1', async () => {

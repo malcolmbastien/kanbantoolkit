@@ -288,8 +288,12 @@ async function retrySeconds(response: Response): Promise<number> {
  * five times) and the same request is sent again; a failure of the network layer is repeated once
  * after two seconds, and only the second one is the word `network`, whatever its message said.
  * The body is the same value each time, so a file is read once and the same bytes go out again.
+ *
+ * `once` is for a request that must not go out twice: after a failure of the network layer (or the
+ * timeout) the instance may have done the work, so the answer is `network` at once. A 429 has done
+ * nothing, so it is still waited out.
  */
-async function send(fetchFn: typeof fetch, wait: Wait, url: string, init: RequestInit, token: string): Promise<Response | 'network'> {
+async function send(fetchFn: typeof fetch, wait: Wait, url: string, init: RequestInit, token: string, once = false): Promise<Response | 'network'> {
   const sleep = wait.sleep ?? realSleep
   let waits = 0
   let repeated = false
@@ -298,7 +302,7 @@ async function send(fetchFn: typeof fetch, wait: Wait, url: string, init: Reques
     try {
       response = await fetchFn(url, { ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers as Record<string, string>) }, redirect: 'manual', signal: AbortSignal.timeout(REQUEST_MS) })
     } catch {
-      if (repeated) return 'network'
+      if (repeated || once) return 'network'
       repeated = true
       await sleep(NETWORK_PAUSE_MS)
       continue
@@ -477,8 +481,17 @@ export async function importWorkspace(
   wait: Wait = {},
 ): Promise<{ ok: true; boards: number; items: number } | { ok: false; message: string }> {
   const base = checkUrl(target.url)
-  const response = await send(fetchFn, wait, `${base}/api/v1/workspace`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text }, target.token)
-  if (response === 'network') return { ok: false, message: 'Die Instanz ist nicht erreichbar (Netzwerkfehler).' }
+  // Not repeated after a network error: the import is not idempotent, and a second try after one that
+  // arrived would be answered 409, "the instance has boards", which would read as "nothing happened".
+  const response = await send(fetchFn, wait, `${base}/api/v1/workspace`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text }, target.token, true)
+  if (response === 'network') {
+    return {
+      ok: false,
+      message:
+        'Die Verbindung zur Instanz ist abgebrochen (Netzwerkfehler oder Zeitüberschreitung). Ob der Import angekommen ist, ist unklar: ' +
+        'erst in der Instanz prüfen, ob die Boards da sind, und nur wenn nicht, einspielen noch einmal aufrufen.',
+    }
+  }
   if (response.status === 200) {
     try {
       const imported = ((await response.json()) as { imported?: { boards?: unknown; items?: unknown } }).imported
