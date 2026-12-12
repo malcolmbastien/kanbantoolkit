@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
-import { LANE_KINDS, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, toggleCriterion } from '@/domain/exitCriteria'
+import { LANE_KINDS, withFreshCriterionIds, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, toggleCriterion } from '@/domain/exitCriteria'
 import { relatedOf } from '@/domain/related'
 import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, itemsCarryingTag, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
@@ -2854,8 +2854,10 @@ export const useStore = create<Store>()(
         if (!src) return
         // Clones are spread from the original lanes, so they carry the board and
         // flow with them — the kernel only knows nodes.
-        const { nodes } = duplicateLaneNode(state.lanes, laneId, uid)
-        set({ lanes: nodes })
+        const { nodes, created } = duplicateLaneNode(state.lanes, laneId, uid)
+        // A copied cell keeps its criteria's texts but not their ids: ticks belong to one cell.
+        const copied = new Set(created.map((l) => l.id))
+        set({ lanes: nodes.map((l) => (copied.has(l.id) ? withFreshCriterionIds(l, uid) : l)) })
         recordBoardChange(src.boardId, `duplicated the lane “${src.name || 'lane'}”`)
       },
 

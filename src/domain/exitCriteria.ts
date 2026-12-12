@@ -8,6 +8,16 @@ export const MAX_CRITERION_TEXT = 2_000
 /** The two kinds a cell can be, and nothing else. */
 export const LANE_KINDS: readonly LaneKind[] = ['queue', 'activity']
 
+/**
+ * A copy of a cell with criteria of its own: same texts, new ids. A tick points at a criterion id and
+ * belongs to one cell, so a copied cell must not share ids with its source. Returns the lane as it
+ * is when it lists none.
+ */
+export function withFreshCriterionIds<T extends { exitCriteria?: ExitCriterion[] }>(lane: T, uid: () => string): T {
+  if (!lane.exitCriteria) return lane
+  return { ...lane, exitCriteria: lane.exitCriteria.map((criterion) => ({ ...criterion, id: uid() })) }
+}
+
 /** What a cell asks of a card before it leaves: the cell's own list, empty when it has none. */
 export function criteriaOf(lane: Lane | undefined): ExitCriterion[] {
   return lane?.exitCriteria ?? []

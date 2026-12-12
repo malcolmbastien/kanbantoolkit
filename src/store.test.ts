@@ -1317,6 +1317,19 @@ describe('store actions', () => {
     expect(childrenOf(s().lanes, root.id).map((l) => l.name)).toEqual(topBefore)
   })
 
+  it('a duplicated cell gets its own exit criterion ids, with the same texts', () => {
+    const dev = laneByName('b-atlas', 'Dev')
+    s().setLaneExitCriteria(dev.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    s().duplicateLane(dev.id)
+    s().duplicateLane(dev.id)
+    const copies = s().lanes.filter((l) => l.name === 'Dev copy')
+    expect(copies).toHaveLength(2)
+    const ids = copies.flatMap((l) => l.exitCriteria!.map((c) => c.id))
+    expect(copies.every((l) => l.exitCriteria!.map((c) => c.text).join() === 'Reviewed,Paid')).toBe(true)
+    expect(new Set([...ids, 'k1', 'k2']).size).toBe(6)
+    expect(s().lanes.find((l) => l.id === dev.id)?.exitCriteria?.map((c) => c.id)).toEqual(['k1', 'k2'])
+  })
+
   it('duplicates a container with its sub-lanes (structure, not cards)', () => {
     const ns = laneByName('b-atlas', 'Not Started')
     s().splitLane(ns.id, 'columns')
