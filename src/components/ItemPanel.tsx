@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useItemWarnings } from './item-panel/useItemWarnings'
 import { BoardTarget, IconButton, PlanRow, stageCount, whenLabel } from './item-panel/parts'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
+import { Attachments } from './item-panel/Attachments'
 import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Target, Trash2, TriangleAlert, X } from 'lucide-react'
 import {
   archiveOutcome,
@@ -2338,6 +2339,8 @@ export function ItemPanel({ itemId }: Props) {
                 </div>
               </Section>
             )}
+
+            <Attachments itemId={item.id} canWrite={!locked} />
 
             {/* Exit criteria — what the cell this card sits in on the open board asks before a card
                 leaves it. A tick belongs to the card and stays when it moves on; nothing here

@@ -23,7 +23,11 @@ and a public link to a file is the wrong way to hand one out.
 - The Node entry reads `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`
   (default `eu-central-1`) and `S3_USE_SSL`. The Worker has no store and never bundles the SDK.
 
-Out of scope: the card drawer's attachment section (next change), previews, and attachments in the
+- The card panel gets a "Files" section under the checklist: list, download link, upload (button or drop)
+  and delete with a confirmation; read-only for viewers and archived cards. The count is not in the
+  store, so cards on the board show no mark for files.
+
+Out of scope: previews and attachments in the
 workspace file — the export and import of the toolkit carry none. A database backup holds the table;
 the files stay in the bucket.
 
@@ -42,6 +46,6 @@ _None._
 - `migrations/0056_attachments.sql`, `server/workspace/{schema,write,account,routes}.ts`
 - `server/blobs/{store,s3}.ts`, `server/operations/attachments.ts`, `server/attachments.ts`,
   `server/v1/routes.ts`, `server/app.ts`, `server/runtime.ts`, `server/index.node.ts`
-- `src/domain/types.ts`
+- `src/domain/types.ts`, `src/lib/attachments.ts`, `src/components/item-panel/Attachments.tsx`, `src/components/ItemPanel.tsx`
 - `package.json` (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`), `.env.example`, `compose.yaml`
 - `docs/install.md`, `docs/rest-api.md`

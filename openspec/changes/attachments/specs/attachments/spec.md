@@ -100,3 +100,35 @@ deletion. The workspace file of export and import SHALL NOT contain attachments.
 - **WHEN** an administrator deletes a workspace whose cards carry files
 - **THEN** the bucket no longer holds their objects
 - **AND** the table no longer holds their rows
+
+### Requirement: The card panel lists, uploads and deletes files
+
+The card panel SHALL show a "Files" section under the checklist, read from the server when the card
+opens and kept neither in the store nor in local storage. Each file SHALL link to
+`/api/workspace/attachments/:id` in a new tab. Only a person who may write to the card SHALL get
+upload and delete (with a confirmation). The panel SHALL NOT send a file over 25 MB. Where files are
+not available, the section SHALL say so and offer no upload.
+
+#### Scenario: A file is uploaded from the panel
+
+- **WHEN** an editor chooses a file under 25 MB on an open card
+- **THEN** the file is listed with its size and date once the server has stored it
+
+#### Scenario: A file that is too large
+
+- **WHEN** an editor drops a file over 25 MB
+- **THEN** nothing is sent
+- **AND** the section says the file is over 25 MB
+
+#### Scenario: A viewer
+
+- **WHEN** a viewer opens a card with files
+- **THEN** the files are listed as links
+- **AND** there is neither an upload nor a delete control
+
+#### Scenario: No storage
+
+- **WHEN** a card is opened in the demo, or on a server whose attachments answer 503
+- **THEN** the section says that files are not available
+- **AND** there is no upload control and no request is repeated
+

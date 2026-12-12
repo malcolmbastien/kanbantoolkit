@@ -12,7 +12,12 @@
 - [x] 2.2 Mount the session routes under `/api/workspace` and the two `/api/v1` routes; raise the body ceiling for uploads.
 - [x] 2.3 Include the table in the workspace's write and deletion; remove the objects when a workspace is deleted.
 
-## 3. Documents and checks
+## 3. Card panel
 
-- [x] 3.1 Add the six variables to `.env.example`, `compose.yaml` and `docs/install.md`; the v1 routes to `docs/rest-api.md`.
-- [x] 3.2 Run typecheck, lint, tests, spec:validate, scan, portable, docs:check and build.
+- [x] 3.1 Add `src/lib/attachments.ts` (`fetchAttachments`, `uploadAttachment`, `deleteAttachment`, `formatSize`) with tests.
+- [x] 3.2 Add the "Files" section to the card panel under the checklist.
+
+## 4. Documents and checks
+
+- [x] 4.1 Add the six variables to `.env.example`, `compose.yaml` and `docs/install.md`; the v1 routes to `docs/rest-api.md`.
+- [x] 4.2 Run typecheck, lint, tests, spec:validate, scan, portable, docs:check and build.
