@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { archiveOutcome, decompositionChildren, decompositionParent, checklistProgress, descendants, openDependenciesOf, rollupOf, statusOf } from './domain/derive'
 import { boardCardTypeId, boardInitiativeTypes, boardInitiatives, cardTypes, defaultDropLane, defaultCardTypeId, descendantBoards, initiativeCellOf, initiativeRanks, initiativeTypeById, initiativesCarrying, itemsCarryingTag, NONE_TYPE_ID, searchItems, tagsOf } from './domain/board'
 import { cardsFlows } from './domain/flows'
+import { relatedOf } from './domain/related'
 import { ancestorsOf, childrenOf, effectiveStage, isLeaf, laneCardCount, leafLanes, placementsInOrder, rootLane, topLevelLanes } from './domain/lanes'
 import type { Board, FlowKind, Item, Lane, Placement, Stage } from './domain/types'
 import { activeFilterCount, ageDays, hasActiveFilters, matchesFilters, NO_FILTERS, type SavedFilter } from './domain/filters'
@@ -3213,6 +3214,44 @@ describe('store actions', () => {
     expect(s().items.find((i) => i.id === 'st-email')?.assignees).toEqual([uid])
     s().removeItemsAssignee(['st-email'], uid)
     expect(s().items.find((i) => i.id === 'st-email')?.assignees).toBeUndefined()
+  })
+
+  it('a card colour is six hex digits, a mark that changes nothing else', () => {
+    const rollBefore = rollupOf('init-signup', graph())
+    s().setItemColor('st-email', '#E53935')
+    expect(s().items.find((i) => i.id === 'st-email')?.color).toBe('e53935')
+    s().setItemColor('st-email', 'rot')
+    s().setItemColor('st-email', 'e5393')
+    expect(s().items.find((i) => i.id === 'st-email')?.color).toBe('e53935')
+    s().setItemColor('st-email', undefined)
+    expect(s().items.find((i) => i.id === 'st-email')?.color).toBeUndefined()
+    expect(rollupOf('init-signup', graph())).toEqual(rollBefore)
+
+    s().archiveItems(['st-sso'])
+    s().setItemColor('st-sso', '0ea5e9')
+    expect(s().items.find((i) => i.id === 'st-sso')?.color).toBeUndefined()
+  })
+
+  it('related cards read from both sides and are removed from both', () => {
+    s().addRelated('st-email', 'st-sso')
+    expect(s().items.find((i) => i.id === 'st-email')?.relatedIds).toEqual(['st-sso'])
+    expect(relatedOf('st-sso', s().items)).toEqual(['st-email'])
+
+    // Relating again, from either card, or a card to itself, or to nothing, adds nothing.
+    s().addRelated('st-email', 'st-sso')
+    s().addRelated('st-sso', 'st-email')
+    s().addRelated('st-email', 'st-email')
+    s().addRelated('st-email', 'no-such-item')
+    expect(s().items.find((i) => i.id === 'st-email')?.relatedIds).toEqual(['st-sso'])
+    expect(s().items.find((i) => i.id === 'st-sso')?.relatedIds).toBeUndefined()
+
+    // Removing from the card that does not hold the relation still ends it, on both.
+    s().addRelated('st-sso', 'st-signup-design')
+    s().removeRelated('st-signup-design', 'st-sso')
+    expect(relatedOf('st-sso', s().items)).toEqual(['st-email'])
+    s().removeRelated('st-sso', 'st-email')
+    expect(relatedOf('st-email', s().items)).toEqual([])
+    expect(s().items.find((i) => i.id === 'st-email')?.relatedIds).toBeUndefined()
   })
 
   it('a due date is one day, written to the log, and the same on an initiative', () => {

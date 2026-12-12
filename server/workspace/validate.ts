@@ -37,6 +37,7 @@ const LIMITS = { id: 100, title: 300, description: 20_000, text: 2_000, list: 20
 const PRIORITIES = new Set(['urgent', 'high', 'medium', 'low'])
 /** An ISO day, and nothing else: the shape a due date is stored and compared in. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+const COLOR = /^[0-9a-f]{6}$/
 const STAGES = new Set<Stage>(['backlog', 'notStarted', 'inProgress', 'done'])
 const KINDS = new Set<ItemLogKind>([
   'created',
@@ -158,6 +159,16 @@ export function parseItem(input: unknown): Item | null {
   if (tagIds !== undefined) item.tagIds = tagIds
   const assignees = strings(raw.assignees)
   if (assignees !== undefined) item.assignees = assignees
+  // Six hex digits, or nothing: a colour that is not one is dropped rather than stored as a value
+  // no card could paint.
+  const color = text(raw.color, 6)
+  if (color !== undefined && COLOR.test(color)) item.color = color
+  // A card is never related to itself, and naming another twice is naming it once.
+  const related = strings(raw.relatedIds)
+  if (related !== undefined) {
+    const ids = [...new Set(related)].filter((other) => other !== id).slice(0, 200)
+    if (ids.length > 0) item.relatedIds = ids
+  }
   const priority = text(raw.priority, 20)
   if (priority !== undefined && PRIORITIES.has(priority)) item.priority = priority as Item['priority']
   const targetStartDate = text(raw.targetStartDate, 10)

@@ -374,6 +374,17 @@ export interface Item {
   /** Assignee user ids (see `User`). A card or initiative can have several. */
   assignees?: string[]
   /**
+   * The card's own colour: six lower-case hex digits, no `#`. A mark the team puts on a card, not a
+   * type or a status, so it never affects rollup, WIP or a dependency. Absent is no colour.
+   */
+  color?: string
+  /**
+   * Cards this one is related to, at most 200, never itself, no repeats. The relation is stored on
+   * one card and means the same to both: read it with `relatedOf`. It is a pointer, not a
+   * dependency, so it never affects status, rollup or WIP.
+   */
+  relatedIds?: string[]
+  /**
    * Priority — a judgement the team makes, so unlike level, dependency state and status
    * it is stored rather than derived. It never affects rollup, WIP or status.
    */

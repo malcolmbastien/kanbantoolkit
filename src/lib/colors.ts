@@ -174,6 +174,16 @@ export const VOCABULARY_SWATCHES: readonly VocabularySwatch[] = [
   { name: 'Cyan', value: '#06b6d4' },
 ]
 
+/**
+ * The eight colours a card can be marked with: the first eight presets above, as the model stores
+ * them (six lower-case hex digits, no `#`). A card may carry any other colour an import brought; it
+ * is shown as it is, and the picker lists it beside these rather than replacing it.
+ */
+export const CARD_COLORS: readonly VocabularySwatch[] = VOCABULARY_SWATCHES.slice(0, 8).map((swatch) => ({
+  name: swatch.name,
+  value: swatch.value.slice(1),
+}))
+
 /** The same presets as plain values, for the tools that pick the next free one. */
 export const VOCABULARY_PALETTE: readonly string[] = VOCABULARY_SWATCHES.map((swatch) => swatch.value)
 

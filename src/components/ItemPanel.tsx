@@ -36,7 +36,7 @@ const DescriptionEditor = lazy(() =>
 import { PRIORITY_META, PRIORITY_ORDER } from './PriorityBadge'
 import { DueChip } from './DueChip'
 import { FORMER_MEMBER, initialsOf, nameOfUser } from '@/domain/users'
-import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
+import { CARD_COLORS, chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useReturnFocus } from '@/lib/useDialogFocus'
 import { usePresence, heldByOther } from '@/lib/presence'
@@ -55,6 +55,7 @@ import { TagInput } from './TagInput'
 import { PersonAvatar } from './PersonAvatar'
 import { PersonPicker } from './PersonPicker'
 import { ItemPicker } from './ItemPicker'
+import { relatedOf } from '@/domain/related'
 import { Field, ParentSection, Section, StrategicImpactSection } from './ItemHierarchySections'
 import type { Item, ItemLogEntry, Stage } from '@/domain/types'
 
@@ -135,6 +136,9 @@ export function ItemPanel({ itemId }: Props) {
   useReturnFocus()
   const setItemFields = useStore((s) => s.setItemFields)
   const setDueDate = useStore((s) => s.setDueDate)
+  const setItemColor = useStore((s) => s.setItemColor)
+  const addRelated = useStore((s) => s.addRelated)
+  const removeRelated = useStore((s) => s.removeRelated)
   const setExternalLink = useStore((s) => s.setExternalLink)
   const setParent = useStore((s) => s.setParent)
   const addChecklistEntry = useStore((s) => s.addChecklistEntry)
@@ -344,6 +348,20 @@ export function ItemPanel({ itemId }: Props) {
             .sort((a, b) => a.title.localeCompare(b.title))
         : [],
     [item?.id, tab, items, edges, links, placements, lanes],
+  )
+
+  const related = useMemo(() => {
+    if (!item) return []
+    const byId = new Map(items.map((i) => [i.id, i]))
+    return relatedOf(item.id, items).map((id) => byId.get(id)).filter((i): i is Item => Boolean(i))
+  }, [item?.id, items])
+  const relatedCandidates = useMemo(
+    () => {
+      if (!item) return []
+      const already = new Set(related.map((i) => i.id))
+      return items.filter((i) => i.id !== item.id && !i.archived && !already.has(i.id)).sort((a, b) => a.title.localeCompare(b.title))
+    },
+    [item?.id, items, related],
   )
 
   // A refusal that was only a lease ends when the lease does: the card is editable again without
@@ -2029,6 +2047,45 @@ export function ItemPanel({ itemId }: Props) {
                   </div>
                 </Field>
 
+                {/* The card's own colour: a mark down its left edge. Eight presets and none; a colour
+                    that arrived with an import and is not among them is listed too, so choosing
+                    another never silently replaces it before the person has seen it. */}
+                <Field label="Colour" className="col-span-2">
+                  <div role="radiogroup" aria-label="Card colour" className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!item.color}
+                      onClick={() => setItemColor(item.id, undefined)}
+                      className={cn(
+                        'rounded-full border px-2 py-0.5 text-micro font-medium transition',
+                        item.color ? 'border-slate-200 text-slate-600 hover:bg-slate-50' : 'border-slate-500 bg-slate-100 text-slate-800',
+                      )}
+                    >
+                      none
+                    </button>
+                    {[
+                      ...CARD_COLORS,
+                      ...(item.color && !CARD_COLORS.some((c) => c.value === item.color) ? [{ name: `#${item.color}`, value: item.color }] : []),
+                    ].map((c) => (
+                      <button
+                        key={c.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={item.color === c.value}
+                        aria-label={c.name}
+                        title={c.name}
+                        onClick={() => setItemColor(item.id, c.value)}
+                        className={cn(
+                          'h-5 w-5 rounded-full border-2 transition',
+                          item.color === c.value ? 'border-slate-900' : 'border-white ring-1 ring-slate-200 hover:ring-slate-400',
+                        )}
+                        style={{ backgroundColor: `#${c.value}` }}
+                      />
+                    ))}
+                  </div>
+                </Field>
+
                 {/* Where the work lives elsewhere. Two fields, because a link is a label and an
                     address: the label is what the card shows, and the address is what a reader
                     presses. Nothing is fetched — no preview, no icon from the other site — and
@@ -2575,6 +2632,28 @@ export function ItemPanel({ itemId }: Props) {
                 triggerClassName="w-full"
               />
               <p className="text-micro text-slate-600">A link records a dependency; it does not block the card.</p>
+            </Section>
+
+            {/* Related — cards that belong with this one, read from either side. A pointer and
+                nothing more: it blocks nothing, rolls nothing up and counts for no WIP. */}
+            <Section label="Related" count={related.length}>
+              {related.length === 0 ? (
+                <p className="text-meta text-slate-600">No related cards.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                  {related.map((other) => linkRow(other, { onRemove: () => removeRelated(item.id, other.id) }))}
+                </div>
+              )}
+              <ItemPicker
+                items={relatedCandidates}
+                boardOf={(id) => boardOf(id)?.name}
+                onPick={(id) => addRelated(item.id, id)}
+                label="Add a related card"
+                noun="card"
+                emptyLabel="Nothing is available to relate."
+                noMatchLabel="No card matches."
+                triggerClassName="w-full"
+              />
             </Section>
 
             {/* Placements — the boards this item is on, and the cell in each. */}

@@ -117,6 +117,8 @@ function itemRow(item: Item): Row {
     initiative_type_id: value(item.initiativeTypeId),
     tag_ids: json(item.tagIds),
     assignees: json(item.assignees),
+    color: value(item.color),
+    related_ids: json(item.relatedIds),
     priority: value(item.priority),
     target_start_date: value(item.targetStartDate),
     target_end_date: value(item.targetEndDate),

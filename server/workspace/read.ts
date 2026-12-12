@@ -234,6 +234,10 @@ function itemFrom(row: Row, checklist: Row[], log: Row[]): Item {
     if (tagIds !== undefined) item.tagIds = tagIds
     const assignees = parse<string[]>(row.assignees)
     if (assignees !== undefined) item.assignees = assignees
+    const color = maybeText(row.color)
+    if (color !== undefined) item.color = color
+    const relatedIds = parse<string[]>(row.related_ids)
+    if (relatedIds !== undefined) item.relatedIds = relatedIds
     const priority = maybeText(row.priority)
     if (priority !== undefined) item.priority = priority as Item['priority']
     const start = maybeText(row.target_start_date)

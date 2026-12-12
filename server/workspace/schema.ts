@@ -131,5 +131,9 @@ export const WORKSPACE_SCHEMA = 1
  * 53 adds `item_checklist.assignee_id`, `due_date` and `done_at`: who a checklist point is for, the
  * day it is due and when it was ticked. A database without them would drop all three on every card
  * write while answering as if it had kept them, so it is refused rather than served.
+ *
+ * 54 adds `items.color` and `items.related_ids`: a card's own colour and the cards it is related to.
+ * A database without them would drop both on every card write while answering as if it had kept
+ * them, so it is refused rather than served.
  */
-export const REQUIRED_SCHEMA = 53
+export const REQUIRED_SCHEMA = 54

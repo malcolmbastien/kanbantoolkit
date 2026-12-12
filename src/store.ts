@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
+import { relatedOf } from '@/domain/related'
 import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, itemsCarryingTag, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
@@ -447,6 +448,19 @@ export interface Actions {
    * or a dependency — a deadline is a date, not a state.
    */
   setDueDate: (itemId: string, date: string | undefined) => void
+  /**
+   * The card's own colour: six hex digits, with or without a leading `#`, or `undefined` to clear.
+   * Anything else is refused. A colour is a mark and changes nothing about status, rollup or WIP.
+   */
+  setItemColor: (itemId: string, color: string | undefined) => void
+  /**
+   * Relates a card to another. The relation is stored on `itemId` and reads the same from both
+   * cards (see `relatedOf`). Refused for the card itself, an unknown card, a filed-away card, a
+   * pair that is already related in either direction, and a card that already has 200.
+   */
+  addRelated: (itemId: string, otherId: string) => void
+  /** Removes the relation between two cards on whichever side it is stored, and so on both. */
+  removeRelated: (itemId: string, otherId: string) => void
   /**
    * The external link on a card: a label and an address, or neither.
    *
@@ -1307,6 +1321,36 @@ export const useStore = create<Store>()(
         // is guessing, and a stored non-day would be a promise nobody can read.
         if (dueDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return
         get().setItemFields(itemId, { dueDate })
+      },
+      setItemColor: (itemId, color) => {
+        const item = get().items.find((i) => i.id === itemId)
+        if (!item || item.archived) return
+        const hex = color?.trim().replace(/^#/, '').toLowerCase() || undefined
+        if (hex !== undefined && !/^[0-9a-f]{6}$/.test(hex)) return
+        get().setItemFields(itemId, { color: hex })
+      },
+      addRelated: (itemId, otherId) => {
+        const state = get()
+        const item = state.items.find((i) => i.id === itemId)
+        const other = state.items.find((i) => i.id === otherId)
+        if (!item || !other || item.archived || itemId === otherId) return
+        if (relatedOf(itemId, state.items).includes(otherId)) return
+        if ((item.relatedIds ?? []).length >= 200) return
+        get().setItemFields(itemId, { relatedIds: [...(item.relatedIds ?? []), otherId] })
+      },
+      removeRelated: (itemId, otherId) => {
+        const state = get()
+        const ids = new Set([itemId, otherId])
+        set({
+          items: writeItems(state, (i) => {
+            if (!ids.has(i.id) || !i.relatedIds) return i
+            const gone = i.id === itemId ? otherId : itemId
+            if (!i.relatedIds.includes(gone)) return i
+            const rest = i.relatedIds.filter((id) => id !== gone)
+            const { relatedIds: _before, ...without } = i
+            return rest.length > 0 ? { ...without, relatedIds: rest } : without
+          }),
+        })
       },
       setExternalLink: (itemId, label, url) => {
         const state = get()

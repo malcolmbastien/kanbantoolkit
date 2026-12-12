@@ -41,6 +41,10 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
   assigneeId?, dueDate?, doneAt? }`: the person is a `users` id, the day is `YYYY-MM-DD`, and
   `doneAt` (milliseconds) is stamped when the point is ticked and cleared when it is unticked. A
   point is still not work of its own: no placement, no WIP, no effect on rollup.
+- **A card may carry a colour and point to related cards.** `Item.color` is six lower-case hex
+  digits without `#`; `Item.relatedIds` lists at most 200 other cards, never itself, never a repeat. A
+  relation is stored on one card and reads the same from both (`relatedOf`); removing it removes it
+  on both. It is a pointer, not a dependency: no effect on status, rollup, WIP or warnings.
 - **Types are labels.** Columns come from the board's lane tree, not the type.
 - **Derived facts (not stored):**
   - `depth(item)` = distance from a root via decomposition — replaces the old level.

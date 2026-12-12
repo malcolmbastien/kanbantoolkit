@@ -12,7 +12,7 @@ import { STALE_AFTER_DAYS } from '@/domain/filters'
 import { dependencyTone } from '@/domain/derive'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { InitiativeType, Tag } from '@/domain/types'
-import { DoneStamp, ExternalLinkChip, footerSurface, KindBand, TagChips, WarningBadge } from './CardParts'
+import { ColorStrip, DoneStamp, ExternalLinkChip, footerSurface, KindBand, TagChips, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
@@ -805,6 +805,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           connectRootCls,
         )}
       >
+        <ColorStrip color={item.color} />
         {/* Strategy A: type on the top edge, in its own colour. It is a channel, not a title
             decoration — the header itself stays white so the type chip and the title keep their
             clean ground. */}
@@ -1340,6 +1341,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         connectRootCls,
       )}
     >
+      <ColorStrip color={item.color} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Strategy A: type on the top edge. The header stays white; the stripe is the channel. */}
         {type.id !== NONE_TYPE_ID && (
