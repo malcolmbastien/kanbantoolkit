@@ -21,7 +21,7 @@ number in their id (`1001` is a column of workflow 1, `4003` of workflow 4).
 | 2 Spring market (retired) | cards | no | 21 | one archived card (201) |
 | 3 Unused workflow | cards | no | 31 | no cards |
 | 4 Goals | initiatives | yes | 41 | columns 4001 to 4005 |
-| 5 Season | timeline | yes | 51 | columns 5001 to 5005 |
+| 5 Season | timeline | yes | 51 | columns 5001 to 5005; `5003` has a limit of 3 and a description (a limit in a workflow with one lane) |
 
 Workflows 2 to 5 have one column per section (id base `2000`, `3000`, ... plus the section number).
 Lane 99 and column 999 do not exist in the structure.

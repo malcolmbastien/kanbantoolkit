@@ -198,7 +198,9 @@ function readStructure(path: string): KzStructure {
     columns,
     checklistItems,
     cellLimits,
+    laneSectionLimitCount: isRaw(s.lane_section_limits) ? Object.keys(s.lane_section_limits).length : 0,
     mergedAreas,
+    allowExceeding: s.allow_exceeding === 1,
   }
 }
 

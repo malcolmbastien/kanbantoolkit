@@ -99,7 +99,11 @@ export interface KzStructure {
   columns: KzColumn[]
   checklistItems: KzChecklistItem[]
   cellLimits: KzCellLimit[]
+  /** How many entries `lane_section_limits` has. They are counted, never carried, so the shape is not read. */
+  laneSectionLimitCount: number
   mergedAreas: KzMergedArea[]
+  /** `allow_exceeding`: whether a column limit may be exceeded on this board. */
+  allowExceeding: boolean
 }
 
 export interface KzUser {
