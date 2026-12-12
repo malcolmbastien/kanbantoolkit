@@ -24,8 +24,10 @@ export interface Structure {
    * The cell a card goes to. A lane that is gone falls back to the workflow's first lane
    * (`substituted: 'lane'`); a column that is gone to the first cell of Done for an archived card and
    * of Backlog otherwise (`substituted: 'column'`, which wins when both are gone). A card of the
-   * initiatives workflow goes to the typed column of its section. `undefined` when the card's board
-   * or workflow was not converted. Counting substitutions is the caller's business.
+   * initiatives workflow goes to the typed column of its section. A card whose workflow is gone or was
+   * not converted goes to the board's first cards flow, Done or Backlog as above, `substituted:
+   * 'column'`. `undefined` only when the card's board was not converted (or, which a board should not
+   * be, has no cards flow at all). Counting substitutions is the caller's business.
    */
   cellFor(card: KzCard): { laneId: string; boardId: string; substituted?: 'lane' | 'column' } | undefined
   /** Whether this workflow became its board's initiatives flow. */
@@ -99,15 +101,16 @@ function lanesOf(structure: KzStructure, workflow: KzWorkflow): number[] {
 }
 
 /**
- * The initiatives workflow: of the type 1 workflows, the one with the most cards that have a child,
- * the smallest position on a tie, then the first in board order (the sort is stable).
+ * The initiatives workflow: of the type 1 workflows, an enabled one before a disabled one; within
+ * that, the one with the most cards that have a child, the smallest position on a tie, then the first
+ * in board order (the sort is stable).
  */
 function chooseInitiatives(candidates: KzWorkflow[], cards: KzCard[]): KzWorkflow | undefined {
   const parents = (w: KzWorkflow) => cards.filter((c) => c.workflowId === w.id && c.linkedCards.some((l) => l.type === 'child')).length
   return candidates
     .filter((w) => w.type === 1)
     .map((w) => ({ w, n: parents(w) }))
-    .sort((a, b) => b.n - a.n || a.w.position - b.w.position)[0]?.w
+    .sort((a, b) => Number(b.w.isEnabled) - Number(a.w.isEnabled) || b.n - a.n || a.w.position - b.w.position)[0]?.w
 }
 
 // ---- columns of one cards workflow ---------------------------------------------------------------
@@ -293,6 +296,8 @@ export function convertStructure(exp: KzExport, boardIds: number[], report: Repo
   const initiativeWorkflows = new Set<number>()
   const cellOf = new Map<string, string>()
   const converted = new Set<number>()
+  /** The first cards flow of each converted board, in display order: where a card with no workflow of its own goes. */
+  const firstCardsFlow = new Map<number, FlowInfo>()
 
   for (const kzBoardId of new Set(boardIds)) {
     const structure = exp.structures.get(kzBoardId)
@@ -343,6 +348,7 @@ export function convertStructure(exp: KzExport, boardIds: number[], report: Repo
         flows.push({ id: flowIds(key).flow, boardId: board, kind: 'cards', name: workflow.isEnabled ? name : `${name} (deaktiviert)`, order: order++ })
         lanes.push(...flowLanes)
         info.flows.set(laneId, flowInfo(flowLanes, key))
+        if (!firstCardsFlow.has(kzBoardId)) firstCardsFlow.set(kzBoardId, info.flows.get(laneId)!)
       }
       workflows.set(workflow.id, info)
     }
@@ -372,11 +378,15 @@ export function convertStructure(exp: KzExport, boardIds: number[], report: Repo
 
   const cellFor: Structure['cellFor'] = (card) => {
     if (!converted.has(card.boardId)) return undefined
+    const fallback: Stage = card.state === 'archived' ? 'done' : 'backlog'
     const workflow = workflows.get(card.workflowId)
-    if (!workflow) return undefined
+    if (!workflow) {
+      // The workflow is gone or was not converted: the board's first cards flow, like a lost column.
+      const first = firstCardsFlow.get(card.boardId)
+      return first ? { laneId: first.firstLeaf[fallback], boardId: boardId(card.boardId), substituted: 'column' } : undefined
+    }
     const laneKnown = workflow.laneIds.includes(card.laneId)
     const column = workflow.columns.get(card.columnId)
-    const fallback: Stage = card.state === 'archived' ? 'done' : 'backlog'
     let laneId: string | undefined
     let flow: FlowInfo | undefined
     if (workflow.initiatives) {

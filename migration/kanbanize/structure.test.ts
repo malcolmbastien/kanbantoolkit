@@ -217,6 +217,34 @@ describe('convertStructure', () => {
     expect(structure.cellFor({ ...card(exp, 102), boardId: 19 })).toBeUndefined()
   })
 
+  it('finds a cell for every card of a converted board', () => {
+    const { structure, exp } = convert()
+    // Lane and column both gone: 'column' wins.
+    expect(structure.cellFor({ ...card(exp, 202), columnId: 999 })).toEqual({ laneId: 'kz-col-1006-11', boardId: BOARD, substituted: 'column' })
+    // A workflow the structure does not know: the board's first cards flow, Done or Backlog.
+    expect(structure.cellFor({ ...card(exp, 203), workflowId: 999 })).toEqual({ laneId: 'kz-col-1006-11', boardId: BOARD, substituted: 'column' })
+    expect(structure.cellFor({ ...card(exp, 301), workflowId: 999 })).toEqual({ laneId: 'kz-stage-1-11-backlog', boardId: BOARD, substituted: 'column' })
+    expect(structure.cellFor({ ...card(exp, 102), workflowId: 999 })).toEqual({ laneId: 'kz-stage-1-11-backlog', boardId: BOARD, substituted: 'column' })
+    // An initiative whose column or lane is gone.
+    expect(structure.cellFor({ ...card(exp, 109), columnId: 999 })).toEqual({ laneId: 'kz-stage-4-41-backlog', boardId: BOARD, substituted: 'column' })
+    expect(structure.cellFor({ ...card(exp, 109), laneId: 99 })).toEqual({ laneId: 'kz-stage-4-41-inProgress', boardId: BOARD, substituted: 'lane' })
+  })
+
+  it('finds a cell for a card of a workflow skipped for having no lane', () => {
+    const exp = readExport(FIXTURE)
+    const s = exp.structures.get(20)!
+    exp.structures.set(20, {
+      ...s,
+      workflows: s.workflows.map((w) => (w.id === 2 ? { ...w, topLaneIds: [], bottomLaneIds: [] } : w)),
+      lanes: s.lanes.filter((l) => l.workflowId !== 2),
+    })
+    const { structure, report } = convert(exp)
+    expect(report.warnings).toContainEqual({ code: 'workflow_ohne_lane', ref: '2' })
+    expect(structure.flows.some((f) => f.id.startsWith('kz-flow-2-'))).toBe(false)
+    // Card 201 is archived in workflow 2.
+    expect(structure.cellFor(card(exp, 201))).toEqual({ laneId: 'kz-col-1006-11', boardId: BOARD, substituted: 'column' })
+  })
+
   it('produces a design the server accepts', () => {
     const { boards, flows, lanes } = convert().structure
     const design = readDesign(JSON.parse(JSON.stringify({ boards, flows, lanes, placements: [] })))
@@ -282,17 +310,45 @@ describe('convertStructure', () => {
     const goals = s.workflows.find((w) => w.id === 4)!
     const second = { ...goals, id: 6, position: -1, name: 'Other goals', topLaneIds: [61], bottomLaneIds: [61], topColumnIds: [], bottomColumnIds: [] }
     const lane61 = { ...s.lanes.find((l) => l.id === 41)!, id: 61, workflowId: 6 }
-    exp.structures.set(20, { ...s, workflows: [...s.workflows, second], lanes: [...s.lanes, lane61] })
+    const column6003 = { ...s.columns.find((c) => c.id === 4003)!, id: 6003, workflowId: 6 }
+    exp.structures.set(20, { ...s, workflows: [...s.workflows, second], lanes: [...s.lanes, lane61], columns: [...s.columns, column6003] })
     // Workflow 4 holds a card with children, workflow 6 none: 4 wins, 6 is a cards flow.
     const first = convert(exp).structure
     expect(first.isInitiativeFlow(4)).toBe(true)
     expect(first.flows.find((f) => f.id === 'kz-flow-6-61')?.kind).toBe('cards')
+    // A card of that further type 1 workflow sits in its cards flow like any other card.
+    expect(first.isInitiativeFlow(6)).toBe(false)
+    expect(first.cellFor({ ...card(exp, 109), workflowId: 6, laneId: 61, columnId: 6003 })).toEqual({
+      laneId: 'kz-stage-6-61-inProgress',
+      boardId: BOARD,
+    })
     // With no card with children anywhere, the smaller position wins.
     for (const c of exp.cards) c.linkedCards = c.linkedCards.filter((l) => l.type !== 'child')
     const tie = convert(exp).structure
     expect(tie.isInitiativeFlow(6)).toBe(true)
     expect(tie.isInitiativeFlow(4)).toBe(false)
     expect(initiativesFlow(tie.flows, BOARD)!.id).toBe('kz-flow-6-61')
+  })
+
+  it('prefers an enabled initiatives workflow to a disabled one with more parents', () => {
+    const exp = readExport(FIXTURE)
+    const s = exp.structures.get(20)!
+    const goals = s.workflows.find((w) => w.id === 4)!
+    // Workflow 4 is disabled but keeps its cards (109 has children); workflow 6 is enabled with none.
+    const second = { ...goals, id: 6, position: 9, name: 'Other goals', topLaneIds: [61], bottomLaneIds: [61], topColumnIds: [], bottomColumnIds: [] }
+    const lane61 = { ...s.lanes.find((l) => l.id === 41)!, id: 61, workflowId: 6 }
+    exp.structures.set(20, {
+      ...s,
+      workflows: [...s.workflows.map((w) => (w.id === 4 ? { ...w, isEnabled: false } : w)), second],
+      lanes: [...s.lanes, lane61],
+    })
+    const { structure } = convert(exp)
+    expect(structure.isInitiativeFlow(6)).toBe(true)
+    expect(structure.isInitiativeFlow(4)).toBe(false)
+    expect(structure.flows.find((f) => f.id === 'kz-flow-4-41')).toMatchObject({ kind: 'cards', name: 'Goals (deaktiviert)' })
+    // With only the disabled one, it is still the initiatives flow.
+    exp.structures.set(20, { ...s, workflows: s.workflows.map((w) => (w.id === 4 ? { ...w, isEnabled: false } : w)) })
+    expect(convert(exp).structure.isInitiativeFlow(4)).toBe(true)
   })
 
   it('gives a board without an initiatives workflow an empty initiatives flow', () => {
