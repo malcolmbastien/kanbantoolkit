@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parseItem } from '../../server/workspace/validate.ts'
+import { archiveOutcome } from '../../src/domain/derive.ts'
 import { NONE_TYPE_ID, initiativeTypeId } from '../../src/domain/board.ts'
 import type { Item } from '../../src/domain/types.ts'
 import { convertCards } from './cards.ts'
@@ -251,10 +252,17 @@ describe('convertCards', () => {
   })
 
   it('marks an archived card archived and a discarded one discarded', () => {
-    const { items } = convert()
+    const { items, placements, structure } = convert()
     const archived = item(items, 201)
     expect(archived).toMatchObject({ archived: true, archivedAt: at('2026-02-02T11:21:00Z'), resolvedAt: at('2026-01-09T11:21:00Z') })
-    expect(archived.discarded).toBeUndefined()
+    expect(archived.discarded).toBe(false)
+    expect(parseItem(archived)).toEqual(archived)
+    // Card 201 sits in a column that is not Done: the explicit flag is what makes it completed.
+    const graph = { items, edges: [], links: [], placements, lanes: structure.lanes }
+    expect(archiveOutcome(archived, graph)).toBe('completed')
+    const { discarded: _flag, ...unflagged } = archived
+    expect(archiveOutcome(unflagged, graph)).toBe('discarded')
+    expect(archiveOutcome(item(items, 301), graph)).toBe('discarded')
     expect(archived.log!.at(-1)).toEqual({ id: 'kz-log-201-6', at: at('2026-02-02T11:21:00Z'), kind: 'archived' })
 
     const discarded = item(items, 301)

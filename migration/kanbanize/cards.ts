@@ -225,7 +225,8 @@ function stateOf(card: KzCard, report: Report): Partial<Item> {
     if (at === undefined) warn(report, 'archivzeit_fehlt', String(card.id))
     state.archived = true
     if (at !== undefined) state.archivedAt = at
-    if (card.state === 'discarded') state.discarded = true
+    // Kanbanize says which it was; the Toolkit would otherwise guess from the column the card left.
+    state.discarded = card.state === 'discarded'
   }
   const resolvedAt = finished(card) ? ms(card.times.lastEndTime) : undefined
   if (resolvedAt !== undefined) state.resolvedAt = resolvedAt
