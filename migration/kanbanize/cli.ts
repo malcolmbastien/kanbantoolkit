@@ -3,12 +3,14 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { DEFAULT_BOARDS, buildBericht, convert, describeError, summaryLines } from './convert.ts'
 import { readExport } from './read.ts'
+import { runAnhaenge, runEinspielen } from './upload.ts'
 
 /**
  * The command line of the Kanbanize migration: `npm run migrate:kanbanize -- <command> [options]`.
  *
- * This file parses arguments and writes files; the work is in `convert.ts`. A command is an entry in
- * `COMMANDS`: its options, its usage line and a function that runs it and returns the exit code.
+ * This file parses arguments and writes files; the work is in `convert.ts` (conversion) and `upload.ts`
+ * (the two commands that talk to an instance). A command is an entry in `COMMANDS`: its options, its
+ * usage line and a function that runs it and returns the exit code, directly or as a promise.
  */
 
 interface Command {
@@ -16,7 +18,7 @@ interface Command {
   options: Record<string, { type: 'string' }>
   /** The options that must be given. */
   required: string[]
-  run(values: Record<string, string | undefined>): number
+  run(values: Record<string, string | undefined>): number | Promise<number>
 }
 
 class UsageError extends Error {}
@@ -76,13 +78,29 @@ const COMMANDS: Record<string, Command> = {
       return 0
     },
   },
+  einspielen: {
+    usage: 'einspielen --datei <Ordner>/workspace.json --url <Instanz>   (token in KT_TOKEN)',
+    options: { datei: { type: 'string' }, url: { type: 'string' } },
+    required: ['datei', 'url'],
+    run: (values) => runEinspielen({ datei: values.datei!, url: values.url! }, process.env),
+  },
+  anhaenge: {
+    usage: 'anhaenge --export <Ordner> --out <Ordner> --url <Instanz> [--boards 20,23,24,25,26]   (token in KT_TOKEN)',
+    options: { export: { type: 'string' }, out: { type: 'string' }, url: { type: 'string' }, boards: { type: 'string' } },
+    required: ['export', 'out', 'url'],
+    run: (values) =>
+      runAnhaenge(
+        { exportDir: values.export!, outDir: values.out!, url: values.url!, ...(values.boards === undefined ? {} : { boards: boardsOf(values.boards) }) },
+        process.env,
+      ),
+  },
 }
 
 function usage(): string {
   return ['Usage: npm run migrate:kanbanize -- <command> [options]', '', 'Commands:', ...Object.values(COMMANDS).map((c) => `  ${c.usage}`)].join('\n')
 }
 
-function main(argv: string[]): number {
+async function main(argv: string[]): Promise<number> {
   const [name, ...rest] = argv
   const command = name === undefined ? undefined : COMMANDS[name]
   if (!command) {
@@ -93,7 +111,7 @@ function main(argv: string[]): number {
     const { values } = parseArgs({ args: rest, options: command.options, allowPositionals: false, strict: true })
     const missing = command.required.filter((option) => values[option] === undefined)
     if (missing.length > 0) throw new UsageError(`missing ${missing.map((m) => `--${m}`).join(', ')}`)
-    return command.run(values as Record<string, string | undefined>)
+    return await command.run(values as Record<string, string | undefined>)
   } catch (error) {
     if (error instanceof UsageError || (error instanceof Error && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS'))) {
       console.error(`${describeError(error)}\n${usage()}`)
@@ -104,4 +122,4 @@ function main(argv: string[]): number {
   }
 }
 
-process.exitCode = main(process.argv.slice(2))
+process.exitCode = await main(process.argv.slice(2))

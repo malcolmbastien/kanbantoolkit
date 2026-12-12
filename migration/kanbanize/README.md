@@ -14,7 +14,7 @@ npm run migrate:kanbanize -- konvertieren --export <Ordner> [--boards 20,23,24,2
 (default 20, 23, 24, 25, 26), `--out` the folder for the results; it is created when missing. The
 command writes
 
-- `workspace.json`: the workspace file the server imports (`POST /api/workspace/import`),
+- `workspace.json`: the workspace file the server imports (`POST /api/workspace/import`, or `einspielen` below),
 - `bericht.json`: numbers per board and in total (`karten` by state, `ablaeufe`, `zellen`,
   `checklistenpunkte`, `kriterien`, `haken`, `kanten`, `abhaengigkeiten`, `verwandtePaare`), the
   counters (`zaehler`), all warnings with code and id (`warnungen`) and the card ids with a shortened
@@ -28,6 +28,61 @@ Exit code 0 is success, 1 an error (one line, `workspace.json` is written last a
 name, so a failed run leaves no half-written file), 2 an unknown command or a missing or unknown
 argument (the usage is printed). The same export always gives byte-identical `workspace.json` and
 `bericht.json`.
+
+## Einspielen und Anhänge
+
+Die Reihenfolge einer Migration: `konvertieren`, dann `einspielen`, dann `anhaenge`. Die ersten beiden laufen einmal; `anhaenge` darf beliebig oft laufen, weil der Export noch Dateien nachliefert.
+
+```
+npm run migrate:kanbanize -- einspielen --datei <out>/workspace.json --url <Instanz>
+npm run migrate:kanbanize -- anhaenge   --export <Ordner> --out <out> --url <Instanz> [--boards 20,23,24,25,26]
+```
+
+**Token.** Das Token steht nur in der Umgebungsvariablen `KT_TOKEN`, nie in einem Argument, einer Datei oder einer Ausgabe (auch nicht in einer Fehlermeldung: was die Netzwerkschicht zitiert, wird auf ein festes Wort gekürzt). Es ist ein API-Token der Instanz mit diesen Rechten:
+
+| Befehl | Route | Recht des Tokens |
+| --- | --- | --- |
+| `einspielen` | `POST /api/v1/workspace` | `workspace:admin` (der Besitzer des Tokens muss in der Instanz Administrator sein) |
+| `anhaenge` | `GET` und `POST /api/v1/items/:itemId/attachments` | `items:read` und `items:write` |
+
+```
+export KT_TOKEN=…   # nicht in die Shell-Historie schreiben
+```
+
+**`--url`** ist die Adresse der Instanz. Erlaubt ist `https://`, und `http://` nur für `localhost` und `127.0.0.1`; alles andere (und eine Adresse mit Benutzername oder Passwort) lehnt der Befehl ab, damit das Token nie im Klartext über ein Netz geht.
+
+**Was die Instanz braucht.** Für `einspielen` eine leere Instanz: hat sie schon Boards, antwortet sie mit 409, der Befehl sagt es, beendet sich mit Code 1 und ändert nichts. Für `anhaenge` einen eingerichteten Dateispeicher (Bucket, Variablen `S3_*`); ohne ihn antwortet die Instanz mit 503 `attachments are not configured`, und der Befehl bricht nach der ersten Anfrage ab. Die Route für `einspielen` nimmt höchstens 2 MiB Körper an (`/api/v1/…` hat die allgemeine Grenze, nur `/api/workspace/import` darf 16 MiB); eine größere Datei beantwortet die Instanz mit 413, und es ändert sich nichts.
+
+### `einspielen`
+
+Liest `--datei`, sendet sie an die Instanz und druckt die Zahlen, mit denen die Instanz antwortet (`Boards`, `Karten`), sonst nichts. Exit 0 bei Erfolg, 1 bei jeder Ablehnung (409: schon Boards; 413: zu groß; 422: nicht lesbar; 401/403: Token).
+
+### `anhaenge`
+
+Lädt die Dateien des Exports an die Karten und schreibt das Ergebnis nach `<out>/anhaenge-bericht.json`.
+
+- Welche Karten zählen: die Karten aus `<out>/workspace.json` (Ids `kz-card-<card_id>`), also genau die, die eingespielt wurden, nicht eine neue Umwandlung. `--boards` engt weiter ein (Karten anderer Boards zählen dann als `noCard`).
+- Aufträge: je Eintrag von `anhaenge/manifest.json` mit Datei ein Auftrag mit der Id `kz-att-<attachment_id>`, dem Originalnamen, der Prüfsumme aus dem Manifest und dem Anlegedatum der Karte; je Datei `<out>/ueberlang/<card_id>.html` ein Auftrag mit der Id `kz-desc-<card_id>`, dem Namen `beschreibung-original.html`, dem Typ `text/html` und der Prüfsumme der Datei.
+- Wiederholbar: vor dem Senden fragt der Befehl je Karte, welche Anhänge sie schon hat (`GET`), und überspringt sie. Ein zweiter Lauf sendet keine Bytes; liegt eine neue Datei im Export, kommt nur sie dazu. Die Instanz erkennt eine wiederholte Id auch selbst (200 statt 201).
+- Vor dem Senden wird die Prüfsumme der Datei gegen das Manifest gerechnet; weicht sie ab, wird nichts gesendet. Eine Datei wird immer einzeln gelesen, nie alle auf einmal.
+- Nichts hält den Lauf an, außer einer Antwort, die jeden weiteren Upload gleich treffen würde: 401 (Token abgelehnt), 403 (Recht fehlt) und 503 `attachments are not configured`. Dann steht im Bericht `stopped` mit dem Grund und der Zahl der nicht versuchten Aufträge, eine Meldung erscheint, Exit 1.
+
+Ausgabe und Bericht nennen Ids, Zahlen und Gründe, nie einen Dateinamen. Exit 0, wenn nichts fehlgeschlagen und nichts abgebrochen ist (`noFile` und `noCard` sind kein Fehler: sie warten auf Dateien), sonst 1.
+
+**`anhaenge-bericht.json`** (ohne Uhrzeit: derselbe Stand ergibt dieselben Bytes; wird unter einem Hilfsnamen geschrieben und dann umbenannt). Jeder Auftrag landet in genau einer der Zahlen:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `uploaded` | Die Datei wurde hochgeladen (201). |
+| `alreadyThere` | Die Karte hatte den Anhang schon (laut Liste), oder die Instanz antwortete auf den Upload mit 200. Es wurden keine Bytes übernommen. |
+| `noFile` | Es gibt (noch) keine Datei: ein Manifesteintrag ohne Datei (`pfad: null`), eine Datei, die laut Manifest da sein müsste, aber auf dem Datenträger fehlt, oder ein Anhang, den die Karte nennt und das Manifest nicht kennt. Ein späterer Lauf holt sie nach, sobald der Export sie hat. |
+| `noCard` | Die Karte wurde nicht umgewandelt oder eingespielt (nicht in `workspace.json`, oder durch `--boards` ausgeschlossen). |
+| `failed` | Liste `{ id, reason }`. Gründe: `checksum` (Datei weicht vom Manifest ab, nichts gesendet), `too_large` (über 25 MB), `name_too_long` (über 255 Zeichen), `name_empty`, `read_error`, `network`, `bad_response`, sonst der Statuscode, bei einigen mit dem Code der Instanz (`409 checksum_conflict`, `409 conflict`, `422 checksum_mismatch`, `404 not_found`). Nie ein Text der Antwort. |
+| `ids` | Die Anhang-Ids je Ergebnis (`uploaded`, `alreadyThere`, `noFile`, `noCard`); die der fehlgeschlagenen stehen in `failed`. |
+| `cards` | Die Karten-Ids je Ergebnis, dazu `failed`. |
+| `stopped` | Nur bei vorzeitigem Ende: `reason` und `notTried` (Aufträge, die nicht mehr versucht wurden; sie stehen in keiner der Zahlen). |
+
+Die Zahlen ergeben zusammen die Zahl der Aufträge (Manifesteinträge, an der Karte genannte Anhänge ohne Manifesteintrag und Originale gekürzter Beschreibungen), bei einem Abbruch plus `notTried`.
 
 ## Regeln der Umwandlung
 
