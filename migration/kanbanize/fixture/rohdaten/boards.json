@@ -1,0 +1,13 @@
+{
+ "data": [
+  {
+   "board_id": 20,
+   "workspace_id": 1,
+   "is_archived": 0,
+   "name": "Community Fair",
+   "description": "Invented board for the converter tests",
+   "type": 1,
+   "visibility": 1
+  }
+ ]
+}

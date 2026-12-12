@@ -1,0 +1,748 @@
+{
+ "data": {
+  "version": "2",
+  "workspace_id": 1,
+  "board_id": 20,
+  "name": "Community Fair",
+  "description": "Invented board for the converter tests",
+  "is_archived": 0,
+  "workflow_order": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "workflows": {
+   "1": {
+    "type": 0,
+    "position": 0,
+    "is_enabled": 1,
+    "is_collapsible": 0,
+    "name": "Event preparation",
+    "description": "Main card workflow",
+    "top_lanes": [
+     11,
+     12
+    ],
+    "bottom_lanes": [
+     11,
+     12
+    ],
+    "top_columns": [
+     1001,
+     1002,
+     1003,
+     1006,
+     1007
+    ],
+    "bottom_columns": [
+     1001,
+     1002,
+     1004,
+     1005,
+     1006,
+     1007
+    ],
+    "section_columns": {
+     "1": {
+      "1001": {}
+     },
+     "2": {
+      "1002": {}
+     },
+     "3": {
+      "1003": {},
+      "1004": {},
+      "1005": {}
+     },
+     "4": {
+      "1006": {}
+     },
+     "5": {
+      "1007": {}
+     }
+    }
+   },
+   "2": {
+    "type": 0,
+    "position": 1,
+    "is_enabled": 0,
+    "is_collapsible": 0,
+    "name": "Spring market (retired)",
+    "description": "",
+    "top_lanes": [
+     21
+    ],
+    "bottom_lanes": [
+     21
+    ],
+    "top_columns": [
+     2001,
+     2002,
+     2003,
+     2004,
+     2005
+    ],
+    "bottom_columns": [
+     2001,
+     2002,
+     2003,
+     2004,
+     2005
+    ],
+    "section_columns": {
+     "1": {
+      "2001": {}
+     },
+     "2": {
+      "2002": {}
+     },
+     "3": {
+      "2003": {}
+     },
+     "4": {
+      "2004": {}
+     },
+     "5": {
+      "2005": {}
+     }
+    }
+   },
+   "3": {
+    "type": 0,
+    "position": 2,
+    "is_enabled": 0,
+    "is_collapsible": 0,
+    "name": "Unused workflow",
+    "description": "",
+    "top_lanes": [
+     31
+    ],
+    "bottom_lanes": [
+     31
+    ],
+    "top_columns": [
+     3001,
+     3002,
+     3003,
+     3004,
+     3005
+    ],
+    "bottom_columns": [
+     3001,
+     3002,
+     3003,
+     3004,
+     3005
+    ],
+    "section_columns": {
+     "1": {
+      "3001": {}
+     },
+     "2": {
+      "3002": {}
+     },
+     "3": {
+      "3003": {}
+     },
+     "4": {
+      "3004": {}
+     },
+     "5": {
+      "3005": {}
+     }
+    }
+   },
+   "4": {
+    "type": 1,
+    "position": 3,
+    "is_enabled": 1,
+    "is_collapsible": 0,
+    "name": "Goals",
+    "description": "",
+    "top_lanes": [
+     41
+    ],
+    "bottom_lanes": [
+     41
+    ],
+    "top_columns": [
+     4001,
+     4002,
+     4003,
+     4004,
+     4005
+    ],
+    "bottom_columns": [
+     4001,
+     4002,
+     4003,
+     4004,
+     4005
+    ],
+    "section_columns": {
+     "1": {
+      "4001": {}
+     },
+     "2": {
+      "4002": {}
+     },
+     "3": {
+      "4003": {}
+     },
+     "4": {
+      "4004": {}
+     },
+     "5": {
+      "4005": {}
+     }
+    }
+   },
+   "5": {
+    "type": 2,
+    "position": 4,
+    "is_enabled": 1,
+    "is_collapsible": 0,
+    "name": "Season",
+    "description": "",
+    "top_lanes": [
+     51
+    ],
+    "bottom_lanes": [
+     51
+    ],
+    "top_columns": [
+     5001,
+     5002,
+     5003,
+     5004,
+     5005
+    ],
+    "bottom_columns": [
+     5001,
+     5002,
+     5003,
+     5004,
+     5005
+    ],
+    "section_columns": {
+     "1": {
+      "5001": {}
+     },
+     "2": {
+      "5002": {}
+     },
+     "3": {
+      "5003": {}
+     },
+     "4": {
+      "5004": {}
+     },
+     "5": {
+      "5005": {}
+     }
+    }
+   }
+  },
+  "lanes": {
+   "11": {
+    "workflow_id": 1,
+    "parent_lane_id": 0,
+    "name": "Planning",
+    "description": "",
+    "color": "ffffff"
+   },
+   "12": {
+    "workflow_id": 1,
+    "parent_lane_id": 0,
+    "name": "Delivery",
+    "description": "Second lane",
+    "color": "eeeeee"
+   },
+   "21": {
+    "workflow_id": 2,
+    "parent_lane_id": 0,
+    "name": "Main",
+    "description": "",
+    "color": "ffffff"
+   },
+   "31": {
+    "workflow_id": 3,
+    "parent_lane_id": 0,
+    "name": "Main",
+    "description": "",
+    "color": "ffffff"
+   },
+   "41": {
+    "workflow_id": 4,
+    "parent_lane_id": 0,
+    "name": "Main",
+    "description": "",
+    "color": "ffffff"
+   },
+   "51": {
+    "workflow_id": 5,
+    "parent_lane_id": 0,
+    "name": "Main",
+    "description": "",
+    "color": "ffffff"
+   }
+  },
+  "columns": {
+   "1001": {
+    "workflow_id": 1,
+    "section": 1,
+    "parent_column_id": 0,
+    "name": "Ideas",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "1002": {
+    "workflow_id": 1,
+    "section": 2,
+    "parent_column_id": 0,
+    "name": "Ready",
+    "description": "",
+    "color": "cccccc",
+    "limit": 3,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "1003": {
+    "workflow_id": 1,
+    "section": 3,
+    "parent_column_id": 0,
+    "name": "Doing",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "1004": {
+    "workflow_id": 1,
+    "section": 3,
+    "parent_column_id": 1003,
+    "name": "Making",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "1005": {
+    "workflow_id": 1,
+    "section": 3,
+    "parent_column_id": 1003,
+    "name": "Waiting for others",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 2,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "1006": {
+    "workflow_id": 1,
+    "section": 4,
+    "parent_column_id": 0,
+    "name": "Finished",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": [
+     1,
+     2,
+     3
+    ]
+   },
+   "1007": {
+    "workflow_id": 1,
+    "section": 5,
+    "parent_column_id": 0,
+    "name": "Ready to Archive",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "2001": {
+    "workflow_id": 2,
+    "section": 1,
+    "parent_column_id": 0,
+    "name": "Backlog",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "2002": {
+    "workflow_id": 2,
+    "section": 2,
+    "parent_column_id": 0,
+    "name": "Requested",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "2003": {
+    "workflow_id": 2,
+    "section": 3,
+    "parent_column_id": 0,
+    "name": "In Progress",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "2004": {
+    "workflow_id": 2,
+    "section": 4,
+    "parent_column_id": 0,
+    "name": "Done",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "2005": {
+    "workflow_id": 2,
+    "section": 5,
+    "parent_column_id": 0,
+    "name": "Ready to Archive",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "3001": {
+    "workflow_id": 3,
+    "section": 1,
+    "parent_column_id": 0,
+    "name": "Backlog",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "3002": {
+    "workflow_id": 3,
+    "section": 2,
+    "parent_column_id": 0,
+    "name": "Requested",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "3003": {
+    "workflow_id": 3,
+    "section": 3,
+    "parent_column_id": 0,
+    "name": "In Progress",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "3004": {
+    "workflow_id": 3,
+    "section": 4,
+    "parent_column_id": 0,
+    "name": "Done",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "3005": {
+    "workflow_id": 3,
+    "section": 5,
+    "parent_column_id": 0,
+    "name": "Ready to Archive",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "4001": {
+    "workflow_id": 4,
+    "section": 1,
+    "parent_column_id": 0,
+    "name": "Backlog",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "4002": {
+    "workflow_id": 4,
+    "section": 2,
+    "parent_column_id": 0,
+    "name": "Requested",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "4003": {
+    "workflow_id": 4,
+    "section": 3,
+    "parent_column_id": 0,
+    "name": "In Progress",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "4004": {
+    "workflow_id": 4,
+    "section": 4,
+    "parent_column_id": 0,
+    "name": "Done",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "4005": {
+    "workflow_id": 4,
+    "section": 5,
+    "parent_column_id": 0,
+    "name": "Ready to Archive",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "5001": {
+    "workflow_id": 5,
+    "section": 1,
+    "parent_column_id": 0,
+    "name": "Backlog",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "5002": {
+    "workflow_id": 5,
+    "section": 2,
+    "parent_column_id": 0,
+    "name": "Requested",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "5003": {
+    "workflow_id": 5,
+    "section": 3,
+    "parent_column_id": 0,
+    "name": "In Progress",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "5004": {
+    "workflow_id": 5,
+    "section": 4,
+    "parent_column_id": 0,
+    "name": "Done",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   },
+   "5005": {
+    "workflow_id": 5,
+    "section": 5,
+    "parent_column_id": 0,
+    "name": "Ready to Archive",
+    "description": "",
+    "color": "cccccc",
+    "limit": 0,
+    "cards_per_row": 1,
+    "flow_type": 1,
+    "card_ordering": null,
+    "card_progress": null,
+    "card_progress_size_type": 0,
+    "checklist_items": []
+   }
+  },
+  "child_lanes": {},
+  "child_columns": {
+   "1003": {}
+  },
+  "column_checklist_items": {
+   "1": {
+    "column_id": 1006,
+    "text": "Photos taken",
+    "position": 1
+   },
+   "2": {
+    "column_id": 1006,
+    "text": "Invoices sent",
+    "position": 2
+   },
+   "3": {
+    "column_id": 1006,
+    "text": "Hall swept",
+    "position": 3
+   }
+  },
+  "size_type": 0,
+  "allow_exceeding": 0,
+  "autoarchive_cards_after": 0,
+  "limit_type": 0,
+  "allow_repeating_custom_card_ids": 0,
+  "is_discard_reason_required": 0,
+  "size_formula": null,
+  "deadline_formula": null,
+  "default_sender_user_id": null,
+  "default_receiver_user_id": null,
+  "allow_generic_blocker": 1,
+  "type": 1,
+  "main_maestro_instance_id": null,
+  "cell_card_orderings": {},
+  "cell_limits": {
+   "1002": {
+    "11": 2
+   }
+  },
+  "lane_section_limits": {},
+  "merged_areas": {},
+  "visibility": 1,
+  "revision": 7
+ }
+}

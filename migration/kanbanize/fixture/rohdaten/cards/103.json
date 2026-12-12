@@ -1,0 +1,111 @@
+{
+ "card_id": 103,
+ "custom_id": null,
+ "board_id": 20,
+ "workflow_id": 1,
+ "title": "Print flyers",
+ "owner_user_id": null,
+ "type_id": null,
+ "color": "34a97b",
+ "is_blocked": 0,
+ "description": "<h2>Flyer checklist</h2><ul><li>Pick the paper</li><li>Proof the text</li></ul><p>Template: <a href=\"https://example.invalid/flyer\">flyer template</a></p><table><tbody><tr><th>Size</th><th>Copies</th></tr><tr><td>A5</td><td>200</td></tr></tbody></table><ul class=\"task-list\"><li><input type=\"checkbox\" checked=\"checked\"> Text approved</li><li><input type=\"checkbox\"> Paper ordered</li></ul>",
+ "size": null,
+ "priority": 3,
+ "deadline": null,
+ "reporter": {
+  "type": "user",
+  "value": 1
+ },
+ "created_at": "2026-01T08:00:00Z",
+ "revision": 1,
+ "last_modified": "2026-02T08:00:00Z",
+ "in_current_position_since": "2026-02T08:00:00Z",
+ "first_request_time": null,
+ "first_start_time": null,
+ "first_end_time": null,
+ "last_request_time": null,
+ "last_start_time": null,
+ "last_end_time": null,
+ "attachments": [
+  {
+   "id": 5001,
+   "file_name": "flyer-draft.txt",
+   "link": "https://example.invalid/files/5001"
+  }
+ ],
+ "finished_subtask_count": 0,
+ "unfinished_subtask_count": 0,
+ "subtasks": [],
+ "section": 2,
+ "column_id": 1002,
+ "lane_id": 11,
+ "position": 0,
+ "block_reason": {
+  "block_type": 0,
+  "reason_id": null,
+  "comment": ""
+ },
+ "child_card_stats": {
+  "child_card_progress": null,
+  "child_card_size_sum": 0,
+  "finished_bottom_child_card_size_sum": 0,
+  "unfinished_bottom_child_card_size_sum": 0,
+  "has_unfinished_child_cards": false,
+  "has_unfinished_child_cards_with_size_zero": false,
+  "last_unfinished_child_card_deadline": null,
+  "last_unfinished_child_card_planned_end_date": null
+ },
+ "cover_image": null,
+ "custom_fields": [],
+ "stickers": [
+  {
+   "id": 1,
+   "sticker_id": 1
+  },
+  {
+   "id": 2,
+   "sticker_id": 2
+  }
+ ],
+ "tag_ids": [
+  1,
+  2
+ ],
+ "milestone_ids": [],
+ "co_owner_ids": [],
+ "watcher_ids": [],
+ "checked_column_checklist_items": [],
+ "annotations": [],
+ "initiative_details": {
+  "track": null,
+  "has_manually_set_start_time": 0,
+  "has_manually_set_end_time": 0,
+  "planned_start_date_sync_type": null,
+  "planned_start_date_sync_monday_is_working_day": 1,
+  "planned_start_date_sync_tuesday_is_working_day": 1,
+  "planned_start_date_sync_wednesday_is_working_day": 1,
+  "planned_start_date_sync_thursday_is_working_day": 1,
+  "planned_start_date_sync_friday_is_working_day": 1,
+  "planned_start_date_sync_saturday_is_working_day": 0,
+  "planned_start_date_sync_sunday_is_working_day": 0,
+  "planned_start_date": null,
+  "planned_end_date_sync_type": null,
+  "planned_end_date": null,
+  "actual_start_time": null,
+  "actual_end_time": null
+ },
+ "outcome_ids": [],
+ "links_from_outcomes": [],
+ "doc_ids": [],
+ "linked_cards": [
+  {
+   "card_id": 101,
+   "link_type": "relative"
+  },
+  {
+   "card_id": 109,
+   "link_type": "parent"
+  }
+ ],
+ "ai_provenance": []
+}

@@ -1,0 +1,29 @@
+[
+ {
+  "card_id": 103,
+  "attachment_id": 5001,
+  "quelle": "card",
+  "dateiname": "flyer-draft.txt",
+  "pfad": "103/5001_flyer-draft.txt",
+  "bytes": 28,
+  "sha256": "1733c0d2e7ef2d9cbec83dc82e992323a9548a2ee3d4553ee5521a3a0d596d83",
+  "content_type": "text/plain"
+ },
+ {
+  "card_id": 107,
+  "attachment_id": 5002,
+  "quelle": "card",
+  "dateiname": "notes.txt",
+  "pfad": "107/5002_notes.txt",
+  "bytes": 37,
+  "sha256": "1490e2f9e36e520c6a43c3144bddd01f1e54d7fd9bfa4aa843d3be6ae173bd0e"
+ },
+ {
+  "card_id": 102,
+  "attachment_id": 5003,
+  "quelle": "card",
+  "dateiname": "hall-plan.txt",
+  "pfad": null,
+  "fehler": "download failed: HTTP 404"
+ }
+]

@@ -1,0 +1,418 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type {
+  KzBoard,
+  KzCard,
+  KzCardState,
+  KzCardType,
+  KzChecklistItem,
+  KzColumn,
+  KzComment,
+  KzExport,
+  KzLane,
+  KzLink,
+  KzLinkType,
+  KzManifestEntry,
+  KzStructure,
+  KzTag,
+  KzUser,
+  KzWorkflow,
+  KzWorkflowType,
+} from './types.ts'
+
+type Raw = Record<string, unknown>
+
+const LINK_TYPES: readonly string[] = ['child', 'parent', 'relative', 'predecessor', 'successor']
+
+// ---- small readers over untyped JSON ---------------------------------------------------------
+// Each says what it expected when the file is not shaped that way, so a broken export fails with a
+// path rather than with `undefined is not a function` somewhere downstream.
+
+function isRaw(value: unknown): value is Raw {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readJson(path: string): unknown {
+  let text: string
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch (cause) {
+    throw new Error(`Cannot read ${path}: ${cause instanceof Error ? cause.message : String(cause)}`)
+  }
+  try {
+    return JSON.parse(text)
+  } catch (cause) {
+    throw new Error(`Cannot parse ${path}: ${cause instanceof Error ? cause.message : String(cause)}`)
+  }
+}
+
+/** The export wraps most files in `{ "data": ... }`. */
+function unwrap(value: unknown): unknown {
+  return isRaw(value) && 'data' in value ? value.data : value
+}
+
+function rawList(value: unknown, where: string): Raw[] {
+  if (!Array.isArray(value) || !value.every(isRaw)) throw new Error(`Expected a list of objects in ${where}`)
+  return value
+}
+
+function rawObject(value: unknown, where: string): Raw {
+  if (!isRaw(value)) throw new Error(`Expected an object in ${where}`)
+  return value
+}
+
+function num(raw: Raw, key: string, where: string): number {
+  const value = raw[key]
+  if (typeof value !== 'number') throw new Error(`Expected a number for "${key}" in ${where}`)
+  return value
+}
+
+function str(raw: Raw, key: string, where: string): string {
+  const value = raw[key]
+  if (typeof value !== 'string') throw new Error(`Expected a string for "${key}" in ${where}`)
+  return value
+}
+
+const strOr = (raw: Raw, key: string, fallback: string): string => (typeof raw[key] === 'string' ? raw[key] : fallback)
+const numOrNull = (raw: Raw, key: string): number | null => (typeof raw[key] === 'number' ? raw[key] : null)
+const strOrNull = (raw: Raw, key: string): string | null => (typeof raw[key] === 'string' ? raw[key] : null)
+/** A `0` in a parent or limit field means "none". */
+const idOrNull = (raw: Raw, key: string): number | null => {
+  const value = numOrNull(raw, key)
+  return value ? value : null
+}
+const numList = (value: unknown): number[] => (Array.isArray(value) ? value.filter((v): v is number => typeof v === 'number') : [])
+const objList = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter(isRaw) : [])
+
+/** `{ "<id>": {...} }` becomes a list that carries the id; ordered by id so the result is stable. */
+function entries(value: unknown, where: string): Array<[number, Raw]> {
+  if (value === undefined) return []
+  const map = rawObject(value, where)
+  return Object.entries(map)
+    .map(([key, entry]): [number, Raw] => [Number(key), rawObject(entry, `${where}.${key}`)])
+    .sort((a, b) => a[0] - b[0])
+}
+
+// ---- reference data ----------------------------------------------------------------------------
+
+function readBoards(path: string): KzBoard[] {
+  return rawList(unwrap(readJson(path)), path).map((b) => ({
+    id: num(b, 'board_id', path),
+    workspaceId: num(b, 'workspace_id', path),
+    name: str(b, 'name', path),
+    description: strOr(b, 'description', ''),
+    isArchived: b.is_archived === 1,
+  }))
+}
+
+function readUsers(path: string): KzUser[] {
+  return rawList(unwrap(readJson(path)), path).map((u) => ({
+    id: num(u, 'user_id', path),
+    username: str(u, 'username', path),
+    realName: strOr(u, 'realname', ''),
+    avatar: strOrNull(u, 'avatar'),
+  }))
+}
+
+function readCardTypes(path: string): KzCardType[] {
+  return rawList(unwrap(readJson(path)), path).map((t) => ({
+    id: num(t, 'type_id', path),
+    name: str(t, 'name', path),
+    description: strOr(t, 'description', ''),
+    color: strOr(t, 'color', ''),
+    isEnabled: t.is_enabled === 1,
+  }))
+}
+
+function readTags(path: string): KzTag[] {
+  return rawList(unwrap(readJson(path)), path).map((t) => ({
+    id: num(t, 'tag_id', path),
+    label: str(t, 'label', path),
+    color: strOr(t, 'color', ''),
+    isEnabled: t.is_enabled === 1,
+  }))
+}
+
+function readStructure(path: string): KzStructure {
+  const s = rawObject(unwrap(readJson(path)), path)
+  const workflows: KzWorkflow[] = entries(s.workflows, `${path} workflows`).map(([id, w]) => ({
+    id,
+    type: num(w, 'type', `${path} workflow ${id}`) as KzWorkflowType,
+    position: numOrNull(w, 'position') ?? 0,
+    isEnabled: w.is_enabled === 1,
+    name: str(w, 'name', `${path} workflow ${id}`),
+    description: strOr(w, 'description', ''),
+    topLaneIds: numList(w.top_lanes),
+    bottomLaneIds: numList(w.bottom_lanes),
+    topColumnIds: numList(w.top_columns),
+    bottomColumnIds: numList(w.bottom_columns),
+  }))
+  const lanes: KzLane[] = entries(s.lanes, `${path} lanes`).map(([id, l]) => ({
+    id,
+    workflowId: num(l, 'workflow_id', `${path} lane ${id}`),
+    parentLaneId: idOrNull(l, 'parent_lane_id'),
+    name: strOr(l, 'name', ''),
+    description: strOr(l, 'description', ''),
+    color: strOr(l, 'color', ''),
+  }))
+  const columns: KzColumn[] = entries(s.columns, `${path} columns`).map(([id, c]) => ({
+    id,
+    workflowId: num(c, 'workflow_id', `${path} column ${id}`),
+    section: num(c, 'section', `${path} column ${id}`),
+    parentColumnId: idOrNull(c, 'parent_column_id'),
+    name: strOr(c, 'name', ''),
+    description: strOr(c, 'description', ''),
+    color: strOr(c, 'color', ''),
+    limit: idOrNull(c, 'limit'),
+    cardsPerRow: numOrNull(c, 'cards_per_row') ?? 1,
+    flowType: numOrNull(c, 'flow_type') ?? 1,
+    checklistItemIds: numList(c.checklist_items),
+  }))
+  const checklistItems: KzChecklistItem[] = entries(s.column_checklist_items, `${path} column_checklist_items`).map(([id, item]) => ({
+    id,
+    columnId: num(item, 'column_id', `${path} checklist item ${id}`),
+    text: strOr(item, 'text', ''),
+    position: numOrNull(item, 'position') ?? 0,
+  }))
+  // `cell_limits` is { column id: { lane id: limit } }.
+  const cellLimits = entries(s.cell_limits, `${path} cell_limits`).flatMap(([columnId, perLane]) =>
+    Object.entries(perLane)
+      .filter((pair): pair is [string, number] => typeof pair[1] === 'number')
+      .map(([laneId, limit]) => ({ columnId, laneId: Number(laneId), limit })),
+  )
+  const mergedAreas = entries(s.merged_areas, `${path} merged_areas`).map(([id, m]) => ({
+    id,
+    primaryColumnId: num(m, 'primary_column_id', `${path} merged area ${id}`),
+    limit: idOrNull(m, 'limit'),
+    laneIds: numList(m.lane_ids),
+    columnIds: numList(m.column_ids),
+  }))
+  return {
+    boardId: num(s, 'board_id', path),
+    name: strOr(s, 'name', ''),
+    description: strOr(s, 'description', ''),
+    isArchived: s.is_archived === 1,
+    workflowOrder: numList(s.workflow_order),
+    workflows,
+    lanes,
+    columns,
+    checklistItems,
+    cellLimits,
+    mergedAreas,
+  }
+}
+
+// ---- cards -------------------------------------------------------------------------------------
+
+/** Files like `cards_archiviert_p1.json`, in page order (`p10` after `p2`). Missing ones are not an error. */
+function pageFiles(dir: string, prefix: string): string[] {
+  if (!existsSync(dir)) return []
+  const pattern = new RegExp(`^${prefix}_p(\\d+)\\.json$`)
+  return readdirSync(dir)
+    .map((name) => ({ name, page: pattern.exec(name)?.[1] }))
+    .filter((f): f is { name: string; page: string } => f.page !== undefined)
+    .sort((a, b) => Number(a.page) - Number(b.page))
+    .map((f) => join(dir, f.name))
+}
+
+function readCardPages(paths: string[]): Raw[] {
+  return paths.flatMap((path) => {
+    const page = rawObject(unwrap(readJson(path)), path)
+    return rawList(page.data, `${path} data`)
+  })
+}
+
+/**
+ * The single card file is one card, bare or wrapped in `data`, or a one-element list of it. Whatever
+ * a file holds beyond that is the file's own business: it overlays the list entry key by key, except
+ * a `null` priority, which means "not set here" and leaves the list's value.
+ */
+function readSingleCard(path: string): Raw | undefined {
+  if (!existsSync(path)) return undefined
+  const value = unwrap(readJson(path))
+  return rawObject(Array.isArray(value) ? value[0] : value, path)
+}
+
+function toLink(raw: Raw): KzLink | undefined {
+  const type = raw.link_type
+  if (typeof raw.card_id !== 'number' || typeof type !== 'string' || !LINK_TYPES.includes(type)) return undefined
+  return { cardId: raw.card_id, type: type as KzLinkType }
+}
+
+function toCard(merged: Raw, state: KzCardState, where: string): KzCard {
+  const id = num(merged, 'card_id', where)
+  const here = `${where} card ${id}`
+  const shelved = state !== 'live'
+  const block = isRaw(merged.block_reason) ? merged.block_reason : {}
+  const details = isRaw(merged.initiative_details) ? merged.initiative_details : {}
+  const reporter = isRaw(merged.reporter) ? merged.reporter : {}
+  const blockComment = typeof block.comment === 'string' && block.comment !== '' ? block.comment : null
+  return {
+    id,
+    customId: strOrNull(merged, 'custom_id'),
+    boardId: num(merged, 'board_id', here),
+    workflowId: num(merged, 'workflow_id', here),
+    title: str(merged, 'title', here),
+    description: strOr(merged, 'description', ''),
+    state,
+    columnId: num(merged, shelved ? 'last_column_id' : 'column_id', here),
+    laneId: num(merged, shelved ? 'last_lane_id' : 'lane_id', here),
+    section: shelved ? null : numOrNull(merged, 'section'),
+    position: shelved ? null : numOrNull(merged, 'position'),
+    ownerUserId: numOrNull(merged, 'owner_user_id'),
+    coOwnerIds: numList(merged.co_owner_ids),
+    reporterUserId: numOrNull(reporter, 'value'),
+    typeId: numOrNull(merged, 'type_id'),
+    color: strOr(merged, 'color', ''),
+    priority: numOrNull(merged, 'priority'),
+    deadline: strOrNull(merged, 'deadline'),
+    isBlocked: merged.is_blocked === 1,
+    blockComment: merged.is_blocked === 1 ? blockComment : null,
+    tagIds: numList(merged.tag_ids),
+    stickers: objList(merged.stickers).map((s) => ({ id: num(s, 'id', here), stickerId: num(s, 'sticker_id', here) })),
+    subtasks: objList(merged.subtasks).map((t) => ({
+      id: num(t, 'subtask_id', here),
+      description: strOr(t, 'description', ''),
+      ownerUserId: numOrNull(t, 'owner_user_id'),
+      finishedAt: strOrNull(t, 'finished_at'),
+      deadline: strOrNull(t, 'deadline'),
+      createdAt: strOr(t, 'created_at', ''),
+      position: numOrNull(t, 'position') ?? 0,
+    })),
+    linkedCards: objList(merged.linked_cards).flatMap((l) => toLink(l) ?? []),
+    checkedCriteria: objList(merged.checked_column_checklist_items).map((c) => ({
+      itemId: num(c, 'item_id', here),
+      comment: strOr(c, 'comment', ''),
+      checkedAt: strOr(c, 'checked_at', ''),
+    })),
+    attachments: objList(merged.attachments).map((a) => ({
+      id: num(a, 'id', here),
+      fileName: strOr(a, 'file_name', ''),
+      link: strOr(a, 'link', ''),
+    })),
+    plannedStartDate: strOrNull(details, 'planned_start_date'),
+    plannedEndDate: strOrNull(details, 'planned_end_date'),
+    times: {
+      createdAt: strOr(merged, 'created_at', ''),
+      lastModified: strOr(merged, 'last_modified', ''),
+      inCurrentPositionSince: strOr(merged, 'in_current_position_since', ''),
+      firstRequestTime: strOrNull(merged, 'first_request_time'),
+      firstStartTime: strOrNull(merged, 'first_start_time'),
+      firstEndTime: strOrNull(merged, 'first_end_time'),
+      lastRequestTime: strOrNull(merged, 'last_request_time'),
+      lastStartTime: strOrNull(merged, 'last_start_time'),
+      lastEndTime: strOrNull(merged, 'last_end_time'),
+    },
+    archivedAt: strOrNull(merged, 'archived_at'),
+    discardedAt: strOrNull(merged, 'discarded_at'),
+    discardComment: strOrNull(merged, 'discard_comment'),
+  }
+}
+
+function overlay(base: Raw, single: Raw | undefined): Raw {
+  if (!single) return base
+  const merged: Raw = { ...base, ...single }
+  if (single.priority === null || single.priority === undefined) merged.priority = base.priority
+  return merged
+}
+
+// ---- comments ----------------------------------------------------------------------------------
+
+function toComment(raw: Raw, where: string): KzComment {
+  // The comment file names the author `value`, the card list's `last_comment` names it `user_id`.
+  const author = isRaw(raw.author) ? raw.author : {}
+  return {
+    id: num(raw, 'comment_id', where),
+    type: strOr(raw, 'type', ''),
+    text: strOr(raw, 'text', ''),
+    authorUserId: numOrNull(author, 'value') ?? numOrNull(author, 'user_id'),
+    createdAt: strOr(raw, 'created_at', ''),
+    lastModified: strOr(raw, 'last_modified', ''),
+  }
+}
+
+function readComments(dir: string, cards: Raw[]): Map<number, KzComment[]> {
+  const comments = new Map<number, KzComment[]>()
+  for (const card of cards) {
+    const id = card.card_id as number
+    const path = join(dir, 'comments', `${id}.json`)
+    if (existsSync(path)) {
+      comments.set(id, rawList(unwrap(readJson(path)), path).map((c) => toComment(c, path)))
+    } else if (isRaw(card.last_comment)) {
+      comments.set(id, [toComment(card.last_comment, `last_comment of card ${id}`)])
+    } else {
+      comments.set(id, [])
+    }
+  }
+  return comments
+}
+
+// ---- attachments -------------------------------------------------------------------------------
+
+function readManifest(path: string): KzManifestEntry[] {
+  if (!existsSync(path)) return []
+  return rawList(readJson(path), path).map((e) => ({
+    cardId: num(e, 'card_id', path),
+    attachmentId: num(e, 'attachment_id', path),
+    source: strOr(e, 'quelle', ''),
+    fileName: strOr(e, 'dateiname', ''),
+    path: strOrNull(e, 'pfad'),
+    bytes: numOrNull(e, 'bytes'),
+    sha256: strOrNull(e, 'sha256'),
+    contentType: strOrNull(e, 'content_type'),
+    error: strOrNull(e, 'fehler'),
+  }))
+}
+
+// ---- entry point -------------------------------------------------------------------------------
+
+/**
+ * Reads a Kanbanize export folder (`rohdaten/` and `anhaenge/` below `dir`) into one unified value.
+ * `cards_full.json` is the list of live cards; the single files `cards/<id>.json` are laid over every
+ * card that has one (they carry tags, co-owners, links, stickers and ticked criteria). A file that is
+ * missing or malformed fails with its path.
+ */
+export function readExport(dir: string): KzExport {
+  const raw = join(dir, 'rohdaten')
+  const boards = readBoards(join(raw, 'boards.json'))
+  const users = readUsers(join(raw, 'users.json'))
+  const cardTypes = readCardTypes(join(raw, 'cardTypes.json'))
+  const tags = readTags(join(raw, 'tags.json'))
+
+  const structures = new Map<number, KzStructure>()
+  const structureDir = join(raw, 'boards')
+  for (const name of existsSync(structureDir) ? readdirSync(structureDir).sort() : []) {
+    if (!/^structure_\d+\.json$/.test(name)) continue
+    const structure = readStructure(join(structureDir, name))
+    structures.set(structure.boardId, structure)
+  }
+
+  const fullPath = join(raw, 'cards_full.json')
+  const fullPage = rawObject(unwrap(readJson(fullPath)), fullPath)
+  const sources: Array<{ state: KzCardState; cards: Raw[]; where: string }> = [
+    { state: 'live', cards: rawList(fullPage.data, `${fullPath} data`), where: fullPath },
+    { state: 'archived', cards: readCardPages(pageFiles(raw, 'cards_archiviert')), where: 'cards_archiviert' },
+    { state: 'discarded', cards: readCardPages(pageFiles(raw, 'cards_verworfen')), where: 'cards_verworfen' },
+  ]
+
+  const listEntries: Raw[] = []
+  const cards: KzCard[] = []
+  for (const { state, cards: list, where } of sources) {
+    for (const entry of list) {
+      listEntries.push(entry)
+      const single = readSingleCard(join(raw, 'cards', `${entry.card_id}.json`))
+      cards.push(toCard(overlay(entry, single), state, where))
+    }
+  }
+
+  return {
+    boards,
+    structures,
+    users,
+    cardTypes,
+    tags,
+    cards,
+    comments: readComments(raw, listEntries),
+    attachments: readManifest(join(dir, 'anhaenge', 'manifest.json')),
+  }
+}

@@ -1,0 +1,28 @@
+{
+ "data": [
+  {
+   "type_id": 1,
+   "icon_type": 1,
+   "icon_id": 3,
+   "name": "Task",
+   "description": "Something to do",
+   "color": "3498db",
+   "card_color_sync": 1,
+   "all_properties_are_locked": 0,
+   "availability": 1,
+   "is_enabled": 1
+  },
+  {
+   "type_id": 2,
+   "icon_type": 1,
+   "icon_id": 5,
+   "name": "Idea",
+   "description": "Something to try",
+   "color": "f1c40f",
+   "card_color_sync": 0,
+   "all_properties_are_locked": 0,
+   "availability": 1,
+   "is_enabled": 1
+  }
+ ]
+}

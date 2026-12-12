@@ -27,6 +27,7 @@
     "preview": "node scripts/serve-dist.mjs",
     "server": "node dist/server.js",
     "backup": "tsx server/backup.ts",
+    "migrate:kanbanize": "tsx migration/kanbanize/cli.ts",
     "deploy": "npm run build && wrangler deploy",
     "lint": "oxlint",
     "test": "vitest run",

@@ -1,0 +1,175 @@
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, it } from 'vitest'
+import { readExport } from './read.ts'
+
+const FIXTURE = fileURLToPath(new URL('./fixture/', import.meta.url))
+const temp: string[] = []
+afterEach(() => {
+  for (const dir of temp.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+/** A writable copy of the fixture to break on purpose. */
+function copyOfFixture(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'kz-fixture-'))
+  temp.push(dir)
+  cpSync(FIXTURE, dir, { recursive: true })
+  return dir
+}
+
+describe('readExport', () => {
+  it('reads live, archived and discarded cards into one list', () => {
+    const exp = readExport(FIXTURE)
+    expect(exp.cards.filter((c) => c.state === 'live')).toHaveLength(12)
+    expect(exp.cards.filter((c) => c.state === 'archived')).toHaveLength(3) // from two pages
+    expect(exp.cards.filter((c) => c.state === 'discarded')).toHaveLength(1)
+    expect(new Set(exp.cards.map((c) => c.id)).size).toBe(16)
+  })
+
+  it('takes links and ticks from the single card files', () => {
+    const card = readExport(FIXTURE).cards.find((c) => c.id === 101)!
+    expect(card.linkedCards).toHaveLength(2)
+    expect(card.checkedCriteria).toHaveLength(1)
+    expect(card.checkedCriteria[0]).toMatchObject({ itemId: 1, comment: 'Photographer booked' })
+    expect(card.coOwnerIds).toEqual([2, 3])
+    expect(card.ownerUserId).toBe(1)
+    expect(card.priority).toBe(1)
+  })
+
+  it('gives an archived card its last column and lane', () => {
+    const cards = readExport(FIXTURE).cards
+    const old = cards.find((c) => c.id === 201)!
+    expect(old).toMatchObject({ state: 'archived', columnId: 2003, laneId: 21, section: null, position: null })
+    expect(old.archivedAt).not.toBeNull()
+    // the single file of an archived card still brings its links and tags
+    expect(old.linkedCards).toEqual([{ cardId: 101, type: 'relative' }])
+    expect(old.tagIds).toEqual([3])
+    // ids that no longer exist in the structure are kept as they are
+    expect(cards.find((c) => c.id === 202)).toMatchObject({ laneId: 99, columnId: 1001 })
+    expect(cards.find((c) => c.id === 203)).toMatchObject({ laneId: 11, columnId: 999 })
+    const discarded = cards.find((c) => c.state === 'discarded')!
+    expect(discarded).toMatchObject({ id: 301, columnId: 1002, laneId: 12, discardComment: null })
+    expect(discarded.discardedAt).not.toBeNull()
+  })
+
+  it('reads the manifest, with and without a file', () => {
+    const { attachments } = readExport(FIXTURE)
+    expect(attachments).toHaveLength(3)
+    expect(attachments.filter((a) => a.path === null)).toHaveLength(1)
+    const missing = attachments.find((a) => a.path === null)!
+    expect(missing).toMatchObject({ cardId: 102, attachmentId: 5003, bytes: null, sha256: null })
+    expect(missing.error).toContain('404')
+    expect(attachments[0]).toMatchObject({ contentType: 'text/plain', path: '103/5001_flyer-draft.txt' })
+    expect(attachments[1]!.contentType).toBeNull()
+  })
+
+  it('lists files whose size and checksum match the manifest', () => {
+    for (const entry of readExport(FIXTURE).attachments.filter((a) => a.path !== null)) {
+      const file = join(FIXTURE, 'anhaenge', entry.path!)
+      expect(existsSync(file)).toBe(true)
+      const bytes = readFileSync(file)
+      expect(bytes.length).toBe(entry.bytes)
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(entry.sha256)
+    }
+  })
+
+  it('says which file is missing', () => {
+    const dir = copyOfFixture()
+    rmSync(join(dir, 'rohdaten', 'cards_full.json'))
+    expect(() => readExport(dir)).toThrow(join(dir, 'rohdaten', 'cards_full.json'))
+  })
+
+  it('says which file does not parse', () => {
+    const dir = copyOfFixture()
+    writeFileSync(join(dir, 'rohdaten', 'cards', '101.json'), '{ not json')
+    expect(() => readExport(dir)).toThrow(join(dir, 'rohdaten', 'cards', '101.json'))
+  })
+
+  it('turns the structure maps into lists that carry their id', () => {
+    const structure = readExport(FIXTURE).structures.get(20)!
+    expect(structure.workflowOrder).toEqual([1, 2, 3, 4, 5])
+    expect(structure.workflows.map((w) => [w.id, w.type, w.isEnabled])).toEqual([
+      [1, 0, true],
+      [2, 0, false],
+      [3, 0, false],
+      [4, 1, true],
+      [5, 2, true],
+    ])
+    expect(structure.lanes.filter((l) => l.workflowId === 1).map((l) => l.id)).toEqual([11, 12])
+    expect(structure.lanes.every((l) => l.parentLaneId === null)).toBe(true)
+    const byId = new Map(structure.columns.map((c) => [c.id, c]))
+    expect(byId.get(1004)).toMatchObject({ parentColumnId: 1003, flowType: 1, section: 3 })
+    expect(byId.get(1005)).toMatchObject({ parentColumnId: 1003, flowType: 2 })
+    expect(byId.get(1003)!.parentColumnId).toBeNull()
+    expect(byId.get(1002)!.limit).toBe(3)
+    expect(byId.get(1001)!.limit).toBeNull()
+    expect(byId.get(1006)!.checklistItemIds).toEqual([1, 2, 3])
+    expect(structure.checklistItems.map((i) => [i.id, i.columnId, i.position])).toEqual([
+      [1, 1006, 1],
+      [2, 1006, 2],
+      [3, 1006, 3],
+    ])
+    expect(structure.cellLimits).toEqual([{ columnId: 1002, laneId: 11, limit: 2 }])
+    for (const wf of structure.workflows) {
+      expect(new Set(structure.columns.filter((c) => c.workflowId === wf.id).map((c) => c.section))).toEqual(new Set([1, 2, 3, 4, 5]))
+    }
+  })
+
+  it('reads users, card types and tags', () => {
+    const exp = readExport(FIXTURE)
+    expect(exp.boards).toEqual([expect.objectContaining({ id: 20, workspaceId: 1, isArchived: false })])
+    expect(exp.users.map((u) => u.id)).toEqual([1, 2, 3])
+    expect(exp.users[1]!.avatar).not.toBeNull()
+    expect(exp.cardTypes.map((t) => t.id)).toEqual([1, 2])
+    expect(exp.tags.map((t) => t.id)).toEqual([1, 2, 3])
+  })
+
+  it('takes comments from the comment file, else last_comment, else nothing', () => {
+    const { comments } = readExport(FIXTURE)
+    expect(comments.size).toBe(16)
+    // the file wins over last_comment
+    expect(comments.get(106)!.map((c) => [c.id, c.authorUserId])).toEqual([[902, 1], [903, 2]])
+    // no file: the last comment of the list, whose author is called user_id there
+    expect(comments.get(102)!.map((c) => [c.id, c.authorUserId])).toEqual([[901, 2]])
+    expect(comments.get(201)!).toHaveLength(1)
+    expect(comments.get(101)).toEqual([])
+    expect(comments.get(202)).toEqual([])
+  })
+
+  it('reads every field kind of a live card', () => {
+    const cards = new Map(readExport(FIXTURE).cards.map((c) => [c.id, c]))
+    const blocked = cards.get(102)!
+    expect(blocked).toMatchObject({ isBlocked: true, blockComment: 'Waiting for the town office', priority: 2, color: 'e67e22', columnId: 1004, laneId: 11 })
+    expect(blocked.subtasks.map((s) => [s.id, s.ownerUserId, s.finishedAt !== null, s.deadline !== null])).toEqual([
+      [11, 2, true, true],
+      [12, 1, false, true],
+      [13, null, false, false],
+    ])
+    expect(blocked.attachments).toEqual([{ id: 5003, fileName: 'hall-plan.txt', link: 'https://example.invalid/files/5003' }])
+    const rich = cards.get(103)!
+    for (const part of ['<h2>', '<ul>', '<a href=', '<table>', 'type="checkbox"']) expect(rich.description).toContain(part)
+    expect(rich).toMatchObject({ typeId: null, ownerUserId: null, tagIds: [1, 2] })
+    expect(rich.stickers).toEqual([{ id: 1, stickerId: 1 }, { id: 2, stickerId: 2 }])
+    expect(cards.get(104)).toMatchObject({ priority: 4, plannedStartDate: '2026-04-01', plannedEndDate: '2026-04-10' })
+    expect(cards.get(105)!.linkedCards).toEqual([{ cardId: 104, type: 'successor' }, { cardId: 9999, type: 'relative' }])
+    expect(cards.get(104)!.linkedCards.map((l) => l.type)).toEqual(['predecessor', 'parent'])
+    expect(cards.get(101)).toMatchObject({ deadline: '2026-03-15', color: '34a97b', isBlocked: false, blockComment: null, typeId: 1 })
+    expect(cards.get(106)!.typeId).toBe(2)
+    expect(cards.get(109)).toMatchObject({ workflowId: 4, laneId: 41 })
+    expect(cards.get(109)!.linkedCards.map((l) => l.type)).toEqual(['child', 'child'])
+    expect(cards.get(111)).toMatchObject({ workflowId: 5, laneId: 51 })
+  })
+
+  it('keeps a long description and falls back to the list when there is no single file', () => {
+    const long = readExport(FIXTURE).cards.find((c) => c.id === 107)!
+    expect(long.description.length).toBeGreaterThan(20_000)
+    expect(long.linkedCards).toEqual([])
+    expect(long.tagIds).toEqual([])
+  })
+
+  it('keeps the list priority when the single file has none', () => {
+    expect(readExport(FIXTURE).cards.find((c) => c.id === 112)!.priority).toBe(3)
+  })
+})
