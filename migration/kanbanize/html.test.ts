@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToMarkdown, htmlToText } from './html.ts'
+import { convertToMarkdown, convertToText, htmlToMarkdown, htmlToText } from './html.ts'
 import { editorRoundTrip } from './roundtrip.ts'
 
 describe('htmlToMarkdown', () => {
@@ -91,6 +91,60 @@ describe('htmlToText', () => {
     expect(htmlToText('  <p>One &lt;1&gt; &quot;q&quot; &#233;&nbsp;x</p><p><strong>Two</strong></p> ')).toBe('One <1> "q" é x\nTwo')
     expect(htmlToText('plain text')).toBe('plain text')
     expect(htmlToText('')).toBe('')
+  })
+
+  it('keeps a link address behind its label, and only the label when it shows the address already', () => {
+    expect(htmlToText('<p>Siehe <a href="https://example.invalid/doc?id=7">hier</a>.</p>')).toBe('Siehe hier (https://example.invalid/doc?id=7).')
+    expect(htmlToText('<a href="https://example.invalid/a">https://example.invalid/a</a>')).toBe('https://example.invalid/a')
+    expect(htmlToText('<a href="https://example.invalid/a"></a>')).toBe('https://example.invalid/a')
+    expect(htmlToText('<a href="/files/x.pdf">file</a> <a>no address</a>')).toBe('file (/files/x.pdf) no address')
+    expect(htmlToText('<a href="https://example.invalid/?a=1&amp;b=2">both</a>')).toBe('both (https://example.invalid/?a=1&b=2)')
+  })
+
+  it('keeps the number of a phone link and the address of a mail link readable', () => {
+    expect(htmlToText('<a href="tel:+49%20123%2045">Ruf an</a>')).toBe('Ruf an (+49 123 45)')
+    expect(htmlToText('<a href="tel:+49 123 45">+49 123 45</a>')).toBe('+49 123 45')
+    expect(htmlToText('<a href="mailto:anna@example.invalid">Anna</a>')).toBe('Anna (anna@example.invalid)')
+    expect(htmlToText('<a href="mailto:anna@example.invalid">anna@example.invalid</a>')).toBe('anna@example.invalid')
+    expect(htmlToText('<a href="mailto:anna@example.invalid?subject=Hi"></a>')).toBe('anna@example.invalid?subject=Hi')
+  })
+
+  it('writes an image as [Bild: name] and counts one it cannot name', () => {
+    expect(convertToText('<p>Foto: <img src="/inlineImages/abc/photo%20a.png?v=1"></p>')).toEqual({ text: 'Foto: [Bild: photo a.png]', droppedImages: 0 })
+    expect(convertToText('<p>Logo <img src="https://cdn.invalid/icons/logo.png"></p>')).toEqual({ text: 'Logo [Bild: logo.png]', droppedImages: 0 })
+    expect(convertToText('<p>Hi <img src="data:image/png;base64,AAAA"><img src="/"><img></p>')).toEqual({ text: 'Hi', droppedImages: 3 })
+  })
+
+  it('keeps text with a literal < and >', () => {
+    expect(htmlToText('<p>Preis < 5 und > 3</p>')).toBe('Preis < 5 und > 3')
+    expect(htmlToText('<p>5<6 and 7>6, <= or >=</p>')).toBe('5<6 and 7>6, <= or >=')
+  })
+
+  it('keeps the state of a to-do list in front of each point', () => {
+    const todo =
+      '<ul class="todo-list"><li><label class="todo-list__label"><input type="checkbox" checked="checked" disabled="disabled">' +
+      '<span class="todo-list__label__description">Done</span></label></li>' +
+      '<li><label class="todo-list__label"><input type="checkbox" disabled="disabled"><span class="todo-list__label__description">Open</span></label></li></ul>'
+    expect(htmlToText(todo)).toBe('[x] Done\n[ ] Open')
+  })
+
+  it('leaves out styles and scripts, and counts nothing for them', () => {
+    expect(convertToText('<style>p{color:red}</style><script>x()</script><p>Text</p>')).toEqual({ text: 'Text', droppedImages: 0 })
+  })
+})
+
+describe('images in a description', () => {
+  it('counts an image that is not written as [Bild: name]', () => {
+    const dropped = (html: string) => convertToMarkdown(html).droppedImages
+    expect(dropped('<p>Look <img src="/inlineImages/a.png"> here</p>')).toBe(false)
+    expect(dropped('<p>Hi<img src="https://tracker.invalid/p.gif"></p>')).toBe(true)
+    expect(dropped('<p>Hi<img src="//cdn.invalid/logo.png"></p>')).toBe(true)
+    expect(dropped('<p>Hi<img src="data:image/gif;base64,AAAA"></p>')).toBe(true)
+    expect(dropped('<p>Hi<img src="/"></p>')).toBe(true)
+    // A link that holds only a remote image keeps its alternative text or its address, not the image.
+    expect(dropped('<p><a href="https://social.invalid/"><img src="https://cdn.invalid/a.png" alt="Net"></a></p>')).toBe(true)
+    expect(dropped('<p><a href="https://social.invalid/"><img src="/a/b.png"></a></p>')).toBe(false)
+    expect(dropped('<p>no image</p>')).toBe(false)
   })
 })
 

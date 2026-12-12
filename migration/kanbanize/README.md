@@ -18,7 +18,9 @@ command writes
 - `bericht.json`: numbers per board and in total (`karten` by state, `ablaeufe`, `zellen`,
   `checklistenpunkte`, `kriterien`, `haken`, `kanten`, `abhaengigkeiten`, `verwandtePaare`), the
   counters (`zaehler`), all warnings with code and id (`warnungen`) and the card ids with a shortened
-  description (`ueberlang`),
+  description (`ueberlang`). A counter marked "Warnung, Zähler" below also has one warning per card it
+  counts, with the same code: `zaehler.<code>` stays a number, and `warnungen` names the cards (see
+  "Warn- und Zählercodes"),
 - `ueberlang/<card_id>.html`: the full HTML of each description that had to be shortened.
 
 It prints the numbers per board, the number of warnings per code and the paths. Neither the files nor
@@ -27,7 +29,19 @@ the output contain a title, a description, a comment or a person's name: only id
 Exit code 0 is success, 1 an error (one line, `workspace.json` is written last and under a temporary
 name, so a failed run leaves no half-written file), 2 an unknown command or a missing or unknown
 argument (the usage is printed). The same export always gives byte-identical `workspace.json` and
-`bericht.json`.
+`bericht.json`, on any day: nothing in them depends on the time of the run.
+
+A card id that is in the export twice (in `cards_full.json` and on an archive page, or on two pages) stops
+the run with one line naming the card and both files, before anything is converted.
+
+**Finished live cards.** A live card in a Done column (section 4 or 5) with an end time
+(`last_end_time`) is imported as resolved at that time. The Toolkit files resolved work away by itself a
+week after it was finished (`AUTO_ARCHIVE_DAYS` in `src/domain/autoArchive.ts`), and it does so when the
+app is opened (`runAutoArchive` in `src/store.ts`): a card that was finished more than seven days before
+the first opening leaves the board then and is archived with that moment's time. The report names these
+cards with the counter `fertig_laufend`, whatever their age, so the same export gives the same report.
+That is why `karten.laufend` in `bericht.json` can be higher than what the board shows after it was
+first opened: the difference is at most `fertig_laufend`, and the cards are in the Archive.
 
 ## Einspielen und Anhänge
 
@@ -144,10 +158,56 @@ code is named):
   internally).
 - Runs of blanks and blanks at the line ends are removed, outside code blocks.
 
+## Comments, subtasks and notes
+
+Comments, subtask texts, the block reason, the note of a ticked criterion and the discard comment are plain
+text in the Toolkit, with no editor and no Markdown (`htmlToText` in `html.ts`). Tags go, entities are
+decoded, a `<br>` and the end of a paragraph, list item, table row, heading, quote, code block, list or
+table is a line break, blanks at the line ends and blank lines are removed. Nothing a person wrote is left
+out without a count:
+
+- A link keeps its address behind its label, `Label (address)`; only the label when it shows the address
+  already, only the address when there is no label. A `tel:` or `mailto:` address loses its scheme and its
+  percent-encoding, so the number or the mail address reads as it is.
+- An image is `[Bild: <file name>]` (see "Images"); one without a usable name is counted (`bild_entfaellt`).
+- A check box of a to-do list is `[x] ` or `[ ] ` in front of its point.
+- A literal `<` or `>` in the text stays (`Preis < 5 und > 3`).
+
+The length limits (2,000 characters for these texts) apply to the finished text, addresses included; a
+text that is cut is reported as before (`text_gekuerzt`).
+
+## Images
+
+Images pasted into a description, a comment or a subtask are files Kanbanize keeps on its own server
+(`/inlineImages/...`), images on somebody else's server, or `data:` addresses. The export holds none of
+these files, and the converter carries no image file over: `anhaenge` uploads the attachments of a card
+(the manifest) and nothing else. In place of an image there is:
+
+- in a description, `[Bild: <file name>]` for an image with a relative address. An image with an address
+  on another server (a scheme or `//host`), one with a `data:` address and one without a file name are left
+  out; a link that holds only such an image keeps the image's alternative text, else the link's address, as
+  its label. A card with such an image is counted once (`bild_entfaellt`).
+- in a comment, a subtask, a block reason or a note, `[Bild: <file name>]` for an image whose address has a
+  file name, wherever it is. An image with a `data:` address or without a name is left out and counted
+  (`bild_entfaellt`).
+
 ## Warn- und Zählercodes
 
 Warnings (`warnungen`) have a code and an id (`ref`, a Kanbanize id or a pair `a-b`); counters
 (`zaehler`) count how often something happened. A code marked **fatal** stops the command.
+
+A code that is "Warnung, Zähler" and counts cards is both: `zaehler.<code>` is the number of cards, and
+`warnungen` has one entry per card with that code and the card id as `ref`, so the two agree. For example
+(invented ids):
+
+```json
+"zaehler": { "fertig_laufend": 2, "sterne_ersetzt": 1 },
+"warnungen": [
+  { "code": "sterne_ersetzt", "ref": "4711" },
+  { "code": "fertig_laufend", "ref": "4711" },
+  { "code": "fertig_laufend", "ref": "4802" }
+]
+```
 
 | Code | Art | Bedeutung |
 | --- | --- | --- |
@@ -180,10 +240,12 @@ Warnings (`warnungen`) have a code and an id (`ref`, a Kanbanize id or a pair `a
 | `text_gekuerzt` | Warnung | A title, note or checklist text was cut to the server's length (detail: the original length; not fatal). |
 | `beschreibung_gekuerzt` | Warnung | A description over 20,000 characters was shortened; the full HTML is in `ueberlang/<card_id>.html` (not fatal). |
 | `beschreibung_nicht_stabil` | Warnung | The Toolkit's description editor would rewrite this description when the card is opened (checked by running its own functions, `roundtrip.ts`). Nothing is cut; the text is kept as converted. After the conversions listed under "What the editor forces", only these inputs stay unstable: a single backtick or three backticks in running text (the renderer pairs them across blocks or turns them into a placeholder), a cut at 20,000 characters inside a code block, and marks the editor cannot keep apart. |
-| `marker_geschuetzt` | Zähler | Number of cards whose description has a line of plain text that begins like a list or a heading (`- `, `1. `, `# `); it got U+2060 after the marker. |
-| `listennummer_entfaellt` | Zähler | Number of cards whose description has a numbered list that did not start at 1; the editor numbers every list from 1, so the start value is gone. |
-| `link_als_text` | Zähler | Number of cards with a link whose address the Toolkit does not link (another scheme such as `x-webdoc://`, a relative path, an anchor, an unreadable address); the address is written behind the text as `Text (address)`. |
-| `sterne_ersetzt` | Zähler | Number of cards whose description had a literal `*` replaced by U+2217, because the Toolkit reads any two stars as emphasis and has no escape. |
+| `marker_geschuetzt` | Warnung, Zähler | Cards whose description has a line of plain text that begins like a list or a heading (`- `, `1. `, `# `); it got U+2060 after the marker. |
+| `listennummer_entfaellt` | Warnung, Zähler | Cards whose description has a numbered list that did not start at 1; the editor numbers every list from 1, so the start value is gone. |
+| `link_als_text` | Warnung, Zähler | Cards with a link whose address the Toolkit does not link (another scheme such as `x-webdoc://`, a relative path, an anchor, an unreadable address); the address is written behind the text as `Text (address)`. |
+| `sterne_ersetzt` | Warnung, Zähler | Cards whose description had a literal `*` replaced by U+2217, because the Toolkit reads any two stars as emphasis and has no escape. |
+| `bild_entfaellt` | Warnung, Zähler | Cards with an image that was left out: in the description one that is not written as `[Bild: <file name>]` (another server, `data:`, no file name), in a comment, subtask, block reason or note one with a `data:` address or no file name (see "Images"). |
+| `fertig_laufend` | Warnung, Zähler | Live cards in a Done column (section 4 or 5) with an end time. The Toolkit archives each of them by itself seven days after that time, when the app is opened (see "Finished live cards"); counted whatever their age. |
 | `checkliste_gekuerzt` | Warnung, **fatal** | A card has more than 200 checklist entries (limit 200). |
 | `haken_gekuerzt` | Warnung, **fatal** | A card has more than 500 ticked criteria (limit 500). |
 | `verlauf_gekuerzt` | Warnung, **fatal** | A card has more than 2,000 history entries (limit 2,000). |
@@ -238,9 +300,9 @@ Lane 99 and column 999 do not exist in the structure.
 | 105 Send invitations | live | 1, 12, 1005 (flow type 2) | link successor 104; a link to card 9999, which is not in the export; description with a `<br>` inside a paragraph |
 | 106 Collect feedback | live | 1, 12, 1004 | type 2; a comment file (two comments) that wins over `last_comment` |
 | 107 Write the annual report | live | 1, 12, 1002 | description over 20,000 characters; no single card file, so no links or tags; attachment 5002 |
-| 108 Close the books | live | 1, 12, 1006 | ticked criteria 2 (no comment) and 3 (with a comment), in the second lane |
+| 108 Close the books | live | 1, 12, 1006 | ticked criteria 2 (no comment) and 3 (with a comment), in the second lane; in Done with an end time (`fertig_laufend`) |
 | 109 Open day programme | live | 4, 41, 4003 | initiative with children 110 and 103; planned start and end; owner, type, priority 2, tag |
-| 110 Stage talks | live | 4, 41, 4002 | initiative that is a child of 109 and the parent of card 104; description with a link that holds only an image |
+| 110 Stage talks | live | 4, 41, 4002 | initiative that is a child of 109 and the parent of card 104; description with a link that holds only an image on another server (`bild_entfaellt`) |
 | 111 Season timeline | live | 5, 51, 5003 | card in the timeline workflow with planned start and end; description with literal asterisks |
 | 112 Sweep the yard | live | 1, 11, 1001 | bare card with every default; the single file has `priority: null`; link relative to the archived card 201 (one-sided) |
 | 201 Old poster design | archived (page 1) | 2, 21, 2003 | card of a disabled workflow; `last_comment` only; no single file, no links of its own (112 links to it) |

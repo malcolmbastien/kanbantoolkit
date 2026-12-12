@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../server/app.ts'
 import type { Database } from '../../server/db.ts'
 import { fromSqlite } from '../../server/sqlite.ts'
@@ -175,6 +175,18 @@ describe('convert', () => {
     expect(JSON.stringify(a.workspace)).toBe(JSON.stringify(b.workspace))
     expect(JSON.stringify(buildBericht(a))).toBe(JSON.stringify(buildBericht(b)))
   })
+
+  it('gives the same report on any day: a finished live card is named by its column and time, not by its age', () => {
+    const on = (iso: string) => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(iso))
+      try {
+        return JSON.stringify(buildBericht(run()))
+      } finally {
+        clock.mockRestore()
+      }
+    }
+    expect(on('2026-01-18T00:00:00Z')).toBe(on('2031-06-01T00:00:00Z'))
+  })
 })
 
 describe('the guards on the assembled workspace', () => {
@@ -262,6 +274,12 @@ describe('the report', () => {
     expect(bericht.warnungen).toEqual(result.report.warnings)
     expect(bericht.zaehler).toEqual(result.report.counts)
     expect(bericht.ueberlang).toEqual([107])
+    // A counter stays a number; the cards it is about are warnings with the same code.
+    expect(bericht.zaehler.fertig_laufend).toBe(1)
+    expect(bericht.warnungen.filter((w) => w.code === 'fertig_laufend')).toEqual([{ code: 'fertig_laufend', ref: '108' }])
+    expect(bericht.zaehler.bild_entfaellt).toBe(1)
+    expect(bericht.warnungen.filter((w) => w.code === 'bild_entfaellt')).toEqual([{ code: 'bild_entfaellt', ref: '110' }])
+    for (const [code, n] of Object.entries(bericht.zaehler)) expect(typeof n, code).toBe('number')
   })
 
   it('summarises the warnings per code', () => {
@@ -347,6 +365,35 @@ describe('the import', () => {
     expect(cell.exitCriteria).toHaveLength(3)
     expect(back.lanes.find((l) => l.id === 'kz-col-1005-12')!.kind).toBe('queue')
     expect(back.lanes.find((l) => l.id === 'kz-col-1004-11')!.kind).toBe('activity')
+  })
+
+  it('serves the imported history of a card with comments over the log route', async () => {
+    const { workspace, exp } = run()
+    const db = database()
+    const app = createApp({ database: () => db, clientIp: () => '203.0.113.9' })
+    const request = (path: string, init: RequestInit = {}) => app.request(path, init, { AUTH_DEV: '1' })
+    const login = await request('/api/auth/dev', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'ada@example.com' }),
+    })
+    const cookie = `fl_session=${(login.headers.get('set-cookie') ?? '').match(/fl_session=([^;]+)/)?.[1] ?? ''}`
+    const imported = await request('/api/workspace/import', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(workspace) })
+    expect(imported.status).toBe(200)
+
+    // Card 106 has a comment file with two comments.
+    const sent = workspace.items.find((i) => i.id === 'kz-card-106')!.log!
+    const read = await request('/api/workspace/items/kz-card-106/log?limit=100', { headers: { cookie } })
+    expect(read.status).toBe(200)
+    const page = (await read.json()) as { entries: { id: string; kind: string; note?: string; at: number }[]; total: number; nextCursor: string | null }
+    expect(page.total).toBe(sent.length)
+    expect(page.entries).toHaveLength(sent.length)
+    expect(page.nextCursor).toBeNull()
+    // The route answers newest first.
+    expect([...page.entries].reverse().map((e) => [e.id, e.kind, e.at])).toEqual(sent.map((e) => [e.id, e.kind, e.at]))
+    const comments = exp.comments.get(106)!.map((c) => c.text)
+    expect(comments).toHaveLength(2)
+    expect(page.entries.filter((e) => e.kind === 'noted').map((e) => e.note).reverse()).toEqual(comments)
   })
 })
 
@@ -445,10 +492,11 @@ describe('the README', () => {
     const readme = readFileSync(join(DIR, 'README.md'), 'utf8')
     const codes = new Set<string>()
     for (const file of ['structure.ts', 'cards.ts', 'links.ts', 'convert.ts']) {
-      for (const match of readFileSync(join(DIR, file), 'utf8').matchAll(/\b(?:warn|count)\(\s*(?:context\.)?report,\s*'([a-z_]+)'/g)) codes.add(match[1]!)
+      for (const match of readFileSync(join(DIR, file), 'utf8').matchAll(/\b(?:warn|count|flag)\(\s*(?:context\.)?report,\s*'([a-z_]+)'/g)) codes.add(match[1]!)
     }
     for (const code of Object.keys(FATAL)) codes.add(code)
     expect(codes.size).toBeGreaterThan(25)
+    for (const code of ['fertig_laufend', 'bild_entfaellt', 'sterne_ersetzt', 'marker_geschuetzt', 'link_als_text', 'listennummer_entfaellt']) expect(codes, code).toContain(code)
     const missing = [...codes].filter((code) => !readme.includes(`\`${code}\``))
     expect(missing).toEqual([])
   })

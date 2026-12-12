@@ -199,6 +199,82 @@ describe('convertCards', () => {
     expect(report.warnings.filter((w) => w.code === 'beschreibung_nicht_stabil')).toEqual([])
   })
 
+  /** The card ids the report names for a code, in order. */
+  const refs = (report: { warnings: { code: string; ref: string }[] }, code: string) => report.warnings.filter((w) => w.code === code).map((w) => w.ref)
+
+  it('names the cards behind every counter of a changed description, and keeps the counter a number', () => {
+    const base = convert()
+    expect(refs(base.report, 'sterne_ersetzt')).toEqual(['111'])
+    expect(refs(base.report, 'link_als_text')).toEqual(['301'])
+    expect(refs(base.report, 'marker_geschuetzt')).toEqual(['203'])
+    expect(base.report.counts).toMatchObject({ sterne_ersetzt: 1, link_als_text: 1, marker_geschuetzt: 1 })
+    const { report } = convert((exp) => {
+      edit(exp, 112, { description: '<p>1. y * z</p><ol start="3"><li>a</li></ol><p><a href="x-a://1">a</a> <a href="/b">b</a></p>' })
+      edit(exp, 104, { description: '<ol start="4"><li>b</li></ol>' })
+    })
+    expect(refs(report, 'listennummer_entfaellt')).toEqual(['104', '112'])
+    expect(refs(report, 'sterne_ersetzt')).toEqual(['111', '112'])
+    expect(refs(report, 'link_als_text')).toEqual(['112', '301'])
+    expect(refs(report, 'marker_geschuetzt')).toEqual(['112', '203'])
+    expect(report.counts).toMatchObject({ listennummer_entfaellt: 2, sterne_ersetzt: 2, link_als_text: 2, marker_geschuetzt: 2 })
+  })
+
+  it('counts an image of a description that is not written as [Bild: name], with the card id', () => {
+    // Card 110: a link that holds only a remote image.
+    expect(refs(convert().report, 'bild_entfaellt')).toEqual(['110'])
+    const { report, items } = convert((exp) => {
+      edit(exp, 112, { description: '<p>Hi <img src="data:image/png;base64,AAAA"><img src="https://cdn.invalid/x.png"></p>' })
+      edit(exp, 104, { description: '<p>Plan <img src="/inlineImages/a/plan.png"></p>' })
+    })
+    expect(item(items, 112).description).toBe('Hi')
+    expect(item(items, 104).description).toBe('Plan [Bild: plan.png]')
+    expect(refs(report, 'bild_entfaellt')).toEqual(['110', '112'])
+    expect(report.counts.bild_entfaellt).toBe(2)
+  })
+
+  it('keeps addresses, images, angle brackets and to-do states in the plain-text fields, and counts the images it cannot name once per card', () => {
+    const comment = (id: number, text: string): KzComment => ({ id, type: 'regular', text, authorUserId: 1, createdAt: '2026-01-10T09:00:00Z', lastModified: '' })
+    const { items, report } = convert((exp) => {
+      edit(exp, 102, {
+        blockComment: '<p>Warten auf <a href="https://example.invalid/doc?id=7">hier</a></p>',
+        subtasks: exp.cards.find((c) => c.id === 102)!.subtasks.map((t, i) => (i === 0 ? { ...t, description: '<p>Preis < 5 und > 3 <img src="data:image/png;base64,AAAA"></p>' } : t)),
+      })
+      edit(exp, 301, { discardComment: '<p>Foto: <img src="/inlineImages/abc/photo.png"></p>' })
+      exp.comments.set(104, [
+        comment(1, '<ul class="todo-list"><li><label><input type="checkbox" checked="checked"><span>Done</span></label></li></ul>'),
+        comment(2, '<p><img src="/"> <a href="mailto:anna@example.invalid">Anna</a></p>'),
+        comment(3, '<p>again <img src="data:image/gif;base64,AAAA"></p>'),
+      ])
+    })
+    expect(item(items, 102).blockedReason).toBe('Warten auf hier (https://example.invalid/doc?id=7)')
+    expect(item(items, 102).checklist![0]!.text).toBe('Preis < 5 und > 3')
+    expect(item(items, 301).log!.at(-1)).toMatchObject({ kind: 'discarded', note: 'Foto: [Bild: photo.png]' })
+    expect(item(items, 104).log!.filter((e) => e.kind === 'noted').map((e) => e.note)).toEqual(['[x] Done', 'Anna (anna@example.invalid)', 'again'])
+    expect(refs(report, 'bild_entfaellt')).toEqual(['102', '104', '110'])
+    expect(report.counts.bild_entfaellt).toBe(3)
+  })
+
+  it('applies the length limit to the text with its addresses', () => {
+    const address = `https://example.invalid/${'p'.repeat(40)}`
+    const { items, report } = convert((exp) => edit(exp, 102, { blockComment: `<p>${'y'.repeat(1_980)} <a href="${address}">doc</a></p>` }))
+    expect(item(items, 102).blockedReason).toHaveLength(2_000)
+    expect(report.warnings).toContainEqual({ code: 'text_gekuerzt', ref: '102', detail: String(1_980 + ' doc ('.length + address.length + 1) })
+  })
+
+  it('names the live cards that sit in Done with a time they were finished, whatever the date', () => {
+    const { report, items } = convert()
+    // 108 sits in Done with an end time; 101 sits in Done without one; 201 is archived.
+    expect(item(items, 108).resolvedAt).toBe(at('2026-01-17T09:48:00Z'))
+    expect(item(items, 108).archived).toBeUndefined()
+    expect(refs(report, 'fertig_laufend')).toEqual(['108'])
+    expect(report.counts.fertig_laufend).toBe(1)
+    const more = convert((exp) => {
+      edit(exp, 101, { times: { ...exp.cards.find((c) => c.id === 101)!.times, lastEndTime: '2020-01-01T00:00:00Z' } })
+      edit(exp, 102, { times: { ...exp.cards.find((c) => c.id === 102)!.times, lastEndTime: '2026-01-17T09:42:00Z' } }) // not in Done
+    })
+    expect(refs(more.report, 'fertig_laufend')).toEqual(['101', '108'])
+  })
+
   it('warns, with the card id only, about a description the editor would rewrite', () => {
     // Three backticks inside a line: the Toolkit's renderer reads them as a code fence of its own.
     const { items, report } = convert((exp) => edit(exp, 112, { description: '<p>see ```odd``` here</p>' }))

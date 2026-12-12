@@ -82,6 +82,28 @@ describe('readExport', () => {
     expect(() => readExport(dir)).toThrow(join(dir, 'rohdaten', 'cards_full.json'))
   })
 
+  it('refuses a card id that is in the export twice, naming the card and both files', () => {
+    const page = (dir: string, name: string) => join(dir, 'rohdaten', name)
+    const entries = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as { data: { data: { card_id: number }[] } }
+    const add = (file: string, card: { card_id: number }) => {
+      const value = entries(file)
+      value.data.data.push(card)
+      writeFileSync(file, JSON.stringify(value))
+    }
+
+    // Live and archived: card 112 also on an archive page.
+    const live = copyOfFixture()
+    const card112 = entries(page(live, 'cards_full.json')).data.data.find((c) => c.card_id === 112)!
+    add(page(live, 'cards_archiviert_p2.json'), { ...card112, last_column_id: 1001, last_lane_id: 11, archived_at: '2026-01-25T09:00:00Z' } as { card_id: number })
+    expect(() => readExport(live)).toThrow(`Card 112 is in the export twice: ${page(live, 'cards_full.json')} and ${page(live, 'cards_archiviert_p2.json')}`)
+
+    // Two archive pages: card 201 on page 1 and page 2.
+    const pages = copyOfFixture()
+    const card201 = entries(page(pages, 'cards_archiviert_p1.json')).data.data.find((c) => c.card_id === 201)!
+    add(page(pages, 'cards_archiviert_p2.json'), card201)
+    expect(() => readExport(pages)).toThrow(`Card 201 is in the export twice: ${page(pages, 'cards_archiviert_p1.json')} and ${page(pages, 'cards_archiviert_p2.json')}`)
+  })
+
   it('says which file does not parse', () => {
     const dir = copyOfFixture()
     writeFileSync(join(dir, 'rohdaten', 'cards', '101.json'), '{ not json')

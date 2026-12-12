@@ -1,8 +1,8 @@
 import { NONE_TYPE_ID, initiativeTypeId } from '../../src/domain/board.ts'
 import { MAX_CRITERIA_CHECKS } from '../../src/domain/exitCriteria.ts'
 import type { ChecklistEntry, CriterionCheck, InitiativeType, Item, ItemLogEntry, Placement, Stage } from '../../src/domain/types.ts'
-import { convertToMarkdown, htmlToText } from './html.ts'
-import { count, warn, type Report } from './report.ts'
+import { convertToMarkdown, convertToText } from './html.ts'
+import { count, flag, warn, type Report } from './report.ts'
 import { editorRoundTrip } from './roundtrip.ts'
 import type { Structure } from './structure.ts'
 import type { KzCard, KzComment, KzExport } from './types.ts'
@@ -43,6 +43,13 @@ function ms(iso: string | null | undefined): number | undefined {
 /** The `YYYY-MM-DD` of a date or an ISO time, `undefined` when there is none. */
 function day(value: string | null | undefined): string | undefined {
   return value && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : undefined
+}
+
+/** The plain text of an HTML field; an image it has no name for is counted for the card (`bild_entfaellt`). */
+function textOf(html: string, report: Report, cardId: number): string {
+  const { text, droppedImages } = convertToText(html)
+  if (droppedImages > 0) flag(report, 'bild_entfaellt', String(cardId))
+  return text
 }
 
 /** `text` cut to `limit`; a cut is reported with the card id and the length it had. */
@@ -130,11 +137,14 @@ function titleOf(card: KzCard, report: Report): string {
 
 /** The Markdown of the description, shortened to the limit; the original HTML goes to `oversized`. */
 function descriptionOf(card: KzCard, result: CardsResult, report: Report): string | undefined {
-  const { markdown, stars, protectedLines, droppedNumbers, linksAsText } = convertToMarkdown(card.description)
-  if (stars > 0) count(report, 'sterne_ersetzt')
-  if (protectedLines) count(report, 'marker_geschuetzt')
-  if (droppedNumbers) count(report, 'listennummer_entfaellt')
-  if (linksAsText) count(report, 'link_als_text')
+  const { markdown, stars, protectedLines, droppedNumbers, linksAsText, droppedImages } = convertToMarkdown(card.description)
+  // Counted once per card, and the card named, so the report says where to look.
+  const ref = String(card.id)
+  if (stars > 0) flag(report, 'sterne_ersetzt', ref)
+  if (protectedLines) flag(report, 'marker_geschuetzt', ref)
+  if (droppedNumbers) flag(report, 'listennummer_entfaellt', ref)
+  if (linksAsText) flag(report, 'link_als_text', ref)
+  if (droppedImages) flag(report, 'bild_entfaellt', ref)
   let description = markdown
   if (markdown.length > LIMITS.description) {
     result.oversized.push({ cardId: card.id, html: card.description })
@@ -175,7 +185,7 @@ function fieldsOf(card: KzCard, initiative: boolean, context: Context, missing: 
   if (card.revision !== null) fields.rev = card.revision
   if (card.isBlocked) {
     fields.blocked = true
-    if (card.blockComment) fields.blockedReason = clip(htmlToText(card.blockComment), LIMITS.text, context.report, card.id)
+    if (card.blockComment) fields.blockedReason = clip(textOf(card.blockComment, context.report, card.id), LIMITS.text, context.report, card.id)
   }
   return fields
 }
@@ -187,7 +197,7 @@ function checklistOf(card: KzCard, context: Context, missing: Set<number>): Chec
   if (ordered.length > LIMITS.checklist) warn(context.report, 'checkliste_gekuerzt', String(card.id), String(ordered.length))
   return ordered.slice(0, LIMITS.checklist).map((task): ChecklistEntry => {
     const doneAt = ms(task.finishedAt)
-    const entry: ChecklistEntry = { id: `kz-sub-${task.id}`, text: clip(htmlToText(task.description), LIMITS.text, context.report, card.id), done: doneAt !== undefined }
+    const entry: ChecklistEntry = { id: `kz-sub-${task.id}`, text: clip(textOf(task.description, context.report, card.id), LIMITS.text, context.report, card.id), done: doneAt !== undefined }
     const assigneeId = userId(task.ownerUserId, context, missing)
     if (assigneeId) entry.assigneeId = assigneeId
     const dueDate = day(task.deadline)
@@ -213,7 +223,7 @@ function criteriaChecksOf(card: KzCard, substituted: 'lane' | 'column' | undefin
     // The criteria exist for the lanes of the structure only; a card put into another lane ticked one that is not there.
     if (substituted === 'lane') warn(report, 'kriterium_ohne_zelle', String(card.id), String(tick.itemId))
     const check: CriterionCheck = { criterionId, at }
-    const note = clip(htmlToText(tick.comment), LIMITS.text, report, card.id)
+    const note = clip(textOf(tick.comment, report, card.id), LIMITS.text, report, card.id)
     if (note) check.note = note
     checks.push(check)
   }
@@ -239,7 +249,12 @@ function stateOf(card: KzCard, report: Report): Partial<Item> {
     state.discarded = card.state === 'discarded'
   }
   const resolvedAt = finished(card) ? ms(card.times.lastEndTime) : undefined
-  if (resolvedAt !== undefined) state.resolvedAt = resolvedAt
+  if (resolvedAt !== undefined) {
+    state.resolvedAt = resolvedAt
+    // The Toolkit files a live card away a week after this time, the first time the app is opened
+    // (`AUTO_ARCHIVE_DAYS`, `runAutoArchive`), so the report names it, whatever the date is today.
+    if (card.state === 'live') flag(report, 'fertig_laufend', String(card.id))
+  }
   return state
 }
 
@@ -293,7 +308,7 @@ function historyOf(card: KzCard, boardId: string, createdById: string | undefine
     if (at !== undefined) drafts.push({ at, kind: 'archived' })
   } else if (card.state === 'discarded') {
     const at = ms(card.discardedAt)
-    const note = card.discardComment ? clip(htmlToText(card.discardComment), LIMITS.text, context.report, card.id) : ''
+    const note = card.discardComment ? clip(textOf(card.discardComment, context.report, card.id), LIMITS.text, context.report, card.id) : ''
     if (at !== undefined) drafts.push({ at, kind: 'discarded', ...(note ? { note } : {}) })
   }
 
@@ -305,7 +320,7 @@ function historyOf(card: KzCard, boardId: string, createdById: string | undefine
 
 function commentEntry(cardId: number, comment: KzComment, context: Context, missing: Set<number>): Draft | undefined {
   const at = ms(comment.createdAt)
-  const text = htmlToText(comment.text)
+  const text = textOf(comment.text, context.report, cardId)
   if (at === undefined || !text) {
     warn(context.report, 'eintrag_ohne_zeit', String(cardId), at === undefined ? 'Kommentar ohne Zeit' : 'Kommentar ohne Text')
     return undefined

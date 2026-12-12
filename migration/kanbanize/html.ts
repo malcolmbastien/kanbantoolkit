@@ -13,7 +13,8 @@ import { safeMarkdownUrl } from '../../src/lib/richText.ts'
  *   empty cells and empty rows dropped;
  * - to-do entries (`todo-list`): list items that start with `[x] ` or `[ ] `;
  * - images: a relative source becomes the text `[Bild: <file name>]`; a remote one is dropped (tracking
- *   pixels and logos of pasted e-mails);
+ *   pixels and logos of pasted e-mails), and so is one with a `data:` address or no file name; a dropped one is
+ *   counted. The image files themselves are not carried over;
  * - `oembed`: a link to its `url`;
  * - underline, strike-through: the text stays, the mark goes;
  * - block quote and horizontal rule: plain paragraphs;
@@ -64,11 +65,12 @@ function target(href: string): string {
   return href.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\*/g, '%2A')
 }
 
-/** What the conversion in progress changed beyond the markup: stars replaced, lines protected, list numbers dropped. */
+/** What the conversion in progress changed beyond the markup: stars replaced, lines protected, list numbers dropped, images left out. */
 let stars = 0
 let protectedLines = 0
 let droppedNumbers = 0
 let linksAsText = 0
+let droppedImages = 0
 const unstar = (text: string): string =>
   text.replace(/\*/g, () => {
     stars += 1
@@ -158,9 +160,11 @@ function makeService(): TurndownService {
     replacement: (_content, node) => {
       const src = (node as Element).getAttribute('src')?.trim() ?? ''
       // A scheme, or `//host/...`, is somebody else's server: not a file of this card.
-      if (!src || /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) return ''
-      const name = fileNameOf(src)
-      if (!name) return ''
+      const name = isRelative(src) ? fileNameOf(src) : ''
+      if (!name) {
+        droppedImages = 1
+        return ''
+      }
       const shown = unstar(name)
       return `[Bild: ${shown}]${IMAGE_END}`
     },
@@ -300,14 +304,23 @@ export function htmlToMarkdown(html: string): string {
 
 /**
  * As `htmlToMarkdown`, with what it changed beyond the markup: the number of literal stars replaced, and
- * whether a line was protected by U+2060 or a list number other than 1 was dropped.
+ * whether a line was protected by U+2060, a list number other than 1 was dropped, an address was written
+ * as text or an image was left out (one that is not written as `[Bild: <file name>]`).
  */
-export function convertToMarkdown(html: string): { markdown: string; stars: number; protectedLines: boolean; droppedNumbers: boolean; linksAsText: boolean } {
+export function convertToMarkdown(html: string): {
+  markdown: string
+  stars: number
+  protectedLines: boolean
+  droppedNumbers: boolean
+  linksAsText: boolean
+  droppedImages: boolean
+} {
   service ??= makeService()
   stars = 0
   protectedLines = 0
   droppedNumbers = 0
   linksAsText = 0
+  droppedImages = 0
   const prepared = html
     .replace(MARKS, '')
     .replace(/<oembed\b[^>]*?\burl\s*=\s*(["'])(.*?)\1[^>]*>(?:\s*<\/oembed>)?/gi, (_m, _q, url: string) => {
@@ -318,7 +331,7 @@ export function convertToMarkdown(html: string): { markdown: string; stars: numb
   const root = domino.createDocument(`<!doctype html><html><body>${prepared}</body></html>`).body
   normalise(root)
   const markdown = canonical(service.turndown(root as unknown as TurndownService.Node))
-  return { markdown, stars, protectedLines: protectedLines > 0, droppedNumbers: droppedNumbers > 0, linksAsText: linksAsText > 0 }
+  return { markdown, stars, protectedLines: protectedLines > 0, droppedNumbers: droppedNumbers > 0, linksAsText: linksAsText > 0, droppedImages: droppedImages > 0 }
 }
 
 // ---- the tree the rules walk ---------------------------------------------------------------------
@@ -375,6 +388,8 @@ function normalise(root: Element): void {
     const image = images[0]!
     const alt = (image.getAttribute('alt') ?? '').trim()
     const src = (image.getAttribute('src') ?? '').trim()
+    // Only a relative image with a name is the card's own file; anything else stands in for one that is gone.
+    if (!isRelative(src) || !fileNameOf(src)) droppedImages = 1
     const label = alt || (isRelative(src) ? `Bild: ${fileNameOf(src)}` : (link.getAttribute('href') ?? '').trim())
     if (!label) {
       link.parentNode?.removeChild(link)
@@ -524,21 +539,97 @@ function decode(text: string): string {
   })
 }
 
+/** The blocks whose end is a line break in plain text, as `<br>` is. */
+const TEXT_BLOCKS = new Set(['P', 'DIV', 'LI', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'UL', 'OL', 'TABLE'])
+
+/** The file name of an image source, `undefined` for a `data:` address or one without a name. */
+function imageName(src: string): string | undefined {
+  if (/^data:/i.test(src)) return undefined
+  return fileNameOf(src.replace(/^[a-z][a-z0-9+.-]*:/i, '').replace(/^\/\/[^/?#]*/, '')) || undefined
+}
+
 /**
- * Plain text for a checklist point or a comment: tags stripped, entities decoded, `<br>` and the end
- * of a paragraph (or any block) a line break, trimmed.
+ * A link as plain text: the label with the address behind it, `Label (address)`; only the label when it
+ * shows the address already, only the address when there is no label. A phone or mail address loses its
+ * scheme and its percent-encoding, so the number or the address reads as it is.
  */
-export function htmlToText(html: string): string {
-  const text = html
-    .replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, '')
-    .replace(/\s+/g, ' ')
-    .replace(/<br\s*\/?>|<\/(p|div|li|tr|h[1-6]|blockquote|pre|ul|ol|table)>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-  return decode(text)
+function linkText(label: string, href: string): string {
+  let shown = href
+  const scheme = /^(tel|mailto):/i.exec(href)?.[1]?.toLowerCase()
+  if (scheme) {
+    shown = href.slice(scheme.length + 1)
+    try {
+      shown = decodeURIComponent(shown)
+    } catch {
+      // keep it as written
+    }
+    shown = shown.trim()
+  }
+  if (!shown) return label
+  if (!label) return shown
+  if (label.includes(shown)) return label
+  const digits = shown.replace(/\D/g, '')
+  if (scheme === 'tel' && digits && label.replace(/\D/g, '').includes(digits)) return label
+  return `${label} (${shown})`
+}
+
+/**
+ * Plain text for a checklist point, a comment, a block reason or a note, with what it had to leave out:
+ * tags stripped, entities decoded, `<br>` and the end of a paragraph (or any block) a line break, trimmed.
+ * Nothing that a person wrote is lost: a link keeps its address (`linkText`), an image is `[Bild: <file
+ * name>]`, a check box is `[x] ` or `[ ] ` in front of its point, and a literal `<` or `>` in the text stays.
+ * `droppedImages` counts the images that have no name to show (a `data:` address, or none at all).
+ */
+export function convertToText(html: string): { text: string; droppedImages: number } {
+  let dropped = 0
+  const textOf = (node: Node): string => {
+    let out = ''
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3) {
+        out += (child.textContent ?? '').replace(/[ \t\n\r\f]+/g, ' ')
+        continue
+      }
+      if (child.nodeType !== 1) continue
+      const el = child as Element
+      switch (el.nodeName) {
+        case 'STYLE':
+        case 'SCRIPT':
+        case 'HEAD':
+          break
+        case 'BR':
+          out += '\n'
+          break
+        case 'IMG': {
+          const name = imageName((el.getAttribute('src') ?? '').trim())
+          if (name) out += `[Bild: ${name}]`
+          else dropped += 1
+          break
+        }
+        case 'INPUT':
+          if ((el.getAttribute('type') ?? '').toLowerCase() === 'checkbox') out += el.hasAttribute('checked') ? '[x] ' : '[ ] '
+          break
+        case 'A':
+          out += linkText(textOf(el).trim(), (el.getAttribute('href') ?? '').trim())
+          break
+        default:
+          out += textOf(el)
+          if (TEXT_BLOCKS.has(el.nodeName)) out += '\n'
+      }
+    }
+    return out
+  }
+  const root = domino.createDocument(`<!doctype html><html><body>${html}</body></html>`).body
+  const text = textOf(root as unknown as Node)
     .replace(/\u00a0/g, ' ')
     .split('\n')
     .map((line) => line.trim())
     .join('\n')
     .replace(/\n{2,}/g, '\n')
     .trim()
+  return { text, droppedImages: dropped }
+}
+
+/** As `convertToText`, the text alone. */
+export function htmlToText(html: string): string {
+  return convertToText(html).text
 }

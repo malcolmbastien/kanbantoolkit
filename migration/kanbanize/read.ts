@@ -260,20 +260,20 @@ function allPages(page: Raw): number {
 }
 
 /**
- * The cards of every page file of one kind. The files must be exactly the pages 1 to `all_pages`:
+ * The cards of every page file of one kind, page by page with the file they are in. The files must be exactly the pages 1 to `all_pages`:
  * a page that is missing, or a file beyond the last page, fails with the name rather than leaving
  * cards out without a word.
  */
-function readCardPages(dir: string, prefix: string): Raw[] {
+function readCardPages(dir: string, prefix: string): { path: string; cards: Raw[] }[] {
   const files = pageFiles(dir, prefix)
-  const cards: Raw[] = []
+  const pages: { path: string; cards: Raw[] }[] = []
   let expected: number | undefined
   for (const { path, page: n } of files) {
     const page = rawObject(unwrap(readJson(path)), path)
     const all = allPages(page)
     if (expected !== undefined && all !== expected) throw new Error(`${path} says ${all} pages, the other ${prefix} files say ${expected}`)
     expected = all
-    cards.push(...rawList(page.data, `${path} data`))
+    pages.push({ path, cards: rawList(page.data, `${path} data`) })
     if (n > all) throw new Error(`${path} is page ${n}, but the export has only ${all} pages of ${prefix}`)
   }
   if (expected !== undefined) {
@@ -282,7 +282,7 @@ function readCardPages(dir: string, prefix: string): Raw[] {
       if (!found.has(page)) throw new Error(`Page ${page} of ${expected} is missing: ${join(dir, `${prefix}_p${page}.json`)}`)
     }
   }
-  return cards
+  return pages
 }
 
 /**
@@ -458,19 +458,28 @@ export function readExport(dir: string): KzExport {
   if (allPages(fullPage) > 1) {
     throw new Error(`${fullPath} has ${allPages(fullPage)} pages, but the live cards are in this one file only: the live cards are incomplete`)
   }
-  const sources: Array<{ state: KzCardState; cards: Raw[]; where: string }> = [
-    { state: 'live', cards: rawList(fullPage.data, `${fullPath} data`), where: fullPath },
-    { state: 'archived', cards: readCardPages(raw, 'cards_archiviert'), where: 'cards_archiviert' },
-    { state: 'discarded', cards: readCardPages(raw, 'cards_verworfen'), where: 'cards_verworfen' },
+  const sources: Array<{ state: KzCardState; pages: { path: string; cards: Raw[] }[]; where: string }> = [
+    { state: 'live', pages: [{ path: fullPath, cards: rawList(fullPage.data, `${fullPath} data`) }], where: fullPath },
+    { state: 'archived', pages: readCardPages(raw, 'cards_archiviert'), where: 'cards_archiviert' },
+    { state: 'discarded', pages: readCardPages(raw, 'cards_verworfen'), where: 'cards_verworfen' },
   ]
 
   const listEntries: Raw[] = []
   const cards: KzCard[] = []
-  for (const { state, cards: list, where } of sources) {
-    for (const entry of list) {
-      listEntries.push(entry)
-      const single = readSingleCard(join(raw, 'cards', `${entry.card_id}.json`))
-      cards.push(toCard(overlay(entry, single), state, where))
+  // A card is in one place of the export: live, archived or discarded, on one page. Found twice, the
+  // export is not one moment's state, and which entry counts would be a guess.
+  const seen = new Map<number, string>()
+  for (const { state, pages, where } of sources) {
+    for (const { path, cards: list } of pages) {
+      for (const entry of list) {
+        const single = readSingleCard(join(raw, 'cards', `${entry.card_id}.json`))
+        const card = toCard(overlay(entry, single), state, where)
+        const before = seen.get(card.id)
+        if (before !== undefined) throw new Error(`Card ${card.id} is in the export twice: ${before} and ${path}`)
+        seen.set(card.id, path)
+        listEntries.push(entry)
+        cards.push(card)
+      }
     }
   }
 
