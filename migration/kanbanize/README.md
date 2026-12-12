@@ -1,8 +1,109 @@
 # Kanbanize converter
 
-Turns a Kanbanize (Businessmap) export into a workspace file for the Kanban Toolkit. Run with
-`npm run migrate:kanbanize` (the command arrives with a later step). The reader is `read.ts`
-(`readExport(dir)`), its output types are documented in `types.ts`.
+Turns a Kanbanize (Businessmap) export into a workspace file for the Kanban Toolkit. The reader is
+`read.ts` (`readExport(dir)`, output types in `types.ts`); the conversion is `convert.ts`
+(`convert(exp, { boards })`); `cli.ts` is the command line.
+
+## Aufruf
+
+```
+npm run migrate:kanbanize -- konvertieren --export <Ordner> [--boards 20,23,24,25,26] --out <Ordner>
+```
+
+`--export` is the export folder (`rohdaten/`, `anhaenge/`), `--boards` the Kanbanize boards to convert
+(default 20, 23, 24, 25, 26), `--out` the folder for the results; it is created when missing. The
+command writes
+
+- `workspace.json`: the workspace file the server imports (`POST /api/workspace/import`),
+- `bericht.json`: numbers per board and in total (`karten` by state, `ablaeufe`, `zellen`,
+  `checklistenpunkte`, `kriterien`, `haken`, `kanten`, `abhaengigkeiten`, `verwandtePaare`), the
+  counters (`zaehler`), all warnings with code and id (`warnungen`) and the card ids with a shortened
+  description (`ueberlang`),
+- `ueberlang/<card_id>.html`: the full HTML of each description that had to be shortened.
+
+It prints the numbers per board, the number of warnings per code and the paths. Neither the files nor
+the output contain a title, a description, a comment or a person's name: only ids, codes and numbers.
+
+Exit code 0 is success, 1 an error (one line, `workspace.json` is written last and under a temporary
+name, so a failed run leaves no half-written file), 2 an unknown command or a missing or unknown
+argument (the usage is printed). The same export always gives byte-identical `workspace.json` and
+`bericht.json`.
+
+## Regeln der Umwandlung
+
+- Board: a Kanbanize board becomes a team board `kz-board-<id>`. Tags and stickers become the board's
+  tags; the card types of the initiatives become its initiative kinds. People, card types and the
+  Toolkit's own "no type" become the workspace's people and issue types.
+- Workflow and lane: every lane of a cards workflow is a cards flow of its own
+  (`kz-flow-<workflow>-<lane>`); the initiatives workflow of a board becomes its initiatives flow, with
+  the four typed columns only. A board without a cards workflow gets an empty cards flow.
+- Column: section 1 to 5 map to Backlog, Not started, In progress and Done (5 under Done). A column
+  is a cell `kz-col-<column>-<lane>`; child columns split their parent. A column limit becomes the
+  cell's limit when the workflow has one lane; flow type 1 is an activity, 2 a queue. Exit criteria
+  become the cell's criteria.
+- Card: fields, Markdown description, priority (1 urgent, 2 high, 3 none, 4 low), dates, colour,
+  tags, people, block with reason, subtasks as the checklist, ticked criteria as `criteriaChecks`.
+  An archived or discarded card keeps its state and time. The history is built from what the export
+  knows: creation, first time in each stage, comments, archiving or discarding.
+- Links: `parent`/`child` become a decomposition edge, `predecessor`/`successor` a dependency,
+  `relative` a pair of related cards. What the Toolkit's rules refuse is kept as related cards.
+- What the server would cut is an error (see the fatal codes below), not a warning.
+
+## Warn- und Zählercodes
+
+Warnings (`warnungen`) have a code and an id (`ref`, a Kanbanize id or a pair `a-b`); counters
+(`zaehler`) count how often something happened. A code marked **fatal** stops the command.
+
+| Code | Art | Bedeutung |
+| --- | --- | --- |
+| `board_fehlt` | Warnung | A requested board has no structure in the export. |
+| `board_ohne_kartenablauf` | Warnung, Zähler | The board had no cards workflow; an empty cards flow was made. |
+| `workflows_deaktiviert_leer` | Zähler | A disabled workflow without cards was left out. |
+| `workflow_ohne_lane` | Warnung | A workflow has no lane and was left out. |
+| `initiativen_mehrere_lanes` | Warnung | The initiatives workflow has several lanes; only the first becomes the flow. |
+| `spalte_ohne_abschnitt` | Warnung | A column in a section the Toolkit has no stage for was left out. |
+| `limit_ueber_lanes` | Zähler | A column limit counts all lanes and is kept as a note in the cell's description. |
+| `nicht_uebernommen_zellenlimits` | Zähler | Cell limits of the board were not carried over. |
+| `nicht_uebernommen_lane_abschnittslimits` | Zähler | Limits of a lane section were not carried over. |
+| `nicht_uebernommen_zusammengelegte_bereiche` | Zähler | Merged areas were not carried over. |
+| `kartentyp_name_reserviert` | Warnung | A card type is named like the reserved type Initiative and was renamed. |
+| `kriterium_fehlt` | Warnung | A column names an exit criterion the export does not have. |
+| `kriterium_gekuerzt` | Warnung | The text of a criterion was shortened to 2,000 characters (text only, not fatal). |
+| `kriterien_ueber_grenze` | Warnung, **fatal** | A column has more than 50 exit criteria (limit 50). |
+| `zellen_ueber_grenze` | Warnung, **fatal** | The design has more than 2,000 cells (limit 2,000). |
+| `karten_ausserhalb` | Zähler | A card of a board that is not converted was left out. |
+| `karte_ohne_platz` | Warnung, **fatal** | A card of a converted board got no cell (a fault; the structure should always name one). |
+| `platz_ersetzt` | Warnung | The card's lane or column is gone; it was put in another cell (`lane` or `column`). |
+| `zeit_fehlt` | Warnung | The card has no creation time (0 is used). |
+| `archivzeit_fehlt` | Warnung | An archived or discarded card has no time for it. |
+| `person_fehlt` | Warnung | A user id is not in the user list; the person was left out. |
+| `art_fehlt` | Warnung | The card type of an initiative is not in the card types; no kind is set. |
+| `kartentyp_fehlt` | Warnung | The card's type is not in the card types; it gets the Toolkit's "no type". |
+| `tag_fehlt` | Warnung | A tag or sticker of a card is not in the board's tags. |
+| `farbe_unbekannt` | Warnung | The card's colour is not a hex colour; the default is kept. |
+| `prioritaet_unbekannt` | Warnung | The priority is not 1 to 4 (detail: the value); no priority is set. |
+| `text_gekuerzt` | Warnung | A title, note or checklist text was cut to the server's length (detail: the original length; not fatal). |
+| `beschreibung_gekuerzt` | Warnung | A description over 20,000 characters was shortened; the full HTML is in `ueberlang/<card_id>.html` (not fatal). |
+| `checkliste_gekuerzt` | Warnung, **fatal** | A card has more than 200 checklist entries (limit 200). |
+| `haken_gekuerzt` | Warnung, **fatal** | A card has more than 500 ticked criteria (limit 500). |
+| `verlauf_gekuerzt` | Warnung, **fatal** | A card has more than 2,000 history entries (limit 2,000). |
+| `eintrag_ohne_zeit` | Warnung | A comment (no time or no text) or a tick (no time) was left out. |
+| `kommentare_fehlen` | Warnung, Zähler | The export holds fewer comments than the card has (detail: found of total). |
+| `kriterium_ohne_zelle` | Warnung | A tick belongs to a criterion of a lane the card is no longer in; the criterion has no cell. |
+| `verknuepfung_auf_sich` | Zähler | A card linked to itself; ignored. |
+| `ziel_ausserhalb` | Warnung | A link goes to a card that is not converted (ref: the card inside, detail: the other). |
+| `eltern_zu_verwandt` | Warnung | A parent link the Toolkit refuses became a related-cards pair (detail: the reason). |
+| `abhaengigkeit_zu_verwandt` | Warnung | A dependency the Toolkit refuses became a related-cards pair. |
+| `kanten` | Zähler | Decomposition edges made. |
+| `abhaengigkeiten` | Zähler | Dependencies made. |
+| `verwandt` | Zähler | Related-cards pairs made. |
+| `verwandt_ausgelassen` | Warnung, Zähler, **fatal** | A related pair would exceed 200 related cards on a card (limit 200). |
+| `initiative_umgesetzt` | Warnung, Zähler | An initiative's cell did not allow its work below; it moved to the first cell that does. |
+| `initiative_ohne_platz` | Warnung | No cell of the initiatives flow allows the initiative; it stays. |
+
+Besides the codes, `convert` compares the length of every list before and after the server's parsers
+(`parseWorkspace`, `readDesign`; per card the checklist, history, related cards, ticks, tags and
+people) and stops with a message naming the list, the card and the limit if any list became shorter.
 
 ## The test export
 

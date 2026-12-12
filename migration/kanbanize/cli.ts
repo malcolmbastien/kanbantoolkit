@@ -1,0 +1,96 @@
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { DEFAULT_BOARDS, buildBericht, convert, describeError, summaryLines } from './convert.ts'
+import { readExport } from './read.ts'
+
+/**
+ * The command line of the Kanbanize migration: `npm run migrate:kanbanize -- <command> [options]`.
+ *
+ * This file parses arguments and writes files; the work is in `convert.ts`. A command is an entry in
+ * `COMMANDS`: its options, its usage line and a function that runs it and returns the exit code.
+ */
+
+interface Command {
+  usage: string
+  options: Record<string, { type: 'string' }>
+  /** The options that must be given. */
+  required: string[]
+  run(values: Record<string, string | undefined>): number
+}
+
+class UsageError extends Error {}
+
+/** Writes `text` to `path` under a temporary name first, so a failure leaves no half-written file behind. */
+function writeAtomically(path: string, text: string): void {
+  const temporary = `${path}.${process.pid}.tmp`
+  try {
+    writeFileSync(temporary, text)
+    renameSync(temporary, path)
+  } catch (error) {
+    rmSync(temporary, { force: true })
+    throw error
+  }
+}
+
+function boardsOf(value: string | undefined): number[] {
+  if (value === undefined) return DEFAULT_BOARDS
+  const ids = value.split(',').map((part) => (/^\d+$/.test(part.trim()) ? Number(part.trim()) : NaN))
+  if (ids.length === 0 || ids.some((id) => !Number.isSafeInteger(id))) throw new UsageError('--boards takes a comma-separated list of board numbers')
+  return ids
+}
+
+const COMMANDS: Record<string, Command> = {
+  konvertieren: {
+    usage: 'konvertieren --export <Ordner> [--boards 20,23,24,25,26] --out <Ordner>',
+    options: { export: { type: 'string' }, boards: { type: 'string' }, out: { type: 'string' } },
+    required: ['export', 'out'],
+    run(values) {
+      const boards = boardsOf(values.boards)
+      const out = resolve(values.out!)
+      // Everything is worked out before the first file is written.
+      const converted = convert(readExport(resolve(values.export!)), { boards })
+      const bericht = buildBericht(converted)
+      const workspace = JSON.stringify(converted.workspace)
+
+      mkdirSync(join(out, 'ueberlang'), { recursive: true })
+      for (const { cardId, html } of converted.oversized) writeFileSync(join(out, 'ueberlang', `${cardId}.html`), html)
+      writeFileSync(join(out, 'bericht.json'), `${JSON.stringify(bericht, null, 2)}\n`)
+      writeAtomically(join(out, 'workspace.json'), workspace)
+
+      for (const line of summaryLines(bericht)) console.log(line)
+      console.log(`workspace.json: ${join(out, 'workspace.json')}`)
+      console.log(`bericht.json:   ${join(out, 'bericht.json')}`)
+      if (converted.oversized.length > 0) console.log(`ueberlang:      ${join(out, 'ueberlang')}/`)
+      return 0
+    },
+  },
+}
+
+function usage(): string {
+  return ['Usage: npm run migrate:kanbanize -- <command> [options]', '', 'Commands:', ...Object.values(COMMANDS).map((c) => `  ${c.usage}`)].join('\n')
+}
+
+function main(argv: string[]): number {
+  const [name, ...rest] = argv
+  const command = name === undefined ? undefined : COMMANDS[name]
+  if (!command) {
+    console.error(usage())
+    return 2
+  }
+  try {
+    const { values } = parseArgs({ args: rest, options: command.options, allowPositionals: false, strict: true })
+    const missing = command.required.filter((option) => values[option] === undefined)
+    if (missing.length > 0) throw new UsageError(`missing ${missing.map((m) => `--${m}`).join(', ')}`)
+    return command.run(values as Record<string, string | undefined>)
+  } catch (error) {
+    if (error instanceof UsageError || (error instanceof Error && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS'))) {
+      console.error(`${describeError(error)}\n${usage()}`)
+      return 2
+    }
+    console.error(`Fehler: ${describeError(error)}`)
+    return 1
+  }
+}
+
+process.exitCode = main(process.argv.slice(2))
