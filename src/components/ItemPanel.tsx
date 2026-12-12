@@ -2340,7 +2340,7 @@ export function ItemPanel({ itemId }: Props) {
               </Section>
             )}
 
-            <Attachments itemId={item.id} canWrite={!locked} />
+            <Attachments key={item.id} itemId={item.id} canWrite={!locked} />
 
             {/* Exit criteria — what the cell this card sits in on the open board asks before a card
                 leaves it. A tick belongs to the card and stays when it moves on; nothing here

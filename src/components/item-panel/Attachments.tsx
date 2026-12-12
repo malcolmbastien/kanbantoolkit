@@ -57,7 +57,7 @@ export function Attachments({ itemId, canWrite }: { itemId: string; canWrite: bo
     setBusy(true)
     setProblem(undefined)
     const added: Attachment[] = []
-    for (const file of picked) {
+    for (const [index, file] of picked.entries()) {
       if (file.size > MAX_ATTACHMENT_BYTES) {
         setProblem(`${file.name} is over 25 MB and was not sent.`)
         continue
@@ -65,7 +65,9 @@ export function Attachments({ itemId, canWrite }: { itemId: string; canWrite: bo
       try {
         added.push(await uploadAttachment(itemId, file))
       } catch (error) {
-        setProblem(`${file.name}: ${attachmentProblem(error)}`)
+        const rest = picked.length - index - 1
+        const left = rest > 0 ? ` ${rest} more ${rest === 1 ? 'file was' : 'files were'} not sent.` : ''
+        setProblem(`${file.name}: ${attachmentProblem(error)}${left}`)
         if (error instanceof ApiError && error.status === 503) setUnavailable(attachmentProblem(error))
         break
       }
@@ -131,11 +133,13 @@ export function Attachments({ itemId, canWrite }: { itemId: string; canWrite: bo
           {canWrite && (
             <div
               onDragOver={(e) => {
+                if (!e.dataTransfer.types.includes('Files')) return
                 e.preventDefault()
                 setOver(true)
               }}
               onDragLeave={() => setOver(false)}
               onDrop={(e) => {
+                if (!e.dataTransfer.types.includes('Files')) return
                 e.preventDefault()
                 setOver(false)
                 void upload(Array.from(e.dataTransfer.files))
