@@ -48,8 +48,8 @@ const PER_HOUR = 30
 /**
  * How large a request body may be, before it is read into memory.
  *
- * Most writes are one card, one note or one event, so two megabytes is generous. Two documents are
- * whole-workspace writes — an import, the board design, the vocabulary — and the backup restore is
+ * Most writes are one card, one note or one event, so two megabytes is generous. Some documents are
+ * whole-workspace writes — an import (session or API), the board design, the vocabulary — and the backup restore is
  * a database file. Each gets its own ceiling rather than making every route pay for the largest.
  * The error report keeps its small cap, and the unauthenticated doors get a small one of their own
  * so a flood cannot allocate before the rate limit is consulted.
@@ -66,7 +66,8 @@ function bodyLimitFor(path: string): number {
   if (path === '/api/errors') return MAX_BODY
   if (path === '/api/admin/backups/restore') return RESTORE_BODY
   if (ATTACHMENT_UPLOAD.test(path)) return ATTACHMENT_BODY
-  if (path === '/api/workspace/import' || path === '/api/workspace/structure' || path === '/api/workspace/vocabulary') {
+  // The import over the API is the same document as the session route's; a script posts the whole file.
+  if (path === '/api/workspace/import' || path === '/api/v1/workspace' || path === '/api/workspace/structure' || path === '/api/workspace/vocabulary') {
     return DOCUMENT_BODY
   }
   if (path.startsWith('/api/auth/') || path.startsWith('/api/invite/')) return DOOR_BODY

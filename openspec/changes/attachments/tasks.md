@@ -11,6 +11,7 @@
 - [x] 2.1 Add the operations `listAttachments`, `addAttachment`, `attachmentUrl` and `removeAttachment`.
 - [x] 2.2 Mount the session routes under `/api/workspace` and the two `/api/v1` routes; raise the body ceiling for uploads.
 - [x] 2.3 Include the table in the workspace's write and deletion; remove the objects when a workspace is deleted.
+- [x] 2.4 Give `POST /api/v1/workspace` the whole-workspace ceiling of the session import (the file an importer posts is one document).
 
 ## 3. Card panel
 
