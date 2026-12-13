@@ -25,6 +25,26 @@ describe('renderMarkdown', () => {
   })
 })
 
+describe('renderMarkdown link addresses', () => {
+  it('escapes an ampersand in the address once', () => {
+    const html = renderMarkdown('[x](https://a.invalid/?a=1&b=2&c=3)')
+    expect(html).toContain('href="https://a.invalid/?a=1&amp;b=2&amp;c=3"')
+    expect(html).not.toContain('&amp;amp;')
+  })
+
+  it('still refuses a script scheme, also when it is spelled with escaped characters', () => {
+    expect(renderMarkdown('[x](javascript:alert(1))')).not.toContain('href')
+    expect(renderMarkdown('[x](javascript:a&b)')).not.toContain('href')
+  })
+
+  it('does not let a quote or an angle bracket in the address break out of the attribute', () => {
+    const html = renderMarkdown('[x](https://a.invalid/?q="onmouseover=1<b>)')
+    expect(html).not.toContain('"onmouseover')
+    expect(html).not.toContain('<b>')
+    expect(html.match(/ href="/g)).toHaveLength(1)
+  })
+})
+
 describe('safeMarkdownUrl', () => {
   it('fills in https for a bare address and refuses a script scheme', () => {
     expect(safeMarkdownUrl('example.com/docs')).toBe('https://example.com/docs')

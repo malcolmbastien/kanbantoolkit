@@ -1,0 +1,25 @@
+{
+ "data": [
+  {
+   "tag_id": 1,
+   "label": "urgent-ish",
+   "color": "e74c3c",
+   "availability": 1,
+   "is_enabled": 1
+  },
+  {
+   "tag_id": 2,
+   "label": "print",
+   "color": "9b59b6",
+   "availability": 1,
+   "is_enabled": 1
+  },
+  {
+   "tag_id": 3,
+   "label": "programme",
+   "color": "1abc9c",
+   "availability": 1,
+   "is_enabled": 1
+  }
+ ]
+}

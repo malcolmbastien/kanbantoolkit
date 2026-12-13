@@ -5,6 +5,7 @@
     { "path": "./tsconfig.node.json" },
     { "path": "./worker" },
     { "path": "./server" },
+    { "path": "./migration" },
     { "path": "./e2e" }
   ]
 }
