@@ -220,6 +220,59 @@ export function ItemPanel({ itemId }: Props) {
   }
   const [editingEntry, setEditingEntry] = useState<string | null>(null)
   const [entryDraft, setEntryDraft] = useState('')
+  // The entry whose person menu is open, where it sits, and the button that opened it (focus
+  // returns there). The menu is fixed like the swatch panels — the drawer scrolls.
+  const [personEntry, setPersonEntry] = useState<string | null>(null)
+  const [personAt, setPersonAt] = useState<{ left: number; top: number } | null>(null)
+  const personTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const personPanelRef = useRef<HTMLDivElement>(null)
+  const closePerson = () => {
+    setPersonEntry(null)
+    personTriggerRef.current?.focus()
+  }
+  const openPerson = (entryId: string, trigger: HTMLButtonElement) => {
+    personTriggerRef.current = trigger
+    if (personEntry === entryId) {
+      setPersonEntry(null)
+      return
+    }
+    const rect = trigger.getBoundingClientRect()
+    const WIDTH = 224
+    const HEIGHT = Math.min(272, (users.length + 1) * 37 + 18)
+    const left = Math.min(Math.max(8, rect.right - WIDTH), window.innerWidth - WIDTH - 8)
+    const below = rect.bottom + 4
+    const top = below + HEIGHT > window.innerHeight - 8 ? Math.max(8, rect.top - HEIGHT - 4) : below
+    setPersonAt({ left, top })
+    setPersonEntry(entryId)
+  }
+  useEffect(() => {
+    if (!personEntry) return
+    const away = (event: MouseEvent) => {
+      if (personPanelRef.current?.contains(event.target as Node) || personTriggerRef.current?.contains(event.target as Node)) return
+      setPersonEntry(null)
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      // The menu's Escape, not the drawer's: heard in the capture phase and stopped, the
+      // way the swatch panels hear theirs.
+      event.preventDefault()
+      event.stopPropagation()
+      closePerson()
+    }
+    const close = () => setPersonEntry(null)
+    document.addEventListener('mousedown', away)
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', close, true)
+    }
+    // closePerson reads only refs and state setters, so the entry id is the whole dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [personEntry])
   // The link is typed before it is a link: two fields committed on blur, so a half-typed address is
   // never written and never logged. The draft is dropped when another card opens.
   const [linkDraft, setLinkDraft] = useState<{ label: string; url: string } | null>(null)
@@ -2205,14 +2258,6 @@ export function ItemPanel({ itemId }: Props) {
                           {entry.text}
                         </button>
                       )}
-                      {entry.assigneeId && (
-                        <span
-                          className="shrink-0 rounded-full bg-slate-100 px-1.5 text-micro font-semibold text-slate-600"
-                          title={nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER}
-                        >
-                          {initialsOf(nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER)}
-                        </span>
-                      )}
                       {entry.dueDate && (
                         <>
                           <span className="shrink-0 text-micro text-slate-600">{entry.dueDate}</span>
@@ -2226,28 +2271,83 @@ export function ItemPanel({ itemId }: Props) {
                           </button>
                         </>
                       )}
-                      {/* The controls are the native ones, laid over their icons: a click on
-                          the person icon lands on the select and opens its dropdown, a click
-                          on the calendar lands on the date field and opens its picker. No
-                          panel in between — the drawer is already a panel. */}
-                      <span
-                        className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-indigo-500"
-                        title="Assign a person"
+                      {/* Person: a button showing the assignee's avatar (the generic person
+                          mark when there is none) opening an aligned people menu. Its avatar
+                          is the read-back, so there is no separate initials chip. */}
+                      <button
+                        onClick={(e) => openPerson(entry.id, e.currentTarget)}
+                        title={entry.assigneeId ? (nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER) : 'Assign a person'}
+                        aria-label={`Person for ${entry.text}: ${entry.assigneeId ? (nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER) : 'Nobody'}`}
+                        aria-expanded={personEntry === entry.id}
+                        aria-haspopup="listbox"
+                        className={cn(
+                          'grid h-6 w-6 shrink-0 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500',
+                          entry.assigneeId ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                        )}
                       >
-                        <UserRound size={13} className="pointer-events-none text-slate-500" aria-hidden />
-                        <select
-                          value={entry.assigneeId ?? ''}
-                          onChange={(e) => setChecklistEntryAssignee(item.id, entry.id, e.target.value || undefined)}
+                        {entry.assigneeId && userById(entry.assigneeId) ? (
+                          <PersonAvatar user={userById(entry.assigneeId)!} small />
+                        ) : entry.assigneeId ? (
+                          <PersonAvatar user={{ name: FORMER_MEMBER }} gone />
+                        ) : (
+                          <UserRound size={13} className="text-slate-500" aria-hidden />
+                        )}
+                      </button>
+                      {personEntry === entry.id && personAt && (
+                        <div
+                          ref={personPanelRef}
+                          role="listbox"
                           aria-label={`Person for ${entry.text}`}
-                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                          style={{ left: personAt.left, top: personAt.top }}
+                          className="fixed z-[60] max-h-64 w-[224px] overflow-y-auto rounded-lg border border-slate-300 bg-white py-1 shadow-xl"
                         >
-                          <option value="">Nobody</option>
-                          {entry.assigneeId && !userById(entry.assigneeId) && <option value={entry.assigneeId}>{FORMER_MEMBER}</option>}
-                          {users.map((u) => (
-                            <option key={u.id} value={u.id}>{u.name}</option>
-                          ))}
-                        </select>
-                      </span>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={!entry.assigneeId}
+                            onClick={() => {
+                              setChecklistEntryAssignee(item.id, entry.id, undefined)
+                              closePerson()
+                            }}
+                            className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta text-slate-700 transition hover:bg-slate-50"
+                          >
+                            <span className="grid h-6 w-6 shrink-0 place-items-center">
+                              <Minus size={13} className="text-slate-400" />
+                            </span>
+                            <span className="min-w-0 flex-1 truncate">Nobody</span>
+                            {!entry.assigneeId && <Check size={14} className="shrink-0 text-indigo-600" />}
+                          </button>
+                          {entry.assigneeId && !userById(entry.assigneeId) && (
+                            <div role="option" aria-selected className="flex w-full items-center gap-2 px-2.5 py-1.5 text-meta text-slate-500">
+                              <PersonAvatar user={{ name: FORMER_MEMBER }} gone />
+                              <span className="min-w-0 flex-1 truncate">{FORMER_MEMBER}</span>
+                              <Check size={14} className="shrink-0 text-indigo-600" />
+                            </div>
+                          )}
+                          {[...users]
+                            .sort((a, b) => a.name.localeCompare(b.name))
+                            .map((u) => (
+                              <button
+                                key={u.id}
+                                type="button"
+                                role="option"
+                                aria-selected={entry.assigneeId === u.id}
+                                onClick={() => {
+                                  setChecklistEntryAssignee(item.id, entry.id, u.id)
+                                  closePerson()
+                                }}
+                                className={cn(
+                                  'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-50',
+                                  entry.assigneeId === u.id ? 'text-indigo-800' : 'text-slate-700',
+                                )}
+                              >
+                                <PersonAvatar user={u} />
+                                <span className="min-w-0 flex-1 truncate">{u.name}</span>
+                                {entry.assigneeId === u.id && <Check size={14} className="shrink-0 text-indigo-600" />}
+                              </button>
+                            ))}
+                        </div>
+                      )}
                       <span
                         className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-indigo-500"
                         title="Due date"

@@ -220,7 +220,7 @@ A checklist entry SHALL optionally carry who it is for (a person), the day it is
 
 ### Requirement: Entry person and date are set from a calendar popover
 
-The calendar button on a checklist entry SHALL open the native date picker directly, with no popover or panel in between. A separate person control in the same row SHALL open the native people dropdown. The entry row itself SHALL NOT grow a second row or an overlay panel. Choosing a day SHALL set the entry's due date; choosing Nobody SHALL clear its person; a clear control beside a set due day SHALL remove it.
+The calendar button SHALL open the native date picker directly, with no panel in between. A separate person control SHALL open a menu of Nobody and the workspace's people — avatar slot and aligned name per row, current assignee ticked — and SHALL show the assignee's avatar, or the generic person icon when none. Choosing a day sets the due date; Nobody clears the person.
 
 #### Scenario: Picking a day
 
@@ -235,5 +235,6 @@ The calendar button on a checklist entry SHALL open the native date picker direc
 
 #### Scenario: Giving the entry to a person
 
-- **WHEN** a person chooses a name from the entry's person control
-- **THEN** the entry row shows that person's initials
+- **WHEN** a person chooses a name from the entry's person menu
+- **THEN** the entry's person control shows that person's avatar
+- **AND** the menu's rows align their names in one column, avatar first
