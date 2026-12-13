@@ -86,6 +86,10 @@ export function BoardSettings() {
   const [editColor, setEditColor] = useState('#8b5cf6')
   const [editIcon, setEditIcon] = useState<string | undefined>(undefined)
   const [newTypeIcon, setNewTypeIcon] = useState<string | undefined>(undefined)
+  // Creation waits behind its button: the tab opens on its lists, and a form takes its space
+  // only while it is being filled in.
+  const [creatingType, setCreatingType] = useState(false)
+  const [creatingKind, setCreatingKind] = useState(false)
   const [tab, setTab] = useState<SettingsTab>('general')
 
   // A new entry keeps offering a free colour as the vocabulary grows. The key is the colours
@@ -144,12 +148,25 @@ export function BoardSettings() {
     if (!name) return
     addInitiativeType(board.id, name, newKindColor)
     setNewKindName('')
+    setCreatingKind(false)
+  }
+
+  const cancelKind = () => {
+    setCreatingKind(false)
+    setNewKindName('')
   }
 
   const addType = () => {
     const name = newTypeName.trim()
     if (!name) return
     addIssueType(name, newTypeColor, newTypeIcon)
+    setNewTypeName('')
+    setNewTypeIcon(undefined)
+    setCreatingType(false)
+  }
+
+  const cancelType = () => {
+    setCreatingType(false)
     setNewTypeName('')
     setNewTypeIcon(undefined)
   }
@@ -373,8 +390,9 @@ export function BoardSettings() {
                 editingTypeId === t.id ? (
                   // Editing a type is a workspace-wide act — every board that uses it sees
                   // the new name and colour — so it happens in place, deliberately.
-                  <div key={t.id} className={cn(row, 'flex-wrap gap-1')}>
+                  <div key={t.id} className={cn(row, 'gap-1')}>
                     <ColorSwatches value={editColor} onChange={setEditColor} label="Type colour" size="sm" />
+                    <TypeIconSelect value={editIcon} onChange={setEditIcon} label={`${editName.trim() || t.name} type`} accent={editColor} size="sm" />
                     <input
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
@@ -403,9 +421,6 @@ export function BoardSettings() {
                     >
                       Cancel
                     </button>
-                    <span className="basis-full pl-0.5">
-                      <TypeIconSelect value={editIcon} onChange={setEditIcon} label={`${editName.trim() || t.name} type`} accent={editColor} />
-                    </span>
                   </div>
                 ) : (
                   <div key={t.id} className={cn(row, 'group gap-1.5')}>
@@ -454,32 +469,51 @@ export function BoardSettings() {
                 ),
               )}
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-1">
-              <ColorSwatches value={newTypeColor} onChange={setNewTypeColor} label="New type colour" />
-              <input
-                value={newTypeName}
-                onChange={(e) => setNewTypeName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    addType()
-                  }
-                }}
-                placeholder="Define a new card type…"
-                className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
-              />
-              <button
-                disabled={!newTypeName.trim()}
-                onClick={addType}
-                className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
-                title="Create this type for the whole workspace"
-              >
-                <Plus size={11} /> Add type
-              </button>
-              <span className="basis-full pl-0.5">
+            {creatingType ? (
+              <div className="mt-2 flex items-center gap-1">
+                <ColorSwatches value={newTypeColor} onChange={setNewTypeColor} label="New type colour" />
                 <TypeIconSelect value={newTypeIcon} onChange={setNewTypeIcon} label="New type" accent={newTypeColor} />
-              </span>
-            </div>
+                <input
+                  value={newTypeName}
+                  onChange={(e) => setNewTypeName(e.target.value)}
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      addType()
+                    }
+                    if (e.key === 'Escape') cancelType()
+                  }}
+                  placeholder="Define a new card type…"
+                  className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                />
+                <button
+                  disabled={!newTypeName.trim()}
+                  onClick={addType}
+                  className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
+                  title="Create this type for the whole workspace"
+                >
+                  <Plus size={11} /> Add type
+                </button>
+                <button
+                  onClick={cancelType}
+                  className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-meta font-medium text-slate-600 hover:border-slate-300"
+                  title="Cancel"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2">
+                <button
+                  onClick={() => setCreatingType(true)}
+                  className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                  title="Create a new card type for the whole workspace"
+                >
+                  <Plus size={11} /> New card type
+                </button>
+              </div>
+            )}
             {/* A type is the workspace's word, so a refusal is said here, beside the list. */}
             <VocabularySaveError lists={['issueTypes']} />
             <div className="mt-2 flex items-center gap-2">
@@ -552,29 +586,50 @@ export function BoardSettings() {
                   )
                 })}
               </div>
-              <div className="mt-2 flex items-center gap-1">
-                <ColorSwatches value={newKindColor} onChange={setNewKindColor} label="New kind colour" />
-                <input
-                  value={newKindName}
-                  onChange={(e) => setNewKindName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      addKind()
-                    }
-                  }}
-                  placeholder="Define a new initiative kind…"
-                  className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
-                />
-                <button
-                  disabled={!newKindName.trim()}
-                  onClick={addKind}
-                  className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
-                  title="Create this kind for this board"
-                >
-                  <Plus size={11} /> Add kind
-                </button>
-              </div>
+              {creatingKind ? (
+                <div className="mt-2 flex items-center gap-1">
+                  <ColorSwatches value={newKindColor} onChange={setNewKindColor} label="New kind colour" />
+                  <input
+                    value={newKindName}
+                    onChange={(e) => setNewKindName(e.target.value)}
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        addKind()
+                      }
+                      if (e.key === 'Escape') cancelKind()
+                    }}
+                    placeholder="Define a new initiative kind…"
+                    className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                  />
+                  <button
+                    disabled={!newKindName.trim()}
+                    onClick={addKind}
+                    className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
+                    title="Create this kind for this board"
+                  >
+                    <Plus size={11} /> Add kind
+                  </button>
+                  <button
+                    onClick={cancelKind}
+                    className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-meta font-medium text-slate-600 hover:border-slate-300"
+                    title="Cancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-2">
+                  <button
+                    onClick={() => setCreatingKind(true)}
+                    className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                    title="Create a new initiative kind for this board"
+                  >
+                    <Plus size={11} /> New initiative kind
+                  </button>
+                </div>
+              )}
             </div>
 
           </div>

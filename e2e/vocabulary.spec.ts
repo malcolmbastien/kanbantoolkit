@@ -43,6 +43,7 @@ test('a type, a template and an objective outlive the browser', async ({ page })
   const settings = page.locator('[data-board-settings]')
   // Board settings opens on General; the workspace's words live on the Cards tab.
   await settings.getByRole('tab', { name: 'Cards', exact: true }).click()
+  await settings.getByRole('button', { name: 'New card type' }).click()
   await settings.getByPlaceholder('Define a new card type…').fill('Probe Type')
   await settings.getByRole('button', { name: 'Add type' }).click()
   await expect(settings.getByText('Probe Type').first()).toBeVisible()

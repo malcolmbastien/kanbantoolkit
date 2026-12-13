@@ -48,19 +48,35 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Cards' }).click()
 
-  // The seeded types carry glyphs beside their names in the list.
+  // The seeded types carry glyphs beside their names in the list, and the creation forms
+  // wait behind their buttons, placeholders and all.
   await expect(dialog.locator('[data-type-icon]')).toHaveCount(5)
+  await expect(dialog.getByRole('button', { name: 'New card type' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'New initiative kind' })).toBeVisible()
+  await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
+  await expect(dialog.getByPlaceholder('Define a new initiative kind…')).toHaveCount(0)
 
-  // Editing Bug and clearing its icon takes the glyph out of the list. The selector appears
-  // twice in the dialog — for the type being edited and for a new one — so scope to Bug's group.
+  // Editing Bug and clearing its icon takes the glyph out of the list. The icon sits in a
+  // popover like the colour swatches: the trigger states the choice, Escape closes only the
+  // panel, and the dialog stays open with the trigger focused.
   await dialog.getByTitle('Edit Bug').click()
+  const trigger = dialog.getByRole('button', { name: /Bug type:/ })
+  await trigger.click()
   const bugIcons = dialog.getByRole('group', { name: 'Bug type icon' })
+  await expect(bugIcons).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(bugIcons).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await expect(trigger).toBeFocused()
+
+  await trigger.click()
   await bugIcons.getByRole('button', { name: 'No icon' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog.locator('[data-type-icon]')).toHaveCount(4)
 
   // Picking another glyph puts one back beside the name.
   await dialog.getByTitle('Edit Bug').click()
+  await dialog.getByRole('button', { name: /Bug type:/ }).click()
   await dialog.getByRole('group', { name: 'Bug type icon' }).getByRole('button', { name: 'Feature icon' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog.locator('[data-type-icon]')).toHaveCount(5)

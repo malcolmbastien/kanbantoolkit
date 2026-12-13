@@ -179,12 +179,19 @@ test('board settings is a tabbed modal, and its tabs work from the keyboard', as
   await dialog.getByRole('tab', { name: 'General' }).focus()
   await page.keyboard.press('ArrowRight')
   await expect(dialog.getByRole('tab', { name: 'Cards' })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByRole('button', { name: 'New card type' })).toBeVisible()
+  await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'New card type' }).click()
   await expect(dialog.getByPlaceholder('Define a new card type…')).toBeVisible()
   // The initiative kinds live with the types; the tags have a tab of their own, so the cards
   // panel says nothing about them (the panel is in the DOM either way, hidden).
   const cardsPanel = dialog.locator('#board-settings-panel-cards')
   await expect(cardsPanel.getByText('Initiative kinds', { exact: true })).toBeVisible()
   await expect(cardsPanel.getByText('Tags', { exact: true })).toHaveCount(0)
+  // Cancelling puts the form away again; the tab key walk resumes from the tab itself.
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
+  await dialog.getByRole('tab', { name: 'Cards' }).focus()
 
   // End goes to the last tab, which is the tags' own list.
   await page.keyboard.press('End')
@@ -218,6 +225,7 @@ test('a new type and kind start from colours the vocabulary is not using', async
   await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
 
   const typeColour = (title: string) => dialog.getByTitle(title).getAttribute('data-color')
+  await dialog.getByRole('button', { name: 'New card type' }).click()
   const newType = await typeColour('New type colour')
   expect(palette.types).not.toContain(newType)
 
@@ -225,6 +233,7 @@ test('a new type and kind start from colours the vocabulary is not using', async
   await dialog.getByPlaceholder('Define a new card type…').fill('Colour probe')
   await dialog.getByRole('button', { name: 'Add type' }).click()
   await expect(dialog.getByText('Colour probe').first()).toBeVisible()
+  await dialog.getByRole('button', { name: 'New card type' }).click()
   await expect.poll(() => typeColour('New type colour')).not.toBe(newType)
   const nextType = await typeColour('New type colour')
   expect(palette.types).not.toContain(nextType)
@@ -235,6 +244,7 @@ test('a new type and kind start from colours the vocabulary is not using', async
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const kinds = page.locator('[data-board-settings]')
   await kinds.getByRole('tab', { name: 'Cards', exact: true }).click()
+  await kinds.getByRole('button', { name: 'New initiative kind' }).click()
   expect(palette.kinds).not.toContain(await kinds.getByTitle('New kind colour').getAttribute('data-color'))
 })
 
@@ -243,6 +253,7 @@ test('a vocabulary colour is a preset, named for the reader', async ({ page }) =
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
+  await dialog.getByRole('button', { name: 'New card type' }).click()
 
   const trigger = dialog.getByTitle('New type colour')
   await trigger.click()

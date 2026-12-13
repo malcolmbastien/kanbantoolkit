@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import {
   BookOpen,
   Bug,
+  ChevronDown,
   FileText,
   Flag,
   FlaskConical,
@@ -70,65 +71,158 @@ export function TypeIcon({
   )
 }
 
+/** The panel's own size, so it can be kept inside the window it opens in. */
+const WIDTH = 190
+const HEIGHT = 116
+
 /**
- * The icon choice for a card type: none, or one glyph from the curated set.
+ * The icon choice for a card type: none, or one glyph from the curated set, behind a popover.
  *
- * Rendered inline rather than as a popover — the settings dialog already scrolls, and the type
- * edit row is opened deliberately — with the chosen glyph reading in the type's colour. Clearing
- * is the **None** button, which is what an absent icon already means everywhere else.
+ * The trigger states the current choice — the glyph in the type's colour, or the dash that
+ * already means "no icon" elsewhere — and the panel follows it in the DOM, as `ColorSwatches`
+ * does, so the two pickers beside each other behave as one idea. The panel is fixed rather than
+ * absolute for the same reason the colour panel is: it opens inside the settings dialog's
+ * scrolling panel, and a popover laid out in that flow would be clipped by it. Escape is the
+ * panel's, heard in the capture phase before the dialog's own Escape trap, and leaves the
+ * trigger focused.
  */
 export function TypeIconSelect({
   value,
   onChange,
   label,
   accent,
+  size = 'md',
 }: {
   /** The chosen key, or nothing when the type carries no icon. */
   value: string | undefined
   onChange: (value: string | undefined) => void
-  /** What the icon belongs to, for the group's own name. */
+  /** What the icon belongs to, for the trigger's and panel's own names. */
   label: string
   /** The type's colour, which the chosen glyph previews in. */
   accent?: string
+  size?: 'sm' | 'md'
 }) {
-  const button = (chosen: boolean) =>
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null)
+  const panelId = useId()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const current = TYPE_ICON_OPTIONS.find((option) => option.key === value)
+  const CurrentGlyph = value ? GLYPHS[value] : undefined
+
+  const show = () => {
+    const rect = triggerRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - WIDTH - 8)
+    const below = rect.bottom + 4
+    const top = below + HEIGHT > window.innerHeight - 8 ? Math.max(8, rect.top - HEIGHT - 4) : below
+    setAt({ left, top })
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const away = (event: MouseEvent) => {
+      if (panelRef.current?.contains(event.target as Node) || triggerRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    const close = () => setOpen(false)
+    document.addEventListener('mousedown', away)
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', close, true)
+    }
+  }, [open])
+
+  const choose = (next: string | undefined) => {
+    onChange(next)
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  const option = (chosen: boolean) =>
     cn(
-      'grid h-6 w-6 shrink-0 place-items-center rounded border bg-white transition hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
+      'grid h-7 place-items-center rounded border bg-white transition hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
       chosen ? 'border-indigo-600 ring-2 ring-indigo-600/40' : 'border-slate-200 text-slate-500',
     )
+
   return (
-    <span className="flex flex-wrap items-center gap-1" role="group" aria-label={`${label} icon`}>
-      <span className="mr-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500">Icon</span>
+    <span className="relative inline-flex shrink-0">
       <button
+        ref={triggerRef}
         type="button"
-        data-type-icon-option="none"
-        aria-pressed={!value}
-        aria-label="No icon"
-        title="No icon"
-        onClick={() => onChange(undefined)}
-        className={button(!value)}
+        data-type-icon-trigger={value ?? 'none'}
+        onClick={() => (open ? setOpen(false) : show())}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-label={`${label}: ${current?.label ?? 'No icon'}`}
+        title={label}
+        style={CurrentGlyph && accent ? { color: accent } : undefined}
+        className={cn(
+          'flex items-center justify-center gap-0.5 rounded-md border border-slate-200 bg-white transition hover:border-slate-300 hover:text-slate-700',
+          !CurrentGlyph && 'text-slate-400',
+          size === 'sm' ? 'h-6 w-6' : 'h-7 w-7',
+        )}
       >
-        <Minus size={12} />
+        {CurrentGlyph ? <CurrentGlyph size={size === 'sm' ? 12 : 13} /> : <Minus size={12} />}
+        <ChevronDown size={9} aria-hidden className={cn('shrink-0', open && 'rotate-180', size === 'sm' && 'hidden')} />
       </button>
-      {TYPE_ICON_OPTIONS.map((option) => {
-        const Glyph = GLYPHS[option.key]
-        const chosen = value === option.key
-        return (
-          <button
-            key={option.key}
-            type="button"
-            data-type-icon-option={option.key}
-            aria-pressed={chosen}
-            aria-label={`${option.label} icon`}
-            title={option.label}
-            onClick={() => onChange(option.key)}
-            style={chosen && accent ? { color: accent } : undefined}
-            className={button(chosen)}
-          >
-            {Glyph && <Glyph size={13} />}
-          </button>
-        )
-      })}
+
+      {open && at && (
+        <div
+          ref={panelRef}
+          id={panelId}
+          role="group"
+          aria-label={`${label} icon`}
+          style={{ left: at.left, top: at.top, width: WIDTH }}
+          className="fixed z-[60] rounded-lg border border-slate-200 bg-white p-2 shadow-xl"
+        >
+          <div className="grid grid-cols-6 gap-1.5">
+            <button
+              type="button"
+              data-type-icon-option="none"
+              aria-pressed={!value}
+              aria-label="No icon"
+              title="No icon"
+              onClick={() => choose(undefined)}
+              className={option(!value)}
+            >
+              <Minus size={13} />
+            </button>
+            {TYPE_ICON_OPTIONS.map((opt) => {
+              const Glyph = GLYPHS[opt.key]
+              const chosen = value === opt.key
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  data-type-icon-option={opt.key}
+                  aria-pressed={chosen}
+                  aria-label={`${opt.label} icon`}
+                  title={opt.label}
+                  onClick={() => choose(opt.key)}
+                  style={chosen && accent ? { color: accent } : undefined}
+                  className={option(chosen)}
+                >
+                  {Glyph && <Glyph size={14} />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </span>
   )
 }
