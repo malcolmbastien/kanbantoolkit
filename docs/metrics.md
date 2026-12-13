@@ -247,9 +247,8 @@ Rules that need writing down and testing:
   minimums.
 - **E2E.** The range and flow controls change the numbers; a scatter dot and an aging row open the
   card; a thin board says so; the Flow screen passes the existing accessibility sweep.
-- **Gates.** `npm run typecheck`, `npm test`, `npm run lint`, `npm run scan`, `npm run size`,
-  `npm run docs:check`, `npm run test:e2e`. The Flow screen is a lazy chunk; confirm the first
-  download is unchanged after each phase.
+- **Gates.** `npm run typecheck`, `npm test`, `npm run lint`, `npm run scan`,
+  `npm run docs:check`, `npm run test:e2e`. The Flow screen is a lazy chunk.
 
 ## Order and effort
 

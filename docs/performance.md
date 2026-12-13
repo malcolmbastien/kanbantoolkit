@@ -5,10 +5,6 @@ is measured, how, and the decisions that follow.
 
 ## What is gated
 
-- **The first download.** `npm run size` reads Vite's manifest, follows only the entry's static
-  imports, and fails above 196 KB compressed. The report also names the largest dynamic chunks, so a
-  screen that quietly doubles is visible without being a second ceiling. A raise is a deliberate edit
-  to the comment in `scripts/bundle-size.mjs`, with the reason.
 - **A 1,000-card board.** `e2e/detail.spec.ts` loads the stress board at Mini and expects more than
   800 tiles to draw without windowing. It is a usability floor, not a timing benchmark.
 

@@ -54,8 +54,6 @@ The board itself is mature. The gaps are mostly at its **edges**:
    kept when the next one begins.
 6. **Using it on a phone.** The static build is not installable and has no offline shell; the board
    is usable but not designed for a phone first.
-7. **Technical headroom.** The first download is checked against a size budget in CI (`npm run size`), so
-   a new first-download surface needs splitting or a deliberate, recorded increase to the budget.
 
 ## Candidate enhancements
 
