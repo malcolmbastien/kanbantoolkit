@@ -298,7 +298,7 @@ export function MyWorkView() {
                               className="inline-flex shrink-0 items-center gap-1 rounded px-1 py-px text-micro font-bold uppercase tracking-wide"
                               style={{ backgroundColor: typeChip.background, color: typeChip.color }}
                             >
-                              <TypeIcon icon={type?.icon} size={11} />
+                              <TypeIcon icon={type?.icon} size={11} reserve />
                               {type?.name ?? 'Item'}
                             </span>
                             {e.item.blocked && (

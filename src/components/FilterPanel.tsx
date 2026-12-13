@@ -375,7 +375,7 @@ export function FilterPanel() {
                       }
                     />
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: chipColors(t.color).background }} />
-                    <TypeIcon icon={t.icon} size={12} style={{ color: t.color }} />
+                    <TypeIcon icon={t.icon} size={12} reserve style={{ color: t.color }} />
                     <span className="flex-1 text-slate-700">{t.name}</span>
                   </label>
                 )

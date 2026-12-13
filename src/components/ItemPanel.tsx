@@ -1824,7 +1824,7 @@ export function ItemPanel({ itemId }: Props) {
                             style={{ backgroundColor: type.color }}
                           />
                         )}
-                        <TypeIcon icon={type.icon} size={13} style={{ color: type.color }} />
+                        <TypeIcon icon={type.icon} size={13} reserve style={{ color: type.color }} />
                         <span className="min-w-0 truncate">{type.name}</span>
                         <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', typeOpen && 'rotate-180')} />
                       </button>
@@ -1856,7 +1856,7 @@ export function ItemPanel({ itemId }: Props) {
                                   style={{ backgroundColor: t.color }}
                                 />
                               )}
-                              <TypeIcon icon={t.icon} size={13} style={{ color: t.color }} />
+                              <TypeIcon icon={t.icon} size={13} reserve style={{ color: t.color }} />
                               <span className="flex-1 truncate">{t.name}</span>
                               {item.typeId === t.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
                             </button>
@@ -1949,7 +1949,7 @@ export function ItemPanel({ itemId }: Props) {
                           className="flex items-center gap-1 rounded px-1.5 py-0.5 text-meta font-medium"
                           style={{ backgroundColor: chip.background, color: chip.color }}
                         >
-                          <TypeIcon icon={t.icon} size={11} />
+                          <TypeIcon icon={t.icon} size={11} reserve />
                           {t.name}
                           <button
                             onClick={() => toggleItemTag(boardId, item.id, t.id)}

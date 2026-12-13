@@ -166,7 +166,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
                 className="inline-flex items-center gap-1 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
                 style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
               >
-                <TypeIcon icon={type.icon} size={11} />
+                <TypeIcon icon={type.icon} size={11} reserve />
                 {type.name}
               </span>
             )}
@@ -824,7 +824,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               className="inline-flex min-h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
             >
-              <TypeIcon icon={type.icon} size={11} />
+              <TypeIcon icon={type.icon} size={11} reserve />
               {type.name}
             </span>
           )}
@@ -1014,7 +1014,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                   className="inline-flex min-h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
                   style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
                 >
-                  <TypeIcon icon={type.icon} size={11} />
+                  <TypeIcon icon={type.icon} size={11} reserve />
                   {type.name}
                 </span>
               )}
@@ -1365,7 +1365,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               className="inline-flex min-h-[20px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
             >
-              <TypeIcon icon={type.icon} size={11} />
+              <TypeIcon icon={type.icon} size={11} reserve />
               {type.name}
             </span>
           )}

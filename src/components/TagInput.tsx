@@ -174,7 +174,7 @@ export function TagInput({
                 {option.kind === 'tag' ? (
                   <>
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: chipColors(option.tag.color).background }} />
-                    <TypeIcon icon={option.tag.icon} size={12} style={{ color: option.tag.color }} />
+                    <TypeIcon icon={option.tag.icon} size={12} reserve style={{ color: option.tag.color }} />
                     <span className="min-w-0 flex-1 truncate">{option.tag.name}</span>
                   </>
                 ) : (

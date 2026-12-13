@@ -96,12 +96,17 @@ const GLYPHS: Record<string, LucideIcon> = {
  *
  * Absent or unknown draws nothing — no placeholder, no broken glyph — which is also the answer
  * for a workspace written by a build with a longer list: its label reads exactly as it did before.
+ *
+ * Where names are read in a list or a column of chips, `reserve` keeps an empty slot of the
+ * glyph's width in its place, so a name with an icon and a name without one start at the same
+ * x — alignment is the kind of thing a reader notices only when it wobbles.
  */
 export function TypeIcon({
   icon,
   size = 12,
   className,
   style,
+  reserve = false,
 }: {
   /** The type's stored key, when it carries one. */
   icon: string | undefined
@@ -109,9 +114,15 @@ export function TypeIcon({
   className?: string
   /** Usually the type's own colour, so the glyph reads as part of the label. */
   style?: CSSProperties
+  /** Hold the glyph's width when there is none, so the name beside it stays aligned. */
+  reserve?: boolean
 }) {
   const Glyph = icon ? GLYPHS[icon] : undefined
-  if (!Glyph) return null
+  if (!Glyph) {
+    return reserve ? (
+      <span data-type-icon-slot aria-hidden className={cn('inline-flex shrink-0 items-center', className)} style={{ width: size, height: size }} />
+    ) : null
+  }
   return (
     <span data-type-icon aria-hidden className={cn('inline-flex shrink-0 items-center', className)} style={style}>
       <Glyph size={size} />

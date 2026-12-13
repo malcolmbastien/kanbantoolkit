@@ -467,7 +467,7 @@ export function BoardSettings() {
                       ) : (
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
                       )}
-                      <TypeIcon icon={t.icon} size={14} style={{ color: t.color }} />
+                      <TypeIcon icon={t.icon} size={14} reserve style={{ color: t.color }} />
                       <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       {board.defaultCardTypeId === t.id && (
                         <span className="shrink-0 rounded bg-slate-800 px-1 py-px text-meta font-semibold uppercase tracking-wide text-white">default</span>
@@ -738,7 +738,7 @@ export function BoardSettings() {
                     <div key={t.id} className={cn(row, 'group gap-1.5')}>
                       <span className="flex min-w-0 flex-1 items-center gap-1.5">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
-                        <TypeIcon icon={t.icon} size={14} style={{ color: t.color }} />
+                        <TypeIcon icon={t.icon} size={14} reserve style={{ color: t.color }} />
                         <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       </span>
                       {itemsCarryingTag(items, t.id) > 0 && (

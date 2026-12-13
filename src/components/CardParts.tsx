@@ -104,7 +104,7 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
             {isTypeIconKey(t.icon) ? (
               <TypeIcon icon={t.icon} size={10} />
             ) : (
-              <TagIcon size={9} className="shrink-0 opacity-70" aria-hidden />
+              <TagIcon size={10} className="shrink-0 opacity-70" aria-hidden />
             )}
             {t.name}
           </span>
