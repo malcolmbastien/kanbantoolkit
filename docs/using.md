@@ -80,7 +80,8 @@ to that item's own strings until the drawer closes or the board changes.
 Every board has four fixed stages: **Backlog**, **Not Started**, **In Progress** and **Done**. The
 stage belongs to the column, so a card's status is never a word somebody chose; the shape inside a
 stage is the team's. **Edit layout** splits a column into cells, renames them, adds a lane, or removes
-one. A lane is removed only while it is **empty**: deleting a column never moves a card, and a split
+one. **Save** stays disabled until the design actually differs from the board it was drafted from —
+changing a name back disables it again — so **Cancel** is the only way out of an untouched edit. A lane is removed only while it is **empty**: deleting a column never moves a card, and a split
 whose remaining cell holds cards is left as it is rather than folded over them. Any column folds to
 a narrow rail, including the subcolumns of a split — Dev and Test under In Progress can be folded
 independently, and expanding one gives its cards back.

@@ -41,6 +41,34 @@ test('an open board design closes the board switcher and asks before leaving for
   await expect(page.getByRole('tablist', { name: 'Workspace home sections' })).toBeVisible()
 })
 
+test('Save waits for a real change, and for the way back', async ({ page }) => {
+  await openBoard(page)
+  await editBoard(page)
+
+  // Nothing has changed yet, so there is nothing to save: Cancel is the way out.
+  const save = page.getByRole('button', { name: 'Save' })
+  await expect(save).toBeVisible()
+  await expect(save).toBeDisabled()
+  await expect(save).toHaveAttribute('title', 'No changes to save')
+
+  const renameBacklog = async (to: string, from: string) => {
+    // Scoped to the cards workflow: the initiatives band has a Backlog header of its own, and
+    // the renamed cell is no longer found by its old name.
+    const cards = page.locator('[data-workflow="cards"]').first()
+    await cards.getByRole('button', { name: `Rename ${from}` }).click()
+    await page.getByRole('textbox', { name: `Rename ${from}` }).fill(to)
+    await page.keyboard.press('Enter')
+  }
+
+  await renameBacklog('Waiting', 'Backlog')
+  await expect(save).toBeEnabled()
+  await renameBacklog('Backlog', 'Waiting')
+  await expect(save).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Edit layout' })).toBeVisible()
+})
+
 test('a column header is a shelf over its lane, and a split’s cells stand apart', async ({ page }) => {
   await openBoard(page)
 
@@ -157,7 +185,8 @@ test('the design controls are not on the working board', async ({ page }) => {
   await expect(split).toHaveCount(0)
   await editBoard(page)
   expect(await split.count()).toBeGreaterThan(0)
-  await saveBoard(page)
+  // Nothing changed, so Save has nothing to do: Cancel is the way out.
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(split).toHaveCount(0)
 })
 

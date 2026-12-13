@@ -9,7 +9,7 @@ import { cumulativeFlow, flowRecord, flowSummary, throughput, weeklyBuckets } fr
 import { SEED_TODAY } from './domain/seed'
 import { STRESS_BOARD_ID, STRESS_PREFIX } from './domain/stressBoard'
 import { initiativeHealth } from './domain/health'
-import { flushQueue, isBoardSurface, migratePersisted, migrateState, persistedEqual, persistedSlice, useStore, PERSIST_VERSION } from './store'
+import { draftChanged, flushQueue, isBoardSurface, migratePersisted, migrateState, persistedEqual, persistedSlice, useStore, PERSIST_VERSION } from './store'
 import { poll, stopLive } from './lib/live'
 import { queue } from './lib/queue'
 import { useAuth } from './lib/auth'
@@ -1771,6 +1771,26 @@ describe('store actions', () => {
     s().cancelEdit()
     expect(s().flows.length).toBeGreaterThan(0)
     expect(s().lanes.every((l) => s().flows.some((f) => f.id === l.flowId))).toBe(true)
+  })
+
+  it('the draft reads unchanged until the design actually differs, and unchanged again when it is undone', () => {
+    // The comparison Save in the bar reads: the snapshot against the live slices.
+    const design = () => ({ boards: s().boards, flows: s().flows, lanes: s().lanes, placements: s().placements, boardId: s().boardId })
+    expect(draftChanged(null, design())).toBe(false)
+    s().selectBoard('b-atlas')
+    s().beginEdit()
+    expect(draftChanged(s().draft, design())).toBe(false)
+
+    // A re-commit of the same name rebuilds the lane without changing it: still unchanged.
+    const lane = laneByName('b-atlas', 'Backlog')
+    s().renameLane(lane.id, lane.name)
+    expect(draftChanged(s().draft, design())).toBe(false)
+
+    s().renameLane(lane.id, 'Development')
+    expect(draftChanged(s().draft, design())).toBe(true)
+    s().renameLane(lane.id, lane.name)
+    expect(draftChanged(s().draft, design())).toBe(false)
+    s().cancelEdit()
   })
 
   it('refuses to switch boards while a board design is open', () => {

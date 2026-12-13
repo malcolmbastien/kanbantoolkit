@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { BoardView } from './components/BoardView'
 import { StorageBanner } from './components/StorageBanner'
 import { QuarantineBanner } from './components/QuarantineBanner'
@@ -15,7 +15,7 @@ import { useUrl } from './lib/useUrl'
 import { useSignedInPerson } from './lib/identity'
 import { useStructureSync } from './lib/structure'
 import { useVocabularySync } from './lib/vocabularySync'
-import { isBoardSurface, useStore } from './store'
+import { draftChanged, isBoardSurface, useStore } from './store'
 import { viewOf } from './lib/url'
 import { headingFor } from './lib/title'
 
@@ -79,6 +79,14 @@ export default function App() {
   const runAutoArchive = useStore((s) => s.runAutoArchive)
   const lanes = useStore((s) => s.lanes)
   const flows = useStore((s) => s.flows)
+  const placements = useStore((s) => s.placements)
+  const draft = useStore((s) => s.draft)
+  // Whether the open design differs from the board it was drafted from — the bar's Save reads
+  // it, so it is compared only when a design slice is replaced, not on every render.
+  const editChanged = useMemo(
+    () => draftChanged(draft, { boards, flows, lanes, placements, boardId }),
+    [draft, boards, flows, lanes, placements, boardId],
+  )
   const issueTypes = useStore((s) => s.issueTypes)
 
   const selectBoard = useStore((s) => s.selectBoard)
@@ -273,6 +281,7 @@ export default function App() {
         boards={boards}
         boardId={boardId}
         editMode={editMode}
+        editChanged={editChanged}
         showDashboard={showDashboard}
         showTimeline={showTimeline}
         showArchive={showArchive}

@@ -17,6 +17,8 @@ interface Props {
   boards: Board[]
   boardId: string
   editMode: boolean
+  /** Whether the open design differs from the board it was drafted from — Save's whole reason. */
+  editChanged: boolean
   showDashboard: boolean
   showTimeline: boolean
   showArchive: boolean
@@ -121,7 +123,7 @@ export function TopBar(props: Props) {
   const mayWrite = may('item.write')
   const mayDesign = may('board.design')
   const maySettings = may('board.settings')
-  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showAdmin, onSelectBoard, onShowBoard, onShowDashboard, onShowTimeline, onShowArchive, onShowSearch, onShowMetrics, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
+  const { boards, boardId, editMode, editChanged, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showAdmin, onSelectBoard, onShowBoard, onShowDashboard, onShowTimeline, onShowArchive, onShowSearch, onShowMetrics, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
 
   // The flow the main button adds to. Choosing a flow from the arrow both remembers it for the
   // next press and makes the card now, so a second flow is one gesture, not a setting to hunt for.
@@ -429,8 +431,9 @@ export function TopBar(props: Props) {
             <>
               <button
                 onClick={onSaveEdit}
-                className="flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-meta font-semibold text-white hover:bg-emerald-500"
-                title="Save the layout"
+                disabled={!editChanged}
+                className="flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-emerald-600"
+                title={editChanged ? 'Save the layout' : 'No changes to save'}
               >
                 <Check size={13} /> <BarLabel>Save</BarLabel>
               </button>

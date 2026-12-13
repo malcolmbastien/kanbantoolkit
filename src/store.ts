@@ -80,6 +80,27 @@ export interface Draft {
   boardId: string
 }
 
+/**
+ * Whether the design on screen differs from the snapshot `beginEdit` took.
+ *
+ * Compared by content, not by reference or by touch: design actions rebuild slices wholesale
+ * (a lane rename remaps the array), and some rebuild them with equal content — re-committing an
+ * unchanged name — so only the JSON of each slice says whether the board actually moved.
+ * Undoing every change by hand therefore reads unchanged again, which is the answer the Save
+ * button owes its reader. No draft (not editing) is never a change.
+ */
+export function draftChanged(draft: Draft | null, current: Draft): boolean {
+  if (!draft) return false
+  if (draft.boardId !== current.boardId) return true
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  return (
+    !same(draft.boards, current.boards) ||
+    !same(draft.flows, current.flows) ||
+    !same(draft.lanes, current.lanes) ||
+    !same(draft.placements, current.placements)
+  )
+}
+
 /** A pending confirmation, rendered by the global ConfirmDialog. */
 export interface ConfirmRequest {
   title: string
