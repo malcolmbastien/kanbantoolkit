@@ -57,3 +57,20 @@ test('a long flyout on a card at the bottom stays by its row and inside the view
   // Its height is its content plus its border, so it ends without a scrollbar of its own edge.
   expect(await flyout.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false)
 })
+
+test('the type list carries each type’s icon beside its name', async ({ page }) => {
+  await openBoard(page)
+
+  // The seeded Bug type carries the bug glyph on its card; the context menu's Type list is
+  // another type menu, so the same icon stands beside Bug there, in the type's colour.
+  await page.locator('[data-card-id="st-signup-validation"]').click({ button: 'right' })
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  await menu.getByRole('button', { name: 'Type' }).hover()
+
+  const flyout = page.locator('[data-card-flyout]')
+  await expect(flyout).toBeVisible()
+  await expect(flyout.getByRole('button', { name: /Bug/ }).locator('[data-type-icon]')).toBeVisible()
+  // Every seeded type carries a glyph; the None row holds its slot empty so the names align.
+  await expect(flyout.locator('[data-type-icon]')).toHaveCount(5)
+  await expect(flyout.locator('[data-type-icon-slot]')).toHaveCount(1)
+})

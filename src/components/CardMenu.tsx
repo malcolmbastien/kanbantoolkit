@@ -31,6 +31,7 @@ import { useMay } from '@/lib/permissions'
 import { announce } from '@/lib/announce'
 import { cardsFlows } from '@/domain/flows'
 import { canPromoteToInitiative } from '@/domain/promote'
+import { TypeIcon } from './TypeIcon'
 
 interface Props {
   /** The cards this menu acts on — a selection group, or just the one. */
@@ -406,6 +407,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
             ) : (
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
             )}
+            <TypeIcon icon={t.icon} size={13} reserve style={{ color: t.color }} />
             <span className="flex-1">{t.name}</span>
           </button>
         )),
