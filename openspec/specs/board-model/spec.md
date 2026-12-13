@@ -99,7 +99,7 @@ The board bar SHALL offer **Edit layout** before **Board settings**, in the bar 
 
 ### Requirement: Card types and initiative kinds are created from behind their buttons
 
-Board settings' Cards tab SHALL NOT show the new-card-type or new-initiative-kind form until its **New card type** or **New initiative kind** button is pressed. Opening a form SHALL focus its name field. Creating the type or kind, or cancelling, SHALL close the form again. Enter in the name field SHALL create; Escape SHALL cancel.
+Board settings' Cards tab SHALL NOT show the new-card-type or new-initiative-kind form until its **New card type** or **New initiative kind** button is pressed, and the Tags tab SHALL NOT show the new-tag form until its **New tag** button is pressed. Opening a form SHALL focus its name field. Creating the type, kind or tag, or cancelling, SHALL close the form again. Enter in the name field SHALL create; Escape SHALL cancel.
 
 #### Scenario: The tab at rest
 
@@ -111,6 +111,11 @@ Board settings' Cards tab SHALL NOT show the new-card-type or new-initiative-kin
 
 - **WHEN** a person presses **New card type**, names the type and confirms
 - **THEN** the type exists, the form closes, and the new type stands in the list
+
+#### Scenario: Creating a tag
+
+- **WHEN** a person presses **New tag**, names the tag and confirms
+- **THEN** the tag exists, the form closes, and the new tag stands in the list
 
 ### Requirement: A type's icon is picked from a popover, like its colour
 

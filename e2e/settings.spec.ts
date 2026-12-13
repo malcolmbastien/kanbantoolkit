@@ -120,3 +120,26 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
   await expect(securityChip.locator('[data-type-icon]')).toBeVisible()
 })
+
+test('a new tag is created from behind the New tag button', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  const dialog = page.locator('[data-board-settings]')
+  await dialog.getByRole('tab', { name: 'Tags' }).click()
+
+  // The form waits behind its button, like the card-type and kind forms do.
+  await expect(dialog.getByRole('button', { name: 'New tag' })).toBeVisible()
+  await expect(dialog.getByPlaceholder('Define a new tag…')).toHaveCount(0)
+
+  await dialog.getByRole('button', { name: 'New tag' }).click()
+  const field = dialog.getByPlaceholder('Define a new tag…')
+  await expect(field).toBeVisible()
+  await expect(field).toBeFocused()
+  await field.fill('Probe tag')
+  await dialog.getByRole('button', { name: 'Add tag' }).click()
+
+  // Created, and the form has closed itself again.
+  await expect(dialog.getByLabel('Probe tag name')).toBeVisible()
+  await expect(dialog.getByPlaceholder('Define a new tag…')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'New tag' })).toBeVisible()
+})

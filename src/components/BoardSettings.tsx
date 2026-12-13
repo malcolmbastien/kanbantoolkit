@@ -91,6 +91,7 @@ export function BoardSettings() {
   // only while it is being filled in.
   const [creatingType, setCreatingType] = useState(false)
   const [creatingKind, setCreatingKind] = useState(false)
+  const [creatingTag, setCreatingTag] = useState(false)
   const [tab, setTab] = useState<SettingsTab>('general')
 
   // A new entry keeps offering a free colour as the vocabulary grows. The key is the colours
@@ -141,6 +142,13 @@ export function BoardSettings() {
     const name = newTagName.trim()
     if (!name) return
     addTag(board.id, name, newTagColor, newTagIcon)
+    setNewTagName('')
+    setNewTagIcon(undefined)
+    setCreatingTag(false)
+  }
+
+  const cancelTag = () => {
+    setCreatingTag(false)
     setNewTagName('')
     setNewTagIcon(undefined)
   }
@@ -699,30 +707,51 @@ export function BoardSettings() {
                   )
                 })}
               </div>
-              <div className="mt-2 flex items-center gap-1">
-                <ColorSwatches value={newTagColor} onChange={setNewTagColor} label="New tag colour" />
-                <TypeIconSelect value={newTagIcon} onChange={setNewTagIcon} label="New tag" accent={newTagColor} />
-                <input
-                  value={newTagName}
-                  onChange={(e) => setNewTagName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      addTagToBoard()
-                    }
-                  }}
-                  placeholder="Define a new tag…"
-                  className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
-                />
-                <button
-                  disabled={!newTagName.trim()}
-                  onClick={addTagToBoard}
-                  className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
-                  title="Create this tag for this board"
-                >
-                  <Plus size={11} /> Add tag
-                </button>
-              </div>
+              {creatingTag ? (
+                <div className="mt-2 flex items-center gap-1">
+                  <ColorSwatches value={newTagColor} onChange={setNewTagColor} label="New tag colour" />
+                  <TypeIconSelect value={newTagIcon} onChange={setNewTagIcon} label="New tag" accent={newTagColor} />
+                  <input
+                    value={newTagName}
+                    onChange={(e) => setNewTagName(e.target.value)}
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        addTagToBoard()
+                      }
+                      if (e.key === 'Escape') cancelTag()
+                    }}
+                    placeholder="Define a new tag…"
+                    className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                  />
+                  <button
+                    disabled={!newTagName.trim()}
+                    onClick={addTagToBoard}
+                    className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
+                    title="Create this tag for this board"
+                  >
+                    <Plus size={11} /> Add tag
+                  </button>
+                  <button
+                    onClick={cancelTag}
+                    className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-meta font-medium text-slate-600 hover:border-slate-300"
+                    title="Cancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-2">
+                  <button
+                    onClick={() => setCreatingTag(true)}
+                    className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                    title="Create a new tag for this board"
+                  >
+                    <Plus size={11} /> New tag
+                  </button>
+                </div>
+              )}
             </div>
           </div>
           )}

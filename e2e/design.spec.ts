@@ -225,6 +225,9 @@ test('board settings is a tabbed modal, and its tabs work from the keyboard', as
   // End goes to the last tab, which is the tags' own list.
   await page.keyboard.press('End')
   await expect(dialog.getByRole('tab', { name: 'Tags' })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByRole('button', { name: 'New tag' })).toBeVisible()
+  await expect(dialog.locator('#board-settings-panel-tags').getByPlaceholder('Define a new tag…')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'New tag' }).click()
   await expect(dialog.locator('#board-settings-panel-tags').getByPlaceholder('Define a new tag…')).toBeVisible()
 
   await dialog.getByRole('button', { name: 'Done' }).click()

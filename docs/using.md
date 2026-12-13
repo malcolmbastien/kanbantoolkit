@@ -39,9 +39,9 @@ shows it but does not offer to change it.
 enforcement, the template a board design can be saved as and the board’s CSV export; **Cards** its card types and its
 initiative kinds, with the type new cards default to; **Tags** its tags; and **Boards** the
 boards a program or portfolio reads beneath it. A type, kind or tag takes its colour from a named
-set of presets — Sky, Violet, Rose, Emerald and so on — rather than a colour wheel. Creating a type
-or a kind waits behind its **New card type** or **New initiative kind** button, so the tab opens on
-the lists themselves. A card type can
+set of presets — Sky, Violet, Rose, Emerald and so on — rather than a colour wheel. Creating a type,
+a kind or a tag waits behind its **New card type**, **New initiative kind** or **New tag** button, so
+the tabs open on the lists themselves. A card type can
 also carry an icon, picked from a popover beside its colour and cleared to none; it stands beside
 the type's name on every card that carries the type, and a type with none reads exactly as before.
 A tag may carry one too, from the same popover on the **Tags** tab, standing beside the tag's name
