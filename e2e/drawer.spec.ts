@@ -593,28 +593,23 @@ test('the drawer warns when a card’s promise falls before its planned finish',
   await expect(page.locator('[data-card-warning="dueBeforeTarget"]')).toHaveCount(0)
 })
 
-test('a checklist entry gets its person and due day from a calendar popover', async ({ page }) => {
+test('a checklist entry gets its person and due day from direct row controls', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
 
-  // The calendar icon opens a popover by the entry — no second row grows in the checklist.
-  await panel.getByRole('button', { name: 'Person and due date for Wire up the API call' }).click()
-  const popover = panel.getByRole('group', { name: 'Person and due date for Wire up the API call' })
-  await expect(popover).toBeVisible()
-  await expect(popover.getByLabel('Due date for Wire up the API call')).toBeVisible()
+  // Two controls in the row itself: a person select and a date field, each laid over its icon.
+  // No popover, no expanded second row — the controls open the browser's own pickers directly.
+  await expect(panel.getByRole('group', { name: /Person and due date/ })).toHaveCount(0)
+  await panel.getByLabel('Due date for Wire up the API call').fill('2026-12-24')
+  await panel.getByLabel('Person for Wire up the API call').selectOption({ label: 'Maya Blake' })
 
-  // The date picker takes the day; the person select takes Maya. Both land on the entry row.
-  await popover.getByLabel('Due date for Wire up the API call').fill('2026-12-24')
-  await popover.getByLabel('Person for Wire up the API call').selectOption({ label: 'Maya Blake' })
-  await popover.getByRole('button', { name: 'Done' }).click()
+  // Both land on the entry row: the day as text, the person as initials.
   await expect(panel).toContainText('2026-12-24')
   await expect(panel).toContainText('MB')
+  await expect(panel.getByLabel('Due date for Wire up the API call', { exact: true })).toHaveValue('2026-12-24')
 
-  // Reopening shows the stored day; Clear date takes it away again.
-  await panel.getByRole('button', { name: 'Person and due date for Wire up the API call' }).click()
-  await expect(popover.getByLabel('Due date for Wire up the API call')).toHaveValue('2026-12-24')
-  await popover.getByRole('button', { name: 'Clear date' }).click()
-  await popover.getByRole('button', { name: 'Done' }).click()
+  // The clear control beside the day takes it away again.
+  await panel.getByRole('button', { name: 'Clear due date for Wire up the API call' }).click()
   await expect(panel).not.toContainText('2026-12-24')
 })
