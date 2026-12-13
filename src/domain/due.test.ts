@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueDay, dueLabel, dueState, dueWhy } from './due'
+import { dueBeforeTarget, dueDay, dueLabel, dueState, dueWhy } from './due'
 import { DUE_SOON_DAYS } from './filters'
 
 /** Noon, so "today" and "tomorrow" are unambiguous wherever this runs. */
@@ -47,6 +47,20 @@ describe('the due date, as a reading', () => {
     expect(dueWhy(dueState(day(-2), false, NOON)!)).toMatch(/2 days past its due date/)
     expect(dueWhy(dueState(day(-1), false, NOON)!)).toMatch(/1 day past its due date/)
     expect(dueWhy(dueState(day(1), false, NOON)!)).toMatch(/in 1 day$/)
+  })
+
+  it('names the target a due date undercuts — the planned finish, or the only planned date', () => {
+    expect(dueBeforeTarget(day(0), day(-5), day(5))).toEqual({ target: dueDay(day(5)), finish: true })
+    expect(dueBeforeTarget(day(0), day(5), undefined)).toEqual({ target: dueDay(day(5)), finish: false })
+    // On the target day is not before it, a later promise is not early, and no target invents one.
+    expect(dueBeforeTarget(day(5), day(-5), day(5))).toBeUndefined()
+    expect(dueBeforeTarget(day(6), day(-5), day(5))).toBeUndefined()
+    expect(dueBeforeTarget(day(0), undefined, undefined)).toBeUndefined()
+    expect(dueBeforeTarget(day(0), day(5), day(-1))).toBeUndefined()
+    // A value that is not a day says nothing rather than guessing, on either side.
+    expect(dueBeforeTarget(undefined, day(-5), day(5))).toBeUndefined()
+    expect(dueBeforeTarget('next friday', day(-5), day(5))).toBeUndefined()
+    expect(dueBeforeTarget(day(0), day(5), 'soon')).toBeUndefined()
   })
 
   it('writes the day as a person reads it, and leaves anything unparseable as it came', () => {

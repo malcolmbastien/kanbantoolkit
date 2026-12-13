@@ -576,3 +576,19 @@ test('an initiative given a parent stays on the board, and its parent is not a c
   await expect(page.locator('[data-parent-pick]')).toBeVisible()
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 })
+
+test('the drawer warns when a card’s promise falls before its planned finish', async ({ page }) => {
+  await openBoard(page)
+
+  // Signup validation is due a day before its target end: the plan finishes after the promise.
+  await page.locator('[data-card-id="st-signup-validation"]').click()
+  const warning = page.locator('[data-card-warning="dueBeforeTarget"]')
+  await expect(warning).toBeVisible()
+  await expect(warning).toContainText('Due before target')
+  await expect(warning).toContainText('falls before its planned finish')
+  await closeDrawer(page)
+
+  // A card with no due date against a plan carries no such warning.
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await expect(page.locator('[data-card-warning="dueBeforeTarget"]')).toHaveCount(0)
+})

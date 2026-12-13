@@ -76,7 +76,11 @@ The flags themselves:
 In the item panel, warnings are gathered under one **N warnings** heading. On a team card it lists each
 rule and its reason; on an initiative card the aggregate flags live there and on the dashboard, while
 the face relies on the child pips. An initiative's
-chips open the particular cards a rule found.
+chips open the particular cards a rule found. One warning is the panel's own: **Due before target**,
+shown for a card and an initiative alike when its due date falls before its planned finish — or before
+its only target date when there is no end — so the plan would finish after the promise. The timeline
+rings the same reading; in the panel it is a watch beside Overdue and Late start, and it clears when
+the due date or the target dates are brought into line. It is shown, never enforced.
 
 ## On the dashboard
 

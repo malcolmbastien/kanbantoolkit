@@ -102,3 +102,33 @@ export function lateStartDay(startDate: string | undefined, stage: Stage | undef
   if (start.getTime() >= today.getTime()) return undefined
   return dueDay(startDate!)
 }
+
+export interface DueBeforeTarget {
+  /** The day the promise precedes, as a reader writes it: "20 Mar". */
+  target: string
+  /** True when the day is the planned finish; false when the planned start is the only target date. */
+  finish: boolean
+}
+
+/**
+ * The target date a due date undercuts, or nothing.
+ *
+ * The planned finish is the comparison — a promise before it says the plan would finish after the
+ * promise — and a planned start with no end is the only target there is, so the promise is compared
+ * with that. No target date, a due date on or after the target, or a value that is not a day all say
+ * nothing. This is the one reading the timeline's "due before target" treatment and the drawer's
+ * warning share, so the promise cannot be early in one place and on time in the other.
+ */
+export function dueBeforeTarget(
+  dueDate: string | undefined,
+  targetStartDate: string | undefined,
+  targetEndDate: string | undefined,
+): DueBeforeTarget | undefined {
+  const due = dayOf(dueDate)
+  if (!due) return undefined
+  const finish = targetEndDate !== undefined
+  const targetIso = finish ? targetEndDate : targetStartDate
+  const target = dayOf(targetIso)
+  if (!target || due.getTime() >= target.getTime()) return undefined
+  return { target: dueDay(targetIso!), finish }
+}
