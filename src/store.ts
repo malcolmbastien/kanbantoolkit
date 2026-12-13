@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
-import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, itemsCarryingTag, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
+import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
@@ -2407,12 +2407,19 @@ export const useStore = create<Store>()(
 
       removeTag: (boardId, id) => {
         const state = get()
-        // In use: refused, with the count the settings panel shows. Never a silent blanking.
-        if (itemsCarryingTag(state.items, id) > 0) return
+        const tag = (state.boards.find((b) => b.id === boardId)?.tags ?? []).find((t) => t.id === id)
+        if (!tag) return
+        // Deleting a tag takes it off every item that wears it, in the same set as the
+        // definition goes: there is no moment where a card wears a tag nothing defines. The
+        // settings panel warns with the count before it asks; the store simply does the whole
+        // act, so no caller can leave half of it undone.
         set({
           boards: state.boards.map((b) => (b.id === boardId ? { ...b, tags: (b.tags ?? []).filter((t) => t.id !== id) } : b)),
+          items: writeItems(state, (i) =>
+            i.tagIds?.includes(id) ? { ...i, tagIds: i.tagIds.filter((t) => t !== id) } : i,
+          ),
         })
-        recordBoardChange(boardId, 'removed a tag')
+        recordBoardChange(boardId, `removed the tag “${tag.name}”`)
       },
 
       addStressBoard: (cards) => {

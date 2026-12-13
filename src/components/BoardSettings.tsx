@@ -92,6 +92,10 @@ export function BoardSettings() {
   const [creatingType, setCreatingType] = useState(false)
   const [creatingKind, setCreatingKind] = useState(false)
   const [creatingTag, setCreatingTag] = useState(false)
+  const [editingTagId, setEditingTagId] = useState<string | null>(null)
+  const [editTagName, setEditTagName] = useState('')
+  const [editTagColor, setEditTagColor] = useState('#64748b')
+  const [editTagIcon, setEditTagIcon] = useState<string | undefined>(undefined)
   const [tab, setTab] = useState<SettingsTab>('general')
 
   // A new entry keeps offering a free colour as the vocabulary grows. The key is the colours
@@ -151,6 +155,29 @@ export function BoardSettings() {
     setCreatingTag(false)
     setNewTagName('')
     setNewTagIcon(undefined)
+  }
+
+  /** Editing a tag is one act like editing a type: colour, icon and name commit together on Save. */
+  const saveTagEdit = (id: string) => {
+    const name = editTagName.trim()
+    if (!name) return
+    updateTag(board.id, id, { name, color: editTagColor, icon: editTagIcon })
+    setEditingTagId(null)
+  }
+
+  /** An unused tag deletes at once; one cards still wear asks first, saying what will happen. */
+  const deleteTag = (id: string, name: string, used: number) => {
+    if (used === 0) {
+      removeTag(board.id, id)
+      return
+    }
+    askConfirm({
+      title: `Delete the "${name}" tag?`,
+      body: `It is on ${used} card${used === 1 ? '' : 's'}. Deleting it removes it from all of them.`,
+      confirmLabel: 'Delete tag',
+      danger: true,
+      onConfirm: () => removeTag(board.id, id),
+    })
   }
 
   const addKind = () => {
@@ -663,49 +690,84 @@ export function BoardSettings() {
               </p>
               <div className="space-y-1">
                 {tags.length === 0 && <p className="text-meta text-slate-600">No tags yet.</p>}
-                {tags.map((t) => {
-                  const used = itemsCarryingTag(items, t.id)
-                  return (
-                    <div key={t.id} className={row}>
-                      <ColorSwatches
-                        value={t.color}
-                        onChange={(color) => updateTag(board.id, t.id, { color })}
-                        label={`${t.name} colour`}
-                        size="sm"
-                      />
+                {tags.map((t) =>
+                  editingTagId === t.id ? (
+                    // Editing a tag is one act like editing a type: the row holds local state
+                    // and commits colour, icon and name together on Save — until then, nothing
+                    // about the tag has changed anywhere it is read.
+                    <div key={t.id} className={cn(row, 'gap-1')}>
+                      <ColorSwatches value={editTagColor} onChange={setEditTagColor} label="Tag colour" size="sm" />
                       <TypeIconSelect
-                        value={t.icon}
-                        onChange={(icon) => updateTag(board.id, t.id, { icon })}
-                        label={`${t.name} tag`}
-                        accent={t.color}
+                        value={editTagIcon}
+                        onChange={setEditTagIcon}
+                        label={`${editTagName.trim() || t.name} tag`}
+                        accent={editTagColor}
                         size="sm"
                       />
                       <input
-                        value={t.name}
-                        onChange={(e) => updateTag(board.id, t.id, { name: e.target.value })}
+                        value={editTagName}
+                        onChange={(e) => setEditTagName(e.target.value)}
+                        autoFocus
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            saveTagEdit(t.id)
+                          }
+                          if (e.key === 'Escape') setEditingTagId(null)
+                        }}
                         aria-label={`${t.name} name`}
-                        className="min-w-0 flex-1 rounded border border-transparent px-1 py-0.5 text-meta font-medium text-slate-800 outline-none transition hover:border-slate-200 focus:border-indigo-300"
+                        className="min-w-0 flex-1 rounded border border-indigo-300 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
                       />
-                      {used > 0 && (
+                      <button
+                        onClick={() => saveTagEdit(t.id)}
+                        disabled={!editTagName.trim()}
+                        className="shrink-0 rounded bg-emerald-600 px-1.5 py-1 text-meta font-medium text-white disabled:opacity-40"
+                        title="Save this tag"
+                      >
+                        Save
+                      </button>
+                      <button
+                        onClick={() => setEditingTagId(null)}
+                        className="shrink-0 rounded border border-slate-200 px-1.5 py-1 text-meta font-medium text-slate-600 hover:border-slate-300"
+                        title="Cancel"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <div key={t.id} className={cn(row, 'group gap-1.5')}>
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
+                        <TypeIcon icon={t.icon} style={{ color: t.color }} />
+                        <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
+                      </span>
+                      {itemsCarryingTag(items, t.id) > 0 && (
                         <span className="shrink-0 text-micro text-slate-600">
-                          {used} item{used === 1 ? '' : 's'}
+                          {itemsCarryingTag(items, t.id)} item{itemsCarryingTag(items, t.id) === 1 ? '' : 's'}
                         </span>
                       )}
                       <button
-                        disabled={used > 0}
-                        onClick={() => removeTag(board.id, t.id)}
-                        title={
-                          used > 0
-                            ? `${used} item${used === 1 ? ' still carries' : 's still carry'} this tag — clear ${used === 1 ? 'it' : 'those'} first`
-                            : `Remove ${t.name}`
-                        }
-                        className="shrink-0 rounded p-0.5 text-slate-600 transition enabled:hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                        onClick={() => {
+                          setEditingTagId(t.id)
+                          setEditTagName(t.name)
+                          setEditTagColor(t.color)
+                          setEditTagIcon(t.icon)
+                        }}
+                        className="shrink-0 rounded p-1 text-slate-600 transition hover:bg-slate-100 hover:text-slate-700"
+                        title={`Edit ${t.name}`}
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        onClick={() => deleteTag(t.id, t.name, itemsCarryingTag(items, t.id))}
+                        className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                        title={`Remove ${t.name}`}
                       >
                         <Trash2 size={12} />
                       </button>
                     </div>
-                  )
-                })}
+                  ),
+                )}
               </div>
               {creatingTag ? (
                 <div className="mt-2 flex items-center gap-1">

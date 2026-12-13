@@ -2737,13 +2737,12 @@ describe('store actions', () => {
     s().updateTag('b-atlas', customer.id, { icon: undefined })
     expect(tagsOf(s().boards, item('st-email'))[0].icon).toBeUndefined()
 
-    // Removing a tag in use is refused, with the count; clearing the item first lets it go.
+    // Removing a tag in use takes it off every card that wears it, definition and all — the
+    // settings panel warns with the count first; the store does the whole act at once.
     expect(itemsCarryingTag(s().items, customer.id)).toBe(1)
     s().removeTag('b-atlas', customer.id)
-    expect(tags().map((t) => t.name)).toEqual(['security', 'customer facing'])
-    s().toggleItemTag('b-atlas', 'st-email', customer.id)
-    s().removeTag('b-atlas', customer.id)
     expect(tags().map((t) => t.name)).toEqual(['security'])
+    expect(item('st-email').tagIds).toEqual([])
 
     // A tag id nothing defines renders as nothing, never as an id — the defensive half of the
     // rule, reachable through the panel's generic field setter.
@@ -2765,12 +2764,14 @@ describe('store actions', () => {
     s().toggleItemTag('b-atlas', 'st-email', id!)
     expect(item('st-email').tagIds).toEqual([id])
 
-    // An ordinary tag from then on: managed in board settings, and refused a removal in use.
+    // An ordinary tag from then on: managed in board settings — and, once deleted there
+    // (the panel warns first), off the item it was on as well as out of the list.
     s().updateTag('b-atlas', id!, { name: 'compliance & audit' })
     expect(tagsOf(s().boards, item('st-email')).map((t) => t.name)).toEqual(['compliance & audit'])
     expect(itemsCarryingTag(s().items, id!)).toBe(1)
     s().removeTag('b-atlas', id!)
-    expect(board().tags!.map((t) => t.name)).toEqual(['compliance & audit'])
+    expect(board().tags!.map((t) => t.name)).toEqual([])
+    expect(item('st-email').tagIds).toEqual([])
 
     // A blank name is nothing to create.
     expect(s().addTag('b-atlas', '   ', '#0ea5e9')).toBeUndefined()

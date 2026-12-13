@@ -45,7 +45,9 @@ the tabs open on the lists themselves. A card type can
 also carry an icon, picked from a popover beside its colour and cleared to none; it stands beside
 the type's name on every card that carries the type, and a type with none reads exactly as before.
 A tag may carry one too, from the same popover on the **Tags** tab, standing beside the tag's name
-on the card, in the drawer and in the tag picker.
+on the card, in the drawer and in the tag picker. A tag is edited like a card type — its pencil
+swaps in one row for colour, icon and name, committed together on **Save** — and deleting a tag
+cards still wear warns that it will be removed from all of them, then does exactly that.
 Only the tabs a board can act on are shown, and changes are saved as
 you edit.
 

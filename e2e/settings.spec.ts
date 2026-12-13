@@ -49,8 +49,10 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   await dialog.getByRole('tab', { name: 'Cards' }).click()
 
   // The seeded types carry glyphs beside their names in the list, and the creation forms
-  // wait behind their buttons, placeholders and all.
-  await expect(dialog.locator('[data-type-icon]')).toHaveCount(5)
+  // wait behind their buttons, placeholders and all. Scoped to the Cards panel: the hidden
+  // Tags panel carries its own seeded tag glyphs in the same dialog.
+  const cardsPanel = dialog.locator('#board-settings-panel-cards')
+  await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(5)
   await expect(dialog.getByRole('button', { name: 'New card type' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'New initiative kind' })).toBeVisible()
   await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
@@ -72,14 +74,14 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   await trigger.click()
   await bugIcons.getByRole('button', { name: 'No icon' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(dialog.locator('[data-type-icon]')).toHaveCount(4)
+  await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(4)
 
   // Picking another glyph puts one back beside the name.
   await dialog.getByTitle('Edit Bug').click()
   await dialog.getByRole('button', { name: /Bug type:/ }).click()
   await dialog.getByRole('group', { name: 'Bug type icon' }).getByRole('button', { name: 'Feature icon' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(dialog.locator('[data-type-icon]')).toHaveCount(5)
+  await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(5)
 
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
   await expect(page.locator('[data-card-id="st-signup-validation"] [data-type-icon]')).toBeVisible()
@@ -101,13 +103,23 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
 
-  // Clearing the tag's icon in Board settings falls back to the generic tag mark on the chip.
+  // Editing a tag works like editing a type: behind the pencil, committed only on Save.
+  // A rename abandoned with Cancel never reaches the card.
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Tags' }).click()
+  await dialog.getByTitle('Edit security').click()
+  await dialog.getByLabel('security name').fill('renamed security')
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(dialog.getByText('security', { exact: true })).toBeVisible()
+  await expect(securityChip).toContainText('security')
+
+  // Clearing the tag's icon — inside the edit row, saved — falls back to the generic mark.
+  await dialog.getByTitle('Edit security').click()
   const trigger = dialog.getByRole('button', { name: /security tag:/ })
   await trigger.click()
   await dialog.getByRole('group', { name: 'security tag icon' }).getByRole('button', { name: 'No icon' }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
   await expect(securityChip.locator('[data-type-icon]')).toHaveCount(0)
   await expect(securityChip).toContainText('security')
@@ -115,10 +127,38 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   // Picking a glyph puts one back beside the name.
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   await dialog.getByRole('tab', { name: 'Tags' }).click()
+  await dialog.getByTitle('Edit security').click()
   await dialog.getByRole('button', { name: /security tag:/ }).click()
   await dialog.getByRole('group', { name: 'security tag icon' }).getByRole('button', { name: 'Feature icon' }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
   await expect(securityChip.locator('[data-type-icon]')).toBeVisible()
+})
+
+test('a tag in use can be deleted from Board settings, and leaves every card', async ({ page }) => {
+  await openBoard(page)
+  const securityChip = page.locator('[data-card-id="st-enterprise-sso"] [title="Tag: security"]')
+  await expect(securityChip).toBeVisible()
+
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  const dialog = page.locator('[data-board-settings]')
+  await dialog.getByRole('tab', { name: 'Tags' }).click()
+  await dialog.getByTitle('Remove security').click()
+
+  // The warning names the consequence — and cancelling it changes nothing.
+  const confirm = page.getByRole('dialog', { name: 'Delete the "security" tag?' })
+  await expect(confirm).toBeVisible()
+  await expect(confirm).toContainText('removes it from all of them')
+  await confirm.getByRole('button', { name: 'Cancel' }).click()
+  await expect(securityChip).toBeVisible()
+
+  await dialog.getByTitle('Remove security').click()
+  await page.getByRole('dialog', { name: 'Delete the "security" tag?' }).getByRole('button', { name: 'Delete tag' }).click()
+  await dialog.getByRole('button', { name: 'Close board settings' }).click()
+
+  // The definition is gone, the card is not: it simply no longer wears the tag.
+  await expect(securityChip).toHaveCount(0)
+  await expect(page.locator('[data-card-id="st-enterprise-sso"]')).toContainText('Enterprise SSO')
 })
 
 test('a new tag is created from behind the New tag button', async ({ page }) => {
@@ -139,7 +179,7 @@ test('a new tag is created from behind the New tag button', async ({ page }) => 
   await dialog.getByRole('button', { name: 'Add tag' }).click()
 
   // Created, and the form has closed itself again.
-  await expect(dialog.getByLabel('Probe tag name')).toBeVisible()
+  await expect(dialog.getByText('Probe tag', { exact: true })).toBeVisible()
   await expect(dialog.getByPlaceholder('Define a new tag…')).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'New tag' })).toBeVisible()
 })
