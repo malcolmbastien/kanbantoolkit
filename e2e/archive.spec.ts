@@ -182,7 +182,7 @@ test('auto-archive has no setting anywhere: finished work is filed after a week'
   // page nor Board settings offers a number to change.
   await expect(page.getByLabel('Auto-archive Done after')).toHaveCount(0)
   await openBoard(page)
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Auto-archive Done after')).toHaveCount(0)

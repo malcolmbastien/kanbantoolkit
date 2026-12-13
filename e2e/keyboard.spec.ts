@@ -11,7 +11,7 @@ import { cardsIn, dragCardTo, lane, laneRegion, openBoard } from './support'
 
 test('a dialog keeps the keyboard, and gives it back', async ({ page }) => {
   await openBoard(page)
-  const opener = page.getByRole('button', { name: 'Settings', exact: true })
+  const opener = page.getByRole('button', { name: 'Board settings', exact: true })
   await opener.focus()
   await opener.press('Enter')
 

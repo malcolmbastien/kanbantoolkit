@@ -8,7 +8,7 @@ import { cardsIn, dropAbove, dropAtEnd, laneRegion, openBoard } from './support'
 
 /** Make the board ask for a reason before a move that would exceed a lane's limit. */
 async function askForReasons(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Board settings' }).click()
   const settings = page.locator('[data-board-settings]')
   // Board settings opens on General, where the WIP policy sits beside the board's identity.
   await page.locator('#board-wip').selectOption('justify')
@@ -41,7 +41,7 @@ test('a breach wears the alarm; a full column only says so quietly', async ({ pa
 
   // Bring Backlog to its own count. Meeting the limit is normal: the column keeps its stage
   // colours, loses the tape and gets one quiet line saying the next card would exceed it.
-  await page.getByRole('button', { name: 'Edit board' }).click()
+  await page.getByRole('button', { name: 'Edit layout' }).click()
   await laneRegion(page, 'Backlog')
     .getByRole('button', { name: 'Name, WIP limit and policy' })
     .click()
@@ -128,7 +128,7 @@ test('an initiative section warns from its own rollup, and never holds a card', 
   const section = page.locator(`[data-workflow="initiatives"] [data-section-id="${sectionId}"]`).first()
 
   const setLimit = async (value: string) => {
-    await page.getByRole('button', { name: 'Edit board' }).click()
+    await page.getByRole('button', { name: 'Edit layout' }).click()
     await header.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
     await page.locator('#lane-wip').fill(value)
     await page.locator('#lane-wip').press('Enter')

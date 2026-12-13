@@ -78,7 +78,7 @@ test('the board has no barrier with connections on', async ({ page }) => {
 
 test('board settings has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-atlas')
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   await expect(page.locator('[data-board-settings]')).toBeVisible()
   // The board sits behind the dialog, so its tree keeps the exception it has in every other scan.
   expect(await barriers(page, { nestedInteractive: true })).toEqual([])

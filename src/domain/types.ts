@@ -4,11 +4,16 @@
 // boards. A card's board and cell are explicit Placement records; there is no
 // level or resolution field anywhere.
 
-/** A user-defined issue type. A label + colour — columns come from the board. */
+/**
+ * A user-defined issue type. A label, a colour and optionally an icon — columns come from the
+ * board, and none of the three changes anything derived.
+ */
 export interface IssueType {
   id: string
   name: string
   color: string
+  /** A key into the curated icon set (`typeIcons.ts`), drawn beside the name. Absent: no icon. */
+  icon?: string
 }
 
 /**

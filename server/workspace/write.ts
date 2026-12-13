@@ -328,7 +328,7 @@ export async function appliedItemOf(db: Database, key: string): Promise<{ itemId
 /** Types, templates, periods, objectives and key results, as rows — shared by the import and the document. */
 function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspaceId: string): void {
   for (const type of vocabulary.issueTypes) {
-    add(statements, 'issue_types', { id: type.id, name: type.name, color: type.color }, workspaceId)
+    add(statements, 'issue_types', { id: type.id, name: type.name, color: type.color, icon: value(type.icon) }, workspaceId)
   }
 
   for (const template of vocabulary.boardTemplates) {

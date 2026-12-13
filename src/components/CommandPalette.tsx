@@ -281,7 +281,7 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
         : []),
       ...(editMode || !canDesign || !canDesignBoard(boards.find((b) => b.id === boardId))
         ? []
-        : [{ id: 'action:edit', kind: 'action' as PaletteKind, label: 'Edit board design', hint: 'Lanes, splits and flows', keywords: 'lanes columns rows wip', run: beginEdit }]),
+        : [{ id: 'action:edit', kind: 'action' as PaletteKind, label: 'Edit layout', hint: 'Lanes, splits and flows', keywords: 'lanes columns rows wip layout', run: beginEdit }]),
       { id: 'action:filters', kind: 'action', label: 'Filters', hint: 'Narrow the cards here, across every flow', keywords: 'find narrow', run: toggleFilters },
       { id: 'action:shortcuts', kind: 'action', label: 'Keyboard shortcuts', hint: 'Every key in the app', keywords: 'keys help ? reference', run: openShortcuts },
       ...(canSettings

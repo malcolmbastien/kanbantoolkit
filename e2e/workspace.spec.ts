@@ -178,7 +178,7 @@ test('objectives live on the portfolio board, not in the top bar', async ({ page
 test('the demo is reset from the workspace home, and the demo has no Admin section', async ({ page }) => {
   await openBoard(page)
 
-  // The board's toolbar is for the board. There is no Reset beside Edit board any more.
+  // The board's toolbar is for the board. There is no Reset beside Edit layout any more.
   await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0)
 
   // Make one change that the demo does not have, so the reset has something to undo.

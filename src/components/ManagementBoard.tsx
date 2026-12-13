@@ -16,7 +16,7 @@ import { useMay } from '@/lib/permissions'
 import { usePanScroll } from '@/lib/usePanScroll'
 import { useRevealSelection } from '@/lib/useRevealSelection'
 
-// A board is linked only in Edit board, so the picker is not part of the first download.
+// A board is linked only in Edit layout, so the picker is not part of the first download.
 const LinkBoardDialog = lazy(() =>
   import('./LinkBoardDialog').then((module) => ({ default: module.LinkBoardDialog })),
 )
@@ -196,7 +196,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                           <ExternalLink size={10} /> Open board
                         </button>
                         {/* Unlinking is a change to the board's design, so it belongs with the other
-                            design actions in Edit board — a reader is never offered a control that
+                            design actions in Edit layout — a reader is never offered a control that
                             would silently take a band away. */}
                         {editMode && (
                           <button
@@ -229,7 +229,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
           </div>
         )}
 
-        {/* A link is part of the board's design, so it is made in Edit board — at the foot of the
+        {/* A link is part of the board's design, so it is made in Edit layout — at the foot of the
             board, where a team adds a cards flow, rather than in the section header where it
             competed with reading the bands. */}
         {!portfolio && editMode && (

@@ -265,7 +265,7 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     // called "New card" — so the row is found by the sentence under it.
     await expect(palette.getByRole('button', { name: /New card In this board's default cell/ })).toHaveCount(0)
     await expect(palette.getByRole('button', { name: /New initiative/ })).toHaveCount(0)
-    await expect(palette.getByRole('button', { name: /Edit board design/ })).toHaveCount(0)
+    await expect(palette.getByRole('button', { name: /Edit layout/ })).toHaveCount(0)
     await expect(palette.getByRole('button', { name: /Board settings/ })).toHaveCount(0)
     await grace.keyboard.press('Escape')
   } finally {

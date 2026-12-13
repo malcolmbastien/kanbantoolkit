@@ -155,7 +155,12 @@ test('a narrow bar keeps every view reachable, by name and by click', async ({ p
   await page.getByRole('button', { name: 'More actions' }).click()
   const more = page.getByRole('menu', { name: 'More actions' })
   await expect(more.getByRole('menuitem', { name: 'Keyboard shortcuts' })).toBeVisible()
-  await expect(more.getByRole('menuitem', { name: 'Edit board' })).toBeVisible()
+  await expect(more.getByRole('menuitem', { name: 'Edit layout' })).toBeVisible()
+  // The pair reads in the bar's order here too: layout first, settings after it.
+  const menuOrder = await more.evaluate((el) =>
+    [...el.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim()),
+  )
+  expect(menuOrder.indexOf('Edit layout')).toBeLessThan(menuOrder.indexOf('Board settings'))
   await more.getByRole('menuitem', { name: 'Board settings' }).click()
   await expect(page.locator('[data-board-settings]')).toBeVisible()
   await page.getByRole('button', { name: 'Close board settings' }).click()

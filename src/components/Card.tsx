@@ -19,6 +19,7 @@ import { PersonAvatar } from './PersonAvatar'
 import { PROGRESS_STAGE_ORDER, StageProgressBar, type StageCounts } from './StageProgressBar'
 import { PriorityBadge } from './PriorityBadge'
 import { DueChip } from './DueChip'
+import { TypeIcon } from './TypeIcon'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { MiniHoverCard, MiniHoverReasons } from './MiniHoverCard'
 import type { IssueType, Item, Stage, User } from '@/domain/types'
@@ -162,9 +163,10 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
           <div className="flex flex-wrap items-center gap-1">
             {type && type.id !== NONE_TYPE_ID && (
               <span
-                className="inline-flex items-center rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
+                className="inline-flex items-center gap-1 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
                 style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
               >
+                <TypeIcon icon={type.icon} size={11} />
                 {type.name}
               </span>
             )}
@@ -819,9 +821,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         <div className="flex items-center gap-1.5 px-2 pb-1 pt-2.5">
           {type.id !== NONE_TYPE_ID && (
             <span
-              className="inline-flex min-h-[18px] shrink-0 items-center whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+              className="inline-flex min-h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
             >
+              <TypeIcon icon={type.icon} size={11} />
               {type.name}
             </span>
           )}
@@ -1008,9 +1011,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             <div className="flex items-center gap-1.5">
               {type.id !== NONE_TYPE_ID && (
                 <span
-                  className="inline-flex min-h-[18px] shrink-0 items-center whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+                  className="inline-flex min-h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
                   style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
                 >
+                  <TypeIcon icon={type.icon} size={11} />
                   {type.name}
                 </span>
               )}
@@ -1358,9 +1362,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         >
           {type.id !== NONE_TYPE_ID && (
             <span
-              className="inline-flex min-h-[20px] shrink-0 items-center whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+              className="inline-flex min-h-[20px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
             >
+              <TypeIcon icon={type.icon} size={11} />
               {type.name}
             </span>
           )}
@@ -1453,7 +1458,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
  */
 function symbolEqual(a: CardSymbol, b: CardSymbol): boolean {
   if (a.id !== b.id || a.bucket !== b.bucket || a.title !== b.title) return false
-  if (a.type?.id !== b.type?.id || a.type?.name !== b.type?.name || a.type?.color !== b.type?.color) return false
+  if (a.type?.id !== b.type?.id || a.type?.name !== b.type?.name || a.type?.color !== b.type?.color || a.type?.icon !== b.type?.icon) return false
   if (a.kind?.id !== b.kind?.id || a.kind?.name !== b.kind?.name || a.kind?.color !== b.kind?.color) return false
   if (a.dueDate !== b.dueDate || a.priority !== b.priority || a.blocked !== b.blocked || a.warned !== b.warned) return false
   if (a.blockedReason !== b.blockedReason || a.boardName !== b.boardName || a.flowName !== b.flowName || a.laneName !== b.laneName) return false

@@ -12,6 +12,7 @@ import { boardCsv, csvFilename } from '@/domain/csv'
 import { downloadText } from '@/lib/download'
 import { VocabularySaveError } from './VocabularySaveError'
 import { ColorSwatches } from './ColorSwatches'
+import { TypeIcon, TypeIconSelect } from './TypeIcon'
 
 type SettingsTab = 'general' | 'cards' | 'tags' | 'boards'
 
@@ -83,6 +84,8 @@ export function BoardSettings() {
   const [editingTypeId, setEditingTypeId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [editColor, setEditColor] = useState('#8b5cf6')
+  const [editIcon, setEditIcon] = useState<string | undefined>(undefined)
+  const [newTypeIcon, setNewTypeIcon] = useState<string | undefined>(undefined)
   const [tab, setTab] = useState<SettingsTab>('general')
 
   // A new entry keeps offering a free colour as the vocabulary grows. The key is the colours
@@ -126,7 +129,7 @@ export function BoardSettings() {
   const saveTypeEdit = (id: string) => {
     const name = editName.trim()
     if (!name) return
-    updateIssueType(id, { name, color: editColor })
+    updateIssueType(id, { name, color: editColor, icon: editIcon })
     setEditingTypeId(null)
   }
   const addTagToBoard = () => {
@@ -146,8 +149,9 @@ export function BoardSettings() {
   const addType = () => {
     const name = newTypeName.trim()
     if (!name) return
-    addIssueType(name, newTypeColor)
+    addIssueType(name, newTypeColor, newTypeIcon)
     setNewTypeName('')
+    setNewTypeIcon(undefined)
   }
 
   const label = 'mb-1 block text-micro font-bold uppercase tracking-wide text-slate-600'
@@ -369,7 +373,7 @@ export function BoardSettings() {
                 editingTypeId === t.id ? (
                   // Editing a type is a workspace-wide act — every board that uses it sees
                   // the new name and colour — so it happens in place, deliberately.
-                  <div key={t.id} className={cn(row, 'gap-1')}>
+                  <div key={t.id} className={cn(row, 'flex-wrap gap-1')}>
                     <ColorSwatches value={editColor} onChange={setEditColor} label="Type colour" size="sm" />
                     <input
                       value={editName}
@@ -399,6 +403,9 @@ export function BoardSettings() {
                     >
                       Cancel
                     </button>
+                    <span className="basis-full pl-0.5">
+                      <TypeIconSelect value={editIcon} onChange={setEditIcon} label={`${editName.trim() || t.name} type`} accent={editColor} />
+                    </span>
                   </div>
                 ) : (
                   <div key={t.id} className={cn(row, 'group gap-1.5')}>
@@ -408,6 +415,7 @@ export function BoardSettings() {
                       ) : (
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
                       )}
+                      <TypeIcon icon={t.icon} style={{ color: t.color }} />
                       <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       {board.defaultCardTypeId === t.id && (
                         <span className="shrink-0 rounded bg-slate-800 px-1 py-px text-micro font-semibold uppercase tracking-wide text-white">default</span>
@@ -419,7 +427,7 @@ export function BoardSettings() {
                     {t.id !== NONE_TYPE_ID && (
                       <>
                         <button
-                          onClick={() => { setEditingTypeId(t.id); setEditName(t.name); setEditColor(t.color) }}
+                          onClick={() => { setEditingTypeId(t.id); setEditName(t.name); setEditColor(t.color); setEditIcon(t.icon) }}
                           className="shrink-0 rounded p-1 text-slate-600 transition hover:bg-slate-100 hover:text-slate-700"
                           title={`Edit ${t.name}`}
                         >
@@ -446,7 +454,7 @@ export function BoardSettings() {
                 ),
               )}
             </div>
-            <div className="mt-2 flex items-center gap-1">
+            <div className="mt-2 flex flex-wrap items-center gap-1">
               <ColorSwatches value={newTypeColor} onChange={setNewTypeColor} label="New type colour" />
               <input
                 value={newTypeName}
@@ -468,6 +476,9 @@ export function BoardSettings() {
               >
                 <Plus size={11} /> Add type
               </button>
+              <span className="basis-full pl-0.5">
+                <TypeIconSelect value={newTypeIcon} onChange={setNewTypeIcon} label="New type" accent={newTypeColor} />
+              </span>
             </div>
             {/* A type is the workspace's word, so a refusal is said here, beside the list. */}
             <VocabularySaveError lists={['issueTypes']} />

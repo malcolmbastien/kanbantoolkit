@@ -393,11 +393,15 @@ describe('store actions', () => {
 
   it('custom types can be added, renamed and recoloured', () => {
     const before = s().issueTypes.length
-    s().addIssueType('Risk', '#ef4444')
+    s().addIssueType('Risk', '#ef4444', 'shield')
     const added = s().issueTypes[s().issueTypes.length - 1]
     expect(s().issueTypes.length).toBe(before + 1)
+    expect(added.icon).toBe('shield')
     s().updateIssueType(added.id, { name: 'Threat' })
     expect(s().issueTypes.find((t) => t.id === added.id)?.name).toBe('Threat')
+    // Clearing the icon is an update like any other: the field goes, the type stays.
+    s().updateIssueType(added.id, { icon: undefined })
+    expect(s().issueTypes.find((t) => t.id === added.id)?.icon).toBeUndefined()
   })
 
   it('None is built in: it cannot be added twice, renamed or removed', () => {

@@ -35,6 +35,7 @@ const DescriptionEditor = lazy(() =>
 )
 import { PRIORITY_META, PRIORITY_ORDER } from './PriorityBadge'
 import { DueChip } from './DueChip'
+import { TypeIcon } from './TypeIcon'
 import { FORMER_MEMBER, initialsOf, nameOfUser } from '@/domain/users'
 import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -1823,6 +1824,7 @@ export function ItemPanel({ itemId }: Props) {
                             style={{ backgroundColor: type.color }}
                           />
                         )}
+                        <TypeIcon icon={type.icon} size={13} style={{ color: type.color }} />
                         <span className="min-w-0 truncate">{type.name}</span>
                         <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', typeOpen && 'rotate-180')} />
                       </button>
@@ -1854,6 +1856,7 @@ export function ItemPanel({ itemId }: Props) {
                                   style={{ backgroundColor: t.color }}
                                 />
                               )}
+                              <TypeIcon icon={t.icon} size={13} style={{ color: t.color }} />
                               <span className="flex-1 truncate">{t.name}</span>
                               {item.typeId === t.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
                             </button>

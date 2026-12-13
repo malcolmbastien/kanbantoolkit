@@ -392,7 +392,8 @@ function placementFrom(row: Row): Placement {
 }
 
 function issueTypeFrom(row: Row): IssueType {
-  return { id: text(row.id), name: text(row.name), color: text(row.color) }
+  const icon = text(row.icon)
+  return { id: text(row.id), name: text(row.name), color: text(row.color), ...(icon ? { icon } : {}) }
 }
 
 /**

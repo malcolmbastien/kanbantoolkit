@@ -176,7 +176,7 @@ export function TopBar(props: Props) {
   const board = boards.find((b) => b.id === boardId)
   const portfolio = isPortfolio(board)
   const makesCards = !isAggregating(board)
-  // Edit board is a team's and a programme's act: a portfolio's shape is its objectives, made in the
+  // Edit layout is a team's and a programme's act: a portfolio's shape is its objectives, made in the
   // strategy map, so there is no lane tree there for it to open. A mode already open is finished or
   // cancelled wherever the reader is — it can only have been started on another board.
   const mayDesignThisBoard = mayDesign && canDesignBoard(board)
@@ -424,13 +424,41 @@ export function TopBar(props: Props) {
           <Keyboard size={14} />
         </button>
 
+        {boardActive && (inEditMode || mayDesignThisBoard) &&
+          (inEditMode ? (
+            <>
+              <button
+                onClick={onSaveEdit}
+                className="flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-meta font-semibold text-white hover:bg-emerald-500"
+                title="Save the layout"
+              >
+                <Check size={13} /> <BarLabel>Save</BarLabel>
+              </button>
+              <button
+                onClick={onCancelEdit}
+                className="flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                title="Discard the changes"
+              >
+                <X size={13} /> <BarLabel>Cancel</BarLabel>
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={onEditBoard}
+              className="hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
+              title="Edit layout — split, add and rename lanes"
+            >
+              <Pencil size={13} /> <BarLabel>Edit layout</BarLabel>
+            </button>
+          ))}
+
         {boardActive && !editMode && maySettings && (
           <button
             onClick={onOpenBoardSettings}
             className="hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
-            title={isPortfolio(board) ? 'Settings — title, board type, linked boards' : 'Settings — title, card types, tags, WIP'}
+            title={isPortfolio(board) ? 'Board settings — title, board type, linked boards' : 'Board settings — title, card types, tags, WIP'}
           >
-            <Settings size={13} /> <BarLabel>Settings</BarLabel>
+            <Settings size={13} /> <BarLabel>Board settings</BarLabel>
           </button>
         )}
 
@@ -469,6 +497,19 @@ export function TopBar(props: Props) {
               >
                 <Keyboard size={13} className="shrink-0 text-slate-500" /> Keyboard shortcuts
               </button>
+              {boardActive && mayDesignThisBoard && !inEditMode && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false)
+                    onEditBoard()
+                  }}
+                  className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-100"
+                >
+                  <Pencil size={13} className="shrink-0 text-slate-500" /> Edit layout
+                </button>
+              )}
               {boardActive && !editMode && maySettings && (
                 <button
                   type="button"
@@ -482,50 +523,9 @@ export function TopBar(props: Props) {
                   <Settings size={13} className="shrink-0 text-slate-500" /> Board settings
                 </button>
               )}
-              {boardActive && mayDesignThisBoard && !inEditMode && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreOpen(false)
-                    onEditBoard()
-                  }}
-                  className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-100"
-                >
-                  <Pencil size={13} className="shrink-0 text-slate-500" /> Edit board
-                </button>
-              )}
             </div>
           )}
         </div>
-
-        {boardActive && (inEditMode || mayDesignThisBoard) &&
-          (inEditMode ? (
-            <>
-              <button
-                onClick={onSaveEdit}
-                className="flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-meta font-semibold text-white hover:bg-emerald-500"
-                title="Save the layout"
-              >
-                <Check size={13} /> <BarLabel>Save</BarLabel>
-              </button>
-              <button
-                onClick={onCancelEdit}
-                className="flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
-                title="Discard the changes"
-              >
-                <X size={13} /> <BarLabel>Cancel</BarLabel>
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={onEditBoard}
-              className="hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
-              title="Edit board — split, add and rename lanes"
-            >
-              <Pencil size={13} /> <BarLabel>Edit board</BarLabel>
-            </button>
-          ))}
 
         {/* The one moment a workspace can move to the server, and a change that did not land. */}
         <ImportNotice />

@@ -6,7 +6,7 @@ import { cardsIn, dropAtEnd, lane, laneRegion, openBoard } from './support'
  * each test saves before it asserts — the claim is about the board, not about the draft.
  */
 
-const editBoard = (page: Page) => page.getByRole('button', { name: 'Edit board' }).click()
+const editBoard = (page: Page) => page.getByRole('button', { name: 'Edit layout' }).click()
 const saveBoard = (page: Page) => page.getByRole('button', { name: 'Save' }).click()
 const splitIntoColumns = (page: Page, name: string) =>
   laneRegion(page, name).getByRole('button', { name: 'Split this cell into columns' }).click()
@@ -163,7 +163,7 @@ test('the design controls are not on the working board', async ({ page }) => {
 
 test('board settings is a tabbed modal, and its tabs work from the keyboard', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
 
@@ -213,7 +213,7 @@ test('a new type and kind start from colours the vocabulary is not using', async
     }
   })
 
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
 
@@ -232,7 +232,7 @@ test('a new type and kind start from colours the vocabulary is not using', async
 
   // Kinds are per board: the Growth value stream defines Workstream and Enabler.
   await page.goto('/app?board=b-portfolio')
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const kinds = page.locator('[data-board-settings]')
   await kinds.getByRole('tab', { name: 'Cards', exact: true }).click()
   expect(palette.kinds).not.toContain(await kinds.getByTitle('New kind colour').getAttribute('data-color'))
@@ -240,7 +240,7 @@ test('a new type and kind start from colours the vocabulary is not using', async
 
 test('a vocabulary colour is a preset, named for the reader', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
 
@@ -291,7 +291,7 @@ test('a workflow can carry an optional sub-header, written in edit mode', async 
 
 test('a board type is named, never offered as a setting', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
 

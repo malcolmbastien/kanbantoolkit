@@ -20,7 +20,7 @@ interface Props {
 /**
  * The way a programme board gains a linked board.
  *
- * A link is a design decision, so the control lives in Edit board with the other design actions,
+ * A link is a design decision, so the control lives in Edit layout with the other design actions,
  * at the foot of the board where a team adds a cards flow. Choosing one is worth more than a
  * native select of bare names: each row carries the board's own type — its colour and its icon —
  * so the menu says whether the thing being linked is a team's work or another aggregation of it.

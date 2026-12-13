@@ -361,7 +361,7 @@ test('design mode draws Full and disables the dial, then returns to the choice',
   await openBoard(page)
   await choose(page, 'Summary')
 
-  await page.getByRole('button', { name: 'Edit board', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit layout', exact: true }).click()
   await expect(page.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('radio', { name: 'Summary' })).toBeDisabled()
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toHaveAttribute('data-card-detail', 'full')

@@ -125,7 +125,9 @@ task-master list            # terminal 2
   a `USER6` numbered from an item's position changes when a card is added or a type changes, so it
   is a name that lies about being one — the words on the card are what a person reads and searches
   by.
-- **Issue types are labels + colour.** Columns come from a board's lane tree, never from
+- **Issue types are labels + colour + an optional icon.** The icon is a key into the curated set
+  (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour; absent or unknown draws
+  nothing, and it affects nothing derived. Columns come from a board's lane tree, never from
   the type. Never add a lifecycle to `IssueType`.
 - **A board's lanes are recursive trees, one per flow.** A flow is a record (`BoardFlow`) — id,
   board, kind, name, order — and a lane names its flow (`flowId`). A board has **exactly one

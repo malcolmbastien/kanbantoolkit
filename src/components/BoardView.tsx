@@ -393,7 +393,7 @@ export function BoardView({ requestMove }: Props) {
 /**
  * A workflow's optional sub-header: what this workflow is for, in the board's own words.
  *
- * It is part of the board's design, so it is written in Edit board, in place beside the name. A
+ * It is part of the board's design, so it is written in Edit layout, in place beside the name. A
  * workflow with no line shows only its name and count; an empty line is a legitimate choice, not a
  * missing one. Enter or a click away saves, Escape reverts, and a clear button removes it.
  */

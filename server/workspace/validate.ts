@@ -29,6 +29,7 @@ import type {
   User,
 } from '../../src/domain/types'
 import { safeExternalUrl } from '../../src/domain/externalLink'
+import { isTypeIconKey } from '../../src/domain/typeIcons'
 import { normalizeObjectiveStatus } from '../../src/domain/objectives'
 import type { Vocabulary, Workspace } from './types'
 
@@ -296,14 +297,21 @@ function vocabularyRows(value: unknown, limit: number): Record<string, unknown>[
   return rows
 }
 
-/** One issue type: a label, a colour, and nothing else. */
-const canonicalIssueType = (t: IssueType): IssueType => ({ id: t.id, name: t.name, color: t.color })
+/** One issue type: a label, a colour, and its icon when it carries one. */
+const canonicalIssueType = (t: IssueType): IssueType => ({
+  id: t.id,
+  name: t.name,
+  color: t.color,
+  ...(isTypeIconKey(t.icon) ? { icon: t.icon } : {}),
+})
 
 const parseIssueType = (raw: Record<string, unknown>): IssueType | null => {
   const id = requiredText(raw.id, LIMITS.id)
   const name = requiredText(raw.name, LIMITS.title)
   if (!id || !name) return null
-  return { id, name, color: text(raw.color, 20) || '#64748b' }
+  // An icon key outside the curated set is dropped, like a missing colour is defaulted: one
+  // unknown glyph must not make a whole workspace unreadable. A known key is kept as sent.
+  return { id, name, color: text(raw.color, 20) || '#64748b', ...(isTypeIconKey(raw.icon) ? { icon: raw.icon } : {}) }
 }
 
 /**

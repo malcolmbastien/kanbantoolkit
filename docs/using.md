@@ -32,20 +32,23 @@ explains both.
 ## A board
 
 Every board is a **team**, **program** or **portfolio** board; [Board types](board-types.md) explains
-what each level is for and when to choose it. The level is fixed when the board is made: **Settings**
+what each level is for and when to choose it. The level is fixed when the board is made: **Board settings**
 shows it but does not offer to change it.
 
 **Board settings** is a tabbed dialog. **General** holds the board’s name and description, its WIP
 enforcement, the template a board design can be saved as and the board’s CSV export; **Cards** its card types and its
 initiative kinds, with the type new cards default to; **Tags** its tags; and **Boards** the
 boards a program or portfolio reads beneath it. A type, kind or tag takes its colour from a named
-set of presets — Sky, Violet, Rose, Emerald and so on — rather than a colour wheel. Only the tabs a board can act on are shown, and changes are saved as
+set of presets — Sky, Violet, Rose, Emerald and so on — rather than a colour wheel. A card type can
+also carry an icon, picked there beside its name and colour and cleared to none; it stands beside
+the type's name on every card that carries the type, and a type with none reads exactly as before.
+Only the tabs a board can act on are shown, and changes are saved as
 you edit.
 
 The **Detail** dial in the board’s secondary bar — beside **Archive done** and **Filters** — chooses
 how much of a card the board draws — **Mini**, **Summary** or **Full**. Hover or focus a Mini
 tile to read the card it stands for. It is one person's reading, remembered in this
-browser per board. It changes only the drawing. **Edit board** always shows Full and disables the dial.
+browser per board. It changes only the drawing. **Edit layout** always shows Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
 tag, age, blocked, overdue, due-soon, late start and unowned, plus saved sets. The filters narrow the
@@ -74,7 +77,7 @@ to that item's own strings until the drawer closes or the board changes.
 
 Every board has four fixed stages: **Backlog**, **Not Started**, **In Progress** and **Done**. The
 stage belongs to the column, so a card's status is never a word somebody chose; the shape inside a
-stage is the team's. **Edit board** splits a column into cells, renames them, adds a lane, or removes
+stage is the team's. **Edit layout** splits a column into cells, renames them, adds a lane, or removes
 one. A lane is removed only while it is **empty**: deleting a column never moves a card, and a split
 whose remaining cell holds cards is left as it is rather than folded over them. Any column folds to
 a narrow rail, including the subcolumns of a split — Dev and Test under In Progress can be folded
@@ -85,7 +88,7 @@ independently, and expanding one gives its cards back.
 *The Team Atlas demo board. The initiatives flow sits above the team's Cards flow; both read the same
 four stages, and the cards' progress rolls into the initiatives above them.*
 
-A **portfolio** board has no **Edit board** in the lane sense. Its shape comes from its objectives, which
+A **portfolio** board has no **Edit layout** in the lane sense. Its shape comes from its objectives, which
 are edited on the board itself: **Edit objectives** makes the strategy map editable and brings the
 period controls, key results and re-order controls into it. Read mode stays the map of objectives and the initiatives that
 serve them; its navigation is **Board** alone, because the dashboard, timeline and archive report on
@@ -96,24 +99,24 @@ navigation. It measures its own row: the views keep their
 **names** for as long as the row has room for them, the action labels are the first to go, and
 only when the names themselves no longer fit does each control fall back to its icon — with the
 same words in its tooltip and its accessible name. The three secondary actions (**Keyboard
-shortcuts**, **Settings**, **Edit board**) step into a **More actions** menu on a narrow window.
+shortcuts**, **Edit layout**, **Board settings**) step into a **More actions** menu on a narrow window.
 Where the views still cannot fit, that part of the bar scrolls sideways rather than wrapping, and
 it keeps the board switcher at its head.
 
 A board carries **flows**, each a set of those four columns. It has exactly one **initiatives** flow and **one or more cards flows**: the team's own. Two columns named Backlog can mean different things on different flows, so each
 band names its flow, and a card belongs to exactly one of them.
 
-In **Edit board** a cards flow can be added (**Add a cards flow**), copied, renamed, moved up or
+In **Edit layout** a cards flow can be added (**Add a cards flow**), copied, renamed, moved up or
 down, and removed — but only while it is empty and another cards flow remains, so a board never
 drops to none and work is never thrown away with a column set. **Copy** keeps the flow's columns and
 description under a name ending in “Copy”; its cards stay where they are. A program or portfolio board aggregates other
-boards and has no cards flow of its own. While **Edit board** is open the board switcher is disabled;
+boards and has no cards flow of its own. While **Edit layout** is open the board switcher is disabled;
 the workspace-home link asks before leaving, because leaving would discard the unsaved design.
 
 Folding is a view
 choice, not an edit.
 
-Each workflow can carry an optional line under its name — what it is for. In **Edit board** the field
+Each workflow can carry an optional line under its name — what it is for. In **Edit layout** the field
 sits beside the name; leave it empty and the workflow shows only its name and count.
 
 The drawer, card pips, initiative rollups and external dependencies are explained in [Reading a board](reading-a-board.md).
@@ -128,7 +131,7 @@ and it takes the Initiative type, with the old type recorded in its history. Its
 the cards flow for the initiatives section of the same stage; its kind is left for you to choose.
 It is one card at a time, and offered only where the board has an initiatives cell. Drag a card to
 another cell to move it — including into another cards flow, where the target flow's WIP limit
-applies. A column can carry a **WIP limit**; **Settings** decides what a limit does — show a soft amber
+applies. A column can carry a **WIP limit**; **Board settings** decides what a limit does — show a soft amber
 **At limit** line and count when full, and mark a breach with hazard tape (**visualize**),
 hold the move until a reason is given (**justify**), or refuse it (**block**) — and that policy covers
 every cards flow on the board. An initiatives **section** can carry a WIP limit too, but it only

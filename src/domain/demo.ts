@@ -16,11 +16,11 @@ import type { Board, BoardFlow, BoardTemplate, IssueType, Lane, TemplateFlow, Te
  */
 const issueTypes: IssueType[] = [
   { id: 't-initiative', name: 'Initiative', color: '#6366f1' },
-  { id: 't-story', name: 'User Story', color: '#0ea5e9' },
-  { id: 't-epic', name: 'Epic', color: '#8b5cf6' },
-  { id: 't-bug', name: 'Bug', color: '#f43f5e' },
-  { id: 't-spike', name: 'Spike', color: '#f59e0b' },
-  { id: 't-task', name: 'Task', color: '#64748b' },
+  { id: 't-story', name: 'User Story', color: '#0ea5e9', icon: 'book-open' },
+  { id: 't-epic', name: 'Epic', color: '#8b5cf6', icon: 'layers' },
+  { id: 't-bug', name: 'Bug', color: '#f43f5e', icon: 'bug' },
+  { id: 't-spike', name: 'Spike', color: '#f59e0b', icon: 'flask-conical' },
+  { id: 't-task', name: 'Task', color: '#64748b', icon: 'list-checks' },
   // Not a card type: it is what a decomposition child is, and the panel never offers it.
   { id: 't-subtask', name: 'Sub-task', color: '#94a3b8' },
   // The built-in “no type” — a real label, always available, never edited or removed.

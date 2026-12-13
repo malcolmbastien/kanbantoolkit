@@ -10,7 +10,7 @@ import { cardsIn, flowBand, lane, openBoard } from './support'
  * between two visible trees.
  */
 
-const editBoard = (page: Page) => page.getByRole('button', { name: 'Edit board' }).click()
+const editBoard = (page: Page) => page.getByRole('button', { name: 'Edit layout' }).click()
 const saveBoard = (page: Page) => page.getByRole('button', { name: 'Save' }).click()
 const bands = (page: Page) => page.locator('[data-flow-band]')
 const band = (page: Page, name: string) => flowBand(page, name)

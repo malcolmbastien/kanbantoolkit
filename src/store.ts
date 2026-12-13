@@ -502,7 +502,7 @@ export interface Actions {
   /** Begin from an empty workspace, with the app's own vocabulary and nothing else. */
   startEmptyWorkspace: () => void
 
-  addIssueType: (name: string, color: string) => string
+  addIssueType: (name: string, color: string, icon?: string) => string
   updateIssueType: (id: string, patch: Partial<IssueType>) => void
   removeIssueType: (id: string) => void
 
@@ -1730,12 +1730,12 @@ export const useStore = create<Store>()(
         } as Partial<Store>)
       },
 
-      addIssueType: (name, color) => {
+      addIssueType: (name, color, icon) => {
         const label = name.trim()
         // None is built in: a second one would be two labels with one meaning.
         if (!label || label.toLowerCase() === 'none') return NONE_TYPE_ID
         const id = uid()
-        set({ issueTypes: [...get().issueTypes, { id, name: label, color }] })
+        set({ issueTypes: [...get().issueTypes, { id, name: label, color, ...(icon ? { icon } : {}) }] })
         const boardId = boardOnScreen()
         if (boardId) recordBoardChange(boardId, `added the card type “${label}”`)
         return id

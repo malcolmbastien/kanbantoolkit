@@ -44,7 +44,7 @@ test('a programme board links a board from the foot of the board, in edit mode',
   // action, so it is offered with the others, at the foot of the board.
   await expect(page.getByRole('button', { name: 'Link a board' })).toHaveCount(0)
   await expect(page.getByTitle('Unlink this board')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Edit board' }).click()
+  await page.getByRole('button', { name: 'Edit layout' }).click()
   const trigger = page.getByRole('button', { name: 'Link a board' })
   await expect(trigger).toBeVisible()
   // Unlinking is the other half of the design, so it appears with it — one per linked band.

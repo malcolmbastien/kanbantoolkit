@@ -110,7 +110,7 @@ test('the connections lens draws between the initiatives a portfolio renders', a
 
 test('a portfolio board offers no card-shaped settings', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
 

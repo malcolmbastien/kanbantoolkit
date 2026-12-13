@@ -141,7 +141,7 @@ A board has exactly **one initiatives flow** and **one or more cards flows**.
   named Backlog can then be seen to mean different things.
 - A card belongs to exactly one cards flow. Dragging it into another flow is a move: the target
   flow's columns and WIP limits apply, and the card keeps its identity and history.
-- **Edit board** is where a cards flow is added, copied, renamed, reordered or removed. A flow can only be
+- **Edit layout** is where a cards flow is added, copied, renamed, reordered or removed. A flow can only be
   removed while it is empty, and while another cards flow remains.
 - The board's **WIP enforcement** is board-wide, so a card moved from elsewhere follows the policy
   of the column it lands in. A new card is made from a workflow's own Backlog, or from the toolbar
@@ -171,7 +171,7 @@ as Dev or Test under In Progress becomes its own rail. A folded rail keeps its n
 accent, and expanding it gives the cards back.
 
 Each workflow can also carry an optional line under its name — what the workflow is for, in the
-board's own words. In **Edit board** the line is edited in place beside the name: Enter or a click
+board's own words. In **Edit layout** the line is edited in place beside the name: Enter or a click
 away saves it, Escape reverts, and the clear control removes it. A workflow with no line shows only
 its name and count.
 

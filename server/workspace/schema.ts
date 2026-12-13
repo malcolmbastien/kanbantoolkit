@@ -127,5 +127,8 @@ export const WORKSPACE_SCHEMA = 1
  * 50 adds `board_activity`: a board's own event stream. A database without it cannot record what
  * happened to a board, so the activity drawer would answer with an empty history rather than the
  * truth; refused at the door like every shape before it.
+ *
+ * 53 adds `issue_types.icon`: the optional glyph beside a card type's name. A database without it
+ * has nowhere to keep a chosen icon, so the write is refused rather than silently dropping it.
  */
-export const REQUIRED_SCHEMA = 52
+export const REQUIRED_SCHEMA = 53
