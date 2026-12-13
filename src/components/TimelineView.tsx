@@ -217,13 +217,18 @@ function TimelineLabelRow({
           <span className="block truncate text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700">
             {row.entry.title}
           </span>
-          <span className="block truncate text-micro leading-tight text-slate-500">
+          <span
+            className={cn(
+              'block truncate text-micro leading-tight',
+              early ? 'text-amber-700' : 'text-slate-500',
+            )}
+          >
             {row.entry.boardName ? `${row.entry.boardName} \u00b7 ` : ''}
             {shown}
           </span>
-          <span className="block truncate text-micro leading-tight text-slate-500">
+          <span className={cn('block truncate text-micro leading-tight', early ? 'text-amber-700' : 'text-slate-500')}>
             {notes}
-            {early && <span className="text-amber-700">{' \u00b7 due before target'}</span>}
+            {early && <span>{' \u00b7 due before target'}</span>}
             {rollupNote && <span className="text-slate-500">{` \u00b7 ${rollupNote}`}</span>}
           </span>
         </button>
@@ -277,13 +282,18 @@ function TimelineLabelRow({
         <span className="block truncate text-meta font-medium leading-tight text-slate-800 hover:text-indigo-700">
           {row.entry.title}
         </span>
-        <span className="block truncate text-micro leading-tight text-slate-500">
+        <span
+          className={cn(
+            'block truncate text-micro leading-tight',
+            early ? 'text-amber-700' : 'text-slate-500',
+          )}
+        >
           {row.entry.boardName ? `${row.entry.boardName} \u00b7 ` : ''}
           {shown}
         </span>
-        <span className="block truncate text-micro leading-tight text-slate-500">
+        <span className={cn('block truncate text-micro leading-tight', early ? 'text-amber-700' : 'text-slate-500')}>
           {notes}
-          {early && <span className="text-amber-700">{' \u00b7 due before target'}</span>}
+          {early && <span>{' \u00b7 due before target'}</span>}
           {rollupNote && <span className="text-slate-500">{` \u00b7 ${rollupNote}`}</span>}
         </span>
       </button>
@@ -751,7 +761,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
                     const who = people.map((person) => person.name).join(', ')
                     const label = `${bar.title} \u00b7 ${shown}${bar.boardName ? ` \u00b7 ${bar.boardName}` : ''}${
                       bar.typeName ? ` \u00b7 ${bar.typeName}` : ''
-                    } \u00b7 ${STAGE_LABELS[bar.bucket]}${who ? ` \u00b7 ${who}` : ''}`
+                    } \u00b7 ${STAGE_LABELS[bar.bucket]}${who ? ` \u00b7 ${who}` : ''}${
+                      bar.dueBeforeTarget ? ' \u00b7 due before target' : ''
+                    }`
                     const width = (bar.end - bar.start) * dayPx
                     // A milestone at the right edge would carry its label off the grid; it reads
                     // to the left there instead, so the month column the reader is looking at is
@@ -772,12 +784,14 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         data-timeline-bar-id={bar.id}
                         data-timeline-bucket={bar.bucket}
                         data-timeline-derived={bar.derived ? 'true' : undefined}
+                        data-timeline-bar-due-before-target={bar.dueBeforeTarget ? 'true' : 'false'}
                         {...grouped}
                         onClick={() => openItem(bar.id)}
                         title={label}
                         className={cn(
                           'absolute flex items-center overflow-hidden rounded-md px-1.5 text-left transition hover:brightness-95',
                           bar.derived ? 'border border-dashed shadow-none' : 'shadow-sm',
+                          bar.dueBeforeTarget && 'ring-2 ring-amber-400 ring-inset',
                         )}
                         style={{
                           left: bar.start * dayPx,
@@ -810,6 +824,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         data-timeline-milestone-id={bar.id}
                         data-timeline-bucket={bar.bucket}
                         data-timeline-derived={bar.derived ? 'true' : undefined}
+                        data-timeline-milestone-due-before-target={bar.dueBeforeTarget ? 'true' : 'false'}
                         {...grouped}
                         {...(bar.from === 'due'
                           ? {
@@ -831,10 +846,13 @@ export function TimelineView({ boardId }: { boardId: string }) {
                           data-timeline-milestone-from={bar.from}
                           className={cn(
                             'shrink-0 -translate-x-1/2 shadow-sm',
-                            bar.from === 'end' && 'h-2.5 w-2.5 rotate-45 rounded-[2px] ring-1 ring-inset ring-slate-900/20',
-                            bar.from === 'both' && 'h-2.5 w-2.5 rounded-full ring-1 ring-inset ring-slate-900/20',
+                            bar.from === 'end' && 'h-2.5 w-2.5 rotate-45 rounded-[2px]',
+                            bar.from === 'both' && 'h-2.5 w-2.5 rounded-full',
+                            (bar.from === 'end' || bar.from === 'both') &&
+                              (bar.dueBeforeTarget ? 'ring-2 ring-amber-400' : 'ring-1 ring-inset ring-slate-900/20'),
                             bar.from === 'due' && 'h-2.5 w-2.5 rotate-45 rounded-[2px] ring-1 ring-white/50',
                             bar.from === 'start' && 'h-3 w-3 rounded-full border-[3px] bg-white',
+                            bar.from === 'start' && bar.dueBeforeTarget && 'ring-2 ring-amber-400',
                             bar.derived && 'border-2 border-dashed bg-white shadow-none',
                           )}
                           style={

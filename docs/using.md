@@ -219,8 +219,10 @@ Its parent is set from **Change parent** in the panel or **Set parent…** in th
   progress, so a row remains readable when its bar is outside the visible slice; a small edge pill
   points the way to that bar and brings it into view when pressed. A due date is a rose diamond on
   the row and is named beside the target dates; an item with only a due date is placed on that day.
-  When the promise falls before the target end, the diamond carries an amber ring and the row says
-  **due before target** — the plan would finish after the promise.
+  When the promise falls before the target end, the diamond carries an amber ring, the block wears
+  an amber outline and the row reads its dates and **due before target** in amber — the plan would
+  finish after the promise. A block too narrow to show its title still carries the outline, and the
+  same words travel in its tooltip.
   The grid is one line per day with the weeks and months a shade stronger. The axis begins on the
   earliest dated work and ends on the latest, so it does not open on blank days before the plan; the
   first and last month headers cover only the days inside that span, and a milestone on the final day

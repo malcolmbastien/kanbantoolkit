@@ -227,10 +227,25 @@ test('a Program board groups the plan below its top-level initiatives', async ({
     'data-timeline-due-before-target',
     'true',
   )
+  await expect(page.locator('[data-timeline-milestone-id="init-signup-redesign"]')).toHaveAttribute(
+    'data-timeline-milestone-due-before-target',
+    'true',
+  )
   await expect(page.locator('[data-timeline-due-id="st-payment-retries"]')).toHaveAttribute(
     'data-timeline-due-before-target',
     'false',
   )
+
+  // A span whose promise undercuts its plan wears the warning accent on the block itself, names
+  // the reading in its tooltip, and tints the row's dates. A promise on the planned finish keeps
+  // the ordinary block.
+  const earlySpan = page.locator('[data-timeline-bar-id="st-signup-validation"]')
+  await expect(earlySpan).toHaveAttribute('data-timeline-bar-due-before-target', 'true')
+  await expect(earlySpan).toHaveClass(/ring-amber-400/)
+  await expect(earlySpan).toHaveAttribute('title', /due before target/)
+  const onTimeSpan = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
+  await expect(onTimeSpan).toHaveAttribute('data-timeline-bar-due-before-target', 'false')
+  await expect(onTimeSpan).not.toHaveClass(/ring-amber-400/)
 
   // Collapsing closes the child rows and keeps the heading and the other swimlane.
   await page.locator('[data-timeline-group-toggle="init-revenue"]').click()
