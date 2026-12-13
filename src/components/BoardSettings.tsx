@@ -208,8 +208,8 @@ export function BoardSettings() {
     setNewTypeIcon(undefined)
   }
 
-  const label = 'mb-1 block text-micro font-bold uppercase tracking-wide text-slate-600'
-  const row = 'flex items-center gap-2 rounded border border-slate-200 px-2 py-1.5'
+  const label = 'mb-1 block text-meta font-bold uppercase tracking-wide text-slate-600'
+  const row = 'flex items-center gap-2 rounded border border-slate-200 px-2.5 py-2'
 
   // A conventional settings modal: the identity first, then one tab per kind of setting. A
   // portfolio has no card-shaped settings and hides those tabs rather than showing empty ones.
@@ -249,15 +249,15 @@ export function BoardSettings() {
         aria-modal="true"
         aria-label="Board settings"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
       >
-        <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
-            <Settings size={16} />
+        <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
+            <Settings size={18} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-title font-semibold text-slate-900">Board settings</h2>
-            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro text-slate-600">
+            <h2 className="text-heading font-semibold text-slate-900">Board settings</h2>
+            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-meta text-slate-600">
               <span className="min-w-0 truncate">{board.name}</span>
               <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-semibold text-slate-600">
                 {BAND_STYLES[board.band]?.label ?? board.band}
@@ -269,9 +269,9 @@ export function BoardSettings() {
             onClick={close}
             aria-label="Close board settings"
             title="Close"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
@@ -288,7 +288,7 @@ export function BoardSettings() {
               onClick={() => setTab(entry.id)}
               onKeyDown={moveTab}
               className={cn(
-                '-mb-px border-b-2 px-3 py-2 text-meta font-medium transition',
+                '-mb-px border-b-2 px-4 py-2.5 text-body font-medium transition',
                 activeTab === entry.id
                   ? 'border-indigo-600 text-indigo-700'
                   : 'border-transparent text-slate-600 hover:text-slate-900',
@@ -299,13 +299,13 @@ export function BoardSettings() {
           ))}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-meta">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 text-body">
           <div
             role="tabpanel"
             id="board-settings-panel-general"
             aria-labelledby="board-settings-tab-general"
             hidden={activeTab !== 'general'}
-            className="space-y-4"
+            className="space-y-5"
           >
           {/* Title */}
           <div>
@@ -316,7 +316,7 @@ export function BoardSettings() {
               id="board-title"
               value={board.name}
               onChange={(e) => renameBoard(board.id, e.target.value)}
-              className="w-full rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-800 outline-none focus:ring-2 focus:ring-indigo-400"
+              className="w-full rounded border border-slate-200 px-2 py-1.5 text-title font-medium text-slate-800 outline-none focus:ring-2 focus:ring-indigo-400"
             />
           </div>
 
@@ -331,7 +331,7 @@ export function BoardSettings() {
               onChange={(e) => setBoardDescription(board.id, e.target.value)}
               rows={3}
               placeholder="What this board is for."
-              className="w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-body text-slate-800 outline-none focus:ring-2 focus:ring-indigo-400"
+              className="w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-title text-slate-800 outline-none focus:ring-2 focus:ring-indigo-400"
             />
           </div>
 
@@ -346,14 +346,14 @@ export function BoardSettings() {
                 id="board-wip"
                 value={board.wipEnforcement ?? 'visualize'}
                 onChange={(e) => setBoardWipEnforcement(board.id, e.target.value as 'visualize' | 'justify' | 'block')}
-                className="rounded border border-slate-200 px-1.5 py-1 text-meta"
+                className="rounded border border-slate-200 px-1.5 py-1 text-body"
               >
                 <option value="visualize">Visualize — tint at or over the limit</option>
                 <option value="justify">Justify — ask for a reason to exceed</option>
                 <option value="block">Block — refuse the move</option>
               </select>
               {cardsFlows(flows, board.id).length > 1 && (
-                <p className="mt-1 text-micro text-slate-600">Applies to every flow.</p>
+                <p className="mt-1 text-meta text-slate-600">Applies to every flow.</p>
               )}
             </div>
           )}
@@ -370,18 +370,18 @@ export function BoardSettings() {
                   saveBoardAsTemplate(board.id)
                   setSavedTemplate(true)
                 }}
-                className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
               >
-                <LayoutTemplate size={13} /> Save as template
+                <LayoutTemplate size={15} /> Save as template
               </button>
-              <span className="text-meta text-slate-600">
+              <span className="text-body text-slate-600">
                 {board.band === 'program'
                   ? 'Keeps the initiatives flow and its cells. Not cards or linked boards.'
                   : 'Keeps both flows, the default card type and WIP policy. Not cards or linked boards.'}
               </span>
             </div>
             {savedTemplate && (
-              <p className="mt-1 text-meta font-medium text-emerald-600">
+              <p className="mt-1 text-body font-medium text-emerald-600">
                 Saved as “{board.name}”. Rename it in the board workspace.
               </p>
             )}
@@ -398,9 +398,9 @@ export function BoardSettings() {
                   type="button"
                   data-board-export
                   onClick={exportCsv}
-                  className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                 >
-                  <Download size={13} /> Export CSV
+                  <Download size={15} /> Export CSV
                 </button>
               </div>
             </div>
@@ -416,20 +416,20 @@ export function BoardSettings() {
             id="board-settings-panel-cards"
             aria-labelledby="board-settings-tab-cards"
             hidden={activeTab !== 'cards'}
-            className="space-y-4"
+            className="space-y-5"
           >
             <div className={label}>Card types</div>
-            <p className="mb-1.5 text-micro text-slate-600">
+            <p className="mb-1.5 text-meta text-slate-600">
               Every board offers every type. This one picks what its new cards start as.
             </p>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {types.map((t) =>
                 editingTypeId === t.id ? (
                   // Editing a type is a workspace-wide act — every board that uses it sees
                   // the new name and colour — so it happens in place, deliberately.
                   <div key={t.id} className={cn(row, 'gap-1')}>
-                    <ColorSwatches value={editColor} onChange={setEditColor} label="Type colour" size="sm" />
-                    <TypeIconSelect value={editIcon} onChange={setEditIcon} label={`${editName.trim() || t.name} type`} accent={editColor} size="sm" />
+                    <ColorSwatches value={editColor} onChange={setEditColor} label="Type colour" size="md" />
+                    <TypeIconSelect value={editIcon} onChange={setEditIcon} label={`${editName.trim() || t.name} type`} accent={editColor} size="md" />
                     <input
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
@@ -441,19 +441,19 @@ export function BoardSettings() {
                         }
                         if (e.key === 'Escape') setEditingTypeId(null)
                       }}
-                      className="min-w-0 flex-1 rounded border border-indigo-300 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                      className="min-w-0 flex-1 rounded border border-indigo-300 px-1.5 py-1 text-body outline-none focus:ring-2 focus:ring-indigo-400"
                     />
                     <button
                       onClick={() => saveTypeEdit(t.id)}
                       disabled={!editName.trim()}
-                      className="shrink-0 rounded bg-emerald-600 px-1.5 py-1 text-meta font-medium text-white disabled:opacity-40"
+                      className="shrink-0 rounded bg-emerald-600 px-1.5 py-1 text-body font-medium text-white disabled:opacity-40"
                       title="Save this type"
                     >
                       Save
                     </button>
                     <button
                       onClick={() => setEditingTypeId(null)}
-                      className="shrink-0 rounded border border-slate-200 px-1.5 py-1 text-meta font-medium text-slate-600 hover:border-slate-300"
+                      className="shrink-0 rounded border border-slate-200 px-1.5 py-1 text-body font-medium text-slate-600 hover:border-slate-300"
                       title="Cancel"
                     >
                       Cancel
@@ -463,17 +463,17 @@ export function BoardSettings() {
                   <div key={t.id} className={cn(row, 'group gap-1.5')}>
                     <span className="flex min-w-0 flex-1 items-center gap-1.5">
                       {t.id === NONE_TYPE_ID ? (
-                        <Minus size={13} className="shrink-0 text-slate-400" />
+                        <Minus size={15} className="shrink-0 text-slate-400" />
                       ) : (
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
                       )}
-                      <TypeIcon icon={t.icon} style={{ color: t.color }} />
+                      <TypeIcon icon={t.icon} size={14} style={{ color: t.color }} />
                       <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       {board.defaultCardTypeId === t.id && (
-                        <span className="shrink-0 rounded bg-slate-800 px-1 py-px text-micro font-semibold uppercase tracking-wide text-white">default</span>
+                        <span className="shrink-0 rounded bg-slate-800 px-1 py-px text-meta font-semibold uppercase tracking-wide text-white">default</span>
                       )}
                       {t.id === NONE_TYPE_ID && (
-                        <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">built-in</span>
+                        <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-meta font-semibold uppercase tracking-wide text-slate-600">built-in</span>
                       )}
                     </span>
                     {t.id !== NONE_TYPE_ID && (
@@ -483,7 +483,7 @@ export function BoardSettings() {
                           className="shrink-0 rounded p-1 text-slate-600 transition hover:bg-slate-100 hover:text-slate-700"
                           title={`Edit ${t.name}`}
                         >
-                          <Pencil size={12} />
+                          <Pencil size={14} />
                         </button>
                         <button
                           onClick={() =>
@@ -498,7 +498,7 @@ export function BoardSettings() {
                           className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                           title={`Delete ${t.name}`}
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={14} />
                         </button>
                       </>
                     )}
@@ -522,19 +522,19 @@ export function BoardSettings() {
                     if (e.key === 'Escape') cancelType()
                   }}
                   placeholder="Define a new card type…"
-                  className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                  className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-body outline-none focus:ring-2 focus:ring-indigo-400"
                 />
                 <button
                   disabled={!newTypeName.trim()}
                   onClick={addType}
-                  className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
+                  className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
                   title="Create this type for the whole workspace"
                 >
-                  <Plus size={11} /> Add type
+                  <Plus size={13} /> Add type
                 </button>
                 <button
                   onClick={cancelType}
-                  className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-meta font-medium text-slate-600 hover:border-slate-300"
+                  className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-body font-medium text-slate-600 hover:border-slate-300"
                   title="Cancel"
                 >
                   Cancel
@@ -544,21 +544,21 @@ export function BoardSettings() {
               <div className="mt-2">
                 <button
                   onClick={() => setCreatingType(true)}
-                  className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                   title="Create a new card type for the whole workspace"
                 >
-                  <Plus size={11} /> New card type
+                  <Plus size={13} /> New card type
                 </button>
               </div>
             )}
             {/* A type is the workspace's word, so a refusal is said here, beside the list. */}
             <VocabularySaveError lists={['issueTypes']} />
             <div className="mt-2 flex items-center gap-2">
-              <span className="text-meta text-slate-600">New cards default to</span>
+              <span className="text-body text-slate-600">New cards default to</span>
               <select
                 value={board.defaultCardTypeId ?? defaultCardTypeId(types) ?? ''}
                 onChange={(e) => setBoardDefaultCardType(board.id, e.target.value || undefined)}
-                className="rounded border border-slate-200 px-1.5 py-1 text-meta"
+                className="rounded border border-slate-200 px-1.5 py-1 text-body"
               >
                 {types
                   .map((t) => (
@@ -568,24 +568,24 @@ export function BoardSettings() {
                   ))}
               </select>
             </div>
-            <p className="mt-1 text-micro text-slate-600">
+            <p className="mt-1 text-meta text-slate-600">
               Initiative is reserved for the initiatives workflow. None is built in: always available, never
               edited or removed.
             </p>
 
             <div>
               <div className={label}>Initiative kinds</div>
-              <p className="mb-1.5 text-micro text-slate-600">
+              <p className="mb-1.5 text-meta text-slate-600">
                 This board’s own labels for its initiatives — a bet, a programme, an experiment. Nothing else reads
                 them.
               </p>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className={row}>
-                  <Minus size={13} className="shrink-0 text-slate-400" />
-                  <span className="min-w-0 flex-1 text-meta font-medium text-slate-700">None</span>
-                  <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">built-in</span>
+                  <Minus size={15} className="shrink-0 text-slate-400" />
+                  <span className="min-w-0 flex-1 text-body font-medium text-slate-700">None</span>
+                  <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-meta font-semibold uppercase tracking-wide text-slate-600">built-in</span>
                 </div>
-                {kinds.length === 0 && <p className="text-meta text-slate-600">No kinds of your own yet.</p>}
+                {kinds.length === 0 && <p className="text-body text-slate-600">No kinds of your own yet.</p>}
                 {kinds.map((k) => {
                   const used = initiativesCarrying(items, k.id)
                   return (
@@ -594,16 +594,16 @@ export function BoardSettings() {
                         value={k.color}
                         onChange={(color) => updateInitiativeType(board.id, k.id, { color })}
                         label={`${k.name} colour`}
-                        size="sm"
+                        size="md"
                       />
                       <input
                         value={k.name}
                         onChange={(e) => updateInitiativeType(board.id, k.id, { name: e.target.value })}
                         aria-label={`${k.name} name`}
-                        className="min-w-0 flex-1 rounded border border-transparent px-1 py-0.5 text-meta font-medium text-slate-800 outline-none transition hover:border-slate-200 focus:border-indigo-300"
+                        className="min-w-0 flex-1 rounded border border-transparent px-1 py-0.5 text-body font-medium text-slate-800 outline-none transition hover:border-slate-200 focus:border-indigo-300"
                       />
                       {used > 0 && (
-                        <span className="shrink-0 text-micro text-slate-600">
+                        <span className="shrink-0 text-meta text-slate-600">
                           {used} initiative{used === 1 ? '' : 's'}
                         </span>
                       )}
@@ -617,7 +617,7 @@ export function BoardSettings() {
                         }
                         className="shrink-0 rounded p-0.5 text-slate-600 transition enabled:hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        <Trash2 size={12} />
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   )
@@ -638,19 +638,19 @@ export function BoardSettings() {
                       if (e.key === 'Escape') cancelKind()
                     }}
                     placeholder="Define a new initiative kind…"
-                    className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                    className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-body outline-none focus:ring-2 focus:ring-indigo-400"
                   />
                   <button
                     disabled={!newKindName.trim()}
                     onClick={addKind}
-                    className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
+                    className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
                     title="Create this kind for this board"
                   >
-                    <Plus size={11} /> Add kind
+                    <Plus size={13} /> Add kind
                   </button>
                   <button
                     onClick={cancelKind}
-                    className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-meta font-medium text-slate-600 hover:border-slate-300"
+                    className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-body font-medium text-slate-600 hover:border-slate-300"
                     title="Cancel"
                   >
                     Cancel
@@ -660,10 +660,10 @@ export function BoardSettings() {
                 <div className="mt-2">
                   <button
                     onClick={() => setCreatingKind(true)}
-                    className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                    className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                     title="Create a new initiative kind for this board"
                   >
-                    <Plus size={11} /> New initiative kind
+                    <Plus size={13} /> New initiative kind
                   </button>
                 </div>
               )}
@@ -681,28 +681,28 @@ export function BoardSettings() {
             id="board-settings-panel-tags"
             aria-labelledby="board-settings-tab-tags"
             hidden={activeTab !== 'tags'}
-            className="space-y-4"
+            className="space-y-5"
           >
             <div>
               <div className={label}>Tags</div>
-              <p className="mb-1.5 text-micro text-slate-600">
+              <p className="mb-1.5 text-meta text-slate-600">
                 This board’s own labels for its work. A card can carry several; only a filter reads them.
               </p>
-              <div className="space-y-1">
-                {tags.length === 0 && <p className="text-meta text-slate-600">No tags yet.</p>}
+              <div className="space-y-1.5">
+                {tags.length === 0 && <p className="text-body text-slate-600">No tags yet.</p>}
                 {tags.map((t) =>
                   editingTagId === t.id ? (
                     // Editing a tag is one act like editing a type: the row holds local state
                     // and commits colour, icon and name together on Save — until then, nothing
                     // about the tag has changed anywhere it is read.
                     <div key={t.id} className={cn(row, 'gap-1')}>
-                      <ColorSwatches value={editTagColor} onChange={setEditTagColor} label="Tag colour" size="sm" />
+                      <ColorSwatches value={editTagColor} onChange={setEditTagColor} label="Tag colour" size="md" />
                       <TypeIconSelect
                         value={editTagIcon}
                         onChange={setEditTagIcon}
                         label={`${editTagName.trim() || t.name} tag`}
                         accent={editTagColor}
-                        size="sm"
+                        size="md"
                       />
                       <input
                         value={editTagName}
@@ -716,19 +716,19 @@ export function BoardSettings() {
                           if (e.key === 'Escape') setEditingTagId(null)
                         }}
                         aria-label={`${t.name} name`}
-                        className="min-w-0 flex-1 rounded border border-indigo-300 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                        className="min-w-0 flex-1 rounded border border-indigo-300 px-1.5 py-1 text-body outline-none focus:ring-2 focus:ring-indigo-400"
                       />
                       <button
                         onClick={() => saveTagEdit(t.id)}
                         disabled={!editTagName.trim()}
-                        className="shrink-0 rounded bg-emerald-600 px-1.5 py-1 text-meta font-medium text-white disabled:opacity-40"
+                        className="shrink-0 rounded bg-emerald-600 px-1.5 py-1 text-body font-medium text-white disabled:opacity-40"
                         title="Save this tag"
                       >
                         Save
                       </button>
                       <button
                         onClick={() => setEditingTagId(null)}
-                        className="shrink-0 rounded border border-slate-200 px-1.5 py-1 text-meta font-medium text-slate-600 hover:border-slate-300"
+                        className="shrink-0 rounded border border-slate-200 px-1.5 py-1 text-body font-medium text-slate-600 hover:border-slate-300"
                         title="Cancel"
                       >
                         Cancel
@@ -738,11 +738,11 @@ export function BoardSettings() {
                     <div key={t.id} className={cn(row, 'group gap-1.5')}>
                       <span className="flex min-w-0 flex-1 items-center gap-1.5">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
-                        <TypeIcon icon={t.icon} style={{ color: t.color }} />
+                        <TypeIcon icon={t.icon} size={14} style={{ color: t.color }} />
                         <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       </span>
                       {itemsCarryingTag(items, t.id) > 0 && (
-                        <span className="shrink-0 text-micro text-slate-600">
+                        <span className="shrink-0 text-meta text-slate-600">
                           {itemsCarryingTag(items, t.id)} item{itemsCarryingTag(items, t.id) === 1 ? '' : 's'}
                         </span>
                       )}
@@ -756,14 +756,14 @@ export function BoardSettings() {
                         className="shrink-0 rounded p-1 text-slate-600 transition hover:bg-slate-100 hover:text-slate-700"
                         title={`Edit ${t.name}`}
                       >
-                        <Pencil size={12} />
+                        <Pencil size={14} />
                       </button>
                       <button
                         onClick={() => deleteTag(t.id, t.name, itemsCarryingTag(items, t.id))}
                         className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                         title={`Remove ${t.name}`}
                       >
-                        <Trash2 size={12} />
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   ),
@@ -785,19 +785,19 @@ export function BoardSettings() {
                       if (e.key === 'Escape') cancelTag()
                     }}
                     placeholder="Define a new tag…"
-                    className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                    className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-body outline-none focus:ring-2 focus:ring-indigo-400"
                   />
                   <button
                     disabled={!newTagName.trim()}
                     onClick={addTagToBoard}
-                    className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-meta font-medium text-white disabled:opacity-40"
+                    className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
                     title="Create this tag for this board"
                   >
-                    <Plus size={11} /> Add tag
+                    <Plus size={13} /> Add tag
                   </button>
                   <button
                     onClick={cancelTag}
-                    className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-meta font-medium text-slate-600 hover:border-slate-300"
+                    className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-body font-medium text-slate-600 hover:border-slate-300"
                     title="Cancel"
                   >
                     Cancel
@@ -807,10 +807,10 @@ export function BoardSettings() {
                 <div className="mt-2">
                   <button
                     onClick={() => setCreatingTag(true)}
-                    className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                    className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                     title="Create a new tag for this board"
                   >
-                    <Plus size={11} /> New tag
+                    <Plus size={13} /> New tag
                   </button>
                 </div>
               )}
@@ -825,10 +825,10 @@ export function BoardSettings() {
               id="board-settings-panel-boards"
               aria-labelledby="board-settings-tab-boards"
               hidden={activeTab !== 'boards'}
-              className="space-y-4"
+              className="space-y-5"
             >
               <div className={label}>Linked boards</div>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {linked.map((id) => {
                   const b = boards.find((x) => x.id === id)
                   if (!b) return null
@@ -837,11 +837,11 @@ export function BoardSettings() {
                       <input type="checkbox" checked onChange={() => removeLinkedBoard(board.id, id)} />
                       <span className="flex-1 text-slate-700">{b.name}</span>
                       {b.archived && (
-                        <span className="shrink-0 rounded bg-slate-200 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">
+                        <span className="shrink-0 rounded bg-slate-200 px-1 py-px text-meta font-semibold uppercase tracking-wide text-slate-600">
                           archived
                         </span>
                       )}
-                      <span className="shrink-0 text-micro uppercase tracking-wide text-slate-600">{BAND_STYLES[b.band]?.label ?? '—'}</span>
+                      <span className="shrink-0 text-meta uppercase tracking-wide text-slate-600">{BAND_STYLES[b.band]?.label ?? '—'}</span>
                     </label>
                   )
                 })}
@@ -849,21 +849,21 @@ export function BoardSettings() {
                   <label key={b.id} className={cn(row, 'cursor-pointer opacity-70')}>
                     <input type="checkbox" checked={false} onChange={() => addLinkedBoard(board.id, b.id)} />
                     <span className="flex-1 text-slate-700">{b.name}</span>
-                    <span className="shrink-0 text-micro uppercase tracking-wide text-slate-600">{BAND_STYLES[b.band]?.label ?? '—'}</span>
+                    <span className="shrink-0 text-meta uppercase tracking-wide text-slate-600">{BAND_STYLES[b.band]?.label ?? '—'}</span>
                   </label>
                 ))}
                 {linked.length === 0 && candidates.length === 0 && (
-                  <p className="text-meta text-slate-600">No boards to link.</p>
+                  <p className="text-body text-slate-600">No boards to link.</p>
                 )}
               </div>
-              <p className="mt-1 flex items-center gap-1 text-micro text-slate-600">
-                <Target size={10} /> Teams or coordination boards, at any depth. A board cannot sit under its own
+              <p className="mt-1 flex items-center gap-1 text-meta text-slate-600">
+                <Target size={12} /> Teams or coordination boards, at any depth. A board cannot sit under its own
                 descendant.
               </p>
               {/* Said here because this is where the link is made, and a portfolio is the one board
                   whose surface will not show it. */}
               {portfolio && (
-                <p className="mt-1 text-micro text-slate-600">
+                <p className="mt-1 text-meta text-slate-600">
                   A portfolio shows no bands. Its surface is its objectives and the initiatives that serve them.
                 </p>
               )}
@@ -871,11 +871,11 @@ export function BoardSettings() {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4">
           <button
             type="button"
             onClick={close}
-            className="rounded-md bg-indigo-600 px-3 py-1.5 text-meta font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+            className="rounded-md bg-indigo-600 px-3 py-1.5 text-body font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
           >
             Done
           </button>
