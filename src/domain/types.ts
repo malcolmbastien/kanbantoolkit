@@ -62,6 +62,23 @@ export type SplitOrientation = 'columns' | 'rows'
  */
 export type Stage = 'backlog' | 'notStarted' | 'inProgress' | 'done'
 
+/** A cell where work waits for the next step, or where it is being done. */
+export type LaneKind = 'queue' | 'activity'
+
+/** One condition a card meets before it leaves a cell. The text is at most 2,000 characters. */
+export interface ExitCriterion {
+  id: string
+  text: string
+}
+
+/** A tick on one criterion: when, by whom and an optional note. It belongs to the card. */
+export interface CriterionCheck {
+  criterionId: string
+  at: number
+  by?: string
+  note?: string
+}
+
 /**
  * A LeanKit lane. A lane with no children is a leaf **cell** that holds cards.
  * A lane with children is a **container**; `orientation` says how its children
@@ -99,6 +116,10 @@ export interface Lane {
    * Shown on the lane header via an info icon when present.
    */
   description?: string
+  /** Whether work waits here (`queue`) or is being done (`activity`). Absent is not set. A mark only. */
+  kind?: LaneKind
+  /** What a card meets before it leaves this cell, at most 50. Shown, never enforced. */
+  exitCriteria?: ExitCriterion[]
 }
 
 /**
@@ -295,6 +316,12 @@ export interface ChecklistEntry {
   id: string
   text: string
   done: boolean
+  /** Who the point is for: a person's id from `users`. */
+  assigneeId?: string
+  /** The day the point is due, `YYYY-MM-DD`. */
+  dueDate?: string
+  /** When the point was ticked, in milliseconds. Set on ticking, cleared on unticking. */
+  doneAt?: number
 }
 
 export interface ItemLogEntry {
@@ -343,6 +370,26 @@ export interface ItemLogEntry {
   boardId?: string
 }
 
+/**
+ * A file on a card. The record is the workspace's; the bytes are kept by the server's storage and
+ * reached through a short-lived address, never through this record. Not part of the workspace file:
+ * a card carries no list of its files, and the server answers them on their own route.
+ */
+export interface Attachment {
+  id: string
+  itemId: string
+  /** The name the file arrived with, as given. Kept here and nowhere else. */
+  fileName: string
+  contentType: string
+  /** In bytes. */
+  size: number
+  /** Hex SHA-256 of the content, when it is known. */
+  sha256?: string
+  /** Epoch milliseconds. */
+  createdAt: number
+  createdById?: string
+}
+
 /** A card, without any board/state/level field. */
 export interface Item {
   id: string
@@ -367,6 +414,22 @@ export interface Item {
   tagIds?: string[]
   /** Assignee user ids (see `User`). A card or initiative can have several. */
   assignees?: string[]
+  /**
+   * The card's own colour: six lower-case hex digits, no `#`. A mark the team puts on a card, not a
+   * type or a status, so it never affects rollup, WIP or a dependency. Absent is no colour.
+   */
+  color?: string
+  /**
+   * Cards this one is related to, at most 200, never itself, no repeats. The relation is stored on
+   * one card and means the same to both: read it with `relatedOf`. It is a pointer, not a
+   * dependency, so it never affects status, rollup or WIP.
+   */
+  relatedIds?: string[]
+  /**
+   * Ticks on the exit criteria of the cells this card has sat in, at most 500, one per criterion.
+   * They stay on the card when it leaves a cell and never affect status, rollup or WIP.
+   */
+  criteriaChecks?: CriterionCheck[]
   /**
    * Priority — a judgement the team makes, so unlike level, dependency state and status
    * it is stored rather than derived. It never affects rollup, WIP or status.

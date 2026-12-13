@@ -25,6 +25,8 @@ import {
   statusOf,
   withChecklistEntry,
   withChecklistEntryText,
+  withChecklistEntryAssignee,
+  withChecklistEntryDue,
   withToggledChecklistEntry,
   withoutChecklistEntry,
   uncommittedBelow,
@@ -633,6 +635,20 @@ describe('checklist — sub-tasks inside a card', () => {
     expect(checklistProgress(c)).toEqual({ done: 2, total: 3 })
   })
 
+  it('stamps doneAt on ticking, clears it on unticking, and sets or clears who and when due', () => {
+    const start = card([{ id: 'a', text: 'One', done: false }])
+    const ticked = withToggledChecklistEntry(start, 'a', 1_765_500_000_000)
+    expect(ticked.checklist?.[0].doneAt).toBe(1_765_500_000_000)
+    const unticked = withToggledChecklistEntry(ticked, 'a', 1_765_500_000_001)
+    expect(unticked.checklist?.[0]).toEqual({ id: 'a', text: 'One', done: false })
+    expect('doneAt' in (unticked.checklist?.[0] ?? {})).toBe(false)
+
+    const planned = withChecklistEntryDue(withChecklistEntryAssignee(start, 'a', 'u1'), 'a', '2026-12-20')
+    expect(planned.checklist?.[0]).toEqual({ id: 'a', text: 'One', done: false, assigneeId: 'u1', dueDate: '2026-12-20' })
+    const cleared = withChecklistEntryDue(withChecklistEntryAssignee(planned, 'a', undefined), 'a', undefined)
+    expect(cleared.checklist?.[0]).toEqual({ id: 'a', text: 'One', done: false })
+  })
+
   it('adds, ticks and removes an entry without touching the others', () => {
     const start = card([{ id: 'a', text: 'One', done: true }])
     const added = withChecklistEntry(start, { id: 'b', text: 'Two', done: false })
@@ -642,17 +658,17 @@ describe('checklist — sub-tasks inside a card', () => {
     ])
 
     // Ticking is a toggle, and it leaves the entries it was not asked about alone.
-    const ticked = withToggledChecklistEntry(added, 'b')
+    const ticked = withToggledChecklistEntry(added, 'b', 1_765_500_000_000)
     expect(ticked.checklist?.[1].done).toBe(true)
     expect(ticked.checklist?.[0]).toEqual({ id: 'a', text: 'One', done: true })
-    expect(withToggledChecklistEntry(ticked, 'b').checklist?.[1].done).toBe(false)
+    expect(withToggledChecklistEntry(ticked, 'b', 1_765_500_000_001).checklist?.[1].done).toBe(false)
 
-    expect(withoutChecklistEntry(ticked, 'a').checklist).toEqual([{ id: 'b', text: 'Two', done: true }])
+    expect(withoutChecklistEntry(ticked, 'a').checklist).toEqual([{ id: 'b', text: 'Two', done: true, doneAt: 1_765_500_000_000 }])
 
     // Every edit tolerates a card that has no checklist yet, and an entry that is not there.
     expect(withChecklistEntry(card(), { id: 'x', text: 'X', done: false }).checklist).toHaveLength(1)
     expect(withoutChecklistEntry(card(), 'nope').checklist).toEqual([])
-    expect(withToggledChecklistEntry(card(), 'nope').checklist).toEqual([])
+    expect(withToggledChecklistEntry(card(), 'nope', 0).checklist).toEqual([])
 
     // ...and none of them mutates what it was given.
     expect(start.checklist).toEqual([{ id: 'a', text: 'One', done: true }])

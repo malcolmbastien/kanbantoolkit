@@ -82,6 +82,8 @@ A route that needs a scope your token does not have answers `403 scope_required`
 | `PATCH /items/{itemId}` | `items:write` | change its fields, or block and unblock it; `baseRev` is required |
 | `POST /items/{itemId}/dependencies` | `items:write` | make it wait on another item; the domain refuses a self-link, a parent or descendant, and a loop |
 | `DELETE /items/{itemId}/dependencies/{dependsOnId}` | `items:write` | remove the link |
+| `GET /items/{itemId}/attachments` | `items:read` | the files on the item, oldest first: `{ data }` with `id`, `itemId`, `fileName`, `contentType`, `size`, `sha256`, `createdAt` and `createdById` |
+| `POST /items/{itemId}/attachments` | `items:write` | put a file on the item, as `multipart/form-data` with the field `file`, and optionally `id`, `createdAt` and `sha256` |
 | `POST /boards/{boardId}/items/{itemId}/move` | `items:write` | move it into a cell, at a position |
 | `POST /boards/{boardId}/items/{itemId}/promote` | `items:write` | turn one card into an initiative: the same item, moved to the initiatives section of its stage |
 | `GET /objectives` | `boards:read` | objectives with their completeness and key results |
@@ -124,6 +126,19 @@ parent or descendant, and any link that would close a loop are refused rather th
 dependent item's history records the link and its revision moves; `GET /items/{id}` answers both
 directions as `dependsOn` (what it waits for) and `blocks` (what waits on it). Adding a link twice is
 the same link, not a second one.
+
+An **attachment** is a file on an item, kept in the instance's S3-compatible bucket. Its upload is
+`multipart/form-data`, not JSON: the field `file` carries the file (at most 25 MB, `413` above that),
+its name is kept as given (at most 255 characters), and a file sent without a type is stored as
+`application/octet-stream`. Three optional fields make an import repeatable: `id` (letters, digits,
+`.`, `_` and `-`, at most 100), `createdAt` in epoch milliseconds, and `sha256`, the hex digest of the
+file. A new file answers `201`. An `id` that is already this item's answers `200` with the stored
+record and uploads nothing, when the request sends no `sha256` or the stored one. A different
+`sha256` under that `id` means the file has changed: `409 checksum_conflict`, and nothing is stored
+or changed. An `id` used by another item is `409 conflict`. A `sha256` that does not match the bytes
+is `422 checksum_mismatch`, and nothing is stored. An instance without a bucket answers
+`503 not_configured`. The file's bytes are not part of v1: the app downloads them through a
+five-minute signed address.
 
 A note is an item-log entry of kind `noted`. It may carry `mentions`, a list of user ids beside the
 note text; a mention is part of the note, not a thread, and the typed `@Name` stays in `note`.

@@ -47,8 +47,8 @@ ENV NODE_ENV=production \
 WORKDIR /app
 
 # Production dependencies only. The server is bundled JavaScript now, so `tsx` and the build tools
-# are development dependencies; what remains here is the three packages the bundle calls at runtime
-# (`hono`, `@hono/node-server`, `ws`).
+# are development dependencies; what remains here is the packages the bundle calls at runtime
+# (`hono`, `@hono/node-server`, `ws`, and the S3 client and presigner for card files).
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 

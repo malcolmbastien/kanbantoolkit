@@ -27,6 +27,7 @@ import { v1Routes } from './v1/routes'
 import { mcpRoutes } from './mcp/http'
 import { scimAdminRoutes, scimRoutes } from './scim/routes'
 import { watchRoutes } from './watch'
+import { attachmentRoutes } from './attachments'
 import { mailRoutes } from './mail-routes'
 import { meRoutes } from './me'
 import { workspaceMembersRoutes } from './workspace-members'
@@ -47,8 +48,8 @@ const PER_HOUR = 30
 /**
  * How large a request body may be, before it is read into memory.
  *
- * Most writes are one card, one note or one event, so two megabytes is generous. Two documents are
- * whole-workspace writes — an import, the board design, the vocabulary — and the backup restore is
+ * Most writes are one card, one note or one event, so two megabytes is generous. Some documents are
+ * whole-workspace writes — an import (session or API), the board design, the vocabulary — and the backup restore is
  * a database file. Each gets its own ceiling rather than making every route pay for the largest.
  * The error report keeps its small cap, and the unauthenticated doors get a small one of their own
  * so a flood cannot allocate before the rate limit is consulted.
@@ -57,11 +58,16 @@ const DEFAULT_BODY = 2 * 1024 * 1024
 const DOCUMENT_BODY = 16 * 1024 * 1024
 const RESTORE_BODY = 64 * 1024 * 1024
 const DOOR_BODY = 64 * 1024
+/** A card's file is at most 25 MB; the multipart envelope around it gets one more. */
+const ATTACHMENT_BODY = 26 * 1024 * 1024
+const ATTACHMENT_UPLOAD = /^\/api\/(workspace|v1)\/items\/[^/]+\/attachments$/
 
 function bodyLimitFor(path: string): number {
   if (path === '/api/errors') return MAX_BODY
   if (path === '/api/admin/backups/restore') return RESTORE_BODY
-  if (path === '/api/workspace/import' || path === '/api/workspace/structure' || path === '/api/workspace/vocabulary') {
+  if (ATTACHMENT_UPLOAD.test(path)) return ATTACHMENT_BODY
+  // The import over the API is the same document as the session route's; a script posts the whole file.
+  if (path === '/api/workspace/import' || path === '/api/v1/workspace' || path === '/api/workspace/structure' || path === '/api/workspace/vocabulary') {
     return DOCUMENT_BODY
   }
   if (path.startsWith('/api/auth/') || path.startsWith('/api/invite/')) return DOOR_BODY
@@ -242,6 +248,7 @@ export function createApp(runtime: Runtime, extras: AppExtras = {}) {
   app.route('/api/admin/workspace', workspaceMembersRoutes(runtime))
   app.route('/api/workspace', workspaceRoutes(runtime))
   app.route('/api/workspace', watchRoutes(runtime))
+  app.route('/api/workspace', attachmentRoutes(runtime))
   app.route('/api/mail', mailRoutes(runtime))
   // The supported surface (task 169): the same rules, a contract instead of a client's habits.
   app.route('/api/v1', v1Routes(runtime))

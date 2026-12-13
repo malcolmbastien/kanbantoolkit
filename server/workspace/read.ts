@@ -17,8 +17,11 @@ import type {
   BoardBand,
   BoardFlow,
   BoardTemplate,
+  ChecklistEntry,
+  CriterionCheck,
   Edge,
   EdgeKind,
+  ExitCriterion,
   Item,
   ItemLink,
   ItemLogEntry,
@@ -26,6 +29,7 @@ import type {
   IssueType,
   KeyResult,
   Lane,
+  LaneKind,
   Objective,
   Period,
   Placement,
@@ -168,6 +172,10 @@ function laneFrom(row: Row): Lane {
   if (limit !== undefined) lane.wipLimit = limit
   const description = maybeText(row.description)
   if (description !== undefined) lane.description = description
+  const kind = maybeText(row.kind)
+  if (kind !== undefined) lane.kind = kind as LaneKind
+  const criteria = parse<ExitCriterion[]>(row.exit_criteria)
+  if (criteria !== undefined) lane.exitCriteria = criteria
   return lane
 }
 
@@ -233,6 +241,12 @@ function itemFrom(row: Row, checklist: Row[], log: Row[]): Item {
     if (tagIds !== undefined) item.tagIds = tagIds
     const assignees = parse<string[]>(row.assignees)
     if (assignees !== undefined) item.assignees = assignees
+    const color = maybeText(row.color)
+    if (color !== undefined) item.color = color
+    const relatedIds = parse<string[]>(row.related_ids)
+    if (relatedIds !== undefined) item.relatedIds = relatedIds
+    const checks = parse<CriterionCheck[]>(row.criteria_checks)
+    if (checks !== undefined) item.criteriaChecks = checks
     const priority = maybeText(row.priority)
     if (priority !== undefined) item.priority = priority as Item['priority']
     const start = maybeText(row.target_start_date)
@@ -262,11 +276,16 @@ function itemFrom(row: Row, checklist: Row[], log: Row[]): Item {
     if (discarded !== undefined) item.discarded = discarded
 
     if (checklist.length) {
-      item.checklist = checklist.map((entry) => ({
-        id: text(entry.id),
-        text: text(entry.text),
-        done: entry.done === 1,
-      }))
+      item.checklist = checklist.map((entry) => {
+        const point: ChecklistEntry = { id: text(entry.id), text: text(entry.text), done: entry.done === 1 }
+        const assigneeId = maybeText(entry.assignee_id)
+        if (assigneeId !== undefined) point.assigneeId = assigneeId
+        const dueDate = maybeText(entry.due_date)
+        if (dueDate !== undefined) point.dueDate = dueDate
+        const doneAt = maybeCount(entry.done_at)
+        if (doneAt !== undefined) point.doneAt = doneAt
+        return point
+      })
     }
 
     if (log.length) item.log = log.map(logEntryFrom)

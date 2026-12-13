@@ -53,6 +53,24 @@ export function WarningBadge({ label, why, tone = 'watch' }: { label: string; wh
 }
 
 /**
+ * The card's own colour, as a narrow strip down its left edge.
+ *
+ * A mark the team chose, drawn only when there is one. It says nothing about state: the rose rail of
+ * a blocked card and the type stripe on the top edge keep their own meaning.
+ */
+export function ColorStrip({ color }: { color: string | undefined }) {
+  if (!color) return null
+  return (
+    <span
+      aria-hidden
+      data-card-colour={color}
+      className="pointer-events-none absolute inset-y-0 left-0 z-10 w-1"
+      style={{ backgroundColor: `#${color}` }}
+    />
+  )
+}
+
+/**
  * The initiative's kind, as a band across the top.
  *
  * **A header is drawn only when there is something to put in it.** An initiative wearing no kind

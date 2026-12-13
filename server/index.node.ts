@@ -27,6 +27,7 @@ import { openSqlite } from './sqlite'
 import { devAuthProblem, isProduction, publicUrlProblem, saltProblem, trustProxy, workspaceName } from './config'
 import { JOBS, jobEnabled, runJob } from './jobs'
 import { fileBackups } from './file-backup'
+import { s3Blobs, s3ConfigFrom } from './blobs/s3'
 import { record } from './audit'
 
 const port = Number(process.env.PORT ?? 8787)
@@ -151,6 +152,14 @@ const version = (JSON.parse(readFileSync(new URL('../package.json', import.meta.
 const backups = databasePath === ':memory:' ? undefined : fileBackups(databasePath)
 
 /**
+ * A card's files, when the operator named a bucket (`S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`,
+ * `S3_SECRET_KEY`). Without all four there is no store, and the attachment routes say so rather than
+ * failing at the first upload. The SDK is imported here and only here, so the Worker never bundles it.
+ */
+const s3 = s3ConfigFrom(process.env)
+const blobs = s3 ? s3Blobs(s3) : undefined
+
+/**
  * The peer each request arrived from, captured from Node's socket.
  *
  * The runtime's `clientIp` receives a `Request`, and an address header on it is a claim rather than
@@ -176,6 +185,7 @@ const app = createApp(
     ...(live && { live: { publish: (_env: unknown, workspaceId: string, revision: number) => publish(workspaceId, revision) } }),
     ...(mail && { mail }),
     ...(backups && { backups }),
+    ...(blobs && { blobs }),
     ...(version && { version }),
   },
   {

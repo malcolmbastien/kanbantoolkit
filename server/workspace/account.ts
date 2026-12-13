@@ -18,6 +18,8 @@
 
 import { DEFAULT_WORKSPACE_NAME } from '../config'
 import type { Database } from '../db'
+import { blobKey, type BlobStore } from '../blobs/store'
+import { logError, logWarn } from '../log'
 import type { Statement } from '../db'
 
 /** What this workspace is called — the name a person types to end it. */
@@ -117,8 +119,13 @@ export async function ensurePersonRow(
   )
 }
 
-export async function deleteWorkspace(db: Database, workspaceId: string, audit: Statement): Promise<void> {
+export async function deleteWorkspace(db: Database, workspaceId: string, audit: Statement, blobs?: BlobStore): Promise<void> {
+  // The files are read before their rows go, so their objects can be removed after the transaction.
+  const files = await db.all<{ id: string; item_id: string }>('SELECT id, item_id FROM attachments WHERE workspace_id = ?1', [
+    workspaceId,
+  ])
   await db.batch([
+    { sql: 'DELETE FROM attachments WHERE workspace_id = ?1', params: [workspaceId] },
     // Children first, through the parent the scope already names.
     { sql: 'DELETE FROM item_checklist WHERE item_id IN (SELECT id FROM items WHERE workspace_id = ?1)', params: [workspaceId] },
     { sql: 'DELETE FROM item_log WHERE item_id IN (SELECT id FROM items WHERE workspace_id = ?1)', params: [workspaceId] },
@@ -170,4 +177,25 @@ export async function deleteWorkspace(db: Database, workspaceId: string, audit: 
     // a second time and keep this path and a single removal identical.
     ...accountRemovalStatements('id IN (SELECT user_id FROM workspace_members WHERE workspace_id = ?1)', [workspaceId]),
   ])
+  await removeFiles(files, workspaceId, blobs)
+}
+
+/**
+ * The objects of a deleted workspace's files. The workspace is already gone, so a failure here is
+ * written to the log and does not undo or stop the deletion: an object left behind is the operator's
+ * to clear, a half-deleted workspace would be everybody's problem. The log names ids, never a file.
+ */
+async function removeFiles(files: Array<{ id: string; item_id: string }>, workspaceId: string, blobs?: BlobStore): Promise<void> {
+  if (!files.length) return
+  if (!blobs) {
+    logWarn('attachments.remove.unconfigured', { workspaceId, files: files.length })
+    return
+  }
+  for (const file of files) {
+    try {
+      await blobs.remove(blobKey(workspaceId, file.item_id, file.id))
+    } catch (error) {
+      logError('attachments.remove.failed', { workspaceId, attachmentId: file.id, error })
+    }
+  }
 }

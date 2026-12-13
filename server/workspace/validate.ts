@@ -11,6 +11,7 @@ import type {
   BoardFlow,
   BoardTemplate,
   ChecklistEntry,
+  CriterionCheck,
   Edge,
   InitiativeType,
   Item,
@@ -28,6 +29,7 @@ import type {
   TemplateLane,
   User,
 } from '../../src/domain/types'
+import { MAX_CRITERIA_CHECKS } from '../../src/domain/exitCriteria'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { normalizeObjectiveStatus } from '../../src/domain/objectives'
 import type { Vocabulary, Workspace } from './types'
@@ -37,6 +39,7 @@ const LIMITS = { id: 100, title: 300, description: 20_000, text: 2_000, list: 20
 const PRIORITIES = new Set(['urgent', 'high', 'medium', 'low'])
 /** An ISO day, and nothing else: the shape a due date is stored and compared in. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+const COLOR = /^[0-9a-f]{6}$/
 const STAGES = new Set<Stage>(['backlog', 'notStarted', 'inProgress', 'done'])
 const KINDS = new Set<ItemLogKind>([
   'created',
@@ -89,9 +92,42 @@ function checklist(value: unknown): ChecklistEntry[] | undefined {
       const id = requiredText(raw.id, LIMITS.id)
       const line = text(raw.text, LIMITS.text)
       if (!id || line === undefined) return undefined
-      return { id, text: line, done: raw.done === true }
+      const point: ChecklistEntry = { id, text: line, done: raw.done === true }
+      const assigneeId = requiredText(raw.assigneeId, LIMITS.id)
+      if (assigneeId !== undefined) point.assigneeId = assigneeId
+      const dueDate = text(raw.dueDate, LIMITS.id)
+      if (dueDate !== undefined && DAY.test(dueDate)) point.dueDate = dueDate
+      const doneAt = number(raw.doneAt)
+      if (doneAt !== undefined) point.doneAt = doneAt
+      return point
     })
     .filter((entry): entry is ChecklistEntry => entry !== undefined)
+}
+
+/**
+ * A card's ticks: one per criterion (the first stays), each with an id, a time and optionally who
+ * and why. Entries that are not ticks are dropped first and the ceiling is applied to what is left,
+ * so a long list of junk cannot push a real tick out.
+ */
+function criteriaChecks(value: unknown): CriterionCheck[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const seen = new Set<string>()
+  const checks: CriterionCheck[] = []
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue
+    const raw = entry as Record<string, unknown>
+    const criterionId = typeof raw.criterionId === 'string' ? raw.criterionId : undefined
+    const at = number(raw.at)
+    if (!criterionId?.trim() || criterionId.length > LIMITS.id || at === undefined || seen.has(criterionId)) continue
+    seen.add(criterionId)
+    const check: CriterionCheck = { criterionId, at }
+    const by = text(raw.by, LIMITS.id)
+    if (by !== undefined) check.by = by
+    const note = text(raw.note, LIMITS.text)
+    if (note !== undefined) check.note = note
+    checks.push(check)
+  }
+  return checks.slice(0, MAX_CRITERIA_CHECKS)
 }
 
 function log(value: unknown): ItemLogEntry[] | undefined {
@@ -151,6 +187,17 @@ export function parseItem(input: unknown): Item | null {
   if (tagIds !== undefined) item.tagIds = tagIds
   const assignees = strings(raw.assignees)
   if (assignees !== undefined) item.assignees = assignees
+  // Six hex digits, or nothing: a colour that is not one is dropped rather than stored as a value
+  // no card could paint. It is checked as it was sent, so a longer value is not cut into one.
+  if (typeof raw.color === 'string' && COLOR.test(raw.color)) item.color = raw.color
+  // A card is never related to itself, and naming another twice is naming it once.
+  const related = strings(raw.relatedIds)
+  if (related !== undefined) {
+    const ids = [...new Set(related)].filter((other) => other !== id).slice(0, 200)
+    if (ids.length > 0) item.relatedIds = ids
+  }
+  const checks = criteriaChecks(raw.criteriaChecks)
+  if (checks?.length) item.criteriaChecks = checks
   const priority = text(raw.priority, 20)
   if (priority !== undefined && PRIORITIES.has(priority)) item.priority = priority as Item['priority']
   const targetStartDate = text(raw.targetStartDate, 10)

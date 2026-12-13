@@ -20,7 +20,9 @@ export function renderMarkdown(md: string): string {
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>')
   text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label: string, target: string) => {
-    const href = safeMarkdownUrl(target)
+    // The text was escaped as a whole, so the address is `&amp;`-spelled here: read it as the address it
+    // is, and escape it once more, only as an attribute value.
+    const href = safeMarkdownUrl(target.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))
     // A link is a way out to the web or to mail; a script scheme is not a link, so the label
     // stays as words rather than becoming a control that runs something.
     if (!href) return label

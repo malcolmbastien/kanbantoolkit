@@ -12,6 +12,7 @@
  * one answer, so a button that is offered is a button that works.
  */
 
+import { withFreshCriterionIds } from './exitCriteria'
 import type { BoardFlow, FlowKind, Lane, Placement } from './types'
 
 /** How long a workflow's optional sub-header may be: a line, not an essay. */
@@ -124,11 +125,16 @@ export function copyCardsFlow(
       name,
       order: cardsFlows(flows, flow.boardId).length,
     },
-    lanes: source.map((lane) => ({
-      ...lane,
-      id: idOf.get(lane.id)!,
-      flowId: copyId,
-      parentId: lane.parentId ? idOf.get(lane.parentId) ?? null : null,
-    })),
+    lanes: source.map((lane) =>
+      withFreshCriterionIds(
+        {
+          ...lane,
+          id: idOf.get(lane.id)!,
+          flowId: copyId,
+          parentId: lane.parentId ? idOf.get(lane.parentId) ?? null : null,
+        },
+        uid,
+      ),
+    ),
   }
 }

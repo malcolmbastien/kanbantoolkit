@@ -11,7 +11,8 @@ IssueType  { id, name, color }                              # custom, editable i
 Board      { id, name }
 BoardFlow  { id, boardId, kind: cards|initiatives, name, order }  # one lane tree each
 Lane       { id, boardId, flowId, parentId, order, name,     # recursive tree, inside one flow
-             orientation?, stage?, wipLimit? }               # stage lives on top-level columns
+             orientation?, stage?, wipLimit?,                # stage lives on top-level columns
+             kind?, exitCriteria? }                          # queue|activity; at most 50 criteria
 Item       { id, title, typeId, createdById?, assignee?, ... }   # no board/state/level field
 Edge       { decomposition | dependency | attribution }
 Placement  { id, boardId, itemId, laneId }                  # the card's board + cell
@@ -37,6 +38,22 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
     the first sub-lane); containers can gain **added** sub-lanes. Splits are local, so the grid
     is **non-uniform** — exactly LeanKit.
   - **All design actions live behind edit mode.**
+- **A checklist point may name a person, a day and a time.** `ChecklistEntry { id, text, done,
+  assigneeId?, dueDate?, doneAt? }`: the person is a `users` id, the day is `YYYY-MM-DD`, and
+  `doneAt` (milliseconds) is stamped when the point is ticked and cleared when it is unticked. A
+  point is still not work of its own: no placement, no WIP, no effect on rollup.
+- **A card may carry a colour and point to related cards.** `Item.color` is six lower-case hex
+  digits without `#`; `Item.relatedIds` lists at most 200 other cards, never itself, never a repeat. A
+  relation is stored on one card and reads the same from both (`relatedOf`); removing it removes it
+  on both. It is a pointer, not a dependency: no effect on status, rollup, WIP or warnings.
+- **A cell may say what it is and what a card meets before it leaves.** `Lane.kind` is `queue`
+  (work waits here) or `activity` (work is done here); anything else is not stored.
+  `Lane.exitCriteria` lists at most 50 `{ id, text }` (text at most 2,000 characters). A card keeps
+  its ticks in `Item.criteriaChecks` (`{ criterionId, at, by?, note? }`, at most 500, one per
+  criterion), so a tick stays on the card when it leaves the cell; the card panel lists the
+  criteria of the cell the card sits in on the open board. Data and display only: no move is held
+  or refused by an open criterion, and nothing affects status, rollup, WIP or warnings. Board
+  templates do not carry kind or criteria, and a copied flow gets criteria with ids of their own.
 - **Types are labels.** Columns come from the board's lane tree, not the type.
 - **Derived facts (not stored):**
   - `depth(item)` = distance from a root via decomposition — replaces the old level.

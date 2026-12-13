@@ -1,0 +1,25 @@
+{
+ "data": [
+  {
+   "user_id": 1,
+   "username": "ada",
+   "realname": "Ada Example",
+   "avatar": null,
+   "attributes": []
+  },
+  {
+   "user_id": 2,
+   "username": "bruno",
+   "realname": "Bruno Sample",
+   "avatar": "https://example.invalid/avatar/2.png",
+   "attributes": []
+  },
+  {
+   "user_id": 3,
+   "username": "carla",
+   "realname": "Carla Specimen",
+   "avatar": null,
+   "attributes": []
+  }
+ ]
+}

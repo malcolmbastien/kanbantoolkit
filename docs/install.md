@@ -85,6 +85,37 @@ docker compose up -d --build
 
 </details>
 
+## Files on cards (optional)
+
+A card can carry files when the instance has an S3-compatible bucket. Without one, everything else
+runs and the attachment routes answer `503 attachments are not configured`. The Node entry (the image
+and `npm run server`) reads six variables; the Cloudflare Worker has no file storage.
+
+| | |
+| --- | --- |
+| `S3_ENDPOINT_URL` | the store's address, for example `https://s3.eu-central-1.wasabisys.com`. Required. |
+| `S3_BUCKET` | the bucket. Required. Keep it private: the app hands out signed addresses that work for five minutes, and never a public link. |
+| `S3_ACCESS_KEY` | the access key. Required, and a secret: put it in `.env`, never in a file you commit. |
+| `S3_SECRET_KEY` | the secret key. Required, and a secret. |
+| `S3_REGION` | defaults to `eu-central-1`. |
+| `S3_USE_SSL` | defaults to `true`; `false` only for a local test store over plain http. |
+
+All four required values must be set, or there is no store. A file is at most 25 MB. Its object key
+is `ws/<workspace>/items/<card>/<attachment>` — ids only. The file's name stays in the database and
+comes back as the download's name. A database backup holds the list of files; the files themselves
+are in the bucket, so back that up too. Deleting a workspace removes its files from the bucket.
+
+```bash
+# .env, beside ERROR_SALT — placeholders, not values
+S3_ENDPOINT_URL=https://s3.eu-central-1.wasabisys.com
+S3_BUCKET=your-bucket
+S3_ACCESS_KEY=your-access-key
+S3_SECRET_KEY=your-secret-key
+```
+
+With `docker run --env-file .env` that is all. With Compose, the file has to name each variable under
+`environment:`, as this checkout's `compose.yaml` does.
+
 ## From source, without Docker
 
 This is the development path, or for an operator who cannot run a container. Node 26, a directory

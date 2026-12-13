@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { archiveOutcome, decompositionChildren, decompositionParent, checklistProgress, descendants, openDependenciesOf, rollupOf, statusOf } from './domain/derive'
 import { boardCardTypeId, boardInitiativeTypes, boardInitiatives, cardTypes, defaultDropLane, defaultCardTypeId, descendantBoards, initiativeCellOf, initiativeRanks, initiativeTypeById, initiativesCarrying, itemsCarryingTag, NONE_TYPE_ID, searchItems, tagsOf } from './domain/board'
 import { cardsFlows } from './domain/flows'
+import { relatedOf } from './domain/related'
 import { ancestorsOf, childrenOf, effectiveStage, isLeaf, laneCardCount, leafLanes, placementsInOrder, rootLane, topLevelLanes } from './domain/lanes'
 import type { Board, FlowKind, Item, Lane, Placement, Stage } from './domain/types'
 import { activeFilterCount, ageDays, hasActiveFilters, matchesFilters, NO_FILTERS, type SavedFilter } from './domain/filters'
@@ -1316,6 +1317,19 @@ describe('store actions', () => {
     expect(childrenOf(s().lanes, root.id).map((l) => l.name)).toEqual(topBefore)
   })
 
+  it('a duplicated cell gets its own exit criterion ids, with the same texts', () => {
+    const dev = laneByName('b-atlas', 'Dev')
+    s().setLaneExitCriteria(dev.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    s().duplicateLane(dev.id)
+    s().duplicateLane(dev.id)
+    const copies = s().lanes.filter((l) => l.name === 'Dev copy')
+    expect(copies).toHaveLength(2)
+    const ids = copies.flatMap((l) => l.exitCriteria!.map((c) => c.id))
+    expect(copies.every((l) => l.exitCriteria!.map((c) => c.text).join() === 'Reviewed,Paid')).toBe(true)
+    expect(new Set([...ids, 'k1', 'k2']).size).toBe(6)
+    expect(s().lanes.find((l) => l.id === dev.id)?.exitCriteria?.map((c) => c.id)).toEqual(['k1', 'k2'])
+  })
+
   it('duplicates a container with its sub-lanes (structure, not cards)', () => {
     const ns = laneByName('b-atlas', 'Not Started')
     s().splitLane(ns.id, 'columns')
@@ -1670,6 +1684,21 @@ describe('store actions', () => {
     s().toggleChecklistItem('st-signup-design', check('st-signup-design')[0].id)
     expect(check('st-signup-design')[0].done).toBe(true)
     expect(checklistProgress(s().items.find((i) => i.id === 'st-signup-design'))).toEqual({ done: 1, total: 2 })
+
+    // Ticking stamps the time, unticking takes it away, and the details are set and cleared per entry.
+    const firstId = check('st-signup-design')[0].id
+    expect(typeof check('st-signup-design')[0].doneAt).toBe('number')
+    s().toggleChecklistEntry('st-signup-design', firstId)
+    expect(check('st-signup-design')[0].done).toBe(false)
+    expect(check('st-signup-design')[0].doneAt).toBeUndefined()
+    s().setChecklistEntryAssignee('st-signup-design', firstId, 'u-ada')
+    s().setChecklistEntryDue('st-signup-design', firstId, '2026-12-20')
+    expect(check('st-signup-design')[0]).toMatchObject({ assigneeId: 'u-ada', dueDate: '2026-12-20' })
+    s().setChecklistEntryAssignee('st-signup-design', firstId, undefined)
+    s().setChecklistEntryDue('st-signup-design', firstId, undefined)
+    expect(check('st-signup-design')[0].assigneeId).toBeUndefined()
+    expect(check('st-signup-design')[0].dueDate).toBeUndefined()
+    s().toggleChecklistItem('st-signup-design', firstId)
 
     // Reorder.
     s().moveChecklistItem('st-signup-design', check('st-signup-design')[0].id, 1)
@@ -2917,6 +2946,78 @@ describe('store actions', () => {
     expect(s().lanes.find((l) => l.id === ns.id)?.description).toBeUndefined()
   })
 
+  it('a cell’s kind and exit criteria are stored on the lane and never move a card', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    const placementsBefore = JSON.stringify(s().placements)
+    s().setLaneKind(ns.id, 'queue')
+    expect(s().lanes.find((l) => l.id === ns.id)?.kind).toBe('queue')
+    s().setLaneKind(ns.id, 'pause' as never)
+    expect(s().lanes.find((l) => l.id === ns.id)?.kind).toBe('queue')
+    s().setLaneKind(ns.id, undefined)
+    expect('kind' in s().lanes.find((l) => l.id === ns.id)!).toBe(false)
+
+    // Blank texts and repeated ids are dropped, a long text is cut, and the list stops at 50.
+    const sixty = Array.from({ length: 60 }, (_, n) => ({ id: `k${n}`, text: `Criterion ${n}` }))
+    s().setLaneExitCriteria(ns.id, [{ id: 'blank', text: '   ' }, { id: 'k0', text: 'x'.repeat(2_500) }, { id: 'k0', text: 'twice' }, ...sixty])
+    const kept = s().lanes.find((l) => l.id === ns.id)?.exitCriteria
+    expect(kept).toHaveLength(50)
+    expect(kept?.[0]).toEqual({ id: 'k0', text: 'x'.repeat(2_000) })
+    s().setLaneExitCriteria(ns.id, [])
+    expect('exitCriteria' in s().lanes.find((l) => l.id === ns.id)!).toBe(false)
+    expect(JSON.stringify(s().placements)).toBe(placementsBefore)
+  })
+
+  it('writes nothing and logs nothing when the exit criteria stay the same', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    const lanes = s().lanes
+    const logged = s().boardActivity?.length ?? 0
+    // The field is left without a change: the same list, or one the same after the rules (a blank one dropped).
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'blank', text: '  ' }, { id: 'k2', text: 'Paid' }])
+    expect(s().lanes).toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged)
+    // A lane without criteria that gets none.
+    const ip = laneByName('b-atlas', 'In Progress')
+    s().setLaneExitCriteria(ip.id, [])
+    expect(s().lanes).toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged)
+    // A real change is still written and logged.
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed twice' }, { id: 'k2', text: 'Paid' }])
+    expect(s().lanes).not.toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged + 1)
+  })
+
+  it('ticks an exit criterion on a card, keeps the tick when the card moves, and refuses an unknown one', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    const ip = laneByName('b-atlas', 'In Progress')
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    const checks = () => s().items.find((i) => i.id === 'st-email')?.criteriaChecks
+
+    s().toggleCriterionCheck('st-email', 'no-such-criterion')
+    expect(checks()).toBeUndefined()
+
+    s().toggleCriterionCheck('st-email', 'k1')
+    expect(checks()).toMatchObject([{ criterionId: 'k1' }])
+    expect(typeof checks()?.[0].at).toBe('number')
+
+    // The tick belongs to the card: the card is free to leave, and it carries the tick along.
+    const placement = s().placements.find((p) => p.itemId === 'st-email' && p.boardId === 'b-atlas')!
+    s().moveCard('st-email', 'b-atlas', ip.id)
+    expect(s().placements.find((p) => p.id === placement.id)?.laneId).toBe(ip.id)
+    expect(checks()).toMatchObject([{ criterionId: 'k1' }])
+
+    // Unticking works even after the cell stopped asking for it.
+    s().setLaneExitCriteria(ns.id, [])
+    s().toggleCriterionCheck('st-email', 'k1')
+    expect(checks()).toBeUndefined()
+
+    s().archiveItems(['st-sso'])
+    s().setLaneExitCriteria(ns.id, [{ id: 'k3', text: 'Again' }])
+    s().toggleCriterionCheck('st-sso', 'k3')
+    expect(s().items.find((i) => i.id === 'st-sso')?.criteriaChecks).toBeUndefined()
+  })
+
   it('persists collapsed columns, while selection/filters stay view-only', () => {
     const ip = laneByName('b-atlas', 'In Progress')
     s().toggleCollapse(ip.id)
@@ -3198,6 +3299,44 @@ describe('store actions', () => {
     expect(s().items.find((i) => i.id === 'st-email')?.assignees).toEqual([uid])
     s().removeItemsAssignee(['st-email'], uid)
     expect(s().items.find((i) => i.id === 'st-email')?.assignees).toBeUndefined()
+  })
+
+  it('a card colour is six hex digits, a mark that changes nothing else', () => {
+    const rollBefore = rollupOf('init-signup', graph())
+    s().setItemColor('st-email', '#E53935')
+    expect(s().items.find((i) => i.id === 'st-email')?.color).toBe('e53935')
+    s().setItemColor('st-email', 'rot')
+    s().setItemColor('st-email', 'e5393')
+    expect(s().items.find((i) => i.id === 'st-email')?.color).toBe('e53935')
+    s().setItemColor('st-email', undefined)
+    expect(s().items.find((i) => i.id === 'st-email')?.color).toBeUndefined()
+    expect(rollupOf('init-signup', graph())).toEqual(rollBefore)
+
+    s().archiveItems(['st-sso'])
+    s().setItemColor('st-sso', '0ea5e9')
+    expect(s().items.find((i) => i.id === 'st-sso')?.color).toBeUndefined()
+  })
+
+  it('related cards read from both sides and are removed from both', () => {
+    s().addRelated('st-email', 'st-sso')
+    expect(s().items.find((i) => i.id === 'st-email')?.relatedIds).toEqual(['st-sso'])
+    expect(relatedOf('st-sso', s().items)).toEqual(['st-email'])
+
+    // Relating again, from either card, or a card to itself, or to nothing, adds nothing.
+    s().addRelated('st-email', 'st-sso')
+    s().addRelated('st-sso', 'st-email')
+    s().addRelated('st-email', 'st-email')
+    s().addRelated('st-email', 'no-such-item')
+    expect(s().items.find((i) => i.id === 'st-email')?.relatedIds).toEqual(['st-sso'])
+    expect(s().items.find((i) => i.id === 'st-sso')?.relatedIds).toBeUndefined()
+
+    // Removing from the card that does not hold the relation still ends it, on both.
+    s().addRelated('st-sso', 'st-signup-design')
+    s().removeRelated('st-signup-design', 'st-sso')
+    expect(relatedOf('st-sso', s().items)).toEqual(['st-email'])
+    s().removeRelated('st-sso', 'st-email')
+    expect(relatedOf('st-email', s().items)).toEqual([])
+    expect(s().items.find((i) => i.id === 'st-email')?.relatedIds).toBeUndefined()
   })
 
   it('a due date is one day, written to the log, and the same on an initiative', () => {

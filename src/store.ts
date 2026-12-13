@@ -3,8 +3,10 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
+import { LANE_KINDS, withFreshCriterionIds, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, toggleCriterion } from '@/domain/exitCriteria'
+import { relatedOf } from '@/domain/related'
 import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, itemsCarryingTag, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
-import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
+import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
   canRenameFlow,
@@ -69,7 +71,7 @@ import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import { isBoardDetail, type BoardDetail } from '@/domain/boardDetail'
 import { isDemoWorkspace } from '@/lib/demo'
 import { noteVisit, pruneFavourites, pruneVisits, toggleFavourite, type BoardVisit } from '@/domain/boardShortcuts'
-import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, FlowState, InitiativeType, IssueType, Item, ItemLogEntry, KeyResult, Lane, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
+import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, ExitCriterion, FlowState, InitiativeType, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
 import { demoInboxRows, type InboxRow } from '@/domain/inbox'
 
 export interface Draft {
@@ -448,6 +450,24 @@ export interface Actions {
    */
   setDueDate: (itemId: string, date: string | undefined) => void
   /**
+   * The card's own colour: six hex digits, with or without a leading `#`, or `undefined` to clear.
+   * Anything else is refused. A colour is a mark and changes nothing about status, rollup or WIP.
+   */
+  setItemColor: (itemId: string, color: string | undefined) => void
+  /**
+   * Ticks one exit criterion on a card, or unticks it. The tick stays on the card when it leaves the
+   * cell. Refused for a filed-away card and for a criterion no cell lists (unticking is always allowed).
+   */
+  toggleCriterionCheck: (itemId: string, criterionId: string) => void
+  /**
+   * Relates a card to another. The relation is stored on `itemId` and reads the same from both
+   * cards (see `relatedOf`). Refused for the card itself, an unknown card, a filed-away card, a
+   * pair that is already related in either direction, and a card that already has 200.
+   */
+  addRelated: (itemId: string, otherId: string) => void
+  /** Removes the relation between two cards on whichever side it is stored, and so on both. */
+  removeRelated: (itemId: string, otherId: string) => void
+  /**
    * The external link on a card: a label and an address, or neither.
    *
    * An empty address clears both — a label with nowhere to go is not a link. Only `http`/`https`
@@ -726,6 +746,13 @@ export interface Actions {
   setLaneWip: (laneId: string, wipLimit: number | undefined) => void
   /** Set a lane's policy text (entry/exit rules). */
   setLaneDescription: (laneId: string, description: string | undefined) => void
+  /** Marks a cell as a queue or an activity, or clears the mark. A mark only: nothing moves or blocks. */
+  setLaneKind: (laneId: string, kind: LaneKind | undefined) => void
+  /**
+   * Sets what a card meets before it leaves a cell: at most 50, a blank text dropped, a text cut to
+   * 2,000 characters. An empty list clears them. Ticks on the cards stay as they are.
+   */
+  setLaneExitCriteria: (laneId: string, criteria: ExitCriterion[]) => void
 
   setParent: (childId: string, parentId: string | null) => void
   /**
@@ -747,6 +774,8 @@ export interface Actions {
   /** Rename an entry. Clearing the text removes it. */
   setChecklistEntryText: (itemId: string, entryId: string, text: string) => void
   toggleChecklistEntry: (itemId: string, entryId: string) => void
+  setChecklistEntryAssignee: (itemId: string, entryId: string, personId: string | undefined) => void
+  setChecklistEntryDue: (itemId: string, entryId: string, day: string | undefined) => void
   removeChecklistEntry: (itemId: string, entryId: string) => void
   /** Create a team-level initiative on a team board, linked (as a child) to a management initiative. */
   linkTeamInitiative: (parentId: string, boardId: string, title: string) => void
@@ -1305,6 +1334,45 @@ export const useStore = create<Store>()(
         // is guessing, and a stored non-day would be a promise nobody can read.
         if (dueDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return
         get().setItemFields(itemId, { dueDate })
+      },
+      setItemColor: (itemId, color) => {
+        const item = get().items.find((i) => i.id === itemId)
+        if (!item || item.archived) return
+        const hex = color?.trim().replace(/^#/, '').toLowerCase() || undefined
+        if (hex !== undefined && !/^[0-9a-f]{6}$/.test(hex)) return
+        get().setItemFields(itemId, { color: hex })
+      },
+      toggleCriterionCheck: (itemId, criterionId) => {
+        const state = get()
+        const item = state.items.find((i) => i.id === itemId)
+        if (!item || item.archived) return
+        const ticked = (item.criteriaChecks ?? []).some((check) => check.criterionId === criterionId)
+        if (!ticked && !state.lanes.some((l) => l.exitCriteria?.some((c) => c.id === criterionId))) return
+        const now = Date.now()
+        set({ items: writeItems(state, (i) => (i.id === itemId ? toggleCriterion(i, criterionId, now, currentAuthor()) : i)) })
+      },
+      addRelated: (itemId, otherId) => {
+        const state = get()
+        const item = state.items.find((i) => i.id === itemId)
+        const other = state.items.find((i) => i.id === otherId)
+        if (!item || !other || item.archived || itemId === otherId) return
+        if (relatedOf(itemId, state.items).includes(otherId)) return
+        if ((item.relatedIds ?? []).length >= 200) return
+        get().setItemFields(itemId, { relatedIds: [...(item.relatedIds ?? []), otherId] })
+      },
+      removeRelated: (itemId, otherId) => {
+        const state = get()
+        const ids = new Set([itemId, otherId])
+        set({
+          items: writeItems(state, (i) => {
+            if (!ids.has(i.id) || !i.relatedIds) return i
+            const gone = i.id === itemId ? otherId : itemId
+            if (!i.relatedIds.includes(gone)) return i
+            const rest = i.relatedIds.filter((id) => id !== gone)
+            const { relatedIds: _before, ...without } = i
+            return rest.length > 0 ? { ...without, relatedIds: rest } : without
+          }),
+        })
       },
       setExternalLink: (itemId, label, url) => {
         const state = get()
@@ -2697,14 +2765,10 @@ export const useStore = create<Store>()(
           ),
         })
       },
-      toggleChecklistItem: (itemId, entryId) =>
-        set({
-          items: writeItems(get(), (i) =>
-            i.id === itemId
-              ? { ...i, checklist: (i.checklist ?? []).map((c) => (c.id === entryId ? { ...c, done: !c.done } : c)) }
-              : i,
-          ),
-        }),
+      toggleChecklistItem: (itemId, entryId) => {
+        const now = Date.now()
+        set({ items: writeItems(get(), (i) => (i.id === itemId ? withToggledChecklistEntry(i, entryId, now) : i)) })
+      },
       moveChecklistItem: (itemId, entryId, delta) =>
         set({
           items: writeItems(get(), (i) => {
@@ -2790,8 +2854,10 @@ export const useStore = create<Store>()(
         if (!src) return
         // Clones are spread from the original lanes, so they carry the board and
         // flow with them — the kernel only knows nodes.
-        const { nodes } = duplicateLaneNode(state.lanes, laneId, uid)
-        set({ lanes: nodes })
+        const { nodes, created } = duplicateLaneNode(state.lanes, laneId, uid)
+        // A copied cell keeps its criteria's texts but not their ids: ticks belong to one cell.
+        const copied = new Set(created.map((l) => l.id))
+        set({ lanes: nodes.map((l) => (copied.has(l.id) ? withFreshCriterionIds(l, uid) : l)) })
         recordBoardChange(src.boardId, `duplicated the lane “${src.name || 'lane'}”`)
       },
 
@@ -2863,6 +2929,43 @@ export const useStore = create<Store>()(
         const lane = get().lanes.find((l) => l.id === laneId)
         set({ lanes: get().lanes.map((l) => (l.id === laneId ? { ...l, description } : l)) })
         if (lane) recordBoardChange(lane.boardId, `changed the policy of “${lane.name || 'lane'}”`)
+      },
+
+      setLaneKind: (laneId, kind) => {
+        const lane = get().lanes.find((l) => l.id === laneId)
+        if (!lane || lane.kind === kind) return
+        if (kind !== undefined && !LANE_KINDS.includes(kind)) return
+        set({
+          lanes: get().lanes.map((l) => {
+            if (l.id !== laneId) return l
+            const { kind: _kind, ...rest } = l
+            return kind === undefined ? rest : { ...rest, kind }
+          }),
+        })
+        recordBoardChange(
+          lane.boardId,
+          kind === undefined ? `cleared the kind of “${lane.name || 'lane'}”` : `marked “${lane.name || 'lane'}” as ${kind === 'queue' ? 'a queue' : 'an activity'}`,
+        )
+      },
+      setLaneExitCriteria: (laneId, criteria) => {
+        const lane = get().lanes.find((l) => l.id === laneId)
+        if (!lane) return
+        const seen = new Set<string>()
+        const kept = criteria
+          .filter((c) => c.id && c.text.trim() && !seen.has(c.id) && seen.add(c.id))
+          .slice(0, MAX_EXIT_CRITERIA)
+          .map((c) => ({ id: c.id, text: c.text.slice(0, MAX_CRITERION_TEXT) }))
+        // Leaving the field without a change is no change: nothing written, nothing in the board's log.
+        const before = lane.exitCriteria ?? []
+        if (kept.length === before.length && kept.every((c, i) => c.id === before[i]!.id && c.text === before[i]!.text)) return
+        set({
+          lanes: get().lanes.map((l) => {
+            if (l.id !== laneId) return l
+            const { exitCriteria: _criteria, ...rest } = l
+            return kept.length > 0 ? { ...rest, exitCriteria: kept } : rest
+          }),
+        })
+        recordBoardChange(lane.boardId, `changed the exit criteria of “${lane.name || 'lane'}”`)
       },
 
       setParent: (childId, parentId) => {
@@ -2953,7 +3056,16 @@ export const useStore = create<Store>()(
       },
 
       toggleChecklistEntry: (itemId, entryId) => {
-        set({ items: writeItems(get(), (i) => (i.id === itemId ? withToggledChecklistEntry(i, entryId) : i)) })
+        const now = Date.now()
+        set({ items: writeItems(get(), (i) => (i.id === itemId ? withToggledChecklistEntry(i, entryId, now) : i)) })
+      },
+
+      setChecklistEntryAssignee: (itemId, entryId, personId) => {
+        set({ items: writeItems(get(), (i) => (i.id === itemId ? withChecklistEntryAssignee(i, entryId, personId) : i)) })
+      },
+
+      setChecklistEntryDue: (itemId, entryId, day) => {
+        set({ items: writeItems(get(), (i) => (i.id === itemId ? withChecklistEntryDue(i, entryId, day) : i)) })
       },
 
       removeChecklistEntry: (itemId, entryId) => {

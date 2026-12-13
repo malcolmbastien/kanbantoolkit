@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useItemWarnings } from './item-panel/useItemWarnings'
 import { BoardTarget, IconButton, PlanRow, stageCount, whenLabel } from './item-panel/parts'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
+import { Attachments } from './item-panel/Attachments'
 import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Target, Trash2, TriangleAlert, X } from 'lucide-react'
 import {
   archiveOutcome,
@@ -19,6 +20,7 @@ import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiati
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
 import { dueDay } from '@/domain/due'
+import { criteriaOf, openCriteria } from '@/domain/exitCriteria'
 import { attentionSignals } from '@/domain/attention'
 import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
@@ -36,7 +38,7 @@ const DescriptionEditor = lazy(() =>
 import { PRIORITY_META, PRIORITY_ORDER } from './PriorityBadge'
 import { DueChip } from './DueChip'
 import { FORMER_MEMBER, initialsOf, nameOfUser } from '@/domain/users'
-import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
+import { CARD_COLORS, chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useReturnFocus } from '@/lib/useDialogFocus'
 import { usePresence, heldByOther } from '@/lib/presence'
@@ -55,6 +57,7 @@ import { TagInput } from './TagInput'
 import { PersonAvatar } from './PersonAvatar'
 import { PersonPicker } from './PersonPicker'
 import { ItemPicker } from './ItemPicker'
+import { relatedOf } from '@/domain/related'
 import { Field, ParentSection, Section, StrategicImpactSection } from './ItemHierarchySections'
 import type { Item, ItemLogEntry, Stage } from '@/domain/types'
 
@@ -135,10 +138,16 @@ export function ItemPanel({ itemId }: Props) {
   useReturnFocus()
   const setItemFields = useStore((s) => s.setItemFields)
   const setDueDate = useStore((s) => s.setDueDate)
+  const setItemColor = useStore((s) => s.setItemColor)
+  const addRelated = useStore((s) => s.addRelated)
+  const removeRelated = useStore((s) => s.removeRelated)
   const setExternalLink = useStore((s) => s.setExternalLink)
   const setParent = useStore((s) => s.setParent)
   const addChecklistEntry = useStore((s) => s.addChecklistEntry)
   const toggleChecklistEntry = useStore((s) => s.toggleChecklistEntry)
+  const toggleCriterionCheck = useStore((s) => s.toggleCriterionCheck)
+  const setChecklistEntryAssignee = useStore((s) => s.setChecklistEntryAssignee)
+  const setChecklistEntryDue = useStore((s) => s.setChecklistEntryDue)
   const setChecklistEntryText = useStore((s) => s.setChecklistEntryText)
   const removeChecklistEntry = useStore((s) => s.removeChecklistEntry)
   const addDependency = useStore((s) => s.addDependency)
@@ -216,6 +225,7 @@ export function ItemPanel({ itemId }: Props) {
     textEditRef.current = null
   }
   const [editingEntry, setEditingEntry] = useState<string | null>(null)
+  const [detailsEntry, setDetailsEntry] = useState<string | null>(null)
   const [entryDraft, setEntryDraft] = useState('')
   // The link is typed before it is a link: two fields committed on blur, so a half-typed address is
   // never written and never logged. The draft is dropped when another card opens.
@@ -341,6 +351,20 @@ export function ItemPanel({ itemId }: Props) {
             .sort((a, b) => a.title.localeCompare(b.title))
         : [],
     [item?.id, tab, items, edges, links, placements, lanes],
+  )
+
+  const related = useMemo(() => {
+    if (!item) return []
+    const byId = new Map(items.map((i) => [i.id, i]))
+    return relatedOf(item.id, items).map((id) => byId.get(id)).filter((i): i is Item => Boolean(i))
+  }, [item?.id, items])
+  const relatedCandidates = useMemo(
+    () => {
+      if (!item) return []
+      const already = new Set(related.map((i) => i.id))
+      return items.filter((i) => i.id !== item.id && !i.archived && !already.has(i.id)).sort((a, b) => a.title.localeCompare(b.title))
+    },
+    [item?.id, items, related],
   )
 
   // A refusal that was only a lease ends when the lease does: the card is editable again without
@@ -592,6 +616,10 @@ export function ItemPanel({ itemId }: Props) {
   // A card's sub-tasks are a checklist rather than items: they have no placement, no WIP and
   // no status beyond ticked, so there is nothing for a type or a board to say about them.
   const checklist = checklistItems(item)
+  // The criteria of the cell this card sits in on the board that is open, and which are still open.
+  const cardCell = lanes.find((lane) => lane.id === boardPlacement?.laneId)
+  const exitCriteria = criteriaOf(cardCell)
+  const openExitCriteria = openCriteria(item, cardCell)
   const addSubtask = () => {
     const text = newSubtask.trim()
     if (!text) return
@@ -2026,6 +2054,45 @@ export function ItemPanel({ itemId }: Props) {
                   </div>
                 </Field>
 
+                {/* The card's own colour: a mark down its left edge. Eight presets and none; a colour
+                    that arrived with an import and is not among them is listed too, so choosing
+                    another never silently replaces it before the person has seen it. */}
+                <Field label="Colour" className="col-span-2">
+                  <div role="radiogroup" aria-label="Card colour" className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!item.color}
+                      onClick={() => setItemColor(item.id, undefined)}
+                      className={cn(
+                        'rounded-full border px-2 py-0.5 text-micro font-medium transition',
+                        item.color ? 'border-slate-200 text-slate-600 hover:bg-slate-50' : 'border-slate-500 bg-slate-100 text-slate-800',
+                      )}
+                    >
+                      none
+                    </button>
+                    {[
+                      ...CARD_COLORS,
+                      ...(item.color && !CARD_COLORS.some((c) => c.value === item.color) ? [{ name: `#${item.color}`, value: item.color }] : []),
+                    ].map((c) => (
+                      <button
+                        key={c.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={item.color === c.value}
+                        aria-label={c.name}
+                        title={c.name}
+                        onClick={() => setItemColor(item.id, c.value)}
+                        className={cn(
+                          'h-5 w-5 rounded-full border-2 transition',
+                          item.color === c.value ? 'border-slate-900' : 'border-white ring-1 ring-slate-200 hover:ring-slate-400',
+                        )}
+                        style={{ backgroundColor: `#${c.value}` }}
+                      />
+                    ))}
+                  </div>
+                </Field>
+
                 {/* Where the work lives elsewhere. Two fields, because a link is a label and an
                     address: the label is what the card shows, and the address is what a reader
                     presses. Nothing is fetched — no preview, no icon from the other site — and
@@ -2159,7 +2226,8 @@ export function ItemPanel({ itemId }: Props) {
                 <div className="space-y-0.5">
                   {checklist.length === 0 && <p className="text-meta text-slate-600">No sub-tasks yet.</p>}
                   {checklist.map((entry) => (
-                    <div key={entry.id} className="group flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-slate-50">
+                    <div key={entry.id} className="rounded-lg transition hover:bg-slate-50">
+                    <div className="group flex items-center gap-2 px-1.5 py-1.5">
                       <button onClick={() => toggleChecklistEntry(item.id, entry.id)} title={entry.done ? 'Untick' : 'Tick'} className="shrink-0">
                         <span
                           className={cn(
@@ -2198,6 +2266,24 @@ export function ItemPanel({ itemId }: Props) {
                           {entry.text}
                         </button>
                       )}
+                      {entry.assigneeId && (
+                        <span
+                          className="shrink-0 rounded-full bg-slate-100 px-1.5 text-micro font-semibold text-slate-600"
+                          title={nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER}
+                        >
+                          {initialsOf(nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER)}
+                        </span>
+                      )}
+                      {entry.dueDate && <span className="shrink-0 text-micro text-slate-600">{entry.dueDate}</span>}
+                      <button
+                        onClick={() => setDetailsEntry(detailsEntry === entry.id ? null : entry.id)}
+                        title="Person and due date"
+                        aria-label={`Person and due date for ${entry.text}`}
+                        aria-expanded={detailsEntry === entry.id}
+                        className="shrink-0 text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-slate-700"
+                      >
+                        <CalendarDays size={13} />
+                      </button>
                       <button
                         onClick={() => removeChecklistEntry(item.id, entry.id)}
                         title="Remove"
@@ -2206,6 +2292,30 @@ export function ItemPanel({ itemId }: Props) {
                       >
                         <X size={13} />
                       </button>
+                    </div>
+                    {detailsEntry === entry.id && (
+                      <div className="flex items-center gap-2 px-1.5 pb-1.5 pl-8">
+                        <select
+                          value={entry.assigneeId ?? ''}
+                          onChange={(e) => setChecklistEntryAssignee(item.id, entry.id, e.target.value || undefined)}
+                          aria-label={`Person for ${entry.text}`}
+                          className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-meta text-slate-700"
+                        >
+                          <option value="">Nobody</option>
+                          {entry.assigneeId && !userById(entry.assigneeId) && <option value={entry.assigneeId}>{FORMER_MEMBER}</option>}
+                          {users.map((u) => (
+                            <option key={u.id} value={u.id}>{u.name}</option>
+                          ))}
+                        </select>
+                        <input
+                          type="date"
+                          value={entry.dueDate ?? ''}
+                          onChange={(e) => setChecklistEntryDue(item.id, entry.id, e.target.value || undefined)}
+                          aria-label={`Due date for ${entry.text}`}
+                          className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-meta text-slate-700"
+                        />
+                      </div>
+                    )}
                     </div>
                   ))}
                 </div>
@@ -2226,6 +2336,45 @@ export function ItemPanel({ itemId }: Props) {
                   >
                     <Plus size={12} /> Add
                   </button>
+                </div>
+              </Section>
+            )}
+
+            <Attachments key={item.id} itemId={item.id} canWrite={!locked} />
+
+            {/* Exit criteria — what the cell this card sits in on the open board asks before a card
+                leaves it. A tick belongs to the card and stays when it moves on; nothing here
+                blocks a move. No list in the cell, no section. */}
+            {exitCriteria.length > 0 && (
+              <Section
+                label="Exit criteria"
+                count={exitCriteria.length}
+                aside={<span className="text-micro text-slate-600">{exitCriteria.length - openExitCriteria.length} of {exitCriteria.length} done</span>}
+              >
+                <div className="space-y-0.5">
+                  {exitCriteria.map((criterion) => {
+                    const ticked = !openExitCriteria.some((open) => open.id === criterion.id)
+                    return (
+                      <button
+                        key={criterion.id}
+                        type="button"
+                        onClick={() => toggleCriterionCheck(item.id, criterion.id)}
+                        aria-pressed={ticked}
+                        title={ticked ? 'Untick' : 'Tick'}
+                        className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-slate-50"
+                      >
+                        <span
+                          className={cn(
+                            'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition',
+                            ticked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white',
+                          )}
+                        >
+                          {ticked && <Check size={11} />}
+                        </span>
+                        <span className={cn('min-w-0 break-words text-body', ticked && 'text-slate-500 line-through')}>{criterion.text}</span>
+                      </button>
+                    )
+                  })}
                 </div>
               </Section>
             )}
@@ -2529,6 +2678,28 @@ export function ItemPanel({ itemId }: Props) {
                 triggerClassName="w-full"
               />
               <p className="text-micro text-slate-600">A link records a dependency; it does not block the card.</p>
+            </Section>
+
+            {/* Related — cards that belong with this one, read from either side. A pointer and
+                nothing more: it blocks nothing, rolls nothing up and counts for no WIP. */}
+            <Section label="Related" count={related.length}>
+              {related.length === 0 ? (
+                <p className="text-meta text-slate-600">No related cards.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                  {related.map((other) => linkRow(other, { onRemove: () => removeRelated(item.id, other.id) }))}
+                </div>
+              )}
+              <ItemPicker
+                items={relatedCandidates}
+                boardOf={(id) => boardOf(id)?.name}
+                onPick={(id) => addRelated(item.id, id)}
+                label="Add a related card"
+                noun="card"
+                emptyLabel="Nothing is available to relate."
+                noMatchLabel="No card matches."
+                triggerClassName="w-full"
+              />
             </Section>
 
             {/* Placements — the boards this item is on, and the cell in each. */}

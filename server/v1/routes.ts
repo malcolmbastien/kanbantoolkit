@@ -25,6 +25,7 @@ import type { Runtime } from '../runtime'
 import { REQUIRED_SCHEMA } from '../workspace/schema'
 import { readVocabulary, writeVocabularyDocument } from '../workspace/vocabulary'
 import {
+  addAttachment,
   createItem,
   exportFile,
   getBoard,
@@ -32,6 +33,7 @@ import {
   importFile,
   linkItems,
   listActivity,
+  listAttachments,
   listAttention,
   listBoards,
   listItems,
@@ -175,6 +177,8 @@ export interface RouteSpec {
   action?: Action
   query?: Array<{ name: string; description: string; example?: string }>
   body?: Record<string, unknown>
+  /** How the body is sent, when it is not JSON. */
+  bodyType?: 'multipart/form-data'
   responses: Record<string, { description: string }>
   handler: (c: Ctx, caller: V1Caller) => Promise<Response> | Response
 }
@@ -390,6 +394,61 @@ export function v1Routes(runtime: Runtime) {
           return c.json(value, 200)
         }
         return respond(c, result)
+      },
+    },
+    {
+      method: 'GET',
+      path: '/items/:itemId/attachments',
+      summary: 'The files on an item, oldest first. The bytes are not here: the app hands out a short-lived address for each.',
+      scope: 'items:read',
+      responses: {
+        '200': { description: '{ data } — each file with `id`, `itemId`, `fileName`, `contentType`, `size`, `sha256`, `createdAt` and `createdById`' },
+        '404': { description: 'No such item' },
+        '503': { description: 'This instance has no file storage configured' },
+      },
+      handler: async (c, caller) => {
+        if (!runtime.blobs) return failure(c, 503, 'not_configured', 'attachments are not configured')
+        return respond(c, await listAttachments(caller, c.req.param('itemId') ?? ''))
+      },
+    },
+    {
+      method: 'POST',
+      path: '/items/:itemId/attachments',
+      summary: 'Put a file on an item, as multipart/form-data. An `id` that is already this item’s is answered with what is stored and uploads nothing, unless the `sha256` sent differs from the stored one.',
+      scope: 'items:write',
+      action: 'item.write',
+      bodyType: 'multipart/form-data',
+      body: {
+        type: 'object',
+        required: ['file'],
+        properties: {
+          file: { type: 'string', format: 'binary', description: 'The file, at most 25 MB. Its name is kept as given (at most 255 characters); no type becomes `application/octet-stream`.' },
+          id: { type: 'string', description: 'Optional: the attachment’s id, so a repeated upload lands on the same one.' },
+          createdAt: { type: 'string', description: 'Optional: when it was attached, in epoch milliseconds.' },
+          sha256: { type: 'string', description: 'Optional: the hex SHA-256 of the file; a file that does not match is refused.' },
+        },
+      },
+      responses: {
+        '201': { description: 'The attachment' },
+        '200': { description: 'The attachment already stored under that id' },
+        '404': { description: 'No such item' },
+        '409': { description: 'The id belongs to another attachment (`conflict`), or already holds a file with a different `sha256` (`checksum_conflict`)' },
+        '413': { description: 'The file is larger than 25 MB' },
+        '422': { description: 'An invalid field, or `checksum_mismatch`' },
+        '503': { description: 'This instance has no file storage configured' },
+      },
+      handler: async (c, caller) => {
+        const blobs = runtime.blobs
+        if (!blobs) return failure(c, 503, 'not_configured', 'attachments are not configured')
+        const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)
+        const result = await addAttachment(caller, blobs, c.req.param('itemId') ?? '', {
+          file: body.file,
+          id: body.id,
+          createdAt: body.createdAt,
+          sha256: body.sha256,
+        })
+        if (!result.ok) return respond(c, result)
+        return c.json(result.value.attachment, result.value.created ? 201 : 200)
       },
     },
     {
@@ -781,7 +840,7 @@ export function openapi(table: RouteSpec[]) {
         summary: spec.summary,
         ...(spec.scope ? { description: `Requires the \`${spec.scope}\` scope.`, security: [{ bearer: [] }] } : { security: [] }),
         parameters: parameters.length ? parameters : undefined,
-        requestBody: spec.body ? { required: true, content: { 'application/json': { schema: spec.body } } } : undefined,
+        requestBody: spec.body ? { required: true, content: { [spec.bodyType ?? 'application/json']: { schema: spec.body } } } : undefined,
         responses: Object.fromEntries(
           Object.entries(spec.responses).map(([status, response]) => [
             status,
