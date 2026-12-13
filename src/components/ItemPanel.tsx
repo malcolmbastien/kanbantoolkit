@@ -2382,6 +2382,7 @@ export function ItemPanel({ itemId }: Props) {
                           anchor={dateAnchor}
                           value={entry.dueDate}
                           label={`Due date for ${entry.text}`}
+                          triggerRef={dateTriggerRef}
                           onPick={(iso) => setChecklistEntryDue(item.id, entry.id, iso)}
                           onClose={closeDate}
                         />

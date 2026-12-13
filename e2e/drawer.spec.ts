@@ -609,11 +609,19 @@ test('a checklist entry gets its person and due day from direct row controls', a
   expect(box!.x).toBeGreaterThanOrEqual(0)
   expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width)
   expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height)
+  // Clicking the calendar again dismisses the picker; a third click reopens it to pick.
+  await panel.getByRole('button', { name: 'Due date for Wire up the API call', exact: true }).click()
+  await expect(picker).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Due date for Wire up the API call', exact: true }).click()
   await picker.getByRole('button', { name: '24 December 2026' }).click()
 
   await panel.getByRole('button', { name: /Person for Wire up the API call:/ }).click()
   const menu = panel.getByRole('listbox', { name: 'Person for Wire up the API call' })
   await expect(menu).toBeVisible()
+  // The person button toggles its menu the same way.
+  await panel.getByRole('button', { name: /Person for Wire up the API call:/ }).click()
+  await expect(menu).toHaveCount(0)
+  await panel.getByRole('button', { name: /Person for Wire up the API call:/ }).click()
   await menu.getByRole('option', { name: /Maya Blake/ }).click()
 
   // Both land on the entry row: the day as text, the person as their avatar on the control.

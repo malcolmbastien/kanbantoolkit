@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useDialogFocus } from '@/lib/useDialogFocus'
@@ -38,6 +38,7 @@ export function DatePickerPopover({
   anchor,
   value,
   label,
+  triggerRef,
   onPick,
   onClose,
 }: {
@@ -47,6 +48,12 @@ export function DatePickerPopover({
   value: string | undefined
   /** What the picker is for, as the panel's own name. */
   label: string
+  /**
+   * The button that opened it. A press on it is the toggle that closes the panel (the
+   * caller's click handler owns that), so it is excluded from the outside-press dismissal —
+   * otherwise the press would close here and the following click reopen.
+   */
+  triggerRef?: RefObject<HTMLButtonElement | null>
   /** Choose a day, or clear it with `undefined`. The caller closes by unmounting. */
   onPick: (iso: string | undefined) => void
   /** Dismiss without choosing (Escape, outside press, scroll, resize). */
@@ -70,7 +77,7 @@ export function DatePickerPopover({
 
   useEffect(() => {
     const away = (event: MouseEvent) => {
-      if (panelRef.current?.contains(event.target as Node)) return
+      if (panelRef.current?.contains(event.target as Node) || triggerRef?.current?.contains(event.target as Node)) return
       onClose()
     }
     // No scroll listener, unlike the swatch panels: this panel is clamped into the viewport
