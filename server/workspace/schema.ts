@@ -130,5 +130,8 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 53 adds `issue_types.icon`: the optional glyph beside a card type's name. A database without it
  * has nowhere to keep a chosen icon, so the write is refused rather than silently dropping it.
+ *
+ * 54 adds `board_tags.icon`: the same optional glyph beside a tag's name, from the same curated
+ * set. A database without it has nowhere to keep a chosen icon — refused at the door like 53.
  */
-export const REQUIRED_SCHEMA = 53
+export const REQUIRED_SCHEMA = 54

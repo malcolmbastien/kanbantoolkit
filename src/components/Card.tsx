@@ -1463,7 +1463,7 @@ function symbolEqual(a: CardSymbol, b: CardSymbol): boolean {
   if (a.dueDate !== b.dueDate || a.priority !== b.priority || a.blocked !== b.blocked || a.warned !== b.warned) return false
   if (a.blockedReason !== b.blockedReason || a.boardName !== b.boardName || a.flowName !== b.flowName || a.laneName !== b.laneName) return false
   if (a.assigneeIds?.length !== b.assigneeIds?.length || a.assigneeIds?.some((id, i) => id !== b.assigneeIds![i])) return false
-  if (a.tags?.length !== b.tags?.length || a.tags?.some((tag, i) => tag.id !== b.tags![i].id || tag.name !== b.tags![i].name || tag.color !== b.tags![i].color)) return false
+  if (a.tags?.length !== b.tags?.length || a.tags?.some((tag, i) => tag.id !== b.tags![i].id || tag.name !== b.tags![i].name || tag.color !== b.tags![i].color || tag.icon !== b.tags![i].icon)) return false
   if (
     a.warnings?.length !== b.warnings?.length ||
     a.warnings?.some((warning, i) => warning.label !== b.warnings![i].label || warning.why !== b.warnings![i].why || warning.tone !== b.warnings![i].tone)
@@ -1507,7 +1507,7 @@ export function cardPropsEqual(a: Props, b: Props): boolean {
   // The kind is drawn, so a change to it re-renders.
   if (a.kind?.id !== b.kind?.id || a.kind?.name !== b.kind?.name || a.kind?.color !== b.kind?.color) return false
   if (a.tags?.length !== b.tags?.length) return false
-  if (a.tags && b.tags && a.tags.some((t, i) => t.id !== b.tags![i].id || t.name !== b.tags![i].name || t.color !== b.tags![i].color)) return false
+  if (a.tags && b.tags && a.tags.some((t, i) => t.id !== b.tags![i].id || t.name !== b.tags![i].name || t.color !== b.tags![i].color || t.icon !== b.tags![i].icon)) return false
   if (a.symbols?.length !== b.symbols?.length) return false
   // A symbol now carries the child's own reading — people, dates, placement — so a change to the
   // child has to redraw the initiative's pips, not only a change to its title or stage.

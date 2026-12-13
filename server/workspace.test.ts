@@ -88,7 +88,7 @@ const workspace: Workspace = {
       band: 'team',
       description: 'What we are doing, and why.',
       initiativeTypes: [{ id: 'k-bet', name: 'Bet', color: '#7c3aed' }],
-      tags: [{ id: 'g-ux', name: 'UX', color: '#0ea5e9' }],
+      tags: [{ id: 'g-ux', name: 'UX', color: '#0ea5e9', icon: 'star' }],
       linkedBoardIds: [],
       archived: false,
       defaultCardTypeId: 't-card',

@@ -71,6 +71,10 @@ describe('card memo', () => {
       ),
     ).toBe(false)
     expect(cardPropsEqual(props(), props({ parent: { id: 'p', title: 'P', type } }))).toBe(false)
+    // A tag's icon is drawn on the chip, so changing only it redraws the card.
+    const tag = { id: 'tag-1', name: 'security', color: '#f43f5e' }
+    expect(cardPropsEqual(props({ tags: [tag] }), props({ tags: [{ ...tag, icon: 'shield' }] }))).toBe(false)
+    expect(cardPropsEqual(props({ tags: [{ ...tag, icon: 'shield' }] }), props({ tags: [{ ...tag, icon: 'shield' }] }))).toBe(true)
   })
 
   it('ignores the callbacks on purpose, and says why', () => {

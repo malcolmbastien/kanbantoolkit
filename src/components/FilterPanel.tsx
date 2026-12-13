@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils'
 import { announce } from '@/lib/announce'
 import { useStore } from '@/store'
 import { useState } from 'react'
-import type { Item } from '@/domain/types'
+import type { Item, Tag } from '@/domain/types'
+import { TypeIcon } from './TypeIcon'
 
 /**
  * The board filter panel — a right-side panel (like the item panel) with a few
@@ -133,7 +134,7 @@ export function FilterPanel() {
   // A board's own tags are the vocabulary; tags carried by its work are included too, so a tag
   // defined elsewhere but worn here can still narrow. Zero-use tags stay visible and dimmed.
   const tagsHere = (() => {
-    const found = new Map<string, { id: string; name: string; color: string }>()
+    const found = new Map<string, Tag>()
     for (const tag of boardTags(boards.find((b) => b.id === boardId))) found.set(tag.id, tag)
     for (const c of boardCards) for (const tag of tagsOf(boards, c)) found.set(tag.id, tag)
     return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
@@ -374,6 +375,7 @@ export function FilterPanel() {
                       }
                     />
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: chipColors(t.color).background }} />
+                    <TypeIcon icon={t.icon} size={12} style={{ color: t.color }} />
                     <span className="flex-1 text-slate-700">{t.name}</span>
                   </label>
                 )

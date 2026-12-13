@@ -44,6 +44,8 @@ or a kind waits behind its **New card type** or **New initiative kind** button, 
 the lists themselves. A card type can
 also carry an icon, picked from a popover beside its colour and cleared to none; it stands beside
 the type's name on every card that carries the type, and a type with none reads exactly as before.
+A tag may carry one too, from the same popover on the **Tags** tab, standing beside the tag's name
+on the card, in the drawer and in the tag picker.
 Only the tabs a board can act on are shown, and changes are saved as
 you edit.
 

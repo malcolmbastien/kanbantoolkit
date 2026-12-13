@@ -80,6 +80,7 @@ export function BoardSettings() {
   const [newKindColor, setNewKindColor] = useState(() => nextUnusedColor(kinds.map((k) => k.color)))
   const [newTagName, setNewTagName] = useState('')
   const [newTagColor, setNewTagColor] = useState('#64748b')
+  const [newTagIcon, setNewTagIcon] = useState<string | undefined>(undefined)
   const [savedTemplate, setSavedTemplate] = useState(false)
   const [editingTypeId, setEditingTypeId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
@@ -139,8 +140,9 @@ export function BoardSettings() {
   const addTagToBoard = () => {
     const name = newTagName.trim()
     if (!name) return
-    addTag(board.id, name, newTagColor)
+    addTag(board.id, name, newTagColor, newTagIcon)
     setNewTagName('')
+    setNewTagIcon(undefined)
   }
 
   const addKind = () => {
@@ -663,6 +665,13 @@ export function BoardSettings() {
                         label={`${t.name} colour`}
                         size="sm"
                       />
+                      <TypeIconSelect
+                        value={t.icon}
+                        onChange={(icon) => updateTag(board.id, t.id, { icon })}
+                        label={`${t.name} tag`}
+                        accent={t.color}
+                        size="sm"
+                      />
                       <input
                         value={t.name}
                         onChange={(e) => updateTag(board.id, t.id, { name: e.target.value })}
@@ -692,6 +701,7 @@ export function BoardSettings() {
               </div>
               <div className="mt-2 flex items-center gap-1">
                 <ColorSwatches value={newTagColor} onChange={setNewTagColor} label="New tag colour" />
+                <TypeIconSelect value={newTagIcon} onChange={setNewTagIcon} label="New tag" accent={newTagColor} />
                 <input
                   value={newTagName}
                   onChange={(e) => setNewTagName(e.target.value)}

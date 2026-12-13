@@ -84,3 +84,39 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
   await expect(page.locator('[data-card-id="st-signup-validation"] [data-type-icon]')).toBeVisible()
 })
+
+test('a tag’s icon stands beside its name, and is picked in Board settings', async ({ page }) => {
+  await openBoard(page)
+
+  // The seeded security tag carries the shield: on the card face's tag chip…
+  const securityChip = page.locator('[data-card-id="st-enterprise-sso"] [title="Tag: security"]')
+  await expect(securityChip.locator('[data-type-icon]')).toBeVisible()
+  await expect(securityChip).toContainText('security')
+
+  // …and beside its name in the drawer's tag picker, on a card that does not wear it yet.
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await panel.getByRole('combobox', { name: 'Add a tag' }).click()
+  await expect(panel.getByRole('option', { name: /security/ }).locator('[data-type-icon]')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  // Clearing the tag's icon in Board settings falls back to the generic tag mark on the chip.
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  const dialog = page.locator('[data-board-settings]')
+  await dialog.getByRole('tab', { name: 'Tags' }).click()
+  const trigger = dialog.getByRole('button', { name: /security tag:/ })
+  await trigger.click()
+  await dialog.getByRole('group', { name: 'security tag icon' }).getByRole('button', { name: 'No icon' }).click()
+  await dialog.getByRole('button', { name: 'Close board settings' }).click()
+  await expect(securityChip.locator('[data-type-icon]')).toHaveCount(0)
+  await expect(securityChip).toContainText('security')
+
+  // Picking a glyph puts one back beside the name.
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await dialog.getByRole('tab', { name: 'Tags' }).click()
+  await dialog.getByRole('button', { name: /security tag:/ }).click()
+  await dialog.getByRole('group', { name: 'security tag icon' }).getByRole('button', { name: 'Feature icon' }).click()
+  await dialog.getByRole('button', { name: 'Close board settings' }).click()
+  await expect(securityChip.locator('[data-type-icon]')).toBeVisible()
+})

@@ -58,19 +58,24 @@ export function createSeed(): FlowState {
 
   // Tags, the other half of a board's own vocabulary: a set on any item rather than a choice, and
   // the same word on two boards is two different tags — which is the point of them being per board.
-  const tagsFor = (boardId: string, defs: [string, string][]) => {
-    const made = defs.map(([name, color]) => ({ id: `tag-${boardId}-${name.toLowerCase()}`, name, color }))
+  const tagsFor = (boardId: string, defs: [string, string, string?][]) => {
+    const made = defs.map(([name, color, icon]) => ({
+      id: `tag-${boardId}-${name.toLowerCase()}`,
+      name,
+      color,
+      ...(icon ? { icon } : {}),
+    }))
     const board = boards.find((b) => b.id === boardId)!
     board.tags = made
     return new Map(made.map((t) => [t.name, t.id]))
   }
   const atlasTags = tagsFor('b-atlas', [
-    ['security', '#f43f5e'],
-    ['tech-debt', '#64748b'],
+    ['security', '#f43f5e', 'shield'],
+    ['tech-debt', '#64748b', 'wrench'],
     ['customer-facing', '#0ea5e9'],
   ])
   const novaTags = tagsFor('b-nova', [
-    ['security', '#f43f5e'],
+    ['security', '#f43f5e', 'shield'],
     ['data', '#8b5cf6'],
   ])
 

@@ -16,6 +16,7 @@
  */
 
 import { FLOW_DESCRIPTION_LIMIT } from '../../src/domain/flows'
+import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { Board, BoardBand, BoardFlow, Lane, Placement } from '../../src/domain/types'
 import type { Database } from '../db'
 
@@ -198,9 +199,11 @@ export async function writeDesign(
     }
     for (const [position, tag] of (board.tags ?? []).entries()) {
       statements.push({
-        sql: `INSERT OR REPLACE INTO board_tags (workspace_id, board_id, id, name, color, position)
-              VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
-        params: [workspaceId, board.id, tag.id, tag.name, tag.color, position],
+        // An icon key outside the curated set is dropped to nothing at the write, as the
+        // vocabulary parse drops it: a tag must never store a glyph nothing can draw.
+        sql: `INSERT OR REPLACE INTO board_tags (workspace_id, board_id, id, name, color, icon, position)
+              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+        params: [workspaceId, board.id, tag.id, tag.name, tag.color, isTypeIconKey(tag.icon) ? tag.icon : null, position],
       })
     }
   }

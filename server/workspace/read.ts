@@ -90,7 +90,10 @@ async function readBoards(db: Database, workspaceId: string): Promise<Board[]> {
 
     const boardTags = tagsByBoard.get(id) ?? []
     if (boardTags.length) {
-      board.tags = boardTags.map((tag) => ({ id: text(tag.id), name: text(tag.name), color: text(tag.color) }))
+      board.tags = boardTags.map((tag) => {
+        const icon = text(tag.icon)
+        return { id: text(tag.id), name: text(tag.name), color: text(tag.color), ...(icon ? { icon } : {}) }
+      })
     }
 
     return board

@@ -12,6 +12,8 @@ import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import type { InitiativeType, Item, Tag } from '@/domain/types'
 import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, tintOn } from '@/lib/colors'
 import { cn } from '@/lib/utils'
+import { isTypeIconKey } from '@/domain/typeIcons'
+import { TypeIcon } from './TypeIcon'
 
 /**
  * A finished thing, stamped.
@@ -99,7 +101,11 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
             style={{ backgroundColor: chip.background, color: chip.color, borderColor: tintOn(t.color, 0.32) }}
             title={`Tag: ${t.name}`}
           >
-            <TagIcon size={9} className="shrink-0 opacity-70" aria-hidden />
+            {isTypeIconKey(t.icon) ? (
+              <TypeIcon icon={t.icon} size={10} />
+            ) : (
+              <TagIcon size={9} className="shrink-0 opacity-70" aria-hidden />
+            )}
             {t.name}
           </span>
         )

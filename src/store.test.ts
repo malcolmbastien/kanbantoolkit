@@ -2704,9 +2704,11 @@ describe('store actions', () => {
     const item = (id: string) => s().items.find((i) => i.id === id)!
 
     expect(tags()).toEqual([])
-    s().addTag('b-atlas', '  security  ', '#f43f5e')
+    s().addTag('b-atlas', '  security  ', '#f43f5e', 'shield')
     s().addTag('b-atlas', 'customer-facing', '#0ea5e9')
     expect(tags().map((t) => t.name)).toEqual(['security', 'customer-facing']) // trimmed on the way in
+    expect(tags()[0].icon).toBe('shield')
+    expect(tags()[1].icon).toBeUndefined()
     const [security, customer] = tags()
 
     // A set on a card and on an initiative alike — and never twice.
@@ -2728,6 +2730,12 @@ describe('store actions', () => {
     // Renaming and recolouring show everywhere at once: nothing is copied onto the item.
     s().updateTag('b-atlas', customer.id, { name: 'customer facing', color: '#8b5cf6' })
     expect(tagsOf(s().boards, item('st-email')).map((t) => t.name)).toEqual(['customer facing'])
+
+    // The icon is part of the same label: set it, and clear it back to nothing.
+    s().updateTag('b-atlas', customer.id, { icon: 'star' })
+    expect(tagsOf(s().boards, item('st-email'))[0].icon).toBe('star')
+    s().updateTag('b-atlas', customer.id, { icon: undefined })
+    expect(tagsOf(s().boards, item('st-email'))[0].icon).toBeUndefined()
 
     // Removing a tag in use is refused, with the count; clearing the item first lets it go.
     expect(itemsCarryingTag(s().items, customer.id)).toBe(1)

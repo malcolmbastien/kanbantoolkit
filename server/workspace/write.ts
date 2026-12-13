@@ -10,6 +10,7 @@
  */
 
 import { FLOW_DESCRIPTION_LIMIT } from '../../src/domain/flows'
+import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { Item, Placement, ItemLogEntry } from '../../src/domain/types'
 import type { Database, Statement } from '../db'
 import type { Workspace } from './types'
@@ -482,6 +483,7 @@ export async function writeWorkspace(
         id: tag.id,
         name: tag.name,
         color: tag.color,
+        icon: value(isTypeIconKey(tag.icon) ? tag.icon : undefined),
         position,
       }, workspaceId)
     }

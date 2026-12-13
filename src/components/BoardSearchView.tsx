@@ -21,6 +21,7 @@ import type { Stage } from '@/domain/types'
 import { DueChip } from './DueChip'
 import { PersonAvatar } from './PersonAvatar'
 import { PriorityBadge } from './PriorityBadge'
+import { TypeIcon } from './TypeIcon'
 
 /** What the sort control says, and what the result summary announces. */
 const SORT_LABEL: Record<BoardSearchSort, string> = {
@@ -505,9 +506,10 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                                   <span
                                     key={tag.id}
                                     title={tag.name}
-                                    className="max-w-[120px] truncate rounded px-1 py-px text-micro font-semibold"
+                                    className="inline-flex max-w-[120px] items-center gap-1 truncate rounded px-1 py-px text-micro font-semibold"
                                     style={{ backgroundColor: colors.background, color: colors.color }}
                                   >
+                                    <TypeIcon icon={tag.icon} size={10} />
                                     {tag.name}
                                   </span>
                                 )

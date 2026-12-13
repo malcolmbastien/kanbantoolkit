@@ -669,7 +669,7 @@ export interface Actions {
    */
   toggleItemTag: (boardId: string, itemId: string, tagId: string) => void
   /** A board's own tags, like its kinds and for the same reason. */
-  addTag: (boardId: string, name: string, color: string) => string | undefined
+  addTag: (boardId: string, name: string, color: string, icon?: string) => string | undefined
   updateTag: (boardId: string, id: string, patch: Partial<Tag>) => void
   /** Refused while any item still carries it, and the settings say how many do. */
   removeTag: (boardId: string, id: string) => void
@@ -2381,12 +2381,12 @@ export const useStore = create<Store>()(
         set({ items: writeItems(state, (i) => (i.id === itemId ? { ...i, tagIds: [...carried, tagId] } : i)) })
       },
 
-      addTag: (boardId, name, color) => {
+      addTag: (boardId, name, color, icon) => {
         const trimmed = name.trim()
         if (!trimmed) return undefined
         // The id comes back so a caller can apply the tag it just defined — defining and using it
         // is one gesture in the panel, even though it is two facts in the model.
-        const tag: Tag = { id: uid(), name: trimmed, color }
+        const tag: Tag = { id: uid(), name: trimmed, color, ...(icon ? { icon } : {}) }
         set({
           boards: get().boards.map((b) => (b.id === boardId ? { ...b, tags: [...(b.tags ?? []), tag] } : b)),
         })

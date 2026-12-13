@@ -33,15 +33,18 @@ export interface InitiativeType {
 }
 
 /**
- * A board's own tag: a name and a colour, and nothing else. Where an initiative *kind* says what
- * sort of initiative something is (one per initiative, from a short list), a tag says what it is
- * *about* — and an item carries several, added freely. Like a kind it is a label: no lifecycle, no
- * columns, no WIP, nothing derived from it. The only thing that reads a tag is a filter.
+ * A board's own tag: a name, a colour and optionally an icon, and nothing else. Where an
+ * initiative *kind* says what sort of initiative something is (one per initiative, from a short
+ * list), a tag says what it is *about* — and an item carries several, added freely. Like a kind it
+ * is a label: no lifecycle, no columns, no WIP, nothing derived from it. The only thing that reads
+ * a tag is a filter.
  */
 export interface Tag {
   id: string
   name: string
   color: string
+  /** A key into the curated icon set (`typeIcons.ts`), drawn beside the name. Absent: no icon. */
+  icon?: string
 }
 
 /**

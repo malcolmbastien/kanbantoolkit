@@ -1949,6 +1949,7 @@ export function ItemPanel({ itemId }: Props) {
                           className="flex items-center gap-1 rounded px-1.5 py-0.5 text-meta font-medium"
                           style={{ backgroundColor: chip.background, color: chip.color }}
                         >
+                          <TypeIcon icon={t.icon} size={11} />
                           {t.name}
                           <button
                             onClick={() => toggleItemTag(boardId, item.id, t.id)}
