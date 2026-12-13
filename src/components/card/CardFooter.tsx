@@ -49,13 +49,13 @@ export function CardFooter({
         {hasChecklist && (
           <span
             className="flex shrink-0 items-center gap-1 rounded bg-white px-1.5 py-0.5 text-micro text-slate-600 ring-1 ring-slate-200"
-            title={`Checklist: ${checklistDone} of ${checklistTotal} sub-tasks done`}
+            title={`Sub-tasks: ${checklistDone} of ${checklistTotal} done`}
           >
             <ListChecks size={12} className="shrink-0 text-indigo-600" />
             <span className="font-semibold tabular-nums text-slate-700">
               {checklistDone}/{checklistTotal}
             </span>
-            <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200" title={`${checklistPct}% of the checklist done`}>
+            <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200" title={`${checklistPct}% of the sub-tasks done`}>
               <span
                 className="block h-full rounded-full transition-all"
                 style={{ width: `${checklistPct}%`, backgroundColor: checklistDone === checklistTotal ? STAGE_COLOR.done : STAGE_COLOR.inProgress }}

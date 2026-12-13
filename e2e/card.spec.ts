@@ -23,7 +23,7 @@ async function face(page: import('@playwright/test').Page, id: string) {
       rollup: box(card.querySelector('[title^="Rolls up to"]')),
       // The title is the card's own words, found by its text rather than by a class.
       title: box([...card.querySelectorAll('div')].find((d) => d.textContent?.trim() === 'Rebuild the signup form') ?? null),
-      checklist: box(card.querySelector('[title^="Checklist"]')),
+      subtasks: box(card.querySelector('[title^="Sub-tasks"]')),
       age: box(card.querySelector('[title$="days in this lane"]')),
       people: box(card.querySelector('[class*="-space-x-1.5"]')),
       // Anything a reader could press *on the roll-up itself*: there must be nothing, and the line
@@ -38,11 +38,11 @@ async function face(page: import('@playwright/test').Page, id: string) {
 test('the roll-up sits under the title, and the foot keeps its measurements', async ({ page }) => {
   await openBoard(page)
 
-  // The seeded card that has all of them: a parent, a checklist, a lane age and an assignee.
+  // The seeded card that has all of them: a parent, sub-tasks, a lane age and an assignee.
   const shape = await face(page, 'st-signup-rebuild')
   expect(shape.rollup, 'the roll-up is on the face').not.toBeNull()
   expect(shape.title, 'the card has a title').not.toBeNull()
-  expect(shape.checklist, 'the card has a checklist').not.toBeNull()
+  expect(shape.subtasks, 'the card has sub-tasks').not.toBeNull()
   expect(shape.age, 'the card has a lane age').not.toBeNull()
   expect(shape.people, 'the card has an assignee').not.toBeNull()
 
@@ -52,19 +52,19 @@ test('the roll-up sits under the title, and the foot keeps its measurements', as
   expect(shape.control, 'the roll-up holds nothing to press').toBeNull()
 
   // The foot is one row: the three measurements line up with each other, and keep to themselves.
-  const tops = [shape.checklist!.top, shape.age!.top, shape.people!.top]
+  const tops = [shape.subtasks!.top, shape.age!.top, shape.people!.top]
   expect(Math.max(...tops) - Math.min(...tops), 'the foot is one row of measurements').toBeLessThanOrEqual(8)
   expect(shape.rollup!.bottom, 'the roll-up stays out of the foot row').toBeLessThanOrEqual(Math.min(...tops))
 })
 
-test('a checklist is the first fact in the card footer', async ({ page }) => {
+test('sub-tasks are the first fact in the card footer', async ({ page }) => {
   await openBoard(page)
   const footer = page.locator('[data-card-id="st-payment-retries"] [data-card-footer]')
   const order = await footer.evaluate((el) => {
     const row = el.firstElementChild
     return row ? [...row.children].map((child) => child.getAttribute('title') ?? child.textContent?.trim() ?? '') : []
   })
-  expect(order[0]).toMatch(/^Checklist/)
+  expect(order[0]).toMatch(/^Sub-tasks/)
 })
 
 test('pressing the roll-up opens the card it sits on, not the card it names', async ({ page }) => {

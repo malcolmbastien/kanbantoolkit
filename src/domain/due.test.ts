@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueBeforeTarget, dueDay, dueLabel, dueState, dueWhy } from './due'
+import { dueBeforeTarget, dueDay, dueLabel, dueState, dueWhy, lateSubtasks } from './due'
 import { DUE_SOON_DAYS } from './filters'
 
 /** Noon, so "today" and "tomorrow" are unambiguous wherever this runs. */
@@ -66,5 +66,22 @@ describe('the due date, as a reading', () => {
   it('writes the day as a person reads it, and leaves anything unparseable as it came', () => {
     expect(dueDay(day(0))).toMatch(/\d/)
     expect(dueDay('not a day')).toBe('not a day')
+  })
+
+  it('finds the sub-tasks still open past their day — and only those', () => {
+    const entry = (id: string, done: boolean, dueDate?: string) => ({ id, text: id, done, dueDate })
+    const item = {
+      checklist: [
+        entry('late', false, day(-3)),
+        entry('ticked-late', true, day(-3)),
+        entry('soon', false, day(2)),
+        entry('today', false, day(0)),
+        entry('dateless', false),
+        entry('unparseable', false, 'next friday'),
+      ],
+    }
+    expect(lateSubtasks(item, NOON).map((e) => e.id)).toEqual(['late'])
+    expect(lateSubtasks({}, NOON)).toEqual([])
+    expect(lateSubtasks({ checklist: [] }, NOON)).toEqual([])
   })
 })

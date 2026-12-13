@@ -19,7 +19,7 @@ import {
 import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiativeTypeById, isPortfolio, NONE_TYPE_ID, placementOn, tagsOf } from '@/domain/board'
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
-import { dueDay } from '@/domain/due'
+import { dueDay, dueLabel, dueState, dueWhy } from '@/domain/due'
 import { attentionSignals } from '@/domain/attention'
 import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
@@ -91,6 +91,7 @@ const ROW_SIGNAL_LABEL: Record<string, string> = {
   waiting: 'Waiting',
   overdue: 'Overdue',
   dueSoon: 'Due soon',
+  lateSubtask: 'Late sub-task',
   lateStart: 'Late start',
   stale: 'Stale',
   unassigned: 'Unowned',
@@ -665,9 +666,17 @@ export function ItemPanel({ itemId }: Props) {
   const typeName = (id: string) => issueTypes.find((t) => t.id === id)?.name ?? 'Item'
   const typeColor = (id: string) => issueTypes.find((t) => t.id === id)?.color ?? '#64748b'
   const userById = (id: string) => users.find((u) => u.id === id)
-  // A card's sub-tasks are a checklist rather than items: they have no placement, no WIP and
+  // A card's sub-tasks are lines of the card rather than items: they have no placement, no WIP and
   // no status beyond ticked, so there is nothing for a type or a board to say about them.
   const checklist = checklistItems(item)
+  // An open sub-task past its day reads as the late words in the warning colour, not the bare
+  // date: the same reading the card's warning carries, at the row it is about.
+  const lateDueWords = new Map<string, { label: string; why: string }>()
+  for (const entry of checklist) {
+    if (entry.done) continue
+    const due = dueState(entry.dueDate, false)
+    if (due?.tone === 'overdue') lateDueWords.set(entry.id, { label: dueLabel(due), why: dueWhy(due) })
+  }
   const addSubtask = () => {
     const text = newSubtask.trim()
     if (!text) return
@@ -1485,7 +1494,7 @@ export function ItemPanel({ itemId }: Props) {
               <p className="text-micro text-slate-600">
                 {isInitiative
                   ? 'An initiative’s type is fixed.'
-                  : 'A sub-task is a checklist line, not an item, so it has no type to change.'}
+                  : 'A sub-task is a line of its card, not an item, so it has no type to change.'}
               </p>
             )}
           </div>
@@ -2227,12 +2236,12 @@ export function ItemPanel({ itemId }: Props) {
               </Suspense>
             </Section>
 
-            {/* Checklist — a card's sub-tasks. They are not work of their own: no
+            {/* Sub-tasks — a card's own lines of work. They are not work of their own: no
                 placement, no WIP, no status beyond ticked. An initiative has children
                 instead, and they are listed under Hierarchy. */}
             {!isInitiative && (
               <Section
-                label="Checklist"
+                label="Sub-tasks"
                 count={checklist.length}
                 aside={
                   checklist.length > 0 ? (
@@ -2285,7 +2294,15 @@ export function ItemPanel({ itemId }: Props) {
                       )}
                       {entry.dueDate && (
                         <>
-                          <span className="shrink-0 text-micro text-slate-600">{entry.dueDate}</span>
+                          <span
+                            className={cn(
+                              'shrink-0 text-micro',
+                              lateDueWords.has(entry.id) ? 'font-medium text-rose-600' : 'text-slate-600',
+                            )}
+                            title={lateDueWords.get(entry.id)?.why}
+                          >
+                            {lateDueWords.get(entry.id)?.label ?? entry.dueDate}
+                          </span>
                           <button
                             onClick={() => setChecklistEntryDue(item.id, entry.id, undefined)}
                             title="Clear due date"
@@ -2651,7 +2668,7 @@ export function ItemPanel({ itemId }: Props) {
             )}
 
             {/* Children — the items below this one. Real work, with its own status and its
-                own home on a board; a card's own sub-tasks are a checklist, not children. */}
+                own home on a board; a card's own sub-tasks are lines of the card, not children. */}
             <Section
               label="Breaks down into"
               count={visibleChildren.length}

@@ -26,18 +26,18 @@ test('the attention tiles fill every row, and All issues is the way back', async
       }),
     )
 
-  // Seven signals and the default view: eight on one row where the card can hold eight cells.
+  // Eight signals and the default view: nine on one row where the card can hold nine cells.
   await page.setViewportSize({ width: 1300, height: 900 })
   await page.goto('/app?board=b-atlas&view=dashboard')
-  await expect(tiles).toHaveCount(8)
-  expect(new Set((await boxes()).map((box) => box.top)).size, 'all eight on one row').toBe(1)
+  await expect(tiles).toHaveCount(9)
+  expect(new Set((await boxes()).map((box) => box.top)).size, 'all nine on one row').toBe(1)
 
-  // A middle width gives two rows of four, and narrow gives four pairs: eight divides evenly, so
-  // the grid's gap ground is never left showing as an empty cell.
+  // Below that, three to a row: nine divides by three, so the grid's gap ground is never left
+  // showing as an empty cell at any width.
   await page.setViewportSize({ width: 1000, height: 900 })
-  await expect.poll(async () => new Set((await boxes()).map((box) => box.top)).size, 'two rows of four').toBe(2)
+  await expect.poll(async () => new Set((await boxes()).map((box) => box.top)).size, 'three rows of three').toBe(3)
   await page.setViewportSize({ width: 700, height: 900 })
-  await expect.poll(async () => new Set((await boxes()).map((box) => box.top)).size, 'four pairs').toBe(4)
+  await expect.poll(async () => new Set((await boxes()).map((box) => box.top)).size, 'three rows of three').toBe(3)
   const narrow = await boxes()
   expect(new Set(narrow.map((box) => box.width)).size, 'every cell is the same width').toBe(1)
 

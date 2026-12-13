@@ -1,7 +1,7 @@
 import { openDependenciesOf, rollupOf, type Graph } from './derive'
 import { boardInitiatives, isAggregating, isPortfolio, portfolioInitiatives } from './board'
 import { ageDays, isOverdue, STALE_AFTER_DAYS } from './filters'
-import { dueDay, dueState, lateStartDay } from './due'
+import { dueDay, dueState, lateStartDay, lateSubtasks } from './due'
 import { initiativeHealth } from './health'
 import { buildBoardModel, type BoardModel } from './boardModel'
 import { cardsFlows } from './flows'
@@ -29,6 +29,7 @@ export type AttentionSignalKey =
   | 'waiting'
   | 'overdue'
   | 'dueSoon'
+  | 'lateSubtask'
   | 'lateStart'
   | 'stale'
   | 'unassigned'
@@ -69,6 +70,7 @@ export interface AttentionCounts {
   waiting: number
   overdue: number
   dueSoon: number
+  lateSubtask: number
   lateStart: number
   stale: number
   unassigned: number
@@ -88,6 +90,7 @@ export const ATTENTION_TILES: { key: AttentionKey; label: string }[] = [
   { key: 'waiting', label: 'Waiting on' },
   { key: 'overdue', label: 'Overdue' },
   { key: 'dueSoon', label: 'Due soon' },
+  { key: 'lateSubtask', label: 'Late sub-task' },
   { key: 'lateStart', label: 'Late start' },
   { key: 'stale', label: 'Stale' },
   { key: 'unassigned', label: 'Unowned' },
@@ -143,6 +146,7 @@ function countsOf(rows: AttentionRow[]): AttentionCounts {
     waiting: 0,
     overdue: 0,
     dueSoon: 0,
+    lateSubtask: 0,
     lateStart: 0,
     stale: 0,
     unassigned: 0,
@@ -269,6 +273,18 @@ export function attentionSignals(
           ? `Due today — ${dueDay(due.date)}`
           : `Due ${dueDay(due.date)} — in ${due.days} day${due.days === 1 ? '' : 's'}`,
       tone: 'watch',
+    })
+  }
+
+  // A sub-task's own day passing is the same broken promise at a finer grain: the card's due date
+  // says nothing about the lines inside it, so an open line past its day raises here, counted.
+  const late = lateSubtasks(item, now)
+  if (late.length > 0) {
+    signals.push({
+      key: 'lateSubtask',
+      label: `${late.length} late sub-task${late.length === 1 ? '' : 's'}`,
+      why: `${late.length} open sub-task${late.length === 1 ? ' is' : 's are'} past ${late.length === 1 ? 'its' : 'their'} due date${late.length === 1 ? '' : 's'}`,
+      tone: 'risk',
     })
   }
 

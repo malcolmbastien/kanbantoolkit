@@ -299,7 +299,7 @@ export function v1Routes(runtime: Runtime) {
       query: [
         { name: 'boardId', description: 'One board. Omit for every board on the instance.' },
         { name: 'assignee', description: 'A person id, or `me`: only the work assigned to them.' },
-        { name: 'signal', description: 'blocked, waiting, overdue, dueSoon, lateStart, stale or unassigned.' },
+        { name: 'signal', description: 'blocked, waiting, overdue, dueSoon, lateSubtask, lateStart, stale or unassigned.' },
         { name: 'limit', description: 'Default 50, max 200.' },
         { name: 'cursor', description: 'From a previous answer’s `nextCursor`.' },
       ],

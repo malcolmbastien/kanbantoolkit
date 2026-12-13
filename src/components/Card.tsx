@@ -10,6 +10,7 @@ import { peopleOf } from '@/domain/users'
 import { hasExternalLink } from '@/domain/externalLink'
 import { STALE_AFTER_DAYS } from '@/domain/filters'
 import { dependencyTone } from '@/domain/derive'
+import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { InitiativeType, Tag } from '@/domain/types'
 import { DoneStamp, ExternalLinkChip, footerSurface, KindBand, TagChips, WarningBadge } from './CardParts'
@@ -729,6 +730,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   const checklistDone = checklist?.done ?? 0
   const checklistTotal = checklist?.total ?? 0
   const checklistPct = checklistTotal > 0 ? Math.round((checklistDone / checklistTotal) * 100) : 0
+  // Open sub-tasks past their day, in the same words the drawer's signal and the compact marks
+  // use — the Full face's badge is hand-picked, so it reads the list itself.
+  const lateSubCount = complete ? 0 : lateSubtasks(item).length
 
   /**
    * The things a reader has to notice, in the same order the full card shows them. The compact
@@ -1224,20 +1228,20 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             </div>
           )}
 
-          {/* A checklist, if this initiative carries one — the same row, in the same place, a card
+          {/* Sub-tasks, if this initiative carries any — the same row, in the same place, a card
               gives it. */}
           {summary.checklist && summary.checklist.total > 0 && (
             <div className="flex items-center gap-2">
               <span
                 className="flex shrink-0 items-center gap-1 text-meta font-semibold text-slate-700"
-                title={`Checklist: ${summary.checklist.done} of ${summary.checklist.total} sub-tasks done`}
+                title={`Sub-tasks: ${summary.checklist.done} of ${summary.checklist.total} done`}
               >
                 <ListChecks size={13} className="shrink-0 text-slate-600" />
                 {summary.checklist.done} / {summary.checklist.total} sub-tasks
               </span>
               <span
                 className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200"
-                title={`${Math.round((summary.checklist.done / summary.checklist.total) * 100)}% of the checklist done`}
+                title={`${Math.round((summary.checklist.done / summary.checklist.total) * 100)}% of the sub-tasks done`}
               >
                 <span
                   className="block h-full transition-all"
@@ -1405,6 +1409,12 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 )}
                 {!complete && summary.unowned && (
                   <WarningBadge label="Unowned" why="It is in progress and nobody is assigned" />
+                )}
+                {lateSubCount > 0 && (
+                  <WarningBadge
+                    label={`${lateSubCount} late sub-task${lateSubCount === 1 ? '' : 's'}`}
+                    why={`${lateSubCount} open sub-task${lateSubCount === 1 ? ' is' : 's are'} past ${lateSubCount === 1 ? 'its' : 'their'} due date${lateSubCount === 1 ? '' : 's'}`}
+                  />
                 )}
               </>
             )}

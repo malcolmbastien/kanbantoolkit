@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Hourglass,
   Inbox,
+  ListChecks,
   SquareArrowOutUpRight,
   Target,
   UserRound,
@@ -49,6 +50,7 @@ const ATTENTION_ICON: Record<AttentionKey, LucideIcon> = {
   waiting: Hourglass,
   overdue: CircleAlert,
   dueSoon: CalendarClock,
+  lateSubtask: ListChecks,
   lateStart: CalendarX2,
   stale: AlarmClock,
   unassigned: UserRound,
@@ -59,6 +61,7 @@ const ATTENTION_ACCENT: Record<AttentionKey, string> = {
   waiting: 'text-rose-600',
   overdue: 'text-rose-600',
   dueSoon: 'text-amber-600',
+  lateSubtask: 'text-rose-600',
   lateStart: 'text-amber-600',
   stale: 'text-amber-600',
   unassigned: 'text-slate-500',
@@ -69,6 +72,7 @@ const ATTENTION_HINT: Record<AttentionKey, string> = {
   waiting: 'Waits on another item that is not done',
   overdue: 'Past its due date and not done',
   dueSoon: 'Due within the next week and not done',
+  lateSubtask: 'An open sub-task is past its due day',
   lateStart: 'Meant to have started, and has not',
   stale: `In its lane more than ${STALE_AFTER_DAYS} days with nothing moving`,
   unassigned: 'No one is assigned',
@@ -284,10 +288,10 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
             </div>
           ) : (
             <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
-              {/* Seven signals, plus the default view they are read from. Eight tiles divide by
-                  two, four and eight, so every width is a full row and the gap ground is never
+              {/* Eight signals, plus the default view they are read from. Nine tiles divide by
+                  three and nine, so every width is a full row and the gap ground is never
                   left showing as an empty cell. */}
-              <div className="grid grid-cols-2 gap-px bg-slate-200 md:grid-cols-4 xl:grid-cols-8">
+              <div className="grid grid-cols-3 gap-px bg-slate-200 xl:grid-cols-9">
                 {/* Not a signal: on a coordination board it is every warning at once; on a team
                     board it is every card with a signal, and the way back from a filter. */}
                 <button

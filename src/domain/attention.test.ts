@@ -132,6 +132,7 @@ describe('board attention on a cards board', () => {
       waiting: 1,
       overdue: 1,
       dueSoon: 1,
+      lateSubtask: 0,
       lateStart: 1,
       stale: 1,
       unassigned: 1,
@@ -172,6 +173,34 @@ describe('board attention on a cards board', () => {
 
     // The clean row is still in the array — it is the population — but carries no chips.
     expect(attention.rows.find((r) => r.item.id === 'b')?.signals).toEqual([])
+  })
+
+  it('warns on the card when an open sub-task is past its due day, and counts it once', () => {
+    const entry = (id: string, done: boolean, dueDate?: string) => ({ id, text: id, done, dueDate })
+    const graph = cardsBoard(
+      [
+        card('a', {
+          assignees: ['u'],
+          checklist: [
+            entry('late-1', false, iso(NOW - 3 * DAY)),
+            entry('late-2', false, iso(NOW - DAY)),
+            entry('ticked-late', true, iso(NOW - 9 * DAY)),
+            entry('soon', false, iso(NOW + 2 * DAY)),
+            entry('dateless', false),
+          ],
+        }),
+        card('b', { assignees: ['u'], checklist: [entry('done-late', true, iso(NOW - 5 * DAY))] }),
+      ],
+      [at('a', 'ip'), at('b', 'ip')],
+    )
+    const attention = boardAttention(graph, 'b', [], flows(), { now: NOW })
+    const a = attention.rows.find((r) => r.item.id === 'a')!
+    expect(a.signals.map((s) => s.key)).toEqual(['lateSubtask'])
+    expect(a.signals[0].label).toBe('2 late sub-tasks')
+    expect(a.signals[0].why).toContain('past their due dates')
+    expect(a.signals[0].tone).toBe('risk')
+    expect(attention.rows.find((r) => r.item.id === 'b')!.signals).toEqual([])
+    expect(attention.counts.lateSubtask).toBe(1)
   })
 
   it('never calls a card stale without a stamp, and never pulls Backlog backwards', () => {
@@ -285,6 +314,7 @@ describe('board attention on a cards board', () => {
       waiting: 0,
       overdue: 0,
       dueSoon: 0,
+      lateSubtask: 0,
       lateStart: 0,
       stale: 0,
       unassigned: 0,
@@ -384,6 +414,7 @@ describe('board attention on a coordination board', () => {
       waiting: 1,
       overdue: 1,
       dueSoon: 1,
+      lateSubtask: 0,
       lateStart: 1,
       stale: 1,
       unassigned: 1,

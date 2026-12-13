@@ -175,7 +175,7 @@ Reads:
 | `search_items` | `items:read` | items whose title contains your text. It is a plain substring search, not a query language |
 | `list_items` | `items:read` | items filtered by board, lane, type, text, person (`me` or an id), unassigned, blocked, due date, stage and `updatedSince` |
 | `list_activity` | `items:read` | the event stream — created, moved, blocked, unblocked, noted, edited, health and mapping events — oldest first |
-| `list_attention` | `items:read` | work needing a look — Blocked, Waiting on, Overdue, Due soon, Late start, Stale, Unowned — with counts, scoped by board or person |
+| `list_attention` | `items:read` | work needing a look — Blocked, Waiting on, Overdue, Due soon, Late sub-task, Late start, Stale, Unowned — with counts, scoped by board or person |
 | `get_vocabulary` | `boards:read` | the issue types a new item can wear, board templates, periods, objectives and key results |
 | `get_item` | `items:read` | one item: fields, parent, placements, revision, rollup, history, `dependsOn` and `blocks` |
 | `list_objectives` | `boards:read` | objectives, with the completeness their work gives them (`null` when no work serves one), and their key results |

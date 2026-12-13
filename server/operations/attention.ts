@@ -14,7 +14,7 @@ export interface AttentionFilters {
   boardId?: string
   /** A person's id, or `me`. */
   assignee?: string
-  /** One signal: blocked, waiting, overdue, dueSoon, lateStart, stale, unassigned. */
+  /** One signal: blocked, waiting, overdue, dueSoon, lateSubtask, lateStart, stale, unassigned. */
   signal?: string
   limit?: unknown
   cursor?: string
@@ -27,6 +27,7 @@ const emptyCounts = (): AttentionCounts => ({
   waiting: 0,
   overdue: 0,
   dueSoon: 0,
+  lateSubtask: 0,
   lateStart: 0,
   stale: 0,
   unassigned: 0 })

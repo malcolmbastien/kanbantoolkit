@@ -11,7 +11,7 @@
  */
 
 import { DUE_SOON_DAYS, parseDay } from './filters'
-import type { Stage } from './types'
+import type { ChecklistEntry, Stage } from './types'
 
 export type DueTone = 'overdue' | 'soon' | 'later'
 
@@ -80,6 +80,19 @@ export function dueWhy(state: DueState): string {
     return state.days === 0 ? `Due today — ${dueDay(state.date)}` : `Due ${dueDay(state.date)} — in ${state.days} day${plural(state.days)}`
   }
   return `Due ${dueDay(state.date)}`
+}
+
+/**
+ * The sub-tasks still open past their due day — the one promise on a card that used to pass
+ * silently. Read through the same `dueState` arithmetic as the card's own due date, so "late"
+ * means one thing everywhere: a ticked sub-task is finished however old its day, a dateless one
+ * says nothing, and an unparseable day says nothing rather than guessing.
+ */
+export function lateSubtasks(
+  item: { checklist?: readonly ChecklistEntry[] },
+  now = Date.now(),
+): ChecklistEntry[] {
+  return (item.checklist ?? []).filter((entry) => !entry.done && dueState(entry.dueDate, false, now)?.tone === 'overdue')
 }
 
 /** The stages in which the board's own word is "this has not begun". */

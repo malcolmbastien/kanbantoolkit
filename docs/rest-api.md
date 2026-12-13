@@ -103,7 +103,7 @@ the filter takes either that id or the word `me`. `stage` accepts one or more of
 leaves out items with no due date.
 
 **Attention** is a reading, not a stored flag: `GET /attention` answers the same signals the dashboard
-shows — Blocked, Waiting on, Overdue, Due soon, Late start, Stale and Unowned — derived from the card,
+shows — Blocked, Waiting on, Overdue, Due soon, Late sub-task, Late start, Stale and Unowned — derived from the card,
 its cell, its links and its dates. The **scope is part of the question**:
 
 - no `boardId` reads every board on the instance;

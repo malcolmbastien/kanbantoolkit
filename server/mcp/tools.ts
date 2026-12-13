@@ -127,14 +127,14 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'list_attention',
     description:
-      'The work that needs a look: the same signals the board shows — Blocked, Waiting on, Overdue, Due soon, Late start, Stale, Unowned. The scope is part of the question: omit `boardId` for every board on the instance, send one for that board, and send `assignee: "me"` for the token owner\'s own work. `signal` narrows the rows to one tile, while the counts always describe the scope. A card on more than one board is one row, with every signal its boards raise. Each row carries the item, its board, its column, its age and the signals with the rule\'s own sentence.',
+      'The work that needs a look: the same signals the board shows — Blocked, Waiting on, Overdue, Due soon, Late sub-task, Late start, Stale, Unowned. The scope is part of the question: omit `boardId` for every board on the instance, send one for that board, and send `assignee: "me"` for the token owner\'s own work. `signal` narrows the rows to one tile, while the counts always describe the scope. A card on more than one board is one row, with every signal its boards raise. Each row carries the item, its board, its column, its age and the signals with the rule\'s own sentence.',
     scope: 'items:read',
     inputSchema: object({
       boardId: id('One board, from list_boards. Omit for every board.'),
       assignee: text('A person id from list_people, or `me` for the token’s owner.'),
       signal: {
         type: 'string',
-        enum: ['blocked', 'waiting', 'overdue', 'dueSoon', 'lateStart', 'stale', 'unassigned'],
+        enum: ['blocked', 'waiting', 'overdue', 'dueSoon', 'lateSubtask', 'lateStart', 'stale', 'unassigned'],
         description: 'Only rows carrying this signal.',
       },
       limit: { type: 'integer', description: 'Default 50, at most 200.' },

@@ -188,9 +188,10 @@ without changing the comment.
 *A mention is part of the comment: the name stays in the sentence as a pill, and the person it means
 is recorded on the entry.*
 
-The checklist holds the card's sub-tasks. A sub-task can be given to a person and a due day right
-in its row — the person icon opens the people list, the calendar icon opens the date picker — and
-ticking it records when it was done. A card can wait on another: the waiting state is read from
+The card's sub-tasks are its own lines of work, under **Sub-tasks** in the drawer. A sub-task can
+be given to a person and a due day right in its row — the person icon opens the people list, the
+calendar icon opens the date picker — and ticking it records when it was done. A sub-task still
+open past its due day warns on the card, the way the card's own missed due date does. A card can wait on another: the waiting state is read from
 the two ends, so it clears when the blocker reaches Done.
 **Mark blocked** records a reason when the work is stopped for something that is not another card.
 

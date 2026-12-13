@@ -593,7 +593,7 @@ test('the drawer warns when a card’s promise falls before its planned finish',
   await expect(page.locator('[data-card-warning="dueBeforeTarget"]')).toHaveCount(0)
 })
 
-test('a checklist entry gets its person and due day from direct row controls', async ({ page }) => {
+test('a sub-task gets its person and due day from direct row controls', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
@@ -635,6 +635,51 @@ test('a checklist entry gets its person and due day from direct row controls', a
   await panel.getByRole('button', { name: /Person for Wire up the API call: Maya Blake/ }).click()
   await menu.getByRole('option', { name: /Nobody/ }).click()
   await expect(panel.getByRole('button', { name: /Person for Wire up the API call: Nobody/ })).toBeVisible()
+})
+
+test('an open sub-task past its due day warns on the card and in the drawer', async ({ page }) => {
+  await openBoard(page)
+  // No seeded sub-task is late, so move one open entry's day into the past the way the dashboard
+  // spec moves a due date: edit the persisted slice, then reload to re-derive the reading. The
+  // day sits before the demo's frozen "today" (SEED_TODAY) as well as the real one, so the
+  // drawer, the face and the row all read it as late.
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      if (!raw) return false
+      const parsed = JSON.parse(raw) as { state?: { items?: Array<{ id: string; checklist?: unknown[] }> } }
+      const item = parsed.state?.items?.find((i) => i.id === 'st-signup-rebuild')
+      return Boolean(item?.checklist?.length)
+    } catch {
+      return false
+    }
+  })
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: { items?: Array<{ id: string; checklist?: Array<{ done: boolean; dueDate?: string }> }> }
+    }
+    const entry = parsed.state?.items?.find((i) => i.id === 'st-signup-rebuild')?.checklist?.find((e) => !e.done)
+    if (!entry) return false
+    entry.dueDate = '2026-09-01'
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  // The face carries the warning as a badge, in the same words as the drawer's signal.
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  await expect(card).toContainText(/late sub-task/)
+
+  await card.click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel.getByText('Sub-tasks', { exact: true })).toBeVisible()
+  await expect(panel.locator('[data-card-warning="lateSubtask"]')).toContainText(/late sub-task/)
+  // The row itself shows how late it is, instead of the bare day.
+  await expect(panel).toContainText(/overdue/)
 })
 
 test('the Flow & History tab names the card’s flow efficiency', async ({ page }) => {
