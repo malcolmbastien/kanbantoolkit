@@ -636,3 +636,10 @@ test('a checklist entry gets its person and due day from direct row controls', a
   await menu.getByRole('option', { name: /Nobody/ }).click()
   await expect(panel.getByRole('button', { name: /Person for Wire up the API call: Nobody/ })).toBeVisible()
 })
+
+test('the Files section says files need a server in the demo', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel.getByText('Files need a server; this workspace keeps its data in this browser.')).toBeVisible()
+})

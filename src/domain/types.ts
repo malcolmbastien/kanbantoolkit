@@ -357,6 +357,26 @@ export interface ItemLogEntry {
   boardId?: string
 }
 
+/**
+ * A file on a card. The record is the workspace's; the bytes are kept by the server's storage and
+ * reached through a short-lived address, never through this record. Not part of the workspace file:
+ * a card carries no list of its files, and the server answers them on their own route.
+ */
+export interface Attachment {
+  id: string
+  itemId: string
+  /** The name the file arrived with, as given. Kept here and nowhere else. */
+  fileName: string
+  contentType: string
+  /** In bytes. */
+  size: number
+  /** Hex SHA-256 of the content, when it is known. */
+  sha256?: string
+  /** Epoch milliseconds. */
+  createdAt: number
+  createdById?: string
+}
+
 /** A card, without any board/state/level field. */
 export interface Item {
   id: string

@@ -6,8 +6,10 @@
 ## What has to be copied
 
 One database. Everything a server holds is in it: accounts, sessions, boards, lanes, items, the
-history a card carries, the change feed and the leases. There are no uploads and no object storage,
-so a backup of the database is a backup of the workspace.
+history a card carries, the change feed and the leases. The one exception is the files on cards: when
+an instance has a file store, the database holds only the list of files and the files themselves are
+in the bucket, which a database backup does not copy, so back the bucket up as well
+([Files on cards](install.md#files-on-cards-optional)).
 
 The browser's own `localStorage` is a cache, not a backup. `docs/server-runtime.md` says why.
 

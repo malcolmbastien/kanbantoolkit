@@ -9,6 +9,7 @@
 
 import type { Database } from './db'
 import type { Mail } from './mail'
+import type { BlobStore } from './blobs/store'
 
 /** A copy this runtime can take, list, download and stage for restore. */
 export interface BackupFile {
@@ -56,6 +57,12 @@ export interface Runtime {
   mail?: Mail
   /** A filesystem copy of the database, on a runtime that has one. */
   backups?: BackupRuntime
+  /**
+   * Where a card's files are kept, when this deployment has a bucket. The Node entry passes an S3
+   * store when the operator configured one; without it the attachment routes answer 503 and nothing
+   * else changes. A route asks whether it is there, never which runtime it is on.
+   */
+  blobs?: BlobStore
   /**
    * The version this build is, when the runtime can say.
    *

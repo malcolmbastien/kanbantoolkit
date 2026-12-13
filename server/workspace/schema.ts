@@ -137,5 +137,9 @@ export const WORKSPACE_SCHEMA = 1
  * 55 adds `item_checklist.assignee_id`, `due_date` and `done_at`: who a checklist point is for, the
  * day it is due and when it was ticked. A database without them would drop all three on every card
  * write while answering as if it had kept them, so it is refused rather than served.
+ *
+ * 56 adds `attachments`: the record of each file on a card, whose bytes are in the bucket. A
+ * database without it has nowhere to keep a file's name or which card it is on, so an upload would
+ * leave an object nothing points at; refused at the door like every shape before it.
  */
-export const REQUIRED_SCHEMA = 55
+export const REQUIRED_SCHEMA = 56
