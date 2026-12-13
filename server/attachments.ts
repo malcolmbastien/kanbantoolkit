@@ -11,6 +11,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { requireWorkspace } from './access'
 import type { Runtime } from './runtime'
+import { blobKey, contentDisposition, verifyDownloadSignature } from './blobs/store'
 import { addAttachment, attachmentUrl, listAttachments, removeAttachment, type ApiFailure } from './operations'
 
 type Ctx = Context<{ Bindings: object }>
@@ -49,6 +50,32 @@ export function attachmentRoutes(runtime: Runtime) {
 
     const result = await attachmentUrl(allowed, runtime.blobs, c.req.param('id'))
     return result.ok ? c.redirect(result.value.url, 302) : refused(c, result.error)
+  })
+
+  // The self-served store's download: the signed address `signedUrl` handed out, verified
+  // here instead of by a bucket. No session — the signature is the credential, expiring in
+  // minutes like a presign — and the record, not the caller, says the file's name and type.
+  routes.get('/attachments/:id/blob', async (c) => {
+    const blobs = runtime.blobs
+    const secret = runtime.blobSigningSecret
+    if (!blobs || !secret) return notConfigured(c)
+    const attachmentId = c.req.param('id')
+    const valid = await verifyDownloadSignature(secret, attachmentId, Number(c.req.query('exp')), c.req.query('sig') ?? '')
+    if (!valid) return c.json({ error: 'invalid signature' }, 403)
+    const db = runtime.database(c.env)
+    if (!db) return notConfigured(c)
+    const row = await db.get<{ workspace_id: string; item_id: string; file_name: string; content_type: string }>(
+      'SELECT workspace_id, item_id, file_name, content_type FROM attachments WHERE id = ?1',
+      [attachmentId],
+    )
+    if (!row) return c.json({ error: 'attachment not found' }, 404)
+    const bytes = await blobs.get(blobKey(row.workspace_id, row.item_id, attachmentId))
+    if (!bytes) return c.json({ error: 'attachment not found' }, 404)
+    return c.body(Uint8Array.from(bytes), 200, {
+      'content-type': row.content_type,
+      'content-disposition': contentDisposition(row.file_name),
+      'cache-control': 'private, no-store',
+    })
   })
 
   routes.delete('/attachments/:id', async (c) => {

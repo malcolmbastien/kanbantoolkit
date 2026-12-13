@@ -87,7 +87,8 @@ docker compose up -d --build
 
 ## Files on cards (optional)
 
-A card can carry files when the instance has an S3-compatible bucket. Without one, everything else
+A card can carry files when the instance has an S3-compatible bucket, or — on a single self-hosted
+Node instance with no object store — a local directory. Without either, everything else
 runs and the attachment routes answer `503 attachments are not configured`. The Node entry (the image
 and `npm run server`) reads six variables; the Cloudflare Worker has no file storage.
 
@@ -115,6 +116,13 @@ S3_SECRET_KEY=your-secret-key
 
 With `docker run --env-file .env` that is all. With Compose, the file has to name each variable under
 `environment:`, as this checkout's `compose.yaml` does.
+
+No object store to run? Set `FILE_STORE_DIR` to a directory on the instance's volume instead (for
+example the same volume as the database) and card files are kept there, served by the app under the
+same five-minute signed addresses — one backup of the volume then captures database and files
+together. `BLOB_SIGNING_SECRET` may be set to keep those addresses valid across restarts; unset, it
+is generated at boot and live links die on restart. When the S3 variables are set they take
+precedence, and the directory is ignored.
 
 ## From source, without Docker
 

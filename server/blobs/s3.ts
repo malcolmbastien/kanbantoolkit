@@ -71,6 +71,15 @@ export function s3Blobs(config: S3Config): BlobStore {
     async put(key, body, contentType) {
       await client.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType, ContentLength: body.byteLength }))
     },
+    async get(key) {
+      try {
+        const object = await client.send(new GetObjectCommand({ Bucket, Key: key }))
+        return object.Body ? new Uint8Array(await object.Body.transformToByteArray()) : undefined
+      } catch (error) {
+        if ((error as { name?: string }).name === 'NoSuchKey') return undefined
+        throw error
+      }
+    },
     async signedUrl(key, download) {
       const command = new GetObjectCommand({
         Bucket,

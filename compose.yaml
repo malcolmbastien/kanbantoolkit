@@ -61,6 +61,9 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
       S3_REGION: ${S3_REGION:-eu-central-1}
       S3_USE_SSL: ${S3_USE_SSL:-true}
+      # Or card files in a local directory on this instance's volume (ignored when S3 is set).
+      FILE_STORE_DIR: ${FILE_STORE_DIR:-}
+      BLOB_SIGNING_SECRET: ${BLOB_SIGNING_SECRET:-}
       #
       # The door: the OIDC issuer this team already runs — Google Workspace, Entra, Keycloak,
       # authentik. Optional, and an instance with none still runs (task 154 adds passwords).

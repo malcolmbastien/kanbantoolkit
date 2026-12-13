@@ -12,9 +12,42 @@
 
 export interface BlobStore {
   put(key: string, body: Uint8Array, contentType: string): Promise<void>
+  /** The object's bytes, or nothing when the store holds none under this key. */
+  get(key: string): Promise<Uint8Array | undefined>
   /** An address that serves the object for `expiresIn` seconds, under the given name and type. */
   signedUrl(key: string, download: { fileName: string; contentType: string; expiresIn: number }): Promise<string>
   remove(key: string): Promise<void>
+}
+
+/**
+ * Signs (and verifies) a download address for a store that serves bytes itself, as the
+ * filesystem store does: there is no bucket to presign against, so the app's own route
+ * becomes the signer. HMAC-SHA256 over `<attachmentId>.<expiry>` — binding the signature to
+ * one file and one moment — checked with `crypto.subtle`, which both runtimes have, so the
+ * route that verifies it stays portable. A signature is only ever a download credential for
+ * five minutes, the same trust shape as a bucket presign.
+ */
+async function downloadSignature(secret: string, attachmentId: string, expires: number): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${attachmentId}.${expires}`))
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** The signed download path the filesystem store hands out for one attachment. */
+export async function signedDownloadPath(secret: string, attachmentId: string, expiresInSeconds: number): Promise<string> {
+  const expires = Math.floor(Date.now() / 1000) + expiresInSeconds
+  const signature = await downloadSignature(secret, attachmentId, expires)
+  return `/api/workspace/attachments/${encodeURIComponent(attachmentId)}/blob?exp=${expires}&sig=${signature}`
+}
+
+/** Whether a signed download path still carries a valid, unexpired signature for this file. */
+export async function verifyDownloadSignature(secret: string, attachmentId: string, expires: number, signature: string): Promise<boolean> {
+  if (!Number.isFinite(expires) || expires < Math.floor(Date.now() / 1000)) return false
+  const expected = await downloadSignature(secret, attachmentId, expires)
+  if (expected.length !== signature.length) return false
+  let mismatch = 0
+  for (let i = 0; i < expected.length; i++) mismatch |= expected.charCodeAt(i) ^ signature.charCodeAt(i)
+  return mismatch === 0
 }
 
 /** The key of one file: the workspace, the card and the attachment, each by id. */
@@ -50,6 +83,9 @@ export function memoryBlobs(): BlobStore & { keys(): string[] } {
   return {
     async put(key, body, contentType) {
       objects.set(key, { body: body.slice(), contentType })
+    },
+    async get(key) {
+      return objects.get(key)?.body.slice()
     },
     async signedUrl(key, download) {
       const url = new URL(key, MEMORY_BLOB_URL)

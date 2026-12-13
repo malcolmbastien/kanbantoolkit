@@ -27,6 +27,7 @@
      MCP bridge is the same: it reads a file and a socket on somebody's laptop, never in a Worker. */
   "exclude": [
     "../server/index.node.ts",
+    "../server/blobs/fs.ts",
     "../server/sqlite.ts",
     "../server/backup.ts",
     "../server/file-backup.ts",

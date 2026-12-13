@@ -10,6 +10,7 @@
  * This is the entry `task 129` proves in CI. The packaged image is task 128's job.
  */
 
+import { randomBytes } from 'node:crypto'
 import { copyFileSync, existsSync, readFileSync, readdirSync, renameSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join, normalize } from 'node:path'
 import { serve, upgradeWebSocket } from '@hono/node-server'
@@ -28,6 +29,7 @@ import { devAuthProblem, isProduction, publicUrlProblem, saltProblem, trustProxy
 import { JOBS, jobEnabled, runJob } from './jobs'
 import { fileBackups } from './file-backup'
 import { s3Blobs, s3ConfigFrom } from './blobs/s3'
+import { fsBlobs } from './blobs/fs'
 import { record } from './audit'
 
 const port = Number(process.env.PORT ?? 8787)
@@ -153,11 +155,16 @@ const backups = databasePath === ':memory:' ? undefined : fileBackups(databasePa
 
 /**
  * A card's files, when the operator named a bucket (`S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`,
- * `S3_SECRET_KEY`). Without all four there is no store, and the attachment routes say so rather than
- * failing at the first upload. The SDK is imported here and only here, so the Worker never bundles it.
+ * `S3_SECRET_KEY`) — or a directory (`FILE_STORE_DIR`) for a single-node instance running no object
+ * store, served by the app itself under signed addresses. The bucket wins when both are set. With
+ * neither there is no store, and the attachment routes say so rather than failing at the first
+ * upload. The SDK is imported here and only here, so the Worker never bundles it.
  */
 const s3 = s3ConfigFrom(process.env)
-const blobs = s3 ? s3Blobs(s3) : undefined
+const fileStoreDir = process.env.FILE_STORE_DIR?.trim()
+const blobSigningSecret =
+  !s3 && fileStoreDir ? process.env.BLOB_SIGNING_SECRET?.trim() || randomBytes(32).toString('hex') : undefined
+const blobs = s3 ? s3Blobs(s3) : fileStoreDir && blobSigningSecret ? fsBlobs(fileStoreDir, blobSigningSecret) : undefined
 
 /**
  * The peer each request arrived from, captured from Node's socket.
@@ -186,6 +193,7 @@ const app = createApp(
     ...(mail && { mail }),
     ...(backups && { backups }),
     ...(blobs && { blobs }),
+    ...(blobSigningSecret && { blobSigningSecret }),
     ...(version && { version }),
   },
   {

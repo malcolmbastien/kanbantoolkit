@@ -7,6 +7,9 @@
  */
 
 import { readFileSync, readdirSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app'
@@ -15,6 +18,7 @@ import { fromSqlite } from './sqlite'
 import { writeWorkspace } from './workspace/write'
 import type { Workspace } from './workspace/types'
 import { MEMORY_BLOB_URL, contentDisposition, memoryBlobs, type BlobStore } from './blobs/store'
+import { fsBlobs } from './blobs/fs'
 import { s3ConfigFrom } from './blobs/s3'
 import type { Attachment } from '../src/domain/types'
 
@@ -68,7 +72,9 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-async function world(options: { storage?: boolean; wrap?: (blobs: BlobStore) => BlobStore } = {}) {
+async function world(
+  options: { storage?: boolean; wrap?: (blobs: BlobStore) => BlobStore; store?: BlobStore; signingSecret?: string } = {},
+) {
   const db = database()
   await writeWorkspace(db, seeded(), 'workspace')
   await db.run("UPDATE workspace SET name = 'Team Atlas' WHERE id = 'workspace'")
@@ -81,7 +87,8 @@ async function world(options: { storage?: boolean; wrap?: (blobs: BlobStore) => 
   const app = createApp({
     database: () => db,
     clientIp: () => '203.0.113.9',
-    ...(options.storage === false ? {} : { blobs: options.wrap ? options.wrap(blobs) : blobs }),
+    ...(options.storage === false ? {} : { blobs: options.store ?? (options.wrap ? options.wrap(blobs) : blobs) }),
+    ...(options.signingSecret ? { blobSigningSecret: options.signingSecret } : {}),
   })
   const request = (path: string, init: RequestInit = {}) => app.request(path, init, { AUTH_DEV: '1' })
 
@@ -550,5 +557,39 @@ describe('the S3 configuration', () => {
       expect(s3ConfigFrom({ ...complete, [name]: '  ' }), name).toBeUndefined()
     }
     expect(s3ConfigFrom(undefined)).toBeUndefined()
+  })
+})
+
+describe('attachments from a filesystem store', () => {
+  it('serves a signed download itself, and refuses a tampered one', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'kanban-attachments-'))
+    try {
+      const { request, signIn } = await world({ store: fsBlobs(dir, 'test-secret'), signingSecret: 'test-secret' })
+      const editor = await signIn('editor@example.com')
+      const answer = await editor.call('/api/workspace/items/i-1/attachments', {
+        method: 'POST',
+        body: upload('hello fs', 'hello.txt', 'text/plain'),
+      })
+      expect(answer.status).toBe(201)
+      const created = (await answer.json()) as Attachment
+
+      // The session route hands out the store's own signed address, as a redirect.
+      const redirect = await editor.call(`/api/workspace/attachments/${created.id}`)
+      expect(redirect.status).toBe(302)
+      const location = redirect.headers.get('location') ?? ''
+      expect(location).toContain(`/api/workspace/attachments/${created.id}/blob?exp=`)
+
+      // The signed address serves the bytes with no session at all — the signature is the credential.
+      const served = await request(location)
+      expect(served.status).toBe(200)
+      expect(await served.text()).toBe('hello fs')
+      expect(served.headers.get('content-disposition')).toContain('hello.txt')
+
+      // A tampered signature serves nothing.
+      const tampered = location.replace(/sig=([0-9a-f])/, (_m, c: string) => `sig=${c === '0' ? '1' : '0'}`)
+      expect((await request(tampered)).status).toBe(403)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

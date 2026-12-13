@@ -64,6 +64,12 @@ export interface Runtime {
    */
   blobs?: BlobStore
   /**
+   * The secret a self-served store (the filesystem one) signs its download addresses with.
+   * Present exactly when `blobs` serves bytes itself rather than presigning a bucket's; the
+   * signed download route verifies against it and answers 503 without one, like no store.
+   */
+  blobSigningSecret?: string
+  /**
    * The version this build is, when the runtime can say.
    *
    * An operator running three containers needs to tell them apart; `/api/health` is where they look,
