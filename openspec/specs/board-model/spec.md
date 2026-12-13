@@ -220,17 +220,17 @@ A checklist entry SHALL optionally carry who it is for (a person), the day it is
 
 ### Requirement: Entry person and date are set from a calendar popover
 
-The calendar button SHALL open the native date picker directly, with no panel in between. A separate person control SHALL open a menu of Nobody and the workspace's people — avatar slot and aligned name per row, current assignee ticked — and SHALL show the assignee's avatar, or the generic person icon when none. Choosing a day sets the due date; Nobody clears the person.
+The calendar button on a checklist entry SHALL open a date picker directly, rendered by the app and positioned wholly inside the viewport wherever the entry sits. A separate person control SHALL open a menu of Nobody and the workspace's people — avatar slot and aligned name per row, current assignee ticked — and SHALL show the assignee's avatar, or the generic person icon when none. Choosing a day SHALL set the entry's due date; choosing Nobody SHALL clear its person.
 
 #### Scenario: Picking a day
 
 - **WHEN** a person clicks an entry's calendar icon and chooses a day
 - **THEN** the entry shows that due day beside its text
-- **AND** no expanded row or popover has appeared in the checklist
+- **AND** the picker was fully inside the viewport
 
 #### Scenario: Clearing the day
 
-- **WHEN** a person presses the clear control beside a set due day
+- **WHEN** a person presses Clear date in the picker
 - **THEN** the entry no longer shows a due day
 
 #### Scenario: Giving the entry to a person

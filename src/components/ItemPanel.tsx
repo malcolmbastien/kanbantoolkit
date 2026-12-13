@@ -54,6 +54,7 @@ import { useStore, isBoardSurface, type ItemPanelTab } from '@/store'
 import { buildBoardModel } from '@/domain/boardModel'
 import { TagInput } from './TagInput'
 import { PersonAvatar } from './PersonAvatar'
+import { DatePickerPopover } from './DatePickerPopover'
 import { PersonPicker } from './PersonPicker'
 import { ItemPicker } from './ItemPicker'
 import { Field, ParentSection, Section, StrategicImpactSection } from './ItemHierarchySections'
@@ -226,6 +227,24 @@ export function ItemPanel({ itemId }: Props) {
   const [personAt, setPersonAt] = useState<{ left: number; top: number } | null>(null)
   const personTriggerRef = useRef<HTMLButtonElement | null>(null)
   const personPanelRef = useRef<HTMLDivElement>(null)
+  // The entry whose date picker is open, its trigger's rect, and the button to refocus.
+  const [dateEntry, setDateEntry] = useState<string | null>(null)
+  const [dateAnchor, setDateAnchor] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null)
+  const dateTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const closeDate = () => {
+    setDateEntry(null)
+    dateTriggerRef.current?.focus()
+  }
+  const openDate = (entryId: string, trigger: HTMLButtonElement) => {
+    dateTriggerRef.current = trigger
+    if (dateEntry === entryId) {
+      setDateEntry(null)
+      return
+    }
+    const rect = trigger.getBoundingClientRect()
+    setDateAnchor({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom })
+    setDateEntry(entryId)
+  }
   const closePerson = () => {
     setPersonEntry(null)
     personTriggerRef.current?.focus()
@@ -2348,26 +2367,25 @@ export function ItemPanel({ itemId }: Props) {
                             ))}
                         </div>
                       )}
-                      <span
-                        className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-indigo-500"
+                      <button
+                        onClick={(e) => openDate(entry.id, e.currentTarget)}
                         title="Due date"
+                        aria-label={`Due date for ${entry.text}`}
+                        aria-expanded={dateEntry === entry.id}
+                        aria-haspopup="dialog"
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500"
                       >
-                        <CalendarDays size={13} className="pointer-events-none text-slate-500" aria-hidden />
-                        <input
-                          type="date"
-                          value={entry.dueDate ?? ''}
-                          onChange={(e) => setChecklistEntryDue(item.id, entry.id, e.target.value || undefined)}
-                          onClick={(e) => {
-                            try {
-                              ;(e.currentTarget as unknown as { showPicker?: () => void }).showPicker?.()
-                            } catch {
-                              // Already open, or unsupported: the field's own picker is the fallback.
-                            }
-                          }}
-                          aria-label={`Due date for ${entry.text}`}
-                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        <CalendarDays size={13} aria-hidden />
+                      </button>
+                      {dateEntry === entry.id && dateAnchor && (
+                        <DatePickerPopover
+                          anchor={dateAnchor}
+                          value={entry.dueDate}
+                          label={`Due date for ${entry.text}`}
+                          onPick={(iso) => setChecklistEntryDue(item.id, entry.id, iso)}
+                          onClose={closeDate}
                         />
-                      </span>
+                      )}
                       <button
                         onClick={() => removeChecklistEntry(item.id, entry.id)}
                         title="Remove"
