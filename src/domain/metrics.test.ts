@@ -10,6 +10,7 @@ import {
   dailyBuckets,
   cycleTimes,
   deliveredSince,
+  flowEfficiencyOf,
   flowRecord,
   flowRecordFromMoves,
   firstRecordedMove,
@@ -313,13 +314,39 @@ describe("the Flow view's window", () => {
     expect(all.lead.n).toBe(2)
     expect(all.inFlight).toBe(1)
     expect(all.delivered).toBe(2)
+    // Neither delivered card ever sat In Progress, so the median share is a true zero.
+    expect(all.flowEfficiency).toEqual({ n: 2, median: 0 })
 
     const windowed = flowSummary(records, T, windowStart(4, T))
     expect(windowed.lead.n).toBe(1)
+    expect(windowed.flowEfficiency.n).toBe(1)
     expect(windowed.lead.p50).toBe(18)
     // Still a fact about the board now, however narrow the delivery sample is.
     expect(windowed.inFlight).toBe(1)
     expect(windowed.delivered).toBe(2)
+  })
+
+  it('the summary efficiency is the median share across the delivered sample', () => {
+    const records = [
+      rec({
+        id: 'a',
+        createdAt: T - 4 * DAY,
+        resolvedAt: T,
+        moves: [move(T - 1 * DAY, 'inProgress', 'backlog'), move(T, 'done', 'inProgress')],
+      }), // lead 4, working 1 → 0.25
+      rec({
+        id: 'b',
+        createdAt: T - 10 * DAY,
+        resolvedAt: T - 5 * DAY,
+        moves: [move(T - 9 * DAY, 'inProgress', 'backlog'), move(T - 5 * DAY, 'done', 'inProgress')],
+      }), // lead 5, working 4 → 0.8
+      rec({ id: 'open', createdAt: T - 5 * DAY, moves: [move(T - 3 * DAY, 'inProgress', 'backlog')] }),
+    ]
+    const s = flowSummary(records, T)
+    expect(s.flowEfficiency.n).toBe(2)
+    expect(s.flowEfficiency.median).toBeCloseTo(0.525)
+    // The window follows the same delivered sample as lead and cycle.
+    expect(flowSummary(records, T, T - 4 * DAY).flowEfficiency).toEqual({ n: 1, median: 0.25 })
   })
 
   it('deliveredSince keeps exactly the cards resolved after the start', () => {
@@ -627,6 +654,18 @@ describe('a card’s recorded life, stage by stage', () => {
     expect(stats.segments.find((s) => s.stage === 'backlog')?.ms).toBe(25 * DAY)
     expect(stats.segments.find((s) => s.stage === 'inProgress')?.ms).toBe(0)
     expect(stats.currentStage).toBe('backlog')
+  })
+
+  it('names the working share flow efficiency, and says nothing with no time recorded', () => {
+    const record = rec({
+      createdAt: T - 4 * DAY,
+      resolvedAt: T,
+      moves: [move(T - 1 * DAY, 'inProgress', 'backlog'), move(T, 'done', 'inProgress')],
+    })
+    // 3 days waiting, 1 day working, delivered: a quarter of its life was work.
+    expect(flowStats(record, T).flowEfficiency).toBeCloseTo(0.25)
+    expect(flowEfficiencyOf(record, T)).toBeCloseTo(0.25)
+    expect(flowEfficiencyOf(rec({ createdAt: T }), T)).toBeUndefined()
   })
 
   it('reads a card with no moves as its current stage since creation', () => {

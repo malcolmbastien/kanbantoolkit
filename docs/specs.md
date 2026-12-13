@@ -25,6 +25,7 @@ to.
 | [`http-hardening`](../openspec/specs/http-hardening/spec.md) | Browser security headers and cache rules on both runtimes. |
 | [`operations`](../openspec/specs/operations/spec.md) | Structured logs, recorded job runs and the admin health reading. |
 | [`backup`](../openspec/specs/backup/spec.md) | Which restore files are accepted, how they are staged, and what applying one keeps. |
+| [`attachments`](../openspec/specs/attachments/spec.md) | Files on cards: the record in the database, the bytes in a private bucket, signed downloads. |
 
 | [`sync`](../openspec/specs/sync/spec.md) | The browser cache, leases, queued writes and the live nudge. |
 | [`import-export`](../openspec/specs/import-export/spec.md) | Importing another tool's board, and exporting a workspace faithfully. |

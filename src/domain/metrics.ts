@@ -114,6 +114,12 @@ export interface FlowStats {
   workingMs: number
   /** Done. */
   finishedMs: number
+  /**
+   * The share of the card's recorded life spent In Progress: working time over total time.
+   * Absent while the card has no recorded time — a zero share would claim the card waited
+   * when in fact no clock has run at all.
+   */
+  flowEfficiency?: number
 }
 
 const FLOW_STAGES: Stage[] = ['backlog', 'notStarted', 'inProgress', 'done']
@@ -152,6 +158,7 @@ export function flowStats(record: FlowRecord, now: number, stopAt?: number): Flo
     share: total > 0 ? (ms.get(entry) ?? 0) / total : 0,
     current: entry === stage,
   }))
+  const workingMs = ms.get('inProgress') ?? 0
   return {
     start: record.createdAt,
     stop,
@@ -159,9 +166,15 @@ export function flowStats(record: FlowRecord, now: number, stopAt?: number): Flo
     currentStage: stage,
     segments,
     waitingMs: (ms.get('backlog') ?? 0) + (ms.get('notStarted') ?? 0),
-    workingMs: ms.get('inProgress') ?? 0,
+    workingMs,
     finishedMs: ms.get('done') ?? 0,
+    ...(total > 0 ? { flowEfficiency: workingMs / total } : {}),
   }
+}
+
+/** A card's flow efficiency: its working share, or nothing while no time is recorded. */
+export function flowEfficiencyOf(record: FlowRecord, now: number): number | undefined {
+  return flowStats(record, now).flowEfficiency
 }
 
 export interface CardFlowReading extends FlowStats {
@@ -905,6 +918,8 @@ export interface FlowSummary {
   delivered: number
   lead: SampleStats
   cycle: SampleStats
+  /** The delivered sample's median flow efficiency (a 0–1 share), with its count. */
+  flowEfficiency: { n: number; median?: number }
 }
 
 /**
@@ -917,10 +932,15 @@ export function flowSummary(records: FlowRecord[], now: number, since?: number):
   const sample = deliveredSince(records, since)
   const lead = leadTimes(sample)
   const cycle = cycleTimes(sample)
+  const efficiencies = sample.flatMap((r) => {
+    const efficiency = flowEfficiencyOf(r, now)
+    return efficiency === undefined ? [] : [efficiency]
+  })
   return {
     inFlight: records.filter((r) => inFlightAt(r, now)).length,
     delivered: records.filter((r) => stageAt(r, now) === 'done').length,
     lead: sampleStats(lead),
     cycle: sampleStats(cycle),
+    flowEfficiency: { n: efficiencies.length, median: median(efficiencies) },
   }
 }

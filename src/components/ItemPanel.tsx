@@ -1325,6 +1325,11 @@ export function ItemPanel({ itemId }: Props) {
         Waiting {spanLabel(cardReading.waitingMs)} · Working {spanLabel(cardReading.workingMs)} · Finished{' '}
         {spanLabel(cardReading.finishedMs)}
       </p>
+      {cardReading.flowEfficiency !== undefined && (
+        <p data-flow-efficiency className="mt-1 text-micro text-slate-600">
+          Flow efficiency {Math.round(cardReading.flowEfficiency * 100)}% — working time over total time
+        </p>
+      )}
       {detailNote && (
         <p data-flow-note className="mt-1 text-micro text-slate-600">
           {detailNote}

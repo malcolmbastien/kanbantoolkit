@@ -50,7 +50,7 @@ The board's numbers are the sample; one card's are read in its side drawer. **Ov
 summary to three numbers — open or lead time, cycle time, and the current cell (or the day it was
 delivered or filed) — with a short note only when there is blocked time or rework. **Breakdown**
 opens **History**, where the stage bar and rows carry the detail: the scope, waiting/working and
-finished time, blocked time, the last move, the board's p85 when the sample can carry it, and any
+finished time, flow efficiency (the working share of the total), blocked time, the last move, the board's p85 when the sample can carry it, and any
 caveat about a short log. The drawer reads the whole log rather than the first page, and scopes the
 reading to the board it is open on. An initiative is read from the work below it instead: progress, items
 done, open age, the distribution of that work, its oldest open item and a conditional line
@@ -60,7 +60,7 @@ for health or movement. It has no cycle of its own. The drawer's own description
 Three things were built and then removed when the screen was narrowed: **blocked work**, **Little's
 Law**, and the **data-quality section**. The **CSV export** went with them, and came back once the
 per-card table under the scatter went: the file is where those rows live now. A row marked *removed*
-in the phase tables is history, not scope. WIP by column, the per-card forecast and flow efficiency
+in the phase tables is history, not scope. WIP by column and the per-card forecast
 remain unbuilt, in Phase 3.
 
 ## What the references agree on
@@ -87,8 +87,10 @@ a high percentile, so the tail does not squash the bulk. A trend line on a scatt
 not predictive.
 
 **What this plan takes from that.** The additions that pay first are the distribution (scatter and
-histogram) and aging work. Forecasting comes next. Flow efficiency waits, because the model cannot yet tell a queue from active
-work without a new lane setting.
+histogram) and aging work. Forecasting comes next. Flow efficiency is read stage-based — the In
+Progress share of lead time, median across the delivered sample — so it needs no lane marking; a
+queue/activity reading would need lane kinds stamped onto moves at move time, and waits until lanes
+are actually marked.
 
 ## Rules the work follows
 

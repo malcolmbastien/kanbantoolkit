@@ -320,13 +320,13 @@ export function MetricsView({ boardId }: { boardId: string }) {
               </div>
             </div>
 
-            {/* Four readings in four equal columns. The strip used to size itself to its
+            {/* Five readings in five equal columns. The strip used to size itself to its
                 contents, so a number gaining a digit or a sample note gaining "thin sample"
                 moved the block — and a narrow card broke it into an uneven wrap, with the last
                 reading alone on a second row. Equal tracks mean the figures change inside
                 their cells and the card's shape does not: two columns when the card is narrow,
-                four when there is room, notes wrapping within their own cell. */}
-            <div className="ml-auto grid w-full min-w-0 shrink grid-cols-2 gap-x-6 gap-y-2 rounded-lg bg-slate-50/80 px-4 py-2 ring-1 ring-slate-200/70 sm:w-auto sm:basis-[34rem] sm:grid-cols-4">
+                five when there is room, notes wrapping within their own cell. */}
+            <div className="ml-auto grid w-full min-w-0 shrink grid-cols-2 gap-x-6 gap-y-2 rounded-lg bg-slate-50/80 px-4 py-2 ring-1 ring-slate-200/70 sm:w-auto sm:basis-[42rem] sm:grid-cols-5">
               <Stat label="In flight" value={summary.inFlight} />
               <Stat label="Delivered" value={summary.delivered} tone="emerald" />
               <Stat
@@ -344,6 +344,12 @@ export function MetricsView({ boardId }: { boardId: string }) {
                   summary.cycle.n > 0 && summary.cycle.n < MIN_SAMPLE ? ' · thin sample' : ''
                 }`}
                 hint="Leaving Backlog to done. p85 and p95 are the tail."
+              />
+              <Stat
+                label="Flow efficiency"
+                value={summary.flowEfficiency.median !== undefined ? `${Math.round(summary.flowEfficiency.median * 100)}%` : '—'}
+                note={`${summary.flowEfficiency.n} cards${summary.flowEfficiency.n > 0 && summary.flowEfficiency.n < MIN_SAMPLE ? ' · thin sample' : ''}`}
+                hint="Share of lead time spent In Progress, median across delivered cards."
               />
             </div>
           </div>
@@ -425,10 +431,10 @@ export function MetricsView({ boardId }: { boardId: string }) {
         </div>
 
         {/* The definitions the charts depend on, before the charts that use them. A reader who
-            only knows "lead" and "cycle" by name cannot tell which clock a number is on; four
+            only knows "lead" and "cycle" by name cannot tell which clock a number is on; these
             lines fix that without sending them to the docs. */}
         <Panel title="How times are measured" note="Calendar time between the moments the board records. Done means the card reached Done.">
-          <dl data-flow-glossary className="grid gap-x-6 gap-y-2 text-meta text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
+          <dl data-flow-glossary className="grid gap-x-6 gap-y-2 text-meta text-slate-600 sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <dt className="font-semibold text-slate-800">Created</dt>
               <dd>When the card was made.</dd>
@@ -444,6 +450,10 @@ export function MetricsView({ boardId }: { boardId: string }) {
             <div>
               <dt className="font-semibold text-slate-800">Cycle time</dt>
               <dd>Committed → Done: the work after the card was taken on.</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-slate-800">Flow efficiency</dt>
+              <dd>Working time over total time: the share of a card's life spent In Progress.</dd>
             </div>
           </dl>
         </Panel>

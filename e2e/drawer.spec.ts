@@ -637,6 +637,14 @@ test('a checklist entry gets its person and due day from direct row controls', a
   await expect(panel.getByRole('button', { name: /Person for Wire up the API call: Nobody/ })).toBeVisible()
 })
 
+test('the Flow & History tab names the card’s flow efficiency', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-validation"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await panel.getByRole('button', { name: 'Flow & History' }).click()
+  await expect(panel.locator('[data-flow-efficiency]')).toContainText(/Flow efficiency \d+%/)
+})
+
 test('the Files section says files need a server in the demo', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-rebuild"]').click()

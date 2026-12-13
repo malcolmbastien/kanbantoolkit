@@ -64,6 +64,7 @@ test('a window and a flow are part of the link', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`flow=${support}`))
   await expect(view.locator('[data-flow-stat="In flight"] [data-flow-stat-value]')).toHaveText('2')
   await expect(view.locator('[data-flow-stat="Delivered"] [data-flow-stat-value]')).toHaveText('1')
+  await expect(view.locator('[data-flow-stat="Flow efficiency"] [data-flow-stat-value]')).toHaveText(/\d+%/)
 
   // The reading is the account's, not the browser's: a reload opens the same one.
   await page.reload()
@@ -110,7 +111,7 @@ test('the summary figures keep their columns when a number grows', async ({ page
   await page.goto(FLOW)
   const strip = page.locator('[data-flow-stat="In flight"]').locator('..')
   const stats = strip.locator('[data-flow-stat]')
-  await expect(stats).toHaveCount(4)
+  await expect(stats).toHaveCount(5)
 
   const cells = async () =>
     stats.evaluateAll((els) =>
@@ -120,15 +121,15 @@ test('the summary figures keep their columns when a number grows', async ({ page
       }),
     )
 
-  // Four readings, four equal columns on one row — the shape is the card's, not the data's.
+  // Five readings, five equal columns on one row — the shape is the card's, not the data's.
   const before = await cells()
-  expect(before).toHaveLength(4)
-  expect(new Set(before.map((c) => c.top)).size, 'the four readings sit on one row').toBe(1)
+  expect(before).toHaveLength(5)
+  expect(new Set(before.map((c) => c.top)).size, 'the five readings sit on one row').toBe(1)
   for (const cell of before) expect(Math.abs(cell.width - before[0].width)).toBeLessThanOrEqual(1)
 
   // A value and a note that both grow by two digits must change nothing about the columns.
   await stats.evaluateAll((els) => {
-    const values = ['1,234', '12,345', '1,234d', '1,234d']
+    const values = ['1,234', '12,345', '1,234d', '1,234d', '100%']
     els.forEach((el, i) => {
       const value = el.querySelector('[data-flow-stat-value]')
       if (value) value.textContent = values[i]
@@ -507,7 +508,7 @@ test('the glossary defines the clocks the charts use', async ({ page }) => {
   const glossary = view.locator('[data-flow-glossary]')
   await expect(glossary).toBeVisible()
 
-  for (const term of ['Created', 'Committed', 'Lead time', 'Cycle time']) {
+  for (const term of ['Created', 'Committed', 'Lead time', 'Cycle time', 'Flow efficiency']) {
     await expect(glossary.getByText(term, { exact: true })).toBeVisible()
   }
   // The two distinctions a reader most often gets wrong: commitment leaves Backlog, and lead
