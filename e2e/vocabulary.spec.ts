@@ -20,13 +20,18 @@ const BOARD = 'Team Atlas'
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
 
-/** The vocabulary write, and only one that landed: a debounced write that failed is not a save. */
-const saved = (page: Page) =>
+/**
+ * The vocabulary write carrying this edit, landed: a debounced write that failed is not a save,
+ * and neither is some other write that happens to land first — the seed write on a fresh
+ * instance also PUTs vocabulary, so the request body must carry the edit being waited for.
+ */
+const saved = (page: Page, marker: string) =>
   page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/workspace/vocabulary') &&
       response.request().method() === 'PUT' &&
-      response.status() === 200,
+      response.status() === 200 &&
+      (response.request().postData() ?? '').includes(marker),
   )
 
 const home = async (page: Page, tab: 'Boards' | 'Templates') => {
@@ -38,7 +43,7 @@ test('a type, a template and an objective outlive the browser', async ({ page })
   await openInstanceBoard(page, ORIGIN, BOARD, MAYA)
 
   // A card type, made in Board settings — a workspace-wide word, not this board's.
-  let landing = saved(page)
+  let landing = saved(page, 'Probe Type')
   await page.getByRole('button', { name: 'Board settings' }).click()
   const settings = page.locator('[data-board-settings]')
   // Board settings opens on General; the workspace's words live on the Cards tab.
@@ -53,12 +58,14 @@ test('a type, a template and an objective outlive the browser', async ({ page })
 
   // A template, from the workspace home.
   await home(page, 'Templates')
-  landing = saved(page)
+  landing = saved(page, 'Probe Design')
   await page.getByRole('button', { name: /New template/ }).click()
   const editor = page.locator('[data-template-editor]')
   await editor.getByRole('textbox', { name: 'Template name' }).fill('Probe Design')
   await editor.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('button', { name: /Probe Design/ })).toBeVisible()
+  // `.first()`: a retry re-makes the template on the same instance, and the duplicate from the
+  // first attempt is still there to be found — the step is about one of them landing, not all.
+  await expect(page.getByRole('button', { name: /Probe Design/ }).first()).toBeVisible()
   await landing
 
   // An objective, on a portfolio board — the one surface that reads them. An objective is
@@ -79,15 +86,15 @@ test('a type, a template and an objective outlive the browser', async ({ page })
   await page.getByRole('button', { name: 'Edit objectives' }).click()
   await page.getByRole('button', { name: 'New period' }).click()
   await page.getByLabel('New period', { exact: true }).fill('FY27 Q1')
-  const periodSave = saved(page)
+  const periodSave = saved(page, 'FY27 Q1')
   await page.getByRole('button', { name: 'Create period' }).click()
   await periodSave
 
-  landing = saved(page)
+  landing = saved(page, 'A probe objective')
   const objective = 'A probe objective'
   await page.getByPlaceholder(/New objective in/).fill(objective)
   await page.getByRole('button', { name: 'New objective' }).click()
-  await expect(page.getByLabel(`Title of ${objective}`)).toHaveValue(objective)
+  await expect(page.getByLabel(`Title of ${objective}`).first()).toHaveValue(objective)
   await landing
 
   // Nothing above was in this browser's storage for the reload to keep: the account has it.
@@ -103,12 +110,12 @@ test('a type, a template and an objective outlive the browser', async ({ page })
   await page.keyboard.press('Escape')
 
   await home(page, 'Templates')
-  await expect(page.getByRole('button', { name: /Probe Design/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Probe Design/ }).first()).toBeVisible()
 
   await home(page, 'Boards')
   await page.getByRole('button', { name: 'Strategy', exact: true }).first().click()
   await page.getByRole('button', { name: 'Edit objectives' }).click()
-  await expect(page.getByLabel('Title of A probe objective')).toHaveValue('A probe objective')
+  await expect(page.getByLabel('Title of A probe objective').first()).toHaveValue('A probe objective')
 })
 
 test('a second device sees the type the first one made', async ({ page, browser }) => {
