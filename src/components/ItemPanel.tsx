@@ -140,6 +140,8 @@ export function ItemPanel({ itemId }: Props) {
   const setParent = useStore((s) => s.setParent)
   const addChecklistEntry = useStore((s) => s.addChecklistEntry)
   const toggleChecklistEntry = useStore((s) => s.toggleChecklistEntry)
+  const setChecklistEntryAssignee = useStore((s) => s.setChecklistEntryAssignee)
+  const setChecklistEntryDue = useStore((s) => s.setChecklistEntryDue)
   const setChecklistEntryText = useStore((s) => s.setChecklistEntryText)
   const removeChecklistEntry = useStore((s) => s.removeChecklistEntry)
   const addDependency = useStore((s) => s.addDependency)
@@ -218,6 +220,74 @@ export function ItemPanel({ itemId }: Props) {
   }
   const [editingEntry, setEditingEntry] = useState<string | null>(null)
   const [entryDraft, setEntryDraft] = useState('')
+  // The entry whose person/date popover is open, where it sits, and the button that opened it
+  // (focus returns there). The popover is fixed like the swatch panels — the drawer scrolls.
+  const [detailsEntry, setDetailsEntry] = useState<string | null>(null)
+  const [detailsAt, setDetailsAt] = useState<{ left: number; top: number } | null>(null)
+  const detailsTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const detailsPanelRef = useRef<HTMLDivElement>(null)
+  const detailsDateRef = useRef<HTMLInputElement>(null)
+  const closeDetails = () => {
+    setDetailsEntry(null)
+    detailsTriggerRef.current?.focus()
+  }
+  const openDetails = (entryId: string, trigger: HTMLButtonElement) => {
+    detailsTriggerRef.current = trigger
+    if (detailsEntry === entryId) {
+      setDetailsEntry(null)
+      return
+    }
+    const rect = trigger.getBoundingClientRect()
+    const WIDTH = 248
+    const HEIGHT = 188
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - WIDTH - 8)
+    const below = rect.bottom + 4
+    const top = below + HEIGHT > window.innerHeight - 8 ? Math.max(8, rect.top - HEIGHT - 4) : below
+    setDetailsAt({ left, top })
+    setDetailsEntry(entryId)
+  }
+  // Opening the popover raises the native date picker where the browser supports it — the
+  // click was on a calendar icon, so a calendar is what it should show. Unsupported browsers
+  // keep the focused field, which types and opens its own picker the usual way.
+  useEffect(() => {
+    if (!detailsEntry) return
+    const input = detailsDateRef.current
+    if (!input) return
+    input.focus()
+    try {
+      ;(input as unknown as { showPicker?: () => void }).showPicker?.()
+    } catch {
+      // No picker to raise here; the field itself is the fallback.
+    }
+  }, [detailsEntry])
+  useEffect(() => {
+    if (!detailsEntry) return
+    const away = (event: MouseEvent) => {
+      if (detailsPanelRef.current?.contains(event.target as Node) || detailsTriggerRef.current?.contains(event.target as Node)) return
+      setDetailsEntry(null)
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      // The popover's Escape, not the drawer's: heard in the capture phase and stopped, the
+      // way the swatch panels hear theirs.
+      event.preventDefault()
+      event.stopPropagation()
+      closeDetails()
+    }
+    const close = () => setDetailsEntry(null)
+    document.addEventListener('mousedown', away)
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', close, true)
+    }
+    // closeDetails reads only refs and state setters, so the entry id is the whole dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailsEntry])
   // The link is typed before it is a link: two fields committed on blur, so a half-typed address is
   // never written and never logged. The draft is dropped when another card opens.
   const [linkDraft, setLinkDraft] = useState<{ label: string; url: string } | null>(null)
@@ -2163,7 +2233,8 @@ export function ItemPanel({ itemId }: Props) {
                 <div className="space-y-0.5">
                   {checklist.length === 0 && <p className="text-meta text-slate-600">No sub-tasks yet.</p>}
                   {checklist.map((entry) => (
-                    <div key={entry.id} className="group flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-slate-50">
+                    <div key={entry.id} className="rounded-lg transition hover:bg-slate-50">
+                    <div className="group flex items-center gap-2 px-1.5 py-1.5">
                       <button onClick={() => toggleChecklistEntry(item.id, entry.id)} title={entry.done ? 'Untick' : 'Tick'} className="shrink-0">
                         <span
                           className={cn(
@@ -2202,6 +2273,25 @@ export function ItemPanel({ itemId }: Props) {
                           {entry.text}
                         </button>
                       )}
+                      {entry.assigneeId && (
+                        <span
+                          className="shrink-0 rounded-full bg-slate-100 px-1.5 text-micro font-semibold text-slate-600"
+                          title={nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER}
+                        >
+                          {initialsOf(nameOfUser(users, entry.assigneeId) ?? FORMER_MEMBER)}
+                        </span>
+                      )}
+                      {entry.dueDate && <span className="shrink-0 text-micro text-slate-600">{entry.dueDate}</span>}
+                      <button
+                        onClick={(e) => openDetails(entry.id, e.currentTarget)}
+                        title="Person and due date"
+                        aria-label={`Person and due date for ${entry.text}`}
+                        aria-expanded={detailsEntry === entry.id}
+                        aria-haspopup="dialog"
+                        className="shrink-0 text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-slate-700 focus-visible:opacity-100"
+                      >
+                        <CalendarDays size={13} />
+                      </button>
                       <button
                         onClick={() => removeChecklistEntry(item.id, entry.id)}
                         title="Remove"
@@ -2210,6 +2300,58 @@ export function ItemPanel({ itemId }: Props) {
                       >
                         <X size={13} />
                       </button>
+                    </div>
+                    {detailsEntry === entry.id && detailsAt && (
+                      <div
+                        ref={detailsPanelRef}
+                        role="group"
+                        aria-label={`Person and due date for ${entry.text}`}
+                        style={{ left: detailsAt.left, top: detailsAt.top }}
+                        className="fixed z-[60] w-[248px] space-y-2.5 rounded-lg border border-slate-200 bg-white p-3 shadow-xl"
+                      >
+                        <div>
+                          <span className="mb-1 block text-micro font-bold uppercase tracking-wide text-slate-600">Person</span>
+                          <select
+                            value={entry.assigneeId ?? ''}
+                            onChange={(e) => setChecklistEntryAssignee(item.id, entry.id, e.target.value || undefined)}
+                            aria-label={`Person for ${entry.text}`}
+                            className="w-full rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-400"
+                          >
+                            <option value="">Nobody</option>
+                            {entry.assigneeId && !userById(entry.assigneeId) && <option value={entry.assigneeId}>{FORMER_MEMBER}</option>}
+                            {users.map((u) => (
+                              <option key={u.id} value={u.id}>{u.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <span className="mb-1 block text-micro font-bold uppercase tracking-wide text-slate-600">Due date</span>
+                          <input
+                            ref={detailsDateRef}
+                            type="date"
+                            value={entry.dueDate ?? ''}
+                            onChange={(e) => setChecklistEntryDue(item.id, entry.id, e.target.value || undefined)}
+                            aria-label={`Due date for ${entry.text}`}
+                            className="w-full rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-400"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between pt-0.5">
+                          <button
+                            onClick={() => setChecklistEntryDue(item.id, entry.id, undefined)}
+                            disabled={!entry.dueDate}
+                            className="rounded px-1.5 py-1 text-meta font-medium text-rose-600 transition hover:bg-rose-50 disabled:pointer-events-none disabled:opacity-40"
+                          >
+                            Clear date
+                          </button>
+                          <button
+                            onClick={() => closeDetails()}
+                            className="rounded bg-slate-800 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-slate-700"
+                          >
+                            Done
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     </div>
                   ))}
                 </div>

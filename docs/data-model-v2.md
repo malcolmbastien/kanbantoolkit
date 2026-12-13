@@ -37,6 +37,10 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
     the first sub-lane); containers can gain **added** sub-lanes. Splits are local, so the grid
     is **non-uniform** — exactly LeanKit.
   - **All design actions live behind edit mode.**
+- **A checklist point may name a person, a day and a time.** `ChecklistEntry { id, text, done,
+  assigneeId?, dueDate?, doneAt? }`: the person is a `users` id, the day is `YYYY-MM-DD`, and
+  `doneAt` (milliseconds) is stamped when the point is ticked and cleared when it is unticked. A
+  point is still not work of its own: no placement, no WIP, no effect on rollup.
 - **Types are labels.** Columns come from the board's lane tree, not the type.
 - **Derived facts (not stored):**
   - `depth(item)` = distance from a root via decomposition — replaces the old level.

@@ -2750,6 +2750,22 @@ describe('store actions', () => {
     expect(tagsOf(s().boards, item('st-email'))).toEqual([])
   })
 
+  it('a checklist entry can be given a person and a day, and ticking it stamps the time', () => {
+    s().selectBoard('b-atlas')
+    s().addChecklistEntry('st-email', 'Chase the supplier')
+    const entry = () => s().items.find((i) => i.id === 'st-email')!.checklist!.at(-1)!
+    const before = Date.now()
+    s().setChecklistEntryAssignee('st-email', entry().id, 'u-ada')
+    s().setChecklistEntryDue('st-email', entry().id, '2026-12-20')
+    expect(entry()).toMatchObject({ assigneeId: 'u-ada', dueDate: '2026-12-20', done: false })
+    s().toggleChecklistEntry('st-email', entry().id)
+    expect(entry().done).toBe(true)
+    expect(entry().doneAt).toBeGreaterThanOrEqual(before)
+    s().toggleChecklistEntry('st-email', entry().id)
+    expect(entry().done).toBe(false)
+    expect(entry().doneAt).toBeUndefined()
+  })
+
   it('a tag typed from an item is defined on the board and applied in one gesture', () => {
     s().selectBoard('b-atlas')
     const board = () => s().boards.find((b) => b.id === 'b-atlas')!

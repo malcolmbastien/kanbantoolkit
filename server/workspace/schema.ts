@@ -133,5 +133,9 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 54 adds `board_tags.icon`: the same optional glyph beside a tag's name, from the same curated
  * set. A database without it has nowhere to keep a chosen icon — refused at the door like 53.
+ *
+ * 55 adds `item_checklist.assignee_id`, `due_date` and `done_at`: who a checklist point is for, the
+ * day it is due and when it was ticked. A database without them would drop all three on every card
+ * write while answering as if it had kept them, so it is refused rather than served.
  */
-export const REQUIRED_SCHEMA = 54
+export const REQUIRED_SCHEMA = 55

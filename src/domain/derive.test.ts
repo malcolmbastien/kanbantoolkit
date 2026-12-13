@@ -24,6 +24,8 @@ import {
   rollupOf,
   statusOf,
   withChecklistEntry,
+  withChecklistEntryAssignee,
+  withChecklistEntryDue,
   withChecklistEntryText,
   withToggledChecklistEntry,
   withoutChecklistEntry,
@@ -641,18 +643,19 @@ describe('checklist — sub-tasks inside a card', () => {
       { id: 'b', text: 'Two', done: false },
     ])
 
-    // Ticking is a toggle, and it leaves the entries it was not asked about alone.
-    const ticked = withToggledChecklistEntry(added, 'b')
-    expect(ticked.checklist?.[1].done).toBe(true)
+    // Ticking is a toggle that stamps the time, and it leaves the entries it was not asked
+    // about alone. Unticking takes the stamp away again.
+    const ticked = withToggledChecklistEntry(added, 'b', 1234)
+    expect(ticked.checklist?.[1]).toEqual({ id: 'b', text: 'Two', done: true, doneAt: 1234 })
     expect(ticked.checklist?.[0]).toEqual({ id: 'a', text: 'One', done: true })
-    expect(withToggledChecklistEntry(ticked, 'b').checklist?.[1].done).toBe(false)
+    expect(withToggledChecklistEntry(ticked, 'b', 5678).checklist?.[1]).toEqual({ id: 'b', text: 'Two', done: false })
 
-    expect(withoutChecklistEntry(ticked, 'a').checklist).toEqual([{ id: 'b', text: 'Two', done: true }])
+    expect(withoutChecklistEntry(ticked, 'a').checklist).toEqual([{ id: 'b', text: 'Two', done: true, doneAt: 1234 }])
 
     // Every edit tolerates a card that has no checklist yet, and an entry that is not there.
     expect(withChecklistEntry(card(), { id: 'x', text: 'X', done: false }).checklist).toHaveLength(1)
     expect(withoutChecklistEntry(card(), 'nope').checklist).toEqual([])
-    expect(withToggledChecklistEntry(card(), 'nope').checklist).toEqual([])
+    expect(withToggledChecklistEntry(card(), 'nope', 1234).checklist).toEqual([])
 
     // ...and none of them mutates what it was given.
     expect(start.checklist).toEqual([{ id: 'a', text: 'One', done: true }])
@@ -675,6 +678,18 @@ describe('checklist — sub-tasks inside a card', () => {
     // An entry that is not there is left alone, and the original is untouched.
     expect(withChecklistEntryText(c, 'nope', 'X').checklist).toEqual(c.checklist)
     expect(c.checklist?.[0].text).toBe('One')
+  })
+
+  it('gives an entry a person and a day, and takes them away again', () => {
+    const c = card([{ id: 'a', text: 'One', done: false }])
+    const assigned = withChecklistEntryAssignee(c, 'a', 'u-ada')
+    expect(assigned.checklist).toEqual([{ id: 'a', text: 'One', done: false, assigneeId: 'u-ada' }])
+    expect(withChecklistEntryAssignee(assigned, 'a', undefined).checklist).toEqual([{ id: 'a', text: 'One', done: false }])
+
+    const due = withChecklistEntryDue(c, 'a', '2026-12-20')
+    expect(due.checklist).toEqual([{ id: 'a', text: 'One', done: false, dueDate: '2026-12-20' }])
+    expect(withChecklistEntryDue(due, 'a', undefined).checklist).toEqual([{ id: 'a', text: 'One', done: false }])
+    expect(c.checklist).toEqual([{ id: 'a', text: 'One', done: false }])
   })
 })
 

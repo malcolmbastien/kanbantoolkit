@@ -4,7 +4,7 @@ import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveS
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
 import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
-import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
+import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
   canRenameFlow,
@@ -768,6 +768,8 @@ export interface Actions {
   /** Rename an entry. Clearing the text removes it. */
   setChecklistEntryText: (itemId: string, entryId: string, text: string) => void
   toggleChecklistEntry: (itemId: string, entryId: string) => void
+  setChecklistEntryAssignee: (itemId: string, entryId: string, personId: string | undefined) => void
+  setChecklistEntryDue: (itemId: string, entryId: string, day: string | undefined) => void
   removeChecklistEntry: (itemId: string, entryId: string) => void
   /** Create a team-level initiative on a team board, linked (as a child) to a management initiative. */
   linkTeamInitiative: (parentId: string, boardId: string, title: string) => void
@@ -2725,14 +2727,10 @@ export const useStore = create<Store>()(
           ),
         })
       },
-      toggleChecklistItem: (itemId, entryId) =>
-        set({
-          items: writeItems(get(), (i) =>
-            i.id === itemId
-              ? { ...i, checklist: (i.checklist ?? []).map((c) => (c.id === entryId ? { ...c, done: !c.done } : c)) }
-              : i,
-          ),
-        }),
+      toggleChecklistItem: (itemId, entryId) => {
+        const now = Date.now()
+        set({ items: writeItems(get(), (i) => (i.id === itemId ? withToggledChecklistEntry(i, entryId, now) : i)) })
+      },
       moveChecklistItem: (itemId, entryId, delta) =>
         set({
           items: writeItems(get(), (i) => {
@@ -2981,7 +2979,16 @@ export const useStore = create<Store>()(
       },
 
       toggleChecklistEntry: (itemId, entryId) => {
-        set({ items: writeItems(get(), (i) => (i.id === itemId ? withToggledChecklistEntry(i, entryId) : i)) })
+        const now = Date.now()
+        set({ items: writeItems(get(), (i) => (i.id === itemId ? withToggledChecklistEntry(i, entryId, now) : i)) })
+      },
+
+      setChecklistEntryAssignee: (itemId, entryId, personId) => {
+        set({ items: writeItems(get(), (i) => (i.id === itemId ? withChecklistEntryAssignee(i, entryId, personId) : i)) })
+      },
+
+      setChecklistEntryDue: (itemId, entryId, day) => {
+        set({ items: writeItems(get(), (i) => (i.id === itemId ? withChecklistEntryDue(i, entryId, day) : i)) })
       },
 
       removeChecklistEntry: (itemId, entryId) => {
