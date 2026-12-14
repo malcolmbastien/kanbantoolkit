@@ -200,6 +200,56 @@ test('the selected card outline sits inside the card, so a column edge cannot cu
   expect(outline).toEqual({ style: 'solid', width: '3px', offset: '-3px' })
 })
 
+test('a card of type None puts its warning badges on one row, not two', async ({ page }) => {
+  await openBoard(page)
+  // No seeded card is typeless, unowned and late all at once, so make the signup rebuild card
+  // all three in the persisted slice (the dashboard spec's pattern), then reload to re-derive.
+  // The due day sits before the demo's frozen today as well as the real one.
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      if (!raw) return false
+      const parsed = JSON.parse(raw) as { state?: { items?: Array<{ id: string; checklist?: unknown[] }> } }
+      return Boolean(parsed.state?.items?.find((i) => i.id === 'st-signup-rebuild')?.checklist?.length)
+    } catch {
+      return false
+    }
+  })
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: {
+        items?: Array<{ id: string; typeId: string; assignees?: string[]; checklist?: Array<{ done: boolean; dueDate?: string }> }>
+      }
+    }
+    const item = parsed.state?.items?.find((i) => i.id === 'st-signup-rebuild')
+    const entry = item?.checklist?.find((e) => !e.done)
+    if (!item || !entry) return false
+    item.typeId = 't-none'
+    item.assignees = []
+    entry.dueDate = '2026-09-01'
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+  await expect(laneRegion(page, 'Dev')).toBeVisible()
+
+  // With no type chip to protect, the header's marks may use the whole row: the Unowned and
+  // late-sub-task badges sit side by side instead of wrapping into the empty left space.
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  const header = card.locator('[data-card-header]')
+  const unowned = header.getByText('Unowned')
+  const late = header.getByText(/late sub-task/)
+  await expect(unowned).toBeVisible()
+  await expect(late).toBeVisible()
+  const a = (await unowned.boundingBox())!
+  const b = (await late.boundingBox())!
+  expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2)
+})
+
 test('a new card is selected, with its title ready to type', async ({ page }) => {
   await openBoard(page)
   const before = await page.locator('[data-workflow="cards"] [data-card-id]').count()

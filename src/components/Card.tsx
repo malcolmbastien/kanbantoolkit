@@ -1375,8 +1375,16 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           )}
           {/* `ml-auto` and not only the row's `justify-between`: a card of type None has no
               leading chip, and with one child the row would start the marks at the left edge.
-              The weight a reader scans for stays in the top-right corner whatever the type. */}
-          <span className="ml-auto flex min-w-0 max-w-[70%] flex-wrap items-center justify-end gap-1.5">
+              The weight a reader scans for stays in the top-right corner whatever the type.
+              The 70% cap exists to keep the marks from crowding that chip; with no chip there
+              is nothing to protect, and the cap only forces the marks to wrap into the empty
+              left space — so a None card's marks may use the whole row. */}
+          <span
+            className={cn(
+              'ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5',
+              type.id === NONE_TYPE_ID ? 'max-w-full' : 'max-w-[70%]',
+            )}
+          >
             {held && (
               <span
                 title={`${held.holderName} has this card open. You can read it and move it.`}
