@@ -109,6 +109,11 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   await expect(bar).toBeVisible()
   await expect(bar).toHaveAttribute('aria-label', /0 of 5 items done/)
   await expect(initiative).toContainText('0%')
+  // init-billing wears no kind: no Initiative badge and no accent stripe for an absence.
+  // (An initiative that does wear a kind draws the kind band here instead, as at Full —
+  // the program board's Kind band assertions cover that rendering.)
+  await expect(initiative.locator('[data-card-type-stripe]')).toHaveCount(0)
+  await expect(initiative.getByText('Initiative', { exact: true })).toHaveCount(0)
 })
 
 test('a blocked card with no reason keeps the badge, not an empty reason box', async ({ page }) => {

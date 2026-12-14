@@ -817,8 +817,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       >
         {/* Strategy A: type on the top edge, in its own colour. It is a channel, not a title
             decoration — the header itself stays white so the type chip and the title keep their
-            clean ground. */}
-        {type.id !== NONE_TYPE_ID && (
+            clean ground. An initiative's identity is its kind, not the reserved Initiative type:
+            it wears the kind band below instead (and nothing when it wears no kind), exactly as
+            the wide Full face draws it. */}
+        {!wide && type.id !== NONE_TYPE_ID && (
           <span
             aria-hidden
             data-card-type-stripe
@@ -826,8 +828,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             style={{ backgroundColor: type.color }}
           />
         )}
+        {wide && kind && <KindBand kind={kind} />}
         <div className="flex items-center gap-1.5 px-2 pb-1 pt-2.5">
-          {type.id !== NONE_TYPE_ID && (
+          {!wide && type.id !== NONE_TYPE_ID && (
             <span
               className="inline-flex min-h-[18px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
