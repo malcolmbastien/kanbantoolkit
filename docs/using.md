@@ -86,7 +86,10 @@ stage belongs to the column, so a card's status is never a word somebody chose; 
 stage is the team's. **Edit layout** splits a column into cells, renames them, adds a lane, or removes
 one. **Save** stays disabled until the design actually differs from the board it was drafted from —
 changing a name back disables it again — so **Cancel** is the only way out of an untouched edit. A lane is removed only while it is **empty**: deleting a column never moves a card, and a split
-whose remaining cell holds cards is left as it is rather than folded over them. Any column folds to
+whose remaining cell holds cards is left as it is rather than folded over them. A lane's settings also
+mark it **Queue** (work waits there) or **Active** (work is done there) — unmarked lanes are Active;
+flow efficiency counts Active time since a card leaves Backlog, so marking the waiting columns is what
+makes that figure mean something. Any column folds to
 a narrow rail, including the subcolumns of a split — Dev and Test under In Progress can be folded
 independently, and expanding one gives its cards back.
 

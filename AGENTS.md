@@ -134,7 +134,10 @@ task-master list            # terminal 2
   initiatives flow** and **one or more cards flows**; a lane belongs to exactly one of them. A
   leaf lane is a cell; a container arranges children in columns or rows; any cell can be split.
   Board-design actions (`splitLane`, `addLane`, `removeLane`) mutate one tree and are surfaced
-  only in **edit mode**. **A cards lane is removed only when nothing sits in it**, and removing one
+  only in **edit mode**. **A cards-flow lane may be marked Queue or Active** (`Lane.kind`; absent
+  reads Active) in its lane settings — a label only: splits inherit it, the initiatives flow
+  offers none, and a move stamps the kind it landed in (`toLaneKind`, beside the stage) so
+  re-marking a lane never rewrites the flow history the metrics are read from. **A cards lane is removed only when nothing sits in it**, and removing one
   moves no card: a split whose survivor holds cards is left as a split of one rather than folded
   over them. The initiatives flow keeps its own rule — a cell retires with its initiatives moved
   beside it, recorded — because an initiative is *arranged*, not worked. Flows are independent and a subtree never mixes them, so every walk

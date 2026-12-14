@@ -178,6 +178,24 @@ test('a cell that holds cards cannot be removed, and an empty one moves nothing'
   expect(await cardsIn(page, 'Column 3')).toEqual([moved])
 })
 
+test('a lane can be marked Queue in its settings, and the header says so', async ({ page }) => {
+  await openBoard(page)
+  await editBoard(page)
+  await laneRegion(page, 'Not Started')
+    .getByRole('button', { name: /Name, WIP limit and policy/ })
+    .click()
+
+  // The kind starts Active — the default needs no mark — and Queue is the other choice.
+  const settings = page.locator('[data-lane-settings]')
+  await expect(settings.getByLabel('Kind')).toHaveValue('active')
+  await settings.getByLabel('Kind').selectOption('queue')
+  await page.keyboard.press('Escape')
+  await saveBoard(page)
+
+  // Saved, the queue mark is on the lane's header on the working board too.
+  await expect(laneRegion(page, 'Not Started').getByRole('img', { name: 'Queue' })).toBeVisible()
+})
+
 test('the design controls are not on the working board', async ({ page }) => {
   await openBoard(page)
   const split = page.getByRole('button', { name: 'Split this cell into columns' })

@@ -11,7 +11,7 @@
  * "this deployment does not serve history", and the caller reads the local copy instead.
  */
 
-import type { BoardActivityEvent, ItemLogEntry, Stage } from '@/domain/types'
+import type { BoardActivityEvent, ItemLogEntry, LaneKind, Stage } from '@/domain/types'
 import type { StageMove } from '@/domain/metrics'
 import { apiFetch, apiFetchOrUndefined } from './api'
 import { useAuth } from './auth'
@@ -31,6 +31,7 @@ export interface BoardMove {
   at: number
   fromStage?: Stage
   toStage: Stage
+  toLaneKind?: LaneKind
 }
 
 export interface NoteEntry {
@@ -184,5 +185,6 @@ export function movesOf(entries: readonly ItemLogEntry[] | undefined): StageMove
       at: entry.at,
       to: entry.toStage as Stage,
       ...(entry.fromStage ? { from: entry.fromStage } : {}),
+      ...(entry.toLaneKind === 'queue' || entry.toLaneKind === 'active' ? { kind: entry.toLaneKind } : {}),
     }))
 }

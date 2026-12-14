@@ -20,6 +20,7 @@ import type {
   IssueType,
   KeyResult,
   Lane,
+  LaneKind,
   Objective,
   Period,
   Placement,
@@ -80,6 +81,10 @@ function stage(value: unknown): Stage | undefined {
   return typeof value === 'string' && STAGES.has(value as Stage) ? (value as Stage) : undefined
 }
 
+function laneKind(value: unknown): LaneKind | undefined {
+  return value === 'queue' || value === 'active' ? value : undefined
+}
+
 function checklist(value: unknown): ChecklistEntry[] | undefined {
   if (!Array.isArray(value)) return undefined
   return value
@@ -130,6 +135,8 @@ function log(value: unknown): ItemLogEntry[] | undefined {
       if (fromStage !== undefined) line.fromStage = fromStage
       const toStage = stage(raw.toStage)
       if (toStage !== undefined) line.toStage = toStage
+      const toLaneKind = laneKind(raw.toLaneKind)
+      if (toLaneKind !== undefined) line.toLaneKind = toLaneKind
       const boardId = text(raw.boardId, LIMITS.id)
       if (boardId !== undefined) line.boardId = boardId
       return line

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { archiveOutcome, decompositionChildren, decompositionParent, checklistProgress, descendants, openDependenciesOf, rollupOf, statusOf } from './domain/derive'
 import { boardCardTypeId, boardInitiativeTypes, boardInitiatives, cardTypes, defaultDropLane, defaultCardTypeId, descendantBoards, initiativeCellOf, initiativeRanks, initiativeTypeById, initiativesCarrying, itemsCarryingTag, NONE_TYPE_ID, searchItems, tagsOf } from './domain/board'
 import { cardsFlows } from './domain/flows'
-import { ancestorsOf, childrenOf, effectiveStage, isLeaf, laneCardCount, leafLanes, placementsInOrder, rootLane, topLevelLanes } from './domain/lanes'
+import { ancestorsOf, childrenOf, effectiveLaneKind, effectiveStage, isLeaf, laneCardCount, leafLanes, placementsInOrder, rootLane, topLevelLanes } from './domain/lanes'
 import type { Board, FlowKind, Item, Lane, Placement, Stage } from './domain/types'
 import { activeFilterCount, ageDays, hasActiveFilters, matchesFilters, NO_FILTERS, type SavedFilter } from './domain/filters'
 import { cumulativeFlow, flowRecord, flowSummary, throughput, weeklyBuckets } from './domain/metrics'
@@ -389,6 +389,27 @@ describe('store actions', () => {
     s().moveCard('st-ratelimit', 'b-nova', done.id)
     s().moveCard('st-gateway-contract', 'b-nova', done.id) // over the limit, still allowed
     expect(s().placements.find((p) => p.itemId === 'st-gateway-contract' && p.boardId === 'b-nova')?.laneId).toBe(done.id)
+  })
+
+  it('a lane kind marks queue or active, inherits on split, and is refused on the initiatives flow', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    expect(effectiveLaneKind(s().lanes, ns.id)).toBe('active') // unmarked reads Active
+    s().setLaneKind(ns.id, 'queue')
+    expect(s().lanes.find((l) => l.id === ns.id)?.kind).toBe('queue')
+    expect(effectiveLaneKind(s().lanes, ns.id)).toBe('queue')
+
+    // A split inherits the mark; one cell marking itself Active does not unmark its sibling.
+    s().splitLane(ns.id, 'columns')
+    const kids = childrenOf(s().lanes, ns.id)
+    expect(kids.map((k) => effectiveLaneKind(s().lanes, k.id))).toEqual(['queue', 'queue'])
+    s().setLaneKind(kids[0].id, 'active')
+    expect(effectiveLaneKind(s().lanes, kids[0].id)).toBe('active')
+    expect(effectiveLaneKind(s().lanes, kids[1].id)).toBe('queue')
+
+    // Initiatives lanes arrange outcomes; they carry no delivery mark, and the write refuses.
+    const section = laneByName('b-nova', 'Not Started', 'initiatives')
+    s().setLaneKind(section.id, 'queue')
+    expect(s().lanes.find((l) => l.id === section.id)?.kind).toBeUndefined()
   })
 
   it('custom types can be added, renamed and recoloured', () => {
@@ -2200,13 +2221,15 @@ describe('store actions', () => {
     expect(records.length).toBe(14)
     expect(summary.delivered).toBe(9)
     expect(summary.inFlight).toBe(5)
-    // Lead time includes the wait in Backlog; cycle time starts at the first commit, so it is
-    // shorter for the cards that queued — and the slowest card is the outlier the p85 names.
-    expect(summary.lead.p50).toBe(15)
-    expect(summary.lead.p85).toBe(17)
-    expect(summary.cycle.p50).toBe(14)
-    expect(summary.cycle.p85).toBe(16)
+    // Lead time starts at commitment, so the wait in Backlog is in neither clock; cycle time
+    // starts at first entering In Progress, so it is shorter still — and the slowest card
+    // remains the outlier the p85 names. One delivered card never entered In Progress.
+    expect(summary.lead.p50).toBe(14)
+    expect(summary.lead.p85).toBe(16)
+    expect(summary.cycle.p50).toBe(8)
+    expect(summary.cycle.p85).toBe(11)
     expect(summary.lead.n).toBe(9)
+    expect(summary.cycle.n).toBe(8)
 
     // And the history is a real shape over weeks, not a flat line: the flow diagram is neither
     // empty at the start of its window nor unchanged from the first week to the last.

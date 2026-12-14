@@ -1,4 +1,4 @@
-import type { Lane, Placement, SplitOrientation, Stage } from './types'
+import type { Lane, LaneKind, Placement, SplitOrientation, Stage } from './types'
 
 export const STAGES: Stage[] = ['backlog', 'notStarted', 'inProgress', 'done']
 
@@ -15,6 +15,7 @@ export interface LaneNode {
   order: number
   name: string
   orientation?: SplitOrientation
+  kind?: LaneKind
 }
 
 /**
@@ -62,6 +63,8 @@ export function splitLaneNodes<T extends LaneNode>(
       parentId: id,
       order: i,
       name: orientation === 'rows' ? `Row ${i + 1}` : `Column ${i + 1}`,
+      // A split inherits the mark: the cells it becomes are the lane it was, divided.
+      ...(lane.kind ? { kind: lane.kind } : {}),
     }) as T,
   )
   return {
@@ -81,6 +84,7 @@ export function addLaneNode<T extends LaneNode>(nodes: T[], parentId: string, ui
     parentId,
     order,
     name: (parent.orientation ?? 'columns') === 'rows' ? `Row ${order + 1}` : `Column ${order + 1}`,
+    ...(parent.kind ? { kind: parent.kind } : {}),
   } as T
   return {
     nodes: [...nodes.map((n) => (n.id === parentId ? { ...n, orientation: n.orientation ?? 'columns' } : n)), created],
@@ -100,6 +104,7 @@ export function insertLaneAfterNode<T extends LaneNode>(nodes: T[], id: string, 
     parentId: lane.parentId,
     order: idx + 1,
     name: orientation === 'rows' ? `Row ${siblings.length + 1}` : `Column ${siblings.length + 1}`,
+    ...(lane.kind ? { kind: lane.kind } : {}),
   } as T
   const renumber = new Map(
     siblings.filter((s) => s.order > idx).map((s) => [s.id, s.order + 1] as const),
@@ -237,6 +242,27 @@ export function topLevelLanes(lanes: Lane[], flowId: string): Lane[] {
 export function isTopLevel(lanes: Lane[], laneId: string): boolean {
   const lane = lanes.find((l) => l.id === laneId)
   return Boolean(lane && lane.parentId && lanes.find((l) => l.id === lane.parentId)?.parentId === null)
+}
+
+/** A lane's own mark, with the default made explicit: unmarked is Active. */
+export function laneKindOf(lane: Lane | undefined): LaneKind {
+  return lane?.kind ?? 'active'
+}
+
+/**
+ * Effective lane kind: its own mark, else the nearest marked ancestor's, else Active — the
+ * same inheritance shape as stage, with a default instead of an absence, because there are
+ * only ever the two marks and every lane is one of them.
+ */
+export function effectiveLaneKind(lanes: Lane[], laneId: string): LaneKind {
+  let cur = lanes.find((l) => l.id === laneId)
+  let hops = 0
+  while (cur && hops < 20) {
+    if (cur.kind) return cur.kind
+    cur = cur.parentId ? lanes.find((l) => l.id === cur!.parentId) : undefined
+    hops += 1
+  }
+  return 'active'
 }
 
 /** Effective stage of a lane: its own, else the nearest ancestor's. */

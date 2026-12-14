@@ -113,6 +113,9 @@ export function readDesign(
   for (const lane of lanes) {
     const flow = flowById.get(lane.flowId)
     if (!flow || flow.boardId !== lane.boardId) return null
+    // Only the two marks are a lane's kind; an unknown mark is dropped to the Active default
+    // rather than stored, so a newer build's kind cannot wedge an older reader.
+    if (lane.kind !== 'queue' && lane.kind !== 'active') delete lane.kind
   }
   const laneIds = new Set(lanes.map((lane) => lane.id))
   const placements = rows<Placement>(raw.placements, 20_000).filter((placement) => laneIds.has(placement.laneId))
@@ -223,8 +226,8 @@ export async function writeDesign(
   for (const lane of design.lanes) {
     statements.push({
       sql: `INSERT OR REPLACE INTO lanes (id, workspace_id, board_id, parent_id, position, name, flow_id,
-              orientation, stage, wip_limit, description)
-            VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+              orientation, stage, wip_limit, description, kind)
+            VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
       params: [
         lane.id,
         workspaceId,
@@ -236,6 +239,7 @@ export async function writeDesign(
         lane.stage ?? null,
         lane.wipLimit ?? null,
         lane.description ?? '',
+        lane.kind ?? null,
       ],
     })
   }

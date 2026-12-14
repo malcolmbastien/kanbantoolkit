@@ -12,7 +12,7 @@
  */
 
 import type { Database } from '../db'
-import type { ItemLogEntry, Stage } from '../../src/domain/types'
+import type { ItemLogEntry, LaneKind, Stage } from '../../src/domain/types'
 import { logEntryFrom } from './read'
 import { WORKSPACE_ROW } from './types'
 
@@ -45,6 +45,8 @@ export interface BoardMove {
   at: number
   fromStage?: Stage
   toStage: Stage
+  /** The lane kind the move landed in, where the entry recorded one. */
+  toLaneKind?: LaneKind
 }
 
 /** One note, with the card it was written on — what search and mentions read. */
@@ -183,6 +185,7 @@ export async function readMovements(
         toStage: String(row.to_stage) as Stage,
       }
       if (typeof row.from_stage === 'string') move.fromStage = row.from_stage as Stage
+      if (row.to_lane_kind === 'queue' || row.to_lane_kind === 'active') move.toLaneKind = row.to_lane_kind
       return move
     }),
     truncated: rows.length > limit,

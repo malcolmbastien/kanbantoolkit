@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Info, Trash2 } from 'lucide-react'
-import type { Lane } from '@/domain/types'
+import type { Lane, LaneKind } from '@/domain/types'
 import { cn } from '@/lib/utils'
 
 /** The settings panel's own width (`w-72`) — the popover clamps against it. */
@@ -56,7 +56,7 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
 
 interface LaneSettingsProps {
   /** Structural on purpose: a template lane edits through this same popover. */
-  lane: Pick<Lane, 'name' | 'wipLimit' | 'description'>
+  lane: Pick<Lane, 'name' | 'wipLimit' | 'description'> & Partial<Pick<Lane, 'kind'>>
   /**
    * Top-level typed columns: their name is the team's own, so it is editable here like any
    * other lane's — only removal is unavailable, because a board must keep one column per stage.
@@ -67,6 +67,11 @@ interface LaneSettingsProps {
   onClose: () => void
   rename: (name: string) => void
   setWip: (wipLimit: number | undefined) => void
+  /**
+   * Queue or Active. Offered only where the caller gives it — on a board's cards-flow lanes;
+   * the initiatives flow and the template editor do not offer it.
+   */
+  setKind?: (kind: LaneKind) => void
   setPolicy: (text: string | undefined) => void
   remove: () => void
   /** False when the lane may not be removed — a cards lane with work in it. */
@@ -90,6 +95,7 @@ export function LaneSettings({
   onClose,
   rename,
   setWip,
+  setKind,
   setPolicy,
   remove,
   canRemove = true,
@@ -208,6 +214,24 @@ export function LaneSettings({
             placeholder="none"
             className={`${field} w-20`}
           />
+        </div>
+      )}
+
+      {setKind && (
+        <div>
+          <label className={label} htmlFor="lane-kind">
+            Kind
+          </label>
+          <select
+            id="lane-kind"
+            value={lane.kind ?? 'active'}
+            onChange={(e) => setKind(e.target.value as LaneKind)}
+            className={field}
+          >
+            <option value="active">Active — work is done here</option>
+            <option value="queue">Queue — work waits here</option>
+          </select>
+          <p className={hint}>Flow efficiency counts time since commitment spent in Active lanes.</p>
         </div>
       )}
 

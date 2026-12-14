@@ -318,9 +318,11 @@ describe('the import', () => {
     delete sent.log
     expect(got).toEqual(sent)
 
-    // Cells carry no kind or exit criteria: those mappings are dropped and reported.
+    // The lane kind survives the round trip (1006 is flow type 1: activity); exit criteria
+    // still have no home and are dropped.
     const cell = back.lanes.find((l) => l.id === 'kz-col-1006-11')!
-    expect('kind' in cell).toBe(false)
+    expect(cell.kind).toBe('active')
+    expect(back.lanes.find((l) => l.id === 'kz-col-1005-11')!.kind).toBe('queue')
     expect('exitCriteria' in cell).toBe(false)
   })
 

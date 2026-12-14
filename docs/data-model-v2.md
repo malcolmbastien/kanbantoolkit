@@ -11,7 +11,7 @@ IssueType  { id, name, color }                              # custom, editable i
 Board      { id, name }
 BoardFlow  { id, boardId, kind: cards|initiatives, name, order }  # one lane tree each
 Lane       { id, boardId, flowId, parentId, order, name,     # recursive tree, inside one flow
-             orientation?, stage?, wipLimit? }               # stage lives on top-level columns
+             orientation?, stage?, wipLimit?, kind? }        # stage lives on top-level columns
 Item       { id, title, typeId, createdById?, assignee?, ... }   # no board/state/level field
 Edge       { decomposition | dependency | attribution }
 Placement  { id, boardId, itemId, laneId }                  # the card's board + cell
@@ -36,6 +36,10 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
   - Any **cell can be split** into a container of either orientation (its cards move into
     the first sub-lane); containers can gain **added** sub-lanes. Splits are local, so the grid
     is **non-uniform** — exactly LeanKit.
+  - A cards-flow lane may be marked **Queue** or **Active** (`kind?`; absent reads Active) in its
+    lane settings: work waits in a queue and is done in an active lane. Splits inherit the mark;
+    the initiatives flow offers none. A move stamps the kind it landed in, so flow readings keep
+    the marking the card actually sat in.
   - **All design actions live behind edit mode.**
 - **A checklist point may name a person, a day and a time.** `ChecklistEntry { id, text, done,
   assigneeId?, dueDate?, doneAt? }`: the person is a `users` id, the day is `YYYY-MM-DD`, and

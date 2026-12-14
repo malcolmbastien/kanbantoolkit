@@ -1,5 +1,5 @@
 import { STAGES, defaultColumns, leavesUnder, splitLaneNodes } from '../../src/domain/lanes.ts'
-import type { Board, BoardFlow, IssueType, Lane, Stage, Tag, User } from '../../src/domain/types.ts'
+import type { Board, BoardFlow, IssueType, Lane, LaneKind, Stage, Tag, User } from '../../src/domain/types.ts'
 import { count, warn, type Report } from './report.ts'
 import type { KzCard, KzColumn, KzExport, KzStructure, KzWorkflow } from './types.ts'
 
@@ -113,8 +113,8 @@ function chooseInitiatives(candidates: KzWorkflow[], cards: KzCard[]): KzWorkflo
 
 // ---- columns of one cards workflow ---------------------------------------------------------------
 
-function kindOfFlowType(flowType: number): string | undefined {
-  return flowType === 1 ? 'activity' : flowType === 2 ? 'queue' : undefined
+function kindOfFlowType(flowType: number): LaneKind | undefined {
+  return flowType === 1 ? 'active' : flowType === 2 ? 'queue' : undefined
 }
 
 /** Name, description and limit of each column, worked out once per workflow. */
@@ -132,8 +132,9 @@ function planColumns(_structure: KzStructure, columns: KzColumn[], laneCount: nu
       }
     }
     if (notes.length > 0) fields.description = notes.join('\n\n')
-    // Queue/activity marking has no home here yet: counted as dropped, per marked column.
-    if (kindOfFlowType(column.flowType)) count(report, 'lane_kind_dropped')
+    // The column's flow type is the lane kind: 1 is activity (Active here), 2 a queue.
+    const kind = kindOfFlowType(column.flowType)
+    if (kind) fields.kind = kind
 
     // Exit criteria likewise: reported dropped per column, with how many it carried.
     if (column.checklistItemIds.length > 0) {

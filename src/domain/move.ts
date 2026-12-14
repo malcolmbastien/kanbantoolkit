@@ -29,7 +29,7 @@
 
 import { canPlaceInSection, rollupOf, type Graph } from './derive'
 import { kindOf } from './flows'
-import { effectiveStage, laneNameAt, lanePath, nextRank, placementsInOrder, subtreeIds } from './lanes'
+import { effectiveLaneKind, effectiveStage, laneNameAt, lanePath, nextRank, placementsInOrder, subtreeIds } from './lanes'
 import type { Board, BoardFlow, Item, ItemLogEntry, Lane, Placement } from './types'
 
 /** The state a move reads. Exactly this and no more, so a caller can pass a snapshot. */
@@ -152,6 +152,9 @@ export function movedEntry(
   const to = crossed ? `${flowOfLane(toLaneId)!.name}: ${toName}` : toName
   const fromStage = fromLaneId ? effectiveStage(lanes, fromLaneId) : undefined
   const toStage = effectiveStage(lanes, toLaneId)
+  // The destination's kind, stamped beside its stage: the kind is editable later, and flow
+  // readings of this interval must not change when a lane is re-marked.
+  const toLaneKind = effectiveLaneKind(lanes, toLaneId)
   return {
     id: context.id(),
     at: context.at,
@@ -162,6 +165,7 @@ export function movedEntry(
     toLaneId,
     ...(fromStage ? { fromStage } : {}),
     ...(toStage ? { toStage } : {}),
+    toLaneKind,
     ...(context.by ? { by: context.by } : {}),
   }
 }

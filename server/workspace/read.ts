@@ -27,6 +27,7 @@ import type {
   IssueType,
   KeyResult,
   Lane,
+  LaneKind,
   Objective,
   Period,
   Placement,
@@ -172,6 +173,10 @@ function laneFrom(row: Row): Lane {
   if (limit !== undefined) lane.wipLimit = limit
   const description = maybeText(row.description)
   if (description !== undefined) lane.description = description
+  // Only the two marks are lanes' kinds; anything else (a newer build's mark) reads as unset,
+  // which is Active — the same defensive answer the icon keys get.
+  const kind = maybeText(row.kind)
+  if (kind === 'queue' || kind === 'active') lane.kind = kind as LaneKind
   return lane
 }
 
@@ -306,6 +311,8 @@ export function logEntryFrom(entry: Row): ItemLogEntry {
   if (fromStage !== undefined) line.fromStage = fromStage as Stage
   const toStage = maybeText(entry.to_stage)
   if (toStage !== undefined) line.toStage = toStage as Stage
+  const toLaneKind = maybeText(entry.to_lane_kind)
+  if (toLaneKind === 'queue' || toLaneKind === 'active') line.toLaneKind = toLaneKind as LaneKind
   const boardId = maybeText(entry.board_id)
   if (boardId !== undefined) line.boardId = boardId
   return line

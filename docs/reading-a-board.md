@@ -204,7 +204,7 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
 - **Flow** is the drawer's reading of time, and it sits at the top of the **Flow & History** tab rather than in
   Overview. It is derived from the card's own moves, not
   from a field somebody keeps up to date. Three numbers lead: **Open** (or **Lead** once the card
-  has stopped), **Cycle** from the first commitment, and the current cell — or
+  has stopped), **Cycle** from first entering In Progress, and the current cell — or
   **Delivered**/**Filed** with the day it stopped. Below them the same section draws the stage bar
   and rows: the scope, the waiting/working/finished split, blocked time in detail, the last move,
   the board's p85 when the sample can carry it, and the caveat when the log begins after creation.

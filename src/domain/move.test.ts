@@ -81,10 +81,28 @@ describe('a card move', () => {
 
     const entry = outcome.items.find((i) => i.id === 'i-1')!.log!.at(-1)!
     expect(entry.kind).toBe('moved')
-    // The cells *and* the stages: a lane renamed tomorrow must not rewrite the history.
-    expect(entry).toMatchObject({ fromLaneId: 'backlog', toLaneId: 'done', fromStage: 'backlog', toStage: 'done', by: 'u-ada' })
+    // The cells *and* the stages *and* the kind: a lane renamed or re-marked tomorrow must not
+    // rewrite the history. Unmarked lanes stamp the Active default.
+    expect(entry).toMatchObject({
+      fromLaneId: 'backlog', toLaneId: 'done', fromStage: 'backlog', toStage: 'done', toLaneKind: 'active', by: 'u-ada',
+    })
     // Done is a clock: entering starts it…
     expect(outcome.items.find((i) => i.id === 'i-1')!.resolvedAt).toBe(context.at)
+  })
+
+  it('stamps the destination lane kind, inherited from a marked ancestor', () => {
+    const base = slice({
+      lanes: [
+        lane('backlog', { stage: 'backlog' }),
+        lane('done', { stage: 'done' }),
+        lane('review', { stage: 'inProgress', kind: 'queue', orientation: 'columns' }),
+        lane('review-a', { parentId: 'review', stage: 'inProgress' }),
+      ],
+    })
+    const outcome = moveCard(base, { itemId: 'i-1', boardId: 'b', laneId: 'review-a' }, context)
+    expect(outcome.kind).toBe('moved')
+    if (outcome.kind !== 'moved') return
+    expect(outcome.items.find((i) => i.id === 'i-1')!.log!.at(-1)!).toMatchObject({ toLaneId: 'review-a', toLaneKind: 'queue' })
   })
 
   it('keeps the arrival stamp when the card is only repositioned in its lane', () => {

@@ -1,5 +1,5 @@
 import type { FlowWindow } from './flowWindow'
-import type { Item, ItemLogEntry, Stage } from './types'
+import type { Item, ItemLogEntry, LaneKind, Stage } from './types'
 
 /**
  * Flow metrics — lead time, cycle time, throughput and a cumulative flow diagram — derived from
@@ -22,11 +22,16 @@ export const WEEK_MS = 7 * DAY_MS
 /** The most weekly buckets an all-history reading draws: two years, so the chart stays readable. */
 export const MAX_ALL_WEEKS = 104
 
-/** A move as flow reads it: the stage it landed in, and when. */
+/**
+ * A move as flow reads it: the stage it landed in, and when. `kind` is the lane kind it landed
+ * in, stamped at move time — absent on moves recorded before lanes could be marked, which read
+ * as Active, the default every unmarked lane reads as.
+ */
 export interface StageMove {
   at: number
   to: Stage
   from?: Stage
+  kind?: LaneKind
 }
 
 /** One card's history in the terms flow is read in — all of it derived from the card's log. */
@@ -49,7 +54,12 @@ export function flowRecord(item: Item, currentStage: Stage | undefined): FlowRec
   const moves = (item.log ?? [])
     .filter((e) => e.kind === 'moved' && e.toStage)
     .sort((a, b) => a.at - b.at)
-    .map((e) => ({ at: e.at, to: e.toStage as Stage, ...(e.fromStage ? { from: e.fromStage } : {}) }))
+    .map((e) => ({
+      at: e.at,
+      to: e.toStage as Stage,
+      ...(e.fromStage ? { from: e.fromStage } : {}),
+      ...(e.toLaneKind === 'queue' || e.toLaneKind === 'active' ? { kind: e.toLaneKind } : {}),
+    }))
   return flowRecordFromMoves(item, currentStage, moves)
 }
 
@@ -93,6 +103,17 @@ export function committedAt(record: FlowRecord): number | undefined {
   return record.moves.find((m) => m.to !== 'backlog')?.at
 }
 
+/**
+ * When the work started being worked — the first entry to In Progress. A card made straight
+ * into an In Progress column started then; one that has never entered In Progress has not
+ * started, however long it was committed, which is why a cycle time can be missing on work
+ * that has a lead time.
+ */
+export function inProgressAt(record: FlowRecord): number | undefined {
+  if (record.startedIn === 'inProgress') return record.createdAt
+  return record.moves.find((m) => m.to === 'inProgress')?.at
+}
+
 /** One stage's share of a card's recorded life. */
 export interface FlowStageSpan {
   stage: Stage
@@ -115,9 +136,10 @@ export interface FlowStats {
   /** Done. */
   finishedMs: number
   /**
-   * The share of the card's recorded life spent In Progress: working time over total time.
-   * Absent while the card has no recorded time — a zero share would claim the card waited
-   * when in fact no clock has run at all.
+   * The share of committed time spent in Active lanes: active time over the time since
+   * commitment (first exit from Backlog). Absent while the card is uncommitted or its window
+   * is empty — backlog time is outside the reading entirely, so an old backlog cannot lower
+   * a team's figure, and a zero would claim the work queued when no clock has run at all.
    */
   flowEfficiency?: number
 }
@@ -143,14 +165,27 @@ export function flowStats(record: FlowRecord, now: number, stopAt?: number): Flo
     .filter((move) => move.at > record.createdAt && move.at <= stop)
     .sort((a, b) => a.at - b.at)
   const ms = new Map<Stage, number>(FLOW_STAGES.map((stage) => [stage, 0]))
+  const committed = committedAt(record)
   let stage = record.startedIn
   let at = record.createdAt
+  // Active time inside the committed window, credited interval by interval as the moves stamp
+  // them: the interval after a move sits in that move's kind, and the creation interval — in
+  // whatever lane the card was made — reads Active, the default.
+  let kind: LaneKind = 'active'
+  let activeMs = 0
+  const creditActive = (from: number, to: number) => {
+    if (kind !== 'active' || committed === undefined) return
+    activeMs += Math.max(0, Math.min(to, stop) - Math.max(from, committed))
+  }
   for (const move of moves) {
     if (move.at > at) ms.set(stage, (ms.get(stage) ?? 0) + move.at - at)
+    creditActive(at, move.at)
     stage = move.to
+    kind = move.kind === 'queue' ? 'queue' : 'active'
     at = Math.max(at, move.at)
   }
   if (stop > at) ms.set(stage, (ms.get(stage) ?? 0) + stop - at)
+  creditActive(at, stop)
   const total = Math.max(0, stop - record.createdAt)
   const segments = FLOW_STAGES.map((entry) => ({
     stage: entry,
@@ -168,7 +203,9 @@ export function flowStats(record: FlowRecord, now: number, stopAt?: number): Flo
     waitingMs: (ms.get('backlog') ?? 0) + (ms.get('notStarted') ?? 0),
     workingMs,
     finishedMs: ms.get('done') ?? 0,
-    ...(total > 0 ? { flowEfficiency: workingMs / total } : {}),
+    ...(committed !== undefined && stop > committed
+      ? { flowEfficiency: activeMs / (stop - committed) }
+      : {}),
   }
 }
 
@@ -180,9 +217,9 @@ export function flowEfficiencyOf(record: FlowRecord, now: number): number | unde
 export interface CardFlowReading extends FlowStats {
   /** Wall-clock age since creation; the label changes to lead once the card stops. */
   openMs: number
-  /** Creation to stop: lead time so far, or the final lead time. */
-  leadMs: number
-  /** First commitment to stop, or absent while the card is still in Backlog. */
+  /** Commitment to stop: the lead time so far, or the final lead time. Absent while uncommitted. */
+  leadMs?: number
+  /** First entry to In Progress to stop, or absent while the card has never entered it. */
   cycleMs?: number
   committedAt?: number
   /** When the current position was reached — the last move into it, or creation. */
@@ -212,8 +249,11 @@ export function cardFlowReading(
 ): CardFlowReading {
   const stats = flowStats(record, now)
   const committed = committedAt(record)
-  const cycleMs =
+  const leadMs =
     committed !== undefined && committed <= stats.stop ? Math.max(0, stats.stop - committed) : undefined
+  const started = inProgressAt(record)
+  const cycleMs =
+    started !== undefined && started <= stats.stop ? Math.max(0, stats.stop - started) : undefined
   const relevant = entries
     .filter(
       (entry) =>
@@ -249,7 +289,7 @@ export function cardFlowReading(
   return {
     ...stats,
     openMs: Math.max(0, now - record.createdAt),
-    leadMs: stats.total,
+    ...(leadMs === undefined ? {} : { leadMs }),
     ...(cycleMs === undefined ? {} : { cycleMs }),
     ...(committed === undefined ? {} : { committedAt: committed }),
     currentSince,
@@ -269,16 +309,19 @@ export function inFlightAt(record: FlowRecord, at: number): boolean {
 
 const days = (from: number, to: number) => (to - from) / DAY_MS
 
-/** Lead time per resolved card, in days: created to resolved. */
+/** Lead time per resolved card that was committed, in days: committed to resolved. */
 export function leadTimes(records: FlowRecord[]): number[] {
-  return records.flatMap((r) => (r.resolvedAt === undefined ? [] : [days(r.createdAt, r.resolvedAt)]))
-}
-
-/** Cycle time per resolved card that was committed, in days: first committed to resolved. */
-export function cycleTimes(records: FlowRecord[]): number[] {
   return records.flatMap((r) => {
     const committed = committedAt(r)
     return r.resolvedAt === undefined || committed === undefined ? [] : [days(committed, r.resolvedAt)]
+  })
+}
+
+/** Cycle time per resolved card that entered In Progress, in days: first In Progress to resolved. */
+export function cycleTimes(records: FlowRecord[]): number[] {
+  return records.flatMap((r) => {
+    const started = inProgressAt(r)
+    return r.resolvedAt === undefined || started === undefined ? [] : [days(started, r.resolvedAt)]
   })
 }
 
@@ -289,24 +332,25 @@ export interface ScatterPoint {
   createdAt: number
   committedAt: number
   resolvedAt: number
-  /** Created to done, in days. */
-  lead: number
   /** Committed to done, in days. */
+  lead: number
+  /** First In Progress to done, in days. */
   cycle: number
 }
 
 /**
  * The delivered cards a window sees, oldest completion first.
  *
- * A card with no commitment — a resolved record whose history never left Backlog — has no cycle
- * time, so it is not a point: a scatter of cycle times cannot show a card that has no cycle. It is
- * still counted in lead time and throughput, where the source is the resolved timestamp.
+ * A card with no commitment, or that never entered In Progress, has no cycle time, so it is
+ * not a point: a scatter of cycle times cannot show a card that has no cycle. It is still
+ * counted wherever its clocks exist — a straight-to-Done card in lead time and throughput.
  */
 export function scatterPoints(records: FlowRecord[], since?: number): ScatterPoint[] {
   return deliveredSince(records, since)
     .flatMap((record) => {
       const committed = committedAt(record)
-      if (record.resolvedAt === undefined || committed === undefined) return []
+      const started = inProgressAt(record)
+      if (record.resolvedAt === undefined || committed === undefined || started === undefined) return []
       return [
         {
           id: record.id,
@@ -314,12 +358,43 @@ export function scatterPoints(records: FlowRecord[], since?: number): ScatterPoi
           createdAt: record.createdAt,
           committedAt: committed,
           resolvedAt: record.resolvedAt,
-          lead: days(record.createdAt, record.resolvedAt),
-          cycle: days(committed, record.resolvedAt),
+          lead: days(committed, record.resolvedAt),
+          cycle: days(started, record.resolvedAt),
         },
       ]
     })
     .sort((a, b) => a.resolvedAt - b.resolvedAt || a.id.localeCompare(b.id))
+}
+
+/** The backlog's own health: how much sits there, and how old it has grown. */
+export interface BacklogHealth {
+  /** Cards whose stage now is Backlog. */
+  n: number
+  /** Median age in days of those cards, when there are any. */
+  medianDays?: number
+  /** The oldest card in Backlog, named, when there is one. */
+  oldest?: { title: string; days: number }
+}
+
+/**
+ * Backlog health, apart from delivery: the cards still uncommitted, aged from creation — the
+ * only clock a backlog card has. Deliberately separate from lead, cycle, throughput and
+ * efficiency, whose samples never include these cards: an old backlog is inventory health,
+ * not the team's speed.
+ */
+export function backlogHealth(records: FlowRecord[], now: number): BacklogHealth {
+  const waiting = records.filter(
+    (record) =>
+      stageAt(record, now) === 'backlog' && (record.archivedAt === undefined || record.archivedAt > now),
+  )
+  if (waiting.length === 0) return { n: 0 }
+  const ages = waiting.map((record) => days(record.createdAt, now))
+  const oldest = waiting.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b))
+  return {
+    n: waiting.length,
+    medianDays: median(ages),
+    oldest: { title: oldest.title, days: days(oldest.createdAt, now) },
+  }
 }
 
 /**
@@ -920,6 +995,8 @@ export interface FlowSummary {
   cycle: SampleStats
   /** The delivered sample's median flow efficiency (a 0–1 share), with its count. */
   flowEfficiency: { n: number; median?: number }
+  /** The backlog's own health, read apart from every delivery figure above. */
+  backlog: BacklogHealth
 }
 
 /**
@@ -942,5 +1019,6 @@ export function flowSummary(records: FlowRecord[], now: number, since?: number):
     lead: sampleStats(lead),
     cycle: sampleStats(cycle),
     flowEfficiency: { n: efficiencies.length, median: median(efficiencies) },
+    backlog: backlogHealth(records, now),
   }
 }

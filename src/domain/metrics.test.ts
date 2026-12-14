@@ -47,7 +47,12 @@ const DAY = 86_400_000
 /** A fixed "now" — Sat 17 Oct 2026, the demo's today. */
 const T = Date.UTC(2026, 9, 17, 12)
 
-const move = (at: number, to: Stage, from?: Stage): StageMove => ({ at, to, ...(from ? { from } : {}) })
+const move = (at: number, to: Stage, from?: Stage, kind?: StageMove['kind']): StageMove => ({
+  at,
+  to,
+  ...(from ? { from } : {}),
+  ...(kind ? { kind } : {}),
+})
 const rec = (over: Partial<FlowRecord> = {}): FlowRecord => ({
   id: 'r1',
   title: 'Card',
@@ -117,7 +122,7 @@ describe('flow metrics', () => {
     expect(stageAt(r, T)).toBe('done')
   })
 
-  it('lead time is created to resolved; cycle time is first committed to resolved', () => {
+  it('lead time is committed to resolved; cycle time is first In Progress to resolved', () => {
     const resolved = rec({
       createdAt: T - 30 * DAY,
       resolvedAt: T - 5 * DAY,
@@ -125,24 +130,34 @@ describe('flow metrics', () => {
     })
     expect(committedAt(resolved)).toBe(T - 30 * DAY)
     expect(leadTimes([resolved])).toEqual([25])
-    expect(cycleTimes([resolved])).toEqual([25])
+    // Never entered In Progress: a lead time but no cycle time.
+    expect(cycleTimes([resolved])).toEqual([])
 
-    // Committed later: the lead includes the wait, the cycle does not.
+    // Committed later: the lead starts at commitment, not creation, so the backlog wait is in neither.
     const waited = rec({ createdAt: T - 30 * DAY, resolvedAt: T - 5 * DAY, moves: [move(T - 20 * DAY, 'notStarted', 'backlog')] })
-    expect(leadTimes([waited])).toEqual([25])
-    expect(cycleTimes([waited])).toEqual([15])
+    expect(leadTimes([waited])).toEqual([15])
+    expect(cycleTimes([waited])).toEqual([])
+
+    // Committed, then worked: cycle runs from the first entry to In Progress.
+    const worked = rec({
+      createdAt: T - 30 * DAY,
+      resolvedAt: T - 5 * DAY,
+      moves: [move(T - 20 * DAY, 'notStarted', 'backlog'), move(T - 10 * DAY, 'inProgress', 'notStarted')],
+    })
+    expect(leadTimes([worked])).toEqual([15])
+    expect(cycleTimes([worked])).toEqual([5])
 
     // Never resolved: no lead and no cycle — a missing number, not a zero.
     const open = rec({ createdAt: T - 30 * DAY, moves: [move(T - 20 * DAY, 'inProgress', 'backlog')] })
     expect(leadTimes([open])).toEqual([])
     expect(cycleTimes([open])).toEqual([])
 
-    // Straight from Backlog to Done: the only evidence it entered the flow is the Done move, so
-    // the cycle is short rather than missing — the wait in the queue is what lead time measures.
+    // Straight from Backlog to Done: commitment and delivery are the same move, so the lead is
+    // that short rather than missing — and there is still no cycle, having never been worked.
     const jumped = rec({ createdAt: T - 30 * DAY, resolvedAt: T - 5 * DAY, moves: [move(T - 6 * DAY, 'done', 'backlog')] })
     expect(committedAt(jumped)).toBe(T - 6 * DAY)
-    expect(leadTimes([jumped])).toEqual([25])
-    expect(cycleTimes([jumped])).toEqual([1])
+    expect(leadTimes([jumped])).toEqual([1])
+    expect(cycleTimes([jumped])).toEqual([])
   })
 
   it('a card that moved back and forth is timed from its first commit to its last resolve', () => {
@@ -259,17 +274,18 @@ describe('flow metrics', () => {
 
   it('the summary leads with the middle and the tail, and says how many cards it saw', () => {
     const records = [
-      rec({ id: 'a', createdAt: T - 20 * DAY, resolvedAt: T - 10 * DAY, startedIn: 'notStarted', moves: [move(T - 10 * DAY, 'done', 'notStarted')] }), // lead 10, cycle 10
-      rec({ id: 'b', createdAt: T - 30 * DAY, resolvedAt: T - 10 * DAY, startedIn: 'notStarted', moves: [move(T - 10 * DAY, 'done', 'notStarted')] }), // lead 20, cycle 20
-      rec({ id: 'c', createdAt: T - 40 * DAY, resolvedAt: T - 10 * DAY, startedIn: 'notStarted', moves: [move(T - 10 * DAY, 'done', 'notStarted')] }), // lead 30, cycle 30
+      rec({ id: 'a', createdAt: T - 20 * DAY, resolvedAt: T - 10 * DAY, startedIn: 'notStarted', moves: [move(T - 15 * DAY, 'inProgress', 'notStarted'), move(T - 10 * DAY, 'done', 'inProgress')] }), // lead 10, cycle 5
+      rec({ id: 'b', createdAt: T - 30 * DAY, resolvedAt: T - 10 * DAY, startedIn: 'notStarted', moves: [move(T - 20 * DAY, 'inProgress', 'notStarted'), move(T - 10 * DAY, 'done', 'inProgress')] }), // lead 20, cycle 10
+      rec({ id: 'c', createdAt: T - 40 * DAY, resolvedAt: T - 10 * DAY, startedIn: 'notStarted', moves: [move(T - 25 * DAY, 'inProgress', 'notStarted'), move(T - 10 * DAY, 'done', 'inProgress')] }), // lead 30, cycle 15
       rec({ id: 'open', createdAt: T - 5 * DAY, moves: [move(T - 3 * DAY, 'inProgress', 'backlog')] }),
-      rec({ id: 'done', createdAt: T - 60 * DAY, resolvedAt: T - 50 * DAY, startedIn: 'notStarted', moves: [move(T - 50 * DAY, 'done', 'notStarted')] }), // lead 10
+      rec({ id: 'done', createdAt: T - 60 * DAY, resolvedAt: T - 50 * DAY, startedIn: 'notStarted', moves: [move(T - 55 * DAY, 'inProgress', 'notStarted'), move(T - 50 * DAY, 'done', 'inProgress')] }), // lead 10, cycle 5
     ]
     const s = flowSummary(records, T)
     expect(s.inFlight).toBe(1)
     expect(s.delivered).toBe(4)
     expect(s.lead).toEqual({ n: 4, p50: 15, p85: 30, p95: 30 })
-    expect(s.cycle).toEqual({ n: 4, p50: 15, p85: 30, p95: 30 })
+    // Cycle times 5, 10, 15, 5: the middle two average to 7.5, the tail is 15.
+    expect(s.cycle).toEqual({ n: 4, p50: 7.5, p85: 15, p95: 15 })
     // Even counts average the middle two: 10, 20, 30, 40 → 25.
     expect(median([10, 40, 20, 30])).toBe(25)
     expect(percentile([10, 20, 30, 40], 50)).toBe(20)
@@ -314,13 +330,16 @@ describe("the Flow view's window", () => {
     expect(all.lead.n).toBe(2)
     expect(all.inFlight).toBe(1)
     expect(all.delivered).toBe(2)
-    // Neither delivered card ever sat In Progress, so the median share is a true zero.
-    expect(all.flowEfficiency).toEqual({ n: 2, median: 0 })
+    // Neither delivered card was ever committed before its delivery move, so neither has a
+    // committed window to be efficient in — no figure, rather than a false zero.
+    expect(all.flowEfficiency).toEqual({ n: 0, median: undefined })
+    // The lead clock starts at commitment: the inside card committed as it delivered.
+    expect(all.lead.p50).toBe(0)
 
     const windowed = flowSummary(records, T, windowStart(4, T))
     expect(windowed.lead.n).toBe(1)
-    expect(windowed.flowEfficiency.n).toBe(1)
-    expect(windowed.lead.p50).toBe(18)
+    expect(windowed.flowEfficiency.n).toBe(0)
+    expect(windowed.lead.p50).toBe(0)
     // Still a fact about the board now, however narrow the delivery sample is.
     expect(windowed.inFlight).toBe(1)
     expect(windowed.delivered).toBe(2)
@@ -333,20 +352,41 @@ describe("the Flow view's window", () => {
         createdAt: T - 4 * DAY,
         resolvedAt: T,
         moves: [move(T - 1 * DAY, 'inProgress', 'backlog'), move(T, 'done', 'inProgress')],
-      }), // lead 4, working 1 → 0.25
+      }), // committed T-1, active the whole window → 1
       rec({
         id: 'b',
         createdAt: T - 10 * DAY,
         resolvedAt: T - 5 * DAY,
-        moves: [move(T - 9 * DAY, 'inProgress', 'backlog'), move(T - 5 * DAY, 'done', 'inProgress')],
-      }), // lead 5, working 4 → 0.8
+        moves: [
+          move(T - 9 * DAY, 'notStarted', 'backlog', 'queue'),
+          move(T - 7 * DAY, 'inProgress', 'notStarted', 'active'),
+          move(T - 5 * DAY, 'done', 'inProgress', 'active'),
+        ],
+      }), // committed T-9: 2 days queued, 2 active → 0.5
       rec({ id: 'open', createdAt: T - 5 * DAY, moves: [move(T - 3 * DAY, 'inProgress', 'backlog')] }),
     ]
     const s = flowSummary(records, T)
     expect(s.flowEfficiency.n).toBe(2)
-    expect(s.flowEfficiency.median).toBeCloseTo(0.525)
+    expect(s.flowEfficiency.median).toBeCloseTo(0.75)
     // The window follows the same delivered sample as lead and cycle.
-    expect(flowSummary(records, T, T - 4 * DAY).flowEfficiency).toEqual({ n: 1, median: 0.25 })
+    expect(flowSummary(records, T, T - 4 * DAY).flowEfficiency).toEqual({ n: 1, median: 1 })
+  })
+
+  it('reads backlog health apart from delivery: count and ages of what still waits', () => {
+    const records = [
+      rec({ id: 'old', title: 'Oldest wait', createdAt: T - 30 * DAY }),
+      rec({ id: 'mid', title: 'Mid wait', createdAt: T - 10 * DAY }),
+      rec({ id: 'fresh', title: 'Fresh wait', createdAt: T - 2 * DAY }),
+      rec({ id: 'worked', createdAt: T - 40 * DAY, moves: [move(T - 4 * DAY, 'inProgress', 'backlog')] }),
+      rec({ id: 'done', createdAt: T - 40 * DAY, resolvedAt: T - 1 * DAY, moves: [move(T - 1 * DAY, 'done', 'backlog')] }),
+    ]
+    const s = flowSummary(records, T)
+    expect(s.backlog.n).toBe(3)
+    expect(s.backlog.medianDays).toBe(10)
+    expect(s.backlog.oldest).toEqual({ title: 'Oldest wait', days: 30 })
+    // None of the backlog is in the delivery figures: the one delivered card is the whole sample.
+    expect(s.delivered).toBe(1)
+    expect(s.lead.n).toBe(1)
   })
 
   it('deliveredSince keeps exactly the cards resolved after the start', () => {
@@ -383,10 +423,11 @@ describe('the cycle time scatter', () => {
 
     const points = scatterPoints(records, T - 14 * DAY)
     expect(points.map((p) => p.id)).toEqual(['earlier', 'later'])
-    expect(points[0]).toMatchObject({ lead: 20, cycle: 10 })
-    expect(points[1]).toMatchObject({ lead: 18, cycle: 10 })
-    // All history sees the one delivered before the window too.
-    expect(scatterPoints(records).map((p) => p.id)).toEqual(['before', 'earlier', 'later'])
+    // Lead runs from commitment (the In Progress move out of Backlog here), cycle from In Progress.
+    expect(points[0]).toMatchObject({ lead: 10, cycle: 10 })
+    expect(points[1]).toMatchObject({ lead: 10, cycle: 10 })
+    // All history still cannot plot 'before': delivered straight from Backlog, it has no cycle.
+    expect(scatterPoints(records).map((p) => p.id)).toEqual(['earlier', 'later'])
   })
 
   it('skips a resolved card whose history never left Backlog: it has no cycle to plot', () => {
@@ -656,15 +697,21 @@ describe('a card’s recorded life, stage by stage', () => {
     expect(stats.currentStage).toBe('backlog')
   })
 
-  it('names the working share flow efficiency, and says nothing with no time recorded', () => {
+  it('names the active share since commitment flow efficiency, and says nothing outside it', () => {
     const record = rec({
-      createdAt: T - 4 * DAY,
+      createdAt: T - 6 * DAY,
       resolvedAt: T,
-      moves: [move(T - 1 * DAY, 'inProgress', 'backlog'), move(T, 'done', 'inProgress')],
+      moves: [
+        move(T - 3 * DAY, 'notStarted', 'backlog', 'queue'),
+        move(T - 1 * DAY, 'inProgress', 'notStarted', 'active'),
+        move(T, 'done', 'inProgress', 'active'),
+      ],
     })
-    // 3 days waiting, 1 day working, delivered: a quarter of its life was work.
-    expect(flowStats(record, T).flowEfficiency).toBeCloseTo(0.25)
-    expect(flowEfficiencyOf(record, T)).toBeCloseTo(0.25)
+    // 3 days in Backlog (outside the window), then committed: 2 days queued, 1 day active.
+    expect(flowStats(record, T).flowEfficiency).toBeCloseTo(1 / 3)
+    expect(flowEfficiencyOf(record, T)).toBeCloseTo(1 / 3)
+    // Still in Backlog: no commitment, no window, no figure. And no recorded time at all likewise.
+    expect(flowEfficiencyOf(rec({ createdAt: T - 4 * DAY }), T)).toBeUndefined()
     expect(flowEfficiencyOf(rec({ createdAt: T }), T)).toBeUndefined()
   })
 
@@ -692,13 +739,14 @@ describe('the drawer’s card reading', () => {
     expect(reading.currentMs).toBe(12 * DAY)
   })
 
-  it('counts a cycle from the first commitment, not from creation', () => {
+  it('counts lead from commitment and cycle from first entering In Progress', () => {
     const reading = cardFlowReading(
       rec({ createdAt: T - 30 * DAY, moves: [move(T - 18 * DAY, 'inProgress', 'backlog')] }),
       [],
       T,
     )
     expect(reading.committedAt).toBe(T - 18 * DAY)
+    expect(reading.leadMs).toBe(18 * DAY)
     expect(reading.cycleMs).toBe(18 * DAY)
     expect(reading.currentSince).toBe(T - 18 * DAY)
     expect(reading.currentMs).toBe(18 * DAY)
@@ -718,7 +766,8 @@ describe('the drawer’s card reading', () => {
       [logEntry(T - 10 * DAY, 'blocked'), logEntry(T - 6 * DAY, 'unblocked')],
       T,
     )
-    expect(reading.leadMs).toBe(26 * DAY)
+    // Committed and first In Progress at T-20, delivered at T-4: both clocks read 16 days.
+    expect(reading.leadMs).toBe(16 * DAY)
     expect(reading.cycleMs).toBe(16 * DAY)
     expect(reading.blockedMs).toBe(4 * DAY)
     expect(reading.currentBlockMs).toBeUndefined()

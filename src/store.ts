@@ -69,7 +69,7 @@ import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import { isBoardDetail, type BoardDetail } from '@/domain/boardDetail'
 import { isDemoWorkspace } from '@/lib/demo'
 import { noteVisit, pruneFavourites, pruneVisits, toggleFavourite, type BoardVisit } from '@/domain/boardShortcuts'
-import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, FlowState, InitiativeType, IssueType, Item, ItemLogEntry, KeyResult, Lane, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
+import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, FlowState, InitiativeType, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
 import { demoInboxRows, type InboxRow } from '@/domain/inbox'
 
 export interface Draft {
@@ -747,6 +747,11 @@ export interface Actions {
   setLaneWip: (laneId: string, wipLimit: number | undefined) => void
   /** Set a lane's policy text (entry/exit rules). */
   setLaneDescription: (laneId: string, description: string | undefined) => void
+  /**
+   * Mark a cards-flow lane Queue or Active. Refused on the initiatives flow, whose lanes
+   * arrange initiatives rather than deliver work — the same hiding the WIP limit gets there.
+   */
+  setLaneKind: (laneId: string, kind: LaneKind) => void
 
   setParent: (childId: string, parentId: string | null) => void
   /**
@@ -2889,6 +2894,18 @@ export const useStore = create<Store>()(
         const lane = get().lanes.find((l) => l.id === laneId)
         set({ lanes: get().lanes.map((l) => (l.id === laneId ? { ...l, description } : l)) })
         if (lane) recordBoardChange(lane.boardId, `changed the policy of “${lane.name || 'lane'}”`)
+      },
+      setLaneKind: (laneId, kind) => {
+        const state = get()
+        const lane = state.lanes.find((l) => l.id === laneId)
+        // The mark is a delivery fact: offers and writes agree that initiatives lanes carry none.
+        if (!lane || kindOf(state.flows, lane.flowId) !== 'cards') return
+        if (lane.kind === kind) return
+        set({ lanes: state.lanes.map((l) => (l.id === laneId ? { ...l, kind } : l)) })
+        recordBoardChange(
+          lane.boardId,
+          `marked “${lane.name || 'lane'}” as ${kind === 'queue' ? 'a queue' : 'active work'}`,
+        )
       },
 
       setParent: (childId, parentId) => {

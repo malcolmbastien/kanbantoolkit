@@ -402,13 +402,13 @@ test('the service level reads a duration as well as a confidence, on either cloc
   await day.fill('8')
   await day.press('Enter')
   await expect(line).toContainText('% of the')
-  await expect(line).toContainText('from leaving Backlog')
+  await expect(line).toContainText('from entering In Progress')
   // The chosen line is drawn on the cycle-time charts, not just stated in the panel.
   await expect(view.locator('[data-scatter-line="service"]')).toBeVisible()
 
-  // The other clock: lead time counts from creation, and the URL carries the reading.
+  // The other clock: lead time counts from commitment, and the URL carries the reading.
   await view.getByRole('group', { name: 'Service level basis' }).getByRole('button', { name: 'Lead' }).click()
-  await expect(line).toContainText('from creation')
+  await expect(line).toContainText('from commitment')
   await expect(page).toHaveURL(/sle=lead/)
   await expect(page).toHaveURL(/sle-share=/)
   // A lead-time reading has no line on the cycle-time charts.
@@ -417,7 +417,7 @@ test('the service level reads a duration as well as a confidence, on either cloc
   const shared = page.url()
   await page.goto(shared)
   const reloaded = page.locator('[data-flow-view] [data-sle-line]')
-  await expect(reloaded).toContainText('from creation')
+  await expect(reloaded).toContainText('from commitment')
   await expect(reloaded).toContainText('% of the')
 })
 
@@ -457,7 +457,7 @@ test('the planning cards say what they answer and what they count', async ({ pag
 
   // The service level names its sample and what the time is measured from.
   await expect(view.locator('[data-sle-line]')).toContainText('finished here')
-  await expect(view.locator('[data-sle-line]')).toContainText('from leaving Backlog')
+  await expect(view.locator('[data-sle-line]')).toContainText('from entering In Progress')
 
   // Each question is stated as the thing it answers, and the open count says where it comes from.
   await expect(view.getByText('When all open cards are done', { exact: true })).toBeVisible()
@@ -511,14 +511,26 @@ test('the glossary defines the clocks the charts use', async ({ page }) => {
   for (const term of ['Created', 'Committed', 'Lead time', 'Cycle time', 'Flow efficiency']) {
     await expect(glossary.getByText(term, { exact: true })).toBeVisible()
   }
-  // The two distinctions a reader most often gets wrong: commitment leaves Backlog, and lead
-  // includes the wait there while cycle does not.
+  // The distinctions a reader most often gets wrong: commitment leaves Backlog, lead starts
+  // there (the backlog wait is not counted), and cycle starts at In Progress.
   await expect(glossary).toContainText('first time it leaves Backlog')
-  await expect(glossary).toContainText('including any time it waited in Backlog')
-  await expect(glossary).toContainText('the work after the card was taken on')
+  await expect(glossary).toContainText('The wait in Backlog is not counted')
+  await expect(glossary).toContainText('the work once it is under way')
 
   // It comes before the chart that uses the terms.
   const box = (await glossary.boundingBox())!
   const scatter = (await view.locator('[data-flow-scatter]').boundingBox())!
   expect(scatter.y).toBeGreaterThan(box.y)
+})
+
+test('backlog health is read apart from the delivery figures', async ({ page }) => {
+  await page.goto(FLOW)
+  const view = page.locator('[data-flow-view]')
+
+  // The demo board carries work still in Backlog: its count and age are shown as their own
+  // reading, beside — never inside — the lead, cycle and efficiency figures above them.
+  const health = view.locator('[data-backlog-health]')
+  await expect(health).toContainText(/Backlog health/)
+  await expect(health).toContainText(/waiting · median age \d/)
+  await expect(health).toContainText(/oldest \d/)
 })

@@ -8,7 +8,7 @@
  */
 
 import { Fragment, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Hourglass, Plus } from 'lucide-react'
 import type { ConfirmRequest } from '@/store'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
@@ -16,11 +16,11 @@ import { tagsOf } from '@/domain/board'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import type { BoardDetail } from '@/domain/boardDetail'
 import { lateStartDay } from '@/domain/due'
-import { childrenOf, effectiveStage, isTopLevel, laneDepth, laneHoldsCards, subtreeIds, wipState } from '@/domain/lanes'
+import { childrenOf, effectiveLaneKind, effectiveStage, isTopLevel, laneDepth, laneHoldsCards, subtreeIds, wipState } from '@/domain/lanes'
 import { matchesFilters, type CardFilters, type FilterDisplay } from '@/domain/filters'
 import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
-import type { Board, IssueType, Item, Lane, User } from '@/domain/types'
+import type { Board, IssueType, Item, Lane, LaneKind, User } from '@/domain/types'
 import type { BoardModel } from '@/domain/boardModel'
 import { Card, type CardParent } from '../Card'
 import { LaneEditControls } from '../LaneCtl'
@@ -103,6 +103,7 @@ export interface Ctx {
   moveLane: (laneId: string, delta: number) => void
   setLaneOrientation: (laneId: string, orientation: 'columns' | 'rows') => void
   setLaneWip: (laneId: string, wipLimit: number | undefined) => void
+  setLaneKind: (laneId: string, kind: LaneKind) => void
   setLaneDescription: (laneId: string, description: string | undefined) => void
   removeLane: (laneId: string) => void
   renameLane: (laneId: string, name: string) => void
@@ -429,6 +430,16 @@ export function LaneBox({
               {count}
               {lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
             </span>
+            {effectiveLaneKind(lanes, lane.id) === 'queue' && (
+              <span
+                className={cn('grid h-6 w-6 shrink-0 place-items-center', darkHeader ? 'text-white/80' : 'text-slate-600')}
+                title="Queue: work waits here"
+                role="img"
+                aria-label="Queue"
+              >
+                <Hourglass size={12} />
+              </span>
+            )}
             {lane.description && <LanePolicy policy={lane.description} onDark={darkHeader} />}
           </span>
         </div>
@@ -484,6 +495,7 @@ export function LaneBox({
             onClose={() => setSettingsOpen(false)}
             rename={(name) => ctx.renameLane(lane.id, name)}
             setWip={(w) => ctx.setLaneWip(lane.id, w)}
+            setKind={(k) => ctx.setLaneKind(lane.id, k)}
             setPolicy={(text) => ctx.setLaneDescription(lane.id, text)}
             remove={() => {
               setSettingsOpen(false)

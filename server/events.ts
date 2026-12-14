@@ -281,6 +281,7 @@ export async function emitItemChange(
               ...(entry.boardId ?? boardId ? { boardId: entry.boardId ?? boardId } : {}),
               ...(entry.fromStage ? { fromStage: entry.fromStage } : {}),
               ...(entry.toStage ? { toStage: entry.toStage } : {}),
+              ...(entry.toLaneKind ? { toLaneKind: entry.toLaneKind } : {}),
               ...(entry.toLaneId ? { laneId: entry.toLaneId } : {}),
             },
             by,

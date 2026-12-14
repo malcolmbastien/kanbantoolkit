@@ -71,6 +71,14 @@ export type SplitOrientation = 'columns' | 'rows'
 export type Stage = 'backlog' | 'notStarted' | 'inProgress' | 'done'
 
 /**
+ * What a lane is for, in flow terms: work **waits** there (`queue` — Ready, review, approval)
+ * or is **done** there (`active`). Not the lane's flow kind (cards/initiatives, read from the
+ * flow) and not a lifecycle: a mark the team sets once per column, which the flow readings
+ * count time against. Absent reads as Active — the default needs no storing.
+ */
+export type LaneKind = 'queue' | 'active'
+
+/**
  * A LeanKit lane. A lane with no children is a leaf **cell** that holds cards.
  * A lane with children is a **container**; `orientation` says how its children
  * are arranged ('columns' = side by side, 'rows' = stacked). Any leaf can be
@@ -92,8 +100,8 @@ export interface Lane {
    * share a shape, not a fate: renaming or splitting one never touches another, which is what
    * lets a team rework its board without changing what the organisation sees.
    *
-   * A subtree never mixes flows, so any walk from a lane stays inside its own tree. The kind
-   * is read from the flow (`kindOf`), never from the lane.
+   * A subtree never mixes flows, so any walk from a lane stays inside its own tree. The flow's
+   * kind is read from the flow (`kindOf`); the lane's own queue/active mark is `kind`, below.
    */
   flowId: string
   /** Present on containers: how children are arranged. */
@@ -107,6 +115,12 @@ export interface Lane {
    * Shown on the lane header via an info icon when present.
    */
   description?: string
+  /**
+   * Queue or Active (see `LaneKind`). Cards-flow lanes only; absent reads as Active.
+   * Inherited by splits and additions; a move records the kind it landed in, so re-marking
+   * a lane never rewrites the history the flow readings are computed from.
+   */
+  kind?: LaneKind
 }
 
 /**
@@ -352,6 +366,13 @@ export interface ItemLogEntry {
    */
   fromStage?: Stage
   toStage?: Stage
+  /**
+   * For a move: the lane kind it landed in (Queue/Active), stamped beside the stage for the
+   * same reason — the kind is editable later, and a reading of the past must not change when
+   * a lane is re-marked. Absent on moves recorded before lanes could be marked; those read
+   * as Active, the default.
+   */
+  toLaneKind?: LaneKind
   /** The board the move happened on: a card can sit on more than one, and each board's flow
    * reads only its own moves. */
   boardId?: string

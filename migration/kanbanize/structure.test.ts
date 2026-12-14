@@ -132,7 +132,7 @@ describe('convertStructure', () => {
     expect(laneById(lanes, 'kz-col-1007-11').name).toBe('Ready to Archive')
   })
 
-  it('carries limit and description, and reports kind and criteria as dropped', () => {
+  it('carries limit, description and lane kind, and reports criteria as dropped', () => {
     const { structure, report } = convert()
     const { lanes } = structure
     // Workflow 5 has one lane, so the column limit is the cell's own.
@@ -140,10 +140,10 @@ describe('convertStructure', () => {
       wipLimit: 3,
       description: 'Only what runs this season',
     })
-    // Queue/activity kinds and exit criteria have no home here yet: not written, and said so.
-    expect('kind' in laneById(lanes, 'kz-col-1005-11')).toBe(false)
-    expect('kind' in laneById(lanes, 'kz-col-1004-11')).toBe(false)
-    expect(report.counts.lane_kind_dropped).toBeGreaterThan(0)
+    // The column flow types map onto the lane kind: 1005 is a queue (type 2), 1004 activity (type 1).
+    expect(laneById(lanes, 'kz-col-1005-11').kind).toBe('queue')
+    expect(laneById(lanes, 'kz-col-1004-11').kind).toBe('active')
+    // Exit criteria have no home here yet: not written, and said so.
     expect(report.warnings).toContainEqual({ code: 'exit_criteria_dropped', ref: '1006', detail: '3' })
     expect('exitCriteria' in laneById(lanes, 'kz-col-1006-11')).toBe(false)
     // A typed column that stands for a single column carries the same fields, criteria dropped.

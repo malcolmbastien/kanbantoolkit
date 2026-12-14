@@ -170,6 +170,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
         at: move.at,
         to: move.toStage,
         ...(move.fromStage ? { from: move.fromStage } : {}),
+        ...(move.toLaneKind ? { kind: move.toLaneKind } : {}),
       })
     }
     for (const entry of card.log ?? []) {
@@ -178,6 +179,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
         at: entry.at,
         to: entry.toStage,
         ...(entry.fromStage ? { from: entry.fromStage } : {}),
+        ...(entry.toLaneKind ? { kind: entry.toLaneKind } : {}),
       })
     }
     return [...merged.entries()].sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0])).map(([, move]) => move)
@@ -335,7 +337,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                 note={`p85 ${days(summary.lead.p85)} · p95 ${days(summary.lead.p95)} · ${summary.lead.n} cards${
                   summary.lead.n > 0 && summary.lead.n < MIN_SAMPLE ? ' · thin sample' : ''
                 }`}
-                hint="Created to done. p85 and p95 are the tail: that share finished within this long."
+                hint="Committed to done — the wait in Backlog is not counted. p85 and p95 are the tail: that share finished within this long."
               />
               <Stat
                 label="Cycle time"
@@ -343,16 +345,33 @@ export function MetricsView({ boardId }: { boardId: string }) {
                 note={`p85 ${days(summary.cycle.p85)} · p95 ${days(summary.cycle.p95)} · ${summary.cycle.n} cards${
                   summary.cycle.n > 0 && summary.cycle.n < MIN_SAMPLE ? ' · thin sample' : ''
                 }`}
-                hint="Leaving Backlog to done. p85 and p95 are the tail."
+                hint="First entering In Progress to done. p85 and p95 are the tail."
               />
               <Stat
                 label="Flow efficiency"
                 value={summary.flowEfficiency.median !== undefined ? `${Math.round(summary.flowEfficiency.median * 100)}%` : '—'}
                 note={`${summary.flowEfficiency.n} cards${summary.flowEfficiency.n > 0 && summary.flowEfficiency.n < MIN_SAMPLE ? ' · thin sample' : ''}`}
-                hint="Share of lead time spent In Progress, median across delivered cards."
+                hint="Active share of time since commitment, median across delivered cards."
               />
             </div>
           </div>
+
+          {/* Backlog health, apart from the delivery figures above: how much waits, and how
+              old the waiting has grown. It never enters lead, cycle, throughput or efficiency. */}
+          {summary.backlog.n > 0 && (
+            <p data-backlog-health className="mt-2 truncate text-meta text-slate-600">
+              <span className="font-semibold text-slate-800">Backlog health</span>
+              {' — '}
+              {summary.backlog.n} card{summary.backlog.n === 1 ? '' : 's'} waiting · median age{' '}
+              {days(summary.backlog.medianDays)}
+              {summary.backlog.oldest && (
+                <>
+                  {' · oldest '}
+                  {days(summary.backlog.oldest.days)} ({summary.backlog.oldest.title})
+                </>
+              )}
+            </p>
+          )}
 
           {/* The reading is part of the place: both controls write the URL, so a quarter of one
               flow can be sent to somebody rather than described over a call. */}
@@ -445,15 +464,15 @@ export function MetricsView({ boardId }: { boardId: string }) {
             </div>
             <div>
               <dt className="font-semibold text-slate-800">Lead time</dt>
-              <dd>Created → Done, including any time it waited in Backlog.</dd>
+              <dd>Committed → Done. The wait in Backlog is not counted; it is read as backlog health.</dd>
             </div>
             <div>
               <dt className="font-semibold text-slate-800">Cycle time</dt>
-              <dd>Committed → Done: the work after the card was taken on.</dd>
+              <dd>First entering In Progress → Done: the work once it is under way.</dd>
             </div>
             <div>
               <dt className="font-semibold text-slate-800">Flow efficiency</dt>
-              <dd>Working time over total time: the share of a card's life spent In Progress.</dd>
+              <dd>Active time over time since commitment: the share spent in Active lanes after leaving Backlog.</dd>
             </div>
           </dl>
         </Panel>
@@ -686,18 +705,18 @@ export function MetricsView({ boardId }: { boardId: string }) {
                     className="mt-1 text-micro text-slate-600"
                     title={
                       serviceBasis === 'lead'
-                        ? 'Created to done, for the cards finished in this window'
-                        : 'Leaving Backlog to done, for the cards finished in this window'
+                        ? 'Committed to done, for the cards finished in this window'
+                        : 'Entering In Progress to done, for the cards finished in this window'
                     }
                   >
                     {sle.days === undefined
                       ? 'No cards finished in this window.'
                       : `${shareLabel(sle.share)} of the ${sle.n} card${sle.n === 1 ? '' : 's'} finished here took this long or less ${
-                          serviceBasis === 'lead' ? 'from creation' : 'from leaving Backlog'
+                          serviceBasis === 'lead' ? 'from commitment' : 'from entering In Progress'
                         }.`}
                   </div>
                   <div className="mt-1 text-micro text-slate-500">
-                    {serviceBasis === 'lead' ? 'Lead time: created → done.' : 'Cycle time: committed → done.'}{' '}
+                    {serviceBasis === 'lead' ? 'Lead time: committed → done.' : 'Cycle time: In Progress → done.'}{' '}
                     Type a duration to read the share, or choose a confidence to read the duration.
                   </div>
                   {sle.n > 0 && sle.n < MIN_SAMPLE && (

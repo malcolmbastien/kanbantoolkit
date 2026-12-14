@@ -115,8 +115,9 @@ The counts add up to the number of jobs (manifest entries, attachments a card li
   the four typed columns only. A board without a cards workflow gets an empty cards flow.
 - Column: section 1 to 5 map to Backlog, Not started, In progress and Done (5 under Done). A column
   is a cell `kz-col-<column>-<lane>`; child columns split their parent. A column limit becomes the
-  cell's limit when the workflow has one lane. A column's flow type (1 activity, 2 queue) and its
-  exit criteria have no home here yet: both are reported dropped (see the codes below).
+  cell's limit when the workflow has one lane. A column's flow type becomes the cell's lane kind
+  (1 activity, 2 queue). Its exit criteria have no home here yet and are reported dropped (see
+  the codes below).
 - Card: fields, Markdown description, priority (1 urgent, 2 high, 3 none, 4 low), dates,
   tags, people, block with reason, subtasks as the checklist. A card's own colour and its ticked
   exit criteria are reported dropped (see the codes below).
@@ -198,8 +199,8 @@ these files, and the converter carries no image file over: `attachments` uploads
 ## Not migrated
 
 The converter reads these values and does not carry them over, or does not read them at all. None of them is
-counted or named in the report — except the four groups the codes table names as dropped (card colour,
-relative links and refused fallbacks, lane kinds, exit criteria and their ticks), which are counted and
+counted or named in the report — except the groups the codes table names as dropped (card colour,
+relative links and refused fallbacks, exit criteria and their ticks), which are counted and
 named precisely because carrying them over was considered and declined.
 
 - Board: `is_archived` (an archived board is converted like any other); `workspaces.json` is not read.
@@ -286,7 +287,6 @@ A code that is "Warning, Counter" and counts cards is both: `counters.<code>` is
 | `relative_dropped` | Warning | A relative link; this app has no peer link between cards, so it was dropped. |
 | `exit_criteria_dropped` | Warning | A column's exit criteria were dropped (detail: how many). |
 | `criteria_ticks_dropped` | Warning | A card's ticked exit criteria were dropped (detail: how many). |
-| `lane_kind_dropped` | Counter | A column's queue/activity flow type was dropped. |
 | `edges` | Counter | Decomposition edges made. |
 | `dependencies` | Counter | Dependencies made. |
 | `initiative_moved` | Warning, Counter | An initiative's cell did not allow its work below; it moved to the first cell that does. |

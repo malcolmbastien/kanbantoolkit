@@ -499,6 +499,7 @@ export function ItemPanel({ itemId }: Props) {
         at: move.at,
         to: move.toStage,
         ...(move.fromStage ? { from: move.fromStage } : {}),
+        ...(move.toLaneKind ? { kind: move.toLaneKind } : {}),
       })
       map.set(move.itemId, list)
     }
@@ -510,6 +511,7 @@ export function ItemPanel({ itemId }: Props) {
           at: logEntry.at,
           to: logEntry.toStage,
           ...(logEntry.fromStage ? { from: logEntry.fromStage } : {}),
+          ...(logEntry.toLaneKind ? { kind: logEntry.toLaneKind } : {}),
         })
         map.set(entry.id, list)
       }
@@ -1268,10 +1270,16 @@ export function ItemPanel({ itemId }: Props) {
         <div
           data-flow-stat="open"
           className="min-w-0"
-          title={archivedFirst ? 'Created to the day it was filed.' : stopped ? 'Created to delivery.' : 'Creation to now.'}
+          title={
+            stopped
+              ? cardReading.leadMs === undefined
+                ? 'Never committed: no lead time.'
+                : 'Committed to delivery.'
+              : 'Creation to now.'
+          }
         >
           <p className="truncate text-meta font-semibold tabular-nums text-slate-800">
-            {spanLabel(stopped ? cardReading.leadMs : cardReading.openMs)}
+            {stopped ? (cardReading.leadMs === undefined ? '—' : spanLabel(cardReading.leadMs)) : spanLabel(cardReading.openMs)}
           </p>
           <p className="truncate text-micro text-slate-500">{stopped ? 'Lead' : 'Open'}</p>
         </div>
@@ -1280,8 +1288,8 @@ export function ItemPanel({ itemId }: Props) {
           className="min-w-0"
           title={
             cardReading.cycleMs === undefined
-              ? 'No cycle yet: the card has not left Backlog.'
-              : 'First commitment to now, or to delivery.'
+              ? 'No cycle yet: the card has not entered In Progress.'
+              : 'First entry to In Progress, to now or to delivery.'
           }
         >
           <p
@@ -1300,7 +1308,8 @@ export function ItemPanel({ itemId }: Props) {
         </div>
       </div>
       <p className="mt-1 text-meta font-medium text-slate-800">
-        Created {dayLabel(cardReading.start)} · {stopped ? 'Lead' : 'Open'} {spanLabel(cardReading.total)} ·{' '}
+        Created {dayLabel(cardReading.start)}
+        {cardReading.committedAt !== undefined && <> · Committed {dayLabel(cardReading.committedAt)}</>} ·{' '}
         {currentCell} for {spanLabel(cardReading.currentMs)}
       </p>
       <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden>
@@ -1336,7 +1345,7 @@ export function ItemPanel({ itemId }: Props) {
       </p>
       {cardReading.flowEfficiency !== undefined && (
         <p data-flow-efficiency className="mt-1 text-micro text-slate-600">
-          Flow efficiency {Math.round(cardReading.flowEfficiency * 100)}% — working time over total time
+          Flow efficiency {Math.round(cardReading.flowEfficiency * 100)}% — active time over time since commitment
         </p>
       )}
       {detailNote && (

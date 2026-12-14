@@ -182,6 +182,7 @@ function historyRow(itemId: string, entry: ItemLogEntry, workspaceId: string): R
     to_lane_id: value(entry.toLaneId),
     from_stage: value(entry.fromStage),
     to_stage: value(entry.toStage),
+    to_lane_kind: value(entry.toLaneKind),
     board_id: value(entry.boardId),
     workspace_id: workspaceId,
   }
@@ -520,6 +521,7 @@ export async function writeWorkspace(
       stage: value(lane.stage),
       wip_limit: value(lane.wipLimit),
       description: value(lane.description),
+      kind: value(lane.kind),
     }, workspaceId)
   }
   for (const lane of workspace.lanes) {

@@ -12,7 +12,7 @@ the window's delivered cards — the rows the scatter used to list — as CSV.
 
 The **service level** reads both ways. Choose a confidence and it names the days; type a duration and
 it names the share of the window's cards that finished within it. It can read **cycle time**
-(committed → done) or **lead time** (created → done), and on cycle time the chosen percentile is the
+(In Progress → done) or **lead time** (committed → done), and on cycle time the chosen percentile is the
 line drawn on the scatter and the distribution. The confidence, clock and window are part of the
 place.
 
@@ -33,10 +33,13 @@ and the median, with the sample count and the window median as a reference. A we
 five deliveries is drawn faintly rather than as a confident box, and a week with none is a gap.
 Clicking a week picks its deliveries out on the scatter; the rest of the window stays as context.
 
-Under the header a short **How times are measured** glossary defines the four moments the numbers
+Under the header a short **How times are measured** glossary defines the moments the numbers
 are built from: **Created** (when the card was made), **Committed** (the first time it leaves
-Backlog; a card made into a committed column counts from creation), **Lead time** (Created → Done,
-including the wait in Backlog) and **Cycle time** (Committed → Done). It sits before the charts.
+Backlog; a card made into a committed column counts from creation), **Lead time** (Committed → Done —
+the wait in Backlog is not counted) and **Cycle time** (first entering In Progress → Done). It sits
+before the charts, and **backlog health** — how many cards wait in Backlog and how old they are — is
+read under the header figures, apart from every delivery figure: backlog age is inventory health,
+not the team's speed.
 
 The cycle-time dots and the throughput bars are coloured by the card's **type**, using the board's
 own type colours. Each chart carries a legend naming the types in its window; the tooltip names the
@@ -50,7 +53,7 @@ The board's numbers are the sample; one card's are read in its side drawer. **Ov
 summary to three numbers — open or lead time, cycle time, and the current cell (or the day it was
 delivered or filed) — with a short note only when there is blocked time or rework. **Breakdown**
 opens **History**, where the stage bar and rows carry the detail: the scope, waiting/working and
-finished time, flow efficiency (the working share of the total), blocked time, the last move, the board's p85 when the sample can carry it, and any
+finished time, flow efficiency (the active share of time since commitment), blocked time, the last move, the board's p85 when the sample can carry it, and any
 caveat about a short log. The drawer reads the whole log rather than the first page, and scopes the
 reading to the board it is open on. An initiative is read from the work below it instead: progress, items
 done, open age, the distribution of that work, its oldest open item and a conditional line
@@ -87,17 +90,18 @@ a high percentile, so the tail does not squash the bulk. A trend line on a scatt
 not predictive.
 
 **What this plan takes from that.** The additions that pay first are the distribution (scatter and
-histogram) and aging work. Forecasting comes next. Flow efficiency is read stage-based — the In
-Progress share of lead time, median across the delivered sample — so it needs no lane marking; a
-queue/activity reading would need lane kinds stamped onto moves at move time, and waits until lanes
-are actually marked.
+histogram) and aging work. Forecasting comes next. Flow efficiency is read off the lane marking:
+lanes are marked Queue or Active (unmarked is Active), the mark is stamped on each move, and
+efficiency is the Active share of the time since commitment, median across the delivered sample.
 
 ## Rules the work follows
 
 1. **Derived, never stored.** Every number comes from the item log, placements, lanes and flows that
    already exist. No snapshot table, no nightly rollup, no target to keep in step.
 2. **The stage is the stable grain.** A team renames and splits columns; the four stages do not
-   move. Column-level history is used only where a log entry carries a lane id.
+   move. Column-level history is used only where a log entry carries a lane id, and the queue/active
+   kind is stamped on the move for the same reason — a lane re-marked tomorrow does not rewrite the
+   past it is measured from.
 3. **A percentile carries its sample.** Every figure shows `n`, and thin history says so in words
    rather than drawing a confident line.
 4. **No new data entry.** Nothing asks a person to estimate size, score a card, or classify work.
@@ -166,10 +170,6 @@ the evidence to argue with it on the same screen.
 
 These are real lean metrics, but each costs something the plan above avoids.
 
-- **Flow efficiency.** The share of cycle time spent active rather than waiting. It needs a lane
-  property — *this column is a queue* — because the four stages cannot tell a review queue from
-  work. That is a board-design field, a persistence migration and a schema bump, and it can only
-  measure *forward*: history before the setting existed cannot be classified.
 - **WIP by column.** How much time each column spent at each WIP level, with the configured limit
   drawn on it — JiraMetrics' `wip_by_column_chart`. The lane ids in the log make it possible. It
   shows the limit and does not recommend one: a few months of data cannot support advice.
@@ -276,9 +276,14 @@ Phase 1 is about a week of work; Phase 2 is two to three days.
 
 Taken:
 
-- **Cycle starts when the card leaves Backlog** — the team's commitment point. That matches
-  Planview's commitment-point framing, not "work started", and the screen says which.
-- **Lead is created → done; cycle is committed → done.** One definition each, everywhere.
+- **Lead starts when the card leaves Backlog** — the team's commitment point. That matches
+  Planview's commitment-point framing, not "work started", and the screen says which. The wait in
+  Backlog before commitment is read as backlog health, never charged to the team's lead time.
+- **Lead is committed → done; cycle is first entering In Progress → done.** One definition each,
+  everywhere. A card delivered without entering In Progress has a lead time and no cycle time.
+- **Flow efficiency is the Active share since commitment.** Lanes are marked Queue or Active
+  (unmarked is Active); the mark is stamped on moves, so the reading holds for history recorded
+  since lanes could be marked, and earlier moves read as Active, the default.
 - **The service level is read both ways.** A confidence gives a duration; a duration gives the
   share of the same sample. The chosen percentile replaces the fixed p85 line on the cycle-time
   charts, with the median kept as context. A lead-time reading does not draw a line on the cycle
@@ -299,8 +304,8 @@ Open, to settle before Phase 2:
   Backlog? (Recommendation: committed, with a checkbox for all open.)
 - Is a 12-week default too long for a fast board, or too short for a slow one? The range control
   makes this cheap either way; a first run could pick by sample size.
-- Is flow efficiency wanted enough to add the lane setting? If yes, it becomes Phase 3's first
-  item, because it is the only one that needs a model change.
+- Should template lanes carry the Queue/Active mark too, so a board made from a template inherits
+  its queues? (Board lanes carry it now; templates do not offer it.)
 
 ## Further reading
 

@@ -141,5 +141,10 @@ export const WORKSPACE_SCHEMA = 1
  * 56 adds `attachments`: the record of each file on a card, whose bytes are in the bucket. A
  * database without it has nowhere to keep a file's name or which card it is on, so an upload would
  * leave an object nothing points at; refused at the door like every shape before it.
+ *
+ * 57 adds `lanes.kind` and `item_log.to_lane_kind`: whether a lane queues work or does it, and the
+ * kind each move landed in. A database without them would drop the mark on every structure write
+ * and read undated history as active, so it answers the newer shape by refusing, like every shape
+ * before it.
  */
-export const REQUIRED_SCHEMA = 56
+export const REQUIRED_SCHEMA = 57
