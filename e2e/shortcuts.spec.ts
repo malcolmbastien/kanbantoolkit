@@ -40,9 +40,12 @@ test('the toolbar opens the sheet without the keyboard', async ({ page }) => {
 
 test('the search box wears the command palette shortcut', async ({ page }) => {
   await openBoard(page)
-  await expect(page.getByPlaceholder('Search all boards…')).toBeVisible()
+  const search = page.getByPlaceholder('Search all boards…')
+  await expect(search).toBeVisible()
   await expect(page.locator('kbd', { hasText: 'Ctrl' })).toBeVisible()
   await expect(page.locator('kbd', { hasText: 'K' })).toBeVisible()
+  // Wide enough for the helper text and the shortcut together, not one truncating the other.
+  expect((await search.boundingBox())!.width).toBeGreaterThanOrEqual(200)
 })
 
 test('? in a field is a question mark, not a request for the sheet', async ({ page }) => {

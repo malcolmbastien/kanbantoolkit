@@ -167,8 +167,8 @@ export function GlobalSearch() {
         aria-label="Search all boards"
         title="Search every board. Ctrl+K opens the command palette."
         className={cn(
-          'w-24 min-w-0 rounded-md border border-slate-200 bg-white py-1 pl-7 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-28 md:w-36',
-          search ? 'pr-2' : 'pr-12',
+          'w-32 min-w-0 rounded-md border border-slate-200 bg-white py-1 pl-7 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-44 md:w-56 lg:w-64',
+          search ? 'pr-2' : 'pr-2 md:pr-12',
         )}
       />
       {/* The palette's shortcut, worn on the box: Ctrl+K is how this search's sibling opens,
@@ -177,7 +177,7 @@ export function GlobalSearch() {
       {!search && (
         <span
           aria-hidden
-          className="pointer-events-none absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5"
+          className="pointer-events-none absolute right-1.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 md:flex"
         >
           <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px text-micro font-medium leading-none text-slate-500">
             Ctrl
