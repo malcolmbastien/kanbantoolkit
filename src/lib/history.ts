@@ -34,6 +34,14 @@ export interface BoardMove {
   toLaneKind?: LaneKind
 }
 
+/** One block/unblock entry from the board's movements, paired into spans by the reader. */
+export interface BoardBlockedEntry {
+  id: string
+  itemId: string
+  at: number
+  kind: 'blocked' | 'unblocked'
+}
+
 export interface NoteEntry {
   itemId: string
   entry: ItemLogEntry
@@ -142,9 +150,11 @@ export async function fetchWholeItemLog(itemId: string): Promise<LogPage | undef
   return { entries, nextCursor: cursor, total }
 }
 
-/** One board's moves, for the flow reading. */
-export async function fetchMovements(boardId: string): Promise<{ moves: BoardMove[]; truncated: boolean } | undefined> {
-  return getJson<{ moves: BoardMove[]; truncated: boolean }>(
+/** One board's moves and blocks, for the flow reading. */
+export async function fetchMovements(
+  boardId: string,
+): Promise<{ moves: BoardMove[]; blocked?: BoardBlockedEntry[]; truncated: boolean } | undefined> {
+  return getJson<{ moves: BoardMove[]; blocked?: BoardBlockedEntry[]; truncated: boolean }>(
     `/api/workspace/movements?boardId=${encodeURIComponent(boardId)}`,
   )
 }

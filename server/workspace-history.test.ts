@@ -207,13 +207,29 @@ describe('one card’s history, a page at a time', () => {
 describe('the moves one board charts', () => {
   it('answers only moves of this board’s cards, oldest first', async () => {
     const db = database()
-    await writeWorkspace(db, seeded(), 'workspace')
+    // Local to this test (the shared seed's page counts are pinned elsewhere): a block pair on
+    // the moving card, and a stamped lane kind on its first move.
+    const ws = seeded()
+    const card = ws.items.find((i) => i.id === 'i-1')!
+    card.log = [
+      ...card.log!,
+      { id: 'e-9', at: 1_700_000_001_500, kind: 'blocked', by: 'u-ada', boardId: 'b-1' },
+      { id: 'e-10', at: 1_700_000_002_500, kind: 'unblocked', by: 'u-grace', boardId: 'b-1' },
+    ]
+    const firstMove = card.log.find((e) => e.id === 'e-2')!
+    firstMove.toLaneKind = 'active'
+    await writeWorkspace(db, ws, 'workspace')
 
     const answer = await readMovements(db, 'b-1', 'workspace')
     expect(answer.truncated).toBe(false)
     expect(answer.moves).toEqual([
-      { id: 'e-2', itemId: 'i-1', at: 1_700_000_001_000, toStage: 'inProgress', fromStage: 'backlog' },
+      { id: 'e-2', itemId: 'i-1', at: 1_700_000_001_000, toStage: 'inProgress', fromStage: 'backlog', toLaneKind: 'active' },
       { id: 'e-4', itemId: 'i-1', at: 1_700_000_003_000, toStage: 'done', fromStage: 'backlog' },
+    ])
+    // The blocks travel with the moves, oldest first, so efficiency can count them as waiting.
+    expect(answer.blocked).toEqual([
+      { id: 'e-9', itemId: 'i-1', at: 1_700_000_001_500, kind: 'blocked' },
+      { id: 'e-10', itemId: 'i-1', at: 1_700_000_002_500, kind: 'unblocked' },
     ])
   })
 

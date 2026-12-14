@@ -34,6 +34,38 @@ export interface StageMove {
   kind?: LaneKind
 }
 
+/** One blocked interval of a card's life; `to` absent while the block is still open. */
+export interface BlockedSpan {
+  from: number
+  to?: number
+}
+
+/**
+ * The blocked intervals in a card's entries, paired in order: the first block opens (a second
+ * block while one is open is the same block, not a new one), the next unblock closes it, and a
+ * block never opened from creation is clamped there. Entries after the last unblock stay open.
+ */
+export function blockedSpans(
+  entries: readonly { at: number; id?: string; kind: string }[],
+  createdAt?: number,
+): BlockedSpan[] {
+  const relevant = entries
+    .filter((e) => e.kind === 'blocked' || e.kind === 'unblocked')
+    .sort((a, b) => a.at - b.at || (a.id ?? '').localeCompare(b.id ?? ''))
+  const spans: BlockedSpan[] = []
+  let open: number | undefined
+  for (const entry of relevant) {
+    if (entry.kind === 'blocked') {
+      open ??= createdAt === undefined ? entry.at : Math.max(createdAt, entry.at)
+    } else if (open !== undefined) {
+      spans.push({ from: open, to: entry.at })
+      open = undefined
+    }
+  }
+  if (open !== undefined) spans.push({ from: open })
+  return spans
+}
+
 /** One card's history in the terms flow is read in — all of it derived from the card's log. */
 export interface FlowRecord {
   id: string
@@ -44,6 +76,12 @@ export interface FlowRecord {
   /** The stage it was in before its first recorded move: where the history starts. */
   startedIn: Stage
   moves: StageMove[]
+  /**
+   * The intervals it spent blocked, where the reader has them. Absent when the history a
+   * record was built from carries no block entries — flow efficiency then reads lane kinds
+   * alone, rather than guessing at blocks it cannot see.
+   */
+  blocked?: BlockedSpan[]
 }
 
 /**
@@ -60,7 +98,7 @@ export function flowRecord(item: Item, currentStage: Stage | undefined): FlowRec
       ...(e.fromStage ? { from: e.fromStage } : {}),
       ...(e.toLaneKind === 'queue' || e.toLaneKind === 'active' ? { kind: e.toLaneKind } : {}),
     }))
-  return flowRecordFromMoves(item, currentStage, moves)
+  return flowRecordFromMoves(item, currentStage, moves, blockedSpans(item.log ?? [], item.createdAt))
 }
 
 /**
@@ -70,7 +108,12 @@ export function flowRecord(item: Item, currentStage: Stage | undefined): FlowRec
  * reading is the same — first stage, then every stage it landed in — and a card with no moves
  * still starts where it sits, which is what makes a card created into Done read as delivered.
  */
-export function flowRecordFromMoves(item: Item, currentStage: Stage | undefined, moves: StageMove[]): FlowRecord {
+export function flowRecordFromMoves(
+  item: Item,
+  currentStage: Stage | undefined,
+  moves: StageMove[],
+  blocked?: BlockedSpan[],
+): FlowRecord {
   const ordered = [...moves].sort((a, b) => a.at - b.at)
   return {
     id: item.id,
@@ -80,6 +123,7 @@ export function flowRecordFromMoves(item: Item, currentStage: Stage | undefined,
     ...(item.archivedAt ? { archivedAt: item.archivedAt } : {}),
     startedIn: ordered[0]?.from ?? currentStage ?? 'backlog',
     moves: ordered,
+    ...(blocked && blocked.length > 0 ? { blocked } : {}),
   }
 }
 
@@ -136,10 +180,10 @@ export interface FlowStats {
   /** Done. */
   finishedMs: number
   /**
-   * The share of committed time spent in Active lanes: active time over the time since
-   * commitment (first exit from Backlog). Absent while the card is uncommitted or its window
-   * is empty — backlog time is outside the reading entirely, so an old backlog cannot lower
-   * a team's figure, and a zero would claim the work queued when no clock has run at all.
+   * The share of committed time spent in Active lanes and not blocked: that time over the time
+   * since commitment (first exit from Backlog). Blocked intervals count as waiting — they stay
+   * in the denominator and leave the numerator, in Active lanes exactly as in Queue ones.
+   * Absent while the card is uncommitted or its window is empty.
    */
   flowEfficiency?: number
 }
@@ -173,9 +217,30 @@ export function flowStats(record: FlowRecord, now: number, stopAt?: number): Flo
   // whatever lane the card was made — reads Active, the default.
   let kind: LaneKind = 'active'
   let activeMs = 0
+  // Blocked spans merged once, so overlapping reports of the same block cannot be subtracted
+  // twice; an open block runs to the stop.
+  const mergedBlocked: BlockedSpan[] = []
+  for (const span of [...(record.blocked ?? [])].sort((a, b) => a.from - b.from)) {
+    const last = mergedBlocked[mergedBlocked.length - 1]
+    const to = span.to ?? Number.POSITIVE_INFINITY
+    if (last && span.from <= (last.to ?? Number.POSITIVE_INFINITY)) {
+      if (to > (last.to ?? Number.POSITIVE_INFINITY)) last.to = span.to
+    } else {
+      mergedBlocked.push({ from: span.from, to: span.to })
+    }
+  }
   const creditActive = (from: number, to: number) => {
     if (kind !== 'active' || committed === undefined) return
-    activeMs += Math.max(0, Math.min(to, stop) - Math.max(from, committed))
+    const lo = Math.max(from, committed)
+    const hi = Math.min(to, stop)
+    if (hi <= lo) return
+    // Blocked time inside this active interval is waiting, not work: it leaves the numerator
+    // and stays in the denominator (the whole committed window).
+    let blockedMs = 0
+    for (const span of mergedBlocked) {
+      blockedMs += Math.max(0, Math.min(span.to ?? stop, hi) - Math.max(span.from, lo))
+    }
+    activeMs += Math.max(0, hi - lo - blockedMs)
   }
   for (const move of moves) {
     if (move.at > at) ms.set(stage, (ms.get(stage) ?? 0) + move.at - at)
@@ -254,27 +319,20 @@ export function cardFlowReading(
   const started = inProgressAt(record)
   const cycleMs =
     started !== undefined && started <= stats.stop ? Math.max(0, stats.stop - started) : undefined
-  const relevant = entries
-    .filter(
-      (entry) =>
-        (entry.kind === 'blocked' || entry.kind === 'unblocked') &&
-        (boardId === undefined || entry.boardId === undefined || entry.boardId === boardId),
-    )
-    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
-
+  const relevant = entries.filter(
+    (entry) => boardId === undefined || entry.boardId === undefined || entry.boardId === boardId,
+  )
   let blockedMs = 0
-  let blockedAt: number | undefined
-  for (const entry of relevant) {
-    if (entry.at > stats.stop) break
-    if (entry.kind === 'blocked') {
-      blockedAt ??= Math.max(record.createdAt, entry.at)
-    } else if (entry.kind === 'unblocked' && blockedAt !== undefined) {
-      blockedMs += Math.max(0, entry.at - blockedAt)
-      blockedAt = undefined
+  let currentBlockMs: number | undefined
+  for (const span of blockedSpans(relevant, record.createdAt)) {
+    if (span.from > stats.stop) break
+    const to = Math.min(span.to ?? stats.stop, stats.stop)
+    blockedMs += Math.max(0, to - span.from)
+    // A span still open at the stop — unclosed, or closing only after it — is the current block.
+    if (span.to === undefined || span.to > stats.stop) {
+      currentBlockMs = Math.max(0, stats.stop - span.from)
     }
   }
-  const currentBlockMs = blockedAt === undefined ? undefined : Math.max(0, stats.stop - blockedAt)
-  if (currentBlockMs !== undefined) blockedMs += currentBlockMs
 
   const order = new Map(FLOW_STAGES.map((stage, index) => [stage, index]))
   const backwardMoves = record.moves.filter((move) => {

@@ -49,6 +49,14 @@ export interface BoardMove {
   toLaneKind?: LaneKind
 }
 
+/** One block or unblock entry, as flow metrics read it — paired into spans by the client. */
+export interface BoardBlockedEntry {
+  id: string
+  itemId: string
+  at: number
+  kind: 'blocked' | 'unblocked'
+}
+
 /** One note, with the card it was written on — what search and mentions read. */
 export interface NoteEntry {
   itemId: string
@@ -149,7 +157,7 @@ export async function readMovements(
   boardId: string,
   workspaceId: string = WORKSPACE_ROW,
   query: MoveQuery = {},
-): Promise<{ moves: BoardMove[]; truncated: boolean }> {
+): Promise<{ moves: BoardMove[]; blocked: BoardBlockedEntry[]; truncated: boolean }> {
   const limit = pageSize(query.limit, MOVES_DEFAULT, MOVES_MAX)
   const since = Number(query.since)
   const after = Number.isFinite(since) && since > 0 ? Math.floor(since) : 0
@@ -158,7 +166,7 @@ export async function readMovements(
     // scoped by workspace_id: a move is read through the card and the placement it belongs to.
     `SELECT * FROM (
         SELECT log.id AS id, log.item_id AS item_id, log.at AS at,
-               log.from_stage AS from_stage, log.to_stage AS to_stage
+               log.from_stage AS from_stage, log.to_stage AS to_stage, log.to_lane_kind AS to_lane_kind
           FROM item_log log -- scoped by workspace_id: the join below names it
           JOIN items item ON item.id = log.item_id AND item.workspace_id = ?1
          WHERE log.kind = 'moved'
@@ -175,8 +183,35 @@ export async function readMovements(
     [workspaceId, boardId, limit + 1, after],
   )
 
+  // The blocks behind the same cards, on the same board scoping: flow efficiency counts
+  // blocked time in an Active lane as waiting, so the spans have to travel with the moves.
+  const blockedRows = await db.all<Row>(
+    `SELECT * FROM (
+        SELECT log.id AS id, log.item_id AS item_id, log.at AS at, log.kind AS kind
+          FROM item_log log -- scoped by workspace_id: the join below names it
+          JOIN items item ON item.id = log.item_id AND item.workspace_id = ?1
+         WHERE log.kind IN ('blocked', 'unblocked')
+           AND log.at >= ?4
+           AND (log.board_id IS NULL OR log.board_id = ?2)
+           AND EXISTS (
+             SELECT 1 FROM placements place -- scoped by workspace_id in the WHERE below
+              WHERE place.item_id = log.item_id AND place.board_id = ?2 AND place.workspace_id = ?1
+           )
+         ORDER BY log.at DESC, log.id DESC
+         LIMIT ?3
+      ) ORDER BY at, item_id`,
+    [workspaceId, boardId, limit + 1, after],
+  )
+  const blocked: BoardBlockedEntry[] = blockedRows.slice(-limit).map((row) => ({
+    id: String(row.id),
+    itemId: String(row.item_id),
+    at: Number(row.at),
+    kind: String(row.kind) as BoardBlockedEntry['kind'],
+  }))
+
   const kept = rows.slice(-limit)
   return {
+    blocked,
     moves: kept.map((row) => {
       const move: BoardMove = {
         id: String(row.id),

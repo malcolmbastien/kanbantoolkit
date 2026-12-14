@@ -41,7 +41,7 @@ SHALL NOT count initiatives or archived work as throughput.
 
 ### Requirement: Flow efficiency names the working share of a card's life
 
-A card's flow efficiency SHALL be its time in Active lanes divided by its total time since commitment (first exit from Backlog), read to Done or to now. It SHALL be shown in the Flow & History tab while the card is committed, and the Flow screen SHALL report the median flow efficiency across the delivered sample its lead and cycle figures are read from, with that sample's count. Time before commitment SHALL NOT enter either side.
+A card's flow efficiency SHALL be its unblocked Active-lane time divided by its total time since commitment. Blocked time counts as waiting (denominator only); time before commitment enters neither side. It SHALL show in Flow & History while committed, and the Flow screen SHALL report its median across the delivered sample, with the count.
 
 #### Scenario: A card that mostly waited
 
@@ -62,6 +62,11 @@ A card's flow efficiency SHALL be its time in Active lanes divided by its total 
 
 - **WHEN** the Flow screen's window narrows the delivered sample
 - **THEN** flow efficiency is the median over that same narrowed sample
+
+#### Scenario: Blocked in an Active lane is waiting
+
+- **WHEN** a committed card spends 2 days blocked in an Active lane and 2 days working there, then is delivered
+- **THEN** its flow efficiency reads 50%
 
 ### Requirement: Lead time is committed to done, cycle time is In Progress to done
 

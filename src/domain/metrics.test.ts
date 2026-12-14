@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_ALL_WEEKS,
   aging,
+  blockedSpans,
   bucketsFor,
   cardFlowReading,
   committedAt,
@@ -713,6 +714,56 @@ describe('a card’s recorded life, stage by stage', () => {
     // Still in Backlog: no commitment, no window, no figure. And no recorded time at all likewise.
     expect(flowEfficiencyOf(rec({ createdAt: T - 4 * DAY }), T)).toBeUndefined()
     expect(flowEfficiencyOf(rec({ createdAt: T }), T)).toBeUndefined()
+  })
+
+  it('counts blocked time in an Active lane as waiting, not work', () => {
+    const base = {
+      createdAt: T - 6 * DAY,
+      resolvedAt: T,
+      moves: [
+        move(T - 4 * DAY, 'notStarted', 'backlog', 'active'),
+        move(T, 'done', 'notStarted', 'active'),
+      ],
+    }
+    // Committed at T-4, two days blocked inside the Active lane, two days working: half.
+    const blocked = rec({ ...base, blocked: [{ from: T - 4 * DAY, to: T - 2 * DAY }] })
+    expect(flowStats(blocked, T).flowEfficiency).toBeCloseTo(0.5)
+    // The same block reported twice (a local and a remote copy) is subtracted once.
+    const doubled = rec({ ...base, blocked: [{ from: T - 4 * DAY, to: T - 2 * DAY }, { from: T - 4 * DAY, to: T - 2 * DAY }] })
+    expect(flowStats(doubled, T).flowEfficiency).toBeCloseTo(0.5)
+    // Blocked time in a Queue lane was never active: it changes nothing.
+    const queued = rec({
+      createdAt: T - 6 * DAY,
+      resolvedAt: T,
+      moves: [
+        move(T - 4 * DAY, 'notStarted', 'backlog', 'queue'),
+        move(T - 2 * DAY, 'inProgress', 'notStarted', 'active'),
+        move(T, 'done', 'inProgress', 'active'),
+      ],
+      blocked: [{ from: T - 4 * DAY, to: T - 2 * DAY }],
+    })
+    expect(flowStats(queued, T).flowEfficiency).toBeCloseTo(0.5)
+    // An open block runs to the stop: blocked from commitment to delivery reads zero.
+    const stillBlocked = rec({ ...base, blocked: [{ from: T - 4 * DAY }] })
+    expect(flowStats(stillBlocked, T).flowEfficiency).toBeCloseTo(0)
+    // No blocked history on the record: the lane reading alone, as before.
+    expect(flowStats(rec(base), T).flowEfficiency).toBeCloseTo(1)
+  })
+
+  it('pairs blocked entries into spans, first block wins and an open block stays open', () => {
+    const entries = [
+      { id: 'b2', at: T - 2 * DAY, kind: 'blocked' },
+      { id: 'b1', at: T - 5 * DAY, kind: 'blocked' },
+      { id: 'u1', at: T - 3 * DAY, kind: 'unblocked' },
+      { id: 'u0', at: T - 9 * DAY, kind: 'unblocked' },
+      { id: 'b3', at: T - 1 * DAY, kind: 'blocked' },
+    ]
+    expect(blockedSpans(entries, T - 10 * DAY)).toEqual([
+      { from: T - 5 * DAY, to: T - 3 * DAY },
+      { from: T - 2 * DAY },
+    ])
+    // A block logged before creation is clamped to it, as the drawer reading has always done.
+    expect(blockedSpans([{ id: 'b0', at: T - 20 * DAY, kind: 'blocked' }], T - 10 * DAY)).toEqual([{ from: T - 10 * DAY }])
   })
 
   it('reads a card with no moves as its current stage since creation', () => {

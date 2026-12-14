@@ -23,7 +23,7 @@ import { dueDay, dueLabel, dueState, dueWhy } from '@/domain/due'
 import { attentionSignals } from '@/domain/attention'
 import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
-import { cardFlowReading, cycleTimes, deliveredSince, flowRecordFromMoves, MIN_SAMPLE, percentile, windowStart, type StageMove } from '@/domain/metrics'
+import { blockedSpans, cardFlowReading, cycleTimes, deliveredSince, flowRecordFromMoves, MIN_SAMPLE, percentile, windowStart, type StageMove } from '@/domain/metrics'
 import { insertMention, mentionQueryAt, mentionedIds } from '@/domain/mentions'
 /**
  * The description editor is a screen-sized dependency: TipTap and ProseMirror are most of the
@@ -639,7 +639,9 @@ export function ItemPanel({ itemId }: Props) {
   const earliestLogged = scopedLog.length > 0 ? Math.min(...scopedLog.map((entry) => entry.at)) : undefined
   const historyPartial = Boolean(historyPage?.nextCursor)
   const historyLate = earliestLogged !== undefined && earliestLogged > item.createdAt + DAY_MS
-  const cardRecord = isInitiative ? undefined : flowRecordFromMoves(item, scopedStage, movesOf(scopedLog))
+  const cardRecord = isInitiative
+    ? undefined
+    : flowRecordFromMoves(item, scopedStage, movesOf(scopedLog), blockedSpans(scopedLog, item.createdAt))
   const cardReading = cardRecord
     ? cardFlowReading(cardRecord, scopedLog, now, scoped ? boardId : undefined)
     : undefined
@@ -1345,7 +1347,7 @@ export function ItemPanel({ itemId }: Props) {
       </p>
       {cardReading.flowEfficiency !== undefined && (
         <p data-flow-efficiency className="mt-1 text-micro text-slate-600">
-          Flow efficiency {Math.round(cardReading.flowEfficiency * 100)}% — active time over time since commitment
+          Flow efficiency {Math.round(cardReading.flowEfficiency * 100)}% — active, unblocked time over time since commitment
         </p>
       )}
       {detailNote && (

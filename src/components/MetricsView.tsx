@@ -8,6 +8,7 @@ import {
   deliveredSince,
   firstRecordedMove,
   flowRecord,
+  blockedSpans,
   flowRecordFromMoves,
   flowSummary,
   forecastBy,
@@ -37,7 +38,7 @@ import type { IssueType } from '@/domain/types'
 import type { Item } from '@/domain/types'
 import { cardsFlows, kindOf } from '@/domain/flows'
 import { FLOW_WINDOWS, type FlowWindow } from '@/domain/flowWindow'
-import { fetchMovements, type BoardMove } from '@/lib/history'
+import { fetchMovements, type BoardBlockedEntry, type BoardMove } from '@/lib/history'
 import { isDemoWorkspace } from '@/lib/demo'
 import { SEED_TODAY } from '@/domain/seed'
 import { DAY_MS, SERVICE_PRESETS, calendarDate, days, shareLabel, shortDate } from './metrics/format'
@@ -104,7 +105,9 @@ export function MetricsView({ boardId }: { boardId: string }) {
    * a static build, or a server that could not answer. Both read the local copy; a server answer
    * replaces it. A move made in this tab after the fetch is merged in, so the chart is not stale.
    */
-  const [remoteMoves, setRemoteMoves] = useState<{ moves: BoardMove[]; truncated: boolean } | null | undefined>(undefined)
+  const [remoteMoves, setRemoteMoves] = useState<
+    { moves: BoardMove[]; blocked?: BoardBlockedEntry[]; truncated: boolean } | null | undefined
+  >(undefined)
   useEffect(() => {
     let live = true
     setRemoteMoves(undefined)
@@ -184,9 +187,22 @@ export function MetricsView({ boardId }: { boardId: string }) {
     }
     return [...merged.entries()].sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0])).map(([, move]) => move)
   }
+  /** One card's blocked spans: the board's read, and anything this tab recorded after it. */
+  const blockedOfCard = (card: Item) => {
+    const merged = new Map<string, { id: string; at: number; kind: string }>()
+    for (const entry of remoteMoves?.blocked ?? []) {
+      if (entry.itemId !== card.id) continue
+      merged.set(entry.id, entry)
+    }
+    for (const entry of card.log ?? []) {
+      if (entry.kind !== 'blocked' && entry.kind !== 'unblocked') continue
+      merged.set(entry.id, { id: entry.id, at: entry.at, kind: entry.kind })
+    }
+    return blockedSpans([...merged.values()], card.createdAt)
+  }
   const records: FlowRecord[] = cards.map((c) =>
     remoteMoves
-      ? flowRecordFromMoves(c, effectiveStage(lanes, laneOf.get(c.id)!), movesOfCard(c))
+      ? flowRecordFromMoves(c, effectiveStage(lanes, laneOf.get(c.id)!), movesOfCard(c), blockedOfCard(c))
       : flowRecord(c, effectiveStage(lanes, laneOf.get(c.id)!)),
   )
   const since = windowStart(flowWindow, now)
@@ -351,7 +367,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                 label="Flow efficiency"
                 value={summary.flowEfficiency.median !== undefined ? `${Math.round(summary.flowEfficiency.median * 100)}%` : '—'}
                 note={`${summary.flowEfficiency.n} cards${summary.flowEfficiency.n > 0 && summary.flowEfficiency.n < MIN_SAMPLE ? ' · thin sample' : ''}`}
-                hint="Active share of time since commitment, median across delivered cards."
+                hint="Unblocked Active share of time since commitment, median across delivered cards."
               />
             </div>
           </div>
@@ -472,7 +488,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
             </div>
             <div>
               <dt className="font-semibold text-slate-800">Flow efficiency</dt>
-              <dd>Active time over time since commitment: the share spent in Active lanes after leaving Backlog.</dd>
+              <dd>Active, unblocked time over time since commitment: blocked time counts as waiting.</dd>
             </div>
           </dl>
         </Panel>

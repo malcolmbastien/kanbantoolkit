@@ -92,7 +92,8 @@ not predictive.
 **What this plan takes from that.** The additions that pay first are the distribution (scatter and
 histogram) and aging work. Forecasting comes next. Flow efficiency is read off the lane marking:
 lanes are marked Queue or Active (unmarked is Active), the mark is stamped on each move, and
-efficiency is the Active share of the time since commitment, median across the delivered sample.
+efficiency is the unblocked Active share of the time since commitment (blocked time counts as
+waiting), median across the delivered sample.
 
 ## Rules the work follows
 
@@ -281,7 +282,7 @@ Taken:
   Backlog before commitment is read as backlog health, never charged to the team's lead time.
 - **Lead is committed → done; cycle is first entering In Progress → done.** One definition each,
   everywhere. A card delivered without entering In Progress has a lead time and no cycle time.
-- **Flow efficiency is the Active share since commitment.** Lanes are marked Queue or Active
+- **Flow efficiency is the unblocked Active share since commitment.** Lanes are marked Queue or Active
   (unmarked is Active); the mark is stamped on moves, so the reading holds for history recorded
   since lanes could be marked, and earlier moves read as Active, the default. Template lanes
   carry the same mark, so a board made from a template starts with its queues marked.
