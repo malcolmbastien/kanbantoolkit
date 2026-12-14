@@ -31,6 +31,33 @@ import { LanePolicy, LaneSettings } from '../LaneSettings'
 /** The lane header row: the name truly centred, with the edge controls pinned left and right. */
 export const HEAD_ROW = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1'
 
+/**
+ * The narrowest a leaf column may be drawn. Root tracks are sized per leaf (below), so five
+ * leaf columns never go under this each — the board scrolls sideways instead of squishing
+ * cards under it. Wide enough for a card's foot row to breathe, narrow enough that a typical
+ * five-leaf board fits a laptop screen in one row.
+ */
+const MIN_LEAF_COLUMN_WIDTH = 280
+
+/** How many leaf cells a lane holds, itself included when it is one. */
+function leafCountUnder(lanes: Lane[], laneId: string): number {
+  const kids = childrenOf(lanes, laneId)
+  return kids.length === 0 ? 1 : kids.reduce((sum, k) => sum + leafCountUnder(lanes, k.id), 0)
+}
+
+/**
+ * One top-level column's root track: its share of the row is its leaf count in fr, with a
+ * floor of that many minimum leaf widths — every leaf column equally sized, split or not.
+ * `min` is the same floor in px, for the grid's own minimum width (the scroll floor).
+ */
+function rootTrack(lanes: Lane[], lane: Lane, held: number | undefined, collapsed: boolean): { track: string; min: number } {
+  if (held != null) return { track: `${held}px`, min: held }
+  if (collapsed) return { track: '36px', min: 36 }
+  const leaves = leafCountUnder(lanes, lane.id)
+  const min = leaves * MIN_LEAF_COLUMN_WIDTH
+  return { track: `minmax(${min}px, ${leaves}fr)`, min }
+}
+
 export interface Ctx {
   lanes: Lane[]
   items: Item[]
@@ -170,12 +197,20 @@ function SwimlaneBoard({
         style={{
           gridTemplateColumns: `160px ${columns
             .map((c) => {
-              // The same freeze as the ordinary row of columns: the lane rail keeps its 160px,
-              // and every column keeps the width the gesture started with.
+              // The same freeze and the same per-leaf shares as the ordinary row of columns:
+              // the lane rail keeps its 160px, every column keeps the width the gesture
+              // started with, and below the summed leaf floors the board scrolls.
               const held = holdWidths?.[c.id]
-              return held != null ? `${held}px` : 'minmax(min-content, 1fr)'
+              return held != null ? `${held}px` : rootTrack(lanes, c, undefined, false).track
             })
             .join(' ')}`,
+          ...(isRoot
+            ? {
+                minWidth:
+                  160 +
+                  columns.reduce((sum, c) => sum + rootTrack(lanes, c, holdWidths?.[c.id], false).min, 0),
+              }
+            : {}),
           ...(isRoot && holdHeight != null ? { minHeight: holdHeight } : {}),
         }}
       >
@@ -632,29 +667,34 @@ export function LaneBox({
             style={{
               ...(orientation === 'columns'
                 ? {
+                    // Freeze the tracks the gesture started with, so taking a card out does not
+                    // re-measure every column under the reader's hand — at every depth.
                     gridTemplateColumns: kids
                       .map((k) => {
-                        // A column is as wide as its widest card, and taking that card out would
-                        // re-measure every column under the reader's hand — at every depth of the
-                        // split. Freeze the tracks the gesture started with, so only the card
-                        // moves while it is in the air.
                         const held = holdWidths?.[k.id]
                         if (held != null) return `${held}px`
-                        return ctx.collapsedLanes[k.id]
-                          ? isRoot
-                            ? '36px'
-                            : '48px'
-                          : isRoot
-                            ? 'minmax(min-content, 1fr)'
-                            : // A split is a set of equal cells: a longer card in one must not
-                              // widen its column at its sibling's expense. The floor is the leaf's
-                              // own minimum (196px, as a cell's min-width) — no higher, or the
-                              // parent column's min-content grows by the excess per cell and
-                              // starves its sibling columns at the root track's min-content floor.
-                              // Narrow cells shed card detail by container instead.
-                              'minmax(196px, 1fr)'
+                        if (ctx.collapsedLanes[k.id]) return isRoot ? '36px' : '48px'
+                        // Root columns share the row per leaf cell (see `rootTrack`): every
+                        // leaf column equally sized, with the per-leaf floor below.
+                        if (isRoot) return rootTrack(lanes, k, undefined, false).track
+                        // A split is a set of equal cells: a longer card in one must not widen
+                        // its column at its sibling's expense, so the floor is the leaf's own
+                        // minimum and narrow cells shed card detail by container instead.
+                        return 'minmax(196px, 1fr)'
                       })
                       .join(' '),
+                    // Below the summed floors the board scrolls sideways rather than
+                    // squishing leaf columns under their minimum.
+                    ...(isRoot
+                      ? {
+                          minWidth:
+                            kids.reduce(
+                              (sum, k) => sum + rootTrack(lanes, k, holdWidths?.[k.id], Boolean(ctx.collapsedLanes[k.id])).min,
+                              0,
+                            ) +
+                            12 * Math.max(0, kids.length - 1),
+                        }
+                      : {}),
                   }
                 : {}),
               // A lift takes its card out of the column, and the tallest column is what sets the

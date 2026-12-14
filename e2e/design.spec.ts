@@ -214,12 +214,25 @@ test('a split In Progress column does not starve Backlog, and narrow chips trunc
   })
   expect(widths).toHaveLength(4)
   const [backlog, , inProgress] = widths
-  expect(inProgress, 'In Progress holds two cells').toBeGreaterThan(backlog)
-  expect(inProgress, 'but not three Backlogs worth').toBeLessThan(backlog * 2.2)
+  // Leaf columns are equally sized: In Progress holds two cells, so it takes two shares —
+  // neither starved to one column's width nor grown to several columns' worth.
+  expect(inProgress / backlog, 'In Progress is two leaf columns wide').toBeGreaterThan(1.7)
+  expect(inProgress / backlog, 'but not three Backlogs worth').toBeLessThan(2.3)
 
-  // At a narrow width the Backlog column sits at its minimum: the waiting card's type chip
-  // truncates inside its own box rather than overprinting the Waiting-on badge beside it.
+  // At a narrow width the board scrolls instead of squishing: every leaf column keeps its
+  // 280px floor (Backlog alone; In Progress as two of them plus the gap).
   await page.setViewportSize({ width: 1000, height: 800 })
+  const narrow = await page.locator('[data-lane-grid]').evaluateAll((grids) => {
+    const grid = grids.find((g) => {
+      const text = g.textContent?.toUpperCase() ?? ''
+      return text.includes('DEV') && text.includes('TEST')
+    })
+    if (!grid) return []
+    return [...grid.querySelectorAll(':scope > [data-lane-col]')].map((el) => Math.round(el.getBoundingClientRect().width))
+  })
+  expect(narrow[0], 'Backlog keeps its leaf minimum').toBeGreaterThanOrEqual(276)
+  expect(narrow[2] / narrow[0], 'In Progress keeps two leaf minimums').toBeGreaterThan(1.7)
+  expect(narrow[2] / narrow[0]).toBeLessThan(2.3)
   const card = page.locator('[data-card-id="st-cost-attribution"]')
   await expect(card.getByText(/Waiting on/)).toBeVisible()
   const overlap = await card.locator('[data-card-header]').evaluate((header) => {
