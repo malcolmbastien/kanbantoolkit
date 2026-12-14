@@ -114,8 +114,10 @@ export function readDesign(
     const flow = flowById.get(lane.flowId)
     if (!flow || flow.boardId !== lane.boardId) return null
     // Only the two marks are a lane's kind; an unknown mark is dropped to the Active default
-    // rather than stored, so a newer build's kind cannot wedge an older reader.
+    // rather than stored, so a newer build's kind cannot wedge an older reader. The mark is a
+    // delivery fact, so an initiatives lane carrying one loses it here too.
     if (lane.kind !== 'queue' && lane.kind !== 'active') delete lane.kind
+    if (flow.kind === 'initiatives') delete lane.kind
   }
   const laneIds = new Set(lanes.map((lane) => lane.id))
   const placements = rows<Placement>(raw.placements, 20_000).filter((placement) => laneIds.has(placement.laneId))

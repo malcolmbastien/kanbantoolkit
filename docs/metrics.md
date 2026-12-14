@@ -283,7 +283,8 @@ Taken:
   everywhere. A card delivered without entering In Progress has a lead time and no cycle time.
 - **Flow efficiency is the Active share since commitment.** Lanes are marked Queue or Active
   (unmarked is Active); the mark is stamped on moves, so the reading holds for history recorded
-  since lanes could be marked, and earlier moves read as Active, the default.
+  since lanes could be marked, and earlier moves read as Active, the default. Template lanes
+  carry the same mark, so a board made from a template starts with its queues marked.
 - **The service level is read both ways.** A confidence gives a duration; a duration gives the
   share of the same sample. The chosen percentile replaces the fixed p85 line on the cycle-time
   charts, with the median kept as context. A lead-time reading does not draw a line on the cycle
@@ -304,8 +305,7 @@ Open, to settle before Phase 2:
   Backlog? (Recommendation: committed, with a checkbox for all open.)
 - Is a 12-week default too long for a fast board, or too short for a slow one? The range control
   makes this cheap either way; a first run could pick by sample size.
-- Should template lanes carry the Queue/Active mark too, so a board made from a template inherits
-  its queues? (Board lanes carry it now; templates do not offer it.)
+
 
 ## Further reading
 

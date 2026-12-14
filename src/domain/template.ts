@@ -30,7 +30,7 @@ import {
   STAGES,
   type LaneNode,
 } from './lanes'
-import type { BoardTemplate, SplitOrientation, TemplateFlow, TemplateLane } from './types'
+import type { BoardTemplate, LaneKind, SplitOrientation, TemplateFlow, TemplateLane } from './types'
 
 /**
  * A template's lanes under a parent, in order. `null` is the top-level columns of `flowKey` —
@@ -90,6 +90,7 @@ const unslim = (nodes: SlimNode[], flowKey: string): TemplateLane[] =>
       ...(n.stage ? { stage: n.stage } : {}),
       ...(n.wipLimit !== undefined ? { wipLimit: n.wipLimit } : {}),
       ...(n.description ? { description: n.description } : {}),
+      ...(n.kind ? { kind: n.kind } : {}),
     }))
 
 /** The flow a lane belongs to. A template always has one, so a missing lane falls back to it. */
@@ -188,6 +189,31 @@ export function templateSetLaneWip(template: BoardTemplate, key: string, wipLimi
 
 export function templateSetLanePolicy(template: BoardTemplate, key: string, description: string | undefined): TemplateLane[] {
   return withLane(template, key, { description })
+}
+
+/**
+ * Mark a template lane Queue or Active — refused on the initiatives flow, whose lanes carry
+ * no delivery mark, exactly as the board's act refuses there.
+ */
+export function templateSetLaneKind(template: BoardTemplate, key: string, kind: LaneKind): TemplateLane[] {
+  const lane = template.lanes.find((l) => l.key === key)
+  if (!lane || templateFlowKind(template, lane.flowKey) !== 'cards') return template.lanes
+  return withLane(template, key, { kind })
+}
+
+/**
+ * A template lane's effective kind: its own mark, else the nearest marked ancestor's by
+ * `parentKey`, else Active — the same walk a board lane makes (`effectiveLaneKind`).
+ */
+export function effectiveTemplateLaneKind(template: BoardTemplate, key: string): LaneKind {
+  let cur = template.lanes.find((l) => l.key === key)
+  let hops = 0
+  while (cur && hops < 20) {
+    if (cur.kind) return cur.kind
+    cur = cur.parentKey ? template.lanes.find((l) => l.key === cur!.parentKey) : undefined
+    hops += 1
+  }
+  return 'active'
 }
 
 /** Flip columns ↔ rows — typed columns included: fixed in stage, not in shape. */

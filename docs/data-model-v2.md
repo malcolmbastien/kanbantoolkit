@@ -54,7 +54,8 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
 - **Placement is explicit but many-to-many.** One placement record per board.
 - **Templates describe cards flows.** `TemplateFlow { key, kind, name, order }` and
   `TemplateLane.flowKey`; the initiatives flow a board starts with is the standard one and is never
-  captured.
+  captured. A template lane carries the same Queue/Active `kind?` as a board lane, and a board made
+  from the template inherits its marks.
 - **WIP limits** are per-lane `wipLimit`s, and a board's `wipEnforcement` decides what they do:
   `visualize` tints a lane at or over its limit and lets moves through, `justify` holds a move
   until a reason is given, `block` refuses it. The rule lives in `moveCard`, which answers

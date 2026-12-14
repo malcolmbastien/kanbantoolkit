@@ -201,7 +201,7 @@ const workspace: Workspace = {
       ],
       lanes: [
         { key: 'a', flowKey: 'f0', parentKey: null, order: 0, name: 'Backlog' },
-        { key: 'b', flowKey: 'f0', parentKey: 'a', order: 0, name: 'Ready', orientation: 'rows', stage: 'notStarted', wipLimit: 3, description: 'Groomed.' },
+        { key: 'b', flowKey: 'f0', parentKey: 'a', order: 0, name: 'Ready', orientation: 'rows', stage: 'notStarted', wipLimit: 3, description: 'Groomed.', kind: 'queue' },
         { key: 'c', flowKey: 'f1', parentKey: null, order: 0, name: 'Backlog' },
       ],
     },

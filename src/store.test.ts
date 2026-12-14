@@ -405,6 +405,13 @@ describe('store actions', () => {
     s().setLaneKind(kids[0].id, 'active')
     expect(effectiveLaneKind(s().lanes, kids[0].id)).toBe('active')
     expect(effectiveLaneKind(s().lanes, kids[1].id)).toBe('queue')
+    // Inheritance is the ancestor walk, not a copy made at split time: re-marking the parent
+    // re-reads on the unmarked cell, and the marked cell keeps its own answer.
+    s().setLaneKind(ns.id, 'active')
+    expect(effectiveLaneKind(s().lanes, kids[1].id)).toBe('active')
+    expect(effectiveLaneKind(s().lanes, kids[0].id)).toBe('active')
+    s().setLaneKind(ns.id, 'queue')
+    expect(effectiveLaneKind(s().lanes, kids[1].id)).toBe('queue')
 
     // Initiatives lanes arrange outcomes; they carry no delivery mark, and the write refuses.
     const section = laneByName('b-nova', 'Not Started', 'initiatives')

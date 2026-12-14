@@ -33,6 +33,8 @@ import {
   templateRemoveLane,
   templateRenameFlow,
   templateRenameLane,
+  effectiveTemplateLaneKind,
+  templateSetLaneKind,
   templateSetLanePolicy,
   templateSetLaneWip,
   templateSetOrientation,
@@ -613,6 +615,44 @@ describe('editing a template’s design', () => {
       'One at a time.',
     )
     expect(templateSetOrientation(t, 'k4', 'rows').find((l) => l.key === 'k4')?.orientation).toBe('rows')
+  })
+
+  it('marks a lane Queue or Active, inherits it down the tree, and refuses initiatives lanes', () => {
+    const t = scrum()
+    // k1 ('Ready to Start') is a container; its children carry no mark of their own.
+    const kids = templateChildren(t, 'k1').map((l) => l.key)
+    expect(kids.length).toBeGreaterThan(0)
+    expect(effectiveTemplateLaneKind(t, kids[0])).toBe('active') // unmarked reads Active
+
+    // Marking the parent queues every unmarked descendant; one child marking itself Active
+    // exempts only itself, and re-marking the parent re-reads on the rest.
+    let marked = { ...t, lanes: templateSetLaneKind(t, 'k1', 'queue') }
+    expect(marked.lanes.find((l) => l.key === 'k1')?.kind).toBe('queue')
+    expect(kids.map((k) => effectiveTemplateLaneKind(marked, k))).toEqual(kids.map(() => 'queue'))
+    marked = { ...marked, lanes: templateSetLaneKind(marked, kids[0], 'active') }
+    expect(effectiveTemplateLaneKind(marked, kids[0])).toBe('active')
+    expect(effectiveTemplateLaneKind(marked, kids[1])).toBe('queue')
+    marked = { ...marked, lanes: templateSetLaneKind(marked, 'k1', 'active') }
+    expect(effectiveTemplateLaneKind(marked, kids[1])).toBe('active')
+    expect(effectiveTemplateLaneKind(marked, kids[0])).toBe('active')
+
+    // The initiatives flow's lanes carry no mark, in the template as on the board.
+    const section = t.lanes.find(
+      (l) => l.parentKey === null && t.flows.find((f) => f.key === l.flowKey)?.kind === 'initiatives',
+    )!
+    expect(templateSetLaneKind(t, section.key, 'queue')).toEqual(t.lanes)
+  })
+
+  it('carries the lane kind from a template to a board and back', () => {
+    const t = scrum()
+    const marked = { ...t, lanes: templateSetLaneKind(t, 'k1', 'queue') }
+    let n = 0
+    const { flows, lanes } = lanesFromTemplate(marked, 'b-atlas', () => `id${++n}`)
+    expect(lanes.find((l) => l.name === 'Ready to Start')?.kind).toBe('queue')
+
+    const board = createFixture().boards.find((b) => b.id === 'b-atlas')!
+    const back = templateFromBoard('t-back', 'Back', board, lanes, flows)
+    expect(back.lanes.find((l) => l.name === 'Ready to Start')?.kind).toBe('queue')
   })
 
   it('knows which lanes are rows of a stack and which are columns beside their siblings', () => {

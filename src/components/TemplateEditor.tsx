@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Minus, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Hourglass, Minus, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { InlineEdit } from './InlineEdit'
 import { BAND_STYLES, BOARD_BANDS } from './BandBadge'
 import { LaneEditControls } from './LaneCtl'
@@ -19,6 +19,8 @@ import {
   templateRemoveLane,
   templateRenameFlow,
   templateRenameLane,
+  effectiveTemplateLaneKind,
+  templateSetLaneKind,
   templateSetLanePolicy,
   templateSetLaneWip,
   templateSetOrientation,
@@ -736,6 +738,16 @@ function Lane({
             {lane.name}
           </span>
         )}
+        {effectiveTemplateLaneKind(template, lane.key) === 'queue' && (
+          <span
+            className="grid h-5 w-5 shrink-0 place-items-center text-slate-600"
+            title="Queue: work waits here"
+            role="img"
+            aria-label="Queue"
+          >
+            <Hourglass size={11} />
+          </span>
+        )}
         {lane.wipLimit !== undefined && flowKind !== 'initiatives' && (
           <span className="ml-auto shrink-0 text-micro font-semibold tabular-nums text-slate-600">
             WIP {lane.wipLimit}
@@ -792,6 +804,7 @@ function Lane({
             onClose={() => setSettingsOpen(false)}
             rename={(name) => apply(templateRenameLane(template, lane.key, name))}
             setWip={(w) => apply(templateSetLaneWip(template, lane.key, w))}
+            setKind={flowKind === 'cards' ? (k) => apply(templateSetLaneKind(template, lane.key, k)) : undefined}
             setPolicy={(text) => apply(templateSetLanePolicy(template, lane.key, text))}
             nameFixed={fixedName}
             wipHidden={flowKind === 'initiatives'}

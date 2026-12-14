@@ -57,14 +57,14 @@ export function splitLaneNodes<T extends LaneNode>(
   const lane = nodeOf(nodes, id)
   const kids = nodes.filter((n) => n.parentId === id)
   if (!lane || kids.length > 0) return { nodes, created: [], firstChildId: id } // only a leaf splits
+  // No kind is copied onto the cells: inheritance is the ancestor walk (`effectiveLaneKind`),
+  // as it is for stage, so marking the parent before or after the split reads the same.
   const created: T[] = Array.from({ length: count }, (_, i) =>
     ({
       id: uid(),
       parentId: id,
       order: i,
       name: orientation === 'rows' ? `Row ${i + 1}` : `Column ${i + 1}`,
-      // A split inherits the mark: the cells it becomes are the lane it was, divided.
-      ...(lane.kind ? { kind: lane.kind } : {}),
     }) as T,
   )
   return {
@@ -84,7 +84,6 @@ export function addLaneNode<T extends LaneNode>(nodes: T[], parentId: string, ui
     parentId,
     order,
     name: (parent.orientation ?? 'columns') === 'rows' ? `Row ${order + 1}` : `Column ${order + 1}`,
-    ...(parent.kind ? { kind: parent.kind } : {}),
   } as T
   return {
     nodes: [...nodes.map((n) => (n.id === parentId ? { ...n, orientation: n.orientation ?? 'columns' } : n)), created],
@@ -104,7 +103,6 @@ export function insertLaneAfterNode<T extends LaneNode>(nodes: T[], id: string, 
     parentId: lane.parentId,
     order: idx + 1,
     name: orientation === 'rows' ? `Row ${siblings.length + 1}` : `Column ${siblings.length + 1}`,
-    ...(lane.kind ? { kind: lane.kind } : {}),
   } as T
   const renumber = new Map(
     siblings.filter((s) => s.order > idx).map((s) => [s.id, s.order + 1] as const),

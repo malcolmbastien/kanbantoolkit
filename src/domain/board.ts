@@ -192,6 +192,7 @@ export function templateFromBoard(id: string, name: string, board: Board, lanes:
       ...(l.stage ? { stage: l.stage } : {}),
       ...(l.wipLimit !== undefined ? { wipLimit: l.wipLimit } : {}),
       ...(l.description ? { description: l.description } : {}),
+      ...(l.kind ? { kind: l.kind } : {}),
     })),
     ...(board.initiativeTypes?.length
       ? { initiativeTypes: board.initiativeTypes.map((kind) => ({ ...kind })) }
@@ -241,6 +242,7 @@ export function lanesFromTemplate(
         ...(l.stage ? { stage: l.stage } : {}),
         ...(l.wipLimit !== undefined ? { wipLimit: l.wipLimit } : {}),
         ...(l.description ? { description: l.description } : {}),
+        ...(l.kind ? { kind: l.kind } : {}),
       })),
     ],
   }

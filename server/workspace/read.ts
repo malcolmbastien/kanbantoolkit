@@ -497,6 +497,9 @@ async function readTemplates(db: Database, workspaceId: string): Promise<BoardTe
         ...(maybeText(lane.stage) !== undefined ? { stage: text(lane.stage) as Stage } : {}),
         ...(maybeCount(lane.wip_limit) !== undefined ? { wipLimit: count(lane.wip_limit) } : {}),
         ...(maybeText(lane.description) !== undefined ? { description: text(lane.description) } : {}),
+        ...(maybeText(lane.kind) === 'queue' || maybeText(lane.kind) === 'active'
+          ? { kind: text(lane.kind) as LaneKind }
+          : {}),
       })),
     }
     const templateKinds = kindsByTemplate.get(id) ?? []

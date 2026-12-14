@@ -378,6 +378,7 @@ const parseTemplate = (raw: Record<string, unknown>): BoardTemplate | null => {
       ...(typeof lane.stage === 'string' ? { stage: lane.stage as Stage } : {}),
       ...(number(lane.wipLimit) !== undefined ? { wipLimit: number(lane.wipLimit) } : {}),
       ...(text(lane.description, LIMITS.text) ? { description: text(lane.description, LIMITS.text) } : {}),
+      ...(laneKind(lane.kind) !== undefined ? { kind: laneKind(lane.kind) } : {}),
     })
   }
   const laneKeys = new Set(lanes.map((l) => l.key))
@@ -474,6 +475,7 @@ export function canonicalTemplate(template: BoardTemplate): BoardTemplate {
         ...(l.stage ? { stage: l.stage } : {}),
         ...(l.wipLimit !== undefined ? { wipLimit: l.wipLimit } : {}),
         ...(l.description ? { description: l.description } : {}),
+        ...(l.kind ? { kind: l.kind } : {}),
       }))
       .sort((a, b) => a.key.localeCompare(b.key)),
     ...(template.initiativeTypes?.length

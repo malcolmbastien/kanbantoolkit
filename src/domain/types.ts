@@ -270,6 +270,8 @@ export interface TemplateLane {
   stage?: Stage
   wipLimit?: number
   description?: string
+  /** Queue or Active, as on a board lane: a board made from this template carries it onto its lanes. */
+  kind?: LaneKind
 }
 
 /**

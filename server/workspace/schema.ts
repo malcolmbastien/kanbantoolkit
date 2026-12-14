@@ -146,5 +146,9 @@ export const WORKSPACE_SCHEMA = 1
  * kind each move landed in. A database without them would drop the mark on every structure write
  * and read undated history as active, so it answers the newer shape by refusing, like every shape
  * before it.
+ *
+ * 58 adds `template_lanes.kind`: the same queue/active mark on a template's lanes, so a board made
+ * from a template starts with the template's queues marked. A database without it would drop the
+ * mark on every vocabulary write — refused at the door like every shape before it.
  */
-export const REQUIRED_SCHEMA = 57
+export const REQUIRED_SCHEMA = 58

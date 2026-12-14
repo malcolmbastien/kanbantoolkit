@@ -367,6 +367,7 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
         stage: value(lane.stage),
         wip_limit: value(lane.wipLimit),
         description: value(lane.description),
+        kind: value(lane.kind),
       }, workspaceId)
     }
     for (const [position, kind] of (template.initiativeTypes ?? []).entries()) {

@@ -265,7 +265,7 @@ An open sub-task past its due day SHALL raise a warning on its card — *N late 
 
 ### Requirement: A cards-flow lane may be Queue or Active
 
-A cards-flow lane SHALL be **Queue** (work waits there) or **Active** (work is done there); no kind set SHALL read as Active. The kind SHALL be set in the lane settings and inherited by splits and additions; effective kind SHALL be the nearest marked ancestor's. It SHALL be a label only — no move held, no status, rollup, WIP or filter affected — and SHALL be recorded on each move into the lane.
+A cards-flow lane SHALL be **Queue** or **Active**; no kind set SHALL read as Active. The kind is set in lane settings, inherited dynamically from the nearest marked ancestor, and recorded on each move into the lane; it is a label only (no move held, no status, rollup, WIP or filter affected). Template lanes carry the same mark (cards flows only), onto boards made from them and back on save.
 
 #### Scenario: A queue, marked
 
@@ -282,6 +282,18 @@ A cards-flow lane SHALL be **Queue** (work waits there) or **Active** (work is d
 
 - **WHEN** a Queue lane is split
 - **THEN** each cell it becomes reads as Queue until marked otherwise
+
+#### Scenario: Parent and child, each marked
+
+- **WHEN** a parent lane is Queue and one cell beneath it is marked Active
+- **THEN** that cell reads Active and its unmarked siblings read Queue
+- **AND** re-marking the parent re-reads on every unmarked descendant
+
+#### Scenario: A template's queues arrive with the board
+
+- **WHEN** a board is made from a template whose lane is marked Queue
+- **THEN** the new board's lane is marked Queue in its header
+- **AND** saving that board as a template keeps the mark
 
 #### Scenario: No kind on the initiatives flow
 
