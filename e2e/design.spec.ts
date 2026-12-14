@@ -196,6 +196,39 @@ test('a lane can be marked Queue in its settings, and the header says so', async
   await expect(laneRegion(page, 'Not Started').getByRole('img', { name: 'Queue' })).toBeVisible()
 })
 
+test('a split In Progress column does not starve Backlog, and narrow chips truncate instead of overlapping', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await openBoard(page, '/app?board=b-nova')
+  await expect(laneRegion(page, 'Backlog')).toBeVisible()
+
+  // The root grid that holds the Dev/Test split: its four top-level columns share the row.
+  // In Progress holds two cells, so it may be wider — but a split cell floor must not let it
+  // take three times a single column's share and squeeze Backlog to its minimum.
+  const widths = await page.locator('[data-lane-grid]').evaluateAll((grids) => {
+    const grid = grids.find((g) => {
+      const text = g.textContent?.toUpperCase() ?? ''
+      return text.includes('DEV') && text.includes('TEST')
+    })
+    if (!grid) return []
+    return [...grid.querySelectorAll(':scope > [data-lane-col]')].map((el) => Math.round(el.getBoundingClientRect().width))
+  })
+  expect(widths).toHaveLength(4)
+  const [backlog, , inProgress] = widths
+  expect(inProgress, 'In Progress holds two cells').toBeGreaterThan(backlog)
+  expect(inProgress, 'but not three Backlogs worth').toBeLessThan(backlog * 2.2)
+
+  // At a narrow width the Backlog column sits at its minimum: the waiting card's type chip
+  // truncates inside its own box rather than overprinting the Waiting-on badge beside it.
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const card = page.locator('[data-card-id="st-cost-attribution"]')
+  await expect(card.getByText(/Waiting on/)).toBeVisible()
+  const overlap = await card.locator('[data-card-header]').evaluate((header) => {
+    const [chip, cluster] = [header.children[0], header.children[header.children.length - 1]]
+    return chip.getBoundingClientRect().right - cluster.getBoundingClientRect().left
+  })
+  expect(overlap, 'the type chip does not overprint the badges').toBeLessThanOrEqual(2)
+})
+
 test('the design controls are not on the working board', async ({ page }) => {
   await openBoard(page)
   const split = page.getByRole('button', { name: 'Split this cell into columns' })

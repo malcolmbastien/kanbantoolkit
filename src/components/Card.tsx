@@ -829,11 +829,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         <div className="flex items-center gap-1.5 px-2 pb-1 pt-2.5">
           {type.id !== NONE_TYPE_ID && (
             <span
-              className="inline-flex min-h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+              className="inline-flex min-h-[18px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
             >
               <TypeIcon icon={type.icon} size={11} />
-              {type.name}
+              <span className="truncate">{type.name}</span>
             </span>
           )}
           <span className="ml-auto flex items-center gap-1">
@@ -1029,11 +1029,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             <div className="flex items-center gap-1.5">
               {type.id !== NONE_TYPE_ID && (
                 <span
-                  className="inline-flex min-h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+                  className="inline-flex min-h-[18px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
                   style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
                 >
                   <TypeIcon icon={type.icon} size={11} />
-                  {type.name}
+                  <span className="truncate">{type.name}</span>
                 </span>
               )}
               <span className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -1383,11 +1383,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         >
           {type.id !== NONE_TYPE_ID && (
             <span
-              className="inline-flex min-h-[20px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+              className="inline-flex min-h-[20px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
             >
               <TypeIcon icon={type.icon} size={11} />
-              {type.name}
+              <span className="truncate">{type.name}</span>
             </span>
           )}
           {/* `ml-auto` and not only the row's `justify-between`: a card of type None has no

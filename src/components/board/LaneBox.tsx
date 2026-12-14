@@ -647,9 +647,12 @@ export function LaneBox({
                           : isRoot
                             ? 'minmax(min-content, 1fr)'
                             : // A split is a set of equal cells: a longer card in one must not
-                              // widen its column at its sibling's expense. The floor is wide
-                              // enough for a card's foot row, and the parent grows to hold both.
-                              'minmax(320px, 1fr)'
+                              // widen its column at its sibling's expense. The floor is the leaf's
+                              // own minimum (196px, as a cell's min-width) — no higher, or the
+                              // parent column's min-content grows by the excess per cell and
+                              // starves its sibling columns at the root track's min-content floor.
+                              // Narrow cells shed card detail by container instead.
+                              'minmax(196px, 1fr)'
                       })
                       .join(' '),
                   }
