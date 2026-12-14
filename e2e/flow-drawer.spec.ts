@@ -27,6 +27,8 @@ test('an in-flight card reads its open age, cycle and current cell', async ({ pa
   await expect(flow.locator('[data-flow-stat="cycle"]')).toContainText('Cycle')
   await expect(flow.locator('[data-flow-stat="cycle"]')).not.toContainText('Not yet')
   await expect(flow.locator('[data-flow-stat="position"]')).toContainText('Dev')
+  // Still in flight: no entry wears the Done accent yet.
+  await expect(page.locator('[data-item-panel] [data-done-move]')).toHaveCount(0)
   // The summary and the stage breakdown are one section here.
   await expect(flow.locator('[data-flow-stage]')).toHaveCount(4)
   await expect(flow.locator('[data-flow-comparison]')).toBeVisible()
@@ -44,6 +46,10 @@ test('a delivered card reads its final lead and cycle, and stops counting', asyn
   await expect(flow.locator('[data-flow-stat="open"]')).toContainText('Lead')
   await expect(flow.locator('[data-flow-stat="cycle"]')).toContainText('Cycle')
   await expect(flow.locator('[data-flow-stat="position"]')).toContainText('Delivered')
+  // The move into Done is accented in the history below: the entry the story was heading for.
+  const doneMove = page.locator('[data-item-panel] [data-done-move]')
+  await expect(doneMove.first()).toBeVisible()
+  await expect(doneMove.first()).toContainText(/Moved/i)
 })
 
 test('the full stage breakdown is in History, not behind a link', async ({ page }) => {

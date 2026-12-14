@@ -140,22 +140,39 @@ export function HistoryTab({
           <p className="text-meta text-slate-600">No changes yet.</p>
         ) : (
           <div className="space-y-1">
-            {[...historyEntries].reverse().map((entry) => (
-              <div key={entry.id} className="flex items-start gap-2 rounded-lg border border-slate-200 px-2.5 py-2">
-                <span className={cn('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', logStyles[entry.kind] ?? 'bg-slate-300')} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-meta text-slate-700">
-                    <span className="font-medium capitalize">{entry.kind}</span>
-                    {entry.note ? ` — ${entry.note}` : ''}
-                  </div>
-                  <div className="text-micro text-slate-600">
-                    {whenLabel(entry.at)}
-                    {authorOf(entry) ? ` · ${authorOf(entry)}` : ''}
-                    {entry.via ? <span className="text-slate-500"> · via {entry.via}</span> : null}
+            {[...historyEntries].reverse().map((entry) => {
+              // Landing in Done is the entry the whole history was heading for: it wears the
+              // accent, so a delivered card's story ends visibly instead of in the same grey.
+              const doneMove = entry.kind === 'moved' && entry.toStage === 'done'
+              return (
+                <div
+                  key={entry.id}
+                  data-done-move={doneMove ? '' : undefined}
+                  className={cn(
+                    'flex items-start gap-2 rounded-lg border px-2.5 py-2',
+                    doneMove ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full',
+                      doneMove ? 'bg-emerald-500' : (logStyles[entry.kind] ?? 'bg-slate-300'),
+                    )}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-meta text-slate-700">
+                      <span className="font-medium capitalize">{entry.kind}</span>
+                      {entry.note ? ` — ${entry.note}` : ''}
+                    </div>
+                    <div className="text-micro text-slate-600">
+                      {whenLabel(entry.at)}
+                      {authorOf(entry) ? ` · ${authorOf(entry)}` : ''}
+                      {entry.via ? <span className="text-slate-500"> · via {entry.via}</span> : null}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
             {historyPage?.nextCursor && (
               <button
                 type="button"
