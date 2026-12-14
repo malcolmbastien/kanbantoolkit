@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { initiativeTypeId } from './board'
 import { createFixture } from './fixture'
+import { createSeed } from './seed'
 import { attentionSignals } from './attention'
 import { buildBoardModel } from './boardModel'
 import { belowWarningRows, ownWarningRows, parentWarningRows, warningKeys } from './warnings'
@@ -53,6 +55,22 @@ describe('warnings with provenance', () => {
       }
       expect(below.every((row) => row.provenance === 'below')).toBe(true)
     }
+  })
+
+  it('states a parent’s uncommitted finding from the card’s perspective, not from above', () => {
+    // The demo seed, not the trimmed fixture: the Nova board this finding was reported on.
+    const seed = createSeed()
+    const graph: Graph = { items: seed.items, edges: seed.edges, links: seed.links, placements: seed.placements, lanes: seed.lanes }
+    const model = buildBoardModel(graph)
+    const item = graph.items.find((entry) => entry.id === 'st-cost-attribution')!
+    const rows = parentWarningRows(item, graph, initiativeTypeId(seed.issueTypes), Date.now(), new Set(), model)
+    const row = rows.find((entry) => entry.key.endsWith('-uncommitted'))!
+    expect(row).toBeTruthy()
+    // The initiative's own reading counts cards below it; on this card the same finding is
+    // about this card: still in Backlog while its initiative has committed past it.
+    expect(row.label).toBe('Still in Backlog')
+    expect(row.why).toBe("This card's initiative is committed, so this card should be too.")
+    expect(row.parent.title).toBe('Lakehouse cutover')
   })
 
   it('does not repeat a rule the card already carries', () => {

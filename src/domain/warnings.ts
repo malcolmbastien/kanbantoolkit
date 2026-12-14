@@ -104,11 +104,15 @@ export function parentWarningRows(
       if (flag.flag === 'lateStart' && ownKeys.has('lateStart')) continue
       if (flag.flag === 'unowned' && ownKeys.has('unassigned')) continue
       seen.add(flag.flag)
+      // The uncommitted flag's health words look downwards ("N cards below…"); on the card
+      // they name, that perspective is backwards, so it is restated from this card's side:
+      // its initiative has committed past Backlog, and this card has not followed yet.
+      const fromCard = flag.flag === 'uncommitted'
       rows.push({
         key: `parent-${ancestor.id}-${flag.flag}`,
         parent: ancestor,
-        label: flag.label,
-        why: flag.why,
+        label: fromCard ? 'Still in Backlog' : flag.label,
+        why: fromCard ? "This card's initiative is committed, so this card should be too." : flag.why,
         tone: flag.tone,
         provenance: 'parent',
         ...(flag.items ? { itemIds: flag.items } : {}),

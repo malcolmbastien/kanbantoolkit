@@ -234,11 +234,12 @@ test('a parent initiative warning is visible on the child card', async ({ page }
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
 
-  // The initiative says one card below is still in Backlog; opening that card now says the same.
+  // The initiative says one card below is still in Backlog; opening that card now says the
+  // same finding from the card's side: its initiative is committed, so it should be too.
   const parentWarnings = panel.locator('[data-parent-warnings]')
   await expect(parentWarnings).toBeVisible()
-  await expect(parentWarnings).toContainText('1 backlog')
-  await expect(parentWarnings).toContainText('still in Backlog while this initiative is committed')
+  await expect(parentWarnings).toContainText('Still in Backlog')
+  await expect(parentWarnings).toContainText("This card's initiative is committed, so this card should be too")
 })
 
 test('the target range shares the due value column and never breaks a date', async ({ page }) => {
