@@ -259,10 +259,12 @@ task-master list            # terminal 2
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
-- Before finishing any task, run the checks CI runs for code: `npm run typecheck`, `npm run lint`,
-  `npm test`, `npm run spec:validate`, `npm run scan` and `npm run portable`. Changes to the build, the site, the docs or the
-  Node entry also need `npm run build`, `npm run site:check`, `npm run docs:check` and
-  `npm run smoke:node`.
+- While actively developing, run the targeted tests for the area you touched (`npx vitest run <files>`,
+  plus typecheck/lint as you go) rather than the full suite — the full regression takes a minute and
+  most iterations don't need it. Before finishing any task (landing it), run the checks CI runs for
+  code: `npm run typecheck`, `npm run lint`, `npm test`, `npm run spec:validate`, `npm run scan` and
+  `npm run portable`. Changes to the build, the site, the docs or the Node entry also need
+  `npm run build`, `npm run site:check`, `npm run docs:check` and `npm run smoke:node`.
 
 ## Persisted state (localStorage)
 
