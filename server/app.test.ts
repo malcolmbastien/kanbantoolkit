@@ -166,6 +166,14 @@ describe('request body ceilings', () => {
     expect((await send('/api/workspace/import', 3 * 1024 * 1024)).status).toBe(401)
   })
 
+  it('gives the import over the API the same ceiling as the session import', async () => {
+    // Past the ordinary ceiling, under the document one: the token door answers 401 to an anonymous
+    // caller, not the middleware 413. The rest of /api/v1 keeps the ordinary ceiling.
+    expect((await send('/api/v1/workspace', 3 * 1024 * 1024)).status).toBe(401)
+    expect((await send('/api/v1/workspace', 17 * 1024 * 1024)).status).toBe(413)
+    expect((await send('/api/v1/items', 3 * 1024 * 1024)).status).toBe(413)
+  })
+
   it('keeps the error report at eight kilobytes', async () => {
     expect((await send('/api/errors', 9 * 1024)).status).toBe(413)
   })
