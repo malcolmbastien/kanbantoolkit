@@ -174,9 +174,10 @@ test('Summary keeps the title, type, due date and people, and drops the extras',
   )
   // An initiative always carries the hierarchy/connections door, even when it waits on nothing.
   await expect(page.locator('[data-card-id="init-billing"] [data-open-connections]')).toBeVisible()
-  // The extras are gone: no checklist, no priority, no tags.
+  // The extras are gone: no checklist, no tags. Priority is not an extra: its judgement sits
+  // in the top-right cluster at every level, Summary included.
   await expect(rebuilt).not.toContainText('2/4')
-  await expect(rebuilt.locator('[aria-label^="Priority"]')).toHaveCount(0)
+  await expect(rebuilt.locator('[aria-label^="Priority"]')).toBeVisible()
   await expect(page.locator('[data-card-id="st-enterprise-sso"]')).not.toContainText('customer-facing')
 
   // A due date and an assignee are still the card's own, and the date sits at the foot left, where
@@ -217,6 +218,8 @@ test('Mini is a colour tile per item, with blocked and warning markers and an ac
   // The type is the colour: two types do not wear the same tile.
   expect(await story.getAttribute('style')).not.toBe(await spike.getAttribute('style'))
 
+  // Priority keeps the tile's top-right corner: the rebuilt card is High, and its mark shows.
+  await expect(page.locator('[data-card-id="st-signup-rebuild"] [aria-label^="Priority"]')).toBeVisible()
   // Blocked and warning are two channels, not only the type colour.
   await expect(page.locator('[data-card-id="st-enterprise-sso"] [data-card-marker="blocked"]')).toBeVisible()
   await expect(page.locator('[data-card-id="st-signup-validation"] [data-card-marker="warning"]')).toBeVisible()

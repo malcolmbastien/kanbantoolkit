@@ -134,7 +134,12 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
       className="pointer-events-none fixed z-40 w-72 overflow-hidden rounded-lg border border-slate-300 bg-white text-meta shadow-xl"
     >
       <div className="space-y-2 px-3 py-2.5">
-        <p className="line-clamp-2 break-words text-body font-semibold leading-snug text-slate-900">{symbol.title}</p>
+        {/* Priority keeps the top-right corner here too, as on every card face — not down in
+            the chip row with the labels it is weighed against. */}
+        <div className="flex items-start gap-2">
+          <p className="min-w-0 flex-1 line-clamp-2 break-words text-body font-semibold leading-snug text-slate-900">{symbol.title}</p>
+          {symbol.priority && <PriorityBadge priority={symbol.priority} />}
+        </div>
 
         {symbol.blocked && (
           <p className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-micro font-medium text-rose-800">
@@ -160,7 +165,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
           </div>
         )}
 
-        {(type || kind || symbol.priority) && (
+        {(type || kind) && (
           <div className="flex flex-wrap items-center gap-1">
             {type && type.id !== NONE_TYPE_ID && (
               <span
@@ -180,7 +185,6 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
                 {kind.name}
               </span>
             )}
-            {symbol.priority && <PriorityBadge priority={symbol.priority} />}
           </div>
         )}
 
@@ -863,6 +867,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 open={connectionsOpen}
               />
             )}
+            {/* Priority is not an extra Summary drops: the judgement sits top-right at every
+                detail level, in the same cluster order Full uses. */}
+            <PriorityBadge priority={item.priority} />
             {blocked && <span className={BLOCKED_BADGE}>Blocked</span>}
           </span>
         </div>
@@ -996,6 +1003,13 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         )}
         style={{ backgroundColor: tintOn(type.color, 0.28), borderColor: type.color }}
       >
+        {/* Priority keeps the top-right corner at Mini too, inside the tile where the blocked
+            marker's outside dot cannot cover it entirely. */}
+        {item.priority && (
+          <span className="pointer-events-none absolute right-[1px] top-[1px]">
+            <PriorityBadge priority={item.priority} size={11} />
+          </span>
+        )}
         {blocked && (
           <span
             data-card-marker="blocked"
@@ -1022,11 +1036,14 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                   {type.name}
                 </span>
               )}
-              {summary.done && (
-                <span className="ml-auto flex shrink-0 items-center gap-0.5 text-micro font-semibold text-emerald-700">
-                  <Check size={11} strokeWidth={3} /> Done
-                </span>
-              )}
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                <PriorityBadge priority={item.priority} />
+                {summary.done && (
+                  <span className="flex shrink-0 items-center gap-0.5 text-micro font-semibold text-emerald-700">
+                    <Check size={11} strokeWidth={3} /> Done
+                  </span>
+                )}
+              </span>
             </div>
 
             <p className="mt-1.5 break-words text-meta font-semibold leading-snug text-slate-900">{item.title}</p>

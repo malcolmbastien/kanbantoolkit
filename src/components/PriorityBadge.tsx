@@ -31,7 +31,7 @@ export const PRIORITY_ORDER: Priority[] = ['urgent', 'high', 'medium', 'low']
  * labelled for a reader who cannot see it — the shape says which way the ramp points, the tone
  * says how far up it is.
  */
-export function PriorityBadge({ priority }: { priority?: Priority }) {
+export function PriorityBadge({ priority, size = 14 }: { priority?: Priority; size?: number }) {
   if (!priority) return null
   const { label, icon: Icon, dot } = PRIORITY_META[priority]
   return (
@@ -41,7 +41,7 @@ export function PriorityBadge({ priority }: { priority?: Priority }) {
       title={`Priority: ${label.toLowerCase()}`}
       className="flex shrink-0 items-center"
     >
-      <Icon size={14} className={cn('shrink-0', dot)} />
+      <Icon size={size} className={cn('shrink-0', dot)} />
     </span>
   )
 }
