@@ -18,7 +18,7 @@ test('? opens the sheet, traps the keyboard and gives it back', async ({ page })
   await expect(sheet).toBeVisible()
   await expect(sheet).toContainText('Keyboard shortcuts')
   await expect(sheet).toContainText('Command palette')
-  await expect(sheet).toContainText('Search every board')
+  await expect(sheet).toContainText('Search the workspace')
   await expect(sheet).toContainText('Card drawer')
   await expect(sheet).toContainText('Ctrl+K on Windows and Linux')
   await expect(sheet.locator(':focus')).toHaveCount(1)
@@ -40,7 +40,7 @@ test('the toolbar opens the sheet without the keyboard', async ({ page }) => {
 
 test('the search box wears the command palette shortcut', async ({ page }) => {
   await openBoard(page)
-  const search = page.getByPlaceholder('Search all boards…')
+  const search = page.getByPlaceholder('Search the workspace…')
   await expect(search).toBeVisible()
   await expect(page.locator('kbd', { hasText: 'Ctrl' })).toBeVisible()
   await expect(page.locator('kbd', { hasText: 'K' })).toBeVisible()
@@ -50,7 +50,7 @@ test('the search box wears the command palette shortcut', async ({ page }) => {
 
 test('? in a field is a question mark, not a request for the sheet', async ({ page }) => {
   await openBoard(page)
-  const search = page.getByPlaceholder('Search all boards…')
+  const search = page.getByPlaceholder('Search the workspace…')
   await search.click()
   await search.press('?')
   await expect(search).toHaveValue('?')

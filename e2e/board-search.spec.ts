@@ -60,7 +60,7 @@ test('the board search reads the work, its metadata and the filters', async ({ p
 
 test('the global finder hands its words to the board search, and history restores them', async ({ page }) => {
   await openBoard(page)
-  const global = page.getByLabel('Search all boards')
+  const global = page.getByLabel('Search the workspace')
   await global.fill('signup')
 
   const bridge = page.locator('[data-board-search-bridge]')

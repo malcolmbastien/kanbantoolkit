@@ -94,7 +94,7 @@ test('a browser that never held the history still reads it', async ({ browser })
 
   // Search finds the note, though the card this browser loaded carries no history.
   await drawer.getByTitle('Close').click()
-  await page.getByPlaceholder('Search all boards…').fill(NOTE)
+  await page.getByPlaceholder('Search the workspace…').fill(NOTE)
   await expect(page.locator('[data-search-match]').filter({ hasText: NOTE })).toBeVisible()
   // The result list is a layer of its own; Escape closes it before the account menu is asked for.
   await page.keyboard.press('Escape')

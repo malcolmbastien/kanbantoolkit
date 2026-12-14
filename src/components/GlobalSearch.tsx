@@ -163,9 +163,9 @@ export function GlobalSearch() {
         onChange={(e) => { setSearch(e.target.value); setOpen(true) }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder="Search all boards…"
-        aria-label="Search all boards"
-        title="Search every board. Ctrl+K opens the command palette."
+        placeholder="Search the workspace…"
+        aria-label="Search the workspace"
+        title="Search boards and cards across the workspace. Ctrl+K opens the command palette."
         className={cn(
           'w-32 min-w-0 rounded-md border border-slate-200 bg-white py-1 pl-7 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-44 md:w-56 lg:w-64',
           search ? 'pr-2' : 'pr-2 md:pr-12',

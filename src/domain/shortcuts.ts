@@ -37,7 +37,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: ['⌘', 'K'],
     when: 'Ctrl+K on Windows and Linux',
   },
-  { id: 'search', group: 'Everywhere', label: 'Search every board', keys: ['/'] },
+  { id: 'search', group: 'Everywhere', label: 'Search the workspace', keys: ['/'] },
   { id: 'shortcuts', group: 'Everywhere', label: 'Keyboard shortcuts', keys: ['?'] },
   { id: 'close-layer', group: 'Everywhere', label: 'Close the top layer, or clear the selection', keys: ['Esc'] },
 

@@ -11,7 +11,7 @@ import { openBoard } from './support'
  */
 test('search finds a description and shows the matching line', async ({ page }) => {
   await openBoard(page)
-  await page.getByPlaceholder('Search all boards…').fill('Acceptance')
+  await page.getByPlaceholder('Search the workspace…').fill('Acceptance')
 
   const match = page.locator('[data-search-match]').first()
   await expect(match).toContainText('Description')
@@ -34,7 +34,7 @@ test('search finds a comment and shows it as a comment', async ({ page }) => {
   await panel.getByLabel('Write a comment').press('Enter')
   await expect(panel).toContainText('The checkout copy needs a second pair of eyes')
 
-  await page.getByPlaceholder('Search all boards…').fill('checkout copy')
+  await page.getByPlaceholder('Search the workspace…').fill('checkout copy')
   const match = page.locator('[data-search-match]').first()
   await expect(match).toContainText('Comment')
   await expect(match.locator('mark')).toHaveText(/checkout copy/i)
