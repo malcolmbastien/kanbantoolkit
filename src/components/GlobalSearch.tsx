@@ -165,9 +165,28 @@ export function GlobalSearch() {
         onKeyDown={onKeyDown}
         placeholder="Search all boards…"
         aria-label="Search all boards"
-        title="Search every board. ⌘K opens the command palette."
-        className="w-24 min-w-0 rounded-md border border-slate-200 bg-white py-1 pl-7 pr-2 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-28 md:w-36"
+        title="Search every board. Ctrl+K opens the command palette."
+        className={cn(
+          'w-24 min-w-0 rounded-md border border-slate-200 bg-white py-1 pl-7 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-28 md:w-36',
+          search ? 'pr-2' : 'pr-12',
+        )}
       />
+      {/* The palette's shortcut, worn on the box: Ctrl+K is how this search's sibling opens,
+          and a shortcut nobody is shown is a shortcut nobody finds. It steps aside while
+          words are being typed, and never takes the click itself. */}
+      {!search && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5"
+        >
+          <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px text-micro font-medium leading-none text-slate-500">
+            Ctrl
+          </kbd>
+          <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px text-micro font-medium leading-none text-slate-500">
+            K
+          </kbd>
+        </span>
+      )}
       {showResults && (
         <div className="absolute right-0 z-50 mt-1 max-h-[70vh] w-80 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl">
           {flat.length === 0 && <div className="px-3 py-2 text-meta text-slate-600">No matches.</div>}

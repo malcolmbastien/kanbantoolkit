@@ -43,24 +43,35 @@ export function Section({
   )
 }
 
-/** A field: what it is called, the value, and — where it helps — why the value is what it is. */
+/**
+ * A field: what it is called, the value, and — where it helps — why the value is what it is.
+ *
+ * A field is a `<label>` so its words focus the control inside — except `bare` fields, whose
+ * control is a button or select narrower than the field (Type, Kind): a label forwards clicks
+ * anywhere on itself to the control, which would make the hit target the whole field width
+ * while the box sits at fit-content size. Those render a plain div, so the only hit target
+ * is the control itself.
+ */
 export function Field({
   label,
   hint,
   children,
   className,
+  bare = false,
 }: {
   label: string
   hint?: string
   children: React.ReactNode
   className?: string
+  bare?: boolean
 }) {
+  const Wrapper = bare ? 'div' : 'label'
   return (
-    <label className={cn('flex min-w-0 flex-col gap-1', className)}>
+    <Wrapper className={cn('flex min-w-0 flex-col gap-1', className)}>
       <span className="text-meta font-medium text-slate-600">{label}</span>
       {children}
       {hint && <span className="text-micro leading-snug text-slate-600">{hint}</span>}
-    </label>
+    </Wrapper>
   )
 }
 

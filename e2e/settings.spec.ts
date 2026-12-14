@@ -38,6 +38,12 @@ test('a card type’s icon stands beside its name on the card and in the type me
   await bug.click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel.locator('[data-type-icon]')).toHaveCount(1)
+  // The button's own box is the hit target: pressing the field width to its right — where the
+  // field's label wrapper used to forward the click — must not open the menu.
+  const typeButton = panel.getByRole('button', { name: 'Type: Bug' })
+  const box = (await typeButton.boundingBox())!
+  await page.mouse.click(box.x + box.width + 60, box.y + box.height / 2)
+  await expect(panel.getByRole('listbox', { name: 'Type' })).toHaveCount(0)
   await panel.getByRole('button', { name: 'Type: Bug' }).click()
   await expect(panel.getByRole('option', { name: /Bug/ }).locator('[data-type-icon]')).toBeVisible()
 })
@@ -75,6 +81,9 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   await bugIcons.getByRole('button', { name: 'No icon' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(4)
+  // With the glyph gone, the card face shows the name alone — no empty slot where it sat.
+  await expect(page.locator('[data-card-id="st-signup-validation"] [data-type-icon-slot]')).toHaveCount(0)
+  await expect(page.locator('[data-card-id="st-signup-validation"]')).toContainText('Bug')
 
   // Picking another glyph puts one back beside the name.
   await dialog.getByTitle('Edit Bug').click()

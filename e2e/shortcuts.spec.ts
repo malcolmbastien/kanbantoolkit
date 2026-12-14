@@ -38,6 +38,13 @@ test('the toolbar opens the sheet without the keyboard', async ({ page }) => {
   await expect(sheet).toHaveCount(0)
 })
 
+test('the search box wears the command palette shortcut', async ({ page }) => {
+  await openBoard(page)
+  await expect(page.getByPlaceholder('Search all boards…')).toBeVisible()
+  await expect(page.locator('kbd', { hasText: 'Ctrl' })).toBeVisible()
+  await expect(page.locator('kbd', { hasText: 'K' })).toBeVisible()
+})
+
 test('? in a field is a question mark, not a request for the sheet', async ({ page }) => {
   await openBoard(page)
   const search = page.getByPlaceholder('Search all boards…')

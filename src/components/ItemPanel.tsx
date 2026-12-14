@@ -1900,7 +1900,7 @@ export function ItemPanel({ itemId }: Props) {
                     easier to recognise as a dot than as a word alone, and "None" is a dash
                     rather than a colour because it is the absence of one. */}
                 {!typeIsFixed && (
-                  <Field label="Type" className="col-span-2">
+                  <Field label="Type" className="col-span-2" bare>
                     <div ref={typeMenuRef} className="relative w-fit min-w-[11rem] max-w-full">
                       <button
                         type="button"
@@ -1966,7 +1966,7 @@ export function ItemPanel({ itemId }: Props) {
                 )}
 
                 {isInitiative && (
-                  <Field label="Kind" className="col-span-2">
+                  <Field label="Kind" className="col-span-2" bare>
                     <select
                       value={item.initiativeTypeId ?? ''}
                       onChange={(e) => setInitiativeKind(item.id, e.target.value || undefined)}
