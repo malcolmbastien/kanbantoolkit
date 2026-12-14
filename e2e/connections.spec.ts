@@ -30,6 +30,26 @@ test('turning the lens on or off does not dismiss an open card', async ({ page }
   await expect(panel).toBeVisible()
 })
 
+test('one card’s connections do not press the board lens button', async ({ page }) => {
+  await onNova(page)
+  await page.locator('[data-card-id="st-cost-attribution"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+
+  // The drawer's button scopes the strings to this card alone.
+  await panel.locator('[data-item-connections]').click()
+  await expect(panel.locator('[data-item-connections]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-connection-link]').first()).toBeVisible()
+
+  // The sub-nav button is the board lens, not the scope: looking at one card's edges does
+  // not activate it. Pressing it then takes over as the board lens, scope cleared.
+  const toggle = page.locator('[data-connections-toggle]')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.locator('[data-item-connections]')).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('the lens is off at rest, and the button draws and clears every edge', async ({ page }) => {
   await onNova(page)
   const toggle = page.getByRole('button', { name: 'Connections', exact: true })

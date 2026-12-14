@@ -44,10 +44,12 @@ export function ConnectionsLegend({ boardId }: { boardId: string }) {
 
 export function ConnectionsToggle({ boardId }: { boardId: string }) {
   const on = useStore((s) => s.connectionsOn[boardId] === true)
-  const scope = useStore((s) => s.connectionScopeId)
   const setBoardConnections = useStore((s) => s.setBoardConnections)
   const setConnectionScope = useStore((s) => s.setConnectionScope)
-  const active = on || Boolean(scope)
+  // Only the board lens presses this button. A single card's connections (the drawer's
+  // scope) draw their strings through the same layer, but they are one card's edges, not
+  // this board-wide reading — pressing here would claim the lens is on when it is not.
+  const active = on
 
   const toggle = () => {
     setConnectionScope(null)
