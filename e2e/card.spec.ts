@@ -248,6 +248,12 @@ test('a card of type None puts its warning badges on one row, not two', async ({
   const a = (await unowned.boundingBox())!
   const b = (await late.boundingBox())!
   expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2)
+  // And the priority mark is the extreme top-right mark, after the warning badges — not
+  // wedged between the connections count and them, where badges push it left as they arrive.
+  const priority = header.locator('[aria-label^="Priority"]')
+  await expect(priority).toBeVisible()
+  const p = (await priority.boundingBox())!
+  expect(p.x).toBeGreaterThan(b.x + b.width)
 })
 
 test('a new card is selected, with its title ready to type', async ({ page }) => {

@@ -867,10 +867,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 open={connectionsOpen}
               />
             )}
-            {/* Priority is not an extra Summary drops: the judgement sits top-right at every
-                detail level, in the same cluster order Full uses. */}
-            <PriorityBadge priority={item.priority} />
             {blocked && <span className={BLOCKED_BADGE}>Blocked</span>}
+            {/* Priority is not an extra Summary drops: the judgement is the last mark in the
+                top-right cluster at every detail level, after the badges. */}
+            <PriorityBadge priority={item.priority} />
           </span>
         </div>
 
@@ -1037,12 +1037,12 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 </span>
               )}
               <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                <PriorityBadge priority={item.priority} />
                 {summary.done && (
                   <span className="flex shrink-0 items-center gap-0.5 text-micro font-semibold text-emerald-700">
                     <Check size={11} strokeWidth={3} /> Done
                   </span>
                 )}
+                <PriorityBadge priority={item.priority} />
               </span>
             </div>
 
@@ -1195,7 +1195,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                   open={connectionsOpen}
                 />
               )}
-              <PriorityBadge priority={item.priority} />
               {blocked ? (
                 <span className={BLOCKED_BADGE}>Blocked</span>
               ) : !complete && lateStart ? (
@@ -1206,6 +1205,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                   />
                 </span>
               ) : null}
+              <PriorityBadge priority={item.priority} />
             </span>
           </div>
 
@@ -1420,7 +1420,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 showLabel
               />
             )}
-            <PriorityBadge priority={item.priority} />
             {blocked ? (
               <span className={BLOCKED_BADGE}>Blocked</span>
             ) : (
@@ -1443,6 +1442,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 )}
               </>
             )}
+            {/* Last, so it is the extreme top-right mark: ahead of the warning badges it would
+                sit in the middle of the cluster, moving as badges come and go. */}
+            <PriorityBadge priority={item.priority} />
           </span>
         </div>
 
