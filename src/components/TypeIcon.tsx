@@ -213,7 +213,7 @@ export function TypeIconSelect({
 
   const option = (chosen: boolean) =>
     cn(
-      'grid h-7 place-items-center rounded border bg-white transition hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
+      'grid h-7 place-items-center rounded border bg-surface transition hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
       chosen ? 'border-indigo-600 ring-2 ring-indigo-600/40' : 'border-slate-200 text-slate-500',
     )
 
@@ -230,7 +230,7 @@ export function TypeIconSelect({
         title={label}
         style={CurrentGlyph && accent ? { color: accent } : undefined}
         className={cn(
-          'flex items-center justify-center gap-0.5 rounded-md border border-slate-200 bg-white transition hover:border-slate-300 hover:text-slate-700',
+          'flex items-center justify-center gap-0.5 rounded-md border border-slate-200 bg-surface transition hover:border-slate-300 hover:text-slate-700',
           !CurrentGlyph && 'text-slate-400',
           size === 'sm' ? 'h-6 w-6' : 'h-7 w-7',
         )}
@@ -246,7 +246,7 @@ export function TypeIconSelect({
           role="group"
           aria-label={`${label} icon`}
           style={{ left: at.left, top: at.top, width: WIDTH }}
-          className="fixed z-[60] rounded-lg border border-slate-200 bg-white p-2 shadow-xl"
+          className="fixed z-[60] rounded-lg border border-slate-200 bg-surface p-2 shadow-xl"
         >
           <div className="grid grid-cols-6 gap-1.5">
             <button

@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
  */
 
 const FIELD =
-  'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-300'
+  'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-300'
 const BUTTON =
   'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40'
 const STATUS: Record<WebhookDeliveryView['status'], string> = {
@@ -128,7 +128,7 @@ export function WebhooksPanel() {
 
   return (
     <div className="space-y-3" data-webhooks-panel>
-      <section className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <section className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
         <h2 className="text-body font-semibold text-slate-900">Webhooks</h2>
         <p className="mt-1 max-w-2xl text-meta text-slate-600">
           Send signed events to a URL when work changes. A receiver verifies <code>X-Kanban-Signature</code> over
@@ -146,7 +146,7 @@ export function WebhooksPanel() {
               className={cn(FIELD, 'mt-1 block w-full')}
             />
           </label>
-          <button disabled={busy || !url.trim()} onClick={() => void create()} className={cn(BUTTON, 'bg-indigo-600 text-white hover:bg-indigo-500')}>
+          <button disabled={busy || !url.trim()} onClick={() => void create()} className={cn(BUTTON, 'bg-solid-indigo-600 text-white hover:bg-solid-indigo-500')}>
             Add endpoint
           </button>
         </div>
@@ -179,7 +179,7 @@ export function WebhooksPanel() {
           <div data-webhook-secret className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-meta text-amber-900">
             <p className="font-semibold">Signing secret for {secret.url}</p>
             <div className="mt-1 flex items-center gap-2">
-              <code className="min-w-0 flex-1 overflow-x-auto rounded bg-white/80 px-2 py-1 font-mono text-micro">{secret.secret}</code>
+              <code className="min-w-0 flex-1 overflow-x-auto rounded-md bg-surface/80 px-2 py-1 font-mono text-micro">{secret.secret}</code>
               <button
                 onClick={() => void navigator.clipboard?.writeText(secret.secret)}
                 className={BUTTON}
@@ -196,7 +196,7 @@ export function WebhooksPanel() {
         {notice && <p className="mt-3 rounded-md bg-emerald-50 px-2 py-1 text-meta text-emerald-800">{notice}</p>}
       </section>
 
-      <section className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <section className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-body font-semibold text-slate-900">Endpoints</h3>
           <span className="text-micro text-slate-500">{endpoints.length}</span>
@@ -235,7 +235,7 @@ export function WebhooksPanel() {
                 >
                   {entry.url}
                 </button>
-                <span className={cn('rounded px-1 py-px text-micro font-semibold ring-1', entry.active ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-slate-200')}>
+                <span className={cn('rounded-md px-1 py-px text-micro font-semibold ring-1', entry.active ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-slate-200')}>
                   {entry.active ? 'Active' : 'Paused'}
                 </span>
                 <span className="text-micro text-slate-500">
@@ -292,7 +292,7 @@ export function WebhooksPanel() {
         )}
       </section>
 
-      <section className="rounded-xl bg-white p-4 ring-1 ring-slate-200" data-webhook-deliveries>
+      <section className="rounded-xl bg-surface p-4 ring-1 ring-slate-200" data-webhook-deliveries>
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-body font-semibold text-slate-900">Recent deliveries</h3>
           <span className="text-micro text-slate-500">{endpoint?.url ?? 'Choose an endpoint'}</span>
@@ -329,7 +329,7 @@ export function WebhooksPanel() {
                   <tr key={delivery.id} className="border-t border-slate-100 align-top">
                     <td className="py-1 pr-2 font-mono text-micro text-slate-700">{delivery.eventType}</td>
                     <td className="py-1 pr-2">
-                      <span className={cn('rounded px-1 py-px text-micro font-semibold ring-1', STATUS[delivery.status])}>
+                      <span className={cn('rounded-md px-1 py-px text-micro font-semibold ring-1', STATUS[delivery.status])}>
                         {delivery.status}
                       </span>
                     </td>

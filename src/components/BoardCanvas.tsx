@@ -8,13 +8,16 @@ import { detailFor, type BoardDetail } from '@/domain/boardDetail'
 import { rootLane } from '@/domain/lanes'
 import { ageDays, initiativeScope } from '@/domain/filters'
 import { useCardLift } from '@/lib/useCardLift'
+import { COARSE_QUERY, matches } from '@/lib/viewport'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { usePanScroll } from '@/lib/usePanScroll'
 import { useDrag } from '@/lib/drag'
 import { buildBoardModel } from '@/domain/boardModel'
 import type { Item, Placement } from '@/domain/types'
-import { LaneBox, type Ctx } from './board/LaneBox'
+import { countInLane, LaneBox, PAGED_SCROLL, type Ctx } from './board/LaneBox'
+import { FlowStrip } from './board/ColumnStrip'
+import { stripColumns } from '@/domain/columnStrip'
 
 
 export interface BoardCanvasProps {
@@ -243,6 +246,9 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
       }
       dropCardAt(itemId, gap.laneId, gap.index)
     },
+    // A card held by touch and let go where it lifted asks for its menu: the long press a finger
+    // has instead of a right click.
+    onHoldRelease: (itemId, x, y) => openCardMenu(itemId, x, y),
   })
   const lifting = lift !== null
   // Measure before the lift's first render, while the card is still in its lane.
@@ -332,6 +338,12 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
         }
         return
       }
+      // While a selection is being made by touch, a tap is how a card joins it or leaves it: a
+      // finger has no Shift. A mouse keeps opening the card, as it always has.
+      if (useStore.getState().multiSelect.length > 0 && matches(COARSE_QUERY)) {
+        toggleMultiSelect(itemId)
+        return
+      }
       openItem(itemId)
     },
     openItem, splitLane, addLane, insertLaneAfter, duplicateLane, toggleCollapse, collapsedLanes, moveLane, setLaneOrientation, setLaneWip, setLaneKind, setLaneDescription, removeLane, renameLane,
@@ -363,8 +375,18 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
           }
           pan.handlers.onPointerDown(event)
         }}
+        // Every flow scrolls sideways on its own; on a handheld screen it pages one column at a
+        // time (see `PAGED_SCROLL`), and the strip in its header reads where it rests.
+        data-flow-scroll={flowId}
         className={cn(
-          'min-h-0 flex-1 overflow-auto py-1.5',
+          'min-h-0 flex-1 overflow-auto py-1',
+          detail === 'mini'
+            ? 'handheld:-mx-2 handheld:px-2'
+            : cn(
+                PAGED_SCROLL,
+                // A flow drawn as swimlanes pages its columns to the right of the rows' rail.
+                'handheld:overflow-y-hidden handheld:has-[[data-swimlane-root]]:scroll-pl-[calc(2rem+var(--spacing-board-gap))]',
+              ),
           // The surface is draggable, so it says so — and holds the selection still while
           // it is being dragged.
           pan.panning || lifting ? 'cursor-grabbing select-none' : 'cursor-grab',
@@ -385,7 +407,9 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
           role="tree"
           aria-label={boardName ? `${boardName} — ${flowName ?? 'cards'} lanes` : 'Lanes'}
           aria-describedby={`card-help-${flowId ?? 'cards'}`}
-          className="min-h-[120px] w-full min-w-min"
+          // No floor of its own: a column's header and its cell's floor are the flow's height, so
+          // a flow of tiles is as short as its tiles.
+          className="w-full min-w-min"
         >
           {root ? (
             <LaneBox
@@ -407,6 +431,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
   return (
     <>
       {canvas}
+      <FlowStrip columns={stripColumns(lanes, flowId, { countOf: (laneId) => countInLane(laneId, ctx), collapsed: collapsedLanes })} scroller={pan.ref} paging={detail !== 'mini'} />
       {lift && (
         <DragLayer
           html={lift.html}

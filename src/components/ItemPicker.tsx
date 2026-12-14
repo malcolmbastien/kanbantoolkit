@@ -179,7 +179,7 @@ export function ItemPicker({
         aria-expanded={open}
         title={`${label}: search by title or board`}
         className={cn(
-          'flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900',
+          'flex items-center gap-1.5 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900',
           triggerClassName ?? 'w-60',
         )}
       >
@@ -194,7 +194,7 @@ export function ItemPicker({
           <div
             ref={panelRef}
             data-item-picker
-            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl"
+            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface shadow-xl"
             style={{
               left: position.left,
               width: position.width,

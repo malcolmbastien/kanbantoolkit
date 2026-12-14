@@ -50,7 +50,7 @@ const SEGMENTS: Array<{ stage: Stage; color: string }> = [
   { stage: 'done', color: STAGE_COLOR.done },
   { stage: 'inProgress', color: STAGE_COLOR.inProgress },
   { stage: 'notStarted', color: STAGE_COLOR.notStarted },
-  { stage: 'backlog', color: '#cbd5e1' },
+  { stage: 'backlog', color: 'var(--color-slate-300)' },
 ]
 
 /** The order the bar and the initiative pips read in: delivered, under way, not begun, backlog. */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cardsIn, openBoard } from './support'
+import { cardsIn, openBoard, openCard } from './support'
 
 /**
  * The drawer's four edits, each asserted where it matters: **on the card**, after the drawer has
@@ -29,7 +29,7 @@ test('a title edited in the drawer is the card’s title', async ({ page }) => {
 
 test('a description is one rich editor, and the toolbar formats in place', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
 
   // One surface: the description is the editable text, not a raw field with a preview elsewhere.
   const editor = page.getByRole('textbox', { name: 'Description' })
@@ -53,7 +53,7 @@ test('a description is one rich editor, and the toolbar formats in place', async
 
   // The field is still markdown underneath: closing and reopening renders the same marks.
   await closeDrawer(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const reopened = page.getByRole('textbox', { name: 'Description' })
   await expect(reopened.locator('b, strong').first()).toContainText('One page')
   await expect(reopened.locator('em, i').first()).toBeVisible()
@@ -77,7 +77,7 @@ test('the description placeholder leaves when the editor is active', async ({ pa
 
 test('markdown shortcuts format the description as it is typed', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const editor = page.getByRole('textbox', { name: 'Description' })
   await editor.click()
   await page.keyboard.press('Control+A')
@@ -95,7 +95,7 @@ test('markdown shortcuts format the description as it is typed', async ({ page }
 
   // The shortcuts wrote markdown: reopening renders the same heading and list.
   await closeDrawer(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const reopened = page.getByRole('textbox', { name: 'Description' })
   await expect(reopened.locator('h1')).toHaveText('Plan')
   await expect(reopened.locator('ul li')).toHaveCount(2)
@@ -103,7 +103,7 @@ test('markdown shortcuts format the description as it is typed', async ({ page }
 
 test('typed markdown marks format in place', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const editor = page.getByRole('textbox', { name: 'Description' })
   await editor.click()
   await page.keyboard.press('Control+A')
@@ -117,7 +117,7 @@ test('typed markdown marks format in place', async ({ page }) => {
 
 test('inline code in the description stays code', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const editor = page.getByRole('textbox', { name: 'Description' })
 
   await editor.click()
@@ -129,13 +129,13 @@ test('inline code in the description stays code', async ({ page }) => {
   await expect(editor.locator('code')).toHaveText('Run the tests')
 
   await closeDrawer(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   await expect(page.getByRole('textbox', { name: 'Description' }).locator('code')).toHaveText('Run the tests')
 })
 
 test('the description toolbar adds a link, a list and a heading', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const editor = page.getByRole('textbox', { name: 'Description' })
 
   // A link wraps the selection; a bare address becomes an https link.
@@ -182,7 +182,7 @@ test('a tag added in the drawer is on the card', async ({ page }) => {
 
 test('a field is as wide as what it holds, and its chips stay inside it', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-payment-retries"]').click()
+  await openCard(page, 'st-payment-retries')
   const panel = page.locator('[data-item-panel]')
   await expect(panel.getByLabel('Title')).toBeVisible()
 
@@ -348,7 +348,7 @@ test('a pip on an initiative opens the child and brings it into view', async ({ 
 
 test('Overview keeps a compact parent line that opens Relationships', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const panel = page.locator('[data-item-panel]')
 
   const line = panel.getByTitle('Parent and relationships')
@@ -383,7 +383,7 @@ test('the dependency picker leaves filed-away work out', async ({ page }) => {
   await page.keyboard.press('Escape')
 
   // An active card's picker does not offer it, even by its own title.
-  await page.locator('[data-card-id="st-payment-retries"]').click()
+  await openCard(page, 'st-payment-retries')
   const other = page.locator('[data-item-panel]')
   await other.getByRole('button', { name: 'Relationships', exact: true }).click()
   await other.getByRole('button', { name: 'Add a dependency' }).click()
@@ -396,7 +396,7 @@ test('the dependency picker offers only links across the hierarchy', async ({ pa
   await openBoard(page)
   // A card inside Billing migration: its own initiative is its parent, so it is not a place the
   // card can wait on, and neither is the card itself.
-  await page.locator('[data-card-id="st-payment-retries"]').click()
+  await openCard(page, 'st-payment-retries')
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toHaveAttribute('aria-label', 'Card details: Payment retries on soft decline')
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
@@ -525,7 +525,7 @@ test('Connect a card dims the cards the initiative already holds, and links on a
 
   // The click is the answer: the card joins the initiative and the pick ends, and the board
   // returns to its normal reading.
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   await expect(page.locator('[data-child-pick]')).toHaveCount(0)
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toContainText('Billing migration')

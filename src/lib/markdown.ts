@@ -11,12 +11,12 @@ export function renderMarkdown(md: string): string {
   // Pull fenced code blocks out first so their contents aren't parsed as markdown.
   const blocks: string[] = []
   let text = md.replace(/```([\s\S]*?)```/g, (_m, code: string) => {
-    blocks.push(`<pre class="overflow-x-auto rounded bg-slate-100 p-2 text-[11px]"><code>${esc(code.replace(/^\n/, ''))}</code></pre>`)
+    blocks.push(`<pre class="overflow-x-auto rounded-md bg-slate-100 p-2 text-[11px]"><code>${esc(code.replace(/^\n/, ''))}</code></pre>`)
     return `@@CB${blocks.length - 1}@@`
   })
 
   text = esc(text)
-  text = text.replace(/`([^`]+)`/g, '<code class="rounded bg-slate-100 px-1">$1</code>')
+  text = text.replace(/`([^`]+)`/g, '<code class="rounded-md bg-slate-100 px-1">$1</code>')
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>')
   text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label: string, target: string) => {

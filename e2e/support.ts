@@ -47,6 +47,20 @@ export async function cardsIn(page: Page, name: string, flow?: string): Promise<
 }
 
 /**
+ * Open a card by pressing its face.
+ *
+ * A press in the middle of a Full card can land on a checklist line or an exit criterion, which
+ * ticks in place and does not open the card. The title is always the card's upper part, so a tall
+ * card is pressed there; a one-line row or a tile has nothing else to hit and is pressed in its middle.
+ */
+export async function openCard(page: Page, cardId: string): Promise<void> {
+  const card = page.locator(`[data-card-id="${cardId}"]`).first()
+  const box = await card.boundingBox()
+  if (box && box.height > 48) await card.click({ position: { x: Math.min(24, box.width / 2), y: 34 } })
+  else await card.click()
+}
+
+/**
  * The one way in for new work: the footer button of a lane.
  *
  * The button repeats — every column has one — so it is found by the name a screen reader hears,

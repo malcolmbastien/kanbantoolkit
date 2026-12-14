@@ -122,8 +122,8 @@ export function PersonPicker({ users, exclude = [], onPick, label, placeholder =
         className={cn(
           'w-full text-meta outline-none transition',
           bare
-            ? 'bg-transparent px-0.5 py-0.5 focus:ring-0'
-            : 'rounded-lg border border-slate-200 bg-white px-2 py-1 focus:ring-2 focus:ring-indigo-400',
+            ? 'bg-transparent px-0.5 py-0.5 focus:ring-0 pointer-coarse:min-h-11'
+            : 'rounded-lg border border-slate-200 bg-surface px-2 py-1 focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11',
         )}
       />
 
@@ -133,7 +133,7 @@ export function PersonPicker({ users, exclude = [], onPick, label, placeholder =
           role="listbox"
           aria-label="People in this workspace"
           className={cn(
-            'absolute left-0 z-20 max-h-64 w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-slate-300 bg-white py-1 shadow-xl',
+            'absolute left-0 z-20 max-h-64 w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-slate-300 bg-surface py-1 shadow-xl',
             up ? 'bottom-full mb-1' : 'top-full mt-1',
           )}
         >

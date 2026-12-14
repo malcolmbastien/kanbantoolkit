@@ -8,6 +8,8 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 
 import { Overlays } from './components/Overlays'
 import { TopBar } from './components/TopBar'
+import { ViewBar } from './components/ViewBar'
+import { boardViews, viewBarSplit } from './components/boardViews'
 import { boardCardTypeId, canAddInitiative, initiativeTypeId, isAggregating } from './domain/board'
 import { cardsFlows, initiativesFlow } from './domain/flows'
 import { leafLanes } from './domain/lanes'
@@ -18,6 +20,8 @@ import { useVocabularySync } from './lib/vocabularySync'
 import { draftChanged, isBoardSurface, useStore } from './store'
 import { viewOf } from './lib/url'
 import { headingFor } from './lib/title'
+import { cn } from './lib/utils'
+import { HANDHELD_QUERY, matches, useHandheld, usePhone } from './lib/viewport'
 
 /**
  * The board is the app's own path, so it is downloaded with the app. The workspace home — the
@@ -46,6 +50,13 @@ const ReasonDialog = lazy(() => import('./components/ReasonDialog').then((m) => 
 function ViewLoading() {
   return <div aria-busy="true" className="h-full w-full" />
 }
+
+/**
+ * A side panel's placeholder while its code arrives: the panel's own place — a column beside the
+ * board, or the whole of a handheld screen — so nothing flashes at the column's width first.
+ */
+const PANEL_LOADING =
+  'h-full w-[460px] shrink-0 border-l border-slate-300 handheld:fixed handheld:inset-0 handheld:z-[46] handheld:h-auto handheld:w-auto handheld:border-0'
 
 export default function App() {
   const boards = useStore((s) => s.boards)
@@ -141,6 +152,12 @@ export default function App() {
       if (s.multiSelect.length > 0) s.clearMultiSelect()
       else if (s.selectedItemId) s.openItem(null)
     }
+    // What pressed last. The rule below listens to `mousedown`, which a finger sends only for a tap
+    // (a swipe sends none), so it is the pointer event before it that says whether it was a mouse.
+    let pointer = 'mouse'
+    const onPointer = (e: PointerEvent) => {
+      pointer = e.pointerType
+    }
     const onDown = (e: MouseEvent) => {
       const s = useStore.getState()
       if (s.multiSelect.length === 0 && !s.selectedItemId) return
@@ -162,18 +179,35 @@ export default function App() {
         target?.closest('[data-board-search]') ||
         target?.closest('[data-detail-dial]') ||
         target?.closest('[data-connections-toggle]') ||
-        target?.closest('[data-timeline-controls]')
+        target?.closest('[data-board-actions]') ||
+        target?.closest('[data-timeline-controls]') ||
+        // How a finger reaches another column — the strip, a column's header, the flow's — so a
+        // selection made in one column can take in a card from the next. The strip is only on a
+        // handheld screen; a header is everywhere, and for a mouse it stays empty board.
+        target?.closest('[data-column-strip]') ||
+        (pointer !== 'mouse' && (target?.closest('[data-flow-header]') || target?.closest('[data-lane-header]'))) ||
+        // A sheet, its veil and the search layer are the shell's own layers over the board: a press
+        // there answers them, and leaves the open card and the selection as they were.
+        target?.closest('[data-sheet]') ||
+        target?.closest('[data-sheet-scrim]') ||
+        target?.closest('[data-search-layer]')
       ) {
         return
       }
       if (s.multiSelect.length > 0) {
         s.clearMultiSelect()
-      } else s.openItem(null)
+      } else if (!matches(HANDHELD_QUERY)) {
+        // A handheld screen's panel covers the screen and closes from its own Close: a press
+        // outside it is a press on a dialog above it, never on the board it hides.
+        s.openItem(null)
+      }
     }
     window.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer, true)
     document.addEventListener('mousedown', onDown)
     return () => {
       window.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer, true)
       document.removeEventListener('mousedown', onDown)
     }
   }, [])
@@ -183,6 +217,37 @@ export default function App() {
   // A portfolio connects the initiatives that already exist rather than making new ones,
   // so neither the palette nor the toolbar offers a way to make one there.
   const addsInitiatives = canAddInitiative(boards.find((b) => b.id === boardId))
+
+  // The board's views, said once for the wide bar and for the phone's view bar at the foot.
+  const phone = usePhone()
+
+  /**
+   * What covers a handheld screen. On a wide window the card, filters and activity share one column
+   * beside the board and My work a second one; on a handheld screen each is the whole screen, so
+   * the shell, the banners, the view and the view bar behind are inert until it closes. A card,
+   * the filters or the activity cover My work, which comes back when they close.
+   */
+  const handheld = useHandheld()
+  const drawer = showFilters && boardSurface ? 'filters' : showBoardActivity && boardSurface ? 'activity' : selectedItemId ? 'card' : null
+  const covered = handheld && (drawer !== null || showMyWork)
+  const views = boardViews({
+    board: boards.find((b) => b.id === boardId),
+    showDashboard,
+    showTimeline,
+    showArchive,
+    showSearch,
+    showMetrics,
+    showBoards,
+    showAdmin,
+    onShowBoard: () => setView('board'),
+    onShowDashboard: () => setView('dashboard'),
+    onShowTimeline: () => setView('timeline'),
+    onShowMetrics: () => setView('flow'),
+    onShowArchive: () => setView('archive'),
+    onShowSearch: () => setView('search'),
+  })
+  // Home and Admin belong to the organisation, not to a board, so they have no board's views.
+  const viewBar = phone && !showBoards && !showAdmin ? viewBarSplit(views).bar : []
 
   /**
    * The seam a board's WIP policy intercepts. The place a drop offered travels with it, because
@@ -277,6 +342,7 @@ export default function App() {
           <CommandPalette onNewCard={quickAdd} onNewInitiative={quickAddInitiative} onGoToBoards={goToBoards} makesCards={makesCards} addsInitiatives={addsInitiatives} />
         </Suspense>
       </ErrorBoundary>
+      <div className="contents" inert={covered}>
       <TopBar
         boards={boards}
         boardId={boardId}
@@ -290,12 +356,7 @@ export default function App() {
         showBoards={showBoards}
         showAdmin={showAdmin}
         onSelectBoard={selectBoard}
-        onShowBoard={() => setView('board')}
-        onShowDashboard={() => setView('dashboard')}
-        onShowTimeline={() => setView('timeline')}
-        onShowMetrics={() => setView('flow')}
-        onShowArchive={() => setView('archive')}
-        onShowSearch={() => setView('search')}
+        views={views}
         onGoToBoards={goToBoards}
         onEditBoard={beginEdit}
         onSaveEdit={saveEdit}
@@ -309,9 +370,17 @@ export default function App() {
       <StorageBanner />
       <QuarantineBanner />
       <StaleTabBanner />
+      </div>
 
-      <div className="flex min-h-0 flex-1">
-        <main aria-label={heading} className="min-w-0 flex-1">
+      {/* The view and the panels beside it keep clear of the screen's sides — a phone on its side
+          has its notch there — and of its foot where no view bar stands between them and it. */}
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 pl-[var(--safe-left)] pr-[var(--safe-right)]',
+          viewBar.length === 0 && 'pb-[var(--safe-bottom)]',
+        )}
+      >
+        <main aria-label={heading} inert={covered} className="min-w-0 flex-1">
           {view !== 'boards' && view !== 'admin' && (
             <h1 className="sr-only">
               {heading}
@@ -343,35 +412,47 @@ export default function App() {
             sidebar at the far right, so a card opened from it leaves the list where it was. */}
         {showFilters && boardSurface ? (
           <ErrorBoundary label="The filters">
-            <Suspense fallback={<aside aria-busy="true" className="h-full w-[460px] shrink-0 border-l border-slate-300 bg-slate-100" />}>
+            <Suspense fallback={<aside aria-busy="true" className={`${PANEL_LOADING} bg-slate-50`} />}>
               <FilterPanel />
             </Suspense>
           </ErrorBoundary>
         ) : showBoardActivity && boardSurface ? (
           <ErrorBoundary label="Board activity">
-            <Suspense fallback={<aside aria-busy="true" className="h-full w-[460px] shrink-0 border-l border-slate-300 bg-slate-100" />}>
+            <Suspense fallback={<aside aria-busy="true" className={`${PANEL_LOADING} bg-slate-50`} />}>
               <BoardActivityPanel />
             </Suspense>
           </ErrorBoundary>
         ) : selectedItemId ? (
           <ErrorBoundary label="The card panel">
-            <Suspense
-              fallback={<aside aria-busy="true" className="h-full w-[460px] shrink-0 border-l border-slate-300 bg-white" />}
-            >
+            <Suspense fallback={<aside aria-busy="true" className={`${PANEL_LOADING} bg-surface`} />}>
               <ItemPanel key={selectedItemId} itemId={selectedItemId} />
             </Suspense>
           </ErrorBoundary>
         ) : null}
         {showMyWork ? (
-          <ErrorBoundary label="My work">
-            <Suspense
-              fallback={<aside aria-busy="true" className="h-full w-[420px] shrink-0 border-l-2 border-sky-300 bg-slate-50" />}
-            >
-              <MyWorkView />
-            </Suspense>
-          </ErrorBoundary>
+          <div className="contents" inert={handheld && drawer !== null}>
+            <ErrorBoundary label="My work">
+              <Suspense
+                fallback={
+                  <aside
+                    aria-busy="true"
+                    className="h-full w-[420px] shrink-0 border-l-2 border-sky-300 bg-slate-50 handheld:fixed handheld:inset-0 handheld:z-[45] handheld:h-auto handheld:w-auto handheld:border-0"
+                  />
+                }
+              >
+                <MyWorkView />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
         ) : null}
       </div>
+
+      {/* In the page's column, not over it: what the board draws ends above it. */}
+      {viewBar.length > 0 && (
+        <div className="contents" inert={covered}>
+          <ViewBar views={viewBar} disabled={editMode} />
+        </div>
+      )}
 
       {showBoardSettings && (
         <Suspense fallback={null}>

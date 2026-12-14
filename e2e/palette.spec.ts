@@ -55,6 +55,28 @@ test('blocking from the palette asks for a reason, and the card carries it', asy
   await expect(page.locator('[data-card-id="st-pricing-experiment"]')).toContainText('Needs a pricing decision')
 })
 
+test('a due date is set from the palette with its Set button, and cleared with Clear', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-pricing-experiment"]').click()
+  await palette(page)
+  await page.getByLabel('Command palette query').fill('due date')
+  await page.keyboard.press('Enter')
+
+  // A date field has no Enter on a touch keyboard: the prompt carries its own answer buttons.
+  const day = page.getByLabel('Due date for Split the pricing experiment framework')
+  await expect(day).toBeVisible()
+  await day.fill('2027-03-15')
+  await page.getByRole('button', { name: 'Set', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0)
+  await expect(page.locator('[data-panel="card"]').getByLabel('Due date', { exact: true })).toHaveValue('2027-03-15')
+
+  await palette(page)
+  await page.getByLabel('Command palette query').fill('due date')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await expect(page.locator('[data-panel="card"]').getByLabel('Due date', { exact: true })).toHaveValue('')
+})
+
 test('a move into a full block column is refused with the board’s own words', async ({ page }) => {
   await openBoard(page)
 

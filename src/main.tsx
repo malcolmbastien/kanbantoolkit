@@ -7,8 +7,12 @@ import { installErrorHandlers } from './lib/errors'
 import { startSnapshotSchedule } from './lib/snapshots'
 import { measureStorage, verifyStorage } from './lib/storage'
 import { listenForTabs } from './lib/tabSync'
+import { startTheme } from './lib/theme'
 import { PERSIST_KEY, PERSIST_VERSION, adoptWorkspace, persistedSlice, useStore } from './store'
 import './index.css'
+
+// The theme is on the document before anything is drawn, so a dark screen never flashes light.
+startTheme()
 
 // Nothing the app throws goes unnoticed: both handlers report to the endpoint, which keeps the
 // message and the stack and nothing about the workspace.

@@ -25,7 +25,7 @@ interface Member {
 }
 
 const FIELD =
-  'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
+  'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
 const LABEL = 'block text-micro font-semibold uppercase tracking-wide text-slate-500'
 const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
 
@@ -183,7 +183,7 @@ export function MembersPanel() {
   const adminCount = members.filter((member) => member.role === 'admin' && member.status === 'active').length
 
   return (
-    <section className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+    <section className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="text-body font-semibold text-slate-900">People</h2>
         <span className="text-meta text-slate-500">{members.length} in this workspace</span>
@@ -283,7 +283,7 @@ export function MembersPanel() {
       {issued && (
         <div className="mt-2 flex items-center gap-1.5">
           <input readOnly value={issued} aria-label="Invitation link" className={cn(FIELD, 'w-full text-micro')} onFocus={(event) => event.target.select()} />
-          <button onClick={() => void copy()} className="flex shrink-0 items-center gap-1 rounded-md bg-slate-900 px-2 py-1 text-meta font-medium text-white hover:bg-slate-800">
+          <button onClick={() => void copy()} className="flex shrink-0 items-center gap-1 rounded-md bg-solid-slate-900 px-2 py-1 text-meta font-medium text-white hover:bg-solid-slate-800">
             {copied ? <Check size={12} /> : <Copy size={12} />} Copy
           </button>
           <span role="status" aria-live="polite" className="text-micro text-emerald-700">

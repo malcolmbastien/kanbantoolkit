@@ -26,8 +26,35 @@ const mix = (hex: string, onto: string, amount: number) =>
  * board was reading the column, not the card. Compositing it here means a card is the colour it
  * says it is, wherever it sits.
  */
-export function tintOn(hex: string, alpha: number, base = '#ffffff'): string {
+export function tintOnHex(hex: string, alpha: number, base = '#ffffff'): string {
   return mix(hex, base, 1 - alpha)
+}
+
+/**
+ * The card surface of the dark theme, as the hex `--color-surface` resolves to in `dark.css`
+ * (`oklch(0.25 0.022 258)`). A tint is composited in script, so the script has to know what it
+ * is compositing onto; the two are kept in step by `legibility.test.ts`.
+ */
+export const DARK_SURFACE = '#1b222c'
+
+/**
+ * A value for a `style`, with a light answer and a dark one.
+ *
+ * A colour chosen by a person — a type's, a tag's — cannot be a class, and a tint of it is a
+ * different colour on a dark card than on a white one. The theme sets two switches
+ * (`--theme-light`, `--theme-dark`; see `dark.css`): the one in force is `initial`, so its `var()`
+ * falls through to the fallback, and the other is empty and contributes nothing.
+ */
+export function themed(light: string, dark: string): string {
+  return `var(--theme-light, ${light}) var(--theme-dark, ${dark})`
+}
+
+/**
+ * The same tint for a `style`: over white in the light theme, over the dark card in the dark one.
+ * A dark surface swallows a wash, so the dark answer carries a little more of the colour.
+ */
+export function tintOn(hex: string, alpha: number): string {
+  return themed(tintOnHex(hex, alpha), tintOnHex(hex, Math.min(1, alpha * 1.25), DARK_SURFACE))
 }
 
 /** Objective status chip. */
@@ -41,9 +68,9 @@ export const OBJECTIVE_STATUS_STYLES: Record<Objective['status'], string> = {
 /** The dot a status wears in a picker or a chip, so the four states read apart at a glance. */
 export const OBJECTIVE_STATUS_DOT: Record<Objective['status'], string> = {
   draft: 'bg-slate-400',
-  active: 'bg-indigo-500',
-  archived: 'bg-emerald-500',
-  cancelled: 'bg-rose-500',
+  active: 'bg-solid-indigo-500',
+  archived: 'bg-solid-emerald-500',
+  cancelled: 'bg-solid-rose-500',
 }
 
 /**
@@ -55,7 +82,7 @@ export const PORTFOLIO_RISK_STYLES: Record<PortfolioRisk, { row: string }> = {
   unserved: { row: 'bg-amber-50/50' },
   atRisk: { row: 'bg-rose-50/50' },
   watch: { row: 'bg-yellow-50/40' },
-  onTrack: { row: 'bg-white' },
+  onTrack: { row: 'bg-surface' },
 }
 
 /** WCAG relative luminance. */
@@ -127,13 +154,30 @@ export function chipColors(hex: string): { background: string; color: string } {
  * `chipColors`' own — the first shade that reaches the floor — because a colour nobody chose for a
  * background must not decide whether a word can be read.
  */
-export function softChipColors(hex: string): { background: string; color: string } {
-  const background = tintOn(hex, 0.16)
+export function softChipColorsHex(hex: string, theme: 'light' | 'dark' = 'light'): { background: string; color: string } {
+  if (theme === 'dark') {
+    // The same walk from the other side: a wash over the dark card, and the hue lifted toward
+    // white until its words clear the floor.
+    const background = tintOnHex(hex, 0.22, DARK_SURFACE)
+    for (let alpha = 0.7; alpha >= 0.05; alpha -= 0.05) {
+      const color = tintOnHex(hex, alpha, '#ffffff')
+      if (contrastRatio(background, color) >= CONTRAST_FLOOR) return { background, color }
+    }
+    return { background, color: '#ffffff' }
+  }
+  const background = tintOnHex(hex, 0.16)
   for (let alpha = 0.5; alpha >= 0.05; alpha -= 0.05) {
-    const color = tintOn(hex, alpha, INK)
+    const color = tintOnHex(hex, alpha, INK)
     if (contrastRatio(background, color) >= CONTRAST_FLOOR) return { background, color }
   }
   return { background, color: INK }
+}
+
+/** The soft chip for a `style`, in whichever theme is drawn. */
+export function softChipColors(hex: string): { background: string; color: string } {
+  const light = softChipColorsHex(hex, 'light')
+  const dark = softChipColorsHex(hex, 'dark')
+  return { background: themed(light.background, dark.background), color: themed(light.color, dark.color) }
 }
 
 /**
@@ -220,7 +264,7 @@ export function nextUnusedColor(
  * amber. The palette is `HEALTH_META`'s, so a card, a drawer and the dashboard say the same thing
  * in the same colour.
  */
-export const FLAG_BADGE_SHAPE = 'shrink-0 rounded px-1.5 py-0.5 text-micro'
+export const FLAG_BADGE_SHAPE = 'shrink-0 rounded-md px-1.5 py-0.5 text-micro'
 
 export const FLAG_BADGE: Record<'risk' | 'watch', string> = {
   risk: 'bg-rose-50 font-semibold text-rose-700 ring-1 ring-rose-200',
@@ -266,38 +310,50 @@ export function stageChip(stage: Stage): string {
 export const BUCKET_DOT: Record<Stage, string> = {
   backlog: 'bg-slate-400',
   notStarted: 'bg-blue-400',
-  inProgress: 'bg-violet-500',
-  done: 'bg-emerald-500',
+  inProgress: 'bg-solid-violet-500',
+  done: 'bg-solid-emerald-500',
 }
 
 /** Top accent colour for a top-level column, by workflow stage. */
 export const STAGE_ACCENT: Record<Stage, string> = STAGE_COLOR
 
 /**
- * A cards column's own reading: a light ground, a thin stage-coloured edge and a dark header in
- * the stage's colour. The accent is the header now, not a bar above the column, and the count sits
- * on the dark header as a small translucent pill.
+ * A cards column's own reading: a light ground, a thin stage-coloured edge and a header in the
+ * stage's hue. The header is a *tint* of that hue with dark text, not a saturated bar: sixteen
+ * full-strength bars on one screen out-shouted the cards they name, and white text on a mid-tone
+ * fill left the count pills under 4.5:1. The tint is one step above the column's own ground, so
+ * the stage still reads from the header, and the full-strength fills are kept for a state — a
+ * breach (`WIP_SURFACE.over`) — which is why a breach now stands out instead of being one of many.
+ *
+ * `fold` is the collapse control's colour on that header.
  */
-export const STAGE_COLUMN: Record<Stage, { surface: string; header: string; count: string }> = {
+export const STAGE_COLUMN: Record<
+  Stage,
+  { surface: string; header: string; count: string; fold: string }
+> = {
   backlog: {
     surface: 'border-slate-200 bg-slate-100/60',
-    header: 'bg-slate-600 text-white',
-    count: 'bg-white/20 text-white ring-1 ring-white/30',
+    header: 'bg-slate-200/80 text-slate-800 ring-1 ring-inset ring-slate-300',
+    count: 'bg-surface text-slate-700 ring-1 ring-slate-300',
+    fold: 'text-slate-600 hover:bg-slate-300/60 hover:text-slate-900',
   },
   notStarted: {
     surface: 'border-blue-200 bg-blue-50/50',
-    header: 'bg-blue-600 text-white',
-    count: 'bg-white/20 text-white ring-1 ring-white/30',
+    header: 'bg-blue-100 text-blue-900 ring-1 ring-inset ring-blue-300',
+    count: 'bg-surface text-blue-800 ring-1 ring-blue-300',
+    fold: 'text-blue-700 hover:bg-blue-200/70 hover:text-blue-950',
   },
   inProgress: {
     surface: 'border-violet-200 bg-violet-50/40',
-    header: 'bg-violet-600 text-white',
-    count: 'bg-white/20 text-white ring-1 ring-white/30',
+    header: 'bg-violet-100 text-violet-900 ring-1 ring-inset ring-violet-300',
+    count: 'bg-surface text-violet-800 ring-1 ring-violet-300',
+    fold: 'text-violet-700 hover:bg-violet-200/70 hover:text-violet-950',
   },
   done: {
     surface: 'border-emerald-200 bg-emerald-50/40',
-    header: 'bg-emerald-700 text-white',
-    count: 'bg-white/20 text-white ring-1 ring-white/30',
+    header: 'bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-300',
+    count: 'bg-surface text-emerald-800 ring-1 ring-emerald-300',
+    fold: 'text-emerald-700 hover:bg-emerald-200/70 hover:text-emerald-950',
   },
 }
 
@@ -325,7 +381,7 @@ export const STAGE_STACK: Record<Stage, string> = {
  *   page     `bg-board-ground` — the ground, a touch lighter than slate-300, still a clear
  *                                step below white;
  *   column   these tints     — an object on the ground, still light;
- *   card     `bg-white`      — the brightest plane, lifted by its shadow.
+ *   card     `bg-surface`      — the brightest plane, lifted by its shadow.
  *
  * The card is what a person reads, so it is the only pure white on the board. A tint
  * that drifts back towards white takes that away: the columns stop being objects and
@@ -361,10 +417,10 @@ export const STAGE_PILL: Record<Stage, string> = {
 
 /** The dot that marks a lane's stage in its header. */
 export const STAGE_DOT: Record<Stage, string> = {
-  backlog: 'bg-slate-500',
-  notStarted: 'bg-blue-500',
-  inProgress: 'bg-violet-600',
-  done: 'bg-emerald-600',
+  backlog: 'bg-solid-slate-500',
+  notStarted: 'bg-solid-blue-500',
+  inProgress: 'bg-solid-violet-600',
+  done: 'bg-solid-emerald-600',
 }
 
 /**
@@ -372,7 +428,7 @@ export const STAGE_DOT: Record<Stage, string> = {
  * answers, in the two colours the ramp gives them and the grey it starts from.
  */
 export function statusDot(status: { resolved: boolean; started: boolean }): string {
-  return status.resolved ? 'bg-emerald-600' : status.started ? 'bg-violet-600' : 'bg-slate-400'
+  return status.resolved ? 'bg-solid-emerald-600' : status.started ? 'bg-solid-violet-600' : 'bg-slate-400'
 }
 
 /**
@@ -383,8 +439,8 @@ export function statusDot(status: { resolved: boolean; started: boolean }): stri
  * breach, and that is where the board uses the rose warning language.
  */
 export const WIP_PILL = {
-  over: 'bg-white text-rose-700 ring-1 ring-rose-200',
-  at: 'bg-white text-amber-900 ring-1 ring-amber-300',
+  over: 'bg-surface text-rose-700 ring-1 ring-rose-200',
+  at: 'bg-surface text-amber-900 ring-1 ring-amber-300',
 } as const
 
 /**
@@ -401,14 +457,15 @@ export const WIP_PILL = {
  */
 export const WIP_SURFACE = {
   over: {
-    lane:
-      'border-2 border-rose-400 bg-rose-50/40 shadow-[0_0_0_1px_rgba(225,29,72,0.2),0_4px_12px_rgba(225,29,72,0.06)]',
-    cell: 'border-2 border-rose-400 bg-rose-50/40',
-    header: 'border border-rose-300 bg-rose-600 text-white shadow-sm',
-    stripe: 'bg-rose-600 text-white',
+    // A neutral ground, not a rose wash: a blocked card is `bg-rose-50`, and on a rose-tinted
+    // column it all but disappeared. The breach says itself with the edge, the tape and the words.
+    lane: 'border-2 border-rose-400 bg-surface/50',
+    cell: 'border-2 border-rose-400 bg-surface/50',
+    header: 'border border-rose-300 bg-solid-rose-600 text-white shadow-sm',
+    stripe: 'bg-solid-rose-600 text-white',
     hazard:
       'repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0 8px, rgba(0,0,0,0.12) 8px 16px)',
-    rule: 'border-rose-500/50 bg-rose-700 text-rose-100',
+    rule: 'border-rose-500/50 bg-solid-rose-700 text-white',
     label: 'Over WIP limit',
   },
   at: {
@@ -444,32 +501,32 @@ export const BAND_ACCENT: Record<
 > = {
   team: {
     section: 'border-emerald-300 bg-emerald-50/60',
-    header: 'border-emerald-300 bg-emerald-800',
-    subtitle: 'text-emerald-200',
+    header: 'border-emerald-300 bg-solid-emerald-800',
+    subtitle: 'text-white/80',
     column: 'border-emerald-200 bg-emerald-50/70',
-    columnHeader: 'bg-emerald-700 text-white',
-    columnCount: 'text-emerald-200',
-    dot: 'bg-emerald-600',
+    columnHeader: 'bg-solid-emerald-700 text-white',
+    columnCount: 'text-white/80',
+    dot: 'bg-solid-emerald-600',
     rule: 'border-emerald-200',
   },
   program: {
     section: 'border-sky-300 bg-sky-50/60',
-    header: 'border-sky-300 bg-sky-800',
-    subtitle: 'text-sky-200',
+    header: 'border-sky-300 bg-solid-sky-800',
+    subtitle: 'text-white/80',
     column: 'border-sky-200 bg-sky-50/70',
-    columnHeader: 'bg-sky-700 text-white',
-    columnCount: 'text-sky-200',
-    dot: 'bg-sky-600',
+    columnHeader: 'bg-solid-sky-700 text-white',
+    columnCount: 'text-white/80',
+    dot: 'bg-solid-sky-600',
     rule: 'border-sky-200',
   },
   portfolio: {
     section: 'border-violet-300 bg-violet-50/60',
-    header: 'border-violet-300 bg-violet-800',
-    subtitle: 'text-violet-200',
+    header: 'border-violet-300 bg-solid-violet-800',
+    subtitle: 'text-white/80',
     column: 'border-violet-200 bg-violet-50/70',
-    columnHeader: 'bg-violet-700 text-white',
-    columnCount: 'text-violet-200',
-    dot: 'bg-violet-600',
+    columnHeader: 'bg-solid-violet-700 text-white',
+    columnCount: 'text-white/80',
+    dot: 'bg-solid-violet-600',
     rule: 'border-violet-200',
   },
 }

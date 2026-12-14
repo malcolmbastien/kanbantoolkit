@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scatterReading } from './scatterChart'
+import { scatterFrame, scatterReading, WIDE_SCATTER_FRAME } from './scatterChart'
 import type { ScatterPoint } from './metrics'
 
 const point = (id: string, cycle: number, resolvedAt: number): ScatterPoint => ({
@@ -34,5 +34,39 @@ describe('the cycle-time scatter reading', () => {
     expect(reading.shown).toHaveLength(400)
     expect(reading.shown[0].id).toBe('p5')
     expect(reading.above).toBe(1)
+  })
+})
+
+describe('the frame the scatter is drawn in', () => {
+  it('keeps the wide chart’s own frame when no width is given', () => {
+    const frame = scatterFrame()
+    expect(frame).toEqual(WIDE_SCATTER_FRAME)
+    expect(frame.width).toBe(720)
+    expect(frame.hit).toBeUndefined()
+  })
+
+  it('draws a narrow chart one to one, with labels no smaller than 11 px', () => {
+    for (const width of [296, 324, 358]) {
+      const frame = scatterFrame(width)
+      expect(frame.width).toBe(width)
+      expect(frame.fontSize).toBeGreaterThanOrEqual(11)
+      expect(frame.plot.left).toBeGreaterThan(0)
+      expect(frame.plot.right).toBeLessThan(width)
+      expect(frame.plot.top).toBeGreaterThanOrEqual(frame.fontSize)
+      // Room under the plot for the date labels, and above the frame's foot.
+      expect(frame.height - frame.plot.bottom).toBeGreaterThanOrEqual(frame.fontSize + 6)
+    }
+  })
+
+  it('gives a narrow chart’s dots a 24 px target while they look as they did', () => {
+    const frame = scatterFrame(324)
+    expect(frame.dot).toBe(WIDE_SCATTER_FRAME.dot)
+    expect(2 * frame.hit!).toBeGreaterThanOrEqual(24)
+  })
+
+  it('never draws a plot narrower than it can label', () => {
+    const frame = scatterFrame(120)
+    expect(frame.plot.right - frame.plot.left).toBeGreaterThanOrEqual(160)
+    expect(frame.width).toBeGreaterThanOrEqual(frame.plot.right)
   })
 })

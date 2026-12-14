@@ -1,4 +1,78 @@
 @import 'tailwindcss';
+@import './dark.css';
+
+/* `dark:` for the few places a class has to differ by theme rather than a token. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Three conditions, three independent questions, and they are the only ones the layout asks.
+ *
+ * `phone`    a narrow window: the shell is the phone's own (one bar on top, the views at the foot).
+ * `handheld` a narrow *or short* window: a phone turned on its side is 844 × 390, which is no
+ *            longer `phone` but still has no room for a side panel, so panels cover the screen.
+ * `no-hover` a pointer that cannot hover: what a hover reveals must be on screen without it.
+ * A coarse pointer is Tailwind's own `pointer-coarse:`. The same values are in `lib/viewport.ts`
+ * for the few places a component's structure, not just its measures, depends on them: change one,
+ * change the other. 639.98px is Tailwind's `sm` breakpoint minus a hair, so `phone:` is exactly
+ * `max-sm:`'s span and a 640 px window is wide.
+ */
+@custom-variant phone {
+  @media (max-width: 639.98px) {
+    @slot;
+  }
+}
+
+@custom-variant handheld {
+  @media (max-width: 639.98px), (max-height: 479.98px) {
+    @slot;
+  }
+}
+
+/* A short window: a phone on its side. Its height is too precious to pin more than one row. */
+@custom-variant short {
+  @media (max-height: 479.98px) {
+    @slot;
+  }
+}
+
+/*
+ * `stack`: a column header whose name has its own line above its controls. The header says when, in
+ * `data-stack`: `mini` at Mini, which stacks only on a handheld screen, and `cramped` when a finger's
+ * controls on a wide screen left the name too little room (measured, `useHeaderStack` in `LaneBox`).
+ */
+@custom-variant stack {
+  @media (max-width: 639.98px), (max-height: 479.98px) {
+    [data-stack='mini'] & {
+      @slot;
+    }
+  }
+  [data-stack='cramped'] & {
+    @slot;
+  }
+}
+
+@custom-variant no-hover {
+  @media (hover: none) {
+    @slot;
+  }
+}
+
+/*
+ * `tap`: the touch floor. On a coarse pointer a control is at least 44 × 44 px, Apple's and
+ * Google's own minimum, however small its icon is drawn; a fine pointer is left exactly as it was.
+ * Put it on the control, not on a wrapper, so the area that answers a press is the area that grows.
+ * Inside a card and inside `data-dense` the floor is 24 × 24 and `tap` is not used.
+ */
+@utility tap {
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+[data-board-settings] :is(button, input:not([type="checkbox"], [type="radio"]), select) {
+  @apply tap;
+}
 
 @theme {
   --font-sans:
@@ -13,6 +87,59 @@
   --color-board-ground: #e9eef5;
 
   /*
+   * The surface a card, a panel and a field are drawn on. It was `bg-white`, which is a colour
+   * and not a role: a white card is a surface, a white label on a red badge is white. Naming the
+   * role is what lets the dark theme change one and leave the other alone.
+   */
+  --color-surface: #ffffff;
+
+  /*
+   * The ground a page of panels lies on — the dashboard, the timeline, the flow view, the archive.
+   * It was `bg-slate-200`, and slate-200 is also a rule, a track and an avatar: in the dark theme
+   * those get lighter than a panel, and a page ground has to stay below it.
+   */
+  --color-ground: #e2e8f0;
+
+  /*
+   * The veil behind a dialog. It was `bg-slate-900/50`, and slate-900 is ink: in the dark theme
+   * ink is light, and a veil that lightens the page puts the dialog behind fog.
+   */
+  --color-scrim: #0f172a;
+
+  /*
+   * Solid fills: a ground that carries white words — a primary button, the Blocked badge, an
+   * avatar, a tooltip. They keep their value in both themes, which is why they are their own
+   * tokens: the same step used as *ink* (`text-indigo-600`, `border-rose-400`) has to get lighter
+   * on a dark surface, and one variable cannot do both.
+   */
+  --color-solid-amber-500: oklch(76.9% 0.188 70.08);
+  --color-solid-amber-600: oklch(66.6% 0.179 58.318);
+  --color-solid-blue-500: oklch(62.3% 0.214 259.815);
+  --color-solid-emerald-500: oklch(69.6% 0.17 162.48);
+  --color-solid-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-solid-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-solid-emerald-800: oklch(43.2% 0.095 166.913);
+  --color-solid-indigo-500: oklch(58.5% 0.233 277.117);
+  --color-solid-indigo-600: oklch(51.1% 0.262 276.966);
+  --color-solid-indigo-700: oklch(45.7% 0.24 277.023);
+  --color-solid-rose-500: oklch(64.5% 0.246 16.439);
+  --color-solid-rose-600: oklch(58.6% 0.253 17.585);
+  --color-solid-rose-700: oklch(51.4% 0.222 16.935);
+  --color-solid-sky-500: oklch(68.5% 0.169 237.323);
+  --color-solid-sky-600: oklch(58.8% 0.158 241.966);
+  --color-solid-sky-700: oklch(50% 0.134 242.749);
+  --color-solid-sky-800: oklch(44.3% 0.11 240.79);
+  --color-solid-slate-500: oklch(55.4% 0.046 257.417);
+  --color-solid-slate-600: oklch(44.6% 0.043 257.281);
+  --color-solid-slate-700: oklch(37.2% 0.044 257.287);
+  --color-solid-slate-800: oklch(27.9% 0.041 260.031);
+  --color-solid-slate-900: oklch(20.8% 0.042 265.755);
+  --color-solid-violet-500: oklch(60.6% 0.25 292.717);
+  --color-solid-violet-600: oklch(54.1% 0.281 293.009);
+  --color-solid-violet-700: oklch(49.1% 0.27 292.581);
+  --color-solid-violet-800: oklch(43.2% 0.232 292.759);
+
+  /*
    * The type scale. Sizes used to be arbitrary — `text-[10px]` here, `text-[11px]` there,
    * `text-[9px]` in a few places — which is how the interface drifted below the size at which
    * text is readable. Five named steps, and nothing below `micro`.
@@ -23,18 +150,97 @@
   --text-micro: 11px;
   --text-meta: 12px;
   --text-body: 13px;
-  --text-title: 15px;
-  --text-heading: 18px;
+  --text-title: 14px;
+  --text-heading: 16px;
+
+  /*
+   * Corners. Tailwind's own steps (4 / 6 / 8 / 12 / 16 px) are drawn for roomy cards; on a dense
+   * board a 12px corner on a column and an 8px one on a 24px row read as soft and cost the eye its
+   * edges. The steps keep their order — a frame is never sharper than what it holds — and come down
+   * to a tight range, so `rounded-xl` on a column and `rounded-md` on a row still nest.
+   * Pills (`rounded-full`) are untouched: a count and an avatar are round on purpose.
+   *
+   * A bare `rounded` is the one corner Tailwind does not read from a token (a fixed 4px), which
+   * would make a chip as round as the card it sits on. The components say `rounded-md` instead.
+   */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 5px;
+  --radius-2xl: 6px;
+
+  /*
+   * The board's density. A board is read on a laptop, where every pixel of frame is a card not
+   * shown, so the measures that decide how much fits are named here rather than scattered as
+   * `p-3` and `gap-2` across the components: tuning the density is a change to this block.
+   * They are spacing tokens, so they read as utilities — `p-card-pad`, `gap-card-gap`,
+   * `min-h-cell-floor`, `min-w-lane-min`, `h-lane-head`.
+   */
+  --spacing-card-pad: 8px; /* a card's inner edge, at Full and Summary */
+  --spacing-card-gap: 6px; /* between two cards in a cell */
+  --spacing-card-gap-tight: 2px; /* between two Compact rows */
+  --spacing-board-gap: 8px; /* between columns, and between flows */
+  --spacing-lane-head: 26px; /* a column header's height */
+  --spacing-flow-head: 26px; /* a flow's own header line */
+  --spacing-lane-min: 176px; /* the narrowest a cell may get */
+  /* One column of a flow on a handheld screen: wide enough to read a card, narrow enough that the
+     next column's edge stays in view and says there is more. */
+  --spacing-lane-page: min(86vw, 22rem);
+  --spacing-cell-floor: 56px; /* an empty cell at Full and Summary: still a place to drop */
+  --spacing-cell-floor-tight: 36px; /* … at Compact */
+  --spacing-cell-floor-mini: 32px; /* … at Mini */
+  --spacing-compact-row: 24px; /* a Compact card */
 }
 
+/*
+ * The phone's type. A phone is read at arm's length, a step larger than a laptop is, so under
+ * `phone` every step of the scale gains a pixel (`micro` gains one, the rest follow); the names
+ * and their order stay. Written on `:root` after the theme so it wins over `@theme`'s own value.
+ */
+@media (max-width: 639.98px) {
+  :root {
+    --text-micro: 12px;
+    --text-meta: 13px;
+    --text-body: 15px;
+    --text-title: 16px;
+    --text-heading: 18px;
+  }
+}
+
+/*
+ * The screen's own edges. `env()` is the notch, the rounded corners and the home indicator; it is
+ * zero on every screen that has none. `--bottom-chrome` is what a floating bar or notice must clear
+ * at the foot of the window: the view bar and the home indicator below it while the shell shows the
+ * view bar (it sets the value), and the home indicator alone when there is none.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --bottom-chrome: var(--safe-bottom);
+}
+
+/*
+ * The app fills the window. `100%` of a phone's window is the *largest* it gets, with the address
+ * bar away, so the foot of the page sits under the bar; `dvh` follows the bar as it comes and goes.
+ */
 html,
 body,
 #root {
   height: 100%;
 }
 
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
 body {
-  @apply bg-slate-200 text-slate-800 antialiased;
+  @apply bg-ground text-slate-800 antialiased;
 
   /*
    * The fallback for anything that sets no size of its own. Without it a control that forgot
@@ -42,6 +248,18 @@ body {
    * which is how the panel's tabs ended up the biggest text in the panel.
    */
   font-size: var(--text-meta);
+}
+
+/*
+ * The moment before the script runs. The theme is a class the script sets, and the policy that
+ * forbids inline scripts means it cannot be set from the document itself — so until it is, a dark
+ * device gets a dark page from the one thing that is already known: the device. The page is empty
+ * then, which is why the ground alone is enough.
+ */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) body {
+    background: oklch(0.17 0.02 258);
+  }
 }
 
 /*
@@ -59,6 +277,21 @@ body {
   textarea,
   [contenteditable] {
     @apply select-text;
+  }
+
+  /*
+   * A field is 16 px or larger on a touch screen. Below that, Safari on iOS zooms the page into the
+   * field when it takes focus and leaves it zoomed, which breaks every layout on the screen. It is
+   * said once, here, and with `!important` so a component's own `text-meta` cannot undo it; the
+   * `max()` keeps a root size larger than 16 px. Fine pointers keep the denser sizes.
+   */
+  @media (pointer: coarse) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    textarea,
+    select,
+    [contenteditable] {
+      font-size: max(1rem, 16px) !important;
+    }
   }
 }
 
@@ -180,4 +413,18 @@ body {
   clip: auto;
   clip-path: none;
   white-space: nowrap;
+}
+
+/*
+ * A sheet rises from the foot of the window. The reduced-motion rule above collapses it to nothing.
+ */
+@keyframes sheet-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+[data-sheet] {
+  animation: sheet-rise 160ms ease-out;
 }

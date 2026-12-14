@@ -16,11 +16,11 @@ export function ArchivedBoardChip() {
 
   if (!archived) return null
   return (
-    <span className="flex items-center gap-1.5 rounded bg-slate-500/30 px-1.5 py-px font-semibold text-slate-200">
+    <span className="flex items-center gap-1.5 rounded-md bg-slate-500/30 px-1.5 py-px font-semibold text-slate-200">
       <Archive size={11} /> archived — out of the picker and rollups
       <button
         onClick={() => unarchiveBoard(boardId)}
-        className="ml-0.5 rounded bg-white/15 px-1.5 py-px font-medium text-white transition hover:bg-white/25"
+        className="ml-0.5 rounded-md bg-white/15 px-1.5 py-px font-medium text-white transition hover:bg-white/25"
       >
         Restore
       </button>

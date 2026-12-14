@@ -229,9 +229,9 @@ export function TemplateEditor({
     })
 
   const dt = 'text-micro font-bold uppercase tracking-wide text-slate-600'
-  const field = 'rounded border border-slate-200 px-1.5 py-0.5 text-meta outline-none focus:border-indigo-300'
+  const field = 'rounded-md border border-slate-200 px-1.5 py-0.5 text-meta outline-none focus:border-indigo-300'
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onClick={requestClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4" onClick={requestClose}>
       <div
         ref={dialogRef}
         data-template-editor
@@ -239,7 +239,7 @@ export function TemplateEditor({
         aria-modal="true"
         aria-label={`Template: ${shown.name}`}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[88vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl"
+        className="max-h-[88vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-slate-200 bg-surface shadow-xl"
       >
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
           {editing ? (
@@ -248,8 +248,8 @@ export function TemplateEditor({
               ariaLabel="Template name"
               autoEdit={isNew}
               onSave={(name) => name.trim() && patch({ name: name.trim() })}
-              className="min-w-0 truncate rounded text-title font-semibold text-slate-800 transition hover:text-indigo-700"
-              inputClassName="w-56 rounded border border-indigo-300 px-1.5 py-0.5 text-title font-semibold text-slate-800 outline-none"
+              className="min-w-0 truncate rounded-md text-title font-semibold text-slate-800 transition hover:text-indigo-700"
+              inputClassName="w-56 rounded-md border border-indigo-300 px-1.5 py-0.5 text-title font-semibold text-slate-800 outline-none"
             />
           ) : (
             <h2 className="min-w-0 truncate text-title font-semibold text-slate-800">{shown.name}</h2>
@@ -267,7 +267,7 @@ export function TemplateEditor({
               {!editing && (
                 <button
                   onClick={beginEdit}
-                  className="ml-auto flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="ml-auto flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                   title="Edit the lanes and settings"
                 >
                   <Pencil size={13} /> Edit
@@ -294,7 +294,7 @@ export function TemplateEditor({
             {orderedFlows.map((flow) => (
               <section key={flow.key} data-template-flow={flow.key} className="min-w-0">
                 <div className="mb-1.5 flex items-center gap-1.5">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-600" />
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-solid-indigo-600" />
                   <h3 className="min-w-0 text-meta font-bold uppercase tracking-wide text-slate-700">
                     {editing && flow.kind !== 'initiatives' ? (
                       <InlineEdit
@@ -304,8 +304,8 @@ export function TemplateEditor({
                         }}
                         ariaLabel={`Rename ${flow.name}`}
                         title="Rename this flow"
-                        className="rounded px-0.5 text-left uppercase tracking-wide transition hover:bg-indigo-50"
-                        inputClassName="w-40 rounded border border-indigo-300 px-1 py-0.5 text-meta font-bold uppercase tracking-wide text-slate-800 outline-none"
+                        className="rounded-md px-0.5 text-left uppercase tracking-wide transition hover:bg-indigo-50"
+                        inputClassName="w-40 rounded-md border border-indigo-300 px-1 py-0.5 text-meta font-bold uppercase tracking-wide text-slate-800 outline-none"
                       />
                     ) : (
                       flow.name
@@ -326,7 +326,7 @@ export function TemplateEditor({
                         disabled={cardsInOrder[0]?.key === flow.key}
                         title="Move this flow up"
                         aria-label={`Move ${flow.name} up`}
-                        className="grid h-5 w-5 place-items-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
+                        className="grid h-5 w-5 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
                       >
                         <ChevronUp size={11} />
                       </button>
@@ -351,7 +351,7 @@ export function TemplateEditor({
                             : 'A template needs at least one cards flow'
                         }
                         aria-label={`Remove ${flow.name}`}
-                        className="grid h-5 w-5 place-items-center rounded text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:pointer-events-none disabled:opacity-30"
+                        className="grid h-5 w-5 place-items-center rounded-md text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:pointer-events-none disabled:opacity-30"
                       >
                         <Trash2 size={10} />
                       </button>
@@ -379,7 +379,7 @@ export function TemplateEditor({
                 }}
                 title="Another set of columns in this template"
                 aria-label="Add a cards flow"
-                className="flex w-full items-center justify-center gap-1.5 rounded border border-dashed border-indigo-300 px-2 py-1.5 text-meta font-medium text-indigo-700 transition hover:bg-indigo-50"
+                className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-indigo-300 px-2 py-1.5 text-meta font-medium text-indigo-700 transition hover:bg-indigo-50"
               >
                 <Plus size={12} /> Add a cards flow
               </button>
@@ -403,7 +403,7 @@ export function TemplateEditor({
                   ))}
                 </select>
               ) : (
-                <span className={cn('rounded px-1.5 py-px text-micro font-bold uppercase tracking-wide', BAND_STYLES[shown.band].chip)}>
+                <span className={cn('rounded-md px-1.5 py-px text-micro font-bold uppercase tracking-wide', BAND_STYLES[shown.band].chip)}>
                   {BAND_STYLES[shown.band].label}
                 </span>
               )}
@@ -427,13 +427,13 @@ export function TemplateEditor({
                         onSave={(name) => name.trim() && updateKind(kind.id, { name: name.trim() })}
                         ariaLabel={`${kind.name} name`}
                         title="Rename this kind"
-                        className="min-w-0 flex-1 rounded px-1 py-0.5 text-left text-meta font-medium text-slate-800 transition hover:bg-slate-100"
-                        inputClassName="min-w-0 flex-1 rounded border border-indigo-300 px-1 py-0.5 text-meta font-medium text-slate-800 outline-none"
+                        className="min-w-0 flex-1 rounded-md px-1 py-0.5 text-left text-meta font-medium text-slate-800 transition hover:bg-slate-100"
+                        inputClassName="min-w-0 flex-1 rounded-md border border-indigo-300 px-1 py-0.5 text-meta font-medium text-slate-800 outline-none"
                       />
                       <button
                         onClick={() => removeKind(kind.id)}
                         title={`Remove ${kind.name}`}
-                        className="shrink-0 rounded p-0.5 text-slate-600 transition hover:text-rose-600"
+                        className="shrink-0 rounded-md p-0.5 text-slate-600 transition hover:text-rose-600"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -449,12 +449,12 @@ export function TemplateEditor({
                       }}
                       placeholder="Define a new initiative kind…"
                       aria-label="New initiative kind name"
-                      className="min-w-0 flex-1 rounded border border-slate-200 px-1.5 py-0.5 text-meta outline-none focus:border-indigo-300"
+                      className="min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-0.5 text-meta outline-none focus:border-indigo-300"
                     />
                     <button
                       disabled={!newKindName.trim()}
                       onClick={addKind}
-                      className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
+                      className="flex shrink-0 items-center gap-1 rounded-md bg-solid-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
                       title="Create this kind on the template"
                     >
                       <Plus size={11} /> Add kind
@@ -468,7 +468,7 @@ export function TemplateEditor({
                   {kinds.map((kind) => (
                     <span
                       key={kind.id}
-                      className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-px text-micro text-slate-700"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                     >
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: kind.color }} />
                       {kind.name}
@@ -493,7 +493,7 @@ export function TemplateEditor({
                       )}
                       <span className="min-w-0 flex-1 truncate text-meta text-slate-700">{t.name}</span>
                       {t.id === NONE_TYPE_ID ? (
-                        <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">built-in</span>
+                        <span className="shrink-0 rounded-md bg-slate-100 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">built-in</span>
                       ) : (
                         <button
                           onClick={() => deleteType(t.id, t.name)}
@@ -516,12 +516,12 @@ export function TemplateEditor({
                       }}
                       placeholder="Define a new card type…"
                       aria-label="New card type name"
-                      className="min-w-0 flex-1 rounded border border-slate-200 px-1.5 py-0.5 text-meta outline-none focus:border-indigo-300"
+                      className="min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-0.5 text-meta outline-none focus:border-indigo-300"
                     />
                     <button
                       disabled={!newTypeName.trim()}
                       onClick={addType}
-                      className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
+                      className="flex shrink-0 items-center gap-1 rounded-md bg-solid-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
                       title="Create this type and enable it on this template"
                     >
                       <Plus size={11} /> Add type
@@ -537,7 +537,7 @@ export function TemplateEditor({
                     .map((t) => (
                       <span
                         key={t.id}
-                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-px text-micro text-slate-700"
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                       >
                         <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
                         {t.name}
@@ -611,7 +611,7 @@ export function TemplateEditor({
                 </button>
                 <button
                   onClick={save}
-                  className="rounded-md bg-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-indigo-500"
+                  className="rounded-md bg-solid-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-solid-indigo-500"
                 >
                   Save
                 </button>
@@ -629,7 +629,7 @@ export function TemplateEditor({
               {onUse && (
                 <button
                   onClick={onUse}
-                  className="flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-indigo-500"
+                  className="flex items-center gap-1 rounded-md bg-solid-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-solid-indigo-500"
                   title="Create a board from this template"
                 >
                   <Plus size={13} /> Use template
@@ -709,7 +709,7 @@ function Lane({
 
   return (
     <div
-      className="flex min-w-[112px] flex-col overflow-hidden rounded border border-slate-300 bg-slate-50"
+      className="flex min-w-[112px] flex-col overflow-hidden rounded-md border border-slate-300 bg-slate-50"
       // A lane in a split of columns claims width in proportion to the cells beneath it, which
       // is what `leafCount` is for. A lane in a split of *rows* must not: `flexBasis: 0` in a
       // column whose height is its own content is a lane with no height at all — which is how
@@ -717,7 +717,7 @@ function Lane({
       style={isRow ? undefined : { flexGrow: leafCount(template, lane.key), flexBasis: 0 }}
     >
       <div
-        className="mx-0.5 mt-0.5 flex items-center gap-1.5 rounded border border-slate-300 bg-white px-1.5 py-0.5"
+        className="mx-0.5 mt-0.5 flex items-center gap-1.5 rounded-md border border-slate-300 bg-surface px-1.5 py-0.5"
         style={lane.stage ? { borderTop: `3px solid ${STAGE_ACCENT[lane.stage]}` } : undefined}
       >
         {editing && !fixedName ? (
@@ -730,8 +730,8 @@ function Lane({
             // Stretched to the header bar and reaching a little past it — the bar is the only
             // thing to aim at in a lane this narrow. The negative margin cancels the padding,
             // so the text inside has not moved.
-            className="min-w-0 flex-1 self-stretch -my-0.5 truncate rounded py-0.5 text-left text-micro font-bold uppercase tracking-wide text-slate-700 transition hover:bg-slate-900/5"
-            inputClassName="min-w-0 flex-1 self-stretch -my-0.5 rounded px-1 py-0.5 text-micro font-bold uppercase tracking-wide text-slate-800 outline-none ring-1 ring-inset ring-indigo-300"
+            className="min-w-0 flex-1 self-stretch -my-0.5 truncate rounded-md py-0.5 text-left text-micro font-bold uppercase tracking-wide text-slate-700 transition hover:bg-slate-900/5"
+            inputClassName="min-w-0 flex-1 self-stretch -my-0.5 rounded-md px-1 py-0.5 text-micro font-bold uppercase tracking-wide text-slate-800 outline-none ring-1 ring-inset ring-indigo-300"
           />
         ) : (
           <span className="truncate text-micro font-bold uppercase tracking-wide text-slate-700" title={lane.name}>
@@ -756,7 +756,7 @@ function Lane({
       </div>
 
       {editing && (
-        <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-white px-1 py-0.5">
+        <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-surface px-1 py-0.5">
           {/* The board's own edit cluster, over the template's lanes — the same
               capabilities, the same icons, the same refusals, from one component and
               one set of kernels, so the two never drift again. */}
@@ -794,7 +794,7 @@ function Lane({
             onChange={onChange}
           />
         ) : (
-          <div className="h-10 rounded border border-dashed border-slate-200 bg-white" />
+          <div className="h-10 rounded-md border border-dashed border-slate-200 bg-surface" />
         )}
         {settingsOpen && (
           <LaneSettings

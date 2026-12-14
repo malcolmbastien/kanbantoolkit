@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { openBoard, openCard } from './support'
 
 /**
  * Search is over all the words on a card, not only its title.
@@ -26,7 +26,7 @@ test('search finds a description and shows the matching line', async ({ page }) 
 test('search finds a comment and shows it as a comment', async ({ page }) => {
   await openBoard(page)
   // A comment is written the way a person writes one, so the search is over real workspace state.
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await panel.getByRole('button', { name: 'Comments', exact: true }).click()

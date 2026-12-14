@@ -6,6 +6,7 @@ import {
   Ban,
   CalendarClock,
   Check,
+  CheckSquare,
   ChevronRight,
   Copy,
   Flag,
@@ -32,6 +33,9 @@ import { announce } from '@/lib/announce'
 import { cardsFlows } from '@/domain/flows'
 import { canPromoteToInitiative } from '@/domain/promote'
 import { TypeIcon } from './TypeIcon'
+import { moveTargets } from '@/domain/columnStrip'
+import { useCoarsePointer, usePhone } from '@/lib/viewport'
+import { closeThen, Sheet, SheetGroup, SheetItem } from './Sheet'
 
 interface Props {
   /** The cards this menu acts on — a selection group, or just the one. */
@@ -44,14 +48,18 @@ interface Props {
 
 type Panel = 'move' | 'priority' | 'type' | 'kind' | 'start' | 'end' | 'block'
 
-const ITEM = 'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta text-slate-700 transition hover:bg-slate-100'
-const FIELD = 'min-w-0 flex-1 rounded border border-slate-200 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400'
-const FLYOUT = 'fixed z-50 max-h-[60vh] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-2xl'
+const ITEM = 'tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta text-slate-700 transition hover:bg-slate-100'
+const FIELD = 'tap min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400'
+const FLYOUT = 'fixed z-50 max-h-[60vh] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl'
 
 /**
  * The card context menu. Opens at the pointer (or from the card's ⋯ button) and
  * acts on the whole selection group when the card is part of one. Sub-actions
  * fly out to the side, and flip left near the viewport edge.
+ *
+ * In a narrow window it is a sheet named after the card, and each sub-menu is a page of the sheet
+ * with a Back rather than a flyout: there is no side to fly out to. Moving leads it there, because
+ * moving a card is most of what a phone is for and a drag is the hardest way to do it with a thumb.
  */
 export function CardMenu({ itemIds, x, y, onClose }: Props) {
   const items = useStore((s) => s.items)
@@ -86,7 +94,13 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
   const askConfirm = useStore((s) => s.askConfirm)
   const promoteToInitiative = useStore((s) => s.promoteToInitiative)
   const addCard = useStore((s) => s.addCard)
+  const moveCard = useStore((s) => s.moveCard)
+  const multiSelect = useStore((s) => s.multiSelect)
+  const toggleMultiSelect = useStore((s) => s.toggleMultiSelect)
   const may = useMay()
+  const phone = usePhone()
+  /** The sheet's page in a narrow window: the menu itself, or one of its sub-menus. */
+  const [page, setPage] = useState<Panel | null>(null)
 
   const [open, setOpen] = useState<Panel | null>(null)
   const [subPos, setSubPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null)
@@ -142,6 +156,18 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
       ? { typeId: childTypeId, laneId: childLane.id }
       : undefined
   const lanesLeaf = cardsFlows(flows, boardId).flatMap((flow) => leafLanes(lanes, flow.id))
+  /**
+   * A move by name goes where a drop goes: one card through the board's move seam, so its WIP
+   * policy, the reason it may ask for and the notice it may raise all apply; a group
+   * as one block, as a group drop lands.
+   */
+  const moveTo = (laneId: string) => {
+    if (single && only) moveCard(only.id, boardId, laneId)
+    else moveCardsToLane(itemIds, laneId)
+  }
+  // Selecting starts with this card, the way Shift+click does. A card already in the selection has
+  // nothing to start.
+  const canSelect = single && Boolean(only) && !multiSelect.includes(only!.id)
   const anyBlocked = targets.some((t) => t.blocked)
   const allBlocked = count > 0 && targets.every((t) => t.blocked)
   // Filing away is one act with two names, and completion picks the name: work that is done is
@@ -201,8 +227,10 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
   // surface that has no board behind it — has nowhere for a copy to go.
   const cell = single && only ? placementOn(placements, only.id, boardId) : undefined
 
-  // Escape closes the flyout first, then the menu; a click outside closes both.
+  // Escape closes the flyout first, then the menu; a click outside closes both. The sheet keeps its
+  // own Escape and its own veil.
   useEffect(() => {
+    if (phone) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
@@ -219,7 +247,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
       window.removeEventListener('keydown', onKey)
       document.removeEventListener('mousedown', onDown)
     }
-  }, [open, onClose])
+  }, [open, onClose, phone])
 
   // Focus the first action, then the flyout's field when one opens.
   useEffect(() => {
@@ -310,6 +338,24 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
     )
   }, [open, subPos])
 
+  // What pressed a flyout's row last: a mouse unless a finger or a pen says otherwise.
+  const pressedBy = useRef('mouse')
+  // The menu opens at the pointer, lifted by a guess of its height so a card low on the screen does
+  // not push it off the bottom. The guess was made for a mouse's rows; a finger's rows are taller,
+  // so under a finger the menu is measured once drawn and lifted further, only if it would still
+  // run past the window's foot. Its `max-h` keeps it shorter than the window, and it scrolls inside.
+  // A mouse keeps the guess, to the pixel.
+  const coarse = useCoarsePointer()
+  const guess = Math.min(y, window.innerHeight - 340)
+  const [menuTop, setMenuTop] = useState(guess)
+  useLayoutEffect(() => {
+    const el = menuRef.current
+    if (!el) return
+    const margin = 8
+    const top = coarse ? Math.max(margin, Math.min(guess, window.innerHeight - el.offsetHeight - margin)) : guess
+    setMenuTop((prev) => (prev === top ? prev : top))
+  })
+
   const onArrow = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
@@ -327,7 +373,17 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
       onMouseEnter={(e) => openSub(key, e.currentTarget, initial)}
       onMouseLeave={scheduleClose}
       onFocus={(e) => openSub(key, e.currentTarget, initial)}
-      onClick={(e) => (open === key ? setOpen(null) : openSub(key, e.currentTarget, initial))}
+      onPointerDown={(e) => {
+        pressedBy.current = e.pointerType
+      }}
+      onClick={(e) => {
+        // A finger's tap focuses the row (which opens the flyout) and then clicks it: the click must
+        // not fold the flyout the same tap just opened. A mouse and a key keep the toggle.
+        const byFinger = pressedBy.current !== 'mouse'
+        pressedBy.current = 'mouse'
+        if (open === key && !byFinger) setOpen(null)
+        else openSub(key, e.currentTarget, initial)
+      }}
     >
       <span className="shrink-0 text-slate-600">{icon}</span>
       <span className="flex-1">{label}</span>
@@ -355,7 +411,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
     if (open === 'move') {
       const flowsHere = cardsFlows(flows, boardId)
       const lane = (l: (typeof lanesLeaf)[number], inset: string) => (
-        <button key={l.id} className={cn(ITEM, inset)} onClick={() => runMove(() => moveCardsToLane(itemIds, l.id))}>
+        <button key={l.id} className={cn(ITEM, inset)} onClick={() => runMove(() => moveTo(l.id))}>
           {lanePath(lanes, l.id).join(' / ')}
         </button>
       )
@@ -449,12 +505,12 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
       return wrap(
         <div className="flex items-center gap-1 px-2.5 py-1.5">
           <input type="date" value={draft} onChange={(e) => setDraft(e.target.value)} className={FIELD} />
-          <button onClick={() => run(() => apply(draft || undefined))} className="rounded bg-slate-800 px-2 py-1 text-meta font-medium text-white">
+          <button onClick={() => run(() => apply(draft || undefined))} className="tap rounded-md bg-solid-slate-800 px-2 py-1 text-meta font-medium text-white">
             Set
           </button>
           <button
             onClick={() => run(() => apply(undefined))}
-            className="rounded px-1.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-200"
+            className="tap rounded-md px-1.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-200"
           >
             Clear
           </button>
@@ -477,11 +533,283 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
         />
         <button
           onClick={() => run(() => blockItems(itemIds, draft))}
-          className="rounded bg-rose-600 px-2 py-1 text-meta font-medium text-white hover:bg-rose-700"
+          className="tap rounded-md bg-solid-rose-600 px-2 py-1 text-meta font-medium text-white hover:bg-solid-rose-700"
         >
           Block
         </button>
       </div>,
+    )
+  }
+
+  if (phone) {
+    /** Close the sheet, then act: a dialog the action opens takes the caret after the sheet gives it back. */
+    const act = (fn: () => void, guarded = true) => {
+      if (guarded && held) return
+      closeThen(onClose, fn)
+    }
+    const icon = (node: React.ReactNode) => <span className="text-slate-600">{node}</span>
+    const back = () => setPage(null)
+    const FIELD_ROW = 'flex items-center gap-2 px-4 py-3'
+    const SHEET_FIELD =
+      'min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-surface px-3 text-body text-slate-800 outline-none focus:ring-2 focus:ring-indigo-400'
+    const SHEET_BUTTON = 'tap flex shrink-0 items-center justify-center rounded-lg px-3 font-medium'
+    const here = single && only ? placementOn(placements, only.id, boardId)?.laneId : undefined
+
+    if (page === 'move') {
+      // The columns of the card's own flow, the one it is in now marked. A group spanning flows is
+      // offered each of its flows, named, because two Backlogs are not one.
+      const flowIds = new Set(
+        targets
+          .map((t) => lanes.find((l) => l.id === placementOn(placements, t.id, boardId)?.laneId)?.flowId)
+          .filter((id): id is string => Boolean(id)),
+      )
+      const shown = flowIds.size > 0 ? flows.filter((f) => flowIds.has(f.id)) : cardsFlows(flows, boardId)
+      const rows = (flowId: string) =>
+        moveTargets(lanes, flowId).map((column) => (
+          <SheetItem
+            key={column.id}
+            label={column.name}
+            checked={column.id === here}
+            onSelect={() => (column.id === here ? onClose() : closeThen(onClose, () => moveTo(column.id)))}
+          />
+        ))
+      return (
+        <Sheet open onClose={onClose} onBack={back} title="Move to" menu>
+          {shown.length > 1
+            ? shown.map((flow) => (
+                <SheetGroup key={flow.id} label={flow.name}>
+                  {rows(flow.id)}
+                </SheetGroup>
+              ))
+            : shown.map((flow) => rows(flow.id))}
+        </Sheet>
+      )
+    }
+
+    if (page === 'priority') {
+      const set = (p: Priority | undefined) => act(() => itemIds.forEach((id) => setItemFields(id, { priority: p })))
+      return (
+        <Sheet open onClose={onClose} onBack={back} title="Priority" menu>
+          <SheetItem icon={<Minus size={16} className="text-slate-400" />} label="None" checked={!only?.priority} onSelect={() => set(undefined)} />
+          {PRIORITY_ORDER.map((p) => {
+            const { label, icon: Icon, dot } = PRIORITY_META[p]
+            return <SheetItem key={p} icon={<Icon size={16} className={dot} />} label={label} checked={only?.priority === p} onSelect={() => set(p)} />
+          })}
+        </Sheet>
+      )
+    }
+
+    if (page === 'type') {
+      return (
+        <Sheet open onClose={onClose} onBack={back} title="Type" menu>
+          {types.map((t) => (
+            <SheetItem
+              key={t.id}
+              icon={
+                t.id === NONE_TYPE_ID ? (
+                  <Minus size={16} className="text-slate-400" />
+                ) : (
+                  <span className="h-3 w-3 rounded-full" style={{ backgroundColor: t.color }} />
+                )
+              }
+              label={t.name}
+              checked={single ? only?.typeId === t.id : undefined}
+              onSelect={() => act(() => setItemsType(itemIds, t.id))}
+            />
+          ))}
+        </Sheet>
+      )
+    }
+
+    if (page === 'kind') {
+      const set = (id: string | undefined) => act(() => setItemsKind(itemIds, id))
+      const mark = (id: string | undefined) => (single ? only?.initiativeTypeId === id : undefined)
+      return (
+        <Sheet open onClose={onClose} onBack={back} title="Kind" menu>
+          <SheetItem icon={<Minus size={16} className="text-slate-400" />} label="None" checked={mark(undefined)} onSelect={() => set(undefined)} />
+          {kinds.map((k) => (
+            <SheetItem
+              key={k.id}
+              icon={<span className="h-3 w-3 rounded-full" style={{ backgroundColor: k.color }} />}
+              label={k.name}
+              checked={mark(k.id)}
+              onSelect={() => set(k.id)}
+            />
+          ))}
+          {kindElsewhere && (
+            <SheetItem
+              icon={<span className="h-3 w-3 rounded-full" style={{ backgroundColor: kind.color }} />}
+              label={kind.name}
+              hint="another board"
+              checked={mark(kind.id)}
+              onSelect={() => set(kind.id)}
+            />
+          )}
+        </Sheet>
+      )
+    }
+
+    if (page === 'start' || page === 'end') {
+      const name = page === 'start' ? 'Target start' : 'Target end'
+      const which = page
+      const apply = (date: string | undefined) =>
+        act(() => (which === 'start' ? setItemsTargetStart(itemIds, date) : setItemsTargetEnd(itemIds, date)))
+      return (
+        <Sheet open onClose={onClose} onBack={back} title={name}>
+          <div className={FIELD_ROW}>
+            <input type="date" aria-label={name} value={draft} onChange={(e) => setDraft(e.target.value)} className={SHEET_FIELD} />
+            <button type="button" onClick={() => apply(draft || undefined)} className={cn(SHEET_BUTTON, 'bg-solid-slate-800 text-white')}>
+              Set
+            </button>
+            <button type="button" onClick={() => apply(undefined)} className={cn(SHEET_BUTTON, 'text-slate-700 hover:bg-slate-100')}>
+              Clear
+            </button>
+          </div>
+        </Sheet>
+      )
+    }
+
+    if (page === 'block') {
+      return (
+        <Sheet open onClose={onClose} onBack={back} title="Block">
+          <div className={FIELD_ROW}>
+            <input
+              aria-label="Reason"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') act(() => blockItems(itemIds, draft))
+              }}
+              placeholder="Reason (optional)…"
+              className={SHEET_FIELD}
+            />
+            <button type="button" onClick={() => act(() => blockItems(itemIds, draft))} className={cn(SHEET_BUTTON, 'bg-solid-rose-600 text-white')}>
+              Block
+            </button>
+          </div>
+        </Sheet>
+      )
+    }
+
+    const deeper = (key: Panel, initial = '') => () => {
+      setDraft(initial)
+      setPage(key)
+    }
+    const hereFlow = lanes.find((l) => l.id === here)?.flowId
+    const hereName = here && hereFlow ? moveTargets(lanes, hereFlow).find((c) => c.id === here)?.name : undefined
+    const more = <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-slate-400" />
+
+    return (
+      <Sheet
+        open
+        onClose={onClose}
+        title={single ? (only?.title ?? 'Card') : `${count} cards`}
+        menu
+        lead={
+          (held || (single && !portfolio && parentLock)) && (
+            <>
+              {held && (
+                <p className="mx-4 my-2 rounded-lg bg-amber-50 px-3 py-2 text-meta text-amber-900">
+                  {held.holderName} has {single ? 'this card' : 'one of these cards'} open. Everything except moving it is
+                  theirs until they close it.
+                </p>
+              )}
+              {single && !portfolio && parentLock && (
+                <p role="status" className="mx-4 my-2 rounded-lg bg-indigo-50 px-3 py-2 text-meta text-indigo-900">
+                  {parentLock === 'serves_objective'
+                    ? `Serves ${mappedObjective?.title ?? 'an objective'}. A mapped initiative stays top-level; clear its objective before setting a parent.`
+                    : 'This item cannot take a parent.'}
+                </p>
+              )}
+            </>
+          )
+        }
+      >
+        {!selectionHasInitiative && (
+          <SheetItem icon={icon(<FolderInput size={18} />)} label="Move to" hint={hereName} trailing={more} onSelect={deeper('move')} />
+        )}
+        {canSelect && (
+          <SheetItem icon={icon(<CheckSquare size={18} />)} label="Select" onSelect={() => act(() => toggleMultiSelect(only!.id), false)} />
+        )}
+        {single && !portfolio && !parentLock && (
+          <SheetItem icon={icon(<CornerDownRight size={18} />)} label="Set parent…" onSelect={() => act(() => startParentPick(only!.id))} />
+        )}
+        {childTarget && (
+          <SheetItem
+            icon={icon(<Plus size={18} />)}
+            label="New child card"
+            onSelect={() =>
+              act(() => addCard({ boardId, typeId: childTarget.typeId, laneId: childTarget.laneId, title: 'New card', parentId: only.id }))
+            }
+          />
+        )}
+        {single && only && isInitiativeItem(only, issueTypes) && !aggregating && (
+          <SheetItem
+            icon={icon(<CornerDownRight size={18} className="-scale-x-100" />)}
+            label="Connect a card…"
+            onSelect={() => act(() => startChildPick(only.id))}
+          />
+        )}
+        {single && only && decompositionParent(only.id, edges) && (
+          <SheetItem icon={icon(<Unlink size={18} />)} label="Remove parent" onSelect={() => act(() => setParent(only.id, null))} />
+        )}
+        {canPromote && <SheetItem icon={icon(<ArrowUpRight size={18} />)} label="Convert to initiative" onSelect={() => act(requestPromote)} />}
+        <SheetItem
+          icon={icon(<Flag size={18} />)}
+          label="Priority"
+          hint={single && only?.priority ? PRIORITY_META[only.priority].label : undefined}
+          trailing={more}
+          onSelect={deeper('priority')}
+        />
+        {!selectionHasInitiative && <SheetItem icon={icon(<Tag size={18} />)} label="Type" trailing={more} onSelect={deeper('type')} />}
+        {selectionAllInitiatives && <SheetItem icon={icon(<Shapes size={18} />)} label="Kind" trailing={more} onSelect={deeper('kind')} />}
+        <SheetItem
+          icon={icon(<CalendarClock size={18} />)}
+          label="Target start"
+          hint={single ? only?.targetStartDate : undefined}
+          trailing={more}
+          onSelect={deeper('start', single ? (only?.targetStartDate ?? '') : '')}
+        />
+        <SheetItem
+          icon={icon(<CalendarClock size={18} />)}
+          label="Target end"
+          hint={single ? only?.targetEndDate : undefined}
+          trailing={more}
+          onSelect={deeper('end', single ? (only?.targetEndDate ?? '') : '')}
+        />
+        {!allBlocked && <SheetItem icon={icon(<Ban size={18} />)} label="Block…" trailing={more} onSelect={deeper('block')} />}
+        {anyBlocked && <SheetItem icon={icon(<ShieldCheck size={18} />)} label="Unblock" onSelect={() => act(() => unblockItems(itemIds))} />}
+        {single && only && !isInitiativeItem(only, issueTypes) && (
+          <SheetItem
+            icon={icon(<Copy size={18} />)}
+            label="Duplicate"
+            hint={cell ? undefined : 'Not in a cell on this board'}
+            disabled={!cell}
+            onSelect={() => act(() => duplicateCard(only.id))}
+          />
+        )}
+        <SheetItem
+          icon={icon(allComplete ? <Archive size={18} /> : <ArchiveX size={18} />)}
+          label={allComplete ? 'Archive' : 'Discard'}
+          onSelect={() => act(requestArchive)}
+        />
+        <SheetItem
+          icon={<Trash2 size={18} />}
+          label="Delete"
+          danger
+          onSelect={() =>
+            act(() =>
+              askConfirm({
+                title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
+                body: "This can't be undone.",
+                confirmLabel: `Delete ${count}`,
+                danger: true,
+                onConfirm: () => useStore.getState().deleteItems(itemIds),
+              }),
+            )
+          }
+        />
+      </Sheet>
     )
   }
 
@@ -493,8 +821,8 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
         role="menu"
         aria-label="Card actions"
         onKeyDown={onArrow}
-        style={{ top: Math.min(y, window.innerHeight - 340), left: Math.min(x, window.innerWidth - 264) }}
-        className="fixed z-50 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-2xl"
+        style={{ top: menuTop, left: Math.min(x, window.innerWidth - 264) }}
+        className="fixed z-50 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl"
       >
         <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-micro font-bold uppercase tracking-wide text-slate-600">
           <MoreHorizontal size={12} />
@@ -596,6 +924,15 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
               <ShieldCheck size={13} />
             </span>
             <span className="flex-1">Unblock</span>
+          </button>
+        )}
+
+        {canSelect && (
+          <button className={ITEM} onClick={() => runMove(() => toggleMultiSelect(only!.id))}>
+            <span className="shrink-0 text-slate-600">
+              <CheckSquare size={13} />
+            </span>
+            <span className="flex-1">Select</span>
           </button>
         )}
 

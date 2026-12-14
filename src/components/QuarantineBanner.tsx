@@ -21,7 +21,7 @@ export function QuarantineBanner() {
     <div
       data-quarantine-banner
       role="alert"
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-200 bg-amber-50 py-2 pl-[calc(0.75rem+var(--safe-left))] pr-[calc(0.75rem+var(--safe-right))] text-meta text-amber-900"
     >
       <AlertTriangle size={14} className="shrink-0" />
       <span className="min-w-0 flex-1">
@@ -34,7 +34,7 @@ export function QuarantineBanner() {
           const file = keptWorkspaceFile(kept)
           downloadText(file.filename, file.text, 'application/json')
         }}
-        className="flex shrink-0 items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 transition hover:border-amber-400 hover:bg-amber-100"
+        className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-amber-300 bg-surface px-2.5 py-1 font-semibold text-amber-900 transition hover:border-amber-400 hover:bg-amber-100"
         title="Download the workspace file that could not be read"
       >
         <Download size={13} /> Download the kept copy
@@ -52,7 +52,7 @@ export function QuarantineBanner() {
             },
           })
         }
-        className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-amber-900/80 transition hover:bg-amber-100 hover:text-amber-900"
+        className="tap flex shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 font-medium text-amber-900/80 transition hover:bg-amber-100 hover:text-amber-900"
         title="Delete the copy this browser kept"
       >
         <Trash2 size={13} /> Delete

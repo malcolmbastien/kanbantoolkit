@@ -50,7 +50,7 @@ export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }
   return (
     <div>
       <div className="mb-1 flex items-center gap-1 text-micro font-bold uppercase tracking-wide text-slate-600">
-        Initiatives mapping here <span className="rounded bg-slate-100 px-1 text-slate-600">{work.length}</span>
+        Initiatives mapping here <span className="rounded-md bg-slate-100 px-1 text-slate-600">{work.length}</span>
       </div>
       <div className="space-y-1">
         {work.map((item) => {
@@ -65,7 +65,7 @@ export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }
               <div className="flex items-start gap-1.5">
                 <span
                   className={cn(
-                    'shrink-0 rounded px-1 py-px text-micro font-bold uppercase tracking-wide',
+                    'shrink-0 rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide',
                     !chip && 'bg-slate-200 text-slate-600',
                   )}
                   style={chip ? { backgroundColor: chip.background, color: chip.color } : undefined}
@@ -108,7 +108,7 @@ export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }
                     <>
                       <span className="flex shrink-0 -space-x-1">
                         {assignees.slice(0, 3).map((user) => (
-                          <PersonAvatar key={user.id} user={user} small className="ring-2 ring-white" />
+                          <PersonAvatar key={user.id} user={user} small className="ring-2 ring-surface" />
                         ))}
                       </span>
                       <span className="min-w-0 truncate">{assignees.map((u) => u.name).join(', ')}</span>

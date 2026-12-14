@@ -155,3 +155,52 @@ test('an initiative section warns from its own rollup, and never holds a card', 
   await dropAtEnd(page, moved, 'Done')
   expect(await cardsIn(page, 'Done')).toContain(moved)
 })
+
+/**
+ * The card menu's Move to lane goes through the same seam as a drop: one card, one move, and the
+ * board's policy has its say. Not Started holds more than its limit on the demo board.
+ */
+async function moveByMenu(page: Page, id: string, to: string): Promise<void> {
+  await page.locator(`[data-card-id="${id}"]`).click({ button: 'right' })
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  // A hover opens the flyout, as a mouse does; a click on the open row would fold it again.
+  await menu.getByRole('button', { name: 'Move to lane' }).hover()
+  await page
+    .locator('[data-card-flyout]')
+    .getByRole('group', { name: 'Cards' })
+    .getByRole('button', { name: to, exact: true })
+    .click()
+}
+
+test('Move to lane asks for a reason under justify, and lands the card once it has one', async ({ page }) => {
+  await openBoard(page)
+  await askForReasons(page)
+  const [moved] = await cardsIn(page, 'Backlog')
+  const target = await cardsIn(page, 'Not Started')
+
+  await moveByMenu(page, moved, 'Not Started')
+  await expect(reasonDialog(page)).toBeVisible()
+  expect(await cardsIn(page, 'Not Started')).toEqual(target)
+
+  await reasonDialog(page).getByRole('textbox').fill('Pulled forward for the pilot')
+  await reasonDialog(page).getByRole('button', { name: 'Move with reason' }).click()
+  await expect(reasonDialog(page)).toHaveCount(0)
+  await expect.poll(() => cardsIn(page, 'Not Started')).toContain(moved)
+  expect(await cardsIn(page, 'Backlog')).not.toContain(moved)
+})
+
+test('Move to lane under block leaves the card where it was', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('#board-wip').selectOption('block')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-board-settings]')).toHaveCount(0)
+  const backlog = await cardsIn(page, 'Backlog')
+  const target = await cardsIn(page, 'Not Started')
+
+  await moveByMenu(page, backlog[0], 'Not Started')
+  await expect(page.locator('[data-card-menu]')).toHaveCount(0)
+  await expect(reasonDialog(page)).toHaveCount(0)
+  expect(await cardsIn(page, 'Backlog')).toEqual(backlog)
+  expect(await cardsIn(page, 'Not Started')).toEqual(target)
+})

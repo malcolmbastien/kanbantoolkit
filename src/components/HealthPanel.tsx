@@ -116,7 +116,7 @@ export function HealthPanel({ onOpenTab }: { onOpenTab?: (tab: 'backups' | 'webh
 
   return (
     <section className="space-y-3">
-      <div className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <div className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-body font-semibold text-slate-900">Health</h2>
@@ -187,7 +187,7 @@ export function HealthPanel({ onOpenTab }: { onOpenTab?: (tab: 'backups' | 'webh
               </div>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-micro text-slate-600">
-              <span data-health-database={health.database} className={cn('rounded px-1.5 py-0.5 font-medium', health.database === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800')}>
+              <span data-health-database={health.database} className={cn('rounded-md px-1.5 py-0.5 font-medium', health.database === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800')}>
                 Database {health.database}
               </span>
               <span className="text-slate-500">Read from the instance database; no remote check.</span>
@@ -206,7 +206,7 @@ export function HealthPanel({ onOpenTab }: { onOpenTab?: (tab: 'backups' | 'webh
         ) : null}
       </div>
 
-      <div className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <div className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
         <h2 className="text-body font-semibold text-slate-900">Client errors</h2>
         <p className="mt-1 text-meta text-slate-600">
           What the browser reported, newest first. A report carries a message, stack, path, view,
@@ -250,7 +250,7 @@ export function HealthPanel({ onOpenTab }: { onOpenTab?: (tab: 'backups' | 'webh
       </div>
 
       {detail && (
-        <div data-health-error-detail className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+        <div data-health-error-detail className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <h2 className="text-body font-semibold text-slate-900">Report #{detail.id}</h2>
@@ -268,7 +268,7 @@ export function HealthPanel({ onOpenTab }: { onOpenTab?: (tab: 'backups' | 'webh
             <dt className="font-semibold text-slate-700">Browser</dt>
             <dd className="break-all text-slate-600">{detail.ua}</dd>
           </dl>
-          <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-micro text-slate-100">{detail.stack}</pre>
+          <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-solid-slate-900 p-3 text-micro text-white">{detail.stack}</pre>
         </div>
       )}
     </section>

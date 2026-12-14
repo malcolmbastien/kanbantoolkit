@@ -3,12 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
       content="Kanban Toolkit — work is a graph, boards are views over it. A board for teams: initiatives roll up from the work below, and every change is part of the record."
     />
-    <meta name="theme-color" content="#ffffff" />
+    <!-- The browser's own chrome (the status bar, the address bar) takes this colour, so it has to be right
+         before any script has run: one per device scheme. The same values are the grounds in
+         `src/index.css` and `src/dark.css` (`--color-ground`); once `theme.ts` has started it keeps
+         every one of these in step with the theme actually drawn, so a chosen Light on a dark device
+         gets the light ground on both. -->
+    <meta name="theme-color" content="#e2e8f0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a1018" media="(prefers-color-scheme: dark)" />
 
     <!-- What a shared link says. It names the product and the idea, never the workspace: boards
          and cards live in the browser, so no crawler can be told one — and a preview that guessed

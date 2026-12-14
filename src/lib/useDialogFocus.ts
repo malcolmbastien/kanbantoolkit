@@ -25,6 +25,32 @@ const FOCUSABLE = [
 /** The stack of open surfaces, newest last — the one that owns the keyboard. */
 const surfaces: symbol[] = []
 
+/**
+ * The element that last took focus. A surface that covers the page makes the page inert as it
+ * appears, and the browser moves the caret off an inert element before the surface can ask where it
+ * was; this remembers, so the caret can still go back to what opened the surface.
+ */
+let lastFocused: HTMLElement | null = null
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'focusin',
+    (event) => {
+      if (event.target instanceof HTMLElement) lastFocused = event.target
+    },
+    true,
+  )
+}
+
+/**
+ * What had the caret when a surface opened: the focused element — or, when the page has just gone
+ * inert under the surface and the browser let go of it, the element it let go of.
+ */
+function openerNow(): HTMLElement | null {
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active !== document.body) return active
+  return lastFocused?.closest('[inert]') ? lastFocused : null
+}
+
 export function useDialogFocus(
   ref: RefObject<HTMLElement | null>,
   onClose: () => void,
@@ -36,6 +62,12 @@ export function useDialogFocus(
   open = true,
   /** A selector for the control that should take the caret first, when it is not the first one. */
   initial?: string,
+  /**
+   * Escape is the content's first. A surface that holds its own small layers — a list of names
+   * under a field, an edit in place — lets them answer Escape and stop it there; only a key they
+   * leave alone closes the surface. Without it the surface hears Escape before anything inside it.
+   */
+  escapeAfterContent = false,
 ): void {
   // The callback changes on every render of most dialogs; the effect must not, or the caret would
   // jump back to the top of the dialog on every keystroke.
@@ -49,7 +81,7 @@ export function useDialogFocus(
 
     const id = Symbol('dialog')
     surfaces.push(id)
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const opener = openerNow()
 
     const visible = (element: HTMLElement) => element.getClientRects().length > 0
     const focusable = () => [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible)
@@ -60,11 +92,16 @@ export function useDialogFocus(
     if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1')
     first().focus()
 
+    const onEscape = (event: KeyboardEvent) => {
+      if (surfaces[surfaces.length - 1] !== id || event.key !== 'Escape') return
+      event.stopPropagation()
+      close.current()
+    }
+
     const onKey = (event: KeyboardEvent) => {
       if (surfaces[surfaces.length - 1] !== id) return
       if (event.key === 'Escape') {
-        event.stopPropagation()
-        close.current()
+        if (!escapeAfterContent) onEscape(event)
         return
       }
       if (event.key !== 'Tab') return
@@ -89,8 +126,12 @@ export function useDialogFocus(
 
     // Capture: the app's own Escape (and the board's) must not also act on the same key press.
     document.addEventListener('keydown', onKey, true)
+    // After the content: React answers at the app's root, below the document, so a handler inside
+    // that stops the key has stopped it before it gets here.
+    if (escapeAfterContent) document.addEventListener('keydown', onEscape)
     return () => {
       document.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('keydown', onEscape)
       const at = surfaces.indexOf(id)
       if (at !== -1) surfaces.splice(at, 1)
       // After the surface has gone, so the caret lands on a control that is still there.
@@ -98,7 +139,7 @@ export function useDialogFocus(
         if (opener && document.contains(opener)) opener.focus()
       })
     }
-  }, [ref, open, initial])
+  }, [ref, open, initial, escapeAfterContent])
 }
 
 /**

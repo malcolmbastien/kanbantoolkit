@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CONTRAST_FLOOR, chipColors, contrastRatio, softChipColors, TAG_PALETTE, tintOn } from './colors'
+import { CONTRAST_FLOOR, DARK_SURFACE, chipColors, contrastRatio, softChipColors, softChipColorsHex, TAG_PALETTE, themed, tintOn, tintOnHex } from './colors'
+import darkCss from '../dark.css?raw'
 import { cn } from './utils'
 import { createFixture } from '../domain/fixture'
 
@@ -8,6 +9,9 @@ import { createFixture } from '../domain/fixture'
  * cannot sidestep the guard and the browser build keeps its own set of types.
  */
 const SOURCES = import.meta.glob('/src/**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+
+/** Every source that can hold a class name: components, and the constants they share. */
+const CLASS_SOURCES = import.meta.glob('/src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 describe('legibility', () => {
   it('takes every font size from the scale', () => {
@@ -45,9 +49,55 @@ describe('legibility', () => {
     // The card face was the type colour at 10% alpha, so it took the colour of whatever column
     // it sat in — the same card read slate in Backlog, indigo in In Progress and emerald in
     // Done. A tint has to be a colour.
-    const tint = tintOn('#0ea5e9', 0.1)
+    const tint = tintOnHex('#0ea5e9', 0.1)
     expect(tint).toBe('#e7f6fd')
     expect(tint).not.toMatch(/rgba?\(/)
+  })
+
+  it('gives a tint a light answer and a dark one, each a colour', () => {
+    // A tint over white is the wrong colour on a dark card, so a style carries both and the
+    // theme's switch picks one.
+    const tint = tintOn('#0ea5e9', 0.1)
+    expect(tint).toBe(themed('#e7f6fd', tintOnHex('#0ea5e9', 0.125, '#1b222c')))
+    expect(tint).not.toMatch(/rgba?\(/)
+  })
+
+  it('names a role where a colour would mean two things in the dark theme', () => {
+    // The dark theme redefines what a step means, so a class has to say what it is *for*. A
+    // `bg-white` card stays white on a dark board; an indigo-600 button under white words turns
+    // pale when indigo-600 becomes ink; a `dark:` variant is a second answer the next component
+    // will forget. Each has a token that says the role: surface, solid-*, and none at all.
+    const rules: [RegExp, string][] = [
+      [/(?<![\w-])bg-white(?![\w/-])/, 'bg-white is a surface: bg-surface'],
+      [/(?<![\w-])bg-(?:slate|indigo|rose|amber|emerald|violet|sky|blue|red|green|teal|yellow|orange|purple|cyan|pink)-(?:[5-9]00|950)(?![\w/-])/, 'a fill under white words: bg-solid-*'],
+      [/(?<![\w-])dark:[a-z[]/, 'no dark: variant — the theme redefines the step'],
+    ]
+    const offenders = Object.entries(CLASS_SOURCES)
+      .filter(([file]) => !file.endsWith('.test.ts'))
+      .flatMap(([file, text]) =>
+        text.split('\n').flatMap((line, n) => rules.filter(([rule]) => rule.test(line)).map(([, why]) => `${file}:${n + 1} ${why}`)),
+      )
+    expect(offenders.slice(0, 10)).toEqual([])
+  })
+
+  it('composites a dark tint onto the surface the dark theme draws', () => {
+    // A tint is mixed in script, so the script carries its own copy of the dark surface. Two
+    // copies of one colour drift apart the first time the stylesheet is tuned, and a chip mixed
+    // onto the old surface is a patch of the wrong grey on every card.
+    const surface = /\.dark\s*\{[^}]*?--color-surface:\s*oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/.exec(darkCss)
+    expect(surface, 'the dark surface is an oklch() in dark.css').not.toBeNull()
+    const [l, c, h] = surface!.slice(1).map(Number)
+    const a = c * Math.cos((h * Math.PI) / 180)
+    const b = c * Math.sin((h * Math.PI) / 180)
+    const lms = [l + 0.3963377774 * a + 0.2158037573 * b, l - 0.1055613458 * a - 0.0638541728 * b, l - 0.0894841775 * a - 1.291485548 * b].map((v) => v ** 3)
+    const linear = [
+      4.0767416621 * lms[0] - 3.3077115913 * lms[1] + 0.2309699292 * lms[2],
+      -1.2684380046 * lms[0] + 2.6097574011 * lms[1] - 0.3413193965 * lms[2],
+      -0.0041960863 * lms[0] - 0.7034186147 * lms[1] + 1.707614701 * lms[2],
+    ]
+    const srgb = linear.map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)))
+    const script = [1, 3, 5].map((at) => parseInt(DARK_SURFACE.slice(at, at + 2), 16))
+    srgb.forEach((channel, at) => expect(Math.abs(channel - script[at]), `${srgb} against ${script}`).toBeLessThanOrEqual(1))
   })
 
   it('keeps a scale size when a colour is merged alongside it', () => {
@@ -122,11 +172,15 @@ describe('legibility', () => {
     // break a formula which assumed a mid-tone: white and yellow are both far too light to carry
     // their own words, and each has to be taken down until it can.
     for (const hex of [...TAG_PALETTE, '#ffffff', '#ffff00', '#000000']) {
-      const { background, color } = softChipColors(hex)
-      expect(contrastRatio(color, background), hex).toBeGreaterThanOrEqual(CONTRAST_FLOOR)
+      for (const theme of ['light', 'dark'] as const) {
+        const { background, color } = softChipColorsHex(hex, theme)
+        expect(contrastRatio(color, background), `${hex} ${theme}`).toBeGreaterThanOrEqual(CONTRAST_FLOOR)
+      }
     }
     // …and it is the soft one: a wash, not the solid ground `chipColors` gives the same colour.
-    expect(softChipColors('#f43f5e').background).not.toBe(chipColors('#f43f5e').background)
+    expect(softChipColorsHex('#f43f5e').background).not.toBe(chipColors('#f43f5e').background)
+    // What a style receives is both answers, behind the theme's switch.
+    expect(softChipColors('#f43f5e').background).toContain('var(--theme-dark,')
   })
 
   it('keeps a chip readable on any colour at all, and prefers white on a strong one', () => {

@@ -57,6 +57,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // The one stylesheet a test reads as text: the dark surface a script-mixed tint lands on.
+    css: { include: [/dark\.css/] },
     include: ['src/**/*.test.ts', 'worker/**/*.test.ts', 'server/**/*.test.ts', 'migration/**/*.test.ts'],
     // The baseline is reported, not gated yet: thresholds are set from a measured run rather than a
     // guess, and the critical packages are gated once the number is stable (task 274).

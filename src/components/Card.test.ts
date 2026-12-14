@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { cardPropsEqual } from './Card'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Card, cardPropsEqual } from './Card'
 import type { Item, IssueType } from '@/domain/types'
 
 /**
@@ -82,5 +84,97 @@ describe('card memo', () => {
     // where it lands — read the newest state through a ref (see `dragRef` in BoardCanvas), so a
     // card keeping the callback it was first given cannot act on an old board.
     expect(cardPropsEqual(props(), props({ onOpen: () => {}, onLift: () => {}, onContextMenu: () => {} }))).toBe(true)
+  })
+})
+
+describe('card face — an initiative’s foot', () => {
+  const users = [{ id: 'u-ada', name: 'Ada Park' }]
+  const owned = (patch: Partial<Item> = {}) => item({ assignees: ['u-ada'], ...patch })
+  const stages = { total: 4, backlog: 1, notStarted: 1, inProgress: 1, done: 1 }
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(
+      createElement(Card, props({ wide: true, users, item: owned(), summary: { ...summary, checklist: undefined, rollupStages: stages, rollupPercent: 25 }, ...patch })),
+    )
+  /** What the band holds: the markup from its marker on. Empty when no band is drawn. */
+  const band = (html: string) => (html.includes('data-card-footer') ? html.slice(html.indexOf('data-card-footer')) : '')
+  /** The progress row: from the percentage's own title up to the bar that follows it. */
+  const row = (html: string) => html.slice(html.indexOf('Share of the work below'), html.indexOf('data-stage-progress'))
+
+  it('draws no band for people alone, and keeps them on the progress row', () => {
+    const html = draw()
+    expect(html).not.toContain('data-card-footer')
+    expect(row(html)).toContain('title="Ada Park"')
+    // Once, not in two places.
+    expect(html.match(/title="Ada Park"/g)).toHaveLength(1)
+  })
+
+  it('draws the band for a due date, a Done stamp or a link, and the people sit in it', () => {
+    const faces = [
+      draw({ item: owned({ dueDate: '2031-03-12' }) }),
+      draw({ summary: { ...summary, checklist: undefined, rollupStages: { ...stages, done: 4, backlog: 0, notStarted: 0, inProgress: 0 }, rollupPercent: 100, done: true } }),
+      draw({ item: owned({ externalUrl: 'https://tickets.example.com/42' }) }),
+    ]
+    for (const html of faces) {
+      expect(band(html)).toContain('title="Ada Park"')
+      expect(row(html)).not.toContain('title="Ada Park"')
+      expect(html.match(/title="Ada Park"/g)).toHaveLength(1)
+    }
+    expect(band(faces[0])).toContain('data-due')
+    expect(band(faces[1])).toContain('Everything below this is finished')
+    expect(band(faces[2])).toContain('tickets.example.com')
+  })
+
+  it('draws the band for a date with nobody assigned, and nothing at all for neither', () => {
+    expect(band(draw({ item: item({ dueDate: '2031-03-12' }) }))).toContain('data-due')
+    const bare = draw({ item: item() })
+    expect(bare).not.toContain('data-card-footer')
+    expect(bare).toContain('25%')
+  })
+
+  it('keeps the people of an initiative with nothing below it, still without a band', () => {
+    // No pips and no percentage: the row exists for the faces alone.
+    const html = draw({ summary: { ...summary, checklist: undefined } })
+    expect(html).not.toContain('data-card-footer')
+    expect(html).toContain('title="Ada Park"')
+  })
+
+  it('leaves a card’s own foot as it was: people alone are still a band there', () => {
+    const html = renderToStaticMarkup(createElement(Card, props({ users, item: owned(), summary: { ...summary, checklist: undefined, ageDays: undefined } })))
+    expect(band(html)).toContain('title="Ada Park"')
+  })
+})
+
+describe('card face — Compact', () => {
+  const draw = (patch: Partial<CardProps> = {}) => renderToStaticMarkup(createElement(Card, props(patch)))
+
+  it('is one line: the title, the type colour and nothing the other levels list', () => {
+    const html = draw({
+      detail: 'compact',
+    })
+    expect(html).toContain('data-card-detail="compact"')
+    expect(html).toContain('A card')
+    expect(html).not.toContain('data-card-footer')
+  })
+
+  it('keeps a long title in the accessible name and cuts it with the line', () => {
+    const long = 'A very long title '.repeat(10).trim()
+    const html = draw({ detail: 'compact', item: item({ title: long }) })
+    expect(html).toContain(`aria-label="${long}`)
+    expect(html).toContain('truncate')
+  })
+
+  it('shows the Blocked word alone, without the warning triangle', () => {
+    const html = draw({ detail: 'compact', item: item({ blocked: true }), lateStart: '12 Mar' })
+    expect(html).toContain('Blocked')
+    expect(html).not.toContain('data-card-warning-summary')
+  })
+
+  it('marks a warning on a card that is not blocked', () => {
+    const html = draw({ detail: 'compact', lateStart: '12 Mar' })
+    expect(html).toContain('data-card-warning-summary')
+  })
+
+  it('redraws when the level changes', () => {
+    expect(cardPropsEqual(props({ detail: 'summary' }), props({ detail: 'compact' }))).toBe(false)
   })
 })

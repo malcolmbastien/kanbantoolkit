@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { WorkflowToggle } from './WorkflowToggle'
+import { StripSlot } from './board/ColumnStrip'
 
 /**
  * The header of a workflow band — the shelf that names a flow, folds it away and carries its
@@ -21,7 +22,7 @@ export function NotFilteredBadge() {
   return (
     <span
       data-not-filtered
-      className="shrink-0 rounded-full border border-dashed border-slate-300 bg-white/70 px-2 py-0.5 text-micro font-medium text-slate-600"
+      className="inline-flex h-5 shrink-0 items-center rounded-full border border-dashed border-slate-300 bg-surface/70 px-2 text-micro font-medium leading-none text-slate-600"
       title="Card filters narrow the cards workflow only; this workflow stays whole as context."
     >
       Not filtered
@@ -56,18 +57,27 @@ export function WorkflowHeader({
   sticky?: boolean
 }) {
   return (
+    // One line, the height of a column header (`--spacing-flow-head`): a flow's name is read once
+    // and its columns many times, so the shelf is as slim as the controls on it allow. It is
+    // still the loudest header on the board — full width, white, and a size above the columns.
     <div
+      data-flow-header
       className={cn(
-        'flex items-center justify-between gap-2 rounded-lg border border-slate-200/70 bg-white/80 px-3 py-1 backdrop-blur-sm',
+        // Wraps only for the column strip: on a handheld screen a flow's columns are named on a second
+        // line of the same sticky shelf, and in a wide window that line is empty and takes no room.
+        'flex min-h-flow-head flex-wrap items-center justify-between gap-x-2 rounded-md border border-slate-200/70 bg-surface/80 px-1.5 backdrop-blur-sm',
         sticky && 'sticky top-0 z-20',
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        {onToggle && <WorkflowToggle name={name} collapsed={collapsed ?? false} onToggle={onToggle} />}
+      {/* On a short screen (a phone on its side) height is what is scarce: the strip joins this
+          line between the name and the controls instead of taking a line of its own. */}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
+        {/* The fold control keeps a 24px target inside the 26px line. */}
+        {onToggle && <WorkflowToggle name={name} collapsed={collapsed ?? false} onToggle={onToggle} className="h-6 w-6" />}
         <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} />
         <h2
           id={titleId}
-          className="flex shrink-0 items-center text-body font-semibold uppercase tracking-wide text-slate-700"
+          className="flex shrink-0 items-center text-meta font-semibold text-slate-800"
         >
           {title}
         </h2>
@@ -81,7 +91,8 @@ export function WorkflowHeader({
           </div>
         )}
       </div>
-      {right && <div className="flex shrink-0 items-center gap-1">{right}</div>}
+      {right && <div className="flex shrink-0 items-center gap-1 short:order-2">{right}</div>}
+      <StripSlot name={name} />
     </div>
   )
 }

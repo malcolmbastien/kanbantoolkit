@@ -24,6 +24,12 @@ own rules decide — a full `block` column refuses the move with the same senten
 would be refused is not offered. The search field beside it searches every board by title,
 description and comment, and shows the line that matched.
 
+The app is drawn **light or dark**. It follows your device until you say otherwise: the appearance
+button in the top bar steps through **System**, **Light** and **Dark**, its icon shows the answer in
+force, and the command palette takes each by name ("Appearance: Dark"). On a narrow window the same
+choice is in **More**. The choice is this browser's — it survives a reload, and it is not part of
+the workspace, so an export does not carry it and resetting the demo does not change it.
+
 The top-bar field is a **jump**. **Search** in the board's view switcher is the **reading**: the same
 words, but scoped to this board's live work. A row opens the card and leaves the results behind it. The
 query is in the URL, so back and a shared link restore it. [Reading a board](reading-a-board.md#search-a-jump-and-a-reading)
@@ -52,9 +58,9 @@ Only the tabs a board can act on are shown, and changes are saved as
 you edit.
 
 The **Detail** dial in the board’s secondary bar — beside **Archive done** and **Filters** — chooses
-how much of a card the board draws — **Mini**, **Summary** or **Full**. Hover or focus a Mini
-tile to read the card it stands for. It is one person's reading, remembered in this
-browser per board. It changes only the drawing. **Edit layout** always shows Full and disables the dial.
+how much of a card the board draws — **Mini**, **Compact**, **Summary** or **Full**. Hover or focus a Mini
+tile, or a Compact line, to read the card it stands for. It is one person's reading, remembered in this
+browser per board. It changes only the drawing. **Edit board** always shows Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
 tag, age, blocked, overdue, due-soon, late start and unowned, plus saved sets. The filters narrow the
@@ -131,10 +137,10 @@ sits beside the name; leave it empty and the workflow shows only its name and co
 
 The drawer, card pips, initiative rollups and external dependencies are explained in [Reading a board](reading-a-board.md).
 
-A card is made in a **Backlog** column's footer (**Add card to …**) or from **Card** in the
+A card is made with the **+** in a **Backlog** column's header (**Add card to …**) or from **Card** in the
 toolbar. When the board has more than one cards workflow, the arrow beside **Card** names the flow
 the card belongs to; choosing a flow also makes the card there. An initiative is made in the
-initiatives workflow's Backlog footer (**Initiative**) or from **Initiative** in the toolbar. A card
+initiatives workflow's Backlog header (**+**, **Add initiative to …**) or from **Initiative** in the toolbar. A card
 that turns out to be an outcome can be converted from its card menu (**Convert to initiative**):
 the same item is kept — its id, people, tags, links, comments, dependencies, parent and history —
 and it takes the Initiative type, with the old type recorded in its history. Its placement leaves
@@ -279,6 +285,43 @@ order them. A **period** is a record with a window: choose it in the **Period** 
 end dates once, and every objective committed for it is due then. An objective has no target date of
 its own. [Board types](board-types.md) walks through periods, key results and mapping an initiative to
 an objective.
+
+## On a phone
+
+A phone is for looking things up and for small changes: moving a card, writing a comment, setting a
+field. The layout changes below 640 px wide, and it changes in a window that is wide but short, such as
+a phone turned sideways. Nothing is stored differently, and a wide window with a mouse looks and
+behaves as before.
+
+The top bar is one row: the board's name, **New**, the inbox and **More**. The views — Board, Dashboard,
+Timeline and the rest — are a bar at the bottom of the screen, with the current one marked. **More**
+holds what the narrow bar leaves out: the search over all boards, **Commands**, **Archive**,
+**Appearance**, **Board settings** and **Edit board**. Menus open as sheets from the bottom edge, with a
+**Close**; a tap outside them, or Back, returns. The card panel, **Filters**, the activity list and
+**My work** cover the whole screen, and what is behind them waits until you close them.
+
+A flow shows **one column at a time**. A strip above it lists the flow's columns in order; tap one to
+bring it into view, or swipe the board sideways. A column that is collapsed is in the strip and is not a
+page. At **Mini** the columns all show at once, as an overview, and a column's name may wrap onto two
+lines. The **Detail** button in the toolbar sets the level, and **Board actions** holds the rest of the
+toolbar.
+
+To move a card, **press and hold** it for a moment: it lifts. Drag it to the cell you want, or hold it at the
+edge of the flow and the board pages to the next column; hold it at the top or bottom
+of the board and the board scrolls. Let go to drop it. A press that you let go without moving opens the
+card's menu instead, and a swipe that starts on a card scrolls the board and lifts nothing. If you would
+rather not drag, the card's menu has **Move to**, which lists every column the card can go to, and the
+card panel has a **Column** control beside **Status** on every device. A mouse still drags after a few
+pixels, as on a wide screen.
+
+All of these go through the same rule as a drag with a mouse: a column's WIP limit and
+the reason dialog apply, and a move that is refused says why.
+
+**Select** in the card's menu starts a selection. While one exists, a tap adds or removes a card, and the
+bar at the bottom shows how many are chosen, **Actions** and **Done**.
+
+A phone is not for designing a board. **Edit board** is in **More**, and it works, but splitting a
+column, setting limits and arranging lanes is work for a wide window, where the whole flow is in view.
 
 ## Keeping a copy
 

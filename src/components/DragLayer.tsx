@@ -42,12 +42,12 @@ export function DragLayer({
         <>
           <span
             aria-hidden
-            className="absolute inset-0 rounded-md border border-indigo-200 bg-white shadow-lg"
+            className="absolute inset-0 rounded-md border border-indigo-200 bg-surface shadow-lg"
             style={{ transform: 'translate(8px, 8px) rotate(4deg)' }}
           />
           <span
             aria-hidden
-            className="absolute inset-0 rounded-md border border-indigo-200 bg-white shadow-md"
+            className="absolute inset-0 rounded-md border border-indigo-200 bg-surface shadow-md"
             style={{ transform: 'translate(4px, 4px) rotate(3deg)' }}
           />
         </>
@@ -61,7 +61,7 @@ export function DragLayer({
         <span
           data-drag-count
           aria-hidden
-          className="absolute -right-2 -top-2 grid h-6 min-w-6 place-items-center rounded-full bg-indigo-600 px-1.5 text-micro font-bold tabular-nums text-white shadow-md ring-2 ring-white"
+          className="absolute -right-2 -top-2 grid h-6 min-w-6 place-items-center rounded-full bg-solid-indigo-600 px-1.5 text-micro font-bold tabular-nums text-white shadow-md ring-2 ring-surface"
         >
           {count}
         </span>

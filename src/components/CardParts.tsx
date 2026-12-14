@@ -14,6 +14,60 @@ import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, tintOn } from
 import { cn } from '@/lib/utils'
 import { isTypeIconKey } from '@/domain/typeIcons'
 import { TypeIcon } from './TypeIcon'
+import { PersonAvatar } from './PersonAvatar'
+
+/**
+ * The two heights a card's small marks come in.
+ *
+ * `MARK` is one 16px line with no padding of its own. It is the height of everything in a header's
+ * row — the type, Blocked, a warning, the dependency count — so the row is 16px whatever it holds
+ * and the title below starts at the same place on every card; a Summary foot and a Compact row
+ * hold their date at the same height. `FOOT_CHIP` is a Full card's foot: 18px, a pixel of air above
+ * and below the same line, beside 20px faces. Both come after the mark's `text-micro` in `cn`,
+ * because a size merged after a line-height drops it.
+ */
+export const MARK = 'py-0 leading-4'
+export const FOOT_CHIP = 'py-px leading-4'
+
+/**
+ * The people a card belongs to, as a short stack of faces: three, and a count of the rest.
+ *
+ * 20px on a Full card and 16px (`small`) at Summary. `PersonAvatar` is the drawer's and the
+ * timeline's too, so its own sizes stay as they are and the card asks for its size here.
+ */
+export function CardPeople({
+  people,
+  small = false,
+}: {
+  people: Array<{ id: string; name: string; avatarUrl?: string; gone?: boolean }>
+  small?: boolean
+}) {
+  if (people.length === 0) return null
+  return (
+    <span className={cn('flex shrink-0 items-center', small ? '-space-x-1' : '-space-x-0.5')}>
+      {people.slice(0, 3).map((person) => (
+        <PersonAvatar
+          key={person.id}
+          user={person}
+          gone={person.gone}
+          small={small}
+          className={small ? 'ring-1 ring-surface' : 'h-5 w-5 ring-2 ring-surface'}
+        />
+      ))}
+      {people.length > 3 && (
+        <span
+          className={cn(
+            'grid place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600 ring-surface',
+            small ? 'h-4 w-4 ring-1' : 'h-5 w-5 ring-2',
+          )}
+          title={people.map((person) => person.name).join(', ')}
+        >
+          +{people.length - 3}
+        </span>
+      )}
+    </span>
+  )
+}
 
 /**
  * A finished thing, stamped.
@@ -30,7 +84,7 @@ import { TypeIcon } from './TypeIcon'
 export function DoneStamp() {
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-micro font-bold text-emerald-800 ring-1 ring-emerald-200"
+      className={cn('inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 text-micro font-bold text-emerald-800 ring-1 ring-emerald-200', FOOT_CHIP)}
       title="Everything below this is finished"
     >
       <Check size={11} strokeWidth={3} /> Done
@@ -47,7 +101,9 @@ export function DoneStamp() {
  */
 export function WarningBadge({ label, why, tone = 'watch' }: { label: string; why: string; tone?: 'risk' | 'watch' }) {
   return (
-    <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[tone], 'inline-flex w-fit items-center gap-1')} title={why}>
+    // The shape is the drawer's too (`FLAG_BADGE_SHAPE`), so the card lowers it here rather than
+    // there: on a card the badge sits in the header's row of marks and takes that row's height.
+    <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[tone], 'inline-flex w-fit items-center gap-1', MARK)} title={why}>
       <TriangleAlert size={10} className="shrink-0" aria-hidden />
       {label}
     </span>
@@ -66,7 +122,7 @@ export function KindBand({ kind }: { kind: InitiativeType }) {
   return (
     <div
       style={{ backgroundColor: chip.background, color: chip.color }}
-      className="flex w-full items-center gap-1.5 px-2.5 py-1 text-micro font-bold uppercase tracking-wide"
+      className="flex w-full items-center gap-1.5 px-card-pad py-0.5 text-micro font-bold uppercase leading-4 tracking-wide"
       title={`Kind: ${kind.name}`}
       aria-label={`Kind: ${kind.name}`}
     >
@@ -97,7 +153,7 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
         return (
           <span
             key={t.id}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-px text-micro font-medium"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 text-micro font-medium leading-4"
             style={{ backgroundColor: chip.background, color: chip.color, borderColor: tintOn(t.color, 0.32) }}
             title={`Tag: ${t.name}`}
           >
@@ -111,7 +167,7 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
         )
       })}
       {rest > 0 && (
-        <span className="shrink-0 text-micro font-medium text-slate-600" title={tags.map((t) => t.name).join(', ')}>
+        <span className="shrink-0 text-micro font-medium leading-4 text-slate-600" title={tags.map((t) => t.name).join(', ')}>
           +{rest}
         </span>
       )}
@@ -138,7 +194,13 @@ export function ExternalLinkChip({ item }: { item: Item }) {
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
       title={`${label} — opens in a new tab`}
-      className="flex min-w-0 shrink items-center gap-1 rounded bg-white px-1.5 py-0.5 text-micro font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50"
+      // The chip is as low as the foot's other chips; the `after:` box is what a pointer presses,
+      // and it keeps the link a 24px target inside the band's own padding.
+      className={cn(
+        'relative flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1.5 text-micro font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50',
+        'after:absolute after:inset-x-0 after:-inset-y-[3px]',
+        FOOT_CHIP,
+      )}
     >
       <Link2 size={11} className="shrink-0" />
       <span className="max-w-[9rem] truncate">{label}</span>

@@ -3,6 +3,8 @@ import { Check, ChevronDown } from 'lucide-react'
 import { BAND_STYLES } from './BandBadge'
 import { activeBoards } from '@/domain/board'
 import { cn } from '@/lib/utils'
+import { usePhone } from '@/lib/viewport'
+import { Sheet, SheetGroup, SheetItem } from './Sheet'
 import type { Board, BoardBand } from '@/domain/types'
 
 const BAND_ORDER: BoardBand[] = ['portfolio', 'program', 'team']
@@ -36,6 +38,8 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
     [boards],
   )
   const current = boards.find((b) => b.id === boardId)
+  // In a narrow window the board's name is the bar's title, and the list of boards is a sheet.
+  const phone = usePhone()
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
@@ -99,22 +103,59 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
     }
   }
 
+  if (phone) {
+    const bands = BAND_ORDER.map((band) => ({ band, boards: sorted.filter((b) => b.band === band) })).filter(
+      (group) => group.boards.length > 0,
+    )
+    return (
+      <div className="min-w-0" ref={boxRef}>
+        {/* The bar's title: the board's name at the title step, and the chevron that says it is
+            also the way to another board. It takes the row's spare width and gives it up first. */}
+        <button
+          type="button"
+          ref={buttonRef}
+          data-board-picker
+          onClick={() => setOpen(true)}
+          disabled={disabled}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className="tap flex h-8 max-w-full min-w-0 items-center gap-1 rounded-lg px-2 text-left text-slate-900 outline-none transition hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <span data-board-name className="min-w-0 truncate text-title font-semibold tracking-tight">
+            {current?.name ?? 'Board'}
+          </span>
+          <ChevronDown size={16} aria-hidden className="shrink-0 text-slate-500" />
+        </button>
+        <Sheet open={open} onClose={() => setOpen(false)} title="Boards" menu>
+          {bands.map((group) => (
+            <SheetGroup key={group.band} label={(BAND_STYLES[group.band] ?? BAND_STYLES.team).label}>
+              {group.boards.map((b) => (
+                <SheetItem key={b.id} label={b.name} checked={b.id === boardId} onSelect={() => choose(b.id)} />
+              ))}
+            </SheetGroup>
+          ))}
+        </Sheet>
+      </div>
+    )
+  }
+
   return (
     <div className="relative" ref={boxRef}>
       <button
         type="button"
         ref={buttonRef}
+        data-board-picker
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onKeyDown}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-800 outline-none transition hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+        className="tap flex items-center gap-1.5 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-800 outline-none transition hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {current && (
           <span
             className={cn(
-              'hidden w-[72px] shrink-0 rounded py-px text-center text-micro font-bold uppercase tracking-wide lg:block',
+              'hidden w-[72px] shrink-0 rounded-md py-px text-center text-micro font-bold uppercase tracking-wide lg:block',
               (BAND_STYLES[current.band] ?? BAND_STYLES.team).chip,
             )}
           >
@@ -130,7 +171,7 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
           role="listbox"
           aria-label="Boards"
           style={{ left: at.left, top: at.top }}
-          className="fixed z-50 max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl"
+          className="fixed z-50 max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-slate-200 bg-surface py-1 shadow-xl"
         >
           {sorted.map((b, i) => {
             const style = BAND_STYLES[b.band] ?? BAND_STYLES.team
@@ -143,11 +184,11 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(b.id)}
                 className={cn(
-                  'flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition',
+                  'tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition',
                   i === active ? 'bg-indigo-50' : 'hover:bg-slate-100',
                 )}
               >
-                <span className={cn('w-[72px] shrink-0 rounded py-px text-center text-micro font-bold uppercase tracking-wide', style.chip)}>
+                <span className={cn('w-[72px] shrink-0 rounded-md py-px text-center text-micro font-bold uppercase tracking-wide', style.chip)}>
                   {style.label}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-meta text-slate-800">{b.name}</span>

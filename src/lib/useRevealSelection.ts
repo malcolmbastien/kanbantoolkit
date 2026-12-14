@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react'
 import { useStore } from '@/store'
 import { stillScrolling } from './useStillScroll'
+import { HANDHELD_QUERY, matches } from './viewport'
 
 /** How much of the card must be inside the scroller before it counts as already in view. */
 const MARGIN = 16
@@ -26,6 +27,10 @@ export function useRevealSelection(scroller: RefObject<HTMLElement | null>): voi
 
   useEffect(() => {
     if (!selectedItemId) return
+    // On a handheld screen the panel covers the board rather than taking width from it, and the
+    // board must be where it was when the panel closes: there is nothing to reveal, and moving the
+    // board out of sight would lose the reader's place.
+    if (matches(HANDHELD_QUERY)) return
     let frame = 0
     // A deep link can select a card before its board has rendered — the selection is applied
     // first. Ask for a few frames rather than once, so the card is there when the scroll runs.

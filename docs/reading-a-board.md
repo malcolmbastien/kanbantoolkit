@@ -29,7 +29,7 @@ stage of the column it came from. The top-level columns themselves are not added
 ## Level of detail
 
 Every board has a **Detail** dial in its secondary bar, beside **Archive done** and **Filters**:
-**Mini → Summary → Full**.
+**Mini → Compact → Summary → Full**.
 
 - **Full** is the card described on this page — every field, badge and control.
 - **Summary** keeps the title, type, due date and people, with the due date and people in the same
@@ -38,6 +38,15 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
   warnings at the top of the drawer, whichever detail level drew it. The description, tags, checklist,
   links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
   its **Blocked** badge, with no warning triangle beside it.
+- **Compact** draws each card as one line of about 28 px: a colour edge in the type's colour, the
+  title cut at the end of the line, the due day, the first person (with a count of the others), and a
+  small triangle when the card has warnings. A blocked card shows only its **Blocked** badge; an
+  initiative also shows its percentage. Everything else — the type's name, what the card rolls up to,
+  every person, the open dependencies and the reason behind each warning — is in the line's tooltip
+  and its accessible name, and the card's panel has the rest. Cards stack in the cell as they do at
+  Summary, so dragging works the same. On a program board an empty cell of the initiatives flow
+  shrinks too. An **external dependency** card is a line with the type's colour, its title and its
+  home board.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour, a red marker
   when the card is blocked, and an amber marker when it has a warning. A blocked card shows only the
   red marker. Hovering or focusing a tile
@@ -57,7 +66,7 @@ the card itself is blocked, **Blocked** is the only badge there.
 
 A card that waits on open work wears a **Waiting on N** door in its top row at Full detail; its title
 names up to two of the blockers. The count is open links only — a satisfied or closed link stays in
-the drawer and does not count. At Summary and Mini the same door keeps the compact icon and number.
+the drawer and does not count. At Summary and Mini the same door keeps the compact icon and number; Compact leaves it to the line's reading, which names the open dependencies.
 A blocker that is itself blocked or overdue gives the door an amber tone; the card's own **Blocked**
 badge remains the hard stop, because waiting and blocked are different facts.
 
@@ -391,8 +400,8 @@ and the cards here that wait on it are named beside it.*
   **Connections** lens to that item; selecting the same badge again closes the drawer and ends the
   reading. Selecting a dependency card highlights its dependents.
 - External dependency cards follow the board's **Detail** level: **Full** names the dependent
-  cards, **Summary** keeps the type, title, home board and dependent count, and **Mini** is a
-  type-coloured tile. Selection and the **linked** badge work at every level.
+  cards, **Summary** keeps the type, title, home board and dependent count, **Compact** is one line with
+  the title and home board, and **Mini** is a type-coloured tile. Selection and the **linked** badge work at every level.
 - Selecting an external dependency card — the one wearing the **linked** badge — draws the same
   dependency string the Connections lens draws for each open link: from the card here that waits to
   the external card, with the circle on the waiting card and the arrow on the external card. It also

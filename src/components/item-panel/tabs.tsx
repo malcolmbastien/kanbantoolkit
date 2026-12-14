@@ -59,7 +59,7 @@ export function CommentsTab({
                 data-comment-entry={entry.id}
                 data-comment-focus={commentFocusId === entry.id ? '' : undefined}
                 className={cn(
-                  'rounded-lg border border-slate-200 bg-white px-2.5 py-2',
+                  'rounded-lg border border-slate-200 bg-surface px-2.5 py-2',
                   commentFocusId === entry.id && 'border-indigo-300 bg-indigo-50/60 ring-2 ring-indigo-200',
                 )}
               >
@@ -156,7 +156,7 @@ export function HistoryTab({
                   <span
                     className={cn(
                       'mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full',
-                      doneMove ? 'bg-emerald-500' : (logStyles[entry.kind] ?? 'bg-slate-300'),
+                      doneMove ? 'bg-solid-emerald-500' : (logStyles[entry.kind] ?? 'bg-slate-300'),
                     )}
                   />
                   <div className="min-w-0 flex-1">

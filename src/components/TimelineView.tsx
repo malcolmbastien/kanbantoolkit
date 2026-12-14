@@ -15,6 +15,7 @@ import { peopleOf } from '@/domain/users'
 import { parseDay } from '@/domain/filters'
 import { STAGE_LABELS } from '@/domain/lanes'
 import { useStore } from '@/store'
+import { usePhone } from '@/lib/viewport'
 import { chipColors, STAGE_ACCENT } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import type { IssueType, Item } from '@/domain/types'
@@ -39,6 +40,11 @@ const childDotX = (depth: number): number => 33 + depth * TREE_STEP
 const trunkX = (level: number): number => (level === 1 ? 34 : 33 + (level - 1) * TREE_STEP)
 /** The initiative column: every row's own name, frozen while the axis scrolls under it. */
 const LABEL_PX = 280
+/**
+ * The same column in a narrow window: the name on up to two lines and its percentage. At 280 it would
+ * leave a phone's chart under a hundred pixels; the dates it gives up are the bar's own to say.
+ */
+const LABEL_PX_PHONE = 132
 /**
  * The axis's two bands, and their heights. The month band names the period; the day band is the
  * tick row. They are explicit rather than font-sized, because the initiative column's header has
@@ -134,6 +140,7 @@ function TimelineLabelRow({
   nextDepth,
   onOpen,
   onToggle,
+  narrow = false,
 }: {
   row: TimelineRow
   group?: TimelineGroupLayout
@@ -143,7 +150,13 @@ function TimelineLabelRow({
   nextDepth?: number
   onOpen: (id: string) => void
   onToggle: (id: string) => void
+  /**
+   * A narrow window's column: the name on up to two lines, and nothing under it. The dates and the
+   * state are the bar's to show and the panel's to say; the whole row still opens the item.
+   */
+  narrow?: boolean
 }) {
+  const name = narrow ? 'block line-clamp-2 [overflow-wrap:anywhere]' : 'block truncate'
   const shown = row.bar ? barDates(row.bar) : 'No target dates'
   const who = people.map((person) => person.name).join(', ')
   const rollup =
@@ -167,6 +180,16 @@ function TimelineLabelRow({
     .filter(Boolean)
     .join(' \u00b7 ')
   const dot = chipColors(STAGE_ACCENT[row.entry.bucket]).background
+  // Beside the name in a wide column; under it in a narrow one, so a deep row keeps room for a name
+  // to tap rather than giving its last pixels to a number.
+  const share = (
+    <span
+      className={cn('text-micro font-semibold tabular-nums text-slate-600', narrow ? 'block leading-tight' : 'shrink-0')}
+      title="Share of the work below that is done"
+    >
+      {percent ?? 0}%
+    </span>
+  )
   const early = row.bar?.dueBeforeTarget === true
   const tree = Boolean(row.groupId)
   const childTrunk = tree && nextDepth !== undefined && nextDepth > row.depth ? trunkX(row.depth + 1) : undefined
@@ -208,36 +231,31 @@ function TimelineLabelRow({
           onClick={() => onToggle(row.groupId)}
           aria-expanded={!group?.collapsed}
           aria-label={`${group?.collapsed ? 'Expand' : 'Collapse'} ${row.entry.title}`}
-          className="absolute top-1/2 left-1 z-10 grid h-5 w-5 -translate-y-1/2 place-items-center rounded text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
+          className="absolute top-1/2 left-1 z-10 grid h-5 w-5 -translate-y-1/2 pointer-coarse:h-6 pointer-coarse:w-6 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
         >
           {group?.collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
         </button>
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} />
-        <button type="button" onClick={() => onOpen(row.entry.id)} className="min-w-0 flex-1 text-left">
-          <span className="block truncate text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700">
+        <button type="button" onClick={() => onOpen(row.entry.id)} className={cn('min-w-0 flex-1 text-left', narrow && 'flex flex-col justify-center self-stretch')}>
+          <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700')}>
             {row.entry.title}
           </span>
-          <span
-            className={cn(
-              'block truncate text-micro leading-tight',
-              early ? 'text-amber-700' : 'text-slate-500',
-            )}
-          >
-            {row.entry.boardName ? `${row.entry.boardName} \u00b7 ` : ''}
-            {shown}
-          </span>
-          <span className={cn('block truncate text-micro leading-tight', early ? 'text-amber-700' : 'text-slate-500')}>
-            {notes}
-            {early && <span>{' \u00b7 due before target'}</span>}
-            {rollupNote && <span className="text-slate-500">{` \u00b7 ${rollupNote}`}</span>}
-          </span>
+          {!narrow && (
+            <>
+              <span data-timeline-label-dates className="block truncate text-micro leading-tight text-slate-500">
+                {row.entry.boardName ? `${row.entry.boardName} \u00b7 ` : ''}
+                {shown}
+              </span>
+              <span className="block truncate text-micro leading-tight text-slate-500">
+                {notes}
+                {early && <span className="text-amber-700">{' \u00b7 due before target'}</span>}
+                {rollupNote && <span className="text-slate-500">{` \u00b7 ${rollupNote}`}</span>}
+              </span>
+            </>
+          )}
+          {narrow && share}
         </button>
-        <span
-          className="shrink-0 text-micro font-semibold tabular-nums text-slate-600"
-          title="Share of the work below that is done"
-        >
-          {percent ?? 0}%
-        </span>
+        {!narrow && share}
       </div>
     )
   }
@@ -278,33 +296,26 @@ function TimelineLabelRow({
         className={cn('h-1.5 w-1.5 shrink-0', row.entry.itemKind === 'card' ? 'rounded-[2px]' : 'rounded-full')}
         style={{ background: dot }}
       />
-      <button type="button" onClick={() => onOpen(row.entry.id)} className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-meta font-medium leading-tight text-slate-800 hover:text-indigo-700">
+      <button type="button" onClick={() => onOpen(row.entry.id)} className={cn('min-w-0 flex-1 text-left', narrow && 'flex flex-col justify-center self-stretch')}>
+        <span className={cn(name, 'text-meta font-medium leading-tight text-slate-800 hover:text-indigo-700')}>
           {row.entry.title}
         </span>
-        <span
-          className={cn(
-            'block truncate text-micro leading-tight',
-            early ? 'text-amber-700' : 'text-slate-500',
-          )}
-        >
-          {row.entry.boardName ? `${row.entry.boardName} \u00b7 ` : ''}
-          {shown}
-        </span>
-        <span className={cn('block truncate text-micro leading-tight', early ? 'text-amber-700' : 'text-slate-500')}>
-          {notes}
-          {early && <span>{' \u00b7 due before target'}</span>}
-          {rollupNote && <span className="text-slate-500">{` \u00b7 ${rollupNote}`}</span>}
-        </span>
+        {!narrow && (
+          <>
+            <span data-timeline-label-dates className="block truncate text-micro leading-tight text-slate-500">
+              {row.entry.boardName ? `${row.entry.boardName} \u00b7 ` : ''}
+              {shown}
+            </span>
+            <span className="block truncate text-micro leading-tight text-slate-500">
+              {notes}
+              {early && <span className="text-amber-700">{' \u00b7 due before target'}</span>}
+              {rollupNote && <span className="text-slate-500">{` \u00b7 ${rollupNote}`}</span>}
+            </span>
+          </>
+        )}
+        {narrow && row.entry.itemKind === 'initiative' && share}
       </button>
-      {row.entry.itemKind === 'initiative' && (
-        <span
-          className="shrink-0 text-micro font-semibold tabular-nums text-slate-600"
-          title="Share of the work below that is done"
-        >
-          {percent ?? 0}%
-        </span>
-      )}
+      {!narrow && row.entry.itemKind === 'initiative' && share}
     </div>
   )
 }
@@ -359,6 +370,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const connectionScopeId = useStore((s) => s.connectionScopeId)
   const timelineZoom = useStore((s) => s.timelineZoom)
   const setTimelineZoom = useStore((s) => s.setTimelineZoom)
+  const phone = usePhone()
+  const labelPx = phone ? LABEL_PX_PHONE : LABEL_PX
 
   const graph: Graph = { items, edges, links, placements, lanes }
   // The board's readings, indexed once. `rollupOf` per initiative per render walked the same
@@ -481,8 +494,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
   }, [dayPx])
 
   // What part of the axis is on screen, in axis pixels. The labels are sticky and cover the first
-  // LABEL_PX of the scroller, so the visible axis begins at `scrollLeft` and is `clientWidth -
-  // LABEL_PX` wide. A bar outside that window gets an edge hint in its own row.
+  // labelPx of the scroller, so the visible axis begins at `scrollLeft` and is `clientWidth -
+  // labelPx` wide. A bar outside that window gets an edge hint in its own row.
   const [axisWindow, setAxisWindow] = useState({ left: 0, right: Number.POSITIVE_INFINITY })
   useLayoutEffect(() => {
     const el = scroller.current
@@ -490,7 +503,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
     const measure = () =>
       setAxisWindow({
         left: el.scrollLeft,
-        right: el.scrollLeft + Math.max(0, el.clientWidth - LABEL_PX),
+        right: el.scrollLeft + Math.max(0, el.clientWidth - labelPx),
       })
     measure()
     el.addEventListener('scroll', measure, { passive: true })
@@ -500,13 +513,13 @@ export function TimelineView({ boardId }: { boardId: string }) {
       el.removeEventListener('scroll', measure)
       observer?.disconnect()
     }
-  }, [dayPx, layout.totalDays])
+  }, [dayPx, layout.totalDays, labelPx])
 
   /** Bring a bar into the middle of what the reader can see. */
   const revealBar = (bar: (typeof layout.bars)[number]) => {
     const el = scroller.current
     if (!el) return
-    const visible = Math.max(0, el.clientWidth - LABEL_PX)
+    const visible = Math.max(0, el.clientWidth - labelPx)
     const target = Math.max(0, bar.start * dayPx - visible / 2)
     const end = Math.max(0, el.scrollWidth - el.clientWidth)
     el.scrollTo({ left: Math.min(target, end), behavior: 'smooth' })
@@ -516,7 +529,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const scrollToToday = (behavior: ScrollBehavior = 'smooth') => {
     const el = scroller.current
     if (!el || layout.today === null) return
-    const visible = Math.max(0, el.clientWidth - LABEL_PX)
+    const visible = Math.max(0, el.clientWidth - labelPx)
     const target = Math.max(0, (layout.today + 0.5) * dayPx - visible / 2)
     const end = Math.max(0, el.scrollWidth - el.clientWidth)
     el.scrollTo({ left: Math.min(target, end), behavior })
@@ -529,24 +542,24 @@ export function TimelineView({ boardId }: { boardId: string }) {
     if (!el || layout.today === null) return
     if (centeredFor.current === boardId) return
     centeredFor.current = boardId
-    const visible = Math.max(0, el.clientWidth - LABEL_PX)
+    const visible = Math.max(0, el.clientWidth - labelPx)
     const target = Math.max(0, (layout.today + 0.5) * dayPx - visible / 2)
     const end = Math.max(0, el.scrollWidth - el.clientWidth)
     el.scrollLeft = Math.min(target, end)
-  }, [boardId, layout.today, layout.totalDays, dayPx])
+  }, [boardId, layout.today, layout.totalDays, dayPx, labelPx])
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full">
         {/* Header — the board's name, and how much of its work has dates at all. */}
-        <div className="mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-surface px-4 py-3 shadow-sm">
           <div>
             <div className="flex items-center gap-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">
               <ChartNoAxesGantt size={12} /> Timeline
             </div>
             <div className="text-heading font-semibold text-slate-800">{board?.name ?? 'Board'}</div>
           </div>
-          <div data-timeline-controls className="ml-auto flex items-center gap-4 text-meta text-slate-600">
+          <div data-timeline-controls className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-meta text-slate-600 phone:ml-0">
             <span>
               <span className="font-semibold text-slate-800">{initiatives.length}</span> initiatives
             </span>
@@ -570,7 +583,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
               title={
                 layout.today === null || initiatives.length === 0 ? 'Today is outside this timeline' : 'Scroll to today'
               }
-              className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-700 transition enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+              className="tap flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-700 transition enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
             >
               <CalendarDays size={13} /> Today
             </button>
@@ -579,7 +592,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
             <div
               role="group"
               aria-label="Zoom"
-              className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5"
+              className="flex items-center rounded-lg border border-slate-200 bg-surface p-0.5"
             >
               {TIMELINE_ZOOMS.map((zoom) => (
                 <button
@@ -589,9 +602,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   onClick={() => setTimelineZoom(zoom)}
                   aria-pressed={timelineZoom === zoom}
                   className={cn(
-                    'rounded px-2 py-1 text-meta font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
+                    'tap rounded-md px-2 py-1 text-meta font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
                     timelineZoom === zoom
-                      ? 'bg-indigo-600 text-white shadow-sm'
+                      ? 'bg-solid-indigo-600 text-white shadow-sm'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                   )}
                 >
@@ -606,7 +619,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
         </div>
 
         {initiatives.length === 0 ? (
-          <div className="flex items-center justify-center rounded-lg border border-slate-200 bg-white p-10 shadow-sm">
+          <div className="flex items-center justify-center rounded-lg border border-slate-200 bg-surface p-10 shadow-sm">
             <div className="flex max-w-sm flex-col items-center gap-2 text-center">
               <ChartNoAxesGantt size={20} className="text-slate-400" />
               <h2 className="text-title font-semibold text-slate-800">No initiatives</h2>
@@ -619,14 +632,14 @@ export function TimelineView({ boardId }: { boardId: string }) {
                 as long as the work is. Nothing here drag-reschedules. The initiative column is
                 frozen to the left: a bar scrolled off its own name is unreadable, so the name
                 travels with the row. */}
-            <div ref={scroller} data-timeline-scroll className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
-              <div className="relative flex" style={{ width: LABEL_PX + layout.totalDays * dayPx }}>
+            <div ref={scroller} data-timeline-scroll data-dense className="overflow-x-auto rounded-lg border border-slate-200 bg-surface shadow-sm">
+              <div className="relative flex" style={{ width: labelPx + layout.totalDays * dayPx }}>
                 {/* The initiative column — one row per scheduled initiative, in the layout's
                     own order, so every label sits beside its bar. */}
                 <div
                   data-timeline-labels
-                  className="sticky left-0 z-20 shrink-0 border-r border-slate-200 bg-white"
-                  style={{ width: LABEL_PX }}
+                  className="sticky left-0 z-20 shrink-0 border-r border-slate-200 bg-surface"
+                  style={{ width: labelPx }}
                 >
                   <div
                     style={{ height: HEADER_PX }}
@@ -644,6 +657,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                       nextDepth={labelRows[index + 1]?.depth}
                       onOpen={openItem}
                       onToggle={toggleGroup}
+                      narrow={phone}
                     />
                   ))}
                 </div>
@@ -743,8 +757,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         }}
                       >
                         <div className="h-0 border-t-2 border-dashed border-slate-400" />
-                        <span className="absolute -top-1 -left-px h-2 w-px rounded bg-slate-400" />
-                        <span className="absolute -top-1 -right-px h-2 w-px rounded bg-slate-400" />
+                        <span className="absolute -top-1 -left-px h-2 w-px rounded-md bg-slate-400" />
+                        <span className="absolute -top-1 -right-px h-2 w-px rounded-md bg-slate-400" />
                       </div>
                     )
                   })}
@@ -799,7 +813,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                           top: bar.row * ROW_PX + 10,
                           height: ROW_PX - 20,
                           ...(bar.derived
-                            ? { background: '#f8fafc', color: '#334155', borderColor: chip.background }
+                            ? { background: 'var(--color-slate-50)', color: 'var(--color-slate-700)', borderColor: chip.background }
                             : { background: chip.background, color: chip.color }),
                         }}
                       >
@@ -835,7 +849,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
                           : {})}
                         onClick={() => openItem(bar.id)}
                         title={label}
-                        className="group absolute flex items-center transition hover:brightness-95"
+                        // Under a finger the mark is 10 px: the button reaches 12 px either side of
+                        // the day so there is a 24 px target, and the mark stays where it was.
+                        className="group absolute flex items-center transition hover:brightness-95 pointer-coarse:-ml-3 pointer-coarse:min-w-6 pointer-coarse:pl-3"
                         style={{ left: (bar.start + 0.5) * dayPx, top: bar.row * ROW_PX + 10, height: ROW_PX - 20 }}
                       >
                         {/* Distinct marks, centred on the day: a hollow circle where the work
@@ -851,13 +867,13 @@ export function TimelineView({ boardId }: { boardId: string }) {
                             (bar.from === 'end' || bar.from === 'both') &&
                               (bar.dueBeforeTarget ? 'ring-2 ring-amber-400' : 'ring-1 ring-inset ring-slate-900/20'),
                             bar.from === 'due' && 'h-2.5 w-2.5 rotate-45 rounded-[2px] ring-1 ring-white/50',
-                            bar.from === 'start' && 'h-3 w-3 rounded-full border-[3px] bg-white',
+                            bar.from === 'start' && 'h-3 w-3 rounded-full border-[3px] bg-surface',
                             bar.from === 'start' && bar.dueBeforeTarget && 'ring-2 ring-amber-400',
-                            bar.derived && 'border-2 border-dashed bg-white shadow-none',
+                            bar.derived && 'border-2 border-dashed bg-surface shadow-none',
                           )}
                           style={
                             bar.derived
-                              ? { borderColor: chip.background, background: '#ffffff' }
+                              ? { borderColor: chip.background, background: 'var(--color-surface)' }
                               : bar.from === 'start'
                                 ? { borderColor: chip.background }
                                 : bar.from === 'due'
@@ -899,8 +915,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         title={`Due ${due}${bar.dueBeforeTarget ? ' — before the target date' : ''}`}
                         aria-hidden
                         className={cn(
-                          'pointer-events-none absolute z-10 -translate-x-1/2 rotate-45 rounded-[1px] bg-rose-600',
-                          bar.dueBeforeTarget ? 'h-2.5 w-2.5 ring-2 ring-amber-500' : 'h-2 w-2 ring-1 ring-white',
+                          'pointer-events-none absolute z-10 -translate-x-1/2 rotate-45 rounded-[1px] bg-solid-rose-600',
+                          bar.dueBeforeTarget ? 'h-2.5 w-2.5 ring-2 ring-amber-500' : 'h-2 w-2 ring-1 ring-surface',
                         )}
                         style={{
                           left: (bar.due + 0.5) * dayPx,
@@ -928,7 +944,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         onClick={() => revealBar(bar)}
                         aria-label={`${edge === 'left' ? '← ' : ''}${date}${edge === 'right' ? ' →' : ''} — ${bar.title}. Scroll into view.`}
                         title={`${bar.title} \u00b7 ${barDates(bar)}`}
-                        className="absolute z-10 flex items-center rounded-full bg-white/95 px-2 py-0.5 text-micro font-semibold text-slate-600 shadow-sm ring-1 ring-slate-300 transition hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="absolute z-10 flex items-center rounded-full bg-surface/95 px-2 py-0.5 text-micro pointer-coarse:min-h-6 font-semibold text-slate-600 shadow-sm ring-1 ring-slate-300 transition hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                         style={{
                           top: bar.row * ROW_PX + 14,
                           ...(edge === 'left'
@@ -961,11 +977,11 @@ export function TimelineView({ boardId }: { boardId: string }) {
                     <>
                       <div
                         data-timeline-today
-                        className="absolute inset-y-0 z-10 w-px bg-rose-500"
+                        className="absolute inset-y-0 z-10 w-px bg-solid-rose-500"
                         style={{ left: (layout.today + 0.5) * dayPx }}
                       />
                       <span
-                        className="absolute top-0 z-10 -translate-x-1/2 rounded-b-md bg-rose-700 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-white"
+                        className="absolute top-0 z-10 -translate-x-1/2 rounded-b-md bg-solid-rose-700 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-white"
                         style={{ left: (layout.today + 0.5) * dayPx }}
                       >
                         Today
@@ -980,7 +996,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                 never invented onto the axis. These are the same initiative cards the
                 initiatives workflow draws, so the tray reads as work, not as buttons. */}
             {layout.unscheduled.length > 0 && (
-              <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="mt-3 rounded-lg border border-slate-200 bg-surface p-3 shadow-sm">
                 <div className="text-meta font-semibold uppercase tracking-wide text-slate-600">Unscheduled — no dates</div>
                 <p className="mt-1 text-micro text-slate-600">
                   These initiatives have no target or due date, so they are not placed on the chart. Set a date in an

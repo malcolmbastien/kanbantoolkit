@@ -12,8 +12,7 @@ import type { Item, User } from '@/domain/types'
 import { STAGE_COLOR } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { DueChip } from '../DueChip'
-import { PersonAvatar } from '../PersonAvatar'
-import { DoneStamp, ExternalLinkChip, footerSurface } from '../CardParts'
+import { CardPeople, DoneStamp, ExternalLinkChip, FOOT_CHIP, footerSurface } from '../CardParts'
 
 export function CardFooter({
   item,
@@ -43,13 +42,13 @@ export function CardFooter({
   return (
     <div
       data-card-footer
-      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-3 py-1.5', footerSurface(blocked, done))}
+      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-card-pad py-1', footerSurface(blocked, done))}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {hasChecklist && (
           <span
-            className="flex shrink-0 items-center gap-1 rounded bg-white px-1.5 py-0.5 text-micro text-slate-600 ring-1 ring-slate-200"
-            title={`Sub-tasks: ${checklistDone} of ${checklistTotal} done`}
+            className={cn('flex shrink-0 items-center gap-1 rounded-md bg-surface px-1.5 text-micro text-slate-600 ring-1 ring-slate-200', FOOT_CHIP)}
+            title={`Checklist: ${checklistDone} of ${checklistTotal} sub-tasks done`}
           >
             <ListChecks size={12} className="shrink-0 text-indigo-600" />
             <span className="font-semibold tabular-nums text-slate-700">
@@ -63,11 +62,11 @@ export function CardFooter({
             </span>
           </span>
         )}
-        <DueChip item={item} complete={complete} />
+        <DueChip item={item} complete={complete} className={FOOT_CHIP} />
         <ExternalLinkChip item={item} />
         {aged && ageDays !== undefined && (
           <span
-            className="flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-micro font-semibold text-amber-700 ring-1 ring-amber-200"
+            className={cn('flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-1.5 text-micro font-semibold text-amber-700 ring-1 ring-amber-200', FOOT_CHIP)}
             title={`${ageDays} days in this lane`}
           >
             <Clock size={11} /> {ageDays}d in lane
@@ -75,21 +74,7 @@ export function CardFooter({
         )}
         {done && <DoneStamp />}
       </div>
-      {assignees.length > 0 && (
-        <span className="flex shrink-0 items-center -space-x-1.5">
-          {assignees.slice(0, 3).map((u) => (
-            <PersonAvatar key={u.id} user={u} gone={u.gone} className="ring-2 ring-white" />
-          ))}
-          {assignees.length > 3 && (
-            <span
-              className="grid h-6 w-6 place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600 ring-2 ring-white"
-              title={assignees.map((u) => u.name).join(', ')}
-            >
-              +{assignees.length - 3}
-            </span>
-          )}
-        </span>
-      )}
+      <CardPeople people={assignees} />
     </div>
   )
 }

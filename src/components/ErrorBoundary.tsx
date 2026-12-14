@@ -35,7 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
           role="alert"
           className="grid h-full place-items-center bg-slate-100 p-6 text-center"
         >
-          <div className="max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-lg">
+          <div className="max-w-md rounded-lg border border-slate-200 bg-surface p-6 shadow-lg">
             <h2 className="text-title font-semibold text-slate-800">
               {this.props.label ? `${this.props.label} could not be drawn` : 'Something went wrong'}
             </h2>
@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-meta font-medium text-white hover:bg-indigo-700"
+              className="mt-3 rounded-md bg-solid-indigo-600 px-3 py-1.5 text-meta font-medium text-white hover:bg-solid-indigo-700"
             >
               Reload
             </button>

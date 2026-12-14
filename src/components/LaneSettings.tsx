@@ -1,3 +1,4 @@
+import { useTapToggle } from '@/lib/useTapToggle'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Info, Trash2 } from 'lucide-react'
 import type { Lane, LaneKind } from '@/domain/types'
@@ -8,15 +9,24 @@ const PANEL_W = 288
 
 /**
  * A lane's policy, revealed by hovering (or focusing) the info icon in the lane
- * header. Positioned `fixed` so the lane's rounded clipping can't cut it off.
+ * header — or, for a finger, by tapping it, until a second tap or a tap elsewhere.
+ * Positioned `fixed` so the lane's rounded clipping can't cut it off.
  */
 export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
 
-  const show = () => {
+  const place = () => {
     const r = ref.current?.getBoundingClientRect()
     if (r) setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
+  }
+  const tap = useTapToggle(ref, pos !== null, (open) => (open ? place() : setPos(null)))
+  // Hover and focus are a mouse's and a keyboard's; while a finger is in charge the tap decides.
+  const show = () => {
+    if (!tap.byTouch()) place()
+  }
+  const hide = () => {
+    if (!tap.byTouch()) setPos(null)
   }
 
   return (
@@ -26,11 +36,16 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
         type="button"
         onMouseEnter={show}
         onFocus={show}
-        onMouseLeave={() => setPos(null)}
-        onBlur={() => setPos(null)}
-        onClick={(e) => e.stopPropagation()}
+        onMouseLeave={hide}
+        onBlur={hide}
+        onPointerEnter={tap.onPointerEnter}
+        onPointerDown={tap.onPointerDown}
+        onClick={(e) => {
+          e.stopPropagation()
+          tap.onClick()
+        }}
         className={cn(
-          'grid h-6 w-6 shrink-0 place-items-center rounded transition pointer-coarse:h-9 pointer-coarse:w-9',
+          'tap grid h-6 w-6 shrink-0 place-items-center rounded-md transition',
           onDark
             ? 'text-white/80 hover:bg-white/15 hover:text-white'
             : 'text-slate-600 hover:bg-slate-200 hover:text-slate-700',
@@ -44,7 +59,7 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
         <div
           role="tooltip"
           style={{ top: pos.top, right: pos.right }}
-          className="fixed z-50 w-64 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-meta leading-relaxed text-slate-700 shadow-xl"
+          className="fixed z-50 w-64 rounded-md border border-slate-200 bg-surface px-2.5 py-2 text-meta leading-relaxed text-slate-700 shadow-xl"
         >
           <div className="mb-0.5 text-micro font-bold uppercase tracking-wide text-slate-600">Policy</div>
           <p className="whitespace-pre-wrap">{policy}</p>
@@ -164,7 +179,7 @@ export function LaneSettings({
   // panel of its own, which put its text a step below the rest of the interface and left the
   // labels darker than the surface they sat on.
   const field =
-    'w-full rounded border border-slate-200 px-2 py-1.5 text-body text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-400'
+    'w-full rounded-md border border-slate-200 px-2 py-1.5 text-body text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-400'
   const label = 'mb-1 block text-micro font-bold uppercase tracking-wide text-slate-600'
   const hint = 'mt-1 text-meta text-slate-600'
 
@@ -173,7 +188,7 @@ export function LaneSettings({
       ref={panelRef}
       data-lane-settings
       style={{ top: pos.top, left: pos.left }}
-      className="fixed z-50 w-72 space-y-3 rounded-lg border border-slate-200 bg-white p-3 text-meta text-slate-800 shadow-2xl"
+      className="fixed z-50 w-72 space-y-3 rounded-lg border border-slate-200 bg-surface p-3 text-meta text-slate-800 shadow-2xl"
     >
       {!nameFixed && (
         <div>
@@ -262,12 +277,12 @@ export function LaneSettings({
             onClick={remove}
             disabled={!canRemove}
             title={canRemove ? 'Remove this lane' : removeReason ?? 'This lane cannot be removed'}
-            className="flex items-center gap-1 rounded border border-rose-200 px-2 py-1 font-medium text-rose-700 transition hover:bg-rose-50 disabled:pointer-events-none disabled:border-slate-200 disabled:text-slate-400"
+            className="flex items-center gap-1 rounded-md border border-rose-200 px-2 py-1 font-medium text-rose-700 transition hover:bg-rose-50 disabled:pointer-events-none disabled:border-slate-200 disabled:text-slate-400"
           >
             <Trash2 size={11} /> Remove lane
           </button>
         )}
-        <button onClick={onClose} className="rounded bg-indigo-600 px-2.5 py-1 font-medium text-white transition hover:bg-indigo-700">
+        <button onClick={onClose} className="rounded-md bg-solid-indigo-600 px-2.5 py-1 font-medium text-white transition hover:bg-solid-indigo-700">
           Done
         </button>
       </div>

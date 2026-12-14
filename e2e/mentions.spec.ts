@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { openBoard, openCard } from './support'
 
 /**
  * A mention is a name in a note, not a thread.
@@ -17,7 +17,7 @@ test('a comment mentions a teammate, and the mention comes back in My work', asy
   await identity.getByRole('button', { name: 'Close My work' }).click()
   await openBoard(page)
 
-  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await openCard(page, 'st-signup-rebuild')
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
 

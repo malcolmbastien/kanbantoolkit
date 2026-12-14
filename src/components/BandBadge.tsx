@@ -7,17 +7,17 @@ export const BOARD_BANDS: BoardBand[] = ['team', 'program', 'portfolio']
 export const BAND_STYLES: Record<BoardBand, { label: string; chip: string; icon: LucideIcon }> = {
   team: {
     label: 'Team',
-    chip: 'bg-emerald-700 text-white',
+    chip: 'bg-solid-emerald-700 text-white',
     icon: Users,
   },
   program: {
     label: 'Program',
-    chip: 'bg-sky-700 text-white',
+    chip: 'bg-solid-sky-700 text-white',
     icon: Network,
   },
   portfolio: {
     label: 'Portfolio',
-    chip: 'bg-violet-700 text-white',
+    chip: 'bg-solid-violet-700 text-white',
     icon: Layers,
   },
 }

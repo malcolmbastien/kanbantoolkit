@@ -21,9 +21,9 @@ import { useStore } from '@/store'
 import type { Stage } from '@/domain/types'
 
 const FIELD =
-  'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none focus:ring-2 focus:ring-indigo-300'
+  'tap rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none focus:ring-2 focus:ring-indigo-300'
 const BUTTON =
-  'rounded-md border border-slate-200 px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40'
+  'tap rounded-md border border-slate-200 px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40'
 /** A browser import this size is already generous for a team's first board. */
 const MAX_CSV_BYTES = 5_000_000
 const CSV_FIELDS: Array<{ key: keyof CsvColumns; label: string; required?: boolean }> = [
@@ -181,7 +181,7 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4" onMouseDown={onClose}>
       <div
         ref={dialogRef}
         data-import-board-dialog
@@ -189,7 +189,7 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="import-board-title"
         onMouseDown={(event) => event.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-2xl"
       >
         <header className="flex items-start gap-3 border-b border-slate-200 px-5 py-4">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -203,7 +203,7 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
               Bring a Trello board export, a Jira CSV or a plain CSV in as one board.
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close import" title="Close" className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
+          <button onClick={onClose} aria-label="Close import" title="Close" className="tap shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
             <X size={16} />
           </button>
         </header>
@@ -415,7 +415,7 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
           <button
             disabled={!plan || (plan.cards.length === 0 && parsed?.cards.length === 0)}
             onClick={importNow}
-            className="rounded-md bg-indigo-600 px-3 py-1 text-meta font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-40"
+            className="tap rounded-md bg-solid-indigo-600 px-3 py-1 text-meta font-semibold text-white transition hover:bg-solid-indigo-500 disabled:opacity-40"
           >
             Import board
           </button>

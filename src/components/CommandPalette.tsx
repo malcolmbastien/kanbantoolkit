@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Command, LayoutGrid, Search } from 'lucide-react'
+import { Command, LayoutGrid, Search, X } from 'lucide-react'
 import { canDesignBoard, isInitiativeItem, isPortfolio } from '@/domain/board'
 import { cardsFlows } from '@/domain/flows'
 import { effectiveStage, leafLanes } from '@/domain/lanes'
 import { KIND_LABEL, rankEntries, type PaletteEntry, type PaletteKind } from '@/domain/palette'
+import { THEME_LABEL, THEME_PREFERENCES } from '@/domain/theme'
 import { openShortcuts } from '@/lib/shortcutDialog'
+import { PALETTE_EVENT } from '@/lib/shellEvents'
+import { useCoarsePointer } from '@/lib/viewport'
+import { setThemePreference } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { useDialogFocus } from '@/lib/useDialogFocus'
@@ -101,9 +105,22 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
         setActive(0)
       }
     }
+    // A touch screen has no ⌘K: More's Commands asks for the palette by event instead.
+    const show = () => {
+      setOpen(true)
+      setQuery('')
+      setActive(0)
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener(PALETTE_EVENT, show)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener(PALETTE_EVENT, show)
+    }
   }, [])
+
+  // A finger has no keys, so the hints that name them are not shown to one.
+  const coarse = useCoarsePointer()
 
   // A palette is a dialog with a search box in it: the caret belongs in the box, Tab stays inside,
   // and Escape gives the caret back to whatever was being read.
@@ -284,6 +301,16 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
         : [{ id: 'action:edit', kind: 'action' as PaletteKind, label: 'Edit layout', hint: 'Lanes, splits and flows', keywords: 'lanes columns rows wip layout', run: beginEdit }]),
       { id: 'action:filters', kind: 'action', label: 'Filters', hint: 'Narrow the cards here, across every flow', keywords: 'find narrow', run: toggleFilters },
       { id: 'action:shortcuts', kind: 'action', label: 'Keyboard shortcuts', hint: 'Every key in the app', keywords: 'keys help ? reference', run: openShortcuts },
+      // The three answers by name, rather than the bar's one stepping button: a person who types
+      // "dark" wants dark, not the next one along.
+      ...THEME_PREFERENCES.map((preference) => ({
+        id: `action:appearance-${preference}`,
+        kind: 'action' as PaletteKind,
+        label: `Appearance: ${THEME_LABEL[preference]}`,
+        hint: preference === 'system' ? 'Follow this device' : `Draw the app ${preference}, on this browser`,
+        keywords: 'theme dark light mode night colour color scheme',
+        run: () => setThemePreference(preference),
+      })),
       ...(canSettings
         ? [{
             id: 'action:settings',
@@ -351,12 +378,18 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
     close()
   }
 
+  // A prompt is answered by Enter, or by its Set / Done / Clear buttons where there is no Enter.
+  const answer = (value: string) => {
+    if (!prompt) return
+    prompt.run(value)
+    close()
+  }
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (prompt) {
       if (e.key === 'Enter') {
         e.preventDefault()
-        prompt.run(query)
-        close()
+        answer(query)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         // Back to the list rather than out of the palette: a cancelled question is not a closed
@@ -393,12 +426,14 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
 // Below the dialogs (z-60): a confirm or a reason is a blocking question, and the palette
     // must not cover the thing that is asking it.
     <div
-      className="fixed inset-0 z-[55] flex items-start justify-center bg-slate-900/40 px-4 pt-[12vh]"
+      // On a handheld screen the palette spans the width from the top edge, below the notch, so the
+      // keyboard that rises from the foot leaves the box and the first rows in view.
+      className="fixed inset-0 z-[55] flex items-start justify-center bg-scrim/40 px-4 pt-[12vh] handheld:px-0 handheld:pt-0"
       onMouseDown={close}
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-2xl handheld:max-w-none handheld:rounded-t-none handheld:border-x-0 handheld:border-t-0 handheld:pl-[var(--safe-left)] handheld:pr-[var(--safe-right)] handheld:pt-[var(--safe-top)]"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -413,21 +448,62 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder={prompt?.placeholder ?? 'Jump to a board, a card, or an action…'}
-            className="min-w-0 flex-1 bg-transparent text-body text-slate-800 placeholder:text-slate-500 outline-none"
+            className="tap min-w-0 flex-1 bg-transparent text-body text-slate-800 placeholder:text-slate-500 outline-none"
             aria-label={prompt?.label ?? 'Command palette query'}
           />
-          <span className="shrink-0 rounded border border-slate-200 px-1.5 py-0.5 text-micro font-semibold text-slate-500">esc</span>
+          {!coarse && (
+            <span className="shrink-0 rounded-md border border-slate-200 px-1.5 py-0.5 text-micro font-semibold text-slate-500 handheld:hidden">esc</span>
+          )}
+          {/* Escape and a press on the veil are a keyboard's and a mouse's ways out; a finger on a
+              phone needs one it can see. */}
+          <button
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              className={cn(
+                'tap -my-1 -mr-1 shrink-0 items-center justify-center rounded-lg p-1 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900',
+                coarse ? 'flex' : 'hidden handheld:flex',
+              )}
+            >
+              <X size={18} />
+            </button>
         </div>
 
-        <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-1">
+        <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-1 handheld:max-h-[min(70dvh,calc(100dvh-7rem))]">
           {prompt ? (
             <div className="px-4 py-3">
               <p className="text-meta font-medium text-slate-800">{prompt.label}</p>
               <p className="mt-0.5 text-micro text-slate-600">
+                {/* A touch screen has no Enter key to name, and a phone's date picker has none at
+                    all: the buttons below answer the prompt there. */}
                 {prompt.kind === 'date'
-                  ? 'Choose a day and press Enter. Leave it empty to clear it.'
-                  : 'Type a reason, or leave it empty, and press Enter.'}
+                  ? coarse
+                    ? 'Choose a day and tap Set, or Clear to remove it.'
+                    : 'Choose a day and press Enter. Leave it empty to clear it.'
+                  : coarse
+                    ? 'Type a reason, or leave it empty, and tap Done.'
+                    : 'Type a reason, or leave it empty, and press Enter.'}
               </p>
+              <div className="mt-2 flex justify-end gap-2">
+                {prompt.kind === 'date' && (
+                  <button
+                    type="button"
+                    data-palette-prompt-clear
+                    onClick={() => answer('')}
+                    className="tap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-palette-prompt-submit
+                  onClick={() => answer(query)}
+                  className="tap rounded-md bg-solid-indigo-600 px-3 py-1 text-meta font-semibold text-white hover:bg-solid-indigo-500"
+                >
+                  {prompt.kind === 'date' ? 'Set' : 'Done'}
+                </button>
+              </div>
             </div>
           ) : (
             <>
@@ -440,14 +516,14 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(entry)}
                 className={cn(
-                  'flex w-full items-center gap-2 px-3 py-1.5 text-left transition',
+                  'flex w-full items-center gap-2 px-3 py-1.5 text-left transition pointer-coarse:min-h-11',
                   i === active ? 'bg-indigo-50' : 'hover:bg-slate-50',
                 )}
               >
                 <Icon size={12} className={cn('shrink-0', entry.kind === 'action' ? 'text-slate-400' : 'text-indigo-500')} />
                 <span className="min-w-0 flex-1 truncate text-meta font-medium text-slate-800">{entry.label}</span>
                 {entry.hint && <span className="shrink-0 max-w-[45%] truncate text-micro text-slate-600">{entry.hint}</span>}
-                <span className="shrink-0 rounded bg-slate-100 px-1 text-micro font-semibold uppercase tracking-wide text-slate-600">
+                <span className="shrink-0 rounded-md bg-slate-100 px-1 text-micro font-semibold uppercase tracking-wide text-slate-600 phone:hidden">
                   {KIND_LABEL[entry.kind]}
                 </span>
               </button>
@@ -457,6 +533,7 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
           )}
         </div>
 
+        {!coarse && (
         <div className="flex items-center gap-3 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-micro text-slate-600">
           {prompt ? (
             <>
@@ -473,6 +550,7 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
             <Command size={10} /> K to toggle
           </span>
         </div>
+        )}
       </div>
     </div>
   )

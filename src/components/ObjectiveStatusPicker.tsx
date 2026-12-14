@@ -124,7 +124,7 @@ export function ObjectiveStatusPicker({ value, onChange, label }: Props) {
         aria-expanded={open}
         aria-label={label}
         className={cn(
-          'flex items-center gap-1 rounded px-1 py-px text-micro font-semibold ring-1 outline-none transition hover:brightness-95',
+          'flex items-center gap-1 rounded-md px-1 py-px text-micro font-semibold ring-1 outline-none transition hover:brightness-95',
           OBJECTIVE_STATUS_STYLES[value],
         )}
       >
@@ -140,7 +140,7 @@ export function ObjectiveStatusPicker({ value, onChange, label }: Props) {
             ref={panelRef}
             role="listbox"
             aria-label={label}
-            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 shadow-xl"
             style={{
               left: position.left,
               width: position.width,

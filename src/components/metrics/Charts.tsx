@@ -6,7 +6,7 @@
  * The formatters it shares with the page live in `./format` (task 270).
  */
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   aging,
   dailyBuckets,
@@ -22,7 +22,9 @@ import {
   type FlowRecord,
   type ScatterPoint,
 } from '@/domain/metrics'
-import { scatterReading } from '@/domain/scatterChart'
+import { scatterFrame, scatterReading } from '@/domain/scatterChart'
+import { usePhone } from '@/lib/viewport'
+import { RowList, RowListItem } from '../RowList'
 import { STAGE_LABELS } from '@/domain/lanes'
 import { chipColors, STAGE_PILL } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -86,7 +88,7 @@ export function CycleHistogram({
               title={`${bucket.tail ? `${bucket.from}+` : `${bucket.from}–${bucket.to - 1}`} days: ${bucket.count} card${bucket.count === 1 ? '' : 's'}`}
             >
               <div
-                className={cn('rounded-sm', bucket.count === 0 ? 'bg-slate-100' : 'bg-indigo-500')}
+                className={cn('rounded-sm', bucket.count === 0 ? 'bg-slate-100' : 'bg-solid-indigo-500')}
                 style={{ height: `${bucket.count === 0 ? 2 : Math.max(3, (bucket.count / tallest) * 100)}%` }}
               />
             </div>
@@ -95,7 +97,7 @@ export function CycleHistogram({
         {medianIndex !== undefined && service?.share !== 50 && (
           <span
             data-cycle-marker="p50"
-            className="pointer-events-none absolute inset-y-0 w-0.5 bg-slate-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+            className="pointer-events-none absolute inset-y-0 w-0.5 bg-solid-slate-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
             style={{ left: `${((medianIndex + 0.5) / buckets.length) * 100}%` }}
             title={`p50: ${days(p50)}`}
           />
@@ -103,7 +105,7 @@ export function CycleHistogram({
         {serviceIndex !== undefined && service !== undefined ? (
           <span
             data-cycle-marker={serviceMarkerKind}
-            className="pointer-events-none absolute inset-y-0 w-0.5 bg-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+            className="pointer-events-none absolute inset-y-0 w-0.5 bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
             style={{ left: `${((serviceIndex + 0.5) / buckets.length) * 100}%` }}
             title={`${shareLabel(service.share)} service level: ${days(service.days)}`}
           />
@@ -111,7 +113,7 @@ export function CycleHistogram({
           p85Index !== undefined && (
             <span
               data-cycle-marker="p85"
-              className="pointer-events-none absolute inset-y-0 w-0.5 bg-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+              className="pointer-events-none absolute inset-y-0 w-0.5 bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
               style={{ left: `${((p85Index + 0.5) / buckets.length) * 100}%` }}
               title={`p85: ${days(p85)}`}
             />
@@ -127,21 +129,21 @@ export function CycleHistogram({
           {service === undefined ? (
             <>
               <span className="flex items-center gap-1">
-                <span className="h-2 w-0.5 bg-slate-600" /> p50
+                <span className="h-2 w-0.5 bg-solid-slate-600" /> p50
               </span>
               <span className="flex items-center gap-1">
-                <span className="h-2 w-0.5 bg-rose-600" /> p85
+                <span className="h-2 w-0.5 bg-solid-rose-600" /> p85
               </span>
             </>
           ) : (
             <>
               {service.share !== 50 && (
                 <span className="flex items-center gap-1">
-                  <span className="h-2 w-0.5 bg-slate-600" /> median
+                  <span className="h-2 w-0.5 bg-solid-slate-600" /> median
                 </span>
               )}
               <span className="flex items-center gap-1">
-                <span className="h-2 w-0.5 bg-rose-600" /> {shareLabel(service.share)} service level
+                <span className="h-2 w-0.5 bg-solid-rose-600" /> {shareLabel(service.share)} service level
               </span>
             </>
           )}
@@ -215,7 +217,7 @@ export function WeeklyCycleRange({
               <span>0d</span>
             </div>
             <div className="relative h-40 min-w-0 flex-1">
-            <div className="flex h-full items-end gap-1">
+            <div data-dense className="flex h-full items-end gap-1 pointer-coarse:gap-0">
               {weeks.map((week, index) => {
                 const min = week.min === undefined ? 0 : Math.min(week.min, cap)
                 const max = week.max === undefined ? 0 : Math.min(week.max, cap)
@@ -276,7 +278,7 @@ export function WeeklyCycleRange({
                     {week.n > 0 && week.n < MIN_SAMPLE && (
                       <span
                         data-cycle-week-dot
-                        className="absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500 opacity-50"
+                        className="absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-solid-indigo-500 opacity-50"
                         style={{ bottom: `${((week.p50 ?? 0) / cap) * 100}%` }}
                       />
                     )}
@@ -295,7 +297,7 @@ export function WeeklyCycleRange({
                 className="pointer-events-none absolute inset-x-0 border-t border-dashed border-slate-400"
                 style={{ bottom: `${Math.min(100, (median / cap) * 100)}%` }}
               >
-                <span className="absolute right-0 -top-2 bg-white px-1 text-micro tabular-nums text-slate-600">
+                <span className="absolute right-0 -top-2 bg-surface px-1 text-micro tabular-nums text-slate-600">
                   median {days(median)}
                 </span>
               </span>
@@ -314,7 +316,7 @@ export function WeeklyCycleRange({
               <span className="h-2 w-2 rounded-sm bg-indigo-300/70" /> middle half
             </span>
             <span className="flex items-center gap-1">
-              <span className="h-0.5 w-2 bg-slate-700" /> median
+              <span className="h-0.5 w-2 bg-solid-slate-700" /> median
             </span>
             <span className="flex items-center gap-1">
               <span className="h-2 w-px bg-slate-400" /> range
@@ -323,7 +325,7 @@ export function WeeklyCycleRange({
               <button
                 type="button"
                 onClick={() => onFocus(null)}
-                className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-micro text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+                className="tap rounded-md border border-slate-200 bg-surface px-1.5 py-0.5 text-micro text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
               >
                 Clear week
               </button>
@@ -336,7 +338,7 @@ export function WeeklyCycleRange({
           )}
 
           <details data-cycle-week-details className="mt-2 border-t border-slate-100 pt-2 text-micro text-slate-600">
-            <summary className="cursor-pointer select-none">All {weeks.length} weeks</summary>
+            <summary className="cursor-pointer select-none pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center">All {weeks.length} weeks</summary>
             <table data-cycle-week-table className="mt-1 w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-600">
@@ -409,6 +411,7 @@ export function AgingWork({
       .map((placement) => [placement.itemId, placement.laneEnteredAt as number]),
   )
   const allAged = aging(records, now, (record) => entered.get(record.id))
+  const phone = usePhone()
   // Backlog is inventory, not work in flight, so it is off until asked for. The other two are the
   // committed stages, and Done is never here: delivering is what leaves the aging list.
   const [stages, setStages] = useState<ReadonlySet<Stage>>(() => new Set<Stage>(['notStarted', 'inProgress']))
@@ -434,7 +437,7 @@ export function AgingWork({
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">
         <span className="font-semibold uppercase tracking-wide">Columns</span>
         {(['backlog', 'notStarted', 'inProgress'] as const).map((stage) => (
-          <label key={stage} className="flex items-center gap-1">
+          <label key={stage} className="flex items-center gap-1 pointer-coarse:min-h-11">
             <input
               type="checkbox"
               checked={stages.has(stage)}
@@ -455,6 +458,45 @@ export function AgingWork({
             data-flow-aging
             className="-mx-4 -mb-3 mt-1 overflow-hidden rounded-b-lg border-t border-slate-200"
           >
+            {phone ? (
+              <RowList label="Aging work">
+                {shown.map((entry) => {
+                  const item = itemById.get(entry.id)
+                  const type = item ? typeById.get(item.typeId) : undefined
+                  const lane = laneById.get(laneOf.get(entry.id) ?? '')
+                  const column = lane?.name?.trim() || STAGE_LABELS[entry.stage]
+                  const age = entry.daysSinceCommit ?? entry.daysInColumn
+                  return (
+                    <RowListItem
+                      key={entry.id}
+                      data-flow-aging-row
+                      data-card-id={entry.id}
+                      onOpen={() => openItem(entry.id)}
+                      title={entry.title}
+                      meta={
+                        <>
+                          <span className={cn('whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-bold', STAGE_PILL[entry.stage])}>
+                            {STAGE_LABELS[entry.stage]}
+                          </span>
+                          <span
+                            className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
+                            style={chipColors(type?.color ?? '#64748b')}
+                          >
+                            {type?.name ?? 'No type'}
+                          </span>
+                          <span>In {column}</span>
+                        </>
+                      }
+                    >
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <AgeBar age={age} tallest={tallest} p85={p85} className="min-w-0 flex-1" />
+                        <span className="shrink-0 text-meta tabular-nums text-slate-700">{days(age)} old</span>
+                      </div>
+                    </RowListItem>
+                  )
+                })}
+              </RowList>
+            ) : (
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-micro uppercase tracking-wide text-slate-600">
@@ -486,7 +528,7 @@ export function AgingWork({
                     >
                       <td className="max-w-[340px] px-4 py-2.5">
                         <span
-                          className="inline-flex items-center rounded px-1 py-px text-micro font-bold uppercase tracking-wide"
+                          className="inline-flex items-center rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
                           style={chipColors(type?.color ?? '#64748b')}
                         >
                           {type?.name ?? 'No type'}
@@ -506,7 +548,7 @@ export function AgingWork({
                       <td className="px-4 py-2.5">
                         <span
                           className={cn(
-                            'inline-flex items-center whitespace-nowrap rounded px-1.5 py-0.5 text-micro font-bold',
+                            'inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-bold',
                             STAGE_PILL[entry.stage],
                           )}
                         >
@@ -516,20 +558,7 @@ export function AgingWork({
                       <td className="max-w-[160px] truncate px-4 py-2.5 text-meta text-slate-600">{column}</td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-end gap-2">
-                          <span className="relative h-2 w-40 shrink-0 rounded bg-slate-100">
-                            <span
-                              className="absolute inset-y-0 left-0 rounded bg-indigo-400"
-                              style={{ width: `${Math.min(100, (age / tallest) * 100)}%` }}
-                            />
-                            {p85 !== undefined && (
-                              <span
-                                data-aging-p85
-                                className="absolute inset-y-[-2px] w-0.5 bg-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
-                                style={{ left: `${Math.min(100, (p85 / tallest) * 100)}%` }}
-                                title={`Cycle p85: ${days(p85)}`}
-                              />
-                            )}
-                          </span>
+                          <AgeBar age={age} tallest={tallest} p85={p85} className="w-40" />
                           <span className="w-12 shrink-0 text-right text-meta tabular-nums text-slate-700">
                             {days(age)}
                           </span>
@@ -540,6 +569,7 @@ export function AgingWork({
                 })}
               </tbody>
             </table>
+            )}
           </div>
           {aged.length > shown.length && (
             <div className="mt-1 text-micro text-slate-600">
@@ -549,6 +579,26 @@ export function AgingWork({
         </>
       )}
     </Panel>
+  )
+}
+
+/** A card's age as a bar against the oldest, with the window's cycle p85 marked on it. */
+function AgeBar({ age, tallest, p85, className }: { age: number; tallest: number; p85: number | undefined; className?: string }) {
+  return (
+    <span className={cn('relative h-2 shrink-0 rounded-md bg-slate-100', className)}>
+      <span
+        className="absolute inset-y-0 left-0 rounded-md bg-indigo-400"
+        style={{ width: `${Math.min(100, (age / tallest) * 100)}%` }}
+      />
+      {p85 !== undefined && (
+        <span
+          data-aging-p85
+          className="absolute inset-y-[-2px] w-0.5 bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+          style={{ left: `${Math.min(100, (p85 / tallest) * 100)}%` }}
+          title={`Cycle p85: ${days(p85)}`}
+        />
+      )}
+    </span>
   )
 }
 
@@ -598,7 +648,7 @@ export function FlowStability({ records, buckets }: { records: FlowRecord[]; buc
                 >
                   {value > 0 && (
                     <span
-                      className="absolute bottom-1/2 left-1/2 w-4 max-w-full -translate-x-1/2 rounded-t-sm bg-emerald-500"
+                      className="absolute bottom-1/2 left-1/2 w-4 max-w-full -translate-x-1/2 rounded-t-sm bg-solid-emerald-500"
                       style={{ height: `${(value / maxAbs) * 50}%` }}
                     />
                   )}
@@ -635,7 +685,7 @@ export function FlowStability({ records, buckets }: { records: FlowRecord[]; buc
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">
             <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-sm bg-emerald-500" /> above the line: clearing
+              <span className="h-2 w-2 rounded-sm bg-solid-emerald-500" /> above the line: clearing
             </span>
             <span className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-sm bg-rose-400" /> below: accumulating
@@ -742,7 +792,7 @@ export function WipAging({
                   className="pointer-events-none absolute inset-x-0 border-t border-dashed border-slate-500"
                   style={{ bottom: `${(average / tallest) * 100}%` }}
                 >
-                  <span className="absolute right-0 -top-2 bg-white px-1 text-micro tabular-nums text-slate-600">
+                  <span className="absolute right-0 -top-2 bg-surface px-1 text-micro tabular-nums text-slate-600">
                     avg {average.toFixed(1)}
                   </span>
                 </span>
@@ -766,7 +816,7 @@ export function WipAging({
           </div>
 
           <details data-wip-age-details className="mt-2 border-t border-slate-100 pt-2 text-micro text-slate-600">
-            <summary className="cursor-pointer select-none">All {points.length} {grain}{points.length === 1 ? '' : 's'}</summary>
+            <summary className="cursor-pointer select-none pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center">All {points.length} {grain}{points.length === 1 ? '' : 's'}</summary>
             <table data-wip-age-table className="mt-1 w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-600">
@@ -830,6 +880,19 @@ export function CycleScatter({
 }) {
   const wrap = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<{ point: ScatterPoint; left: number; top: number; below: boolean } | null>(null)
+  // A narrow window draws the chart for the width it has (`scatterFrame`), so that width is read
+  // before the first paint and again whenever the panel changes size.
+  const phone = usePhone()
+  const [room, setRoom] = useState<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    const el = wrap.current
+    if (!phone || !el) return
+    const measure = () => setRoom(el.clientWidth)
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(el)
+    return () => observer?.disconnect()
+  }, [phone])
   const points = scatterPoints(records, since)
   if (points.length === 0) {
     return (
@@ -853,9 +916,8 @@ export function CycleScatter({
   ].sort(
     (a, b) => (typeOrder.get(a.id) ?? 999) - (typeOrder.get(b.id) ?? 999) || a.name.localeCompare(b.name),
   )
-  const width = 720
-  const height = 260
-  const plot = { left: 42, right: 700, top: 14, bottom: 218 }
+  const frame = scatterFrame(phone ? room : undefined)
+  const { width, height, plot, fontSize } = frame
   const x = (at: number) => plot.left + ((at - from) / (to - from)) * (plot.right - plot.left)
   const y = (value: number) => plot.bottom - (Math.min(value, cap) / cap) * (plot.bottom - plot.top)
   const show = (point: ScatterPoint, element: SVGCircleElement) => {
@@ -901,18 +963,20 @@ export function CycleScatter({
       <div ref={wrap} className="relative">
       <svg
         data-flow-scatter
+        data-dense={frame.hit ? '' : undefined}
         viewBox={`0 0 ${width} ${height}`}
-        className="h-64 w-full"
+        className={frame.hit ? 'block' : 'h-64 w-full'}
+        style={frame.hit ? { width, height } : undefined}
         role="group"
         aria-label="Cycle time against the date work was delivered"
       >
         {/* The frame and the two ends of the y axis. */}
-        <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} stroke="#cbd5e1" />
-        <line x1={plot.left} x2={plot.left} y1={plot.top} y2={plot.bottom} stroke="#cbd5e1" />
-        <text x={plot.left - 6} y={plot.bottom + 3} textAnchor="end" fontSize={9} fill="#64748b">
+        <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} stroke="var(--color-slate-300)" />
+        <line x1={plot.left} x2={plot.left} y1={plot.top} y2={plot.bottom} stroke="var(--color-slate-300)" />
+        <text x={plot.left - 6} y={plot.bottom + 3} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
           0d
         </text>
-        <text x={plot.left - 6} y={plot.top + 3} textAnchor="end" fontSize={9} fill="#64748b">
+        <text x={plot.left - 6} y={plot.top + 3} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
           {cap}d
         </text>
 
@@ -923,7 +987,7 @@ export function CycleScatter({
               x2={plot.right}
               y1={y(line.value)}
               y2={y(line.value)}
-              stroke={line.service ? '#e11d48' : '#94a3b8'}
+              stroke={line.service ? 'var(--color-rose-600)' : 'var(--color-slate-400)'}
               strokeWidth={line.service ? 1.5 : 1}
               strokeDasharray={line.service ? undefined : '4 3'}
             />
@@ -931,53 +995,82 @@ export function CycleScatter({
               x={plot.right}
               y={y(line.value) - 3}
               textAnchor="end"
-              fontSize={9}
-              fill={line.service ? '#be123c' : '#64748b'}
+              fontSize={fontSize}
+              fill={line.service ? 'var(--color-rose-700)' : 'var(--color-slate-500)'}
             >
               {line.label} {days(line.value)}
             </text>
           </g>
         ))}
 
-        {shown.map((point) => (
-          <circle
-            key={point.id}
-            data-flow-scatter-point
-            data-above={point.cycle > cap || undefined}
-            cx={x(point.resolvedAt)}
-            cy={y(point.cycle)}
-            r={3.5}
-            tabIndex={0}
-            role="button"
-            aria-label={`${point.title} (${typeFor(point.id).name}): ${days(point.cycle)} cycle time, delivered ${shortDate(point.resolvedAt)}`}
-            style={{ fill: typeFor(point.id).color }}
-            className={cn(
-              'cursor-pointer transition-opacity hover:opacity-75 focus:outline-none focus-visible:stroke-2 focus-visible:stroke-slate-900',
-              // The tail keeps a rose ring rather than a rose fill: the type is the colour now.
-              point.cycle > cap && 'stroke-rose-500 stroke-2',
-              selectedItemId === point.id && 'stroke-2 stroke-slate-900',
-              // A picked week stays fully drawn; the rest of the window is quiet context.
-              focusWeek !== null &&
-                !(point.resolvedAt > focusWeek - WEEK_MS && point.resolvedAt <= focusWeek) &&
-                'opacity-20',
-            )}
-            onClick={() => openItem(point.id)}
-            onMouseEnter={(event) => show(point, event.currentTarget)}
-            onMouseLeave={() => setHover(null)}
-            onFocus={(event) => show(point, event.currentTarget)}
-            onBlur={() => setHover(null)}
-            onKeyDown={(event) => {
+        {shown.map((point) => {
+          // How the dot reads: the tail ringed in rose, the open card ringed in ink, a week that is
+          // not the picked one quiet. The type is the colour.
+          const tone = cn(
+            point.cycle > cap && 'stroke-rose-500 stroke-2',
+            selectedItemId === point.id && 'stroke-2 stroke-slate-900',
+            focusWeek !== null &&
+              !(point.resolvedAt > focusWeek - WEEK_MS && point.resolvedAt <= focusWeek) &&
+              'opacity-20',
+          )
+          const target = {
+            'data-flow-scatter-point': '',
+            'data-above': point.cycle > cap || undefined,
+            cx: x(point.resolvedAt),
+            cy: y(point.cycle),
+            tabIndex: 0,
+            role: 'button',
+            'aria-label': `${point.title} (${typeFor(point.id).name}): ${days(point.cycle)} cycle time, delivered ${shortDate(point.resolvedAt)}`,
+            onClick: () => openItem(point.id),
+            onMouseEnter: (event: React.MouseEvent<SVGCircleElement>) => show(point, event.currentTarget),
+            onMouseLeave: () => setHover(null),
+            onFocus: (event: React.FocusEvent<SVGCircleElement>) => show(point, event.currentTarget),
+            onBlur: () => setHover(null),
+            onKeyDown: (event: React.KeyboardEvent<SVGCircleElement>) => {
               if (event.key !== 'Enter' && event.key !== ' ') return
               event.preventDefault()
               openItem(point.id)
-            }}
-          />
-        ))}
+            },
+          }
+          if (!frame.hit) {
+            return (
+              <circle
+                key={point.id}
+                {...target}
+                r={frame.dot}
+                style={{ fill: typeFor(point.id).color }}
+                className={cn(
+                  'cursor-pointer transition-opacity hover:opacity-75 focus:outline-none focus-visible:stroke-2 focus-visible:stroke-slate-900',
+                  tone,
+                )}
+              />
+            )
+          }
+          return (
+            <g key={point.id}>
+              <circle
+                data-flow-scatter-dot
+                aria-hidden
+                cx={target.cx}
+                cy={target.cy}
+                r={frame.dot}
+                style={{ fill: typeFor(point.id).color }}
+                className={cn('pointer-events-none transition-opacity', tone)}
+              />
+              <circle
+                {...target}
+                r={frame.hit}
+                fill="transparent"
+                className="cursor-pointer focus:outline-none focus-visible:stroke-2 focus-visible:stroke-slate-900"
+              />
+            </g>
+          )
+        })}
 
-        <text x={plot.left} y={height - 4} fontSize={9} fill="#64748b">
+        <text x={plot.left} y={height - 4} fontSize={fontSize} fill="var(--color-slate-500)">
           {shortDate(from)}
         </text>
-        <text x={plot.right} y={height - 4} textAnchor="end" fontSize={9} fill="#64748b">
+        <text x={plot.right} y={height - 4} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
           {shortDate(to)}
         </text>
       </svg>
@@ -987,7 +1080,7 @@ export function CycleScatter({
           role="tooltip"
           data-flow-scatter-tip
           className={cn(
-            'pointer-events-none absolute z-20 w-60 -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-2.5 text-left shadow-lg',
+            'pointer-events-none absolute z-20 w-60 -translate-x-1/2 rounded-lg border border-slate-200 bg-surface p-2.5 text-left shadow-lg',
             hover.below ? 'translate-y-0' : '-translate-y-full',
           )}
           style={{ left: hover.left, top: hover.top }}
@@ -1077,7 +1170,7 @@ export function Stat({
 
 export function Panel({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <div className="mb-3 rounded-lg border border-slate-300 bg-white px-4 py-3 shadow-sm">
+    <div className="mb-3 rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
         <span className="text-meta font-bold uppercase tracking-wide text-slate-700">{title}</span>
         {note && <span className="text-micro text-slate-600">{note}</span>}

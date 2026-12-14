@@ -15,7 +15,7 @@ export function StaleTabBanner() {
     <div
       data-stale-banner
       role="alert"
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-indigo-200 bg-indigo-50 px-3 py-2 text-meta text-indigo-900"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-indigo-200 bg-indigo-50 py-2 pl-[calc(0.75rem+var(--safe-left))] pr-[calc(0.75rem+var(--safe-right))] text-meta text-indigo-900"
     >
       <RefreshCw size={14} className="shrink-0" />
       <span className="min-w-0 flex-1">
@@ -25,7 +25,7 @@ export function StaleTabBanner() {
       </span>
       <button
         onClick={() => window.location.reload()}
-        className="flex shrink-0 items-center gap-1 rounded-md border border-indigo-300 bg-white px-2.5 py-1 font-semibold text-indigo-800 transition hover:border-indigo-400 hover:bg-indigo-100"
+        className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2.5 py-1 font-semibold text-indigo-800 transition hover:border-indigo-400 hover:bg-indigo-100"
         title="Reload this tab to use the workspace the other tab saved"
       >
         <RefreshCw size={13} /> Reload

@@ -38,9 +38,11 @@ test('an initiative reads its progress, risks and dates above its children', asy
       elements.map((element) => element.getAttribute('data-stage-segment')),
     ),
   ).toEqual(['inProgress', 'notStarted', 'backlog'])
+  // The stages keep their colour in both themes; the backlog tail is a quiet grey, which is the
+  // theme's to choose — slate-300 on a white card, its dark counterpart on a dark one.
   expect(
     await bar.locator('[data-stage-segment]').evaluateAll((elements) => elements.map((element) => (element as HTMLElement).style.backgroundColor)),
-  ).toEqual(['rgb(124, 58, 237)', 'rgb(59, 130, 246)', 'rgb(203, 213, 225)'])
+  ).toEqual(['rgb(124, 58, 237)', 'rgb(59, 130, 246)', 'var(--color-slate-300)'])
 
   // The flags are the work below, with the rules' own words and the count in the text.
   for (const flag of ['blocked', 'unowned', 'overdue', 'dueSoon', 'lateStart', 'uncommitted']) {

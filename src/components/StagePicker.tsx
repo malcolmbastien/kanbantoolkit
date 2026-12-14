@@ -122,9 +122,9 @@ export function StagePicker({ value, onChange, label }: Props) {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
-        className="flex w-36 items-center justify-between gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-left transition hover:border-slate-300"
+        className="flex w-36 items-center justify-between gap-1 rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-left transition hover:border-slate-300"
       >
-        <span className={cn('rounded px-1.5 py-0.5 text-micro font-semibold', STAGE_PILL[value])}>{STAGE_LABELS[value]}</span>
+        <span className={cn('rounded-md px-1.5 py-0.5 text-micro font-semibold', STAGE_PILL[value])}>{STAGE_LABELS[value]}</span>
         <ChevronDown size={13} className={cn('shrink-0 text-slate-400 transition', open && 'rotate-180')} />
       </button>
 
@@ -135,7 +135,7 @@ export function StagePicker({ value, onChange, label }: Props) {
             ref={panelRef}
             role="listbox"
             aria-label={label}
-            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 shadow-xl"
             style={{
               left: position.left,
               width: position.width,
@@ -155,7 +155,7 @@ export function StagePicker({ value, onChange, label }: Props) {
                   index === active ? 'bg-slate-100' : 'hover:bg-slate-50',
                 )}
               >
-                <span className={cn('rounded px-1.5 py-0.5 text-micro font-semibold', STAGE_PILL[stage])}>
+                <span className={cn('rounded-md px-1.5 py-0.5 text-micro font-semibold', STAGE_PILL[stage])}>
                   {STAGE_LABELS[stage]}
                 </span>
                 {stage === value && <Check size={12} className="ml-auto shrink-0 text-slate-600" />}

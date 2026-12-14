@@ -305,9 +305,9 @@ export function MetricsView({ boardId }: { boardId: string }) {
   }
 
   return (
-    <div data-flow-view className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div data-flow-view className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full max-w-5xl">
-        <div className="mb-3 rounded-lg border border-slate-300 bg-white shadow-sm">
+        <div className="mb-3 rounded-lg border border-slate-300 bg-surface shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 pt-3">
             <div className="min-w-0">
               <div className="flex items-center gap-1 text-micro font-bold uppercase tracking-wide text-slate-500">
@@ -400,7 +400,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                 onChange={(event) =>
                   setFlowWindow(event.target.value === 'all' ? 'all' : (Number(event.target.value) as FlowWindow))
                 }
-                className="rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
+                className="tap rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
               >
                 {FLOW_WINDOWS.map((weeks) => (
                   <option key={weeks} value={weeks}>
@@ -417,7 +417,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                   aria-label="Cards flow"
                   value={selectedFlow?.id ?? ''}
                   onChange={(event) => setMetricsFlow(event.target.value || null)}
-                  className="rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
+                  className="tap rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
                 >
                   <option value="">All cards flows</option>
                   {boardFlows.map((flow) => (
@@ -435,7 +435,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                   aria-label="Card type"
                   value={selectedType?.id ?? ''}
                   onChange={(event) => setMetricsType(event.target.value || null)}
-                  className="rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
+                  className="tap rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
                 >
                   <option value="">All card types</option>
                   {boardTypeChoices.map((type) => (
@@ -457,7 +457,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                     ? 'Nothing delivered in this window.'
                     : 'Every card delivered in this window: dates, lead and cycle'
                 }
-                className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-micro font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40"
+                className="tap flex items-center justify-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-micro font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40"
               >
                 <Download size={11} /> Export CSV
               </button>
@@ -494,7 +494,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
         </Panel>
 
         {records.length === 0 ? (
-          <div className="rounded-lg border border-slate-300 bg-white px-4 py-6 text-meta text-slate-600 shadow-sm">
+          <div className="rounded-lg border border-slate-300 bg-surface px-4 py-6 text-meta text-slate-600 shadow-sm">
             This board has no cards yet. Flow is read from the moves, so there is nothing to show.
           </div>
         ) : (
@@ -649,7 +649,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                           setCustomShare(false)
                           setServiceShare(Number(event.target.value))
                         }}
-                        className="rounded border border-slate-200 bg-white px-1 py-0.5 text-micro text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
+                        className="tap rounded-md border border-slate-200 bg-surface px-1 py-0.5 text-micro text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
                       >
                         {SERVICE_PRESETS.map((share) => (
                           <option key={share} value={share}>
@@ -667,7 +667,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                           step={1}
                           value={serviceShareRounded}
                           onChange={(event) => setServiceShare(Number(event.target.value))}
-                          className="w-12 rounded border border-slate-200 bg-white px-1 py-0.5 text-micro text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
+                          className="tap w-12 rounded-md border border-slate-200 bg-surface px-1 py-0.5 text-micro text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300 pointer-coarse:w-16"
                         />
                       )}
                     </div>
@@ -677,7 +677,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                     <div
                       role="group"
                       aria-label="Service level basis"
-                      className="inline-flex overflow-hidden rounded border border-slate-200 bg-white"
+                      className="inline-flex overflow-hidden rounded-md border border-slate-200 bg-surface"
                     >
                       {(['cycle', 'lead'] as const).map((basis) => (
                         <button
@@ -686,8 +686,8 @@ export function MetricsView({ boardId }: { boardId: string }) {
                           aria-pressed={serviceBasis === basis}
                           onClick={() => setServiceBasis(basis)}
                           className={cn(
-                            'px-1.5 py-0.5 transition',
-                            serviceBasis === basis ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50',
+                            'tap px-1.5 py-0.5 transition',
+                            serviceBasis === basis ? 'bg-solid-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50',
                           )}
                         >
                           {basis === 'cycle' ? 'Cycle' : 'Lead'}
@@ -712,7 +712,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                         event.preventDefault()
                         applyServiceDay()
                       }}
-                      className="w-20 rounded border border-slate-200 bg-white px-1 py-0.5 text-heading font-semibold tabular-nums text-slate-900 outline-none focus:ring-2 focus:ring-indigo-300"
+                      className="tap w-20 rounded-md border border-slate-200 bg-surface px-1 py-0.5 text-heading font-semibold tabular-nums text-slate-900 outline-none focus:ring-2 focus:ring-indigo-300"
                     />
                     <span className="text-meta text-slate-600">days or less</span>
                   </div>
@@ -736,7 +736,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                     Type a duration to read the share, or choose a confidence to read the duration.
                   </div>
                   {sle.n > 0 && sle.n < MIN_SAMPLE && (
-                    <div className="mt-1 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-micro font-medium text-amber-800">
+                    <div className="mt-1 inline-flex rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-medium text-amber-800">
                       Thin sample
                     </div>
                   )}
@@ -759,7 +759,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                       Backlog moves both answers and leaves the service level alone.
                     </p>
                   </div>
-                  <label className="flex shrink-0 items-center gap-1.5 text-meta text-slate-700">
+                  <label className="flex shrink-0 items-center gap-1.5 text-meta text-slate-700 pointer-coarse:min-h-11">
                     <input
                       type="checkbox"
                       checked={includeBacklog}
@@ -826,7 +826,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                       aria-label="Forecast date"
                       value={byDate}
                       onChange={(event) => setByDate(event.target.value)}
-                      className="rounded border border-slate-200 bg-white px-1 py-0.5 text-micro text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
+                      className="tap rounded-md border border-slate-200 bg-surface px-1 py-0.5 text-micro text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
                     />
                     <span>at least</span>
                     <input
@@ -837,7 +837,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                       value={atLeast}
                       placeholder={String(remaining)}
                       onChange={(event) => setAtLeast(event.target.value)}
-                      className="w-12 rounded border border-slate-200 bg-white px-1 py-0.5 text-micro text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
+                      className="tap w-12 rounded-md border border-slate-200 bg-surface px-1 py-0.5 text-micro text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300 pointer-coarse:w-16"
                     />
                   </div>
                   <div className="mt-2 text-heading font-semibold tabular-nums text-slate-900">

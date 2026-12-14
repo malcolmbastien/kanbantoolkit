@@ -103,7 +103,7 @@ task-master list            # terminal 2
 - TypeScript strict; path alias `@/*` → `src/*`.
 - Domain logic lives in `src/domain/` and must stay pure and framework-free; it is unit
   tested in `*.test.ts` (`npm test`).
-- **A parent is set by dropping, and the rule is the model's.** A **card** dragged onto an
+- **A parent is set by dropping, and the rule is the model's — with a mouse or a finger.** A **card** dragged onto an
   initiative card becomes its child — a hierarchy edit rather than a move: the card stays in its own
   lane. An **initiative** dragged onto another is a *move*, not a hierarchy edit: dragging one
   initiative onto another means "put it with that one", so it lands in that cell, and its parent is
@@ -118,6 +118,12 @@ task-master list            # terminal 2
   write (`setParents`): the same rule is judged for every item *before* anything is written, so a
   selection that would cycle refuses as a whole rather than half-applying, and it offers only the
   candidates it would accept — a target that is listed is a target the operation takes.
+  The gesture is decided by `PointerEvent.pointerType`, never by the screen: a mouse drags after 5 px, a
+  finger scrolls until it has pressed and held 350 ms within 10 px, which lifts the card
+  (`src/domain/touchLift.ts`, `src/lib/useCardLift.ts`). A lifted card held at a flow's edge pages to the
+  next column and at the board's top or bottom scrolls it (`src/lib/edgeScroll.ts`). Every route — drag,
+  lift, the card menu's **Move to**, the panel's **Column** — ends in `moveCard`, so a limit, an exit
+  criterion and the reason dialog hold for all of them.
 - **Hierarchy is generic and structural.** A card has at most one parent (`setParent`
   enforces it). `depth` is derived — never add a `level` field.
 - **An item's identity is its `id`, and that is the app's own business.** Edges, placements, the
@@ -259,6 +265,28 @@ task-master list            # terminal 2
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
+- **The dark theme redefines what a colour step means; a class names a role.** Under `.dark`
+  every Tailwind step keeps its job and changes its value (`src/dark.css`), so a component is
+  written once and there is **no `dark:` variant** anywhere. That holds only while a class says
+  what it is for: a card or panel is `bg-surface`, never `bg-white`; a fill that carries white
+  words is `bg-solid-<hue>-<step>`, never the bare step, which is ink and gets lighter; a view's
+  ground is `bg-ground` and a dialog's veil `bg-scrim/NN`. A colour mixed in script carries both
+  answers (`themed`, `tintOn`, `softChipColors` in `src/lib/colors.ts`) — never a hex in a `style`
+  that only the light theme was checked against. `legibility.test.ts` enforces the class rules.
+  The choice itself (`system | light | dark`) is this browser's, under its own key
+  (`kanbantoolkit-theme`), and never part of the persisted workspace.
+- **Three conditions decide the layout, and a variant is for a measure.** *Phone* is
+  `(max-width: 639.98px)`; *handheld* is `(max-width: 639.98px), (max-height: 479.98px)`, so a phone turned
+  sideways keeps the phone's panels; *coarse* is `(pointer: coarse)` and *no hover* `(hover: none)`. They are the
+  variants `phone:`, `handheld:`, `no-hover:` and Tailwind's `pointer-coarse:` (`src/index.css`), and the hooks
+  `usePhone()`, `useHandheld()` and `useCoarsePointer()` (`src/lib/viewport.ts`) say the same. A size, a gap or a
+  hidden control is a variant; a hook is only for a different structure — a sheet instead of a popover, a
+  hold instead of a drag. There is no second set of components, and a wide window with a mouse is the
+  layout that does not change. Under a coarse pointer a control is at least 44 px (`tap`), 24 px inside a card
+  or an element marked `data-dense`, and a field is 16 px, set centrally so a phone's browser does not zoom.
+  `e2e/phone/*.spec.ts` run in the `phone` project (390 × 844, touch); `support.ts` holds
+  the audit — `smallTargets` and `smallFields` must be empty and `pageOverflow` no more than zero for
+  every screen a spec owns. What counts as a page of a flow is one rule in `src/domain/columnStrip.ts`.
 - While actively developing, run the targeted tests for the area you touched (`npx vitest run <files>`,
   plus typecheck/lint as you go) rather than the full suite — the full regression takes a minute and
   most iterations don't need it. Before finishing any task (landing it), run the checks CI runs for

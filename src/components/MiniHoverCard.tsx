@@ -79,7 +79,7 @@ export function MiniHoverCard({
         visibility: pos ? 'visible' : 'hidden',
       }}
       className={cn(
-        'pointer-events-none fixed z-[70] w-72 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-2xl ring-1 ring-slate-900/5',
+        'pointer-events-none fixed z-[70] w-72 rounded-xl border border-slate-200 bg-surface p-3 text-left shadow-2xl ring-1 ring-slate-900/5',
         className,
       )}
     >
@@ -112,7 +112,7 @@ export function MiniHoverReasons({
               aria-hidden
               className={cn(
                 'mt-1 h-2 w-2 shrink-0 rounded-full',
-                reason.tone === 'risk' ? 'bg-rose-600' : 'bg-amber-500',
+                reason.tone === 'risk' ? 'bg-solid-rose-600' : 'bg-solid-amber-500',
               )}
             />
             <span className="min-w-0 text-micro leading-snug">

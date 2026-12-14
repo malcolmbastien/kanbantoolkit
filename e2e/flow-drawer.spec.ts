@@ -11,13 +11,16 @@ import { addCardTo, lane, openBoard } from './support'
  * Overview stays about the card's fields.
  */
 
+/** A card's title row. Its middle may be a checklist line, and pressing that ticks it. */
+const CARD_TITLE = { x: 24, y: 34 }
+
 async function openHistory(page: Page): Promise<void> {
   await page.locator('[data-item-panel]').getByRole('button', { name: 'Flow & History', exact: true }).click()
 }
 
 test('an in-flight card reads its open age, cycle and current cell', async ({ page }) => {
   await openBoard(page)
-  await lane(page, 'Dev').locator('[data-card-id]').first().click()
+  await lane(page, 'Dev').locator('[data-card-id]').first().click({ position: CARD_TITLE })
   await openHistory(page)
 
   const flow = page.locator('[data-flow-detail]')
@@ -54,7 +57,7 @@ test('a delivered card reads its final lead and cycle, and stops counting', asyn
 
 test('the full stage breakdown is in History, not behind a link', async ({ page }) => {
   await openBoard(page)
-  await lane(page, 'Dev').locator('[data-card-id]').first().click()
+  await lane(page, 'Dev').locator('[data-card-id]').first().click({ position: CARD_TITLE })
   await openHistory(page)
 
   const detail = page.locator('[data-flow-detail]')

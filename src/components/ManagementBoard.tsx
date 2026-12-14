@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Check, ExternalLink, Layers, Link2, Pencil, X } from 'lucide-react'
+import { Check, ExternalLink, Layers, Link2, MoreHorizontal, Pencil, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BandBadge } from './BandBadge'
 import { BoardSummary } from './BoardSummary'
 import { WorkflowHeader } from './WorkflowHeader'
-import { DetailDial } from './DetailDial'
-import { ConnectionsLegend, ConnectionsToggle } from './ConnectionsToggle'
+import { StripScope } from './board/ColumnStrip'
+import { DetailButton, DetailDial } from './DetailDial'
+import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
+import { Sheet } from './Sheet'
 import { ConnectionsLinks } from './ConnectionsLinks'
 import { StrategyMap } from './StrategyMap'
 import { BAND_ACCENT } from '@/lib/colors'
@@ -15,6 +17,7 @@ import { useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
 import { usePanScroll } from '@/lib/usePanScroll'
 import { useRevealSelection } from '@/lib/useRevealSelection'
+import { useHandheld } from '@/lib/viewport'
 
 // A board is linked only in Edit layout, so the picker is not part of the first download.
 const LinkBoardDialog = lazy(() =>
@@ -38,6 +41,9 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [linkOpen, setLinkOpen] = useState(false)
   const [editingObjectives, setEditingObjectives] = useState(false)
+  // A handheld screen keeps the bar to one row, as a team board's does.
+  const handheld = useHandheld()
+  const [actionsOpen, setActionsOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   // Editing OKRs belongs to the board in front of the reader; switching boards puts the reading
   // view back rather than carrying the editor onto a program board.
@@ -80,6 +86,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
     const dot = tone === 'band' ? accent.dot : 'bg-slate-400'
     return (
       <section key={key} className="space-y-2">
+        <StripScope>
         <WorkflowHeader
           name={name}
           collapsed={collapsible ? isCollapsed : undefined}
@@ -93,6 +100,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
           sticky={tone === 'band'}
         />
         {!isCollapsed && <div>{body}</div>}
+        </StripScope>
       </section>
     )
   }
@@ -105,29 +113,76 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
       {/* A coordination board has the same secondary bar as a team board: its state on the left,
           and the reading controls on the right. A retired board says so here too — it has no other
           strip to carry the chip. */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-1.5 text-meta text-slate-600">
-        {board.archived && <ArchivedBoardChip />}
-        <div className="ml-auto flex items-center gap-2">
+      <div
+        data-board-toolbar
+        className={cn(
+          'flex items-center border-b border-slate-200 bg-surface text-meta text-slate-600',
+          handheld
+            ? 'min-h-8 gap-1 pl-2 pr-1'
+            : 'flex-wrap gap-2 px-3 py-1.5',
+        )}
+      >
+        {handheld ? (
+          <div className="flex min-w-0 flex-1 items-center overflow-hidden [&>*]:min-w-0 [&>*]:truncate">
+            {board.archived && <ArchivedBoardChip />}
+          </div>
+        ) : (
+          board.archived && <ArchivedBoardChip />
+        )}
+        <div className={cn('flex items-center', handheld ? 'shrink-0 gap-1' : 'ml-auto gap-2')}>
           {portfolio && may('objective.write') && (
             <button
               type="button"
               onClick={() => setEditingObjectives((editing) => !editing)}
               aria-pressed={editingObjectives}
-              className={cn(
-                'flex items-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition',
-                editingObjectives
-                  ? 'border-violet-300 bg-violet-50 text-violet-700'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
-              )}
+              className="tap group flex shrink-0 items-center justify-center"
               title={editingObjectives ? 'Finish editing the objectives' : 'Edit the periods, objectives and key results'}
             >
-              {editingObjectives ? <Check size={12} /> : <Pencil size={12} />}
-              {editingObjectives ? 'Done' : 'Edit objectives'}
+              <span
+                className={cn(
+                  'flex items-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition',
+                  editingObjectives
+                    ? 'border-violet-300 bg-violet-50 text-violet-700'
+                    : 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
+                )}
+              >
+                {editingObjectives ? <Check size={12} /> : <Pencil size={12} />}
+                {editingObjectives ? 'Done' : 'Edit objectives'}
+              </span>
             </button>
           )}
-          <ConnectionsLegend boardId={board.id} />
-          <DetailDial boardId={board.id} editMode={editMode} />
-          <ConnectionsToggle boardId={board.id} />
+          {handheld ? (
+            <>
+              <DetailButton boardId={board.id} editMode={editMode} />
+              <button
+                type="button"
+                data-board-actions
+                aria-label="Board actions"
+                title="Board actions"
+                aria-haspopup="dialog"
+                aria-expanded={actionsOpen}
+                onClick={() => setActionsOpen(true)}
+                className="tap flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                <MoreHorizontal size={18} aria-hidden />
+              </button>
+              <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="Board actions" menu>
+                <ConnectionsSheetItem
+                  boardId={board.id}
+                  then={(action) => {
+                    setActionsOpen(false)
+                    window.setTimeout(action, 0)
+                  }}
+                />
+              </Sheet>
+            </>
+          ) : (
+            <>
+              <ConnectionsLegend boardId={board.id} />
+              <DetailDial boardId={board.id} editMode={editMode} />
+              <ConnectionsToggle boardId={board.id} />
+            </>
+          )}
         </div>
       </div>
 
@@ -159,7 +214,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
           'Linked boards',
           <div className="space-y-3 p-2">
             {linked.length === 0 && (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-meta text-slate-600">
+              <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta text-slate-600">
                 Nothing linked yet. Link a team board — or another coordination board — to roll its initiatives up here.
               </div>
             )}
@@ -167,6 +222,8 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
               const isCollapsed = collapsed[`linked-${t.id}`]
               return (
                 <div key={t.id} data-linked-board={t.id} className="space-y-2">
+                  {/* Each band is a flow of its own, with its own strip. */}
+                  <StripScope>
                   <WorkflowHeader
                     name={t.name}
                     collapsed={isCollapsed ?? false}
@@ -190,7 +247,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                       <>
                         <button
                           onClick={() => selectBoard(t.id)}
-                          className="flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+                          className="tap flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-1.5 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
                           title={`Open ${t.name} in its own board`}
                         >
                           <ExternalLink size={10} /> Open board
@@ -201,7 +258,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                         {editMode && (
                           <button
                             onClick={() => removeLinkedBoard(board.id, t.id)}
-                            className="rounded p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            className="tap grid place-items-center rounded-md p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                             title="Unlink this board"
                           >
                             <X size={12} />
@@ -211,6 +268,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                     }
                   />
                   {!isCollapsed && <BoardSummary boardId={t.id} viewedBoardId={board.id} variant="initiatives" />}
+                  </StripScope>
                 </div>
               )
             })}
@@ -238,7 +296,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
             title="Choose a team or coordination board to roll up here"
             aria-label="Link a board"
             className={cn(
-              'flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-meta font-medium text-slate-700 transition hover:bg-white',
+              'flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-meta font-medium text-slate-700 transition hover:bg-surface',
               accent.section,
             )}
           >

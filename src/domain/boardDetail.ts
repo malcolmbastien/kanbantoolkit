@@ -5,19 +5,21 @@
  * different density, and neither answer changes a placement, a rollup or a warning. The order is
  * least to most detailed, so the dial reads left to right as "less … more":
  *
- *     mini ── summary ── full
+ *     mini ── compact ── summary ── full
  *
  * **mini** is a colour tile per item — the type's colour, plus a marker for blocked or a warning —
- * for scanning a whole board. **summary** is the title, type, due date and people, with the
+ * for scanning a whole board. **compact** is one line per item: the colour, the title, a marker, the
+ * due day and the first person. **summary** is the title, type, due date and people, with the
  * warnings kept and the extras dropped. **full** is the card the app has always drawn.
  */
-export const BOARD_DETAIL_LEVELS = ['mini', 'summary', 'full'] as const
+export const BOARD_DETAIL_LEVELS = ['mini', 'compact', 'summary', 'full'] as const
 
 export type BoardDetail = (typeof BOARD_DETAIL_LEVELS)[number]
 
 /** The word on the dial. */
 export const BOARD_DETAIL_LABEL: Record<BoardDetail, string> = {
   mini: 'Mini',
+  compact: 'Compact',
   summary: 'Summary',
   full: 'Full',
 }
@@ -25,6 +27,7 @@ export const BOARD_DETAIL_LABEL: Record<BoardDetail, string> = {
 /** What the level means, in the control's own tooltip. */
 export const BOARD_DETAIL_HINT: Record<BoardDetail, string> = {
   mini: 'Colour tiles only — scan the whole board, with blocked and warning markers',
+  compact: 'One line per card — title, marker, due day and person, for reading a long column at a glance',
   summary: 'Title, type, due date and people — the key facts, without the extras',
   full: 'Every field, badge and control the card has',
 }

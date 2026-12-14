@@ -97,7 +97,7 @@ export function ObjectiveProgress({ objectiveId }: { objectiveId: string }) {
         <span className="shrink-0 font-semibold tabular-nums text-slate-700">{roll.percent}%</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-100">
-        <div className="h-full bg-indigo-500 transition-all" style={{ width: `${roll.percent}%` }} />
+        <div className="h-full bg-solid-indigo-500 transition-all" style={{ width: `${roll.percent}%` }} />
       </div>
       <div className="text-micro text-slate-600">
         {roll.done} of {roll.total} done
@@ -148,7 +148,7 @@ export function ParentSection({
               setEditorOpen((open) => !open)
               setChoice('')
             }}
-            className="text-micro font-medium text-indigo-600 transition hover:text-indigo-500"
+            className="tap -my-2 text-micro font-medium text-indigo-600 transition hover:text-indigo-500"
           >
             {editorOpen ? 'Cancel' : 'Change parent'}
           </button>
@@ -168,7 +168,7 @@ export function ParentSection({
               onClearObjective()
               setEditorOpen(true)
             }}
-            className="mt-2 rounded-lg bg-indigo-600 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-indigo-500"
+            className="tap mt-2 rounded-lg bg-solid-indigo-600 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-solid-indigo-500"
           >
             Clear objective
           </button>
@@ -181,7 +181,7 @@ export function ParentSection({
             <select
               value={choice}
               onChange={(event) => setChoice(event.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400"
+              className="w-full rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
             >
               <option value="">Choose an initiative…</option>
               {candidates.map((candidate) => (
@@ -197,7 +197,7 @@ export function ParentSection({
                 setChoice('')
                 setEditorOpen(false)
               }}
-              className="rounded-lg bg-indigo-600 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+              className="tap rounded-lg bg-solid-indigo-600 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
             >
               Set parent
             </button>
@@ -207,7 +207,7 @@ export function ParentSection({
                   onSetParent(null)
                   setEditorOpen(false)
                 }}
-                className="rounded-lg px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-900"
+                className="tap rounded-lg px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-900"
               >
                 Remove parent
               </button>
@@ -219,14 +219,14 @@ export function ParentSection({
         <button
           onClick={() => onOpenParent(parent.id)}
           title={`Open ${parent.title}`}
-          className="flex w-full items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-left ring-1 ring-slate-200 transition hover:bg-slate-100"
+          className="flex w-full items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-left ring-1 ring-slate-200 transition hover:bg-slate-100 pointer-coarse:min-h-11"
         >
           <CornerLeftUp size={15} className="shrink-0 text-slate-400" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-meta font-semibold text-slate-800">{parent.title}</span>
             <span className="block truncate text-micro text-slate-600">{parentKind}</span>
           </span>
-          <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200">
+          <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200">
             {boardNameOf(parent.id) ?? 'Not on a board'}
           </span>
         </button>
@@ -270,7 +270,7 @@ export function StrategicImpactSection({
                 else if (attributed[0]) onSetAttribution(attributed[0].id, false)
               }}
               title="One objective. Choosing another moves the initiative."
-              className="w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-meta font-medium text-slate-700 outline-none transition focus:ring-2 focus:ring-indigo-400"
+              className="w-full rounded-lg border border-indigo-200 bg-surface px-2 py-1.5 text-meta font-medium text-slate-700 outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
             >
               <option value="">No objective</option>
               {objectives.map((objective) => (

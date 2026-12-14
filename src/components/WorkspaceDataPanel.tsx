@@ -56,7 +56,7 @@ export function WorkspaceDataPanel() {
   }
 
   return (
-    <section data-workspace-data className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+    <section data-workspace-data className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-1.5 text-body font-semibold text-slate-900">
@@ -80,7 +80,7 @@ export function WorkspaceDataPanel() {
             {storagePersisted === false && (
               <button
                 onClick={() => void requestPersistence(true)}
-                className="ml-1.5 rounded border border-slate-300 px-1.5 py-0.5 font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                className="tap ml-1.5 rounded-md border border-slate-300 px-1.5 py-0.5 font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                 title="Ask the browser to keep this workspace instead of evicting it under pressure"
               >
                 Ask the browser to keep it
@@ -89,11 +89,11 @@ export function WorkspaceDataPanel() {
           </p>
           {importError && <p className="mt-1 text-meta font-medium text-rose-600">{importError}</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {canCreateBoard && <ImportBoardButton />}
           <button
             onClick={() => downloadWorkspace()}
-            className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+            className="tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
             title="Download the whole workspace as JSON"
           >
             <Download size={13} /> Export
@@ -102,7 +102,7 @@ export function WorkspaceDataPanel() {
             <>
               <button
                 onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                className="tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                 title="Import a workspace file. It replaces everything here."
               >
                 <Upload size={13} /> Import…

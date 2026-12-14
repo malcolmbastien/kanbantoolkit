@@ -1,4 +1,5 @@
 import { ArrowLeftRight } from 'lucide-react'
+import { SheetItem } from './Sheet'
 import { announce } from '@/lib/announce'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
@@ -26,14 +27,14 @@ export function ConnectionsLegend({ boardId }: { boardId: string }) {
     <span data-connection-legend className="hidden items-center gap-2 text-micro text-slate-600 xl:inline-flex">
       <span className="inline-flex items-center gap-1">
         <span aria-hidden className="flex items-center">
-          <span className="h-1.5 w-1.5 rounded-full border border-blue-600 bg-white" />
+          <span className="h-1.5 w-1.5 rounded-full border border-blue-600 bg-surface" />
           <span className="w-2.5 border-t-2 border-blue-600" />
         </span>
         Hierarchy
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden className="flex items-center">
-          <span className="h-1.5 w-1.5 rounded-full border border-rose-600 bg-white" />
+          <span className="h-1.5 w-1.5 rounded-full border border-rose-600 bg-surface" />
           <span className="w-2.5 border-t-2 border-rose-600" />
         </span>
         Dependency
@@ -42,7 +43,8 @@ export function ConnectionsLegend({ boardId }: { boardId: string }) {
   )
 }
 
-export function ConnectionsToggle({ boardId }: { boardId: string }) {
+/** The lens's state and its switch: one rule for the toolbar's button and the sheet's row. */
+function useConnections(boardId: string): { active: boolean; toggle: () => void } {
   const on = useStore((s) => s.connectionsOn[boardId] === true)
   const setBoardConnections = useStore((s) => s.setBoardConnections)
   const setConnectionScope = useStore((s) => s.setConnectionScope)
@@ -56,6 +58,28 @@ export function ConnectionsToggle({ boardId }: { boardId: string }) {
     setBoardConnections(boardId, !active)
     announce(active ? 'Connections hidden.' : 'Connections shown.')
   }
+  return { active, toggle }
+}
+
+/**
+ * The lens as a row of a handheld screen's Board actions sheet. The row says the state it is in —
+ * a sheet's row has no pressed look to carry it — and `then` runs the switch once the sheet is gone,
+ * so the board is in view when the strings appear.
+ */
+export function ConnectionsSheetItem({ boardId, then }: { boardId: string; then: (action: () => void) => void }) {
+  const { active, toggle } = useConnections(boardId)
+  return (
+    <SheetItem
+      icon={<ArrowLeftRight size={20} aria-hidden className={active ? 'text-rose-600' : 'text-slate-600'} />}
+      label="Connections"
+      hint={active ? 'On · the hierarchy and dependency strings are drawn' : 'Off · no strings are drawn'}
+      onSelect={() => then(toggle)}
+    />
+  )
+}
+
+export function ConnectionsToggle({ boardId }: { boardId: string }) {
+  const { active, toggle } = useConnections(boardId)
 
   return (
     <button
@@ -65,10 +89,10 @@ export function ConnectionsToggle({ boardId }: { boardId: string }) {
       onClick={toggle}
       title={active ? 'Hide the hierarchy and dependency strings' : 'Show every hierarchy and dependency edge on this board'}
       className={cn(
-        'flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-meta font-medium transition',
+        'tap flex shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-0.5 text-meta font-medium transition',
         active
           ? 'border-rose-300 bg-rose-50 text-rose-700'
-          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
+          : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
       )}
     >
       <ArrowLeftRight size={11} aria-hidden /> Connections

@@ -7,7 +7,7 @@
  * so they agree (task 270).
  */
 
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Hourglass, Plus } from 'lucide-react'
 import type { ConfirmRequest } from '@/store'
 import type { Graph } from '@/domain/derive'
@@ -21,6 +21,8 @@ import { matchesFilters, type CardFilters, type FilterDisplay } from '@/domain/f
 import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import type { Board, IssueType, Item, Lane, LaneKind, User } from '@/domain/types'
+import { stripRole } from '@/domain/columnStrip'
+import { useCoarsePointer, useHandheld } from '@/lib/viewport'
 import type { BoardModel } from '@/domain/boardModel'
 import { Card, type CardParent } from '../Card'
 import { LaneEditControls } from '../LaneCtl'
@@ -56,6 +58,190 @@ function rootTrack(lanes: Lane[], lane: Lane, held: number | undefined, collapse
   const leaves = leafCountUnder(lanes, lane.id)
   const min = leaves * MIN_LEAF_COLUMN_WIDTH
   return { track: `minmax(${min}px, ${leaves}fr)`, min }
+}
+
+/**
+ * The header's own measures, shared by every surface that draws a column — the cards flows, the
+ * initiatives flow and the boundary workflow — so a column reads as the same object on each.
+ *
+ * A header is one 26px line (`--spacing-lane-head`). The levels are told apart by case, not by
+ * size: a top-level column is in capitals, a sub-column the same size in normal case, and both sit
+ * below the flow's own header and above the cards.
+ */
+export const LANE_HEAD = 'mx-1 mt-1 mb-0.5 flex min-h-lane-head flex-col justify-center rounded-md px-1.5'
+export const LANE_TITLE = 'text-micro font-semibold uppercase tracking-[0.02em]'
+export const LANE_SUBTITLE = 'text-micro font-semibold'
+/**
+ * A name that is only read. It may take a second line before it gives up a word: two lines of
+ * this size are the height of the row's own controls, so the header does not grow for them.
+ *
+ * Give `cn` the title's type first and this second: tailwind-merge drops a line height that a
+ * font size follows, and the tight leading is what keeps two lines inside the row.
+ */
+// Under a finger a name breaks between words only: whether it then fits beside the controls is
+// measured (`useHeaderStack`), and when it does not it takes its own line rather than a broken word.
+const LANE_NAME_BASE = 'min-w-0 break-words pointer-coarse:[overflow-wrap:normal] pb-px text-center leading-3 line-clamp-2 '
+/**
+ * A name on its own line above the controls (`stack:`, see `index.css`): at Mini on a handheld
+ * screen there is no strip, and a column is a few tiles wide; under a finger on a wide screen the
+ * controls are 44px each. Either way the header is where the name is read, and a name cut to its
+ * first letter, or broken inside a word, names nothing. So it takes two lines, broken between words
+ * and never inside one, without the capitals' extra spacing; it gives up with an ellipsis only after
+ * two lines. Every such name reserves both lines, so the cards of every column start level.
+ */
+const STACK_NAME = 'stack:min-h-[2lh] stack:leading-3.5 stack:tracking-normal stack:[overflow-wrap:normal]'
+export const LANE_NAME =
+  LANE_NAME_BASE +
+  // On a handheld screen a column is a page of its own and its name is read on one line: a word
+  // broken over two ("BACKL / OG") is harder to read than one that ends in an ellipsis, and the
+  // strip above the flow says the whole name.
+  'handheld:block handheld:truncate handheld:leading-4 handheld:[-webkit-line-clamp:none] ' +
+  STACK_NAME
+const LANE_NAME_MINI = LANE_NAME_BASE + STACK_NAME
+export const laneName = (detail: BoardDetail) => (detail === 'mini' ? LANE_NAME_MINI : LANE_NAME)
+/** A Mini header on a handheld screen: tighter edges. */
+export const MINI_HEAD = 'handheld:mx-0.5 handheld:px-0.5'
+/**
+ * The header row with the name on its own line (`stack:`): the name across the top, the fold
+ * control and the count beneath it, left and right. At Mini the fold is hidden, so its column is
+ * empty and the count sits centred under the name. The row's three children are the fold, the name
+ * and the controls, in that order, on every surface that uses it.
+ */
+export const MINI_ROW =
+  'stack:grid-cols-[auto_minmax(0,1fr)] stack:justify-items-center stack:gap-x-0 stack:gap-y-0.5 ' +
+  'stack:[&>:nth-child(2)]:col-span-2 stack:[&>:nth-child(2)]:row-start-1 ' +
+  'stack:[&>:nth-child(3)]:col-start-2 stack:[&>:nth-child(3)]:justify-self-stretch'
+
+/**
+ * What `data-stack` a column header carries. At Mini it is `mini`, which stacks only on a handheld
+ * screen (a media condition in `index.css`). Under a finger on a wide screen the header measures its
+ * name beside its controls — broken between words only, in two lines — and when it does not fit
+ * there it says `cramped`, and the name takes its own line. A mouse never measures, so a fine
+ * pointer's header is exactly what it was. `key` is whatever changes the name's room: its text, the
+ * count beside it, the controls shown.
+ */
+export function useHeaderStack(mini: boolean, key: string) {
+  const coarse = useCoarsePointer()
+  const handheld = useHandheld()
+  const measured = coarse && !handheld
+  const ref = useRef<HTMLDivElement>(null)
+  const [cramped, setCramped] = useState(false)
+  const base = mini ? 'mini' : undefined
+  useLayoutEffect(() => {
+    const head = ref.current
+    if (!measured || !head) {
+      setCramped(false)
+      return
+    }
+    const check = () => {
+      const name = head.querySelector<HTMLElement>('[data-lane-name]')
+      if (!name) return setCramped(false)
+      // Lay the row out beside, read whether the name fits, and put the header back as it was:
+      // all before the frame is painted, so nothing moves on screen while it is measured.
+      const was = head.getAttribute('data-stack')
+      if (base) head.setAttribute('data-stack', base)
+      else head.removeAttribute('data-stack')
+      const over = name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight
+      if (was === null) head.removeAttribute('data-stack')
+      else head.setAttribute('data-stack', was)
+      setCramped(over)
+    }
+    check()
+    // Again when the column's width changes — and only then: stacking changes the header's height,
+    // and answering that would undo the very change that caused it.
+    let width = head.getBoundingClientRect().width
+    const observer = new ResizeObserver(() => {
+      const next = head.getBoundingClientRect().width
+      if (Math.abs(next - width) < 0.5) return
+      width = next
+      check()
+    })
+    observer.observe(head)
+    return () => observer.disconnect()
+  }, [measured, base, key])
+  return { ref, stack: measured && cramped ? 'cramped' : base }
+}
+/** The count beside a name: a 16px pill. */
+export const LANE_COUNT = 'inline-flex h-4 shrink-0 items-center rounded-full px-1.5 text-micro leading-none tabular-nums'
+/** A header control. The icon shrank with the header; the target did not — 24px, 44px for a finger. */
+export const HEAD_CTL = 'tap grid h-6 w-6 shrink-0 place-items-center rounded-md transition'
+
+/**
+ * One column at a time, on a handheld screen.
+ *
+ * A flow's sideways scroller comes to rest on a column (`PAGED_SCROLL`), and each of its leaf
+ * columns is one page wide (`PAGE_COLUMN`): wide enough for a card to be read, with the next
+ * column's edge in view. The scroller bleeds to the screen's edge and pads itself back in, so a
+ * column at rest stands a board gap from the edge, and a swipe at the first column is not the
+ * browser's Back. At Mini the flow is the overview instead: its columns share the width
+ * (`MINI_COLUMN` is their floor) and nothing snaps. None of it applies in a wide window.
+ */
+export const PAGED_SCROLL =
+  'handheld:-mx-2 handheld:pl-2 handheld:snap-x handheld:snap-mandatory handheld:scroll-px-board-gap handheld:overscroll-x-contain ' +
+  // Room after the last column for it to come to rest at the left edge like every other one: the
+  // scroller is its parent's width and a gap wider than it, less one page and its gap.
+  'handheld:pr-[calc(100%+1rem-var(--spacing-lane-page)-var(--spacing-board-gap))]'
+/**
+ * What a column's frame clips with on a handheld screen. `overflow: hidden` makes an element a
+ * scroll container, and a column inside one would snap to it rather than to the flow; `clip` cuts
+ * the same corners and scrolls nothing.
+ */
+export const FRAME_CLIP = 'handheld:overflow-clip'
+export const PAGE_COLUMN = 'handheld:w-lane-page handheld:min-w-lane-page handheld:max-w-lane-page handheld:flex-none handheld:snap-start'
+export const MINI_COLUMN = 'handheld:min-w-18'
+/** The column classes for a level of detail. */
+export const columnPage = (detail: BoardDetail) => (detail === 'mini' ? MINI_COLUMN : PAGE_COLUMN)
+
+/**
+ * A breached header: the board's own rose bar, with its edge drawn as an inset ring like a stage
+ * header's rather than as a border — so the tape runs edge to edge, and the bar is no taller
+ * than its band and its row.
+ */
+export const OVER_HEAD = cn(WIP_SURFACE.over.header, 'border-0 ring-1 ring-inset ring-rose-300')
+
+/** How tall an empty cell is at each level of detail: enough to drop into, and no more. */
+export function cellFloor(detail: BoardDetail): string {
+  return detail === 'mini' ? 'min-h-cell-floor-mini' : detail === 'compact' ? 'min-h-cell-floor-tight' : 'min-h-cell-floor'
+}
+
+/**
+ * What a limit means, in words: one 12px band along the header's top edge.
+ *
+ * The pill says how many; this says what it means. Over is the alarm, so its band is the hazard
+ * tape itself with the words set on it, the way barrier tape carries its own warning. At is not
+ * a breach: a plain amber band and one quiet line, no tape.
+ *
+ * The words have a band of their own rather than a place in the row beside the count. A column
+ * is often 200px wide, and a row holding the fold control, the name, the words, the count and
+ * the policy would leave the name three letters — and the name is what says *which* column is
+ * over. One slim band makes a limited column's header 36px against its neighbours' 26; the
+ * tape and the strip it replaces made it 72 against 32.
+ */
+export function WipBand({ wip, className }: { wip: 'at' | 'over'; className?: string }) {
+  const over = wip === 'over'
+  return (
+    <div
+      data-wip-stripe={over ? 'over' : undefined}
+      className={cn(
+        '-mx-1.5 flex h-3 shrink-0 items-stretch justify-center overflow-hidden rounded-t-md',
+        !over && cn('border-b', WIP_SURFACE.at.rule),
+        className,
+      )}
+      style={over ? { backgroundImage: WIP_SURFACE.over.hazard } : undefined}
+    >
+      <span
+        data-wip-label={wip}
+        className={cn(
+          'flex items-center gap-1 whitespace-nowrap px-1.5 text-micro leading-none',
+          over ? cn('font-bold uppercase tracking-[0.04em]', WIP_SURFACE.over.rule) : 'font-medium',
+        )}
+      >
+        {/* A breach is said three ways, none of them colour alone: the tape, the icon, the words. */}
+        {over && <AlertTriangle size={10} className="shrink-0 text-[#fde047]" aria-hidden />}
+        {WIP_SURFACE[wip].label}
+      </span>
+    </div>
+  )
 }
 
 export interface Ctx {
@@ -162,6 +348,11 @@ function SwimlaneBoard({
   for (const col of columns) {
     for (const r of childrenOf(lanes, col.id)) if (!rowNames.includes(r.name)) rowNames.push(r.name)
   }
+  // Each column of the grid is a page on a handheld screen, by the strip's rule; its header is the
+  // element that snaps. A swimlane grid inside a page is part of that page, and scrolls within it.
+  const isPage = (col: Lane) => stripRole(lanes, col.id, ctx.collapsedLanes) === 'column'
+  const handheld = useHandheld()
+  const inside = stripRole(lanes, lane.id, ctx.collapsedLanes) === 'inside'
 
   return (
     <div
@@ -171,7 +362,7 @@ function SwimlaneBoard({
       className="flex min-h-0 w-full flex-1 flex-col"
     >
       {(editMode || lane.name) && (
-        <div className="border-b border-slate-300 bg-slate-100 px-2.5 py-1.5 text-center text-slate-800">
+        <div className="flex min-h-lane-head items-center justify-center border-b border-slate-300 bg-slate-100 px-1.5 text-center text-slate-800">
           {/* This band is the only header a transposed container gets — its lane tree is
               rendered as a grid, so no other header carries its name. The board's own band
               stays a label, as everywhere else: its identity is the board, not a lane. */}
@@ -181,11 +372,11 @@ function SwimlaneBoard({
               onSave={(name) => ctx.renameLane(lane.id, name)}
               ariaLabel={`Rename ${lane.name || 'this lane'}`}
               title="Rename this lane"
-              className="w-full -my-1 rounded py-1 text-center text-meta font-bold uppercase tracking-wide transition hover:bg-slate-900/5"
-              inputClassName="w-full -my-1 rounded bg-white px-1 py-1 text-center text-meta font-bold uppercase tracking-wide text-slate-900 outline-none ring-1 ring-inset ring-indigo-300"
+              className={cn(LANE_TITLE, 'w-full self-stretch rounded-md text-center leading-tight transition hover:bg-slate-900/5')}
+              inputClassName={cn('w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300', LANE_TITLE)}
             />
           ) : (
-            <span className="text-meta font-bold uppercase tracking-wide">{lane.name || 'Board'}</span>
+            <span className={cn(LANE_TITLE, LANE_NAME)} title={lane.name || undefined}>{lane.name || 'Board'}</span>
           )}
         </div>
       )}
@@ -193,18 +384,26 @@ function SwimlaneBoard({
         role="group"
         ref={isRoot ? gridRef : undefined}
         data-lane-grid={isRoot ? '' : undefined}
-        className="grid w-full flex-1 min-h-0"
+        // The flow pages its columns to the right of this rail rather than under it.
+        data-swimlane-root={isRoot ? '' : undefined}
+        // The rows' names are a 160px rail; on a handheld screen a 2rem one that stays in view while
+        // the columns page beneath it, their names turned on their side.
+        className={cn(
+          'grid w-full flex-1 min-h-0 handheld:[--swimlane-rail:2rem]',
+          inside && 'handheld:overflow-x-auto handheld:overscroll-x-contain',
+        )}
         style={{
-          gridTemplateColumns: `160px ${columns
+          gridTemplateColumns: `var(--swimlane-rail, 160px) ${columns
             .map((c) => {
               // The same freeze and the same per-leaf shares as the ordinary row of columns:
               // the lane rail keeps its 160px, every column keeps the width the gesture
               // started with, and below the summed leaf floors the board scrolls.
               const held = holdWidths?.[c.id]
-              return held != null ? `${held}px` : rootTrack(lanes, c, undefined, false).track
+              if (held != null) return `${held}px`
+              return handheld ? 'minmax(min-content, 1fr)' : rootTrack(lanes, c, undefined, false).track
             })
             .join(' ')}`,
-          ...(isRoot
+          ...(isRoot && !handheld
             ? {
                 minWidth:
                   160 +
@@ -215,9 +414,20 @@ function SwimlaneBoard({
         }}
       >
         {/* column headers */}
-        <div />
+        <div className="handheld:sticky handheld:left-0 handheld:z-10 handheld:bg-board-ground" />
         {columns.map((col) => (
-          <div key={col.id} data-lane-col={col.id} className={cn(HEAD_ROW, 'gap-1.5 border-b border-slate-300 bg-slate-100 px-2.5 py-1.5 text-slate-800')}>
+          <div
+            key={col.id}
+            data-lane-col={col.id}
+            data-column-id={isPage(col) ? col.id : undefined}
+            // At Mini on a handheld screen its name is read the way a Mini header's is.
+            data-stack={ctx.detail === 'mini' ? 'mini' : undefined}
+            className={cn(
+              HEAD_ROW,
+              'min-h-lane-head border-b border-slate-300 bg-slate-100 px-1.5 text-slate-800',
+              isPage(col) && columnPage(ctx.detail),
+            )}
+          >
             <span />
             {editMode ? (
               <InlineEdit
@@ -225,14 +435,14 @@ function SwimlaneBoard({
                 onSave={(name) => ctx.renameLane(col.id, name)}
                 ariaLabel={`Rename ${col.name}`}
                 title="Rename this lane"
-                className="w-full self-stretch -my-0.5 rounded py-0.5 text-center text-meta font-bold uppercase leading-tight tracking-wide transition hover:bg-slate-900/5"
-                inputClassName="w-full self-stretch -my-0.5 rounded bg-white px-1 py-0.5 text-center text-meta font-bold uppercase leading-tight tracking-wide text-slate-900 outline-none ring-1 ring-inset ring-indigo-300"
+                className={cn(LANE_TITLE, 'w-full self-stretch rounded-md text-center leading-tight transition hover:bg-slate-900/5')}
+                inputClassName={cn('w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300', LANE_TITLE)}
               />
             ) : (
-              <span className="text-center text-meta font-bold uppercase leading-tight tracking-wide">{col.name}</span>
+              <span className={cn(LANE_TITLE, laneName(ctx.detail))} title={col.name || undefined}>{col.name}</span>
             )}
             <span className="flex justify-end">
-              <span className="rounded bg-slate-700 px-1.5 py-0.5 font-mono text-micro font-bold tabular-nums text-white">
+              <span className="inline-flex h-4 shrink-0 items-center rounded-md bg-solid-slate-700 px-1.5 font-mono text-micro font-bold leading-none tabular-nums text-white">
                 {countInLane(col.id, ctx)}
               </span>
             </span>
@@ -247,14 +457,18 @@ function SwimlaneBoard({
           }, 0)
           return (
             <Fragment key={name}>
-              <div className="flex flex-col items-center justify-start rounded-lg border border-slate-300 bg-slate-100 px-2 py-2 text-center text-slate-700">
-                <span className="text-meta font-bold">{name}</span>
-                <span className="mt-1 w-fit rounded bg-slate-700 px-1.5 py-px text-micro font-bold text-white">{railCount}</span>
+              {/* A row's name is a sub-column's name turned on its side: the same size, in normal
+                  case, so the columns above it stay the louder level. */}
+              <div className="flex flex-col items-center justify-start rounded-lg border border-slate-300 bg-slate-100 px-1.5 py-1 text-center text-slate-700 handheld:sticky handheld:left-0 handheld:z-10 handheld:gap-1 handheld:px-0">
+                <span className={cn(LANE_SUBTITLE, 'handheld:rotate-180 handheld:whitespace-nowrap handheld:[writing-mode:vertical-rl]')} title={name}>
+                  {name}
+                </span>
+                <span className="mt-0.5 inline-flex h-4 w-fit items-center rounded-md bg-solid-slate-700 px-1.5 text-micro font-bold leading-none tabular-nums text-white">{railCount}</span>
               </div>
               {columns.map((col) => {
                 const cell = childrenOf(lanes, col.id).find((r) => r.name === name)
                 return (
-                  <div key={col.id + name} className="flex min-h-[64px] w-full flex-col">
+                  <div key={col.id + name} className={cn('flex w-full flex-col', cellFloor(ctx.detail))}>
                     {cell ? (
                       <LaneBox lane={cell} ctx={ctx} isRoot={false} hideHeader holdWidths={holdWidths} />
                     ) : (
@@ -313,6 +527,17 @@ export function LaneBox({
   // a transposed swimlane cell, whose header is the shared row/column grid rather than its own.
   const canCollapse = !isRoot && !hideHeader
   const collapsed = ctx.collapsedLanes[lane.id] === true && canCollapse
+  // A *column* is a place the eye stops when the flow pages, by the rule the strip lists with
+  // (`stripRole`): its root element carries `data-column-id` and is a page. What sits inside a
+  // column — a row of a rows-split, a split inside that row — is part of its page, never a page.
+  const role = stripRole(lanes, lane.id, ctx.collapsedLanes)
+  const isColumn = !isRoot && !hideHeader && role === 'column'
+  const handheld = useHandheld()
+  const inside = role === 'inside'
+  const page = isColumn ? columnPage(ctx.detail) : undefined
+  // At Mini on a handheld screen a column is a few tiles wide: its header says the name and the
+  // count, and the controls that would leave the name no room wait for a wider reading.
+  const roomy = ctx.detail === 'mini' ? 'handheld:hidden' : undefined
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
   const typeOf = (typeId: string): IssueType => typeIndex.get(typeId) ?? unknownIssueType(typeId)
 
@@ -324,6 +549,13 @@ export function LaneBox({
     }).length
   }
   const wip = wipState(countInLane(lane.id), lane.wipLimit)
+  // New work is made in the backlog, and only while the board is being worked rather than
+  // designed or scanned. The offer is the cell's own: one per backlog cell.
+  const offersCard = ctx.interactive && !ctx.editMode && ctx.detail !== 'mini' && stage === 'backlog'
+  const headStack = useHeaderStack(
+    ctx.detail === 'mini',
+    `${lane.name}|${countInLane(lane.id)}|${lane.wipLimit ?? ''}|${ctx.editMode}|${offersCard}|${collapsed}`,
+  )
 
   // One lane, one item of the tree: its own path, its own count, and the level its nesting puts
   // it at. The label is the sentence a screen reader reads on arrival.
@@ -359,9 +591,10 @@ export function LaneBox({
     const over = wip === 'over'
     const at = wip === 'at'
     const count = countInLane(lane.id)
-    const darkHeader = !collapsed && (over || Boolean(top && stage))
+    // Only a breach paints a solid bar; a stage header is a tint with dark text.
+    const darkHeader = !collapsed && over
     // A limit is an alarm, so at/over keeps its tinted pill; a top-level stage column wears its
-    // stage colour and a translucent count; a nested cell keeps the quiet white count.
+    // stage tint and a white count; a nested cell keeps the quiet white count.
     const pill = over
       ? WIP_PILL.over
       : at
@@ -369,55 +602,60 @@ export function LaneBox({
         : top && stage
           ? STAGE_COLUMN[stage].count
           : undefined
+    // The header's controls wear the header's own ink: rose on a breach, the stage's on a stage
+    // column, slate everywhere else — a folded row included, whose ground is slate whatever its load.
+    const ctlTone = darkHeader
+      ? 'text-white/85 hover:bg-white/15 hover:text-white'
+      : top && stage && !collapsed
+        ? STAGE_COLUMN[stage].fold
+        : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
+    // A top-level column is in capitals; a cell of a split is the same size in normal case.
+    const titleType = top ? LANE_TITLE : LANE_SUBTITLE
+    const mini = ctx.detail === 'mini'
     return (
       <div
+        ref={headStack.ref}
         data-lane-header
+        data-wip={wip ?? undefined}
+        data-stack={headStack.stack}
         className={cn(
-          'mx-1 mt-1 mb-1 rounded-md px-2.5 py-1.5',
+          LANE_HEAD,
+          mini && MINI_HEAD,
+          // In edit mode the controls sit under the name, and need their own foot.
+          editMode && !isRoot && 'pb-1',
           collapsed
             ? // A collapsed row says so in its own right: a dashed edge and a muted ground, so
               // it reads as folded away rather than as a row that happens to be short.
               'border border-dashed border-slate-300 bg-slate-100/80 text-slate-500'
             : // Going over is the one state that repaints the shelf. At the limit keeps the stage
-              // header and only adds the quiet sentence below it.
+              // header and only adds the quiet band along its top.
               over
-              ? cn('mb-2', WIP_SURFACE.over.header)
+              ? OVER_HEAD
               : top && stage
-                ? cn('shadow-sm', STAGE_COLUMN[stage].header)
+                ? STAGE_COLUMN[stage].header
                 : top
-                  ? 'bg-white/60 text-slate-700'
-                  : 'border border-slate-200 bg-white/75 text-slate-700',
+                  ? 'bg-surface/60 text-slate-700'
+                  : 'border border-slate-200 bg-surface/75 text-slate-700',
         )}
       >
         {/* The tape belongs to the header, as the sample does: the column's own edge is rose,
-            not a second stripe painted over the stage colour. */}
-        {over && !collapsed && (
-          <div
-            aria-hidden
-            data-wip-stripe="over"
-            className="-mx-2.5 -mt-1.5 mb-1.5 h-2.5 rounded-t-md"
-            style={{ backgroundImage: WIP_SURFACE.over.hazard }}
-          />
-        )}
-        {/* Name truly centred, count and policy pinned right. The side columns are equal
-            (1fr each) and the middle sizes to the name, so the centring holds whatever
-            the lane's depth and whether the edge controls are present at all. */}
-        <div className={HEAD_ROW}>
-          <span className="flex items-center gap-1">
+            not a second stripe painted over the stage colour. It is the header's top edge, and
+            it carries the words. */}
+        {/* At Mini on a handheld screen the tape would make this header taller than its
+            neighbours: the solid rose, the mark beside the count and the count itself say it. */}
+        {wip && !collapsed && <WipBand wip={wip} className={mini ? 'handheld:hidden' : undefined} />}
+        {/* Name centred, the fold control pinned left; the count, the policy and the way to add
+            work pinned right — one row, whatever the lane's depth and whether the edge controls
+            are present at all. */}
+        <div className={cn(HEAD_ROW, MINI_ROW)}>
+          <span className={cn('flex items-center gap-1', roomy)}>
             {canCollapse ? (
               <button
                 onClick={(e) => { e.stopPropagation(); ctx.toggleCollapse(lane.id) }}
-                className={cn(
-                  'grid h-6 w-6 shrink-0 place-items-center rounded transition pointer-coarse:h-9 pointer-coarse:w-9',
-                  over
-                    ? 'text-rose-100 hover:bg-rose-500/60 hover:text-white'
-                    : darkHeader
-                      ? 'text-white/80 hover:bg-white/15 hover:text-white'
-                      : 'text-slate-500 hover:bg-slate-200 hover:text-slate-800',
-                )}
+                className={cn(HEAD_CTL, ctlTone, roomy)}
                 title={collapsed ? 'Expand' : `Collapse ${parentOrientation === 'columns' ? 'column' : 'row'}`}
               >
-                {collapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
               </button>
             ) : null}
           </span>
@@ -430,29 +668,45 @@ export function LaneBox({
               onSave={(name) => ctx.renameLane(lane.id, name)}
               ariaLabel={`Rename ${lane.name || 'this lane'}`}
               title="Rename this lane"
-              // The name fills its row and reaches a little past it: a 15px line of text is a
-              // mean thing to ask anyone to hit. The negative margin cancels the padding
-              // exactly, so the field is big to point at and its text has not moved a pixel.
-              // A ring, not a border, for the same reason — the header bar and everything
-              // under it must not shift the moment a name is clicked.
+              // The name fills its row: a line of small text is a mean thing to ask anyone to
+              // hit, so the field is the row's whole height and width. A ring, not a border —
+              // the header bar and everything under it must not shift the moment a name is
+              // clicked.
               className={cn(
-                'w-full self-stretch -my-0.5 rounded py-0.5 text-center text-meta font-bold uppercase leading-tight tracking-wide transition',
+                titleType,
+                'w-full self-stretch rounded-md text-center leading-tight transition',
                 darkHeader ? 'hover:bg-white/15' : 'hover:bg-slate-900/5',
               )}
-              inputClassName="w-full self-stretch -my-0.5 rounded bg-white px-1 py-0.5 text-center text-meta font-semibold uppercase leading-tight tracking-wide text-slate-900 outline-none ring-1 ring-inset ring-indigo-300"
+              inputClassName={cn(
+                'w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300',
+                titleType,
+              )}
             />
           ) : (
-            <span className="text-center text-meta font-bold uppercase leading-tight tracking-wide">
+            <span
+              className={cn(
+                titleType,
+                laneName(ctx.detail),
+                // A column split into pages heads several of them, so its name is not centred over
+                // pages a reader cannot see at once: it starts where the reader arrives and stays at
+                // the screen's edge while its pages pass beneath it.
+                !isLeafCell &&
+                  (lane.orientation ?? 'columns') === 'columns' &&
+                  ctx.detail !== 'mini' &&
+                  'handheld:sticky handheld:left-[1.125rem] handheld:max-w-[calc(var(--spacing-lane-page)-6rem)] handheld:justify-self-start handheld:text-left',
+              )}
+              data-lane-name
+              title={lane.name || undefined}
+            >
               {lane.name || 'Board'}
             </span>
           )}
-          <span className="flex items-center justify-end gap-1">
-            {over && <AlertTriangle size={12} className="shrink-0 text-yellow-300" aria-label="Over its WIP limit" />}
+          <span className={cn('flex items-center justify-end gap-1', mini && 'handheld:justify-center')}>
             <span
               data-lane-count
               className={cn(
-                'shrink-0 text-micro font-semibold tabular-nums',
-                pill ? cn('rounded-full px-1.5 py-0.5 font-bold', pill) : 'rounded-full bg-white/70 px-1.5 py-0.5 font-semibold text-slate-600 ring-1 ring-slate-300/60',
+                LANE_COUNT,
+                pill ? cn('font-bold', pill) : 'bg-surface/70 font-semibold text-slate-600 ring-1 ring-slate-300/60',
               )}
               title={
                 over
@@ -462,12 +716,13 @@ export function LaneBox({
                     : `${count} card${count === 1 ? '' : 's'}${lane.wipLimit !== undefined ? ` of ${lane.wipLimit}` : ''}`
               }
             >
+              {over && mini && <AlertTriangle size={10} data-wip-mark className="mr-0.5 hidden shrink-0 handheld:block" aria-hidden />}
               {count}
               {lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
             </span>
             {effectiveLaneKind(lanes, lane.id) === 'queue' && (
               <span
-                className={cn('grid h-6 w-6 shrink-0 place-items-center', darkHeader ? 'text-white/80' : 'text-slate-600')}
+                className={cn('grid h-6 w-4 shrink-0 place-items-center', darkHeader ? 'text-white/80' : 'text-slate-600', roomy)}
                 title="Queue: work waits here"
                 role="img"
                 aria-label="Queue"
@@ -475,30 +730,32 @@ export function LaneBox({
                 <Hourglass size={12} />
               </span>
             )}
-            {lane.description && <LanePolicy policy={lane.description} onDark={darkHeader} />}
+            {lane.description && (
+              <span className={cn('contents', roomy)}>
+                <LanePolicy policy={lane.description} onDark={darkHeader} />
+              </span>
+            )}
+            {/* The way to make work in the backlog, in the header of the cell that takes it: a
+                lane's ground is a place to drop work, and a button at its foot cost every backlog
+                a row of height and caught presses meant for the lane. */}
+            {isLeafCell && offersCard && (
+              <button
+                onClick={() => ctx.onAddCard(lane.id)}
+                title={`Add card to ${lane.name || 'this column'}`}
+                aria-label={`Add card to ${lane.name || 'this column'}`}
+                className={cn(HEAD_CTL, ctlTone)}
+              >
+                <Plus size={14} strokeWidth={2.25} />
+              </button>
+            )}
           </span>
         </div>
-
-        {/* The sentence. The pill says how many; this says what it means, in a strip of its own
-            beneath the title bar. */}
-        {wip && !collapsed && (
-          <div
-            data-wip-label={wip}
-            className={cn(
-              '-mx-2.5 -mb-1.5 mt-1.5 rounded-b-md border-t px-2.5 py-1 text-center text-micro',
-              over ? 'font-bold uppercase tracking-wide' : 'font-medium',
-              WIP_SURFACE[wip].rule,
-            )}
-          >
-            {WIP_SURFACE[wip].label}
-          </div>
-        )}
 
         {editMode && !isRoot && (
           <div
             className={cn(
-              'flex w-0 min-w-full flex-wrap items-center gap-1.5',
-              wip ? 'mt-2 rounded-md bg-white/95 p-1 text-slate-700' : 'mt-1',
+              'mt-1 flex w-0 min-w-full flex-wrap items-center gap-1.5',
+              wip && 'rounded-md bg-surface/95 p-1 text-slate-700',
             )}
             style={{ contain: 'inline-size' }}
           >
@@ -561,6 +818,9 @@ export function LaneBox({
         role="treeitem"
         aria-level={level}
         aria-expanded={false}
+        // A folded column is listed in the strip — it is how a reader gets back to it — but it is not
+        // a page: it keeps its rail's width and nothing snaps to it.
+        data-column-id={isColumn ? lane.id : undefined}
         className="flex h-full min-h-0 w-full flex-col items-center gap-2 overflow-hidden rounded-lg border border-slate-300 py-2"
         style={
           accent
@@ -579,8 +839,8 @@ export function LaneBox({
         <button
           onClick={() => ctx.toggleCollapse(lane.id)}
           className={cn(
-            'grid h-7 w-7 shrink-0 place-items-center rounded transition',
-            wip === 'over' ? 'text-rose-700 hover:bg-rose-100' : 'text-slate-700 hover:bg-white/70',
+            'tap grid h-7 w-7 shrink-0 place-items-center rounded-md transition',
+            wip === 'over' ? 'text-rose-700 hover:bg-rose-100' : 'text-slate-700 hover:bg-surface/70',
           )}
           title="Expand"
         >
@@ -589,13 +849,13 @@ export function LaneBox({
         <span
           className={cn(
             'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-micro font-bold tabular-nums',
-            wip === 'over' ? WIP_PILL.over : wip === 'at' ? WIP_PILL.at : 'bg-white/80 text-slate-700 ring-1 ring-slate-300/70',
+            wip === 'over' ? WIP_PILL.over : wip === 'at' ? WIP_PILL.at : 'bg-surface/80 text-slate-700 ring-1 ring-slate-300/70',
           )}
           title={`${count} card${count === 1 ? '' : 's'}${wip === 'over' ? ', over its limit' : wip === 'at' ? `, at its limit of ${lane.wipLimit}; the next card would exceed it` : ''}`}
         >
           {count}
         </span>
-        <button onClick={() => ctx.toggleCollapse(lane.id)} className="flex min-h-0 flex-1 items-center justify-center" title="Expand">
+        <button onClick={() => ctx.toggleCollapse(lane.id)} className="tap flex min-h-0 flex-1 items-center justify-center" title="Expand">
           <span
             className={cn(
               'rotate-180 whitespace-nowrap text-meta font-semibold uppercase tracking-wide [writing-mode:vertical-rl]',
@@ -638,12 +898,14 @@ export function LaneBox({
         role="treeitem"
         aria-level={level}
         aria-expanded={!collapsed}
+        data-column-id={isColumn ? lane.id : undefined}
         className={cn(
           'relative flex h-full min-h-0 w-full flex-1 flex-col',
+          page,
           // A top-level column is the object: a light ground, one thin stage edge, and a dark
           // header in the stage colour. A nested cell sits on its section's tint and needs no
           // frame; the air beside it is enough. Only a breach repaints the column.
-          top && 'overflow-hidden rounded-xl border',
+          top && cn('overflow-hidden rounded-xl border', FRAME_CLIP),
           top && (wip === 'over' ? WIP_SURFACE.over.lane : stage ? STAGE_COLUMN[stage].surface : 'border-slate-300/80 bg-slate-100'),
           !top && wip === 'over' ? WIP_SURFACE.over.cell : '',
         )}
@@ -662,7 +924,18 @@ export function LaneBox({
               // Stacked rows get a gap, and so do nested cells: a split is air between two
               // columns of the one column, not a rule drawn through it. A gap plus each cell's
               // own header shelf is what says where one cell ends and the next begins.
-              stacked ? 'flex-col gap-2' : cn('grid', isRoot ? 'gap-3' : 'gap-2'),
+              // The board's columns stand a board gap apart; the cells of a split stand closer,
+              // because each already carries its own shelf and the margin around it.
+              stacked
+                ? 'flex-col gap-1'
+                : cn(
+                    'grid',
+                    'handheld:[--rail-track:minmax(36px,max-content)] handheld:[--rail-track-nested:minmax(48px,max-content)]',
+                    isRoot ? 'gap-board-gap' : 'gap-1 handheld:[--split-floor:min-content]',
+                    // Inside a page (a split in a row of a rows-split), the cells keep their width
+                    // and the page scrolls them sideways rather than clipping the ones past its edge.
+                    inside && 'handheld:overflow-x-auto handheld:overscroll-x-contain',
+                  ),
             )}
             style={{
               ...(orientation === 'columns'
@@ -673,19 +946,19 @@ export function LaneBox({
                       .map((k) => {
                         const held = holdWidths?.[k.id]
                         if (held != null) return `${held}px`
-                        if (ctx.collapsedLanes[k.id]) return isRoot ? '36px' : '48px'
+                        if (ctx.collapsedLanes[k.id]) return isRoot ? 'var(--rail-track, 36px)' : 'var(--rail-track-nested, 48px)'
                         // Root columns share the row per leaf cell (see `rootTrack`): every
                         // leaf column equally sized, with the per-leaf floor below.
-                        if (isRoot) return rootTrack(lanes, k, undefined, false).track
+                        if (isRoot) return handheld ? 'minmax(min-content, 1fr)' : rootTrack(lanes, k, undefined, false).track
                         // A split is a set of equal cells: a longer card in one must not widen
                         // its column at its sibling's expense, so the floor is the leaf's own
                         // minimum and narrow cells shed card detail by container instead.
-                        return 'minmax(196px, 1fr)'
+                        return 'minmax(var(--split-floor, 196px), 1fr)'
                       })
                       .join(' '),
                     // Below the summed floors the board scrolls sideways rather than
                     // squishing leaf columns under their minimum.
-                    ...(isRoot
+                    ...(isRoot && !handheld
                       ? {
                           minWidth:
                             kids.reduce(
@@ -721,7 +994,7 @@ export function LaneBox({
                     ? cn('w-full', ctx.collapsedLanes[k.id] ? 'shrink-0' : i === kids.length - 1 && 'grow')
                     : cn(
                         'flex-1',
-                        isRoot && !ctx.collapsedLanes[k.id] && 'overflow-hidden rounded-xl',
+                        isRoot && !ctx.collapsedLanes[k.id] && cn('overflow-hidden rounded-xl', FRAME_CLIP),
                         // A folded rail inside a column needs air from that column's edge; without
                         // it the parent's rounded overflow still shaves the rail's outline.
                         !isRoot && ctx.collapsedLanes[k.id] && 'm-1.5',
@@ -753,9 +1026,12 @@ export function LaneBox({
       // marks it as a cell for the tests — the tree nests, so a role alone cannot say which.
       role="treeitem"
       data-lane-cell
+      data-column-id={isColumn ? lane.id : undefined}
       aria-level={level}
       className={cn(
-        'relative flex h-full min-h-0 w-full min-w-[196px] flex-1 flex-col',
+        'relative flex h-full min-h-0 w-full min-w-lane-min flex-1 flex-col',
+        // A row of a split shares its column's width; at Mini it may be as narrow as the column.
+        page ?? (ctx.detail === 'mini' && MINI_COLUMN),
         // A top-level column is the object: a light ground, one thin stage edge, and a dark
         // header in the stage colour. A nested cell sits on its section's tint and needs none of
         // the frame; the air beside it is enough. Only a breach repaints the column.
@@ -768,6 +1044,7 @@ export function LaneBox({
       <DropColumn
         laneId={lane.id}
         dense={ctx.detail === 'mini'}
+        tight={ctx.detail === 'compact'}
         draggingId={ctx.drag.itemId}
         draggingIds={ctx.drag.groupIds}
         draggingHeight={ctx.drag.height}
@@ -849,18 +1126,20 @@ export function LaneBox({
           }
         })}
         footer={
-          ctx.interactive && !ctx.editMode && ctx.detail !== 'mini' && stage === 'backlog' ? (
-            /* The way to make work in the backlog — compact, not a full-width block. A lane's
-               empty ground is a place to drop work, and a wide button there catches presses meant
-               for the lane. A hover/focus brings the offer forward; a coarse pointer still gets a
-               full-height target. */
+          hideHeader && offersCard ? (
+            /* A swimlane cell has no header of its own — its row and column are named by the
+               shared grid — so the offer its header would carry stays in the cell: the same
+               button, as small as the header's. */
             <button
               onClick={() => ctx.onAddCard(lane.id)}
               title={`Add card to ${lane.name || 'this column'}`}
               aria-label={`Add card to ${lane.name || 'this column'}`}
-              className="mx-auto flex min-h-[32px] w-fit items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-200 px-3 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-600 focus-visible:border-indigo-300 focus-visible:text-indigo-600 pointer-coarse:min-h-[44px]"
+              className={cn(
+                HEAD_CTL,
+                'mx-auto border border-dashed border-slate-300 text-slate-600 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-600',
+              )}
             >
-              <Plus size={14} strokeWidth={2} className="shrink-0" /> Add card
+              <Plus size={14} strokeWidth={2.25} />
             </button>
           ) : null
         }

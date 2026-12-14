@@ -13,7 +13,7 @@ import { dependencyTone } from '@/domain/derive'
 import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { InitiativeType, Tag } from '@/domain/types'
-import { DoneStamp, ExternalLinkChip, footerSurface, KindBand, TagChips, WarningBadge } from './CardParts'
+import { CardPeople, DoneStamp, ExternalLinkChip, FOOT_CHIP, footerSurface, KindBand, MARK, TagChips, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
@@ -131,7 +131,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
       aria-hidden
       role="presentation"
       style={{ left: at?.left ?? -9999, top: at?.top ?? -9999 }}
-      className="pointer-events-none fixed z-40 w-72 overflow-hidden rounded-lg border border-slate-300 bg-white text-meta shadow-xl"
+      className="pointer-events-none fixed z-40 w-72 overflow-hidden rounded-lg border border-slate-300 bg-surface text-meta shadow-xl"
     >
       <div className="space-y-2 px-3 py-2.5">
         {/* Priority keeps the top-right corner here too, as on every card face — not down in
@@ -142,7 +142,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
         </div>
 
         {symbol.blocked && (
-          <p className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-micro font-medium text-rose-800">
+          <p className="rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-micro font-medium text-rose-800">
             Blocked{symbol.blockedReason ? `: ${symbol.blockedReason}` : ''}
           </p>
         )}
@@ -180,7 +180,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
               <span className="text-micro text-slate-500">Type: None</span>
             )}
             {kind && (
-              <span className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-px text-micro font-medium text-slate-700">
+              <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-px text-micro font-medium text-slate-700">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: kind.color }} />
                 {kind.name}
               </span>
@@ -197,7 +197,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="flex shrink-0 items-center -space-x-1">
                   {people.slice(0, 3).map((person) => (
-                    <PersonAvatar key={person.id} user={person} gone={person.gone} small className="ring-1 ring-white" />
+                    <PersonAvatar key={person.id} user={person} gone={person.gone} small className="ring-1 ring-surface" />
                   ))}
                 </span>
                 <span className="min-w-0 truncate">{people.map((person) => person.name).join(', ')}</span>
@@ -293,7 +293,7 @@ export function ChildPip({ symbol, onOpen, users }: { symbol: CardSymbol; onOpen
         // decorations — the shape says "look here" before the stage colour can.
         data-pip-marker={symbol.blocked ? 'blocked' : symbol.warned ? 'warning' : undefined}
         className={cn(
-          'relative grid h-4 w-4 shrink-0 place-items-center rounded border transition hover:brightness-95',
+          'relative grid h-4 w-4 shrink-0 place-items-center rounded-md border transition hover:brightness-95',
           // A finger needs a bigger square than a pointer does, and the square is the hit area —
           // so it grows, and the touch target is what you can see.
           'pointer-coarse:h-6 pointer-coarse:w-6',
@@ -324,7 +324,7 @@ export function ChildPip({ symbol, onOpen, users }: { symbol: CardSymbol; onOpen
 function RollupLine({ parent, blocked = false }: { parent: CardParent; blocked?: boolean }) {
   return (
     <span
-      className={cn('flex min-w-0 items-center gap-1 text-micro font-medium', blocked ? 'text-slate-700' : 'text-slate-500')}
+      className={cn('flex min-w-0 items-center gap-1 text-micro font-medium leading-tight', blocked ? 'text-slate-700' : 'text-slate-500')}
       title={`Rolls up to ${parent.type.name}: ${parent.title}`}
     >
       <CornerDownRight size={11} className={cn('shrink-0', blocked ? 'text-slate-500' : 'text-slate-400')} aria-hidden />
@@ -552,7 +552,8 @@ function DependencyCount({
       : 'Open hierarchy and connections'
   const attention = dependencyTone(items) === 'attention'
   const shape = cn(
-    'flex shrink-0 items-center rounded py-0.5 text-micro font-semibold tabular-nums ring-1 transition',
+    'flex shrink-0 items-center rounded-md text-micro font-semibold tabular-nums ring-1 transition',
+    MARK,
     open
       ? 'bg-indigo-100 text-indigo-800 ring-indigo-300'
       : attention
@@ -593,6 +594,11 @@ function DependencyCount({
       }}
       className={cn(
         shape,
+        // The mark is 16px, the row's height; the `after:` box around it is what a pointer presses,
+        // so the door stays a 24px target without the header growing to hold one.
+        // On a finger the door is drawn at the card's own 24px floor rather than reaching it by the
+        // `after:` box, which a finger's audit cannot see.
+        'relative after:absolute after:-inset-1 pointer-coarse:min-h-6 pointer-coarse:min-w-6 pointer-coarse:justify-center',
         open
           ? 'cursor-pointer hover:bg-indigo-200 hover:text-indigo-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500'
           : 'cursor-pointer hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500',
@@ -607,7 +613,21 @@ function DependencyCount({
 const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500'
 
 /** The one badge that is allowed to shout: a card's own blockage, in the header's top-right. */
-const BLOCKED_BADGE = 'shrink-0 rounded bg-rose-600 px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide text-white shadow-sm'
+const BLOCKED_BADGE = cn('shrink-0 rounded-md bg-solid-rose-600 px-1.5 text-micro font-bold uppercase tracking-wide text-white shadow-sm', MARK)
+
+/**
+ * The type, as the chip that leads a card's header: 16px high, its words at the scale's smallest
+ * step and set solid rather than spaced, so the chip is no wider than its name needs.
+ */
+const TYPE_CHIP = 'inline-flex h-4 shrink-0 items-center whitespace-nowrap rounded-md border px-1.5 text-micro font-bold uppercase leading-none tracking-normal'
+
+/**
+ * A card that can be lifted. It leaves both pans to the browser — a swipe that starts on a card
+ * scrolls the flow sideways or the board down, and only a hold lifts it (`useCardLift`) — and a
+ * hold on it never selects its words or brings up the phone's callout, because a hold here means
+ * the card.
+ */
+const LIFTABLE = '[-webkit-touch-callout:none] pointer-coarse:select-none'
 
 function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, kind, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, connectionsOpen = false, showConnections = true, lateStart, multi, dimmed, filterDimmed, inert, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift }: Props) {
   const complete = summary.done || completed
@@ -663,11 +683,12 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           ? 'z-10 outline-[3px] outline-solid outline-offset-[-3px] outline-indigo-600 shadow-lg'
           : '',
   )
-  // A blockage is the loudest fact a card can carry. Normal cards no longer wear a type-colour
-  // rail, so the one card with a rose rail is the one that is blocked; the callout says why.
+  // A blockage is the loudest fact a card can carry, so it is the one card with a rose edge all
+  // the way round. A one-sided bar on a rounded box is a decoration idiom; a full edge is the
+  // state, and the callout says why.
   const blocked = Boolean(item.blocked && !complete)
   const cardEdges = blocked
-    ? 'border-slate-300/80 border-l-4 border-l-rose-600'
+    ? 'border-rose-400'
     : summary.done
       ? wide
         ? 'border-emerald-300'
@@ -696,13 +717,13 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   // already carries the state, and an empty box in the middle of the card is noise.
   const blockedAlert = item.blocked && !complete && item.blockedReason ? (
     <span
-      className="flex w-full items-start gap-2 rounded-md bg-white px-2.5 py-2 text-slate-800 shadow-sm ring-1 ring-rose-200"
+      className="flex w-full items-start gap-1.5 rounded-md bg-surface px-2 py-1.5 text-slate-800 shadow-sm ring-1 ring-rose-200"
       title={`Blocked: ${item.blockedReason}`}
     >
-      <Ban size={14} className="mt-0.5 shrink-0 text-rose-600" />
+      <Ban size={14} className="mt-px shrink-0 text-rose-600" />
       <span className="min-w-0 text-micro leading-snug">
         <span className="block font-bold uppercase tracking-wide text-rose-600">Blocker reason:</span>
-        <span className="mt-0.5 block text-slate-800">{item.blockedReason}</span>
+        <span className="block text-slate-800">{item.blockedReason}</span>
       </span>
     </span>
   ) : null
@@ -714,8 +735,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       // for a top-level initiative, but keeps the same weight of shape.
       <span
         className={cn(
-          'flex w-fit shrink-0 items-center gap-1 rounded px-2 py-0.5 text-micro font-bold text-white',
-          blockedTone === 'aggregate' ? 'bg-amber-500' : 'bg-rose-600',
+          'flex w-fit shrink-0 items-center gap-1 rounded-md px-2 text-micro font-bold text-white',
+          MARK,
+          blockedTone === 'aggregate' ? 'bg-solid-amber-500' : 'bg-solid-rose-600',
         )}
         title={
           blockedTone === 'aggregate'
@@ -772,8 +794,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     // Summary keeps the warning's presence, not its sentence — unless the card is blocked, when
     // the Blocked badge alone carries the top-right corner and the triangle would be a second answer.
     const summaryWarnings = blocked ? [] : attention(false)
-    // The foot is a band only when it has something to hold: an empty band on a lean card is
-    // chrome pretending to be information.
+    // The foot is a line, not a band: at this level a rule and a second surface under two lines of
+    // card cost more than the date and the faces they frame. It is marked as the foot only when it
+    // holds something.
     const summaryFoot = Boolean(item.dueDate) || assignees.length > 0
     const summaryTone = summaryWarnings.some((warning) => warning.tone === 'risk') ? 'risk' : 'watch'
     const summaryWarningLabel = summaryWarnings.map((warning) => warning.why ?? warning.label).join(' · ')
@@ -796,17 +819,19 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         onClick={openOnClick}
         onContextMenu={openOnContextMenu}
         className={cn(
-          'group relative flex min-h-[76px] w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs transition',
-          blocked ? 'bg-rose-50' : 'bg-white',
+          // No floor: the card is as tall as its header, its title and its foot. A card with nothing
+          // at its foot is shorter, which is the point of the level.
+          'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs transition',
+          blocked ? 'bg-rose-50' : 'bg-surface',
           cardEdges,
           summary.done && 'bg-slate-50',
           FOCUS_RING,
-          draggable && !locked && !inert && 'touch-pan-y',
+          draggable && !locked && !inert && LIFTABLE,
           locked || inert
             ? 'cursor-default'
             : cn(
                 'cursor-pointer hover:shadow-sm',
-                blocked ? 'hover:border-slate-400 hover:border-l-rose-600' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
               ),
           selectionCls,
           lockCls,
@@ -826,10 +851,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             style={{ backgroundColor: type.color }}
           />
         )}
-        <div className="flex items-center gap-1.5 px-2 pb-1 pt-2.5">
+        <div className="flex items-center gap-1.5 px-card-pad pb-0.5 pt-2">
           {type.id !== NONE_TYPE_ID && (
             <span
-              className="inline-flex min-h-[18px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+              className={cn(TYPE_CHIP, 'min-w-0 shrink gap-1')}
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
             >
               <TypeIcon icon={type.icon} size={11} />
@@ -876,7 +901,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
 
         <div
           className={cn(
-            'line-clamp-2 break-words px-2 pt-0.5 text-body font-semibold leading-snug',
+            // One step under the Full card's title, and still the strongest words on the card: the
+            // chip above it and the date below are both at the scale's smallest step.
+            'line-clamp-2 break-words px-card-pad text-meta font-semibold leading-snug',
             summary.done ? 'text-slate-700' : 'text-slate-900',
           )}
         >
@@ -884,62 +911,154 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         </div>
 
         {summaryStages && (
-          <div className="px-2 pt-1">
+          <div className="px-card-pad pt-0.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-micro text-slate-500">
+              <span className="text-micro leading-4 text-slate-500">
                 {summaryStages.total} {summaryStages.total === 1 ? 'item' : 'items'} below
               </span>
               {summaryPercent !== undefined && (
                 <span
-                  className="text-body font-bold tabular-nums"
-                  style={{ color: summaryPercent >= 100 ? '#047857' : summaryPercent > 0 ? '#4338ca' : '#475569' }}
+                  className="text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
+                  data-percent-tone={summaryPercent >= 100 ? 'done' : summaryPercent > 0 ? 'moving' : 'none'}
                   title="Share of the work below that is done"
                 >
                   {summaryPercent}%
                 </span>
               )}
             </div>
-            <StageProgressBar counts={summaryStages} />
+            <StageProgressBar counts={summaryStages} className="mt-0.5" />
           </div>
         )}
 
         <div
           data-card-footer={summaryFoot ? '' : undefined}
-          className={cn(
-            'mt-auto flex items-end justify-between gap-2 px-2 pb-1.5 pt-1',
-            summaryFoot && cn('border-t', footerSurface(blocked, Boolean(summary.done))),
-          )}
+          className="mt-auto flex items-center justify-between gap-2 px-card-pad pb-1 pt-0.5"
         >
           {/* The due date sits at the foot, where the Full card puts it, and the people stay on
               the right, so scanning down the column reads the same shape at either level. Summary
               carries no warning words: a small triangle above marks their presence, and Full is
               where each one explains itself. */}
           <div className="flex min-w-0 flex-wrap items-center gap-1">
-            <DueChip item={item} complete={complete} />
+            <DueChip item={item} complete={complete} className={MARK} />
           </div>
-          {assignees.length > 0 && (
-            <span className="flex shrink-0 items-center -space-x-1">
-              {assignees.slice(0, 3).map((person) => (
-                <PersonAvatar key={person.id} user={person} gone={person.gone} small className="ring-1 ring-white" />
-              ))}
-              {assignees.length > 3 && (
-                <span
-                  className="grid h-4 w-4 place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600 ring-1 ring-white"
-                  title={assignees.map((person) => person.name).join(', ')}
-                >
-                  +{assignees.length - 3}
-                </span>
-              )}
-            </span>
-          )}
+          <CardPeople people={assignees} small />
         </div>
         {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
       </div>
     )
   }
 
+  if (detail === 'compact') {
+    // One line. What the line cannot hold is not lost: the whole reading is the card's accessible
+    // name and its tooltip, the same sentence the Mini tile gives, and the card's panel has the rest.
+    const compactWarnings = blocked ? [] : attention(false)
+    const compactTone = compactWarnings.some((warning) => warning.tone === 'risk') ? 'risk' : 'watch'
+    const compactStages = wide && summary.rollupStages && summary.rollupStages.total > 0 ? summary.rollupStages : undefined
+    const compactPercent = compactStages ? summary.rollupPercent : undefined
+    const reading = [
+      item.title,
+      type.name,
+      parent ? `Rolls up to ${parent.title}` : null,
+      assignees.length > 0 ? `Assigned to ${assignees.map((person) => person.name).join(', ')}` : 'Unassigned',
+      openDependencies ? `${openDependencies} open ${openDependencies === 1 ? 'dependency' : 'dependencies'}` : null,
+      ...miniAttention.map((warning) => warning.why ?? warning.label),
+    ]
+      .filter(Boolean)
+      .join(' — ')
+    return (
+      <div
+        {...dragProps}
+        {...cardKeyboard(item, locked || inert, onOpen, onContextMenu)}
+        aria-label={filterDimmed ? `${reading} — does not match the active filters` : reading}
+        data-filter-dimmed={filterDimmed ? '' : undefined}
+        title={filterDimmed ? 'Does not match the active filters' : reading}
+        data-card-id={item.id}
+        data-card-detail="compact"
+        data-card-initiative={wide ? '' : undefined}
+        data-card-blocked={blocked ? '' : undefined}
+        data-pick-root={connectRoot ? '' : undefined}
+        onClick={openOnClick}
+        onContextMenu={openOnContextMenu}
+        className={cn(
+          // A container, for two reasons. Its inline size is contained, so a title that does not
+          // wrap cannot push its own width up through the column's min-content and widen the whole
+          // flow; and the row can ask how wide it is, so a narrow one gives its words to the title
+          // and keeps the due day as a toned icon.
+          'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pl-3 pr-1.5 text-left shadow-xs transition pointer-coarse:min-h-[40px]',
+          blocked ? 'bg-rose-50' : 'bg-surface',
+          cardEdges,
+          summary.done && 'bg-slate-50',
+          FOCUS_RING,
+          draggable && !locked && !inert && LIFTABLE,
+          locked || inert
+            ? 'cursor-default'
+            : cn(
+                'cursor-pointer hover:shadow-sm',
+                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+              ),
+          selectionCls,
+          lockCls,
+          dimCls,
+          dropTarget && 'ring-2 ring-indigo-500',
+          connectRootCls,
+        )}
+      >
+        {/* The type is a colour edge on the left, the row's own channel: the chip's words are in
+            the reading, and a row of chips would be the card it is replacing. */}
+        <span
+          aria-hidden
+          data-card-type-edge
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]"
+          style={{ backgroundColor: type.color }}
+        />
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-meta font-semibold leading-tight',
+            summary.done ? 'text-slate-700' : 'text-slate-900',
+          )}
+        >
+          {item.title}
+        </span>
+        {held && (
+          <span role="img" aria-label={`${held.holderName} has this card open`} className="inline-flex shrink-0 text-amber-600">
+            <Lock size={11} />
+          </span>
+        )}
+        {compactWarnings.length > 0 && (
+          <span
+            role="img"
+            data-card-warning-summary={compactTone}
+            aria-label={`${compactWarnings.length} warning${compactWarnings.length === 1 ? '' : 's'}`}
+            className={cn('inline-flex shrink-0 items-center', compactTone === 'risk' ? 'text-rose-600' : 'text-amber-600')}
+          >
+            <TriangleAlert size={12} />
+          </span>
+        )}
+        {blocked && <span className={BLOCKED_BADGE}>Blocked</span>}
+        {compactPercent !== undefined && (
+          <span
+            className="shrink-0 text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
+            data-percent-tone={compactPercent >= 100 ? 'done' : compactPercent > 0 ? 'moving' : 'none'}
+          >
+            {compactPercent}%
+          </span>
+        )}
+        {/* Everything on the row is one 16px line or smaller, so the row is its 24px floor and no
+            mark decides its height. */}
+        <DueChip item={item} complete={complete} className={cn(MARK, 'px-1 @[15rem]:px-1.5')} labelClassName="hidden @[15rem]:inline" />
+        {assignees.length > 0 && (
+          <span className="flex shrink-0 items-center gap-0.5">
+            <PersonAvatar user={assignees[0]} gone={assignees[0].gone} small />
+            {assignees.length > 1 && <span className="text-micro font-semibold leading-4 text-slate-600">+{assignees.length - 1}</span>}
+          </span>
+        )}
+        {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
+      </div>
+    )
+  }
+
   if (detail === 'mini') {
-    const warned = !blocked && miniAttention.some((warning) => warning.label !== 'Blocked')
+    const warned =!blocked && miniAttention.some((warning) => warning.label !== 'Blocked')
     // The tile's accessible name is the same reading the hover layer gives a pointer: what it is,
     // what it rolls up to, who has it, and why it is marked.
     const label = [
@@ -991,9 +1110,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           if (e.key === 'Enter' || e.key === ' ') closeHover()
         }}
         className={cn(
-          'relative h-6 w-6 shrink-0 rounded-[5px] border-2 transition',
+          'relative h-6 w-6 shrink-0 rounded-md border-2 transition',
           FOCUS_RING,
-          draggable && !locked && !inert && 'touch-pan-y',
+          draggable && !locked && !inert && LIFTABLE,
           locked || inert ? 'cursor-default' : 'cursor-pointer hover:brightness-95',
           selectionCls,
           lockCls,
@@ -1013,23 +1132,23 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         {blocked && (
           <span
             data-card-marker="blocked"
-            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white"
+            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-solid-rose-600 ring-2 ring-surface"
           />
         )}
         {warned && (
           <span
             data-card-marker="warning"
-            className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white"
+            className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-solid-amber-500 ring-2 ring-surface"
           />
         )}
-        {multi && <span className="pointer-events-none absolute inset-0 rounded-[4px] bg-indigo-500/20" aria-hidden />}
+        {multi && <span className="pointer-events-none absolute inset-0 rounded-[1px] bg-indigo-500/20" aria-hidden />}
 
         <MiniHoverCard open={hovered && !locked && !inert} anchor={tileRef} onClose={closeHover}>
           <div>
             <div className="flex items-center gap-1.5">
               {type.id !== NONE_TYPE_ID && (
                 <span
-                  className="inline-flex min-h-[18px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+                  className={cn(TYPE_CHIP, 'min-w-0 shrink gap-1')}
                   style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
                 >
                   <TypeIcon icon={type.icon} size={11} />
@@ -1105,6 +1224,12 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     // the aggregate rules. The initiative's own late start, when it has one, is the only warning
     // badge this face draws, in the top-right slot Blocked uses — and Blocked supersedes it.
 
+    // The foot is a band for what a reader acts on: the promise, the link, the finished stamp.
+    // People alone do not earn a rule and a second surface, so on an initiative with nothing else
+    // at its foot they sit at the end of the progress row and no band is drawn.
+    const footBand = Boolean(item.dueDate) || Boolean(summary.done) || hasExternalLink(item)
+    const peopleInRow = !footBand && assignees.length > 0
+
     return (
       <div
         {...dragProps}
@@ -1140,7 +1265,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // `@container` lets the card shed detail as its column narrows (see the `@[Npx]:`
           // variants below) instead of overflowing a customised flow.
           '@container group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
-          blocked ? 'bg-rose-50' : 'bg-white',
+          blocked ? 'bg-rose-50' : 'bg-surface',
           cardEdges,
           summary.done && 'bg-slate-50',
           FOCUS_RING,
@@ -1148,12 +1273,12 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // lift aborts on `pointercancel`), while a horizontal swipe is the drag. Both axes ours
           // would make the board unscrollable from a card; both the browser's would make a card
           // undraggable.
-          draggable && !locked && !inert && 'touch-pan-y',
+          draggable && !locked && !inert && LIFTABLE,
           locked || inert
             ? 'cursor-default'
             : cn(
                 'cursor-pointer hover:shadow-md',
-                blocked ? 'hover:border-slate-400 hover:border-l-rose-600' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
               ),
           selectionCls,
           lockCls,
@@ -1169,14 +1294,15 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             where a kind is changed. */}
         {kind && <KindBand kind={kind} />}
 
-        <div className="flex flex-1 flex-col gap-2 p-3">
+        <div className="flex flex-1 flex-col gap-1.5 px-card-pad pb-1.5 pt-2">
           {/* The title, at the size the reading happens at. Beside it the one small judgement it
               carries: priority. */}
           <div className="flex items-start gap-2">
-            <span className={cn('min-w-0 flex-1 line-clamp-3 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
+            <span className={cn('min-w-0 flex-1 line-clamp-3 break-words text-body font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
               {item.title}
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 pt-1">
+            {/* `pt-px` sets the 16px marks on the title's first line, which is a little taller. */}
+            <span className="flex shrink-0 items-center gap-1.5 pt-px">
               {held && (
                 <span
                   title={`${held.holderName} has this card open. You can read it and move it.`}
@@ -1198,7 +1324,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               {blocked ? (
                 <span className={BLOCKED_BADGE}>Blocked</span>
               ) : !complete && lateStart ? (
-                <span data-card-warning-badges>
+                <span data-card-warning-badges className="flex">
                   <WarningBadge
                     label="Late start"
                     why={`Its planned start (${lateStart}) passed and it has not started`}
@@ -1217,25 +1343,34 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           {/* What is below it, and how far along: the children's own stages as pips, then the
               rollup. The pips say it on their own — a count beside them only repeated what the
               colours already show. The bar underneath is the same number, wider. */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
-            {pips.length > 0 ? (
-              <span data-child-pips className="flex items-center gap-1">
-                {pips.slice(0, MAX_PIPS).map((p) => (
-                  <ChildPip key={p.id} symbol={p} onOpen={onOpenChild ?? onOpen} users={users} />
-                ))}
-                {pips.length > MAX_PIPS && <span className="font-semibold text-slate-600">+{pips.length - MAX_PIPS}</span>}
-              </span>
-            ) : null}
-            {pct !== undefined && (
-              <span
-                className="ml-auto text-body font-bold tabular-nums"
-                style={{ color: pct >= 100 ? '#047857' : pct > 0 ? '#4338ca' : '#475569' }}
-                title="Share of the work below that is done"
-              >
-                {pct}%
-              </span>
-            )}
-          </div>
+          {(pips.length > 0 || pct !== undefined || peopleInRow) && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro leading-4 text-slate-600">
+              {pips.length > 0 ? (
+                <span data-child-pips className="flex items-center gap-1">
+                  {pips.slice(0, MAX_PIPS).map((p) => (
+                    <ChildPip key={p.id} symbol={p} onOpen={onOpenChild ?? onOpen} users={users} />
+                  ))}
+                  {pips.length > MAX_PIPS && <span className="font-semibold text-slate-600">+{pips.length - MAX_PIPS}</span>}
+                </span>
+              ) : null}
+              {(pct !== undefined || peopleInRow) && (
+                <span className="ml-auto flex shrink-0 items-center gap-2">
+                  {pct !== undefined && (
+                    // One step under the title, as it was before the title came down a step: the
+                    // number is the initiative's reading, and the title is still what it is called.
+                    <span
+                      className="text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
+                      data-percent-tone={pct >= 100 ? 'done' : pct > 0 ? 'moving' : 'none'}
+                      title="Share of the work below that is done"
+                    >
+                      {pct}%
+                    </span>
+                  )}
+                  {peopleInRow && <CardPeople people={assignees} />}
+                </span>
+              )}
+            </div>
+          )}
           {stages && <StageProgressBar counts={stages} />}
 
           {/* The board's own words for it, above the rule. */}
@@ -1274,41 +1409,25 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           {/* The initiative's own blocker reason. Aggregate warnings from the work below are not
               badges on this face: the child pips carry them, one marker per child. */}
           {blockedAlert}
-
-
         </div>
 
         {/* The same foot a card wears: the promise, the link and the finished stamp on one quiet
             rule, with the people at the right. The progress bar above is the initiative's own
             reading; this row says what a reader can act on. */}
-        {(Boolean(item.dueDate) || summary.done || hasExternalLink(item) || assignees.length > 0) && (
+        {footBand && (
           <div
             data-card-footer
             className={cn(
-              'mt-auto flex items-center justify-between gap-2 border-t px-3 py-1.5',
+              'mt-auto flex items-center justify-between gap-2 border-t px-card-pad py-1',
               footerSurface(blocked, Boolean(summary.done)),
             )}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <DueChip item={item} complete={complete} />
+              <DueChip item={item} complete={complete} className={FOOT_CHIP} />
               <ExternalLinkChip item={item} />
               {summary.done && <DoneStamp />}
             </div>
-            {assignees.length > 0 && (
-              <span className="flex shrink-0 items-center -space-x-1.5">
-                {assignees.slice(0, 3).map((u) => (
-                  <PersonAvatar key={u.id} user={u} gone={u.gone} className="ring-2 ring-white" />
-                ))}
-                {assignees.length > 3 && (
-                  <span
-                    className="grid h-6 w-6 place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600 ring-2 ring-white"
-                    title={assignees.map((u) => u.name).join(', ')}
-                  >
-                    +{assignees.length - 3}
-                  </span>
-                )}
-              </span>
-            )}
+            <CardPeople people={assignees} />
           </div>
         )}
       </div>
@@ -1347,17 +1466,18 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         // Flat and quiet: a hairline border and white surface. The type is a chip in the identity
         // row, not a rail: a coloured edge on every card competed with the one edge that matters,
         // the rose rail of a blocked card. What is loud on a card is its state, not its type.
-        'group relative flex min-h-[116px] w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
-        blocked ? 'bg-rose-50' : 'bg-white',
+        // No floor: the card is as tall as what it says, so a card with little to say is short.
+        'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
+        blocked ? 'bg-rose-50' : 'bg-surface',
         cardEdges,
         summary.done && 'bg-slate-50',
         FOCUS_RING,
-        draggable && !locked && !inert && 'touch-pan-y',
+        draggable && !locked && !inert && LIFTABLE,
         locked || inert
           ? 'cursor-default'
           : cn(
               'cursor-pointer hover:shadow-md',
-              blocked ? 'hover:border-slate-400 hover:border-l-rose-600' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+              blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
             ),
         selectionCls,
         lockCls,
@@ -1379,11 +1499,12 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             reader weighs it by sit at the trailing edge, on the same line at every card width. */}
         <div
           data-card-header
-          className="flex items-center justify-between gap-2 px-3 pb-0.5 pt-3"
+          // `pt-2` clears the 3px type stripe on the top edge with room to spare.
+          className="flex items-center justify-between gap-2 px-card-pad pb-0.5 pt-2"
         >
           {type.id !== NONE_TYPE_ID && (
             <span
-              className="inline-flex min-h-[20px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+              className={cn(TYPE_CHIP, 'min-w-0 shrink gap-1')}
               style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
             >
               <TypeIcon icon={type.icon} size={11} />
@@ -1449,8 +1570,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         </div>
 
         {/* Tier 2 — the title, then the lineage that places it, then what the card is saying. */}
-        <div className="flex flex-1 flex-col gap-1.5 px-3 pb-2.5 pt-1.5">
-          <div className={cn('line-clamp-2 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
+        <div className="flex flex-1 flex-col gap-1 px-card-pad pb-1.5 pt-1">
+          {/* The strongest words on the card: a step above the marks around it in size, and the
+              only semibold line at that size. `leading-snug` and not tighter, because the title is
+              the one text here that runs to two lines. */}
+          <div className={cn('line-clamp-2 break-words text-body font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
             {item.title}
           </div>
 

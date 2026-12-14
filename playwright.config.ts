@@ -34,7 +34,23 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      // The phone's specs have their own project: a touch device at 390 × 844.
+      testIgnore: '**/phone/**',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1600, height: 1200 } },
+    },
+    {
+      // A phone: narrow, touch, a coarse pointer. Its screen has no notch: a spec that needs the safe
+      // areas of one sets them itself through the DevTools protocol (`coarse-wide.spec.ts`). Its
+      // specs are in `e2e/phone/`, and `foundation.spec.ts` proves the helpers they stand on.
+      name: 'phone',
+      testMatch: '**/phone/*.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+      },
     },
     {
       name: 'firefox',

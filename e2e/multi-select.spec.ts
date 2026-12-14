@@ -9,11 +9,14 @@ import { cardsIn, lane, openBoard } from './support'
  * bar, not below the bottom of the screen.
  */
 
+/** A card's title row. This card lists its checklist on its face, and pressing a line ticks it. */
+const CARD_TITLE = { x: 24, y: 34 }
+
 test('dragging one card moves the whole selection, and keeps the selection', async ({ page }) => {
   await openBoard(page)
   const first = page.locator('[data-card-id="st-signup-rebuild"]')
   const second = page.locator('[data-card-id="st-signup-validation"]')
-  await first.click({ modifiers: ['Shift'] })
+  await first.click({ modifiers: ['Shift'], position: CARD_TITLE })
   await second.click({ modifiers: ['Shift'] })
   const bulk = page.locator('[data-bulk-actions]')
   await expect(bulk).toContainText('2 selected')
@@ -47,7 +50,7 @@ test('a card group leaves the other cards selectable, and the assignee list open
   const first = page.locator('[data-card-id="st-signup-rebuild"]')
   const second = page.locator('[data-card-id="st-signup-validation"]')
 
-  await first.click({ modifiers: ['Shift'] })
+  await first.click({ modifiers: ['Shift'], position: CARD_TITLE })
   const bulk = page.locator('[data-bulk-actions]')
   await expect(bulk).toContainText('1 selected')
   // The card not in the group is still a normal, selectable card.
@@ -76,4 +79,32 @@ test('a card group leaves the other cards selectable, and the assignee list open
   expect(menu).not.toBeNull()
   expect(menu!.y + menu!.height).toBeLessThanOrEqual(field!.y)
   expect(menu!.y).toBeGreaterThanOrEqual(0)
+})
+
+test('with a mouse, a click on a column or a flow header is a click outside', async ({ page }) => {
+  // A handheld screen keeps a selection across a header press, because a header is how a finger
+  // reaches the next column. A mouse has the whole board in view, and a header is empty board.
+  await openBoard(page)
+  const header = page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: /^\s*Done/i }).first()
+  const flowHeader = page.locator('section[data-flow-name="Cards"] [data-flow-header]').first()
+  const bulk = page.locator('[data-bulk-actions]')
+  const panel = page.locator('[data-item-panel]')
+  const card = page.locator('[data-card-id="st-signup-validation"]')
+
+  await page.locator('[data-card-id="st-signup-rebuild"]').click({ modifiers: ['Shift'], position: CARD_TITLE })
+  await card.click({ modifiers: ['Shift'] })
+  await expect(bulk).toContainText('2 selected')
+  await header.click()
+  await expect(bulk).toHaveCount(0)
+
+  await card.click()
+  await expect(panel).toBeVisible()
+  await header.click()
+  await expect(panel).toHaveCount(0)
+
+  await card.click()
+  await expect(panel).toBeVisible()
+  const box = (await flowHeader.boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(panel).toHaveCount(0)
 })

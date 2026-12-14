@@ -4,6 +4,9 @@ import { stageCountsOf } from './StageProgressBar'
 import { DragLayer } from './DragLayer'
 import { DropGap } from './DropGap'
 import { InlineEdit } from './InlineEdit'
+import { cellFloor, columnPage, HEAD_CTL, LANE_COUNT, LANE_HEAD, laneName, LANE_SUBTITLE, MINI_HEAD, MINI_ROW, LANE_TITLE, OVER_HEAD, PAGED_SCROLL, FRAME_CLIP, useHeaderStack, WipBand } from './board/LaneBox'
+import { FlowStrip } from './board/ColumnStrip'
+import { stripColumns } from '@/domain/columnStrip'
 import { useCardLift } from '@/lib/useCardLift'
 import { insertionIndex } from '@/lib/dropIndex'
 import { parentTargetUnder } from '@/lib/dropTarget'
@@ -289,6 +292,8 @@ export function BoardSummary({
       const refusal = refusalUnder(x, y, itemId, false)
       if (refusal) announce(refusal.announcement)
     },
+    // Held by touch and let go in place: the initiative's menu, as on the cards flow.
+    onHoldRelease: (itemId, x, y) => useStore.getState().openCardMenu(itemId, x, y),
   })
   const [dropCell, setDropCell] = useState<{ cellId: string; index: number } | null>(null)
   // Measure before the lift's first render, while the card is still in its cell.
@@ -541,22 +546,48 @@ export function BoardSummary({
   }
 
 
+  // On a handheld screen this flow pages one column at a time, as a cards flow does: a section is a
+  // page, and a section split into columns is one page per cell. At Mini its columns share the
+  // width and the row scrolls sideways only when they cannot fit.
+  const paging = detail !== 'mini'
+  const page = columnPage(detail)
+  const strip = stripColumns(lanes, initiativesFlowOf?.id ?? '', {
+    cells: 'leaves',
+    collapsed: collapsedLanes,
+    countOf: (laneId) => {
+      const found = sections.find((s) => s.section.id === laneId)
+      if (found) return found.total
+      for (const s of sections) if (s.held.has(laneId)) return s.held.get(laneId)!.length
+      return 0
+    },
+    // A section's limit is the board's own flow's; a band or a group is a reading and carries none.
+    limitOf: (lane) => (onlyIds === undefined && sections.some((s) => s.section.id === lane.id) ? lane.wipLimit : undefined),
+  })
+
   return (
     <div
       ref={flowRef}
       data-workflow="initiatives"
+      data-flow-scroll={initiativesFlowOf?.id}
       data-drop-refusal={previewRefusal ? '' : undefined}
-      className={cn('relative flex gap-2 px-2 py-1.5', previewRefusal && 'cursor-not-allowed')}
+      className={cn(
+        'relative flex gap-board-gap px-2 py-1 handheld:overflow-x-auto',
+        paging ? PAGED_SCROLL : 'handheld:-mx-2',
+        previewRefusal && 'cursor-not-allowed',
+      )}
       style={lift && dragStartHeight.current !== null ? { minHeight: dragStartHeight.current } : undefined}
     >
       {lift && (
         <DragLayer html={lift.html} x={lift.x} y={lift.y} grabX={lift.grabX} grabY={lift.grabY} width={lift.width} height={lift.height} />
       )}
+      <FlowStrip columns={strip} scroller={flowRef} paging={paging} />
       {sections.map(({ section, stage, cells, byCell, held, total, wip }) => {
         const split = cells.length > 1
         const folded = collapsedLanes[section.id] === true
         // The section's own orientation arranges its cells; 'columns' by default.
         const rows = (section.orientation ?? 'columns') === 'rows'
+        // A section is one column of the strip unless its cells stand side by side.
+        const sideBySide = split && !rows
         return (
           <Cell
             key={section.id}
@@ -566,6 +597,7 @@ export function BoardSummary({
             count={total}
             wip={wip}
             sectionId={section.id}
+            columnId={sideBySide && !folded ? undefined : section.id}
             interactive={interactive}
             editMode={editMode}
             detail={detail}
@@ -573,19 +605,20 @@ export function BoardSummary({
             refused={previewRefusal?.sectionId === section.id}
             // A section with more cells claims more of the width, so every *cell* gets an
             // equal share of the board — splitting a column doesn't squeeze its own cells.
-            // A section with more cells claims more of the width, so every *cell* gets an
-            // equal share of the board — splitting a column doesn't squeeze its own cells.
-            style={
-              // A folded section gives its width back rather than its share of it. A stacked
-              // one claims a single share — its cells are its own full width already — while
-              // a split column shares itself out, so either way every cell holds one share
-              // of the board and splitting never squeezes the cells it made.
-              folded
-                ? { flexGrow: 0, flexBasis: '36px', flexShrink: 0 }
-                : { flexGrow: split && !rows ? cells.length : 1, flexBasis: 0, flexShrink: 1 }
-            }
+            // A folded section gives its width back rather than its share of it. A stacked
+            // one claims a single share — its cells are its own full width already — while
+            // a split column shares itself out, so either way every cell holds one share
+            // of the board and splitting never squeezes the cells it made.
+            style={folded ? undefined : ({ '--section-grow': sideBySide ? cells.length : 1 } as React.CSSProperties)}
             className={cn(
-              'flex min-w-0 flex-col overflow-hidden rounded-xl border',
+              'flex min-w-0 flex-col overflow-hidden rounded-xl border', FRAME_CLIP,
+              folded
+                ? 'shrink-0 grow-0 basis-9 handheld:basis-auto'
+                : cn(
+                    'shrink grow-(--section-grow) basis-0',
+                    // A page of its own, or the row of its cells' pages.
+                    paging ? cn('handheld:flex-none handheld:basis-auto', !sideBySide && page) : !sideBySide && page,
+                  ),
               wip === 'over' ? WIP_SURFACE.over.lane : STAGE_COLUMN[stage].surface,
             )}
           >
@@ -601,6 +634,7 @@ export function BoardSummary({
                       lane={cell}
                       stage={stage}
                       sectionId={section.id}
+                      columnId={rows ? undefined : cell.id}
                       count={(held.get(cell.id) ?? []).length}
                       interactive={interactive}
                       editMode={editMode}
@@ -611,7 +645,7 @@ export function BoardSummary({
                       className={
                         rows
                           ? cn('flex min-h-0 w-full flex-col', i === cells.length - 1 && 'grow')
-                          : 'flex min-w-0 flex-1 basis-0 flex-col'
+                          : cn('flex min-w-0 flex-1 basis-0 flex-col', page)
                       }
                     >
                       {withGap(inCell(cards).map(initiativeCard), gapAt(cell.id))}
@@ -641,6 +675,7 @@ function Cell({
   lane,
   stage,
   sectionId,
+  columnId,
   isSection,
   count,
   /** A section at or over its WIP limit. Cells inside it never carry one. */
@@ -659,6 +694,8 @@ function Cell({
   stage?: Stage
   /** The section this cell belongs to. An initiative never leaves it. */
   sectionId: string
+  /** Set when this cell is one column of the flow's strip: the lane the strip names it by. */
+  columnId?: string
   isSection?: boolean
   count: number
   wip?: 'at' | 'over' | null
@@ -701,21 +738,39 @@ function Cell({
   // the name its own ground without becoming a card: the work below stays the brightest plane.
   const over = wip === 'over'
   const atLimit = wip === 'at'
+  const mini = detail === 'mini'
+  const headStack = useHeaderStack(
+    mini,
+    `${lane.name}|${count}|${lane.wipLimit ?? ''}|${editable}|${interactive}|${collapsedLanes[lane.id] === true}`,
+  )
   const head = cn(
-    'mx-1 mt-1 mb-1 gap-1.5 rounded-md px-2.5 py-1.5',
+    LANE_HEAD,
+    mini && MINI_HEAD,
     over
-      ? WIP_SURFACE.over.header
+      ? OVER_HEAD
       : isSection && stage
-        ? cn('shadow-sm', STAGE_COLUMN[stage].header)
-        : 'border border-slate-200 bg-white/75 text-slate-700',
+        ? STAGE_COLUMN[stage].header
+        : 'border border-slate-200 bg-surface/75 text-slate-700',
   )
   const headCount = over
-    ? cn('rounded-full px-1.5 py-0.5 font-bold', WIP_PILL.over)
+    ? cn('font-bold', WIP_PILL.over)
     : atLimit
-      ? cn('rounded-full px-1.5 py-0.5 font-bold', WIP_PILL.at)
+      ? cn('font-bold', WIP_PILL.at)
       : isSection && stage
-        ? cn('rounded-full px-1.5 py-0.5 font-bold', STAGE_COLUMN[stage].count)
-        : 'rounded-full bg-white/70 px-1.5 py-0.5 font-semibold text-slate-600 ring-1 ring-slate-300/60'
+        ? cn('font-bold', STAGE_COLUMN[stage].count)
+        : 'bg-surface/70 font-semibold text-slate-600 ring-1 ring-slate-300/60'
+  // The header's controls wear the header's own ink: rose on a breach, the stage's on a section,
+  // slate on a cell of one.
+  const ctlTone = over
+    ? 'text-white/85 hover:bg-white/15 hover:text-white'
+    : isSection && stage
+      ? STAGE_COLUMN[stage].fold
+      : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
+  // A section is in capitals; a cell of a split section is the same size in normal case.
+  const titleType = isSection ? LANE_TITLE : LANE_SUBTITLE
+  // A new initiative is made in the backlog, in the cell that takes it — the same offer, under
+  // the same conditions, that the cards workflow makes for a card.
+  const offersInitiative = !editMode && detail !== 'mini' && stage === 'backlog' && leaf
   const countTitle = over
     ? `Over its WIP limit — ${count} initiative${count === 1 ? '' : 's'}, limit ${lane.wipLimit}`
     : atLimit
@@ -742,8 +797,12 @@ function Cell({
     return (
       <div
         data-wip-label={wip ?? undefined}
+        // Listed in the strip, so a reader can get back to it; a rail, not a page.
+        data-column-id={columnId}
         className={cn(
-          'flex min-h-0 w-full flex-col items-center gap-2 overflow-hidden rounded-lg border border-slate-300 py-2',
+          // Its rail's 36px; on a handheld screen, what a finger's controls need of it and no less.
+          'flex min-h-0 w-full shrink-0 grow-0 basis-9 flex-col items-center gap-2 overflow-hidden rounded-lg border border-slate-300 py-2',
+          'handheld:w-max handheld:min-w-9 handheld:basis-auto',
           over && WIP_SURFACE.over.cell,
         )}
         style={{
@@ -763,7 +822,7 @@ function Cell({
       >
         <button
           onClick={() => toggleCollapse(lane.id)}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded text-slate-700 transition hover:bg-white/70"
+          className="tap grid h-7 w-7 shrink-0 place-items-center rounded-md text-slate-700 transition hover:bg-surface/70"
           title="Expand"
         >
           <ChevronsRight size={13} />
@@ -774,7 +833,7 @@ function Cell({
         >
           {count}{isSection && lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
         </span>
-        <button onClick={() => toggleCollapse(lane.id)} className="flex min-h-0 flex-1 items-center justify-center" title="Expand">
+        <button onClick={() => toggleCollapse(lane.id)} className="tap flex min-h-0 flex-1 items-center justify-center" title="Expand">
           <span
             className="rotate-180 whitespace-nowrap text-meta font-semibold uppercase tracking-wide text-slate-600 [writing-mode:vertical-rl]"
           >
@@ -797,36 +856,30 @@ function Cell({
       // a container is not a place an initiative can go.
       data-cell-id={leaf ? lane.id : undefined}
       data-section-id={sectionId}
+      data-column-id={columnId}
     >
-      <div className={head} data-lane-header>
-        {over && (
-          <div
-            aria-hidden
-            data-wip-stripe="over"
-            className="-mx-2.5 -mt-1.5 mb-1.5 h-2.5 rounded-t-md"
-            style={{ backgroundImage: WIP_SURFACE.over.hazard }}
-          />
-        )}
+      <div ref={headStack.ref} className={head} data-lane-header data-stack={headStack.stack}>
+        {/* The limit's words, on the header's top edge: hazard tape over the limit, a quiet amber
+            band at it — the same band a cards column wears. */}
+        {wip && <WipBand wip={wip} className={mini ? 'handheld:hidden' : undefined} />}
         {/* The same three slots the cards workflow uses: the fold control left, the name
-            centred, the count and any edit controls right. The left slot was a spacer, which is
-            what put this workflow's fold control over on the right with the editing. */}
-        <div className={HEAD_ROW}>
-        <span className="flex items-center gap-1">
+            centred; the count, the way to add an initiative and any edit controls right. The
+            left slot was a spacer, which is what put this workflow's fold control over on the
+            right with the editing. */}
+        <div className={cn(HEAD_ROW, MINI_ROW)}>
+        <span className={cn('flex items-center gap-1', mini && 'handheld:hidden')}>
           {isSection && (
             <button
               onClick={(e) => {
                 e.stopPropagation()
                 toggleCollapse(lane.id)
               }}
-              className={cn(
-                'grid h-6 w-6 shrink-0 place-items-center rounded transition pointer-coarse:h-9 pointer-coarse:w-9',
-                isSection
-                  ? 'text-white/80 hover:bg-white/15 hover:text-white'
-                  : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800',
-              )}
+              // At Mini on a handheld screen a column is a few tiles wide; its header keeps the
+              // name and the count, and the fold waits for a wider reading.
+              className={cn(HEAD_CTL, ctlTone, detail === 'mini' && 'handheld:hidden')}
               title={collapsedLanes[lane.id] === true ? 'Expand' : 'Collapse column'}
             >
-              {collapsedLanes[lane.id] === true ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+              {collapsedLanes[lane.id] === true ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
             </button>
           )}
         </span>
@@ -838,28 +891,42 @@ function Cell({
             onSave={(name) => renameLane(lane.id, name)}
             ariaLabel={`Rename ${lane.name}`}
             title="Rename this lane"
-            // Bigger than its row, like the board's headers: the negative margin cancels the
-            // padding, so the field is easier to hit and its text has not moved.
+            // The row's whole height, like the board's headers: a line of small text is a mean
+            // thing to hit, and a ring rather than a border keeps the header from shifting.
             className={cn(
-              'w-full self-stretch -my-0.5 rounded py-0.5 text-center text-meta font-bold uppercase leading-tight tracking-wide transition',
-              isSection ? 'text-white hover:bg-white/15' : 'text-slate-700 hover:bg-slate-900/5',
+              titleType,
+              'w-full self-stretch rounded-md text-center leading-tight transition',
+              over ? 'text-white hover:bg-white/15' : isSection ? 'hover:bg-slate-900/5' : 'text-slate-700 hover:bg-slate-900/5',
             )}
-            inputClassName="w-full self-stretch -my-0.5 rounded bg-white px-1 py-0.5 text-center text-meta font-semibold uppercase leading-tight tracking-wide text-slate-900 outline-none ring-1 ring-inset ring-indigo-300"
+            inputClassName={cn(
+              'w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300',
+              titleType,
+            )}
           />
         ) : (
-          <span className="text-center text-meta font-bold uppercase leading-tight tracking-wide">
+          <span className={cn(titleType, laneName(detail))} data-lane-name title={lane.name || undefined}>
             {lane.name}
           </span>
         )}
-        <span className="flex items-center justify-end gap-1">
-          {over && <AlertTriangle size={12} className="shrink-0 text-yellow-300" aria-label="Over its WIP limit" />}
+        <span className={cn('flex items-center justify-end gap-1', mini && 'handheld:justify-center')}>
           <span
             data-lane-count
-            className={cn('shrink-0 text-micro font-semibold tabular-nums', headCount)}
+            className={cn(LANE_COUNT, headCount)}
             title={countTitle}
           >
+            {over && mini && <AlertTriangle size={10} data-wip-mark className="mr-0.5 hidden shrink-0 handheld:block" aria-hidden />}
             {count}{isSection && lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
           </span>
+          {onAddInitiative && offersInitiative && (
+            <button
+              onClick={() => onAddInitiative(lane.id)}
+              title={`Add initiative to ${lane.name || 'this column'}`}
+              aria-label={`Add initiative to ${lane.name || 'this column'}`}
+              className={cn(HEAD_CTL, ctlTone)}
+            >
+              <Plus size={14} strokeWidth={2.25} />
+            </button>
+          )}
         {editable && (
             <CtlGroup>
               {!isSection && (
@@ -922,46 +989,27 @@ function Cell({
           )}
         </span>
         </div>
-        {wip && (
-          <div
-            data-wip-label={wip}
-            className={cn(
-              '-mx-2.5 -mb-1.5 mt-1.5 rounded-b-md border-t px-2.5 py-1 text-center text-micro',
-              over ? 'font-bold uppercase tracking-wide' : 'font-medium',
-              WIP_SURFACE[wip].rule,
-            )}
-          >
-            {WIP_SURFACE[wip].label}
-          </div>
-        )}
       </div>
 
       {/* Every cell is a drop target, and says which section it belongs to: an initiative never
-          leaves its own. */}
+          leaves its own. Its floor follows the level of detail, as a cards lane's does. */}
       <div
         data-cell-id={lane.id}
         data-section-id={sectionId}
         role="region"
         aria-label={`${lanePath(lanes, lane.id).join(' / ') || lane.name || 'Cell'} — ${count} initiative${count === 1 ? '' : 's'}`}
-        className={
+        className={cn(
+          'flex min-w-0 flex-1 p-1',
+          cellFloor(detail),
           detail === 'mini'
-            ? 'flex min-h-[96px] min-w-0 flex-1 flex-row flex-wrap content-start gap-1 p-1.5'
-            : 'flex min-h-[96px] min-w-0 flex-1 flex-col gap-2 p-1.5'
-        }
+            ? 'flex-row flex-wrap content-start gap-1'
+            : detail === 'compact'
+              ? 'flex-col gap-card-gap-tight'
+              : 'flex-col gap-card-gap',
+        )}
       >
         {children}
       </div>
-
-      {onAddInitiative && !editMode && detail !== 'mini' && stage === 'backlog' && leaf ? (
-        <button
-          onClick={() => onAddInitiative(lane.id)}
-          title={`Add initiative to ${lane.name || 'this column'}`}
-          aria-label={`Add initiative to ${lane.name || 'this column'}`}
-          className="mx-auto mb-1.5 flex min-h-[32px] w-fit items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-200 px-3 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-600 focus-visible:border-indigo-300 focus-visible:text-indigo-600 pointer-coarse:min-h-[44px]"
-        >
-          <Plus size={14} strokeWidth={2} className="shrink-0" /> Initiative
-        </button>
-      ) : null}
 
       {settingsOpen && (
         <LaneSettings

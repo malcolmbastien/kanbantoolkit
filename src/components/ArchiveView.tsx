@@ -2,8 +2,11 @@ import { useMemo, useState } from 'react'
 import { Archive, RotateCcw, Search } from 'lucide-react'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { archiveOutcome, type Graph } from '@/domain/derive'
+import { chipColors } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
+import { usePhone } from '@/lib/viewport'
+import { RowList, RowListItem } from './RowList'
 import type { IssueType } from '@/domain/types'
 
 /**
@@ -28,6 +31,7 @@ export function ArchiveView() {
   const openItem = useStore((s) => s.openItem)
 
   const [q, setQ] = useState('')
+  const phone = usePhone()
 
   const graph: Graph = { items, edges, links, placements, lanes }
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
@@ -43,9 +47,10 @@ export function ArchiveView() {
     .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))
 
   if (!board) return null
+  const emptyLine = `Nothing archived on this board${q ? ' matches your search' : ' yet'}.`
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full max-w-4xl">
         <div className="mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-lg border border-amber-300 bg-amber-50/70 px-4 py-3">
           <div>
@@ -60,23 +65,49 @@ export function ArchiveView() {
               Only work filed from this board is listed.
             </div>
           </div>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-3 phone:ml-0 phone:w-full">
             {/* There is no auto-archive control anywhere: finished work is filed a week after it is
                 done, always. This page reads what has been filed, and the search is the only
                 control it needs. */}
-            <div className="relative">
+            <div className="relative phone:flex-1">
               <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search archive…"
-                className="w-48 rounded-md border border-slate-300 py-1 pl-7 pr-2 text-meta outline-none focus:ring-2 focus:ring-amber-300"
+                aria-label="Search archive"
+                className="tap w-48 rounded-md border border-slate-300 py-1 pl-7 pr-2 text-meta outline-none focus:ring-2 focus:ring-amber-300 phone:w-full"
               />
             </div>
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm">
+          {phone ? (
+            <RowList label="Archived items">
+              {archived.map((item) => {
+                const type = typeOf(item.typeId)
+                const outcome = archiveOutcome(item, graph)
+                return (
+                  <RowListItem
+                    key={item.id}
+                    data-item-row={item.id}
+                    onOpen={() => openItem(item.id)}
+                    title={item.title}
+                    meta={
+                      <>
+                        <OutcomeChip outcome={outcome} />
+                        <TypeChip type={type} />
+                        {item.archivedAt && <span>Archived {new Date(item.archivedAt).toLocaleDateString()}</span>}
+                      </>
+                    }
+                    actions={<RestoreButton onRestore={() => unarchiveItem(item.id)} />}
+                  />
+                )
+              })}
+              {archived.length === 0 && <li className="px-4 py-8 text-center text-meta text-slate-600">{emptyLine}</li>}
+            </RowList>
+          ) : (
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-100 text-micro uppercase tracking-wide text-slate-600">
@@ -99,9 +130,7 @@ export function ArchiveView() {
                   >
                     <td className="max-w-[320px] px-4 py-2.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded px-1 py-px text-micro font-bold uppercase tracking-wide" style={{ backgroundColor: type.color, color: '#fff' }}>
-                          {type.name}
-                        </span>
+                        <TypeChip type={type} />
                       </div>
                       <button
                         onClick={(event) => {
@@ -114,33 +143,13 @@ export function ArchiveView() {
                       </button>
                     </td>
                     <td className="px-4 py-2.5">
-                      <span
-                        title={
-                          outcome === 'completed'
-                            ? 'The work was done when it was filed away'
-                            : 'The work was not done when it was filed away'
-                        }
-                        className={cn(
-                          'rounded px-1.5 py-0.5 text-micro font-bold',
-                          outcome === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700',
-                        )}
-                      >
-                        {outcome === 'completed' ? 'Completed' : 'Discarded'}
-                      </span>
+                      <OutcomeChip outcome={outcome} />
                     </td>
                     <td className="px-4 py-2.5 text-meta text-slate-600">
                       {item.archivedAt ? new Date(item.archivedAt).toLocaleDateString() : '—'}
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <button
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          unarchiveItem(item.id)
-                        }}
-                        className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-meta font-medium text-slate-600 hover:bg-slate-50"
-                      >
-                        <RotateCcw size={11} /> Restore
-                      </button>
+                      <RestoreButton onRestore={() => unarchiveItem(item.id)} />
                     </td>
                   </tr>
                 )
@@ -148,14 +157,52 @@ export function ArchiveView() {
               {archived.length === 0 && (
                 <tr>
                   <td colSpan={4} className="px-4 py-8 text-center text-meta text-slate-600">
-                    Nothing archived on this board{q ? ' matches your search' : ' yet'}.
+                    {emptyLine}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
+          )}
         </div>
       </div>
     </div>
+  )
+}
+
+function TypeChip({ type }: { type: IssueType }) {
+  return (
+    <span className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide" style={chipColors(type.color)}>
+      {type.name}
+    </span>
+  )
+}
+
+function OutcomeChip({ outcome }: { outcome: 'completed' | 'discarded' }) {
+  return (
+    <span
+      title={outcome === 'completed' ? 'The work was done when it was filed away' : 'The work was not done when it was filed away'}
+      className={cn(
+        'rounded-md px-1.5 py-0.5 text-micro font-bold',
+        outcome === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700',
+      )}
+    >
+      {outcome === 'completed' ? 'Completed' : 'Discarded'}
+    </span>
+  )
+}
+
+/** Restore stops the press: it puts the item back, it does not open it. */
+function RestoreButton({ onRestore }: { onRestore: () => void }) {
+  return (
+    <button
+      onClick={(event) => {
+        event.stopPropagation()
+        onRestore()
+      }}
+      className="tap inline-flex items-center justify-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-meta font-medium text-slate-600 hover:bg-slate-50"
+    >
+      <RotateCcw size={11} /> Restore
+    </button>
   )
 }

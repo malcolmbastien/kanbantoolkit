@@ -7,6 +7,7 @@
  */
 
 import { create } from 'zustand'
+import { uid } from './utils'
 
 export interface Lock {
   itemId: string
@@ -17,7 +18,7 @@ export interface Lock {
 }
 
 /** This tab's name. Two tabs of one person are two sessions, which is what the lease keys on. */
-export const TAB = crypto.randomUUID()
+export const TAB = uid()
 
 interface Presence {
   locks: Record<string, Lock>

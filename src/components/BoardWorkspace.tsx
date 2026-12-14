@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, ArchiveRestore, ArrowRight, ChartNoAxesGantt, CopyPlus, Database, History, Info, LayoutDashboard, LayoutTemplate, MoreVertical, Plus, Ruler, Search, Star, Trash2, Users } from 'lucide-react'
 import { BAND_STYLES, BOARD_BANDS } from './BandBadge'
 import { NewBoardDialog } from './NewBoardDialog'
@@ -11,6 +11,7 @@ import { useMay } from '@/lib/permissions'
 import { useAuth } from '@/lib/auth'
 import { DemoResetButton } from './DemoResetButton'
 import { cn } from '@/lib/utils'
+import { useTapToggle } from '@/lib/useTapToggle'
 import { useStore } from '@/store'
 import type { Board, BoardBand, BoardTemplate } from '@/domain/types'
 
@@ -200,46 +201,46 @@ export function BoardWorkspace() {
     })
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full max-w-6xl">
-        <div className="mb-3 rounded-lg border border-slate-300 bg-white">
+        <div className="mb-3 rounded-lg border border-slate-300 bg-surface">
           <div className="flex flex-wrap items-end gap-x-6 gap-y-2 px-4 py-3">
           <div>
             <h1 className="text-heading font-semibold text-slate-800">Workspace Home</h1>
             <p className="mt-0.5 text-meta text-slate-600">Every board in the organisation.</p>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div data-home-actions className="ml-auto flex flex-wrap items-center gap-2 phone:ml-0 phone:w-full">
             {!signedIn && <DemoResetButton />}
             {activeTab === 'boards' && canCreate && (
               <>
                 <ImportBoardButton />
                 <button
                   onClick={openNewBoard}
-                  className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-meta font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+                  className="tap flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-solid-indigo-600 px-3 py-1.5 text-meta font-semibold text-white shadow-sm transition hover:bg-solid-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
                   title="Create a board"
                 >
                   <Plus size={14} /> New board
                 </button>
               </>
             )}
-            <div className="relative">
+            <div className="relative phone:order-first phone:basis-full">
               <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder={activeTab === 'templates' ? 'Search templates…' : 'Search boards…'}
                 aria-label={activeTab === 'templates' ? 'Search templates' : 'Search boards'}
-                className="w-56 rounded-md border border-slate-300 py-1 pl-7 pr-2 text-meta outline-none focus:ring-2 focus:ring-indigo-300"
+                className="tap w-56 rounded-md border border-slate-300 py-1 pl-7 pr-2 text-meta outline-none focus:ring-2 focus:ring-indigo-300 phone:w-full"
               />
             </div>
             {activeTab === 'boards' && archivedCount > 0 && (
               <button
                 onClick={() => setShowArchived((v) => !v)}
                 className={cn(
-                  'flex items-center gap-1 rounded-md border px-2.5 py-1 text-meta font-medium transition',
+                  'tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-1 text-meta font-medium transition',
                   showArchived
                     ? 'border-slate-400 bg-slate-200 text-slate-700'
-                    : 'border-slate-300 bg-white text-slate-600 hover:text-slate-700',
+                    : 'border-slate-300 bg-surface text-slate-600 hover:text-slate-700',
                 )}
                 title={showArchived ? 'Hide retired boards' : 'Show retired boards'}
               >
@@ -252,7 +253,7 @@ export function BoardWorkspace() {
                     not about administering people. The reset lives out here, where it is seen. */}
                 <button
                   onClick={() => setView('admin')}
-                  className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                   title="Export, import and the copies this browser keeps"
                 >
                   <Database size={13} /> Workspace data
@@ -264,7 +265,7 @@ export function BoardWorkspace() {
             {signedIn && (
               <button
                 onClick={() => setView('admin')}
-                className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                className="tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                 title="This instance's people, its data and its health"
               >
                 <Database size={13} /> Admin
@@ -287,7 +288,7 @@ export function BoardWorkspace() {
                 onClick={() => setHomeTab(entry.id)}
                 onKeyDown={(event) => moveHomeTab(event, index)}
                 className={cn(
-                  '-mb-px border-b-2 px-2.5 py-1.5 text-meta font-medium',
+                  'tap -mb-px border-b-2 px-2.5 py-1.5 text-meta font-medium',
                   activeTab === entry.id
                     ? 'border-indigo-600 text-indigo-700'
                     : 'border-transparent text-slate-600 hover:text-slate-900',
@@ -307,7 +308,7 @@ export function BoardWorkspace() {
         {boards.length > 0 && (
           <>
             {showShortcuts && (
-              <div className="mb-2 rounded-xl border border-slate-300 bg-white p-3">
+              <div className="mb-2 rounded-xl border border-slate-300 bg-surface p-3">
                 {favourites.length > 0 && (
                   <section
                     data-favourites
@@ -358,8 +359,8 @@ export function BoardWorkspace() {
                     aria-pressed={on}
                     onClick={() => setBandFilter(b)}
                     className={cn(
-                      'flex items-center gap-1.5 rounded-lg border px-2 py-1 text-meta font-medium transition',
-                      on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                      'tap flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1 text-meta font-medium transition',
+                      on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
                     )}
                   >
                     {style && <span className={cn('h-2 w-2 rounded-full', style.chip.split(' ')[0])} />}
@@ -372,7 +373,7 @@ export function BoardWorkspace() {
           </>
         )}
         {boards.length === 0 ? (
-          <div className="rounded-xl border border-slate-300 bg-white px-6 py-10 text-center">
+          <div className="rounded-xl border border-slate-300 bg-surface px-6 py-10 text-center">
             <p className="text-title font-semibold text-slate-900">This workspace is empty</p>
             <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
               A board is where the work lives: its stages, its columns and the cards in them. Make the
@@ -382,7 +383,7 @@ export function BoardWorkspace() {
               {canCreate && (
                 <button
                   onClick={openNewBoard}
-                  className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-meta font-semibold text-white transition hover:bg-indigo-500"
+                  className="flex items-center gap-1.5 rounded-md bg-solid-indigo-600 px-3 py-1.5 text-meta font-semibold text-white transition hover:bg-solid-indigo-500"
                 >
                   <Plus size={13} /> New board
                 </button>
@@ -390,7 +391,7 @@ export function BoardWorkspace() {
               {canManage && (
                 <button
                   onClick={() => setView('admin')}
-                  className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                 >
                   <Users size={13} /> Invite people
                 </button>
@@ -413,7 +414,7 @@ export function BoardWorkspace() {
                 setQ('')
                 setBandFilter('all')
               }}
-              className="mt-2 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+              className="tap mt-2 rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
             >
               Clear search and filters
             </button>
@@ -433,7 +434,7 @@ export function BoardWorkspace() {
                     key={b.id}
                     data-board-card={b.id}
                     className={cn(
-                      'relative flex flex-col gap-2.5 rounded-xl border border-slate-300 bg-white p-3 shadow-sm transition',
+                      'relative flex flex-col gap-2.5 rounded-xl border border-slate-300 bg-surface p-3 shadow-sm transition',
                       b.archived ? 'opacity-60' : 'hover:border-indigo-300 hover:shadow-md',
                     )}
                   >
@@ -442,7 +443,7 @@ export function BoardWorkspace() {
                         <BandIcon size={17} />
                       </span>
                       <span
-                        className={cn('flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-micro font-bold uppercase tracking-wide', style.chip)}
+                        className={cn('flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-micro font-bold uppercase tracking-wide', style.chip)}
                       >
                         {style.label}
                       </span>
@@ -451,32 +452,14 @@ export function BoardWorkspace() {
                     <div className="flex min-w-0 items-center gap-1.5">
                       <button
                         onClick={() => selectBoard(b.id)}
-                        className="min-w-0 truncate text-left text-title font-semibold text-slate-800 transition hover:text-indigo-600"
+                        className="tap min-w-0 truncate text-left text-title font-semibold text-slate-800 transition hover:text-indigo-600"
                         title={`Open ${b.name}`}
                       >
                         {b.name}
                       </button>
-                      {b.description?.trim() && (
-                        <span className="group/desc relative inline-flex shrink-0">
-                          <span
-                            tabIndex={0}
-                            role="img"
-                            data-board-description={b.id}
-                            aria-label={`Description of ${b.name}: ${b.description}`}
-                            className="grid h-5 w-5 place-items-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400"
-                          >
-                            <Info size={12} />
-                          </span>
-                          <span
-                            role="note"
-                            className="pointer-events-none invisible absolute left-0 top-6 z-30 w-64 rounded-lg border border-slate-200 bg-white p-2 text-meta font-normal leading-snug text-slate-600 opacity-0 shadow-xl transition group-hover/desc:visible group-hover/desc:opacity-100 group-focus-within/desc:visible group-focus-within/desc:opacity-100"
-                          >
-                            {b.description}
-                          </span>
-                        </span>
-                      )}
+                      {b.description?.trim() && <BoardDescription board={b} />}
                       {b.archived && (
-                        <span className="shrink-0 rounded bg-slate-200 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">
+                        <span className="shrink-0 rounded-md bg-slate-200 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">
                           archived
                         </span>
                       )}
@@ -497,7 +480,7 @@ export function BoardWorkspace() {
                     <div className="mt-auto flex items-center gap-1 border-t border-slate-100 pt-2">
                       <button
                         onClick={() => selectBoard(b.id)}
-                        className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                        className="tap flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
                       >
                         Open board <ArrowRight size={12} />
                       </button>
@@ -519,7 +502,7 @@ export function BoardWorkspace() {
                           }
                           onClick={() => toggleFavouriteBoard(b.id)}
                           className={cn(
-                            'grid h-6 w-6 shrink-0 place-items-center rounded transition',
+                            'tap grid h-6 w-6 shrink-0 place-items-center rounded-md transition',
                             favouriteSet.has(b.id)
                               ? 'text-amber-500 hover:bg-amber-50'
                               : 'text-slate-400 hover:bg-slate-100 hover:text-amber-500',
@@ -540,7 +523,7 @@ export function BoardWorkspace() {
                                 selectBoard(b.id)
                                 setDashboard(true)
                               }}
-                              className="rounded p-1 text-slate-600 transition hover:text-slate-700"
+                              className="tap grid place-items-center rounded-md p-1 text-slate-600 transition hover:text-slate-700"
                               title={`Open ${b.name}'s dashboard`}
                               aria-label={`Open ${b.name}'s dashboard`}
                             >
@@ -554,7 +537,7 @@ export function BoardWorkspace() {
                                 selectBoard(b.id)
                                 setTimeline(true)
                               }}
-                              className="rounded p-1 text-slate-600 transition hover:text-slate-700"
+                              className="tap grid place-items-center rounded-md p-1 text-slate-600 transition hover:text-slate-700"
                               title={`Open ${b.name}'s timeline`}
                               aria-label={`Open ${b.name}'s timeline`}
                             >
@@ -568,7 +551,7 @@ export function BoardWorkspace() {
                             <button
                               onClick={() => setMenuFor(menuFor === b.id ? null : b.id)}
                               className={cn(
-                                'grid h-6 w-6 place-items-center rounded transition',
+                                'tap grid h-6 w-6 place-items-center rounded-md transition',
                                 menuFor === b.id ? 'bg-slate-100 text-slate-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-700',
                               )}
                               title={`More for ${b.name}`}
@@ -580,7 +563,7 @@ export function BoardWorkspace() {
                             {menuFor === b.id && (
                               <>
                                 <div className="fixed inset-0 z-20" onClick={() => setMenuFor(null)} />
-                                <div className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-0.5 shadow-xl">
+                                <div className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-xl">
                                   {canCreate && (
                                     <MenuRow
                                       icon={<CopyPlus size={13} />}
@@ -639,7 +622,7 @@ export function BoardWorkspace() {
               <span className="text-micro font-semibold tabular-nums text-slate-600">{filteredTemplates.length}</span>
               <button
                 onClick={createTemplate}
-                className="ml-auto flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                className="tap ml-auto flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                 title="Create a template"
               >
                 <Plus size={13} /> New template
@@ -653,7 +636,7 @@ export function BoardWorkspace() {
                   <button
                     type="button"
                     onClick={() => setQ('')}
-                    className="mt-2 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                    className="tap mt-2 rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                   >
                     Clear search
                   </button>
@@ -665,7 +648,7 @@ export function BoardWorkspace() {
                   <div
                     key={t.id}
                     data-template-card={t.id}
-                    className="group flex flex-col overflow-hidden rounded-xl border border-dashed border-sky-300 bg-white shadow-sm transition hover:border-sky-400 hover:shadow-md"
+                    className="group flex flex-col overflow-hidden rounded-xl border border-dashed border-sky-300 bg-surface shadow-sm transition hover:border-sky-400 hover:shadow-md"
                   >
                     <button
                       onClick={() => setPreviewId(t.id)}
@@ -676,7 +659,7 @@ export function BoardWorkspace() {
                         <span className="grid h-9 w-9 place-items-center rounded-lg bg-sky-100 text-sky-700">
                           <Ruler size={16} />
                         </span>
-                        <span className="rounded bg-white/70 px-1.5 py-px text-micro font-semibold uppercase tracking-wide text-sky-700 ring-1 ring-sky-200">
+                        <span className="rounded-md bg-surface/70 px-1.5 py-px text-micro font-semibold uppercase tracking-wide text-sky-700 ring-1 ring-sky-200">
                           {BAND_STYLES[t.band].label}
                         </span>
                       </span>
@@ -696,7 +679,7 @@ export function BoardWorkspace() {
                       {canCreate && (
                         <button
                           onClick={() => useTemplate(t)}
-                          className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-micro font-semibold text-white transition hover:bg-indigo-500"
+                          className="tap shrink-0 rounded-md bg-solid-indigo-600 px-2 py-1 text-micro font-semibold text-white transition hover:bg-solid-indigo-500"
                           title={`Create a board from ${t.name}`}
                         >
                           Use template
@@ -750,6 +733,48 @@ export function BoardWorkspace() {
   )
 }
 
+/**
+ * A board's description, behind an info mark beside its name: a mouse hovers it, a keyboard focuses
+ * it, a finger taps it — and taps it again, or anywhere else, to put it away. In a narrow window the
+ * note spans the card under the name rather than hanging off the mark, which may sit near the edge.
+ */
+function BoardDescription({ board }: { board: Board }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [open, setOpen] = useState(false)
+  const tap = useTapToggle(ref, open, (next) => {
+    setOpen(next)
+    // A tap leaves the mark focused, and focus shows the note too: closing it lets go of both.
+    if (!next) ref.current?.blur()
+  })
+  return (
+    <span className="group/desc relative inline-flex shrink-0 phone:static">
+      <span
+        ref={ref}
+        tabIndex={0}
+        role="img"
+        data-board-description={board.id}
+        aria-label={`Description of ${board.name}: ${board.description}`}
+        onPointerEnter={tap.onPointerEnter}
+        onPointerDown={tap.onPointerDown}
+        onClick={tap.onClick}
+        className="grid h-5 w-5 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400 pointer-coarse:h-11 pointer-coarse:w-11"
+      >
+        <Info size={12} />
+      </span>
+      <span
+        role="note"
+        className={cn(
+          'pointer-events-none invisible absolute left-0 top-6 z-30 w-64 rounded-lg border border-slate-200 bg-surface p-2 text-meta font-normal leading-snug text-slate-600 opacity-0 shadow-xl transition group-hover/desc:visible group-hover/desc:opacity-100 group-focus-within/desc:visible group-focus-within/desc:opacity-100',
+          'phone:left-3 phone:right-3 phone:top-auto phone:mt-12 phone:w-auto',
+          open && 'visible opacity-100',
+        )}
+      >
+        {board.description}
+      </span>
+    </span>
+  )
+}
+
 function MenuRow({
   icon,
   label,
@@ -771,7 +796,7 @@ function MenuRow({
       disabled={disabled}
       title={hint}
       className={cn(
-        'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition disabled:cursor-not-allowed disabled:opacity-40',
+        'tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition disabled:cursor-not-allowed disabled:opacity-40',
         danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-700 hover:bg-slate-50',
       )}
     >
@@ -808,7 +833,7 @@ function BoardShortcutChip({
         onClick={onOpen}
         aria-label={`Open ${board.name}`}
         title={`Open ${board.name}`}
-        className="flex items-center gap-1.5 rounded-l-lg px-2 py-1 text-meta font-medium text-slate-700 transition hover:text-indigo-700"
+        className="tap flex items-center gap-1.5 rounded-l-lg px-2 py-1 text-meta font-medium text-slate-700 transition hover:text-indigo-700"
       >
         <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', style.chip.split(' ')[0])} />
         {board.name}
@@ -820,7 +845,7 @@ function BoardShortcutChip({
           aria-pressed="true"
           aria-label={`Remove ${board.name} from favourites`}
           title={`Remove ${board.name} from favourites`}
-          className="mr-0.5 grid h-6 w-6 place-items-center rounded-md text-amber-500 transition hover:bg-amber-100"
+          className="tap mr-0.5 grid h-6 w-6 place-items-center rounded-md text-amber-500 transition hover:bg-amber-100"
         >
           <Star size={12} className="fill-current" />
         </button>

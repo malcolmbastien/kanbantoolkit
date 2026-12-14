@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
  */
 
 const FIELD =
-  'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
+  'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
 const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
 
 export function DangerPanel() {
@@ -82,7 +82,7 @@ export function DangerPanel() {
   if (error) return <p className="rounded-xl bg-rose-50 px-3 py-2 text-meta text-rose-800">{error}</p>
 
   return (
-    <section className="rounded-xl border border-rose-200 bg-white p-4 ring-1 ring-rose-100">
+    <section className="rounded-xl border border-rose-200 bg-surface p-4 ring-1 ring-rose-100">
       <h2 className="text-body font-semibold text-rose-800">Delete this workspace</h2>
       <p className="mt-1 text-meta text-slate-700">
         Every board, lane and card in it goes, and so do the accounts of everybody in it. The
@@ -96,7 +96,7 @@ export function DangerPanel() {
         <button
           onClick={() => setDeleting(true)}
           disabled={removing}
-          className="ml-auto rounded-md bg-rose-600 px-2 py-1 text-meta font-medium text-white hover:bg-rose-500 disabled:opacity-40"
+          className="ml-auto rounded-md bg-solid-rose-600 px-2 py-1 text-meta font-medium text-white hover:bg-solid-rose-500 disabled:opacity-40"
         >
           Delete this workspace…
         </button>
@@ -146,13 +146,13 @@ function DeleteWorkspaceDialog({
   const ready = typed.trim().toLowerCase() === name.toLowerCase()
 
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-900/50 p-4">
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-scrim/50 p-4">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Delete this workspace"
-        className="w-full max-w-sm rounded-xl bg-white p-4 shadow-2xl ring-1 ring-slate-200"
+        className="w-full max-w-sm rounded-xl bg-surface p-4 shadow-2xl ring-1 ring-slate-200"
       >
         <h3 className="text-title font-semibold text-slate-900">Delete “{name}”?</h3>
         <p className="mt-1 text-meta text-slate-700">
@@ -173,7 +173,7 @@ function DeleteWorkspaceDialog({
           <button
             onClick={onConfirm}
             disabled={!ready || busy}
-            className="rounded-md bg-rose-600 px-2.5 py-1 text-meta font-semibold text-white hover:bg-rose-500 disabled:opacity-40"
+            className="rounded-md bg-solid-rose-600 px-2.5 py-1 text-meta font-semibold text-white hover:bg-solid-rose-500 disabled:opacity-40"
           >
             {busy ? 'Deleting…' : 'Delete this workspace'}
           </button>

@@ -233,7 +233,7 @@ export function ConnectionsLinks({
             cx={line.x1}
             cy={line.y1}
             r={CONNECTION_START_RADIUS}
-            fill="#ffffff"
+            fill="var(--color-surface)"
             stroke={line.kind === 'hierarchy' ? HIERARCHY_COLOR : DEPENDENCY_COLOR}
             strokeWidth={2.25}
           />

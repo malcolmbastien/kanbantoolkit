@@ -11,6 +11,8 @@ import { stillScrolling } from '@/lib/useStillScroll'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
+import { cellFloor, columnPage, LANE_COUNT, LANE_HEAD, laneName, LANE_TITLE, MINI_HEAD, MINI_ROW, PAGED_SCROLL } from './board/LaneBox'
+import { FlowStrip, StripScope } from './board/ColumnStrip'
 import { MiniHoverCard } from './MiniHoverCard'
 import type { IssueType } from '@/domain/types'
 
@@ -67,8 +69,10 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
   const picking = parentPickId !== null || childPickId !== null
   // Boundary cards are cards on this board's edge, so they follow the same dial as the rest.
   const detail: BoardDetail = editMode ? 'full' : detailFor(boardDetail, boardId)
+  const mini = detail === 'mini'
   const [collapsed, setCollapsed] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
   const toggleWorkflow = () => {
     if (collapsed) {
       // Opening puts the body under the header; the keeper is stood down so it does not hold the
@@ -115,11 +119,12 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
         if (boundaryId && !(event.target as HTMLElement).closest?.('[data-boundary-card]')) toggleBoundary(boundaryId)
       }}
     >
+      <StripScope>
       <WorkflowHeader
         name="Dependencies from other boards"
         collapsed={collapsed}
         onToggle={toggleWorkflow}
-        dot="bg-amber-600"
+        dot="bg-solid-amber-600"
         title="Dependencies from other boards"
         titleId="boundary-workflow-title"
         right={cardFiltersActive ? <NotFilteredBadge /> : undefined}
@@ -127,39 +132,64 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
 
       {/* Four stages in one row, as the cards workflow's columns are: the board is read across, and
           a column that wrapped to a second row would break that reading. Below the width four
-          columns need, the row scrolls sideways instead — the same answer the lanes give. */}
+          columns need, the row scrolls sideways instead — the same answer the lanes give — and on a
+          handheld screen it pages one stage at a time, as every flow does. */}
       {!collapsed && (
-        <div className="flex gap-2.5 overflow-x-auto overscroll-x-contain pb-1.5">
+        <FlowStrip
+          columns={STAGES.map((stage) => {
+            const count = boundaryInStage(entries, stage).length
+            return { id: stage, name: STAGE_LABELS[stage], count, limit: null, state: 'ok' as const }
+          })}
+          scroller={rowRef}
+          paging={detail !== 'mini'}
+        />
+      )}
+      {!collapsed && (
+        <div
+          ref={rowRef}
+          data-flow-scroll="boundary"
+          className={cn('flex gap-board-gap overflow-x-auto overscroll-x-contain pb-1', detail === 'mini' ? 'handheld:-mx-2 handheld:px-2' : PAGED_SCROLL)}
+        >
         {STAGES.map((stage) => {
           const inStage = boundaryInStage(entries, stage)
           return (
             <div
               key={stage}
               data-boundary-stage={stage}
+              data-column-id={stage}
               role="group"
               aria-label={`${STAGE_LABELS[stage]} — external dependencies`}
               className={cn(
-                'flex min-h-[140px] min-w-[196px] flex-1 flex-col overflow-hidden rounded-xl border shadow-sm',
+                'flex min-w-lane-min flex-1 flex-col overflow-hidden rounded-xl border shadow-sm',
+                columnPage(detail),
                 STAGE_COLUMN[stage].surface,
               )}
             >
-              <div className={cn('mx-1 mt-1 mb-1 rounded-md px-2.5 py-1.5 shadow-sm', STAGE_COLUMN[stage].header)}>
-                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1">
-                  <span aria-hidden className="h-1.5 w-1.5" />
-                  <span className="text-center text-meta font-bold uppercase leading-tight tracking-wide">
+              {/* The column header the other workflows wear, at the same height and in the same
+                  capitals: the edge of the board is read as a flow like the rest. */}
+              <div data-stack={mini ? 'mini' : undefined} className={cn(LANE_HEAD, mini && MINI_HEAD, STAGE_COLUMN[stage].header)}>
+                <div className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1', mini && MINI_ROW)}>
+                  <span aria-hidden className={cn('h-1.5 w-1.5', mini && 'handheld:hidden')} />
+                  <span className={cn(LANE_TITLE, laneName(detail))}>
                     {STAGE_LABELS[stage]}
                   </span>
-                  <span className={cn('rounded-full px-1.5 py-0.5 text-micro font-bold tabular-nums', STAGE_COLUMN[stage].count)}>
+                  <span className={cn(LANE_COUNT, 'font-bold', STAGE_COLUMN[stage].count)}>
                     {inStage.length}
                   </span>
                 </div>
               </div>
+              {/* The floor follows the level of detail, as a lane's does: nothing is dropped here,
+                  so an empty stage needs only enough height to say that it is empty. */}
               <div
-                className={
+                className={cn(
+                  'flex p-1',
+                  cellFloor(detail),
                   detail === 'mini'
-                    ? 'flex flex-wrap content-start gap-1 p-1.5'
-                    : 'flex flex-col gap-2 p-1.5'
-                }
+                    ? 'flex-wrap content-start gap-1'
+                    : detail === 'compact'
+                      ? 'flex-col gap-card-gap-tight'
+                      : 'flex-col gap-card-gap',
+                )}
               >
                 {inStage.map((entry) => (
                   <BoundaryCard
@@ -173,7 +203,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
                   />
                 ))}
                 {inStage.length === 0 && (
-                  <p className="px-1 py-4 text-center text-micro text-slate-600">Nothing waiting here.</p>
+                  <p className="w-full px-1 py-1 text-center text-micro text-slate-600">Nothing waiting here.</p>
                 )}
               </div>
             </div>
@@ -181,6 +211,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
         })}
         </div>
       )}
+      </StripScope>
     </section>
   )
 }
@@ -257,6 +288,7 @@ function BoundaryCard({
         type="button"
         data-boundary-card={entry.dependency.id}
         data-boundary-detail="mini"
+        data-dense
         data-boundary-state={entry.state}
         aria-pressed={selected}
         aria-label={label}
@@ -270,7 +302,7 @@ function BoundaryCard({
         onFocus={dimmed ? undefined : () => setHovered(true)}
         onBlur={dimmed ? undefined : closeHover}
         className={cn(
-          'relative h-6 w-6 shrink-0 rounded-[5px] border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500',
+          'relative h-6 w-6 shrink-0 rounded-md border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500',
           dimmed ? 'cursor-default' : selected ? 'ring-2 ring-slate-900' : 'hover:brightness-95',
           dimCls,
         )}
@@ -280,7 +312,7 @@ function BoundaryCard({
           <div>
             <div className="flex items-center gap-1.5">
               <span
-                className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
+                className="shrink-0 rounded-md border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
                 style={chipStyle}
               >
                 {type.name}
@@ -309,15 +341,44 @@ function BoundaryCard({
     )
   }
 
+  if (detail === 'compact') {
+    const reading = `${entry.dependency.title} — ${type.name}; ${homeBoard}; waited on by ${dependentCount}`
+    return (
+      <button
+        type="button"
+        data-boundary-card={entry.dependency.id}
+        data-boundary-detail="compact"
+        data-dense
+        data-boundary-state={entry.state}
+        aria-pressed={selected}
+        aria-label={reading}
+        title={reading}
+        onClick={select}
+        className={cn(
+          'relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-surface pl-3 pr-1.5 text-left shadow-xs transition contain-inline-size focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
+          cardBorder,
+          selected ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg' : 'hover:border-slate-400 hover:shadow-sm',
+          dimmed ? 'cursor-default' : 'cursor-pointer',
+          dimCls,
+        )}
+      >
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[4px]" style={{ backgroundColor: type.color }} />
+        <span className="min-w-0 flex-1 truncate text-meta font-semibold leading-tight text-slate-900">{entry.dependency.title}</span>
+        <span className="max-w-[40%] shrink-0 truncate rounded-full bg-slate-100 px-1.5 text-micro font-medium text-slate-700">{homeBoard}</span>
+      </button>
+    )
+  }
+
   if (detail === 'summary') {
     return (
       <article
         data-boundary-card={entry.dependency.id}
         data-boundary-detail="summary"
+        data-dense
         data-boundary-state={entry.state}
         onClick={select}
         className={cn(
-          'relative cursor-pointer overflow-hidden rounded-lg border bg-white px-2 pb-2 pt-3 shadow-xs transition hover:shadow-sm',
+          'relative cursor-pointer overflow-hidden rounded-lg border bg-surface px-card-pad pb-card-pad pt-2.5 shadow-xs transition hover:shadow-sm',
           cardBorder,
           selected
             ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -327,11 +388,11 @@ function BoundaryCard({
       >
         <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]" style={{ backgroundColor: type.color }} />
         <div className="flex items-center gap-1.5">
-          <span className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide" style={chipStyle}>
+          <span className="shrink-0 rounded-md border px-1.5 py-px text-micro font-bold uppercase tracking-wide" style={chipStyle}>
             {type.name}
           </span>
           {selected && (
-            <span className="flex shrink-0 items-center gap-0.5 rounded bg-slate-900 px-1.5 py-px text-micro font-semibold text-white">
+            <span className="flex shrink-0 items-center gap-0.5 rounded-md bg-solid-slate-900 px-1.5 py-px text-micro font-semibold text-white">
               <Link2 size={10} /> linked
             </span>
           )}
@@ -341,7 +402,7 @@ function BoundaryCard({
               if (dimmed) return
               openItem(entry.dependency.id)
             }}
-            className="ml-auto flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            className="ml-auto flex shrink-0 items-center gap-0.5 rounded-md px-1 py-px pointer-coarse:min-h-6 text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             title={`Open ${entry.dependency.title} on ${homeBoard}`}
           >
             Open <ArrowUpRight size={11} className="shrink-0" />
@@ -354,7 +415,7 @@ function BoundaryCard({
             select()
           }}
           aria-pressed={selected}
-          className="mt-0.5 w-full rounded text-left text-meta font-semibold leading-snug text-slate-900 outline-none transition hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+          className="mt-0.5 w-full rounded-md pointer-coarse:min-h-6 text-left text-meta font-semibold leading-snug text-slate-900 outline-none transition hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
           title={selected ? 'Clear the highlight' : 'Show the cards on this board that wait on it'}
         >
           <span className="line-clamp-2">{entry.dependency.title}</span>
@@ -364,7 +425,7 @@ function BoundaryCard({
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-700" title={`This dependency sits on ${homeBoard}`}>
             {homeBoard}
           </span>
-          <span className="rounded-full bg-white px-2 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200" title={entry.dependents.map((d) => d.title).join(', ')}>
+          <span className="rounded-full bg-surface px-2 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200" title={entry.dependents.map((d) => d.title).join(', ')}>
             Waited on by {dependentCount}
           </span>
         </div>
@@ -376,6 +437,7 @@ function BoundaryCard({
     <article
       data-boundary-card={entry.dependency.id}
       data-boundary-detail="full"
+      data-dense
       data-boundary-state={entry.state}
       aria-labelledby={`boundary-${entry.dependency.id}`}
       // The card itself is the way in: pressing anywhere on it selects it and shows the cards on
@@ -383,7 +445,7 @@ function BoundaryCard({
       // card that can only be selected with a pointer is half a control.
       onClick={select}
       className={cn(
-        'relative cursor-pointer overflow-hidden rounded-lg border bg-white px-2.5 pb-2.5 pt-3 shadow-sm transition hover:shadow-md',
+        'relative cursor-pointer overflow-hidden rounded-lg border bg-surface px-card-pad pb-card-pad pt-2.5 shadow-sm transition hover:shadow-md',
         cardBorder,
         selected
           ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -393,11 +455,11 @@ function BoundaryCard({
     >
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]" style={{ backgroundColor: type.color }} />
       <div className="flex items-center gap-1.5">
-        <span className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide" style={chipStyle}>
+        <span className="shrink-0 rounded-md border px-1.5 py-px text-micro font-bold uppercase tracking-wide" style={chipStyle}>
           {type.name}
         </span>
         {selected && (
-          <span className="flex shrink-0 items-center gap-0.5 rounded bg-slate-900 px-1.5 py-px text-micro font-semibold text-white">
+          <span className="flex shrink-0 items-center gap-0.5 rounded-md bg-solid-slate-900 px-1.5 py-px text-micro font-semibold text-white">
             <Link2 size={10} /> linked
           </span>
         )}
@@ -406,7 +468,7 @@ function BoundaryCard({
             event.stopPropagation()
             openItem(entry.dependency.id)
           }}
-          className="ml-auto flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          className="ml-auto flex shrink-0 items-center gap-0.5 rounded-md px-1 py-px pointer-coarse:min-h-6 text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
           title={`Open ${entry.dependency.title} on ${homeBoard}`}
         >
           Open <ArrowUpRight size={11} className="shrink-0" />
@@ -422,7 +484,7 @@ function BoundaryCard({
             select()
           }}
           aria-pressed={selected}
-          className="w-full rounded text-left text-meta font-semibold leading-snug text-slate-900 outline-none transition hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+          className="w-full rounded-md pointer-coarse:min-h-6 text-left text-meta font-semibold leading-snug text-slate-900 outline-none transition hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
           title={selected ? 'Clear the highlight' : 'Show the cards on this board that wait on it'}
         >
           <span className="line-clamp-2">{entry.dependency.title}</span>
@@ -449,7 +511,7 @@ function BoundaryCard({
                   if (dimmed) return
                   openItem(dependent.id)
                 }}
-                className="flex w-full items-center gap-1 rounded text-left text-micro text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                className="flex w-full items-center gap-1 rounded-md pointer-coarse:min-h-6 text-left text-micro text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
                 title={`Open ${dependent.title}`}
               >
                 <Rows3 size={10} className="shrink-0 text-slate-400" />
@@ -465,7 +527,7 @@ function BoundaryCard({
               if (dimmed) return
               setExpanded(true)
             }}
-            className="mt-0.5 text-micro font-medium text-indigo-700 hover:underline"
+            className="mt-0.5 text-micro font-medium text-indigo-700 hover:underline pointer-coarse:min-h-6"
           >
             +{hidden} more
           </button>

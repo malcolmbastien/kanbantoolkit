@@ -22,7 +22,7 @@ export function VocabularySaveError({ lists }: { lists: string[] }) {
     <p
       role="status"
       data-vocabulary-save-error
-      className="mt-1.5 flex items-start gap-1.5 rounded border border-rose-200 bg-rose-50 px-2 py-1 text-meta text-rose-700"
+      className="mt-1.5 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-meta text-rose-700"
     >
       <AlertTriangle size={12} className="mt-0.5 shrink-0" />
       <span>

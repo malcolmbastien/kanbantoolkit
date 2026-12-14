@@ -76,7 +76,7 @@ export function AdminView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto flex w-full max-w-4xl min-h-0 flex-1 flex-col">
         {/* Admin is an organisation-level place, not a screen inside a board: opening it leaves
             the board, so it has no board to go back to. The workspace home is the logo's job. */}
@@ -85,7 +85,7 @@ export function AdminView() {
         <nav
           role="tablist"
           aria-label="Admin sections"
-          className="mt-3 flex flex-wrap gap-1 border-b border-slate-300"
+          className="mt-3 flex flex-wrap gap-1 border-b border-slate-300 phone:flex-nowrap phone:overflow-x-auto phone:overflow-y-hidden"
         >
           {tabs.map((entry, index) => (
             <button
@@ -98,7 +98,7 @@ export function AdminView() {
               onClick={() => setTab(entry.id)}
               onKeyDown={(event) => move(event, index)}
               className={cn(
-                '-mb-px border-b-2 px-2.5 py-1.5 text-meta font-medium',
+                'tap -mb-px shrink-0 whitespace-nowrap border-b-2 px-2.5 py-1.5 text-meta font-medium',
                 active === entry.id
                   ? 'border-indigo-600 text-indigo-700'
                   : 'border-transparent text-slate-600 hover:text-slate-900',
@@ -173,7 +173,7 @@ function SnapshotsPanel() {
 
   return (
     <div className="space-y-3">
-      <section data-snapshots className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <section data-snapshots className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
         <div className="flex items-center gap-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">
           <History size={12} /> Snapshots
         </div>
@@ -187,7 +187,7 @@ function SnapshotsPanel() {
             No snapshots yet. One is written a minute after you start changing the workspace.
           </p>
         ) : (
-          <ul className="mt-1.5 max-h-80 divide-y divide-slate-100 overflow-auto rounded border border-slate-200">
+          <ul className="mt-1.5 max-h-80 divide-y divide-slate-100 overflow-auto rounded-md border border-slate-200">
             {snapshots.map((snap) => (
               <li key={snap.id} className="flex items-center gap-2 px-2 py-1 text-meta">
                 <span className="min-w-0 flex-1 truncate text-slate-700" title={new Date(snap.at).toLocaleString()}>
@@ -195,7 +195,7 @@ function SnapshotsPanel() {
                 </span>
                 <button
                   onClick={() => void restoreSnapshot(snap)}
-                  className="shrink-0 rounded border border-slate-300 px-1.5 py-0.5 font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="tap shrink-0 rounded-md border border-slate-300 px-1.5 py-0.5 font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                   title={`Restore the workspace as it was at ${new Date(snap.at).toLocaleString()}`}
                 >
                   Restore

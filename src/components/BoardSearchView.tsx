@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
 import { indexIssueTypes, noIssueType } from '@/domain/lookups'
 import { boardInitiatives, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import {
@@ -17,11 +17,13 @@ import { fetchNoteHits } from '@/lib/history'
 import { chipColors, STAGE_PILL } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
-import type { Stage } from '@/domain/types'
+import { usePhone } from '@/lib/viewport'
+import type { Stage, Tag, User } from '@/domain/types'
 import { DueChip } from './DueChip'
 import { PersonAvatar } from './PersonAvatar'
 import { PriorityBadge } from './PriorityBadge'
 import { TypeIcon } from './TypeIcon'
+import { RowList, RowListItem } from './RowList'
 
 /** What the sort control says, and what the result summary announces. */
 const SORT_LABEL: Record<BoardSearchSort, string> = {
@@ -48,6 +50,7 @@ const NO_STAGE: Stage | 'all' = 'all'
  * drawer, so a reader can come back to the set.
  */
 export function BoardSearchView({ boardId }: { boardId: string }) {
+  const phone = usePhone()
   const boards = useStore((s) => s.boards)
   const items = useStore((s) => s.items)
   const edges = useStore((s) => s.edges)
@@ -173,7 +176,11 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     }
   }
 
-  const filtersOn = activeFilterCount({ ...filters, text: undefined }) > 0 || stage !== 'all'
+  const filterCount = activeFilterCount({ ...filters, text: undefined }) + (stage !== 'all' ? 1 : 0)
+  const filtersOn = filterCount > 0
+  // On a phone the filters fold behind one row, so the results are what a search shows first. A
+  // filter that is on keeps applying while the block is closed, and the row says how many are on.
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const clearEverything = () => {
     clearFilters()
     setStage(NO_STAGE)
@@ -187,18 +194,21 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
         }`
 
   return (
-    <div data-board-search className="h-full min-h-0 overflow-auto bg-slate-200 p-4" data-board-id={boardId}>
+    <div data-board-search className="h-full min-h-0 overflow-auto bg-ground p-4" data-board-id={boardId}>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
-        <section className="rounded-lg border border-slate-300 bg-white px-4 py-3 shadow-sm">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="flex min-w-[260px] flex-1 items-center gap-2">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-indigo-50 text-indigo-700">
-                <Search size={16} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <label htmlFor="board-search-field" className="text-meta font-semibold text-slate-800">
-                  Search {board?.name ?? 'this board'}
-                </label>
+        <section className="rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm">
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+            {/* The label heads the whole row, and the icon sits inside the field: one box to read. */}
+            <div className="min-w-[260px] flex-1 phone:min-w-0 phone:basis-full">
+              <label htmlFor="board-search-field" className="text-meta font-semibold text-slate-800">
+                Search {board?.name ?? 'this board'}
+              </label>
+              <div className="relative mt-1">
+                <Search
+                  size={16}
+                  aria-hidden
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-indigo-600"
+                />
                 <input
                   id="board-search-field"
                   ref={inputRef}
@@ -209,7 +219,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                   onKeyDown={onKeyDown}
                   aria-describedby="board-search-summary"
                   placeholder="Title, description, link or comment…"
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-body text-slate-800 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-indigo-400"
+                  className="tap w-full rounded-md border border-slate-300 bg-surface py-1.5 pl-8 pr-2.5 text-body text-slate-800 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-indigo-400"
                 />
               </div>
             </div>
@@ -219,7 +229,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 aria-label="Sort search results"
                 value={sort}
                 onChange={(event) => setSort(event.target.value as BoardSearchSort)}
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-meta text-slate-700"
+                className="tap rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta text-slate-700"
               >
                 <option value="relevance">Relevance</option>
                 <option value="title">Title</option>
@@ -231,11 +241,33 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             <p id="board-search-summary" role="status" aria-live="polite" data-board-search-summary className="min-w-0 flex-1">
               {summary}
             </p>
-            <span className="text-micro text-slate-500">Press / to search · ↑↓ to move · Enter to open</span>
+            <span className="text-micro text-slate-500 pointer-coarse:hidden">Press / to search · ↑↓ to move · Enter to open</span>
           </div>
         </section>
 
-        <section aria-label="Search filters" className="rounded-lg border border-slate-300 bg-white px-3 py-2 shadow-sm">
+        {phone && (
+          <button
+            type="button"
+            data-search-filters-toggle
+            aria-expanded={filtersOpen}
+            aria-controls="board-search-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="tap flex w-full items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-left text-meta font-semibold text-slate-700 shadow-sm"
+          >
+            <SlidersHorizontal size={14} aria-hidden className="shrink-0 text-slate-500" />
+            Filters
+            <span className={cn('font-normal', filtersOn ? 'text-indigo-700' : 'text-slate-500')}>
+              {filtersOn ? `${filterCount} filter${filterCount === 1 ? '' : 's'}` : 'No filters'}
+            </span>
+            <ChevronDown size={14} aria-hidden className={cn('ml-auto shrink-0 text-slate-500 transition', filtersOpen && 'rotate-180')} />
+          </button>
+        )}
+        {(!phone || filtersOpen) && (
+        <section
+          id="board-search-filters"
+          aria-label="Search filters"
+          className="rounded-lg border border-slate-300 bg-surface px-3 py-2 shadow-sm"
+        >
           <div className="flex flex-wrap items-end gap-2">
             <FilterSelect
               label="Type"
@@ -316,10 +348,10 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                   aria-pressed={stage === value}
                   onClick={() => setStage(value)}
                   className={cn(
-                    'rounded-full border px-2 py-0.5 text-micro font-medium transition',
+                    'tap rounded-full border px-2 py-0.5 text-micro font-medium transition',
                     stage === value
                       ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
+                      : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300',
                   )}
                 >
                   {value === 'all' ? 'All' : STAGE_LABELS[value]}
@@ -333,7 +365,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             <StatusToggle label="Due soon" checked={filters.dueSoon} onChange={(dueSoon) => setFilters({ dueSoon })} />
             <StatusToggle label="Late start" checked={filters.lateStart} onChange={(lateStart) => setFilters({ lateStart })} />
             <StatusToggle label="Unowned" checked={filters.unowned} onChange={(unowned) => setFilters({ unowned })} />
-            <span className="ml-auto flex items-center gap-1.5 text-micro text-slate-500">
+            <span className="ml-auto flex items-center gap-1.5 text-micro text-slate-500 phone:hidden">
               <SlidersHorizontal size={12} />
               {filtersOn ? 'Filters narrow the results' : 'No filters'}
             </span>
@@ -341,13 +373,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               <button
                 type="button"
                 onClick={clearEverything}
-                className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
+                className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
               >
                 <X size={11} /> Clear filters
               </button>
             )}
           </div>
         </section>
+        )}
 
         {query.trim().length === 0 ? (
           <EmptyState
@@ -372,7 +405,62 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             />
           )
         ) : (
-          <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm">
+            {phone ? (
+              <RowList label={`Search results for ${query.trim()}`}>
+                {shown.rows.map((hit, index) => {
+                  const assignees = (hit.item.assignees ?? []).map((id) => users.find((user) => user.id === id))
+                  const type = typeOf(hit.item.typeId)
+                  const tags = tagsOf(boards, hit.item)
+                  return (
+                    <RowListItem
+                      key={hit.item.id}
+                      id={`board-search-row-${hit.item.id}`}
+                      data-search-row={hit.item.id}
+                      data-search-match={hit.match.field}
+                      data-search-active={index === active ? '' : undefined}
+                      selected={index === active}
+                      onOpen={() => open(hit.item.id)}
+                      title={hit.item.title}
+                      titleData={{ 'data-search-open': hit.item.id }}
+                      meta={
+                        <>
+                          <span
+                            className={cn(
+                              'max-w-full truncate rounded-md px-1.5 py-0.5 text-micro font-semibold',
+                              hit.stage ? STAGE_PILL[hit.stage] : 'bg-slate-100 text-slate-600',
+                            )}
+                          >
+                            {hit.status}
+                          </span>
+                          <span
+                            className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
+                            style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
+                          >
+                            {type.name}
+                          </span>
+                          {hit.item.blocked && <span className="rounded-md bg-rose-100 px-1 py-px text-micro font-bold text-rose-700">Blocked</span>}
+                          {hit.item.priority && <PriorityBadge priority={hit.item.priority} />}
+                          <DueChip item={hit.item} complete={hit.resolved} />
+                          <LaneAge hit={hit} now={now} />
+                          {assignees.length > 0 && (
+                            <span className="flex items-center">
+                              <People assignees={assignees} />
+                            </span>
+                          )}
+                          <span data-search-created>
+                            Created <Created at={hit.item.createdAt} />
+                          </span>
+                          {tags.length > 0 && <TagChips tags={tags} />}
+                        </>
+                      }
+                    >
+                      <MatchSnippet match={hit.match} />
+                    </RowListItem>
+                  )
+                })}
+              </RowList>
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] border-collapse text-left">
                 <caption className="sr-only">
@@ -410,7 +498,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                         <td className="max-w-[420px] px-4 py-2.5">
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                             <span
-                              className="shrink-0 rounded px-1 py-px text-micro font-bold uppercase tracking-wide"
+                              className="shrink-0 rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
                               style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
                             >
                               {type.name}
@@ -426,23 +514,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                             >
                               {hit.item.title}
                             </button>
-                            {hit.item.blocked && <span className="rounded bg-rose-100 px-1 py-px text-micro font-bold text-rose-700">Blocked</span>}
+                            {hit.item.blocked && <span className="rounded-md bg-rose-100 px-1 py-px text-micro font-bold text-rose-700">Blocked</span>}
                           </div>
-                          {hit.match.field !== 'title' && (
-                            <p data-search-match-text className="mt-1 line-clamp-2 text-meta leading-snug text-slate-600">
-                              <span className="font-semibold uppercase tracking-wide text-slate-500">
-                                {SEARCH_FIELD_LABEL[hit.match.field]}
-                              </span>{' '}
-                              {hit.match.before}
-                              <mark className="rounded-sm bg-amber-100 px-px font-semibold text-slate-900">{hit.match.matched}</mark>
-                              {hit.match.after}
-                            </p>
-                          )}
+                          <MatchSnippet match={hit.match} />
                         </td>
                         <td className="px-3 py-2.5">
                           <span
                             className={cn(
-                              'inline-block max-w-[150px] truncate rounded px-1.5 py-0.5 text-micro font-semibold',
+                              'inline-block max-w-[150px] truncate rounded-md px-1.5 py-0.5 text-micro font-semibold',
                               hit.stage ? STAGE_PILL[hit.stage] : 'bg-slate-100 text-slate-600',
                             )}
                             title={hit.status}
@@ -451,33 +530,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                           </span>
                         </td>
                         <td className="px-3 py-2.5">
-                          {assignees.length === 0 ? (
-                            <span className="text-meta text-slate-500">—</span>
-                          ) : (
-                            <span className="flex items-center -space-x-1">
-                              {assignees.slice(0, 4).map((user, position) =>
-                                user ? (
-                                  <PersonAvatar key={user.id} user={user} small />
-                                ) : (
-                                  <span
-                                    key={`gone-${position}`}
-                                    title="Former member"
-                                    className="grid h-4 w-4 place-items-center rounded-full bg-slate-200 text-micro font-bold text-slate-600"
-                                  >
-                                    ?
-                                  </span>
-                                ),
-                              )}
-                              {assignees.length > 4 && (
-                                <span className="ml-1 text-micro text-slate-500" title={assignees.map((user) => user?.name ?? 'Former member').join(', ')}>
-                                  +{assignees.length - 4}
-                                </span>
-                              )}
-                              <span className="sr-only">
-                                {assignees.map((user) => user?.name ?? 'Former member').join(', ')}
-                              </span>
-                            </span>
-                          )}
+                          <People assignees={assignees} />
                         </td>
                         <td className="px-3 py-2.5">
                           {hit.item.priority ? (
@@ -488,12 +541,10 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                         </td>
                         <td className="px-3 py-2.5">
                           <DueChip item={hit.item} complete={hit.resolved} />
-                          {!hit.resolved && !hit.item.dueDate && hit.placement?.laneEnteredAt && (
-                            <span className="text-micro text-slate-600">{Math.max(0, Math.floor((now - hit.placement.laneEnteredAt) / 86_400_000))}d in lane</span>
-                          )}
+                          <LaneAge hit={hit} now={now} />
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-meta text-slate-600">
-                          {new Date(hit.item.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                          <Created at={hit.item.createdAt} />
                         </td>
                         <td className="px-3 py-2.5">
                           {tags.length === 0 ? (
@@ -528,6 +579,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 </tbody>
               </table>
             </div>
+            )}
             {(shown.pages > 1 || shown.total > 0) && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-meta text-slate-600">
                 <span data-search-page role="status" aria-live="polite">
@@ -538,7 +590,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                     type="button"
                     onClick={() => setPage((current) => Math.max(0, current - 1))}
                     disabled={shown.page <= 1}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-meta font-medium text-slate-600 disabled:opacity-40"
+                    className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-medium text-slate-600 disabled:opacity-40"
                   >
                     <ChevronLeft size={12} /> Previous
                   </button>
@@ -546,7 +598,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                     type="button"
                     onClick={() => setPage((current) => Math.min(shown.pages - 1, current + 1))}
                     disabled={shown.page >= shown.pages}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-meta font-medium text-slate-600 disabled:opacity-40"
+                    className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-medium text-slate-600 disabled:opacity-40"
                   >
                     Next <ChevronRight size={12} />
                   </button>
@@ -562,7 +614,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
 
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div data-search-empty className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-sm">
+    <div data-search-empty className="rounded-lg border border-dashed border-slate-300 bg-surface px-6 py-12 text-center shadow-sm">
       <Search size={24} className="mx-auto text-slate-400" />
       <div className="mt-2 text-heading font-semibold text-slate-800">{title}</div>
       <p className="mx-auto mt-1 max-w-xl text-meta text-slate-600">{body}</p>
@@ -588,7 +640,7 @@ function FilterSelect({
         aria-label={`Filter by ${label.toLowerCase()}`}
         value={value}
         onChange={(event) => onValue(event.target.value)}
-        className="min-w-[110px] rounded border border-slate-300 bg-white px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
+        className="tap min-w-[110px] rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -607,11 +659,96 @@ function StatusToggle({ label, checked, onChange }: { label: string; checked: bo
       aria-pressed={checked}
       onClick={() => onChange(!checked)}
       className={cn(
-        'rounded-full border px-2 py-0.5 text-micro font-medium transition',
-        checked ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
+        'tap rounded-full border px-2 py-0.5 text-micro font-medium transition',
+        checked ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300',
       )}
     >
       {label}
     </button>
+  )
+}
+
+/** The people on a result: up to four faces, the rest counted, every name said for a screen reader. */
+function People({ assignees }: { assignees: Array<User | undefined> }) {
+  return (
+    <>
+    {assignees.length === 0 ? (
+      <span className="text-meta text-slate-500">—</span>
+    ) : (
+      <span className="flex items-center -space-x-1">
+        {assignees.slice(0, 4).map((user, position) =>
+          user ? (
+            <PersonAvatar key={user.id} user={user} small />
+          ) : (
+            <PersonAvatar key={`gone-${position}`} user={{ name: 'Former member' }} gone small />
+          ),
+        )}
+        {assignees.length > 4 && (
+          <span className="ml-1 text-micro text-slate-500" title={assignees.map((user) => user?.name ?? 'Former member').join(', ')}>
+            +{assignees.length - 4}
+          </span>
+        )}
+        <span className="sr-only">
+          {assignees.map((user) => user?.name ?? 'Former member').join(', ')}
+        </span>
+      </span>
+    )}
+
+    </>
+  )
+}
+
+// The cell bodies the table and the phone's list share, so a result reads the same in both.
+
+/** How long an open result with no due date has sat in its lane — the Due column's fallback. */
+function LaneAge({ hit, now }: { hit: BoardSearchHit; now: number }) {
+  if (hit.resolved || hit.item.dueDate || !hit.placement?.laneEnteredAt) return null
+  return (
+    <span data-search-lane-age className="text-micro text-slate-600">
+      {Math.max(0, Math.floor((now - hit.placement.laneEnteredAt) / 86_400_000))}d in lane
+    </span>
+  )
+}
+
+function Created({ at }: { at: string | number }) {
+  return <>{new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</>
+}
+
+/** A result's tags: three chips, the rest counted with their names in the title. */
+function TagChips({ tags }: { tags: Tag[] }) {
+  return (
+    <span data-search-tags className="flex flex-wrap gap-1">
+      {tags.slice(0, 3).map((tag) => {
+        const colors = chipColors(tag.color)
+        return (
+          <span
+            key={tag.id}
+            title={tag.name}
+            className="max-w-[120px] truncate rounded-md px-1 py-px text-micro font-semibold"
+            style={{ backgroundColor: colors.background, color: colors.color }}
+          >
+            {tag.name}
+          </span>
+        )
+      })}
+      {tags.length > 3 && (
+        <span className="text-micro text-slate-500" title={tags.map((tag) => tag.name).join(', ')}>
+          +{tags.length - 3}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Where a result matched, when it was not its title: the field named, the words marked. */
+function MatchSnippet({ match }: { match: BoardSearchHit['match'] }) {
+  if (match.field === 'title') return null
+  return (
+    <p data-search-match-text className="mt-1 line-clamp-2 text-meta leading-snug text-slate-600">
+      <span className="font-semibold uppercase tracking-wide text-slate-500">{SEARCH_FIELD_LABEL[match.field]}</span>{' '}
+      {match.before}
+      <mark className="rounded-sm bg-amber-100 px-px font-semibold text-slate-900">{match.matched}</mark>
+      {match.after}
+    </p>
   )
 }

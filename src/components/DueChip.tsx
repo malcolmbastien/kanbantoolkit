@@ -11,7 +11,7 @@ import type { Item } from '@/domain/types'
 const TONE: Record<'overdue' | 'soon' | 'later', string> = {
   overdue: 'bg-rose-50 font-semibold text-rose-700 ring-rose-200',
   soon: 'bg-amber-50 font-semibold text-amber-800 ring-amber-200',
-  later: 'bg-white font-medium text-slate-600 ring-slate-200',
+  later: 'bg-surface font-medium text-slate-600 ring-slate-200',
 }
 
 /**
@@ -26,10 +26,13 @@ export function DueChip({
   item,
   complete = false,
   className,
+  labelClassName,
 }: {
   item: Pick<Item, 'dueDate'>
   complete?: boolean
   className?: string
+  /** For a surface that may hide the words where there is no room; the tone and the tooltip stay. */
+  labelClassName?: string
 }) {
   const due = dueState(item.dueDate, complete)
   if (!due) return null
@@ -38,10 +41,10 @@ export function DueChip({
       data-due={due.tone}
       data-due-date={due.date}
       title={dueWhy(due)}
-      className={cn('flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-micro ring-1', TONE[due.tone], className)}
+      className={cn('flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-micro ring-1', TONE[due.tone], className)}
     >
       <CalendarClock size={11} className="shrink-0" aria-hidden />
-      {dueLabel(due)}
+      <span className={labelClassName}>{dueLabel(due)}</span>
     </span>
   )
 }

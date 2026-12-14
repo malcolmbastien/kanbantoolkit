@@ -42,7 +42,7 @@ export function LinkBoardDialog({ candidates, hostName, onLink, onClose }: Props
   return (
     <div
       data-link-board-dialog
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4"
       onClick={onClose}
     >
       <div
@@ -51,7 +51,7 @@ export function LinkBoardDialog({ candidates, hostName, onLink, onClose }: Props
         aria-modal="true"
         aria-labelledby="link-board-title"
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-xl"
       >
         <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-100 text-sky-700">
@@ -70,7 +70,7 @@ export function LinkBoardDialog({ candidates, hostName, onLink, onClose }: Props
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="shrink-0 rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+            className="shrink-0 rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
           >
             <X size={16} />
           </button>
@@ -117,7 +117,7 @@ export function LinkBoardDialog({ candidates, hostName, onLink, onClose }: Props
                     {board.name}
                   </span>
                   {board.archived && (
-                    <span className="mt-0.5 inline-block rounded bg-slate-200 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">
+                    <span className="mt-0.5 inline-block rounded-md bg-slate-200 px-1 py-px text-micro font-semibold uppercase tracking-wide text-slate-600">
                       archived
                     </span>
                   )}
