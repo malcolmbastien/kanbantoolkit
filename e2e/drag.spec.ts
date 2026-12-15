@@ -47,6 +47,26 @@ test('a wide card leaving a column does not change the column widths mid-drag', 
   await expect.poll(() => cardsIn(page, 'Backlog')).toContain('st-enterprise-sso')
 })
 
+test('starting a drag does not make the flow scroll sideways', async ({ page }) => {
+  await openBoard(page)
+  const flow = page.locator('[data-flow-band]').first().locator('[data-workflow="cards"]')
+  const scroller = flow.locator('[data-flow-scroll]')
+  const fits = () =>
+    scroller.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+  const before = await fits()
+  expect(before.scroll).toBeLessThanOrEqual(before.client)
+
+  const card = page.locator('[data-card-id="st-usage-billing"]')
+  const box = (await card.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 20, box.y + 24, { steps: 5 })
+  await expect(page.locator('[data-drag-layer]')).toHaveCount(1)
+  const during = await fits()
+  expect(during.scroll).toBeLessThanOrEqual(during.client)
+  await page.mouse.up()
+})
+
 test('a workflow holds its starting height while a card is in the air', async ({ page }) => {
   await openBoard(page)
   const flow = page.locator('[data-flow-band]').first().locator('[data-workflow="cards"]')

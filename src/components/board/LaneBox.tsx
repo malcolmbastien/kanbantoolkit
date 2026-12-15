@@ -173,6 +173,8 @@ export function WipBand({ wip, className }: { wip: 'at' | 'over'; className?: st
  * five-leaf board fits a laptop screen in one row.
  */
 const MIN_LEAF_COLUMN_WIDTH = 280
+/** `--spacing-board-gap`: the gap between root columns, kept in step with that token. */
+const BOARD_GAP_PX = 8
 
 /** How many leaf cells a lane holds, itself included when it is one. */
 function leafCountUnder(lanes: Lane[], laneId: string): number {
@@ -893,7 +895,7 @@ export function LaneBox({
                               (sum, k) => sum + rootTrack(lanes, k, holdWidths?.[k.id], Boolean(ctx.collapsedLanes[k.id])).min,
                               0,
                             ) +
-                            12 * Math.max(0, kids.length - 1),
+                            BOARD_GAP_PX * Math.max(0, kids.length - 1),
                         }
                       : {}),
                   }
