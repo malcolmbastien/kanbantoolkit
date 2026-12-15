@@ -274,37 +274,36 @@ export const BUCKET_DOT: Record<Stage, string> = {
 export const STAGE_ACCENT: Record<Stage, string> = STAGE_COLOR
 
 /**
- * A cards column's own reading: a light ground, a thin stage-coloured edge and a header in the
- * stage's hue. The header is a *tint* of that hue with dark text, not a saturated bar: full-strength
- * bars on every column out-shouted the cards they name, and a blocked card or an exceeded WIP limit
- * needs to stand out more than the surrounding layout. The tint is one step above the column's own
- * ground, so the stage still reads from the header, and full strength is kept for a state — a
- * breach (`WIP_SURFACE.over`) — which is why a breach now stands out instead of being one of many.
+ * A cards column's own reading: a light ground, a thin stage-coloured edge and a solid header in
+ * the stage's hue — a flat fill with no outline, one step above the column's own ground, with dark
+ * text. Full-strength bars on every column out-shouted the cards they name, and a blocked card or
+ * an exceeded WIP limit needs to stand out more than the surrounding layout; full strength is
+ * kept for a state — a breach (`WIP_SURFACE.over`) — which is why a breach now stands out.
  *
  * `fold` is the header controls' own ink: the stage's shade on a stage column, slate elsewhere.
  */
 export const STAGE_COLUMN: Record<Stage, { surface: string; header: string; count: string; fold: string }> = {
   backlog: {
     surface: 'border-slate-200 bg-slate-100/60',
-    header: 'bg-slate-200/80 text-slate-800 ring-1 ring-inset ring-slate-300',
+    header: 'bg-slate-200 text-slate-800',
     count: 'bg-white text-slate-700 ring-1 ring-slate-300',
     fold: 'text-slate-600 hover:bg-slate-300/60 hover:text-slate-900',
   },
   notStarted: {
     surface: 'border-blue-200 bg-blue-50/50',
-    header: 'bg-blue-100 text-blue-900 ring-1 ring-inset ring-blue-300',
+    header: 'bg-blue-100 text-blue-900',
     count: 'bg-white text-blue-800 ring-1 ring-blue-300',
     fold: 'text-blue-700 hover:bg-blue-200/70 hover:text-blue-950',
   },
   inProgress: {
     surface: 'border-violet-200 bg-violet-50/40',
-    header: 'bg-violet-100 text-violet-900 ring-1 ring-inset ring-violet-300',
+    header: 'bg-violet-100 text-violet-900',
     count: 'bg-white text-violet-800 ring-1 ring-violet-300',
     fold: 'text-violet-700 hover:bg-violet-200/70 hover:text-violet-950',
   },
   done: {
     surface: 'border-emerald-200 bg-emerald-50/40',
-    header: 'bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-300',
+    header: 'bg-emerald-100 text-emerald-900',
     count: 'bg-white text-emerald-800 ring-1 ring-emerald-300',
     fold: 'text-emerald-700 hover:bg-emerald-200/70 hover:text-emerald-950',
   },

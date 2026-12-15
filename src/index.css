@@ -35,6 +35,7 @@
   --spacing-card-gap: 6px; /* between two cards in a cell */
   --spacing-board-gap: 8px; /* between columns, and between flows */
   --spacing-lane-head: 26px; /* a column header's line */
+  --spacing-flow-head: 32px; /* a workflow's own header line: a little taller than its columns */
   --spacing-cell-floor: 56px; /* an empty cell: still a place to drop */
 }
 

@@ -887,7 +887,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         </div>
 
         {summaryStages && (
-          <div className="px-card-pad pt-0.5">
+          <div className="px-card-pad pb-1.5 pt-0.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-micro text-slate-500">
                 {summaryStages.total} {summaryStages.total === 1 ? 'item' : 'items'} below
