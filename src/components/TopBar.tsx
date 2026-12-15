@@ -263,7 +263,7 @@ function WideTopBar(props: TopBarProps) {
           data-board-nav
           className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <div className="flex shrink-0 items-center gap-1.5 text-meta font-medium text-slate-600">
+          <div className="flex min-w-0 shrink items-center gap-1.5 text-meta font-medium text-slate-600">
             <BoardPicker boards={boards} boardId={boardId} onSelect={onSelectBoard} disabled={editMode} />
           </div>
 
