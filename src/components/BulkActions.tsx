@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Archive, ArchiveX, CheckSquare, Trash2, TriangleAlert, X } from 'lucide-react'
+import { Archive, ArchiveX, CheckSquare, MoreHorizontal, Trash2, TriangleAlert, X } from 'lucide-react'
 import { canSetParent, cardTypes, defaultDropLane, isInitiativeItem, parentRefusal, type ParentRefusal } from '@/domain/board'
 import { isComplete, descendants, type Graph } from '@/domain/derive'
 import { lanePath, leafLanes } from '@/domain/lanes'
@@ -7,6 +7,9 @@ import { heldByOther, usePresence } from '@/lib/presence'
 import { useStore } from '@/store'
 import { cardsFlows } from '@/domain/flows'
 import { PersonPicker } from './PersonPicker'
+import { closeThen, Sheet } from './Sheet'
+import { cn } from '@/lib/utils'
+import { useHandheld } from '@/lib/viewport'
 
 /*
  * The bar is a floating panel like the card menu and the palette — white, slate-bordered, one
@@ -15,18 +18,24 @@ import { PersonPicker } from './PersonPicker'
  * in to read is a control you cannot use.
  */
 const BAR_CLS =
-  'fixed bottom-4 left-1/2 z-40 flex w-max max-w-[95vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-body text-slate-700 shadow-2xl'
+  'fixed bottom-[calc(1rem+var(--bottom-chrome))] left-1/2 z-40 flex w-max max-w-[95vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-body text-slate-700 shadow-2xl'
+/**
+ * A handheld screen's bar: one row above the view bar, clear of the screen's edges — across a
+ * phone, and no wider than it needs on a phone turned on its side.
+ */
+const COMPACT_BAR_CLS =
+  'fixed bottom-[calc(0.5rem+var(--bottom-chrome))] left-[calc(0.5rem+var(--safe-left))] right-[calc(0.5rem+var(--safe-right))] z-40 mx-auto flex max-w-lg items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-3 pr-1.5 text-body text-slate-700 shadow-2xl'
 const LABEL_CLS = 'flex items-center gap-1.5 text-slate-600'
 const SELECT_CLS =
-  'rounded-md border border-slate-200 bg-white px-1.5 py-1 text-body text-slate-800 outline-none transition hover:border-slate-300 focus:ring-2 focus:ring-indigo-400'
+  'rounded-md border border-slate-200 bg-white px-1.5 py-1 text-body text-slate-800 outline-none transition hover:border-slate-300 focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11'
 const PRIMARY_CLS =
-  'rounded-md bg-indigo-600 px-2 py-1 font-medium text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40'
+  'tap rounded-md bg-indigo-600 px-2 py-1 font-medium text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40'
 const SECONDARY_CLS =
-  'flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900'
+  'tap flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900'
 const GHOST_CLS =
-  'flex items-center gap-1 rounded-md px-2 py-1 font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900'
+  'tap flex items-center gap-1 rounded-md px-2 py-1 font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900'
 const DANGER_CLS =
-  'flex items-center gap-1 rounded-md border border-rose-200 bg-white px-2 py-1 font-medium text-rose-600 transition hover:bg-rose-50'
+  'tap flex items-center gap-1 rounded-md border border-rose-200 bg-white px-2 py-1 font-medium text-rose-600 transition hover:bg-rose-50'
 
 /** What a refused roll-up says, in the reason the shared rule returned. */
 const PARENT_REFUSAL: Record<ParentRefusal, string> = {
@@ -77,6 +86,16 @@ export function BulkActions() {
 
   // A refusal is about the selection it was judged against, so it does not outlive it.
   useEffect(() => setParentRefused(null), [multiSelect])
+
+  // A handheld screen — narrow, or a phone on its side — has no room for the whole bar.
+  const compact = useHandheld()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  // The sheet belongs to this selection: one that ends closes it, and the next starts closed.
+  useEffect(() => {
+    if (multiSelect.length === 0) setSheetOpen(false)
+  }, [multiSelect.length])
+
+  const locks = usePresence((state) => state.locks)
 
   if (multiSelect.length === 0) return null
 
@@ -160,26 +179,23 @@ export function BulkActions() {
     )
   }
 
-
-  const locks = usePresence((state) => state.locks)
   // One held card refuses the whole selection: a bulk action that half-applied would be a worse
   // answer than one that said why it did not run.
   const held = multiSelect.map((id) => heldByOther(locks, id)).find(Boolean)
 
-  return (
-    <div data-bulk-actions className={BAR_CLS}>
-      <span className="flex items-center gap-1.5 font-semibold text-slate-800">
-        <CheckSquare size={15} className="shrink-0 text-indigo-600" /> {count} selected
-      </span>
+  const countLabel = (
+    <span className="flex items-center gap-1.5 font-semibold text-slate-800">
+      <CheckSquare size={15} className="shrink-0 text-indigo-600" /> {count} selected
+    </span>
+  )
+  const heldNotice = held && (
+    <span className="max-w-[280px] truncate text-meta text-amber-900" title="Moving is still allowed; changing what these cards say is not">
+      {held.holderName} has one of these open — it can still be moved
+    </span>
+  )
 
-      {held && (
-        <span className="max-w-[280px] truncate text-meta text-amber-900" title="Moving is still allowed; changing what these cards say is not">
-          {held.holderName} has one of these open — it can still be moved
-        </span>
-      )}
-
-      <span className="h-5 w-px bg-slate-200" />
-
+  const arrange = (
+    <>
       <label className={LABEL_CLS}>
         Move to
         <select
@@ -318,12 +334,16 @@ export function BulkActions() {
           Clear
         </button>
       </label>
+    </>
+  )
 
-      <span className="h-5 w-px bg-slate-200" />
-
+  // In the sheet, a confirmation takes the caret only after the sheet has handed it back.
+  const file = (action: () => void) => (compact ? closeThen(() => setSheetOpen(false), action) : action())
+  const fileAway = (
+    <>
       <button
         disabled={Boolean(held)}
-        onClick={requestArchive}
+        onClick={() => file(requestArchive)}
         className={SECONDARY_CLS}
         title={
           allComplete
@@ -336,19 +356,63 @@ export function BulkActions() {
       <button
         disabled={Boolean(held)}
         onClick={() =>
-          askConfirm({
-            title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
-            body: "This can't be undone.",
-            confirmLabel: `Delete ${count}`,
-            danger: true,
-            onConfirm: () => deleteItems(multiSelect),
-          })
+          file(() =>
+            askConfirm({
+              title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
+              body: "This can't be undone.",
+              confirmLabel: `Delete ${count}`,
+              danger: true,
+              onConfirm: () => deleteItems(multiSelect),
+            }),
+          )
         }
         className={DANGER_CLS}
         title="Delete the selected cards permanently"
       >
         <Trash2 size={13} /> Delete
       </button>
+    </>
+  )
+
+  if (compact) {
+    // A handheld screen has room for the count and two buttons. The actions are a sheet named for the
+    // selection, and Done ends it — the finger's Escape.
+    return (
+      <>
+        <div data-bulk-actions className={COMPACT_BAR_CLS}>
+          <span className="min-w-0 flex-1 truncate">{countLabel}</span>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={sheetOpen}
+            onClick={() => setSheetOpen(true)}
+            className={cn(SECONDARY_CLS, 'justify-center')}
+          >
+            <MoreHorizontal size={16} /> Actions
+          </button>
+          <button type="button" onClick={clearMultiSelect} className={cn(PRIMARY_CLS, 'tap flex items-center justify-center')}>
+            Done
+          </button>
+        </div>
+        <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={`${count} selected`}>
+          <div className="flex flex-col gap-3 px-4 py-3 [&>label]:grid [&>label]:grid-cols-[7rem_minmax(0,1fr)_auto] [&>label]:gap-2">
+            {heldNotice}
+            {arrange}
+            <div className="flex flex-wrap gap-2">{fileAway}</div>
+          </div>
+        </Sheet>
+      </>
+    )
+  }
+
+  return (
+    <div data-bulk-actions className={BAR_CLS}>
+      {countLabel}
+      {heldNotice}
+      <span className="h-5 w-px bg-slate-200" />
+      {arrange}
+      <span className="h-5 w-px bg-slate-200" />
+      {fileAway}
       <button onClick={clearMultiSelect} className={GHOST_CLS} title="Clear the selection (Esc)">
         <X size={13} /> Clear
       </button>

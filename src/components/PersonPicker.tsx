@@ -122,8 +122,8 @@ export function PersonPicker({ users, exclude = [], onPick, label, placeholder =
         className={cn(
           'w-full text-meta outline-none transition',
           bare
-            ? 'bg-transparent px-0.5 py-0.5 focus:ring-0'
-            : 'rounded-lg border border-slate-200 bg-white px-2 py-1 focus:ring-2 focus:ring-indigo-400',
+            ? 'bg-transparent px-0.5 py-0.5 focus:ring-0 pointer-coarse:min-h-11'
+            : 'rounded-lg border border-slate-200 bg-white px-2 py-1 focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11',
         )}
       />
 

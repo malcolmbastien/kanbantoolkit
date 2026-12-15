@@ -14,6 +14,7 @@ import { usePanScroll } from '@/lib/usePanScroll'
 import { useDrag } from '@/lib/drag'
 import { buildBoardModel } from '@/domain/boardModel'
 import type { Item, Placement } from '@/domain/types'
+import { COARSE_QUERY, matches } from '@/lib/viewport'
 import { countInLane, LaneBox, PAGED_SCROLL, type Ctx } from './board/LaneBox'
 import { FlowStrip } from './board/ColumnStrip'
 import { stripColumns } from '@/domain/columnStrip'
@@ -245,6 +246,9 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
       }
       dropCardAt(itemId, gap.laneId, gap.index)
     },
+    // A card held by touch and let go where it lifted asks for its menu: the long press a finger
+    // has instead of a right click.
+    onHoldRelease: (itemId, x, y) => openCardMenu(itemId, x, y),
   })
   const lifting = lift !== null
   // Measure before the lift's first render, while the card is still in its lane.
@@ -332,6 +336,12 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
           setParent(parentPick, itemId)
           cancelParentPick()
         }
+        return
+      }
+      // While a selection is being made by touch, a tap is how a card joins it or leaves it: a
+      // finger has no Shift. A mouse keeps opening the card, as it always has.
+      if (useStore.getState().multiSelect.length > 0 && matches(COARSE_QUERY)) {
+        toggleMultiSelect(itemId)
         return
       }
       openItem(itemId)

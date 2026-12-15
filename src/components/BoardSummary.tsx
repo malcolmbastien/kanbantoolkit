@@ -285,6 +285,8 @@ export function BoardSummary({
       const refusal = refusalUnder(x, y, itemId, false)
       if (refusal) announce(refusal.announcement)
     },
+    // Held by touch and let go in place: the initiative's menu, as on the cards flow.
+    onHoldRelease: (itemId, x, y) => useStore.getState().openCardMenu(itemId, x, y),
   })
   const [dropCell, setDropCell] = useState<{ cellId: string; index: number } | null>(null)
   // Measure before the lift's first render, while the card is still in its cell.

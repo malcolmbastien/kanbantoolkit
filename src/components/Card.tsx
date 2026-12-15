@@ -606,6 +606,14 @@ function DependencyCount({
 /** The ring a focused card wears — inside, so the board's geometry does not move. */
 const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500'
 
+/**
+ * A card that can be lifted. It leaves both pans to the browser — a swipe that starts on a card
+ * scrolls the flow sideways or the board down, and only a hold lifts it (`useCardLift`) — and a
+ * hold on it never selects its words or brings up the phone's callout, because a hold here means
+ * the card.
+ */
+const LIFTABLE = '[-webkit-touch-callout:none] pointer-coarse:select-none'
+
 /** The one badge that is allowed to shout: a card's own blockage, in the header's top-right. */
 const BLOCKED_BADGE = 'shrink-0 rounded bg-rose-600 px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide text-white shadow-sm'
 
@@ -801,7 +809,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           cardEdges,
           summary.done && 'bg-slate-50',
           FOCUS_RING,
-          draggable && !locked && !inert && 'touch-pan-y',
+          draggable && !locked && !inert && LIFTABLE,
           locked || inert
             ? 'cursor-default'
             : cn(
@@ -982,7 +990,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           cardEdges,
           summary.done && 'bg-slate-50',
           FOCUS_RING,
-          draggable && !locked && !inert && 'touch-pan-y',
+          draggable && !locked && !inert && LIFTABLE,
           locked || inert
             ? 'cursor-default'
             : cn(
@@ -1110,7 +1118,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         className={cn(
           'relative h-6 w-6 shrink-0 rounded-[5px] border-2 transition',
           FOCUS_RING,
-          draggable && !locked && !inert && 'touch-pan-y',
+          draggable && !locked && !inert && LIFTABLE,
           locked || inert ? 'cursor-default' : 'cursor-pointer hover:brightness-95',
           selectionCls,
           lockCls,
@@ -1265,7 +1273,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // lift aborts on `pointercancel`), while a horizontal swipe is the drag. Both axes ours
           // would make the board unscrollable from a card; both the browser's would make a card
           // undraggable.
-          draggable && !locked && !inert && 'touch-pan-y',
+          draggable && !locked && !inert && LIFTABLE,
           locked || inert
             ? 'cursor-default'
             : cn(
@@ -1470,7 +1478,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         cardEdges,
         summary.done && 'bg-slate-50',
         FOCUS_RING,
-        draggable && !locked && !inert && 'touch-pan-y',
+        draggable && !locked && !inert && LIFTABLE,
         locked || inert
           ? 'cursor-default'
           : cn(

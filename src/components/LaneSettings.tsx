@@ -1,3 +1,4 @@
+import { useTapToggle } from '@/lib/useTapToggle'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Info, Trash2 } from 'lucide-react'
 import type { Lane, LaneKind } from '@/domain/types'
@@ -14,9 +15,17 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
   const ref = useRef<HTMLButtonElement>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
 
-  const show = () => {
+  const place = () => {
     const r = ref.current?.getBoundingClientRect()
     if (r) setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
+  }
+  const tap = useTapToggle(ref, pos !== null, (open) => (open ? place() : setPos(null)))
+  // Hover and focus are a mouse's and a keyboard's; while a finger is in charge the tap decides.
+  const show = () => {
+    if (!tap.byTouch()) place()
+  }
+  const hide = () => {
+    if (!tap.byTouch()) setPos(null)
   }
 
   return (
@@ -26,9 +35,14 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
         type="button"
         onMouseEnter={show}
         onFocus={show}
-        onMouseLeave={() => setPos(null)}
-        onBlur={() => setPos(null)}
-        onClick={(e) => e.stopPropagation()}
+        onMouseLeave={hide}
+        onBlur={hide}
+        onPointerEnter={tap.onPointerEnter}
+        onPointerDown={tap.onPointerDown}
+        onClick={(e) => {
+          e.stopPropagation()
+          tap.onClick()
+        }}
         className={cn(
           'tap grid h-6 w-6 shrink-0 place-items-center rounded-md transition',
           onDark
