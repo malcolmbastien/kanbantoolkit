@@ -471,7 +471,7 @@ function BoundaryCard({
             event.stopPropagation()
             openItem(entry.dependency.id)
           }}
-          className="ml-auto flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          className="ml-auto flex shrink-0 items-center gap-0.5 rounded-md px-1 py-px pointer-coarse:min-h-6 text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
           title={`Open ${entry.dependency.title} on ${homeBoard}`}
         >
           Open <ArrowUpRight size={11} className="shrink-0" />

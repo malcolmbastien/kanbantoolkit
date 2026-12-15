@@ -85,7 +85,7 @@ export function AdminView() {
         <nav
           role="tablist"
           aria-label="Admin sections"
-          className="mt-3 flex flex-wrap gap-1 border-b border-slate-300"
+          className="mt-3 flex flex-wrap gap-1 border-b border-slate-300 phone:flex-nowrap phone:overflow-x-auto phone:overflow-y-hidden"
         >
           {tabs.map((entry, index) => (
             <button
@@ -98,7 +98,7 @@ export function AdminView() {
               onClick={() => setTab(entry.id)}
               onKeyDown={(event) => move(event, index)}
               className={cn(
-                '-mb-px border-b-2 px-2.5 py-1.5 text-meta font-medium',
+                'tap -mb-px shrink-0 whitespace-nowrap border-b-2 px-2.5 py-1.5 text-meta font-medium',
                 active === entry.id
                   ? 'border-indigo-600 text-indigo-700'
                   : 'border-transparent text-slate-600 hover:text-slate-900',
@@ -187,7 +187,7 @@ function SnapshotsPanel() {
             No snapshots yet. One is written a minute after you start changing the workspace.
           </p>
         ) : (
-          <ul className="mt-1.5 max-h-80 divide-y divide-slate-100 overflow-auto rounded border border-slate-200">
+          <ul className="mt-1.5 max-h-80 divide-y divide-slate-100 overflow-auto rounded-md border border-slate-200">
             {snapshots.map((snap) => (
               <li key={snap.id} className="flex items-center gap-2 px-2 py-1 text-meta">
                 <span className="min-w-0 flex-1 truncate text-slate-700" title={new Date(snap.at).toLocaleString()}>
@@ -195,7 +195,7 @@ function SnapshotsPanel() {
                 </span>
                 <button
                   onClick={() => void restoreSnapshot(snap)}
-                  className="shrink-0 rounded border border-slate-300 px-1.5 py-0.5 font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="tap shrink-0 rounded-md border border-slate-300 px-1.5 py-0.5 font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                   title={`Restore the workspace as it was at ${new Date(snap.at).toLocaleString()}`}
                 >
                   Restore

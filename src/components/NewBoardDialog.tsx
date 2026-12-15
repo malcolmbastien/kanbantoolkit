@@ -107,7 +107,7 @@ export function NewBoardDialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="shrink-0 rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+            className="tap shrink-0 rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
           >
             <X size={16} />
           </button>
@@ -122,14 +122,14 @@ export function NewBoardDialog({
               onChange={(e) => setName(e.target.value)}
               placeholder="Board name…"
               aria-label="New board name"
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-300"
+              className="tap rounded-lg border border-slate-300 px-2.5 py-1.5 text-meta outline-none focus:ring-2 focus:ring-indigo-300"
             />
           </label>
 
           {template ? (
             <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 px-3 py-2.5">
               <div className="flex items-center gap-2">
-                <span className={cn('rounded px-1.5 py-px text-micro font-bold uppercase tracking-wide', (BAND_STYLES[template.band] ?? BAND_STYLES.team).chip)}>
+                <span className={cn('rounded-md px-1.5 py-px text-micro font-bold uppercase tracking-wide', (BAND_STYLES[template.band] ?? BAND_STYLES.team).chip)}>
                   {(BAND_STYLES[template.band] ?? BAND_STYLES.team).label}
                 </span>
                 <span className="text-meta font-semibold text-slate-800">{template.name}</span>
@@ -142,7 +142,7 @@ export function NewBoardDialog({
                 <button
                   type="button"
                   onClick={onBrowseTemplates}
-                  className="mt-1 text-micro font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-800"
+                  className="tap mt-1 text-micro font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-800"
                 >
                   Choose a different template
                 </button>
@@ -201,7 +201,7 @@ export function NewBoardDialog({
             <button
               type="button"
               onClick={onBrowseTemplates}
-              className="mr-auto flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+              className="tap mr-auto flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
               title="Browse the board designs and create from one"
             >
               <LayoutTemplate size={13} aria-hidden /> Start from a template…
@@ -210,14 +210,14 @@ export function NewBoardDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
+            className="tap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!name.trim()}
-            className="rounded-md bg-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-40"
+            className="tap rounded-md bg-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-40"
           >
             Create board
           </button>

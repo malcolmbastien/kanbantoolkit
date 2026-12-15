@@ -5,7 +5,7 @@ import { cardsFlows } from '@/domain/flows'
 import { effectiveStage, leafLanes } from '@/domain/lanes'
 import { KIND_LABEL, rankEntries, type PaletteEntry, type PaletteKind } from '@/domain/palette'
 import { openShortcuts } from '@/lib/shortcutDialog'
-import { PALETTE_EVENT } from '@/lib/shellEvents'
+import { PALETTE_EVENT, takePaletteRequest } from '@/lib/shellEvents'
 import { useCoarsePointer } from '@/lib/viewport'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
@@ -105,12 +105,19 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
     }
     // A touch screen has no ⌘K: More's Commands asks for the palette by event instead.
     const show = () => {
+      takePaletteRequest()
       setOpen(true)
       setQuery('')
       setActive(0)
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener(PALETTE_EVENT, show)
+    // The request can arrive while this lazy chunk is still loading; take it now if so.
+    if (takePaletteRequest()) {
+      setOpen(true)
+      setQuery('')
+      setActive(0)
+    }
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener(PALETTE_EVENT, show)

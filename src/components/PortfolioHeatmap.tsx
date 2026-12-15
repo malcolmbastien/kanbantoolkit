@@ -29,7 +29,7 @@ export function PortfolioHeatmap({ heatmap }: { heatmap: Heatmap }) {
         </h2>
       </div>
 
-      <div className="overflow-x-auto">
+      <div data-heatmap-scroll className="overflow-x-auto">
         <table className="w-full min-w-[46rem] border-collapse text-meta">
           <caption className="sr-only">
             Objectives by period, with the period's window, coverage, progress and health. Each row is a way into the
@@ -37,7 +37,7 @@ export function PortfolioHeatmap({ heatmap }: { heatmap: Heatmap }) {
           </caption>
           <thead className="bg-slate-50 text-left text-micro font-semibold uppercase tracking-wide text-slate-500">
             <tr>
-              <th scope="col" className="px-3 py-1.5">Objective</th>
+              <th scope="col" className="sticky left-0 z-10 bg-slate-50 px-3 py-1.5">Objective</th>
               <th scope="col" className="px-3 py-1.5">Period</th>
               <th scope="col" className="px-3 py-1.5">Coverage</th>
               <th scope="col" className="px-3 py-1.5">Progress</th>
@@ -62,10 +62,13 @@ function Row({ row, onOpen }: { row: PortfolioRow; onOpen: () => void }) {
 
   return (
     <tr data-portfolio-row={row.objective.id} data-risk={row.risk} className={cn('border-t border-slate-100 align-top', risk.row)}>
-      <th scope="row" className="max-w-[18rem] px-3 py-2 text-left font-normal">
+      {/* The objective stays in view while the readings scroll past it on a narrow window, so the
+          cell is opaque, and the row's tint is laid over it again rather than lost. */}
+      <th scope="row" className="sticky left-0 z-10 max-w-[18rem] bg-white px-3 py-2 text-left font-normal phone:max-w-[9rem]">
+        <span aria-hidden className={cn('pointer-events-none absolute inset-0', risk.row)} />
         <button
           onClick={onOpen}
-          className="block max-w-full truncate text-left font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline"
+          className="tap relative block max-w-full truncate text-left font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline"
           title={`Read ${row.objective.title} in its flow below`}
         >
           {row.objective.title}
@@ -101,7 +104,7 @@ function Row({ row, onOpen }: { row: PortfolioRow; onOpen: () => void }) {
       </td>
       <td className="px-3 py-2">
         {health ? (
-          <span className={cn('inline-block rounded px-1.5 py-px text-micro font-semibold ring-1', health.chip)}>{health.label}</span>
+          <span className={cn('inline-block rounded-md px-1.5 py-px text-micro font-semibold ring-1', health.chip)}>{health.label}</span>
         ) : (
           <span className="text-slate-400">—</span>
         )}

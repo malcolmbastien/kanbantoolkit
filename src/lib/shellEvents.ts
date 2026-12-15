@@ -9,8 +9,20 @@
 export const PALETTE_EVENT = 'kanbantoolkit:palette'
 export const ACCOUNT_EVENT = 'kanbantoolkit:account'
 
+// The palette is a lazy chunk: on a fresh load its listener can arrive after the first request.
+// Remember the request until either the listener takes it or the palette mounts and collects it.
+let palettePending = false
+
 export function openCommandPalette(): void {
+  palettePending = true
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(PALETTE_EVENT))
+}
+
+/** Take the pending palette request, if any. */
+export function takePaletteRequest(): boolean {
+  const pending = palettePending
+  palettePending = false
+  return pending
 }
 
 export function openAccountMenu(): void {

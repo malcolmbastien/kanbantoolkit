@@ -16,18 +16,20 @@ import {
 import { BAND_STYLES } from './BandBadge'
 import { StageProgressBar, stageCountsOf } from './StageProgressBar'
 import { PRIORITY_META } from './PriorityBadge'
-import { rollupOf, type Graph } from '@/domain/derive'
+import { rollupOf, type Graph, type Rollup } from '@/domain/derive'
 import { buildBoardModel } from '@/domain/boardModel'
 import { indexBoards } from '@/domain/lookups'
 import { boardInitiatives, initiativeTypeById, isAggregating, isPortfolio, portfolioInitiatives } from '@/domain/board'
 import { ATTENTION_TILES, boardAttention, linkedBoardAttention, type AttentionKey } from '@/domain/attention'
-import { HEALTH_META, initiativeHealth } from '@/domain/health'
+import { HEALTH_META, initiativeHealth, type HealthFlagInfo } from '@/domain/health'
 import { STAGE_LABELS, subtreeIds, topLevelLanes } from '@/domain/lanes'
 import { laneAges, medianOf, STALE_AFTER_DAYS } from '@/domain/filters'
 import { BAND_ACCENT, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_COLOR, stageChip } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
-import type { Stage } from '@/domain/types'
+import { usePhone } from '@/lib/viewport'
+import { RowList, RowListItem } from './RowList'
+import type { Item, Stage } from '@/domain/types'
 import { cardsFlows } from '@/domain/flows'
 import { dueLabel, dueState, dueWhy } from '@/domain/due'
 
@@ -100,6 +102,7 @@ function formatDate(iso?: string): string {
  * something different to a team, a programme and a portfolio.
  */
 export function ManagementDashboard({ boardId }: { boardId: string }) {
+  const phone = usePhone()
   const items = useStore((s) => s.items)
   const edges = useStore((s) => s.edges)
   const links = useStore((s) => s.links)
@@ -262,6 +265,21 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
 
   // Needs attention — on a coordination board this is the filter over the Initiatives table;
   // on a team board it is its own review list of cards.
+  // A review row opens its item where it lives: on another board, that board; with the board view
+  // asked for, the board behind the panel.
+  const openAttentionRow = (id: string, rowBoardId: string | undefined, boardView: boolean) => {
+    if (rowBoardId && rowBoardId !== boardId) {
+      selectBoard(rowBoardId)
+      setView('board')
+      openItem(id)
+    } else if (boardView) {
+      setView('board')
+      openItem(id)
+    } else {
+      openItem(id)
+    }
+  }
+
   const attentionBlock = (
         <section className="mb-4 mt-4">
           <div className="mb-2 flex flex-wrap items-end gap-x-4 gap-y-1">
@@ -369,14 +387,80 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                   <button
                     type="button"
                     onClick={() => setAttentionFilter(null)}
-                    className="ml-auto rounded border border-slate-300 bg-white px-2 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
+                    className="tap ml-auto rounded-md border border-slate-300 bg-white px-2 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
                   >
                     Clear filter
                   </button>
                 )}
               </div>
 
-              {!filtersInitiatives && (
+              {!filtersInitiatives && phone && (
+                <RowList label={linkedAttention ? 'Initiatives to review' : 'Items to review'}>
+                  {visibleRows.map(({ item, boardId: rowBoardId, status, stage: rowStage, ageDays: age, signals }) => {
+                    const kind = initiativeTypeById(boards, item.initiativeTypeId)
+                    const priority = item.priority ? PRIORITY_META[item.priority] : undefined
+                    const rowBoardName = linkedAttention && rowBoardId ? boardIndex.get(rowBoardId)?.name : undefined
+                    const where = rowBoardName ?? board?.name ?? 'the board'
+                    return (
+                      <RowListItem
+                        key={item.id}
+                        data-item-row={item.id}
+                        selected={selectedItemId === item.id}
+                        onOpen={() => openAttentionRow(item.id, rowBoardId, false)}
+                        title={item.title}
+                        meta={
+                          <>
+                            {rowStage ? (
+                              <span
+                                data-attention-status={rowStage}
+                                className={cn('whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-bold', stageChip(rowStage))}
+                              >
+                                {status}
+                              </span>
+                            ) : (
+                              <span>{status}</span>
+                            )}
+                            {kind && (
+                              <span
+                                data-attention-kind={kind.id}
+                                className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
+                                style={{ backgroundColor: kind.color, color: '#fff' }}
+                              >
+                                {kind.name}
+                              </span>
+                            )}
+                            {priority && <span data-priority={item.priority}>{priority.label} priority</span>}
+                            {age !== undefined && <span className="tabular-nums">{age}d in its lane</span>}
+                            {rowBoardName && <span data-attention-board>{rowBoardName}</span>}
+                            {signals.map((signal) => (
+                              <span key={signal.key} title={signal.why} className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[signal.tone])}>
+                                {signal.label}
+                              </span>
+                            ))}
+                          </>
+                        }
+                        actions={
+                          <button
+                            type="button"
+                            onClick={() => openAttentionRow(item.id, rowBoardId, true)}
+                            title={`Open on ${where}`}
+                            aria-label={`Open ${item.title} on ${where}`}
+                            className="tap grid place-items-center rounded-md p-1.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                          >
+                            <SquareArrowOutUpRight size={15} />
+                          </button>
+                        }
+                      />
+                    )
+                  })}
+                  {visibleRows.length === 0 && (
+                    <li className="px-4 py-6 text-center text-meta text-slate-600">
+                      {linkedAttention ? 'No linked initiative carries this signal.' : 'No item carries this signal.'}
+                    </li>
+                  )}
+                </RowList>
+              )}
+              {!filtersInitiatives && !phone && (
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-100 text-micro uppercase tracking-wide text-slate-600">
@@ -397,18 +481,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                     const PriorityIcon = priority?.icon
                     const rowBoard = linkedAttention && rowBoardId ? boardIndex.get(rowBoardId) : undefined
                     const rowBoardName = rowBoard?.name
-                    const openRow = (boardView: boolean) => {
-                      if (rowBoardId && rowBoardId !== boardId) {
-                        selectBoard(rowBoardId)
-                        setView('board')
-                        openItem(item.id)
-                      } else if (boardView) {
-                        setView('board')
-                        openItem(item.id)
-                      } else {
-                        openItem(item.id)
-                      }
-                    }
+                    const openRow = (boardView: boolean) => openAttentionRow(item.id, rowBoardId, boardView)
                     return (
                       <tr
                         key={item.id}
@@ -424,7 +497,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                             <div className="flex items-center gap-1.5">
                               <span
                                 data-attention-kind={kind.id}
-                                className="rounded px-1 py-px text-micro font-bold uppercase tracking-wide"
+                                className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
                                 style={{ backgroundColor: kind.color, color: '#fff' }}
                               >
                                 {kind.name}
@@ -463,7 +536,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                             <span
                               data-attention-status={rowStage}
                               className={cn(
-                                'inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 text-micro font-bold',
+                                'inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-bold',
                                 stageChip(rowStage),
                               )}
                             >
@@ -509,7 +582,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                             }}
                             title={`Open on ${rowBoardName ?? board?.name ?? 'the board'}`}
                             aria-label={`Open ${item.title} on ${rowBoardName ?? board?.name ?? 'the board'}`}
-                            className="rounded p-1.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                            className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
                           >
                             <SquareArrowOutUpRight size={13} />
                           </button>
@@ -539,7 +612,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
         <div className={cn('mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-lg border px-4 py-3', accent.section)}>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className={cn('rounded px-1.5 py-px text-micro font-bold uppercase tracking-wide', bandStyle.chip)}>
+              <span className={cn('rounded-md px-1.5 py-px text-micro font-bold uppercase tracking-wide', bandStyle.chip)}>
                 {bandStyle.label}
               </span>
               <span className="flex items-center gap-1 text-meta font-bold uppercase tracking-wide text-slate-600">
@@ -696,6 +769,84 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
             <span className="ml-auto text-meta text-slate-500">Rolled up from the work below</span>
           </div>
           <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+          {phone ? (
+            <RowList label="Initiatives">
+              {visibleInitiatives.map(({ item, roll, due, childInits, health }) => {
+                const kind = initiativeTypeById(boards, item.initiativeTypeId)
+                const bucket = roll.bucket as Stage
+                return (
+                  <RowListItem
+                    key={item.id}
+                    data-item-row={item.id}
+                    selected={selectedItemId === item.id}
+                    onOpen={() => openItem(item.id)}
+                    title={item.title}
+                    meta={
+                      <>
+                        <span
+                          data-status-level={bucket}
+                          className={cn('whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-bold', stageChip(bucket))}
+                        >
+                          {STAGE_LABELS[bucket]}
+                        </span>
+                        <span
+                          data-health-level={health.level}
+                          className={cn(
+                            'rounded-md px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide ring-1',
+                            HEALTH_META[health.level].chip,
+                          )}
+                        >
+                          {HEALTH_META[health.level].label}
+                        </span>
+                        {kind && (
+                          <span
+                            data-initiative-kind={kind.id}
+                            className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
+                            style={{ backgroundColor: kind.color, color: '#fff' }}
+                          >
+                            {kind.name}
+                          </span>
+                        )}
+                        {childInits > 0 && <span>{childInitiativesLabel(childInits)}</span>}
+                      </>
+                    }
+                  >
+                    {/* The plan and the promise, as the table's Dates column says them. */}
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-meta text-slate-700">
+                      {(item.targetStartDate || item.targetEndDate) && (
+                        <span data-date="target" title="The target window is the plan." className="inline-flex items-baseline gap-1">
+                          <span className="text-micro font-semibold uppercase tracking-wide text-slate-500">Target</span>
+                          <TargetWindow item={item} />
+                        </span>
+                      )}
+                      {due && (
+                        <span data-date="due" title={dueWhy(due)} className={cn('whitespace-nowrap', DUE_TEXT[due.tone])}>
+                          <span className="text-micro font-semibold uppercase tracking-wide text-slate-500">Due</span>{' '}
+                          {formatDate(item.dueDate)}
+                          {due.tone !== 'later' && <span> · {dueLabel(due)}</span>}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <StageProgressBar counts={stageCountsOf(roll)} className="min-w-0 flex-1" height="h-1.5" />
+                      <span data-initiative-percent className="shrink-0 text-meta font-bold tabular-nums text-slate-700">
+                        {roll.percent}%
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-micro text-slate-600">
+                      <RollupCounts roll={roll} />
+                    </div>
+                    <HealthFlags flags={health.flags} itemsById={model.itemsById} inline className="mt-1" />
+                  </RowListItem>
+                )
+              })}
+              {visibleInitiatives.length === 0 && (
+                <li className="px-4 py-8 text-center text-meta text-slate-600">
+                  {rows.length === 0 ? 'No initiatives on this board yet.' : 'No initiative carries this signal.'}
+                </li>
+              )}
+            </RowList>
+          ) : (
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-100 text-micro uppercase tracking-wide text-slate-600">
@@ -725,7 +876,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                         <div className="flex items-center gap-1.5">
                           <span
                             data-initiative-kind={kind.id}
-                            className="rounded px-1 py-px text-micro font-bold uppercase tracking-wide"
+                            className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
                             style={{ backgroundColor: kind.color, color: '#fff' }}
                           >
                             {kind.name}
@@ -734,11 +885,8 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                       )}
                       <div className="truncate text-body font-semibold text-slate-800">{item.title}</div>
                       {childInits > 0 && (
-                        <div
-                          className="mt-0.5 truncate text-micro text-slate-600"
-                          title={`${childInits} child initiative${childInits === 1 ? '' : 's'}`}
-                        >
-                          {childInits} child initiative{childInits === 1 ? '' : 's'}
+                        <div className="mt-0.5 truncate text-micro text-slate-600" title={childInitiativesLabel(childInits)}>
+                          {childInitiativesLabel(childInits)}
                         </div>
                       )}
                     </td>
@@ -749,8 +897,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                         <span className="w-9 text-right text-meta font-bold tabular-nums text-slate-600">{roll.percent}%</span>
                       </div>
                       <div className="mt-0.5 text-micro text-slate-600">
-                        {roll.done} of {roll.total} done
-                        {roll.inProgress > 0 ? ` · ${roll.inProgress} active` : ''}
+                        <RollupCounts roll={roll} />
                       </div>
                     </td>
 
@@ -771,21 +918,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                           <CalendarClock size={12} />
                         </span>
                         <span className="min-w-0 text-meta text-slate-700">
-                          {item.targetStartDate && item.targetEndDate ? (
-                            // Wrap at the arrow, never inside a date: each is one unbreakable
-                            // piece, and both start in the same value column as the Due date.
-                            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
-                              <span data-date-part="start" className="whitespace-nowrap">{formatDate(item.targetStartDate)}</span>
-                              <span aria-hidden className="text-slate-400">→</span>
-                              <span data-date-part="end" className="whitespace-nowrap">{formatDate(item.targetEndDate)}</span>
-                            </span>
-                          ) : item.targetEndDate ? (
-                            <span data-date-part="end" className="whitespace-nowrap">{formatDate(item.targetEndDate)}</span>
-                          ) : item.targetStartDate ? (
-                            <span data-date-part="start" className="whitespace-nowrap">From {formatDate(item.targetStartDate)}</span>
-                          ) : (
-                            <span className="text-slate-500">Not set</span>
-                          )}
+                          <TargetWindow item={item} />
                         </span>
                       </div>
                       <div
@@ -819,7 +952,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                       <span
                         data-status-level={bucket}
                         className={cn(
-                          'inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 text-micro font-bold',
+                          'inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-bold',
                           stageChip(bucket),
                         )}
                       >
@@ -835,41 +968,13 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                         <span
                           data-health-level={health.level}
                           className={cn(
-                            'shrink-0 rounded px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide ring-1',
+                            'shrink-0 rounded-md px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide ring-1',
                             HEALTH_META[health.level].chip,
                           )}
                         >
                           {HEALTH_META[health.level].label}
                         </span>
-                        {health.flags.length > 0 && (
-                          <div
-                            data-health-warnings
-                            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-slate-600"
-                          >
-                            {health.flags.map((f) => {
-                              const named = (f.items ?? [])
-                                .map((id) => model.itemsById.get(id)?.title)
-                                .filter((title): title is string => Boolean(title))
-                              const title = named.length
-                                ? `${f.why} — ${named.slice(0, 3).join(', ')}${named.length > 3 ? ` +${named.length - 3} more` : ''}`
-                                : f.why
-                              return (
-                                <span
-                                  key={f.flag}
-                                  data-health-warning={f.flag}
-                                  title={title}
-                                  className="inline-flex items-center gap-1 whitespace-nowrap"
-                                >
-                                  <span
-                                    aria-hidden
-                                    className={cn('h-1.5 w-1.5 shrink-0 rounded-full', f.tone === 'risk' ? 'bg-rose-500' : 'bg-amber-500')}
-                                  />
-                                  {f.label}
-                                </span>
-                              )
-                            })}
-                          </div>
-                        )}
+                        <HealthFlags flags={health.flags} itemsById={model.itemsById} />
                       </div>
                     </td>
                   </tr>
@@ -884,6 +989,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
               )}
             </tbody>
           </table>
+          )}
           </div>
         </section>
 
@@ -906,6 +1012,92 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: 'em
         {value}
       </div>
       <div className="text-micro uppercase tracking-wide text-slate-600">{label}</div>
+    </div>
+  )
+}
+
+// The cell bodies of the Initiatives table, shared with the phone's list so the two read the same.
+
+/** An initiative's target window — the plan a management surface reads — in the table's words. */
+function TargetWindow({ item }: { item: Pick<Item, 'targetStartDate' | 'targetEndDate'> }) {
+  if (item.targetStartDate && item.targetEndDate) {
+    // Wrap at the arrow, never inside a date: each is one unbreakable piece.
+    return (
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+        <span data-date-part="start" className="whitespace-nowrap">{formatDate(item.targetStartDate)}</span>
+        <span aria-hidden className="text-slate-400">→</span>
+        <span data-date-part="end" className="whitespace-nowrap">{formatDate(item.targetEndDate)}</span>
+      </span>
+    )
+  }
+  if (item.targetEndDate) return <span data-date-part="end" className="whitespace-nowrap">{formatDate(item.targetEndDate)}</span>
+  if (item.targetStartDate)
+    return <span data-date-part="start" className="whitespace-nowrap">From {formatDate(item.targetStartDate)}</span>
+  return <span className="text-slate-500">Not set</span>
+}
+
+/** "2 of 5 done · 1 active": the counts beside the percentage. */
+function RollupCounts({ roll }: { roll: Rollup }) {
+  return (
+    <>
+      {roll.done} of {roll.total} done
+      {roll.inProgress > 0 ? ` · ${roll.inProgress} active` : ''}
+    </>
+  )
+}
+
+function childInitiativesLabel(count: number): string {
+  return `${count} child initiative${count === 1 ? '' : 's'}`
+}
+
+/** The items a health rule found, as the table's title names them: three, then a count. */
+function flagNames(flag: HealthFlagInfo, itemsById: ReadonlyMap<string, Item>): string {
+  const named = (flag.items ?? [])
+    .map((id) => itemsById.get(id)?.title)
+    .filter((title): title is string => Boolean(title))
+  return named.length ? `${named.slice(0, 3).join(', ')}${named.length > 3 ? ` +${named.length - 3} more` : ''}` : ''
+}
+
+/**
+ * The health rules behind the level. The table keeps each to one line and names the items in its
+ * title; the list has no hover, so it names them in words and wraps.
+ */
+function HealthFlags({
+  flags,
+  itemsById,
+  inline = false,
+  className,
+}: {
+  flags: HealthFlagInfo[]
+  itemsById: ReadonlyMap<string, Item>
+  /** Name the items in the text rather than only in the title. */
+  inline?: boolean
+  className?: string
+}) {
+  if (flags.length === 0) return null
+  return (
+    <div data-health-warnings className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-slate-600', className)}>
+      {flags.map((f) => {
+        const names = flagNames(f, itemsById)
+        return (
+          <span
+            key={f.flag}
+            data-health-warning={f.flag}
+            title={names ? `${f.why} — ${names}` : f.why}
+            className={cn('inline-flex gap-1', inline ? 'items-start [overflow-wrap:anywhere]' : 'items-center whitespace-nowrap')}
+          >
+            <span
+              aria-hidden
+              // A wrapped warning keeps its dot on the first line, beside the words it marks.
+              className={cn('h-1.5 w-1.5 shrink-0 rounded-full', inline && 'mt-[calc(0.5lh-3px)]', f.tone === 'risk' ? 'bg-rose-500' : 'bg-amber-500')}
+            />
+            <span>
+              {f.label}
+              {inline && names && <span data-health-warning-items className="text-slate-500"> — {names}</span>}
+            </span>
+          </span>
+        )
+      })}
     </div>
   )
 }

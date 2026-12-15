@@ -16,7 +16,7 @@ export function ImportBoardButton({ className, label = 'Import board…' }: { cl
       <button
         onClick={() => setOpen(true)}
         className={cn(
-          'flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700',
+          'tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700',
           className,
         )}
         title="Bring a Trello board or a Jira CSV in as one board"

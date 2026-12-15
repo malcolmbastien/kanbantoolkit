@@ -282,6 +282,43 @@ end dates once, and every objective committed for it is due then. An objective h
 its own. [Board types](board-types.md) walks through periods, key results and mapping an initiative to
 an objective.
 
+## On a phone
+
+A phone is for looking things up and for small changes: moving a card, writing a comment, setting a
+field. The layout changes below 640 px wide, and it changes in a window that is wide but short, such as
+a phone turned sideways. Nothing is stored differently, and a wide window with a mouse looks and
+behaves as before.
+
+The top bar is one row: the board's name, **New**, the inbox and **More**. The views — Board, Dashboard,
+Timeline and the rest — are a bar at the bottom of the screen, with the current one marked. **More**
+holds what the narrow bar leaves out: the search over the workspace, **Commands**, **Archive**, **My
+work**, **Board settings** and **Edit board**. Menus open as sheets from the bottom edge, with a
+**Close**; a tap outside them, or Back, returns. The card panel, **Filters**, the activity list and
+**My work** cover the whole screen, and what is behind them waits until you close them.
+
+A flow shows **one column at a time**. A strip above it lists the flow's columns in order; tap one to
+bring it into view, or swipe the board sideways. A column that is collapsed is in the strip and is not a
+page. At **Mini** the columns all show at once, as an overview, and a column's name may wrap onto two
+lines. The **Detail** button in the toolbar sets the level, and **Board actions** holds the rest of the
+toolbar.
+
+To move a card, **press and hold** it for a moment: it lifts. Drag it to the cell you want, or hold it at the
+edge of the flow and the board pages to the next column; hold it at the top or bottom
+of the board and the board scrolls. Let go to drop it. A press that you let go without moving opens the
+card's menu instead, and a swipe that starts on a card scrolls the board and lifts nothing. If you would
+rather not drag, the card's menu has **Move to**, which lists every column the card can go to, and the
+card panel has a **Column** control beside **Status** on every device. A mouse still drags after a few
+pixels, as on a wide screen.
+
+All of these go through the same rule as a drag with a mouse: a column's WIP limit and
+the reason dialog apply, and a move that is refused says why.
+
+**Select** in the card's menu starts a selection. While one exists, a tap adds or removes a card, and the
+bar at the bottom shows how many are chosen, **Actions** and **Done**.
+
+A phone is not for designing a board. **Edit board** is in **More**, and it works, but splitting a
+column, setting limits and arranging lanes is work for a wide window, where the whole flow is in view.
+
 ## Keeping a copy
 
 A **template** is a board design without its work, and only the two boards that *have* a design can

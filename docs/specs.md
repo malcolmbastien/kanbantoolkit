@@ -19,6 +19,7 @@ to.
 | [`dashboard-health`](../openspec/specs/dashboard-health/spec.md) | Dashboard status, attention signals and the separation of health level from warning reasons. |
 | [`card-alerts`](../openspec/specs/card-alerts/spec.md) | Where a card shows blocked and warning state at each detail level. |
 | [`timeline`](../openspec/specs/timeline/spec.md) | A Program board's timeline: swimlanes, dated descendants, the axis and its controls. |
+| [`phone-layout`](../openspec/specs/phone-layout/spec.md) | The phone shell, one column at a time, moving a card by touch, and the touch and type floors. |
 | [`auth-access`](../openspec/specs/auth-access/spec.md) | What an instance refuses at boot, which address a request is counted from, and when an issuer's address is trusted. |
 | [`api-limits`](../openspec/specs/api-limits/spec.md) | Request-body ceilings per route and the `413` answer. |
 | [`integrations`](../openspec/specs/integrations/spec.md) | Where a webhook may be delivered and which profile pictures are accepted. |

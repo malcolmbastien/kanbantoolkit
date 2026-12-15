@@ -140,7 +140,10 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
         id={`objective-${o.id}`}
         data-objective-id={o.id}
         data-objective-group={o.title}
-        className="flex scroll-mt-2 flex-col overflow-hidden rounded-lg border border-slate-300 border-l-4 border-l-violet-500 bg-white shadow-sm"
+        // A flow in here sits inside the card's border and padding, 2.5rem narrower than a board's
+        // own flow, so a page of it is that much narrower: a whole column fits, and the next one's
+        // edge is still in view.
+        className="flex scroll-mt-2 flex-col overflow-hidden [--spacing-lane-page:min(calc(86vw-2.5rem),22rem)] rounded-lg border border-slate-300 border-l-4 border-l-violet-500 bg-white shadow-sm"
       >
         <div className="flex items-center gap-2 border-b border-violet-100 bg-violet-50/70 px-3 py-2">
           <Target size={15} className="shrink-0 text-violet-600" />
@@ -149,7 +152,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
               value={o.title}
               onChange={(e) => updateObjective(o.id, { title: e.target.value })}
               aria-label={`Title of ${o.title}`}
-              className="min-w-0 flex-1 rounded border border-transparent bg-transparent text-heading font-semibold tracking-tight text-slate-900 hover:border-violet-200 focus:border-indigo-300 focus:outline-none"
+              className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent text-heading font-semibold tracking-tight text-slate-900 hover:border-violet-200 focus:border-indigo-300 focus:outline-none"
             />
           ) : (
             <span className="min-w-0 flex-1 truncate text-left text-heading font-semibold tracking-tight text-slate-900">
@@ -171,7 +174,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
           )}
           {editing ? (
             <>
-              <Suspense fallback={<span className={cn('h-5 w-16 shrink-0 rounded', OBJECTIVE_STATUS_STYLES[o.status])} />}>
+              <Suspense fallback={<span className={cn('h-5 w-16 shrink-0 rounded-md', OBJECTIVE_STATUS_STYLES[o.status])} />}>
                 <ObjectiveStatusPicker
                   value={o.status}
                   onChange={(status) => updateObjective(o.id, { status })}
@@ -183,7 +186,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                 disabled={peerIndex <= 0}
                 aria-label={`Move ${o.title} up`}
                 title="Move this objective up"
-                className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
               >
                 <ChevronUp size={13} />
               </button>
@@ -192,7 +195,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                 disabled={peerIndex < 0 || peerIndex >= peers.length - 1}
                 aria-label={`Move ${o.title} down`}
                 title="Move this objective down"
-                className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
               >
                 <ChevronDown size={13} />
               </button>
@@ -200,13 +203,13 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                 onClick={() => removeObjective(o.id)}
                 aria-label={`Delete ${o.title}`}
                 title="Delete this objective"
-                className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-600 transition hover:bg-rose-50 hover:text-rose-600"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-600 transition hover:bg-rose-50 hover:text-rose-600"
               >
                 <Trash2 size={12} />
               </button>
             </>
           ) : (
-            <span className={cn('inline-flex shrink-0 items-center gap-1 rounded px-1 py-px text-micro font-semibold uppercase ring-1', OBJECTIVE_STATUS_STYLES[o.status])}>
+            <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-px text-micro font-semibold uppercase ring-1', OBJECTIVE_STATUS_STYLES[o.status])}>
               <span className={cn('h-1.5 w-1.5 rounded-full', OBJECTIVE_STATUS_DOT[o.status])} aria-hidden="true" />
               {OBJECTIVE_STATUS_LABELS[o.status]}
             </span>
@@ -223,7 +226,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                 aria-label={`Description of ${o.title}`}
                 placeholder="What this objective means…"
                 rows={2}
-                className="min-w-0 resize-y rounded border border-slate-200 px-1.5 py-1 text-meta text-slate-700 placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:outline-none"
+                className="min-w-0 resize-y rounded-md border border-slate-200 px-1.5 py-1 text-meta text-slate-700 placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:outline-none"
               />
             </label>
           ) : (
@@ -240,7 +243,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                       value={k.title}
                       onChange={(e) => updateKeyResult(k.id, { title: e.target.value })}
                       aria-label={`Key result ${k.title}`}
-                      className="min-w-0 flex-1 rounded border border-transparent px-1 py-px text-meta text-slate-700 hover:border-slate-200 focus:border-indigo-300 focus:outline-none"
+                      className="min-w-0 flex-1 rounded-md border border-transparent px-1 py-px text-meta text-slate-700 hover:border-slate-200 focus:border-indigo-300 focus:outline-none"
                     />
                     <button
                       onClick={() => removeKeyResult(k.id)}
@@ -257,7 +260,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                   value={krDraft[o.id] ?? ''}
                   onChange={(e) => setKrDraft((draft) => ({ ...draft, [o.id]: e.target.value }))}
                   placeholder="Add a key result…"
-                  className="min-w-0 flex-1 rounded border border-slate-200 px-1.5 py-0.5 text-meta"
+                  className="min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-0.5 text-meta"
                 />
                 <button
                   disabled={(krDraft[o.id] ?? '').trim().length < 2}
@@ -265,7 +268,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                     addKeyResult(o.id, (krDraft[o.id] ?? '').trim())
                     setKrDraft((draft) => ({ ...draft, [o.id]: '' }))
                   }}
-                  className="flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
+                  className="flex items-center gap-1 rounded-md bg-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
                 >
                   <Plus size={11} /> Add
                 </button>
@@ -305,7 +308,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
               The columns appear when there is something to read in them; an objective nobody
               serves says so in words instead of drawing four empty boxes. */}
           {unservedIds.has(o.id) && (
-            <div className="flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-meta text-amber-800">
+            <div className="flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-meta text-amber-800">
               <TriangleAlert size={11} className="shrink-0" /> No initiative is mapped to this objective.
             </div>
           )}

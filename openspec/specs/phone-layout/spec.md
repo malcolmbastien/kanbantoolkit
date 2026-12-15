@@ -1,8 +1,18 @@
-## ADDED Requirements
+# phone-layout Specification
+
+## Purpose
+
+How the app is drawn and operated in a narrow window, on a handheld screen and with touch: the
+phone shell and sheets, one column at a time with a flow strip, moving and selecting cards by
+touch, and the touch-target, field-size and no-hover floors that every screen answers to.
+
+## Requirements
 
 ### Requirement: The app fits a phone screen
 
-In a window from 360 CSS px wide the app SHALL never scroll sideways as a page. It SHALL fill the visible viewport as the browser's own bars come and go, and keep its bars and its bottom controls clear of the device's safe areas.
+In a window from 360 CSS px wide the app SHALL never scroll sideways as a page. It SHALL fill the
+visible viewport as the browser's own bars come and go, and keep its bars and its bottom controls
+clear of the device's safe areas.
 
 #### Scenario: A narrow window
 
@@ -11,12 +21,16 @@ In a window from 360 CSS px wide the app SHALL never scroll sideways as a page. 
 
 ### Requirement: Controls are large enough to touch
 
-On a device whose pointer is coarse, every control in a bar, a menu, a sheet, a panel's header and a column's header SHALL be at least 44 by 44 CSS px. A control inside a card SHALL be at least 24 by 24 CSS px, the card itself being the larger target. A device with a fine pointer SHALL keep the sizes it has.
+On a device whose pointer is coarse, every control in a bar, a menu, a sheet, a panel's header and
+a column's header SHALL be at least 44 by 44 CSS px. A control inside a card SHALL be at least 24
+by 24 CSS px, the card itself being the larger target. A device with a fine pointer SHALL keep the
+sizes it has.
 
 #### Scenario: The board on a touch phone
 
 - **WHEN** a person opens a board on a touch phone
-- **THEN** every control in the top bar, the toolbar, the view bar and the column headers is at least 44 px wide and 44 px tall
+- **THEN** every control in the top bar, the toolbar, the view bar and the column headers is at
+  least 44 px wide and 44 px tall
 
 #### Scenario: The same board with a mouse
 
@@ -25,7 +39,8 @@ On a device whose pointer is coarse, every control in a bar, a menu, a sheet, a 
 
 ### Requirement: Typing does not zoom the page
 
-On a device whose pointer is coarse, every text field, select and editable region SHALL be drawn with a font size of at least 16 CSS px, so that focusing it does not make the browser zoom.
+On a device whose pointer is coarse, every text field, select and editable region SHALL be drawn
+with a font size of at least 16 CSS px, so that focusing it does not make the browser zoom.
 
 #### Scenario: A field on a touch phone
 
@@ -34,7 +49,9 @@ On a device whose pointer is coarse, every text field, select and editable regio
 
 ### Requirement: Nothing needs hover or a keyboard
 
-On a device without hover, anything the app reveals on hover SHALL be visible or reachable by a tap. The card's menu, multi-select and the command palette SHALL each have a way in that needs neither a right click nor a key. A hint that names a key SHALL NOT be shown on a coarse pointer.
+On a device without hover, anything the app reveals on hover SHALL be visible or reachable by a
+tap. The card's menu, multi-select and the command palette SHALL each have a way in that needs
+neither a right click nor a key. A hint that names a key SHALL NOT be shown on a coarse pointer.
 
 #### Scenario: A checklist item on touch
 
@@ -48,7 +65,10 @@ On a device without hover, anything the app reveals on hover SHALL be visible or
 
 ### Requirement: A narrow window has its own top bar and view bar
 
-In a window under 640 px wide the top bar SHALL stay one row that does not scroll, show the board's name, and offer New, the inbox and More. The board's views SHALL be a bar at the bottom edge, each with its icon and its name, the current one marked. More SHALL offer everything the wide bar offers that the narrow one does not show.
+In a window under 640 px wide the top bar SHALL stay one row that does not scroll, show the board's
+name, and offer New, the inbox and More. The board's views SHALL be a bar at the bottom edge, each
+with its icon and its name, the current one marked. More SHALL offer everything the wide bar
+offers that the narrow one does not show.
 
 #### Scenario: The board's name
 
@@ -63,7 +83,7 @@ In a window under 640 px wide the top bar SHALL stay one row that does not scrol
 #### Scenario: What the narrow bar leaves out
 
 - **WHEN** the person opens More
-- **THEN** it offers the search over all boards, Commands, Archive, Board settings and Edit board
+- **THEN** it offers the search over the workspace, Commands, Archive, Board settings and Edit board
 
 #### Scenario: A wide window
 
@@ -72,7 +92,9 @@ In a window under 640 px wide the top bar SHALL stay one row that does not scrol
 
 ### Requirement: Menus are sheets in a narrow window
 
-In a window under 640 px wide a menu SHALL open as a sheet that rises from the bottom edge across the full width. A sheet SHALL have a visible Close, SHALL close on a tap outside it and on Escape, and SHALL show a sub-menu in place of its content with a Back that returns.
+In a window under 640 px wide a menu SHALL open as a sheet that rises from the bottom edge across
+the full width. A sheet SHALL have a visible Close, SHALL close on a tap outside it and on Escape,
+and SHALL show a sub-menu in place of its content with a Back that returns.
 
 #### Scenario: More is a sheet
 
@@ -86,12 +108,15 @@ In a window under 640 px wide a menu SHALL open as a sheet that rises from the b
 
 ### Requirement: Panels cover a handheld screen
 
-On a handheld screen — a window under 640 px wide, or under 480 px tall — the card panel, the filters, the board's activity and My work SHALL each cover the whole screen. Each SHALL have a visible Close of at least 44 px, and the board behind it SHALL NOT be reachable until it is closed.
+On a handheld screen — a window under 640 px wide, or under 480 px tall — the card panel, the
+filters, the board's activity and My work SHALL each cover the whole screen. Each SHALL have a
+visible Close of at least 44 px, and the board behind it SHALL NOT be reachable until it is closed.
 
 #### Scenario: A card on a phone
 
 - **WHEN** a person taps a card in a window 390 px wide
-- **THEN** the card panel covers the screen, and its type, its title and its Close are not covered by anything
+- **THEN** the card panel covers the screen, and its type, its title and its Close are not covered
+  by anything
 
 #### Scenario: Closing the panel
 
@@ -105,7 +130,9 @@ On a handheld screen — a window under 640 px wide, or under 480 px tall — th
 
 ### Requirement: The board's toolbar is one row on a handheld screen
 
-On a handheld screen the board's toolbar SHALL be one row. It SHALL name the current detail level and let a person change it, offer the filters with the number that are active, and keep Connections, Archive done and Activity under one control.
+On a handheld screen the board's toolbar SHALL be one row. It SHALL name the current detail level
+and let a person change it, offer the filters with the number that are active, and keep
+Connections, Archive done and Activity under one control.
 
 #### Scenario: The toolbar on a phone
 
@@ -119,12 +146,17 @@ On a handheld screen the board's toolbar SHALL be one row. It SHALL name the cur
 
 ### Requirement: A flow shows one column at a time on a handheld screen
 
-On a handheld screen, at Compact, Summary and Full, each flow SHALL show one column at a readable width, with the next column's edge in view, and SHALL come to rest on a column when scrolled sideways. A strip SHALL name every column of the flow with its count and its WIP state, mark the one in view, and bring a column into view when its name is tapped. Mini SHALL show the flow's columns side by side.
+On a handheld screen, at Compact, Summary and Full, each flow SHALL show one column at a readable
+width, with the next column's edge in view, and SHALL come to rest on a column when scrolled
+sideways. A strip SHALL name every column of the flow with its count and its WIP state, mark the
+one in view, and bring a column into view when its name is tapped. Mini SHALL show the flow's
+columns side by side.
 
 #### Scenario: Reading a column
 
 - **WHEN** a person opens a board at Summary in a window 390 px wide
-- **THEN** the first column of the cards flow is at least 300 px wide and the second column's edge is visible
+- **THEN** the first column of the cards flow is at least 300 px wide and the second column's edge
+  is visible
 
 #### Scenario: Jumping to a column
 
@@ -143,7 +175,10 @@ On a handheld screen, at Compact, Summary and Full, each flow SHALL show one col
 
 ### Requirement: A card is moved by touch
 
-On a touch device a card SHALL be lifted by pressing and holding it, and a swipe that starts on a card SHALL scroll. While a card is held at the side edge of a flow, the next column SHALL come into view. A card SHALL also be movable to a named column without dragging, from its menu and from the card panel. A move by touch SHALL obey the same rules as a move by mouse.
+On a touch device a card SHALL be lifted by pressing and holding it, and a swipe that starts on a
+card SHALL scroll. While a card is held at the side edge of a flow, the next column SHALL come into
+view. A card SHALL also be movable to a named column without dragging, from its menu and from the
+card panel. A move by touch SHALL obey the same rules as a move by mouse.
 
 #### Scenario: A swipe on a card scrolls
 
@@ -172,7 +207,10 @@ On a touch device a card SHALL be lifted by pressing and holding it, and a swipe
 
 ### Requirement: The card menu and selection work by touch
 
-On a touch device, pressing and holding a card and letting go without moving SHALL open the card's menu. The menu SHALL offer Select, which starts a selection with that card. While a selection exists, a tap on a card SHALL add it to or take it out of the selection, and the bulk bar SHALL offer Done, which ends the selection.
+On a touch device, pressing and holding a card and letting go without moving SHALL open the card's
+menu. The menu SHALL offer Select, which starts a selection with that card. While a selection
+exists, a tap on a card SHALL add it to or take it out of the selection, and the bulk bar SHALL
+offer Done, which ends the selection.
 
 #### Scenario: The menu by touch
 
@@ -191,12 +229,16 @@ On a touch device, pressing and holding a card and letting go without moving SHA
 
 ### Requirement: Every view fits a narrow window
 
-In a window under 640 px wide, a table of work SHALL be drawn as a list in which each row keeps its title and its state readable without scrolling sideways. The timeline SHALL give the chart at least half the window's width. A chart SHALL be drawn for the width it has, with labels no smaller than 11 px.
+In a window under 640 px wide, a table of work SHALL be drawn as a list in which each row keeps its
+title and its state readable without scrolling sideways. The timeline SHALL give the chart at least
+half the window's width. A chart SHALL be drawn for the width it has, with labels no smaller than
+11 px.
 
 #### Scenario: The archive on a phone
 
 - **WHEN** a person opens the archive in a window 390 px wide
-- **THEN** each archived card is one list row with its title in full view, and nothing scrolls sideways
+- **THEN** each archived card is one list row with its title in full view, and nothing scrolls
+  sideways
 
 #### Scenario: The timeline on a phone
 

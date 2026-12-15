@@ -72,14 +72,14 @@ export function ConfirmDialog() {
               onChange={(event) => setNote(event.target.value)}
               placeholder={request.note.placeholder}
               rows={2}
-              className="mt-1 w-full resize-none rounded-md border border-slate-300 px-2 py-1.5 text-meta text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200"
+              className="tap mt-1 w-full resize-none rounded-md border border-slate-300 px-2 py-1.5 text-meta text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200"
             />
           </div>
         )}
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2.5">
           <button
             onClick={closeConfirm}
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
+            className="tap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
           >
             Cancel
           </button>
@@ -87,7 +87,7 @@ export function ConfirmDialog() {
             data-confirm-yes
             onClick={confirm}
             className={cn(
-              'rounded-md px-2.5 py-1 text-meta font-semibold text-white',
+              'tap rounded-md px-2.5 py-1 text-meta font-semibold text-white',
               request.danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-500',
             )}
           >

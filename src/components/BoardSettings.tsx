@@ -259,7 +259,7 @@ export function BoardSettings() {
             <h2 className="text-heading font-semibold text-slate-900">Board settings</h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-meta text-slate-600">
               <span className="min-w-0 truncate">{board.name}</span>
-              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-semibold text-slate-600">
+              <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-px font-semibold text-slate-600">
                 {BAND_STYLES[board.band]?.label ?? board.band}
               </span>
             </p>
@@ -275,7 +275,7 @@ export function BoardSettings() {
           </button>
         </div>
 
-        <div role="tablist" aria-label="Board settings sections" aria-orientation="horizontal" className="flex shrink-0 gap-1 border-b border-slate-200 px-3">
+        <div role="tablist" aria-label="Board settings sections" aria-orientation="horizontal" className="flex shrink-0 gap-1 border-b border-slate-200 px-3 phone:overflow-x-auto phone:overflow-y-hidden">
           {tabs.map((entry) => (
             <button
               key={entry.id}
@@ -495,7 +495,7 @@ export function BoardSettings() {
                               onConfirm: () => removeIssueType(t.id),
                             })
                           }
-                          className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                          className="tap shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                           title={`Delete ${t.name}`}
                         >
                           <Trash2 size={14} />
@@ -615,7 +615,7 @@ export function BoardSettings() {
                             ? `${used} initiative${used === 1 ? ' still carries' : 's still carry'} this kind — clear ${used === 1 ? 'it' : 'those'} first`
                             : `Remove ${k.name}`
                         }
-                        className="shrink-0 rounded p-0.5 text-slate-600 transition enabled:hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="tap shrink-0 rounded-md p-0.5 text-slate-600 transition enabled:hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Trash2 size={14} />
                       </button>

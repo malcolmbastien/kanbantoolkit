@@ -134,7 +134,7 @@ export function PeriodToolbar() {
         <div className="text-meta font-semibold text-slate-700">
           {shown.length} of {COMMITMENT_LIMIT} this period
           {shown.length > COMMITMENT_LIMIT && (
-            <span className="ml-2 rounded bg-rose-100 px-1.5 py-px text-meta font-semibold text-rose-700 ring-1 ring-rose-300" title={`Commitment limit: ${COMMITMENT_LIMIT} objectives per period`}>
+            <span className="ml-2 rounded-md bg-rose-100 px-1.5 py-px text-meta font-semibold text-rose-700 ring-1 ring-rose-300" title={`Commitment limit: ${COMMITMENT_LIMIT} objectives per period`}>
               over the commitment limit
             </span>
           )}
@@ -148,7 +148,7 @@ export function PeriodToolbar() {
               value={periodId}
               onChange={(e) => setPeriodId(e.target.value)}
               disabled={ordered.length === 0}
-              className="rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300 disabled:opacity-50"
+              className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300 disabled:opacity-50"
             >
               {ordered.length === 0 && <option value="">No periods yet</option>}
               {ordered.map((p) => {
@@ -185,7 +185,7 @@ export function PeriodToolbar() {
                 setNewTitle('')
               }}
               placeholder={`New objective in ${selected?.name ?? 'a period'}…`}
-              className="w-48 rounded border border-slate-200 bg-white px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-violet-300"
+              className="w-48 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-violet-300"
             />
             <button
               disabled={!periodId || newTitle.trim().length < 2}
@@ -224,7 +224,7 @@ export function PeriodToolbar() {
                   }
                 }}
                 placeholder="e.g. FY27 Q1"
-                className="w-40 rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                className="w-40 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
               />
             </label>
             <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
@@ -234,7 +234,7 @@ export function PeriodToolbar() {
                 aria-label="New period start"
                 value={newPeriodStart}
                 onChange={(e) => setNewPeriodStart(e.target.value)}
-                className="rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
               />
             </label>
             <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
@@ -244,7 +244,7 @@ export function PeriodToolbar() {
                 aria-label="New period end"
                 value={newPeriodEnd}
                 onChange={(e) => setNewPeriodEnd(e.target.value)}
-                className="rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
               />
             </label>
             <button
@@ -355,7 +355,7 @@ export function PeriodToolbar() {
                     }
                     if (e.key === 'Escape') cancelPeriodEdit()
                   }}
-                  className="w-44 rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                  className="w-44 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
                 />
               </label>
               <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
@@ -365,7 +365,7 @@ export function PeriodToolbar() {
                   aria-label="Period start"
                   value={periodDraft.start}
                   onChange={(e) => setPeriodDraft((draft) => ({ ...draft, start: e.target.value }))}
-                  className="rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                  className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
                 />
               </label>
               <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
@@ -375,7 +375,7 @@ export function PeriodToolbar() {
                   aria-label="Period end"
                   value={periodDraft.end}
                   onChange={(e) => setPeriodDraft((draft) => ({ ...draft, end: e.target.value }))}
-                  className="rounded border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                  className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
                 />
               </label>
               <button
