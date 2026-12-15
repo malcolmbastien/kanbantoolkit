@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Archive, ChartNoAxesGantt, Check, ChevronDown, Kanban, Keyboard, LayoutDashboard, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Settings, TrendingUp, X } from 'lucide-react'
+import { Archive, ChartNoAxesGantt, Check, ChevronDown, Kanban, Keyboard, LayoutDashboard, LayoutGrid, Lightbulb, MoreHorizontal, Pencil, Plus, Search, Settings, TrendingUp, X } from 'lucide-react'
 import { GlobalSearch } from './GlobalSearch'
 import { InboxBell } from './InboxBell'
 import { AccountMenu } from './AccountMenu'
@@ -400,7 +400,10 @@ export function TopBar(props: Props) {
                 title="Initiative — a new initiative on this board"
                 className="flex shrink-0 items-center gap-1 rounded-md border border-indigo-300 bg-white px-2.5 py-1 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
               >
-                <Plus size={13} /> <BarLabel>Initiative</BarLabel>
+                {/* A lightbulb, not a second plus: the bar sheds its words on a busy window, and
+                    two bare "+" buttons beside each other would not say which makes a card and
+                    which an initiative. */}
+                <Lightbulb size={13} /> <BarLabel>Initiative</BarLabel>
               </button>
             )}
           </>

@@ -40,6 +40,18 @@ test('the top bar stays one row as the window narrows', async ({ page }) => {
   }
 })
 
+test('the two add buttons keep distinct icons when the bar sheds its words', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 1000 })
+  await openBoard(page)
+  const actions = page.locator('[data-bar-actions]')
+  const card = actions.getByTitle(/^Add a card/)
+  const initiative = actions.getByTitle(/^Initiative/)
+  await expect(card.locator('svg.lucide-plus')).toBeVisible()
+  await expect(initiative.locator('svg.lucide-lightbulb')).toBeVisible()
+  await expect(card).not.toHaveAccessibleName(/initiative/i)
+  await expect(initiative).toHaveAccessibleName(/initiative/i)
+})
+
 /**
  * The switcher's menu hangs below the bar.
  *
