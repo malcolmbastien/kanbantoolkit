@@ -16,6 +16,7 @@
 
 import type { Item } from '@/domain/types'
 import { useStorageStatus } from './storage'
+import { uid } from './utils'
 
 export interface QueuedWrite {
   /** Names this change, not this attempt. */
@@ -101,5 +102,5 @@ export const queue = {
 
 /** A key nobody can guess, and the same key when the same change is retried. */
 export function newKey(): string {
-  return crypto.randomUUID()
+  return uid()
 }
