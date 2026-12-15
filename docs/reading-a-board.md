@@ -29,9 +29,14 @@ stage of the column it came from. The top-level columns themselves are not added
 ## Level of detail
 
 Every board has a **Detail** dial in its secondary bar, beside **Archive done** and **Filters**:
-**Mini → Summary → Full**.
+**Mini → Compact → Summary → Full**.
 
 - **Full** is the card described on this page — every field, badge and control.
+- **Compact** is one line per card: a type-coloured edge, the title, a blocked badge or warning
+  triangle where needed, an initiative's percentage, the due chip (its words show where the row is
+  wide enough), and the first person with a `+N` count. The whole reading — type, parent, people,
+  open dependencies and warnings — sits in the row's accessible name and tooltip. Long titles
+  truncate; the card still opens, drags and takes the menu like any other.
 - **Summary** keeps the title, type, due date and people, with the due date and people in the same
   footer band Full uses. An initiative also keeps its **progress bar** and percentage. It carries no **warning words**: a small red or amber triangle
   marks that warnings exist, with their sentences in its title — and opening the card gathers those
@@ -391,8 +396,9 @@ and the cards here that wait on it are named beside it.*
   **Connections** lens to that item; selecting the same badge again closes the drawer and ends the
   reading. Selecting a dependency card highlights its dependents.
 - External dependency cards follow the board's **Detail** level: **Full** names the dependent
-  cards, **Summary** keeps the type, title, home board and dependent count, and **Mini** is a
-  type-coloured tile. Selection and the **linked** badge work at every level.
+  cards, **Summary** keeps the type, title, home board and dependent count, **Compact** is one line
+  with the title and home board, and **Mini** is a type-coloured tile. Selection and the **linked**
+  badge work at every level.
 - Selecting an external dependency card — the one wearing the **linked** badge — draws the same
   dependency string the Connections lens draws for each open link: from the card here that waits to
   the external card, with the circle on the waiting card and the arrow on the external card. It also

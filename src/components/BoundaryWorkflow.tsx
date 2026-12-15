@@ -11,7 +11,7 @@ import { stillScrolling } from '@/lib/useStillScroll'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
-import { LANE_COUNT, LANE_HEAD, LANE_TITLE } from './board/LaneBox'
+import { cellFloor, LANE_COUNT, LANE_HEAD, LANE_TITLE } from './board/LaneBox'
 import { MiniHoverCard } from './MiniHoverCard'
 import type { IssueType } from '@/domain/types'
 
@@ -154,11 +154,15 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
                 </div>
               </div>
               <div
-                className={
+                className={cn(
+                  'flex p-1',
+                  cellFloor(detail),
                   detail === 'mini'
-                    ? 'flex min-h-cell-floor flex-wrap content-start gap-1 p-1'
-                    : 'flex min-h-cell-floor flex-col gap-card-gap p-1'
-                }
+                    ? 'flex-wrap content-start gap-1'
+                    : detail === 'compact'
+                      ? 'flex-col gap-card-gap-tight'
+                      : 'flex-col gap-card-gap',
+                )}
               >
                 {inStage.map((entry) => (
                   <BoundaryCard
@@ -304,6 +308,40 @@ function BoundaryCard({
             </div>
           </div>
         </MiniHoverCard>
+      </button>
+    )
+  }
+
+  if (detail === 'compact') {
+    // One line: the title, a type-coloured edge and the home board; the reading carries the rest.
+    const reading = `${entry.dependency.title} — ${type.name}; ${homeBoard}; waited on by ${dependentCount}`
+    return (
+      <button
+        type="button"
+        data-boundary-card={entry.dependency.id}
+        data-boundary-detail="compact"
+        data-boundary-state={entry.state}
+        aria-pressed={selected}
+        aria-label={reading}
+        title={reading}
+        onClick={select}
+        className={cn(
+          '@container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-white pl-3 pr-1.5 text-left shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
+          cardBorder,
+          selected
+            ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
+            : 'hover:border-slate-400 hover:shadow-sm',
+          dimmed ? 'cursor-default' : 'cursor-pointer',
+          dimCls,
+        )}
+      >
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[4px]" style={{ backgroundColor: type.color }} />
+        <span className="min-w-0 flex-1 truncate text-meta font-semibold leading-tight text-slate-900">
+          {entry.dependency.title}
+        </span>
+        <span className="max-w-[40%] shrink-0 truncate rounded-full bg-slate-100 px-1.5 text-micro font-medium text-slate-700">
+          {homeBoard}
+        </span>
       </button>
     )
   }

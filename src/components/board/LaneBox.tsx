@@ -46,6 +46,11 @@ export const LANE_SUBTITLE = 'min-w-0 text-micro font-semibold leading-tight tex
 export const LANE_COUNT = 'inline-flex h-4 shrink-0 items-center rounded-full px-1.5 text-micro leading-none tabular-nums'
 /** A header control. The icon is 13px inside a 24px target, 44px for a finger. */
 export const HEAD_CTL = 'grid h-6 w-6 shrink-0 place-items-center rounded-md transition pointer-coarse:h-9 pointer-coarse:w-9'
+/** The empty floor a cell stands on, by level of detail: Compact rows need less room. */
+export function cellFloor(detail: BoardDetail): string {
+  return detail === 'compact' ? 'min-h-cell-floor-tight' : 'min-h-cell-floor'
+}
+
 /** A breached header: the board's own rose bar, its edge an inset ring so the tape runs edge to edge. */
 export const OVER_HEAD = cn(WIP_SURFACE.over.header, 'border-0 ring-1 ring-inset ring-rose-300')
 
@@ -304,7 +309,7 @@ function SwimlaneBoard({
               {columns.map((col) => {
                 const cell = childrenOf(lanes, col.id).find((r) => r.name === name)
                 return (
-                  <div key={col.id + name} className="flex min-h-cell-floor w-full flex-col">
+                  <div key={col.id + name} className={cn('flex w-full flex-col', cellFloor(ctx.detail))}>
                     {cell ? (
                       <LaneBox lane={cell} ctx={ctx} isRoot={false} hideHeader holdWidths={holdWidths} />
                     ) : (
@@ -802,6 +807,7 @@ export function LaneBox({
       <DropColumn
         laneId={lane.id}
         dense={ctx.detail === 'mini'}
+        tight={ctx.detail === 'compact'}
         draggingId={ctx.drag.itemId}
         draggingIds={ctx.drag.groupIds}
         draggingHeight={ctx.drag.height}

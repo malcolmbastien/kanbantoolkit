@@ -42,7 +42,7 @@ import { useDrag } from '@/lib/drag'
 import type { IssueType, Item, Lane, Stage } from '@/domain/types'
 import { initiativesFlow } from '@/domain/flows'
 import { childSymbols } from './childSymbols'
-import { HEAD_CTL, HEAD_ROW, LANE_COUNT, LANE_HEAD, LANE_SUBTITLE, LANE_TITLE, WipBand } from './board/LaneBox'
+import { cellFloor, HEAD_CTL, HEAD_ROW, LANE_COUNT, LANE_HEAD, LANE_SUBTITLE, LANE_TITLE, WipBand } from './board/LaneBox'
 
 /** Why a cell under an initiative in the air will not take it. */
 interface DropRefusal {
@@ -922,11 +922,15 @@ function Cell({
         data-section-id={sectionId}
         role="region"
         aria-label={`${lanePath(lanes, lane.id).join(' / ') || lane.name || 'Cell'} — ${count} initiative${count === 1 ? '' : 's'}`}
-        className={
+        className={cn(
+          'flex min-w-0 flex-1 p-1',
+          cellFloor(detail),
           detail === 'mini'
-            ? 'flex min-h-cell-floor min-w-0 flex-1 flex-row flex-wrap content-start gap-1 p-1'
-            : 'flex min-h-cell-floor min-w-0 flex-1 flex-col gap-card-gap p-1'
-        }
+            ? 'flex-row flex-wrap content-start gap-1'
+            : detail === 'compact'
+              ? 'flex-col gap-card-gap-tight'
+              : 'flex-col gap-card-gap',
+        )}
       >
         {children}
       </div>

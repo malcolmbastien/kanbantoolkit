@@ -941,6 +941,120 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     )
   }
 
+  if (detail === 'compact') {
+    // One line. What the line cannot hold is not lost: the whole reading is the card's accessible
+    // name and its tooltip, the same sentence the Mini tile gives, and the card's panel has the rest.
+    const compactWarnings = blocked ? [] : attention(false)
+    const compactTone = compactWarnings.some((warning) => warning.tone === 'risk') ? 'risk' : 'watch'
+    const compactStages = wide && summary.rollupStages && summary.rollupStages.total > 0 ? summary.rollupStages : undefined
+    const compactPercent = compactStages ? summary.rollupPercent : undefined
+    const reading = [
+      item.title,
+      type.name,
+      parent ? `Rolls up to ${parent.title}` : null,
+      assignees.length > 0 ? `Assigned to ${assignees.map((person) => person.name).join(', ')}` : 'Unassigned',
+      openDependencies ? `${openDependencies} open ${openDependencies === 1 ? 'dependency' : 'dependencies'}` : null,
+      ...miniAttention.map((warning) => warning.why ?? warning.label),
+    ]
+      .filter(Boolean)
+      .join(' — ')
+    return (
+      <div
+        {...dragProps}
+        {...cardKeyboard(item, locked || inert, onOpen, onContextMenu)}
+        aria-label={filterDimmed ? `${reading} — does not match the active filters` : reading}
+        data-filter-dimmed={filterDimmed ? '' : undefined}
+        title={filterDimmed ? 'Does not match the active filters' : reading}
+        data-card-id={item.id}
+        data-card-detail="compact"
+        data-card-initiative={wide ? '' : undefined}
+        data-card-blocked={blocked ? '' : undefined}
+        data-pick-root={connectRoot ? '' : undefined}
+        onClick={openOnClick}
+        onContextMenu={openOnContextMenu}
+        className={cn(
+          // A container, for two reasons. Its inline size is contained, so a title that does not
+          // wrap cannot push its own width up through the column's min-content and widen the whole
+          // flow; and the row can ask how wide it is, so a narrow one gives its words to the title
+          // and keeps the due day as a toned icon.
+          'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pl-3 pr-1.5 text-left shadow-xs transition pointer-coarse:min-h-[40px]',
+          blocked ? 'bg-rose-50' : 'bg-white',
+          cardEdges,
+          summary.done && 'bg-slate-50',
+          FOCUS_RING,
+          draggable && !locked && !inert && 'touch-pan-y',
+          locked || inert
+            ? 'cursor-default'
+            : cn(
+                'cursor-pointer hover:shadow-sm',
+                blocked ? 'hover:border-slate-400 hover:border-l-rose-600' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+              ),
+          selectionCls,
+          lockCls,
+          dimCls,
+          dropTarget && 'ring-2 ring-indigo-500',
+          connectRootCls,
+        )}
+      >
+        {/* The type is a colour edge on the left, the row's own channel: the chip's words are in
+            the reading, and a row of chips would be the card it is replacing. */}
+        <span
+          aria-hidden
+          data-card-type-edge
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]"
+          style={{ backgroundColor: type.color }}
+        />
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-meta font-semibold leading-tight',
+            summary.done ? 'text-slate-700' : 'text-slate-900',
+          )}
+        >
+          {item.title}
+        </span>
+        {held && (
+          <span role="img" aria-label={`${held.holderName} has this card open`} className="inline-flex shrink-0 text-amber-600">
+            <Lock size={11} />
+          </span>
+        )}
+        {compactWarnings.length > 0 && (
+          <span
+            role="img"
+            data-card-warning-summary={compactTone}
+            aria-label={`${compactWarnings.length} warning${compactWarnings.length === 1 ? '' : 's'}`}
+            className={cn('inline-flex shrink-0 items-center', compactTone === 'risk' ? 'text-rose-600' : 'text-amber-600')}
+          >
+            <TriangleAlert size={12} />
+          </span>
+        )}
+        {blocked && <span className={cn(BLOCKED_BADGE, 'py-0 leading-4')}>Blocked</span>}
+        {compactPercent !== undefined && (
+          <span
+            className="shrink-0 text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
+            data-percent-tone={compactPercent >= 100 ? 'done' : compactPercent > 0 ? 'moving' : 'none'}
+          >
+            {compactPercent}%
+          </span>
+        )}
+        {/* Everything on the row is one 16px line or smaller, so the row is its 24px floor and no
+            mark decides its height. */}
+        <DueChip
+          item={item}
+          complete={complete}
+          className="px-1 py-0 leading-4 @[15rem]:px-1.5"
+          labelClassName="hidden @[15rem]:inline"
+        />
+        {assignees.length > 0 && (
+          <span className="flex shrink-0 items-center gap-0.5">
+            <PersonAvatar user={assignees[0]} gone={assignees[0].gone} small />
+            {assignees.length > 1 && <span className="text-micro font-semibold leading-4 text-slate-600">+{assignees.length - 1}</span>}
+          </span>
+        )}
+        {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
+      </div>
+    )
+  }
+
   if (detail === 'mini') {
     const warned = !blocked && miniAttention.some((warning) => warning.label !== 'Blocked')
     // The tile's accessible name is the same reading the hover layer gives a pointer: what it is,

@@ -25,6 +25,7 @@ export function DropColumn({
   at,
   footer,
   dense = false,
+  tight = false,
 }: {
   laneId: string
   /** The cards in this lane, in order. */
@@ -43,6 +44,8 @@ export function DropColumn({
   footer?: React.ReactNode
   /** Mini detail: the cards are tiles, arranged in a wrapping grid rather than a column. */
   dense?: boolean
+  /** Compact detail: one-line cards stacked closer together, with a lower empty floor. */
+  tight?: boolean
 }) {
   // The lifted card has left the lane — it is drawn in the air by DragLayer — so the gap is
   // counted among the cards that are left, which is the list a drop lands in. A group drag takes
@@ -61,7 +64,9 @@ export function DropColumn({
       className={
         dense
           ? 'flex min-h-cell-floor flex-1 flex-row flex-wrap content-start gap-1 p-1 transition'
-          : 'flex min-h-cell-floor flex-1 flex-col gap-card-gap p-1 transition'
+          : tight
+            ? 'flex min-h-cell-floor-tight flex-1 flex-col gap-card-gap-tight p-1 transition'
+            : 'flex min-h-cell-floor flex-1 flex-col gap-card-gap p-1 transition'
       }
     >
       {remaining.map((item, i) => (

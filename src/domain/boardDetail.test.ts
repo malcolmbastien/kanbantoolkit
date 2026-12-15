@@ -8,9 +8,9 @@ import {
 } from './boardDetail'
 
 describe('the board level of detail', () => {
-  it('names the three levels from least to most detailed', () => {
-    expect(BOARD_DETAIL_LEVELS).toEqual(['mini', 'summary', 'full'])
-    expect(BOARD_DETAIL_LABEL).toEqual({ mini: 'Mini', summary: 'Summary', full: 'Full' })
+  it('names the four levels from least to most detailed', () => {
+    expect(BOARD_DETAIL_LEVELS).toEqual(['mini', 'compact', 'summary', 'full'])
+    expect(BOARD_DETAIL_LABEL).toEqual({ mini: 'Mini', compact: 'Compact', summary: 'Summary', full: 'Full' })
   })
 
   it('defaults a board with no choice to Full', () => {
@@ -22,6 +22,7 @@ describe('the board level of detail', () => {
 
   it('refuses a value this build does not draw', () => {
     expect(isBoardDetail('mini')).toBe(true)
+    expect(isBoardDetail('compact')).toBe(true)
     expect(isBoardDetail('summary')).toBe(true)
     expect(isBoardDetail('full')).toBe(true)
     expect(isBoardDetail('tiny')).toBe(false)
@@ -31,10 +32,13 @@ describe('the board level of detail', () => {
   })
 
   it('wraps the dial in both directions', () => {
-    expect(nextDetail('mini', 1)).toBe('summary')
+    expect(nextDetail('mini', 1)).toBe('compact')
+    expect(nextDetail('compact', 1)).toBe('summary')
     expect(nextDetail('summary', 1)).toBe('full')
     expect(nextDetail('full', 1)).toBe('mini')
     expect(nextDetail('full', -1)).toBe('summary')
+    expect(nextDetail('summary', -1)).toBe('compact')
+    expect(nextDetail('compact', -1)).toBe('mini')
     expect(nextDetail('mini', -1)).toBe('full')
   })
 })

@@ -13,7 +13,7 @@ import { cardsIn, dropAtEnd, lane, openBoard } from './support'
 const ATLAS = '/app?board=b-atlas'
 const NOVA = '/app?board=b-nova'
 
-async function choose(page: Page, level: 'Mini' | 'Summary' | 'Full'): Promise<void> {
+async function choose(page: Page, level: 'Mini' | 'Compact' | 'Summary' | 'Full'): Promise<void> {
   await page.getByRole('radio', { name: level }).click()
   await expect(page.getByRole('radio', { name: level })).toHaveAttribute('aria-checked', 'true')
 }
@@ -21,7 +21,7 @@ async function choose(page: Page, level: 'Mini' | 'Summary' | 'Full'): Promise<v
 test('opening a Mini or Summary card explains its warnings', async ({ page }) => {
   await openBoard(page)
 
-  for (const level of ['Mini', 'Summary'] as const) {
+  for (const level of ['Mini', 'Compact', 'Summary'] as const) {
     await choose(page, level)
     await page.locator('[data-card-id="st-enterprise-sso"]').click()
 
@@ -304,6 +304,12 @@ test('boundary cards follow the board detail level too', async ({ page }) => {
   await expect(identity).not.toContainText('Open · live blockage')
   await expect(identity).toContainText('Waited on by 1 card')
 
+  await choose(page, 'Compact')
+  await expect(identity).toHaveAttribute('data-boundary-detail', 'compact')
+  await expect(identity).toContainText('Identity platform')
+  await expect(identity).toHaveAttribute('aria-label', /Identity platform/)
+  await expect(identity).toHaveAttribute('title', /Identity platform/)
+
   await choose(page, 'Mini')
   await expect(identity).toHaveAttribute('data-boundary-detail', 'mini')
   await expect(identity).toHaveAttribute('aria-label', /Identity platform/)
@@ -342,6 +348,55 @@ test('a Mini tile is still dragged between cells', async ({ page }) => {
   // The spike sits in Backlog; the card is a tile, and a drop into Done is a move.
   await dropAtEnd(page, 'st-pricing-experiment', 'Done')
   await expect(lane(page, 'Done').locator('[data-card-id="st-pricing-experiment"]')).toBeVisible()
+})
+
+test('Compact is one line per card, with its reading in the name', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Compact')
+
+  const card = page.locator('[data-card-id="st-enterprise-sso"]')
+  await expect(card).toHaveAttribute('data-card-detail', 'compact')
+  const box = await card.boundingBox()
+  expect(box?.height ?? 999).toBeLessThan(36)
+  // The blocked card says so, and carries its reason in the name and the tooltip.
+  await expect(card).toContainText('Blocked')
+  await expect(card).toHaveAttribute('aria-label', /Waiting on the identity contract/)
+  await expect(card).toHaveAttribute('title', /Waiting on the identity contract/)
+  await expect(card.locator('[data-card-warning-summary]')).toHaveCount(0)
+  // The type is a colour edge on the row, not a chip with words.
+  await expect(card.locator('[data-card-type-edge]')).toBeVisible()
+  // The same cards are on the board, and a press still opens one.
+  await card.click()
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+})
+
+test('the dial reaches Compact with the arrow keys, between Mini and Summary', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Mini')
+  await page.getByRole('radio', { name: 'Mini' }).press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Compact' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('radio', { name: 'Compact' }).press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Summary' })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('a Compact card is still dragged between cells', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Compact')
+
+  await dropAtEnd(page, 'st-pricing-experiment', 'Done')
+  await expect(lane(page, 'Done').locator('[data-card-id="st-pricing-experiment"]')).toBeVisible()
+})
+
+test('Compact keeps its choice through design mode', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Compact')
+
+  await page.getByRole('button', { name: 'Edit layout', exact: true }).click()
+  await expect(page.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toHaveAttribute('data-card-detail', 'full')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('radio', { name: 'Compact' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toHaveAttribute('data-card-detail', 'compact')
 })
 
 test('the level is remembered per board, across a reload', async ({ page }) => {

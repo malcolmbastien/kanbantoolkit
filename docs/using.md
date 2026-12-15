@@ -52,9 +52,11 @@ Only the tabs a board can act on are shown, and changes are saved as
 you edit.
 
 The **Detail** dial in the board’s secondary bar — beside **Archive done** and **Filters** — chooses
-how much of a card the board draws — **Mini**, **Summary** or **Full**. Hover or focus a Mini
-tile to read the card it stands for. It is one person's reading, remembered in this
-browser per board. It changes only the drawing. **Edit layout** always shows Full and disables the dial.
+how much of a card the board draws — **Mini**, **Compact**, **Summary** or **Full**. Compact is
+one line per card (title, colour edge, due day and first person), for reading a long column at a
+glance; hover or focus a Mini tile to read the card it stands for. It is one person's reading,
+remembered in this browser per board. It changes only the drawing. **Edit layout** always shows
+Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
 tag, age, blocked, overdue, due-soon, late start and unowned, plus saved sets. The filters narrow the
