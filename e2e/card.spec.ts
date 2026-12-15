@@ -166,7 +166,7 @@ test('a column header wears its stage colour', async ({ page }) => {
   await openBoard(page)
   // A soft tint of the stage's hue with dark ink: identifiable, but not shouting over the cards.
   const done = page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: 'Done' }).first()
-  await expect(done).toHaveClass(/bg-emerald-100/)
+  await expect(done).toHaveClass(/bg-emerald-200/)
   await expect(done.locator('[data-lane-count]')).toHaveClass(/bg-white/)
 
   // A sub-column header is a white shelf with a thin outline, not a second dark column.

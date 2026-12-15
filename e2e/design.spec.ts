@@ -462,11 +462,11 @@ test('a folded column keeps its stage header when it expands again', async ({ pa
   // The initiatives flow: In Progress wears violet.
   const initiatives = page.locator('[data-workflow="initiatives"]')
   const initiativeColumn = () => initiatives.locator('[data-section-id]').filter({ hasText: 'IN PROGRESS' }).first()
-  await expect(header(initiativeColumn())).toHaveClass(/bg-violet-100/)
+  await expect(header(initiativeColumn())).toHaveClass(/bg-violet-200/)
   await initiativeColumn().getByTitle('Collapse column').first().click()
   await expect(initiatives.getByTitle('Expand').first()).toBeVisible()
   await initiatives.getByTitle('Expand').first().click()
-  await expect(header(initiativeColumn())).toHaveClass(/bg-violet-100/)
+  await expect(header(initiativeColumn())).toHaveClass(/bg-violet-200/)
 
   // The cards flow uses the same stage header on its top-level columns.
   const cards = page.locator('[data-flow-band]').first()
@@ -475,11 +475,11 @@ test('a folded column keeps its stage header when it expands again', async ({ pa
       .locator('[role="treeitem"][aria-level="2"]:not([data-lane-cell])')
       .filter({ hasText: 'IN PROGRESS' })
       .first()
-  await expect(header(cardColumn())).toHaveClass(/bg-violet-100/)
+  await expect(header(cardColumn())).toHaveClass(/bg-violet-200/)
   await cardColumn().getByTitle('Collapse column').first().click()
   await expect(cards.getByTitle('Expand').first()).toBeVisible()
   await cards.getByTitle('Expand').first().click()
-  await expect(header(cardColumn())).toHaveClass(/bg-violet-100/)
+  await expect(header(cardColumn())).toHaveClass(/bg-violet-200/)
 })
 
 test('the fold and policy controls have usable hit targets', async ({ page }) => {
