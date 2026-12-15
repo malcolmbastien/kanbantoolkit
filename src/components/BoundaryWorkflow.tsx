@@ -379,7 +379,6 @@ function BoundaryCard({
         data-boundary-state={entry.state}
         aria-pressed={selected}
         aria-label={reading}
-        title={reading}
         onClick={() => {
           closeHover()
           select()

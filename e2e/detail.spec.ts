@@ -308,7 +308,8 @@ test('boundary cards follow the board detail level too', async ({ page }) => {
   await expect(identity).toHaveAttribute('data-boundary-detail', 'compact')
   await expect(identity).toContainText('Identity platform')
   await expect(identity).toHaveAttribute('aria-label', /Identity platform/)
-  await expect(identity).toHaveAttribute('title', /Identity platform/)
+  // The reading layer replaces the native tooltip, which would overlap it.
+  await expect(identity).not.toHaveAttribute('title')
 
   await choose(page, 'Mini')
   await expect(identity).toHaveAttribute('data-boundary-detail', 'mini')
@@ -359,10 +360,11 @@ test('Compact is one line per card, with its reading in the name', async ({ page
   await expect(card).toHaveAttribute('data-card-detail', 'compact')
   const box = await card.boundingBox()
   expect(box?.height ?? 999).toBeLessThan(36)
-  // The blocked card says so, and carries its reason in the name and the tooltip.
+  // The blocked card says so, and carries its reason in the name and the reading layer.
   await expect(card).toContainText('Blocked')
   await expect(card).toHaveAttribute('aria-label', /Waiting on the identity contract/)
-  await expect(card).toHaveAttribute('title', /Waiting on the identity contract/)
+  // No native tooltip: it would overlap the reading layer on hover.
+  await expect(card).not.toHaveAttribute('title')
   await expect(card.locator('[data-card-warning-summary]')).toHaveCount(0)
   // The type is a colour edge on the row, not a chip with words.
   await expect(card.locator('[data-card-type-edge]')).toBeVisible()

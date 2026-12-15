@@ -36,7 +36,7 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
   triangle where needed, an initiative's percentage, the due chip (its words show where the row is
   wide enough), and the first person with a `+N` count. Hovering or focusing the row opens the same
   reading layer a Mini tile uses; the whole reading — type, parent, people, open dependencies and
-  warnings — also sits in its accessible name and tooltip. Long titles truncate; the card still
+  warnings — also sits in its accessible name. Long titles truncate; the card still
   opens, drags and takes the menu like any other.
 - **Summary** keeps the title, type, due date and people, with the due date and people in the same
   footer band Full uses. An initiative also keeps its **progress bar** and percentage. It carries no **warning words**: a small red or amber triangle

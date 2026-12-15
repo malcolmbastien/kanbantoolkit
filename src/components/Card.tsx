@@ -1034,7 +1034,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         {...cardKeyboard(item, locked || inert, onOpen, onContextMenu)}
         aria-label={filterDimmed ? `${reading} — does not match the active filters` : reading}
         data-filter-dimmed={filterDimmed ? '' : undefined}
-        title={filterDimmed ? 'Does not match the active filters' : reading}
         data-card-id={item.id}
         data-card-detail="compact"
         data-card-initiative={wide ? '' : undefined}
