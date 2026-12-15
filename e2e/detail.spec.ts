@@ -371,6 +371,48 @@ test('Compact is one line per card, with its reading in the name', async ({ page
   await expect(page.locator('[data-item-panel]')).toBeVisible()
 })
 
+test('a Compact row explains itself on hover, as a Mini tile does', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Compact')
+
+  const hover = page.locator('[data-mini-hover-card]')
+  await expect(hover).toHaveCount(0)
+
+  // A blocked Compact row opens the same reading a Mini tile does: type, parent, people, the
+  // reason behind its warning and the open waits — without changing the row's height.
+  const blocked = page.locator('[data-card-id="st-enterprise-sso"]')
+  const before = (await blocked.boundingBox())!.height
+  await blocked.hover()
+  await expect(hover).toBeVisible()
+  await expect(hover).toContainText('Add SSO for enterprise tenants')
+  await expect(hover).toContainText('User Story')
+  await expect(hover).toContainText('Rolls up to Enterprise SSO')
+  await expect(hover).toContainText('Jonah Tran')
+  await expect(hover.locator('[data-mini-hover-reason="risk"]')).toContainText('Blocked')
+  await expect(hover).toContainText('Waiting on the identity contract')
+  await expect(hover.locator('[data-mini-hover-dependencies]')).toContainText('2 open dependencies')
+  await expect(hover).toHaveAttribute('aria-hidden', 'true')
+  await expect(hover).toHaveCSS('pointer-events', 'none')
+  expect((await blocked.boundingBox())!.height).toBeCloseTo(before, 0)
+
+  // Leaving closes it, and focus is the keyboard's route to the same reading.
+  await page.mouse.move(2, 2)
+  await expect(hover).toHaveCount(0)
+  await blocked.focus()
+  await expect(hover).toBeVisible()
+  await blocked.blur()
+  await expect(hover).toHaveCount(0)
+
+  // An external dependency row gets the same reading as its Mini tile.
+  const boundary = page.locator('[data-boundary-card="init-identity"]')
+  await boundary.scrollIntoViewIfNeeded()
+  await boundary.hover()
+  await expect(hover).toBeVisible()
+  await expect(hover).toContainText('Identity platform')
+  await expect(hover).toContainText('On Team Nova')
+  await expect(hover.locator('[data-boundary-type]')).toHaveCount(0)
+})
+
 test('the dial reaches Compact with the arrow keys, between Mini and Summary', async ({ page }) => {
   await openBoard(page)
   await choose(page, 'Mini')

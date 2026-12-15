@@ -34,9 +34,10 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
 - **Full** is the card described on this page — every field, badge and control.
 - **Compact** is one line per card: a type-coloured edge, the title, a blocked badge or warning
   triangle where needed, an initiative's percentage, the due chip (its words show where the row is
-  wide enough), and the first person with a `+N` count. The whole reading — type, parent, people,
-  open dependencies and warnings — sits in the row's accessible name and tooltip. Long titles
-  truncate; the card still opens, drags and takes the menu like any other.
+  wide enough), and the first person with a `+N` count. Hovering or focusing the row opens the same
+  reading layer a Mini tile uses; the whole reading — type, parent, people, open dependencies and
+  warnings — also sits in its accessible name and tooltip. Long titles truncate; the card still
+  opens, drags and takes the menu like any other.
 - **Summary** keeps the title, type, due date and people, with the due date and people in the same
   footer band Full uses. An initiative also keeps its **progress bar** and percentage. It carries no **warning words**: a small red or amber triangle
   marks that warnings exist, with their sentences in its title — and opening the card gathers those

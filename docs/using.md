@@ -54,7 +54,7 @@ you edit.
 The **Detail** dial in the board’s secondary bar — beside **Archive done** and **Filters** — chooses
 how much of a card the board draws — **Mini**, **Compact**, **Summary** or **Full**. Compact is
 one line per card (title, colour edge, due day and first person), for reading a long column at a
-glance; hover or focus a Mini tile to read the card it stands for. It is one person's reading,
+glance; hover or focus a Mini tile or a Compact row to read the card it stands for. It is one person's reading,
 remembered in this browser per board. It changes only the drawing. **Edit layout** always shows
 Full and disables the dial.
 

@@ -286,6 +286,44 @@ function BoundaryCard({
 
   const dependentCount = `${entry.dependents.length} card${entry.dependents.length === 1 ? '' : 's'}`
 
+  const hoverLayer = () => {
+    const shownDependents = entry.dependents.slice(0, 3)
+    return (
+      <MiniHoverCard open={hovered && !dimmed} anchor={tileRef} onClose={closeHover}>
+        <div>
+          {identity && (
+            <div className="flex items-center gap-1.5">
+              <span
+                data-boundary-type
+                className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
+                style={chipStyle}
+              >
+                {identity.name}
+              </span>
+            </div>
+          )}
+
+          <p className="mt-1.5 break-words text-meta font-semibold leading-snug text-slate-900">
+            {entry.dependency.title}
+          </p>
+          <p className="mt-1 text-micro text-slate-600">On {homeBoard}</p>
+
+          <div className="mt-2 border-t border-slate-200 pt-1.5">
+            <p className="text-micro font-semibold uppercase tracking-wide text-slate-500">
+              Waited on by {dependentCount}
+            </p>
+            <p className="mt-0.5 text-micro text-slate-700">
+              {shownDependents.map((dependent) => dependent.title).join(' · ')}
+              {entry.dependents.length > shownDependents.length
+                ? ` · +${entry.dependents.length - shownDependents.length} more`
+                : ''}
+            </p>
+          </div>
+        </div>
+      </MiniHoverCard>
+    )
+  }
+
   if (detail === 'mini') {
     // The accessible name carries what the hover layer shows: the work, its home, and which of
     // this board's cards wait on it.
@@ -293,7 +331,6 @@ function BoundaryCard({
     const moreDependents = entry.dependents.length - namedDependents.length
     const waitedOnNames = namedDependents.join(', ') + (moreDependents > 0 ? ` and ${moreDependents} more` : '')
     const label = `${entry.dependency.title}${namePart}; ${homeBoard}; waited on by ${waitedOnNames}`
-    const shownDependents = entry.dependents.slice(0, 3)
     return (
       <button
         ref={tileRef}
@@ -324,38 +361,7 @@ function BoundaryCard({
             : { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' }
         }
       >
-        <MiniHoverCard open={hovered && !dimmed} anchor={tileRef} onClose={closeHover}>
-          <div>
-            {identity && (
-              <div className="flex items-center gap-1.5">
-                <span
-                  data-boundary-type
-                  className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
-                  style={chipStyle}
-                >
-                  {identity.name}
-                </span>
-              </div>
-            )}
-
-            <p className="mt-1.5 break-words text-meta font-semibold leading-snug text-slate-900">
-              {entry.dependency.title}
-            </p>
-            <p className="mt-1 text-micro text-slate-600">On {homeBoard}</p>
-
-            <div className="mt-2 border-t border-slate-200 pt-1.5">
-              <p className="text-micro font-semibold uppercase tracking-wide text-slate-500">
-                Waited on by {dependentCount}
-              </p>
-              <p className="mt-0.5 text-micro text-slate-700">
-                {shownDependents.map((dependent) => dependent.title).join(' · ')}
-                {entry.dependents.length > shownDependents.length
-                  ? ` · +${entry.dependents.length - shownDependents.length} more`
-                  : ''}
-              </p>
-            </div>
-          </div>
-        </MiniHoverCard>
+        {hoverLayer()}
       </button>
     )
   }
@@ -365,6 +371,7 @@ function BoundaryCard({
     const reading = `${entry.dependency.title}${namePart}; ${homeBoard}; waited on by ${dependentCount}`
     return (
       <button
+        ref={tileRef}
         type="button"
         data-boundary-card={entry.dependency.id}
         data-boundary-detail="compact"
@@ -373,7 +380,14 @@ function BoundaryCard({
         aria-pressed={selected}
         aria-label={reading}
         title={reading}
-        onClick={select}
+        onClick={() => {
+          closeHover()
+          select()
+        }}
+        onMouseEnter={dimmed ? undefined : () => setHovered(true)}
+        onMouseLeave={dimmed ? undefined : closeHover}
+        onFocus={dimmed ? undefined : () => setHovered(true)}
+        onBlur={dimmed ? undefined : closeHover}
         className={cn(
           '@container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-white pr-1.5 text-left shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
           identity ? 'pl-3' : 'pl-2.5',
@@ -399,6 +413,7 @@ function BoundaryCard({
         <span className="max-w-[40%] shrink-0 truncate rounded-full bg-slate-100 px-1.5 text-micro font-medium text-slate-700">
           {homeBoard}
         </span>
+        {hoverLayer()}
       </button>
     )
   }

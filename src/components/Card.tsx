@@ -776,6 +776,67 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     onContextMenu(item.id, e.clientX, e.clientY)
   }
 
+  /** The richer reading behind a Mini tile and a Compact row — the same facts at either density. */
+  const hoverLayer = () => (
+    <MiniHoverCard open={hovered && !locked && !inert} anchor={tileRef} onClose={closeHover}>
+      <div>
+        <div className="flex items-center gap-1.5">
+          {type.id !== NONE_TYPE_ID && (
+            <span
+              className="inline-flex min-h-[18px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
+              style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
+            >
+              <TypeIcon icon={type.icon} size={11} />
+              <span className="truncate">{type.name}</span>
+            </span>
+          )}
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            {summary.done && (
+              <span className="flex shrink-0 items-center gap-0.5 text-micro font-semibold text-emerald-700">
+                <Check size={11} strokeWidth={3} /> Done
+              </span>
+            )}
+            <PriorityBadge priority={item.priority} />
+          </span>
+        </div>
+
+        <p className="mt-1.5 break-words text-meta font-semibold leading-snug text-slate-900">{item.title}</p>
+
+        {parent && (
+          <p className="mt-1 flex min-w-0 items-center gap-1 text-micro text-slate-500">
+            <CornerDownRight size={11} className="shrink-0 text-slate-400" aria-hidden />
+            <span className="min-w-0 truncate">Rolls up to {parent.title}</span>
+          </p>
+        )}
+
+        <div className="mt-2 border-t border-slate-200 pt-1.5">
+          <p className="text-micro font-semibold uppercase tracking-wide text-slate-500">Assigned</p>
+          {assignees.length === 0 ? (
+            <p className="mt-0.5 text-micro text-slate-600">Unassigned</p>
+          ) : (
+            <ul className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
+              {assignees.map((person) => (
+                <li key={person.id} className="flex min-w-0 items-center gap-1 text-micro text-slate-700">
+                  <PersonAvatar user={person} gone={person.gone} small />
+                  <span className="truncate">{person.gone ? `${person.name} (former member)` : person.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {!complete && Boolean(openDependencies) && (
+          <p data-mini-hover-dependencies className="mt-2 flex items-center gap-1 text-micro text-slate-600">
+            <Link2 size={11} className="shrink-0 text-slate-500" />
+            {openDependencies} open {openDependencies === 1 ? 'dependency' : 'dependencies'}
+          </p>
+        )}
+
+        <MiniHoverReasons reasons={miniAttention} />
+      </div>
+    </MiniHoverCard>
+  )
+
   if (detail === 'summary') {
     // Summary keeps the warning's presence, not its sentence — unless the card is blocked, when
     // the Blocked badge alone carries the top-right corner and the triangle would be a second answer.
@@ -968,6 +1029,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       .join(' — ')
     return (
       <div
+        ref={tileRef}
         {...dragProps}
         {...cardKeyboard(item, locked || inert, onOpen, onContextMenu)}
         aria-label={filterDimmed ? `${reading} — does not match the active filters` : reading}
@@ -980,6 +1042,27 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         data-pick-root={connectRoot ? '' : undefined}
         onClick={openOnClick}
         onContextMenu={openOnContextMenu}
+        // The row is a reading too: hovering or focusing it opens the same layer as a Mini tile,
+        // and a press hides it before the row acts so it does not linger over the panel.
+        onMouseEnter={inert ? undefined : () => {
+          hoverAllowed.current = true
+          setHovered(true)
+        }}
+        onMouseLeave={inert ? undefined : () => {
+          hoverAllowed.current = true
+          setHovered(false)
+        }}
+        onFocus={inert ? undefined : () => {
+          if (hoverAllowed.current) setHovered(true)
+        }}
+        onBlur={inert ? undefined : closeHover}
+        onPointerDownCapture={() => {
+          hoverAllowed.current = false
+          setHovered(false)
+        }}
+        onKeyDownCapture={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') closeHover()
+        }}
         className={cn(
           // A container, for two reasons. Its inline size is contained, so a title that does not
           // wrap cannot push its own width up through the column's min-content and widen the whole
@@ -1059,6 +1142,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           </span>
         )}
         {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
+        {hoverLayer()}
       </div>
     )
   }
@@ -1149,66 +1233,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         )}
         {multi && <span className="pointer-events-none absolute inset-0 rounded-[4px] bg-indigo-500/20" aria-hidden />}
 
-        <MiniHoverCard open={hovered && !locked && !inert} anchor={tileRef} onClose={closeHover}>
-          <div>
-            <div className="flex items-center gap-1.5">
-              {type.id !== NONE_TYPE_ID && (
-                <span
-                  className="inline-flex min-h-[18px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
-                  style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
-                >
-                  <TypeIcon icon={type.icon} size={11} />
-                  <span className="truncate">{type.name}</span>
-                </span>
-              )}
-              <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                {summary.done && (
-                  <span className="flex shrink-0 items-center gap-0.5 text-micro font-semibold text-emerald-700">
-                    <Check size={11} strokeWidth={3} /> Done
-                  </span>
-                )}
-                <PriorityBadge priority={item.priority} />
-              </span>
-            </div>
-
-            <p className="mt-1.5 break-words text-meta font-semibold leading-snug text-slate-900">{item.title}</p>
-
-            {parent && (
-              <p className="mt-1 flex min-w-0 items-center gap-1 text-micro text-slate-500">
-                <CornerDownRight size={11} className="shrink-0 text-slate-400" aria-hidden />
-                <span className="min-w-0 truncate">Rolls up to {parent.title}</span>
-              </p>
-            )}
-
-            <div className="mt-2 border-t border-slate-200 pt-1.5">
-              <p className="text-micro font-semibold uppercase tracking-wide text-slate-500">Assigned</p>
-              {assignees.length === 0 ? (
-                <p className="mt-0.5 text-micro text-slate-600">Unassigned</p>
-              ) : (
-                <ul className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
-                  {assignees.map((person) => (
-                    <li key={person.id} className="flex min-w-0 items-center gap-1 text-micro text-slate-700">
-                      <PersonAvatar user={person} gone={person.gone} small />
-                      <span className="truncate">{person.gone ? `${person.name} (former member)` : person.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {!complete && Boolean(openDependencies) && (
-              <p
-                data-mini-hover-dependencies
-                className="mt-2 flex items-center gap-1 text-micro text-slate-600"
-              >
-                <Link2 size={11} className="shrink-0 text-slate-500" />
-                {openDependencies} open {openDependencies === 1 ? 'dependency' : 'dependencies'}
-              </p>
-            )}
-
-            <MiniHoverReasons reasons={miniAttention} />
-          </div>
-        </MiniHoverCard>
+        {hoverLayer()}
       </div>
     )
   }

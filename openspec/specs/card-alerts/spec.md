@@ -79,7 +79,7 @@ When an item's due date falls before its target end — or before its only targe
 
 ### Requirement: Compact detail draws one line per card
 
-The Detail dial SHALL offer **Compact** between Mini and Summary. A Compact card SHALL be one line: a type-coloured edge, the truncated title, the blocked badge or warning triangle, an initiative's percentage, the due chip and the first person. Its type, parent, people, dependencies and warning reasons SHALL be in its accessible name and tooltip. It SHALL still open, drag, take its menu and show selection, and the choice SHALL be remembered per board.
+The Detail dial SHALL offer **Compact** between Mini and Summary. A Compact card SHALL be one line: a coloured edge, truncated title, blocked or warning mark, initiative percentage, due chip and first person. Its type, parent, people, dependencies and warning reasons SHALL be in its accessible name and tooltip, and hovering or focusing the row SHALL open the same reading layer as a Mini tile. It SHALL still open, drag, take its menu and show selection; the choice is remembered per board.
 
 #### Scenario: A row reads at a glance
 
@@ -92,6 +92,12 @@ The Detail dial SHALL offer **Compact** between Mini and Summary. A Compact card
 - **WHEN** a Compact card is blocked or carries a warning
 - **THEN** the row shows **Blocked** or the warning triangle alone
 - **AND** its accessible name and tooltip carry the reason
+
+#### Scenario: Hovering or focusing a Compact row
+
+- **WHEN** a reader hovers or focuses a Compact card
+- **THEN** the same reading layer a Mini tile opens is shown beside it
+- **AND** the layer takes no pointer events and the row does not change height
 
 #### Scenario: Compact behaves like any card
 
