@@ -138,8 +138,8 @@ export function TagInput({
         className={cn(
           'w-full min-w-[7rem] text-meta outline-none',
           bare
-            ? 'bg-transparent px-0.5 py-0.5 focus:ring-0'
-            : 'rounded border border-slate-200 bg-white px-1.5 py-1 focus:ring-2 focus:ring-indigo-300',
+            ? 'bg-transparent px-0.5 py-0.5 focus:ring-0 pointer-coarse:min-h-11'
+            : 'rounded-md border border-slate-200 bg-white px-1.5 py-1 focus:ring-2 focus:ring-indigo-300',
         )}
       />
       {open && (

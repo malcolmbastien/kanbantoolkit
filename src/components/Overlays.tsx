@@ -73,7 +73,7 @@ export function Overlays() {
   }, [])
 
   const chip =
-    'fixed bottom-4 left-4 z-40 flex max-w-[min(26rem,80vw)] items-center gap-2 rounded-lg border border-indigo-400/60 bg-indigo-600 px-3 py-2 text-meta font-medium text-white shadow-2xl'
+    'fixed bottom-[calc(1rem+var(--bottom-chrome))] left-[calc(1rem+var(--safe-left))] z-40 flex max-w-[min(26rem,80vw)] items-center gap-2 rounded-lg border border-indigo-400/60 bg-indigo-600 px-3 py-2 text-meta font-medium text-white shadow-2xl'
 
   return (
     <>
@@ -81,14 +81,14 @@ export function Overlays() {
         <div data-child-pick className={chip}>
           <CornerDownRight size={13} className="-scale-x-100 shrink-0" />
           <span className="min-w-0">
-            <span className="text-indigo-200">
+            <span className="text-white/80">
               Connect to {items.find((i) => i.id === childPickId)?.title ?? 'this initiative'}:
             </span>{' '}
             click the card
           </span>
           <button
             onClick={cancelChildPick}
-            className="shrink-0 rounded p-0.5 text-indigo-100 transition hover:bg-white/15 hover:text-white"
+            className="shrink-0 rounded-md p-0.5 text-white/85 transition hover:bg-white/15 hover:text-white"
             title="Cancel"
             aria-label="Cancel choosing a child"
           >
@@ -100,11 +100,11 @@ export function Overlays() {
         <div data-parent-pick className={chip}>
           <CornerDownRight size={13} className="shrink-0" />
           <span className="min-w-0">
-            <span className="text-indigo-200">Set parent:</span> click the initiative this card rolls up to
+            <span className="text-white/80">Set parent:</span> click the initiative this card rolls up to
           </span>
           <button
             onClick={cancelParentPick}
-            className="shrink-0 rounded p-0.5 text-indigo-100 transition hover:bg-white/15 hover:text-white"
+            className="shrink-0 rounded-md p-0.5 text-white/85 transition hover:bg-white/15 hover:text-white"
             title="Cancel"
             aria-label="Cancel choosing a parent"
           >

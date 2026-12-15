@@ -98,7 +98,7 @@ export function ColorSwatches({
         aria-label={`${label}: ${current?.name ?? value}`}
         title={label}
         className={cn(
-          'flex items-center justify-center gap-0.5 rounded-md border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:text-slate-700',
+          'tap flex items-center justify-center gap-0.5 rounded-md border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:text-slate-700',
           size === 'sm' ? 'h-6 w-6' : 'h-7 w-7',
         )}
       >
@@ -119,7 +119,8 @@ export function ColorSwatches({
           style={{ left: at.left, top: at.top, width: WIDTH }}
           className="fixed z-[60] rounded-lg border border-slate-200 bg-white p-2 shadow-xl"
         >
-          <div className="grid grid-cols-6 gap-1.5">
+          {/* A palette is a dense grid by nature: six 24 px swatches side by side, the floor for a dense zone. */}
+          <div data-dense className="grid grid-cols-6 gap-1.5">
             {VOCABULARY_SWATCHES.map((swatch) => {
               const chosen = swatch.value.toLowerCase() === value.toLowerCase()
               return (

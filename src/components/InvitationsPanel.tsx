@@ -4,6 +4,8 @@ import { ROLES } from '@/domain/roles'
 import { useStore } from '@/store'
 import { cn } from '@/lib/utils'
 import { useDialogFocus } from '@/lib/useDialogFocus'
+import { usePhone } from '@/lib/viewport'
+import { RowList, RowListItem } from './RowList'
 
 /**
  * The invitations somebody has sent.
@@ -51,6 +53,7 @@ const day = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
 
 export function InvitationsPanel() {
+  const phone = usePhone()
   const [invites, setInvites] = useState<Invitation[]>([])
   const [state, setState] = useState('')
   const [error, setError] = useState<string | undefined>()
@@ -223,6 +226,41 @@ export function InvitationsPanel() {
         <p className="mt-3 text-meta text-slate-600">
           {state ? 'No invitation is in that state.' : 'Nobody has been invited yet. Make a link and hand it over.'}
         </p>
+      ) : phone ? (
+        <RowList label="Invitations" className="mt-3">
+          {shown.map((invite) => (
+            <RowListItem
+              key={invite.id}
+              className="px-0"
+              title={<span className="[overflow-wrap:anywhere]">{invite.email}</span>}
+              meta={
+                <>
+                  <span>{invite.state === 'valid' ? 'pending' : invite.state === 'used' ? 'accepted' : invite.state}</span>
+                  <span>{invite.role}</span>
+                  <span>{invite.state === 'valid' ? left(invite.expiresAt) : `Expires ${day(invite.expiresAt)}`}</span>
+                  {invite.name && <span>{invite.name}</span>}
+                  <span>
+                    {invite.state === 'used'
+                      ? `${invite.acceptedName ?? invite.email}, ${day(invite.acceptedAt)}`
+                      : `invited by ${invite.invitedByName ?? 'an administrator'}, ${day(invite.createdAt)}`}
+                  </span>
+                </>
+              }
+              actions={
+                invite.state === 'valid' && (
+                  <>
+                    <button onClick={() => resend(invite)} className="tap rounded-md border border-slate-200 px-1 py-0.5 text-micro text-slate-600 hover:text-slate-900">
+                      Resend
+                    </button>
+                    <button onClick={() => revoke(invite)} className="tap rounded-md border border-rose-200 px-1 py-0.5 text-micro text-rose-700 hover:bg-rose-50">
+                      Revoke
+                    </button>
+                  </>
+                )
+              }
+            />
+          ))}
+        </RowList>
       ) : (
         <table className="mt-3 w-full table-fixed border-collapse text-left">
           <thead>
@@ -257,10 +295,10 @@ export function InvitationsPanel() {
                 <td className="py-1.5 text-right">
                   {invite.state === 'valid' && (
                     <span className="flex justify-end gap-1">
-                      <button onClick={() => resend(invite)} className="rounded border border-slate-200 px-1 py-0.5 text-micro text-slate-600 hover:text-slate-900">
+                      <button onClick={() => resend(invite)} className="rounded-md border border-slate-200 px-1 py-0.5 text-micro text-slate-600 hover:text-slate-900">
                         Resend
                       </button>
-                      <button onClick={() => revoke(invite)} className="rounded border border-rose-200 px-1 py-0.5 text-micro text-rose-700 hover:bg-rose-50">
+                      <button onClick={() => revoke(invite)} className="rounded-md border border-rose-200 px-1 py-0.5 text-micro text-rose-700 hover:bg-rose-50">
                         Revoke
                       </button>
                     </span>
@@ -283,7 +321,7 @@ export function InvitationsPanel() {
           <div className="w-full max-w-xl rounded-xl bg-white p-5 shadow-2xl ring-1 ring-slate-200">
             <div className="flex items-center justify-between">
               <h3 className="text-body font-semibold text-slate-900">Invite somebody</h3>
-              <button onClick={closeForm} aria-label="Close" className="rounded p-1 text-slate-500 hover:bg-slate-100">
+              <button onClick={closeForm} aria-label="Close" className="rounded-md p-1 text-slate-500 hover:bg-slate-100">
                 <X size={16} />
               </button>
             </div>

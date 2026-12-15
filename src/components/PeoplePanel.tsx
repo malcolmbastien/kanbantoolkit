@@ -5,7 +5,9 @@ import { ROLES } from '@/domain/roles'
 import { TokenPanel } from './TokenPanel'
 import { PersonAvatar } from './PersonAvatar'
 import { RoleSelect } from './RoleSelect'
+import { RowList, RowListItem } from './RowList'
 import { cn } from '@/lib/utils'
+import { usePhone } from '@/lib/viewport'
 import { useDialogFocus } from '@/lib/useDialogFocus'
 
 /**
@@ -53,8 +55,20 @@ const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medi
 const when = (value: string | undefined) =>
   value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'
 
+/** The role a person holds here, and whether a group gave it: the table's cell and the list's fact. */
+function roleOf(entry: Person) {
+  if (!entry.effectiveRole || entry.effectiveRole === entry.role) return entry.role
+  return (
+    <span title={`Given ${entry.roleGroup ? `by the group “${entry.roleGroup}”` : 'another way'}; their own role here is ${entry.role}`}>
+      {entry.effectiveRole}
+      <span className="ml-1 text-micro text-indigo-700">via group</span>
+    </span>
+  )
+}
+
 export function PeoplePanel() {
   const me = useAuth((state) => state.user)
+  const phone = usePhone()
 
   const [people, setPeople] = useState<Person[]>([])
   const [providers, setProviders] = useState<string[]>([])
@@ -340,6 +354,62 @@ export function PeoplePanel() {
         <p className="mt-3 text-meta text-slate-600">
           {search || status || role || provider ? 'Nobody matches those filters.' : 'There is nobody here yet but you.'}
         </p>
+      ) : phone ? (
+        <RowList label="People" className="mt-3">
+          {people.map((entry) => {
+            const openPerson = () => {
+              setOpen(entry.id)
+              setMessage(undefined)
+            }
+            return (
+              <RowListItem
+                key={entry.id}
+                className="px-0"
+                lead={
+                  <label className="tap grid place-items-center">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(entry.id)}
+                      onChange={(event) => {
+                        const next = new Set(selected)
+                        if (event.target.checked) next.add(entry.id)
+                        else next.delete(entry.id)
+                        setSelected(next)
+                      }}
+                      aria-label={`Select ${entry.name}`}
+                    />
+                  </label>
+                }
+                title={
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <PersonAvatar user={{ name: entry.name, avatarUrl: entry.avatarUrl }} className="shrink-0" />
+                    {entry.name}
+                  </span>
+                }
+                meta={
+                  <>
+                    <span className="flex items-center gap-1">
+                      <span className={cn('size-1.5 rounded-full', entry.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400')} />
+                      {entry.status}
+                    </span>
+                    <span>{roleOf(entry)}</span>
+                    <span>Last active {when(entry.lastSeenAt)}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{entry.email}</span>
+                  </>
+                }
+                actions={
+                  <button
+                    onClick={openPerson}
+                    aria-label={`Open ${entry.name}`}
+                    className="tap rounded-md border border-slate-200 px-1.5 py-0.5 text-micro font-medium text-slate-600 hover:text-slate-900"
+                  >
+                    Open
+                  </button>
+                }
+              />
+            )
+          })}
+        </RowList>
       ) : (
         <table className="mt-3 w-full table-fixed border-collapse text-left">
           <thead>
@@ -375,16 +445,7 @@ export function PeoplePanel() {
                     <span className="truncate text-meta text-slate-500">{entry.email}</span>
                   </span>
                 </td>
-                <td className="py-1.5 text-meta text-slate-700">
-                  {entry.effectiveRole && entry.effectiveRole !== entry.role ? (
-                    <span title={`Given ${entry.roleGroup ? `by the group “${entry.roleGroup}”` : 'another way'}; their own role here is ${entry.role}`}>
-                      {entry.effectiveRole}
-                      <span className="ml-1 text-micro text-indigo-700">via group</span>
-                    </span>
-                  ) : (
-                    entry.role
-                  )}
-                </td>
+                <td className="py-1.5 text-meta text-slate-700">{roleOf(entry)}</td>
                 <td className="py-1.5">
                   <span className="flex items-center gap-1 text-meta text-slate-700">
                     <span className={cn('size-1.5 rounded-full', entry.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400')} />
@@ -399,7 +460,7 @@ export function PeoplePanel() {
                       setMessage(undefined)
                     }}
                     aria-label={`Open ${entry.name}`}
-                    className="rounded border border-slate-200 px-1.5 py-0.5 text-micro font-medium text-slate-600 hover:text-slate-900"
+                    className="rounded-md border border-slate-200 px-1.5 py-0.5 text-micro font-medium text-slate-600 hover:text-slate-900"
                   >
                     Open
                   </button>
@@ -430,7 +491,7 @@ export function PeoplePanel() {
                 <h3 className="text-body font-semibold text-slate-900">{person.name}</h3>
                 <p className="text-meta text-slate-600">{person.email}</p>
               </div>
-              <button ref={closeRef} onClick={() => setOpen(null)} aria-label="Close" className="rounded p-1 text-slate-500 hover:bg-slate-100">
+              <button ref={closeRef} onClick={() => setOpen(null)} aria-label="Close" className="rounded-md p-1 text-slate-500 hover:bg-slate-100">
                 <X size={16} />
               </button>
             </div>
