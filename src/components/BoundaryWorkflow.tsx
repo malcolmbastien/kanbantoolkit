@@ -11,10 +11,11 @@ import { stillScrolling } from '@/lib/useStillScroll'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
+import { initiativeTypeById, isInitiativeItem, NONE_TYPE_ID } from '@/domain/board'
 import { cellFloor, columnPage, LANE_COUNT, LANE_HEAD, laneName, LANE_TITLE, MINI_HEAD, MINI_ROW, PAGED_SCROLL } from './board/LaneBox'
 import { FlowStrip, StripScope } from './board/ColumnStrip'
 import { MiniHoverCard } from './MiniHoverCard'
-import type { IssueType } from '@/domain/types'
+import type { IssueType, Item } from '@/domain/types'
 
 /**
  * The boundary workflow (task 174): the external work this board is waiting on, as a flow.
@@ -106,6 +107,19 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
   const boardName = (id: string | undefined) => boards.find((b) => b.id === id)?.name ?? 'another board'
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
   const typeOf = (id: string): IssueType => typeIndex.get(id) ?? unknownIssueType(id)
+  /**
+   * What the dependency shows as its identity: a card's type, or an initiative's kind — the same
+   * rule the board's own cards follow. None means no identity (a None card, or an initiative with
+   * no kind), and None is the absence of the decoration, not a grey badge that says "None".
+   */
+  const identityOf = (item: Item) => {
+    if (isInitiativeItem(item, issueTypes)) {
+      const kind = initiativeTypeById(boards, item.initiativeTypeId)
+      return kind ? { name: kind.name, color: kind.color } : undefined
+    }
+    const type = typeOf(item.typeId)
+    return type.id === NONE_TYPE_ID ? undefined : { name: type.name, color: type.color }
+  }
 
   return (
     <section
@@ -192,7 +206,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
                     key={entry.dependency.id}
                     entry={entry}
                     homeBoard={boardName(entry.homeBoardId)}
-                    type={typeOf(entry.dependency.typeId)}
+                    identity={identityOf(entry.dependency)}
                     selected={boundaryId === entry.dependency.id}
                     detail={detail}
                     dimmed={picking}
@@ -222,14 +236,15 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
 function BoundaryCard({
   entry,
   homeBoard,
-  type,
+  identity,
   selected,
   detail,
   dimmed,
 }: {
   entry: BoundaryEntry
   homeBoard: string
-  type: IssueType
+  /** The badge's name and colour: the card's type or the initiative's kind; none when absent. */
+  identity?: { name: string; color: string }
   selected: boolean
   detail: BoardDetail
   /** A pick mode is open on the board; this card is not one of that edge's choices. */
@@ -245,8 +260,9 @@ function BoundaryCard({
   const [hovered, setHovered] = useState(false)
   const closeHover = useCallback(() => setHovered(false), [])
 
-  const chip = softChipColors(type.color)
-  const chipStyle = { backgroundColor: chip.background, color: chip.color, borderColor: tintOn(type.color, 0.32) }
+  const chip = identity ? softChipColors(identity.color) : undefined
+  const chipStyle = identity && chip ? { backgroundColor: chip.background, color: chip.color, borderColor: tintOn(identity.color, 0.32) } : undefined
+  const namePart = identity ? ` — ${identity.name}` : ''
   // The same recede a card wears when it is not a choice in a pick mode.
   const dimCls = dimmed ? 'opacity-40 saturate-50' : ''
   const cardBorder = entry.stage === 'done' ? 'border-emerald-200/80' : 'border-slate-300/80'
@@ -276,7 +292,7 @@ function BoundaryCard({
     const namedDependents = entry.dependents.slice(0, 3).map((dependent) => dependent.title)
     const moreDependents = entry.dependents.length - namedDependents.length
     const waitedOnNames = namedDependents.join(', ') + (moreDependents > 0 ? ` and ${moreDependents} more` : '')
-    const label = `${entry.dependency.title} — ${type.name}; ${homeBoard}; waited on by ${waitedOnNames}`
+    const label = `${entry.dependency.title}${namePart}; ${homeBoard}; waited on by ${waitedOnNames}`
     const shownDependents = entry.dependents.slice(0, 3)
     return (
       <button
@@ -302,18 +318,25 @@ function BoundaryCard({
           dimmed ? 'cursor-default' : selected ? 'ring-2 ring-slate-900' : 'hover:brightness-95',
           dimCls,
         )}
-        style={{ backgroundColor: tintOn(type.color, 0.28), borderColor: type.color }}
+        style={
+          identity
+            ? { backgroundColor: tintOn(identity.color, 0.28), borderColor: identity.color }
+            : { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' }
+        }
       >
         <MiniHoverCard open={hovered && !dimmed} anchor={tileRef} onClose={closeHover}>
           <div>
-            <div className="flex items-center gap-1.5">
-              <span
-                className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
-                style={chipStyle}
-              >
-                {type.name}
-              </span>
-            </div>
+            {identity && (
+              <div className="flex items-center gap-1.5">
+                <span
+                  data-boundary-type
+                  className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
+                  style={chipStyle}
+                >
+                  {identity.name}
+                </span>
+              </div>
+            )}
 
             <p className="mt-1.5 break-words text-meta font-semibold leading-snug text-slate-900">
               {entry.dependency.title}
@@ -339,7 +362,7 @@ function BoundaryCard({
 
   if (detail === 'compact') {
     // One line: the title, a type-coloured edge and the home board; the reading carries the rest.
-    const reading = `${entry.dependency.title} — ${type.name}; ${homeBoard}; waited on by ${dependentCount}`
+    const reading = `${entry.dependency.title}${namePart}; ${homeBoard}; waited on by ${dependentCount}`
     return (
       <button
         type="button"
@@ -352,7 +375,8 @@ function BoundaryCard({
         title={reading}
         onClick={select}
         className={cn(
-          '@container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-white pl-3 pr-1.5 text-left shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
+          '@container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-white pr-1.5 text-left shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
+          identity ? 'pl-3' : 'pl-2.5',
           cardBorder,
           selected
             ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -361,7 +385,14 @@ function BoundaryCard({
           dimCls,
         )}
       >
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[4px]" style={{ backgroundColor: type.color }} />
+        {identity && (
+          <span
+            aria-hidden
+            data-boundary-accent
+            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]"
+            style={{ backgroundColor: identity.color }}
+          />
+        )}
         <span className="min-w-0 flex-1 truncate text-meta font-semibold leading-tight text-slate-900">
           {entry.dependency.title}
         </span>
@@ -389,11 +420,24 @@ function BoundaryCard({
           dimCls,
         )}
       >
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]" style={{ backgroundColor: type.color }} />
+        {identity && (
+          <span
+            aria-hidden
+            data-boundary-accent
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]"
+            style={{ backgroundColor: identity.color }}
+          />
+        )}
         <div className="flex items-center gap-1.5">
-          <span className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide" style={chipStyle}>
-            {type.name}
-          </span>
+          {identity && (
+            <span
+              data-boundary-type
+              className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
+              style={chipStyle}
+            >
+              {identity.name}
+            </span>
+          )}
           {selected && (
             <span className="flex shrink-0 items-center gap-0.5 rounded bg-slate-900 px-1.5 py-px text-micro font-semibold text-white">
               <Link2 size={10} /> linked
@@ -456,11 +500,24 @@ function BoundaryCard({
         dimCls,
       )}
     >
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]" style={{ backgroundColor: type.color }} />
+      {identity && (
+        <span
+          aria-hidden
+          data-boundary-accent
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]"
+          style={{ backgroundColor: identity.color }}
+        />
+      )}
       <div className="flex items-center gap-1.5">
-        <span className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide" style={chipStyle}>
-          {type.name}
-        </span>
+        {identity && (
+          <span
+            data-boundary-type
+            className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
+            style={chipStyle}
+          >
+            {identity.name}
+          </span>
+        )}
         {selected && (
           <span className="flex shrink-0 items-center gap-0.5 rounded bg-slate-900 px-1.5 py-px text-micro font-semibold text-white">
             <Link2 size={10} /> linked

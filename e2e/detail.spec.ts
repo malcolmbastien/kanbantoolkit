@@ -328,7 +328,8 @@ test('a boundary Mini tile explains the external work it stands for', async ({ p
   const hover = page.locator('[data-mini-hover-card]')
   await expect(hover).toBeVisible()
   await expect(hover).toContainText('Identity platform')
-  await expect(hover).toContainText('Initiative')
+  // The initiative has no kind, and None is the absence of a type badge.
+  await expect(hover.locator('[data-boundary-type]')).toHaveCount(0)
   await expect(hover).not.toContainText('Open · live blockage')
   await expect(hover).toContainText('On Team Nova')
   await expect(hover).toContainText('Waited on by 1 card')
