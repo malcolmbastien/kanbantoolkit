@@ -19,6 +19,8 @@ export const FLOW_DWELL_MS = 500
 export const BOARD_EDGE_PX = 56
 /** The board's pace while it scrolls under a card: px per frame, roughly 600 px a second. */
 const BOARD_STEP_PX = 10
+/** How long a card must rest at the board's top or bottom before it starts to scroll. */
+const BOARD_DWELL_MS = 250
 
 export interface EdgeScroll {
   /** The pointer has moved: start, keep or stop each scroll by where it now is. */
@@ -78,7 +80,7 @@ function boardDir(board: HTMLElement, y: number): -1 | 0 | 1 {
 
 export function edgeScroll(onScroll: () => void): EdgeScroll {
   let side: { el: HTMLElement; dir: -1 | 1; timer: number } | null = null
-  let vertical: { board: HTMLElement; dir: -1 | 1; frame: number } | null = null
+  let vertical: { board: HTMLElement; dir: -1 | 1; frame: number; delay: number } | null = null
   let at = { x: 0, y: 0 }
 
   const stopSide = () => {
@@ -86,7 +88,9 @@ export function edgeScroll(onScroll: () => void): EdgeScroll {
     side = null
   }
   const stopVertical = () => {
-    if (vertical) window.cancelAnimationFrame(vertical.frame)
+    if (!vertical) return
+    window.clearTimeout(vertical.delay)
+    if (vertical.frame) window.cancelAnimationFrame(vertical.frame)
     vertical = null
   }
 
@@ -129,7 +133,15 @@ export function edgeScroll(onScroll: () => void): EdgeScroll {
       if (!board || vdir === 0) stopVertical()
       else if (!vertical || vertical.dir !== vdir) {
         stopVertical()
-        vertical = { board, dir: vdir, frame: window.requestAnimationFrame(tick) }
+        const next = { board, dir: vdir, frame: 0, delay: 0 }
+        // A short rest before moving: a quick drag across the board's edge must not scroll the
+        // target out from under the drop point.
+        next.delay = window.setTimeout(() => {
+          if (vertical !== next) return
+          next.delay = 0
+          next.frame = window.requestAnimationFrame(tick)
+        }, BOARD_DWELL_MS)
+        vertical = next
       }
     },
     stop() {

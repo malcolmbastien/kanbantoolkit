@@ -1641,7 +1641,7 @@ export function ItemPanel({ itemId }: Props) {
 
         {/* One row, always: a label never breaks onto a second line, and a strip wider than the
             panel scrolls sideways rather than wrapping. */}
-        <div data-panel-tabs className="mt-3 flex items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-slate-100 p-0.5 [scrollbar-width:none]">
+        <div data-panel-tabs className="mt-3 flex items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-slate-100 p-0.5 [scrollbar-width:none] handheld:gap-0">
           {tabs.map((t) => {
             const on = tab === t.id
             return (
@@ -1651,7 +1651,7 @@ export function ItemPanel({ itemId }: Props) {
                 onClick={() => setTab(t.id)}
                 aria-pressed={on}
                 className={cn(
-                  'tap flex flex-1 shrink-0 handheld:flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-meta font-medium transition',
+                  'tap flex flex-1 shrink-0 handheld:flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-meta font-medium transition handheld:px-1',
                   on ? 'bg-white font-semibold text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900',
                 )}
               >

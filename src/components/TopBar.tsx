@@ -208,7 +208,15 @@ function WideTopBar(props: TopBarProps) {
   // When the views scroll, the view that is lit is the one to show: on a very narrow bar the
   // active tab can otherwise sit beyond the right edge, and the reader sees no current place.
   useEffect(() => {
-    navRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const nav = navRef.current
+    if (!nav) return
+    // The Board view sits beside the board picker at the head of the scroller; keeping it there
+    // leaves the picker visible even when the row is too narrow to hold every view.
+    if (boardActive) {
+      nav.scrollTo({ left: 0 })
+      return
+    }
+    nav.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [boardActive, showDashboard, showTimeline, showArchive, showSearch, showMetrics])
 
   // Every control of the bar is `tap`: on a coarse pointer — a tablet, a phone on its side — it is a
