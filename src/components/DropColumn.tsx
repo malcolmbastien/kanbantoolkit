@@ -63,7 +63,7 @@ export function DropColumn({
       data-lane-id={laneId}
       className={
         dense
-          ? 'flex min-h-cell-floor flex-1 flex-row flex-wrap content-start gap-1 p-1 transition'
+          ? 'flex min-h-cell-floor-mini flex-1 flex-row flex-wrap content-start gap-1 p-1 transition'
           : tight
             ? 'flex min-h-cell-floor-tight flex-1 flex-col gap-card-gap-tight p-1 transition'
             : 'flex min-h-cell-floor flex-1 flex-col gap-card-gap p-1 transition'

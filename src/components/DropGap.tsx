@@ -21,7 +21,7 @@ export function DropGap({ height, compact = false }: { height?: number; compact?
     return (
       <div
         data-drop-placeholder
-        className="h-6 w-6 shrink-0 rounded-[5px] border-2 border-dashed border-indigo-400 bg-indigo-50"
+        className="h-6 w-6 shrink-0 rounded-md border-2 border-dashed border-indigo-400 bg-indigo-50"
       />
     )
   }
@@ -32,7 +32,7 @@ export function DropGap({ height, compact = false }: { height?: number; compact?
         'w-full shrink-0 rounded-md bg-slate-900/[0.08] shadow-[inset_0_2px_6px_rgba(15,23,42,0.12)] ring-1 ring-inset ring-slate-900/10',
         // The lift always knows the card's height; this is only so the shape stays sane if a
         // measurement ever goes missing.
-        height === undefined && 'min-h-[112px]',
+        height === undefined && 'min-h-cell-floor',
       )}
       style={height === undefined ? undefined : { height }}
     />
