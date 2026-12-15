@@ -20,7 +20,7 @@ interface BackupFileView {
   createdAt: number
 }
 
-const FIELD = 'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none focus:ring-2 focus:ring-indigo-300'
+const FIELD = 'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none focus:ring-2 focus:ring-indigo-300'
 const BUTTON =
   'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40'
 
@@ -98,13 +98,13 @@ export function BackupsPanel() {
 
   return (
     <div className="space-y-3" data-backups-panel>
-      <section className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <section className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
         <div className="flex flex-wrap items-center gap-2">
           <Archive size={15} className="text-slate-500" />
           <h2 className="text-body font-semibold text-slate-900">Backups</h2>
           <span className="text-micro text-slate-500">{mode === 'provider' ? 'provider-managed' : 'files on this machine'}</span>
           {mode === 'file' && (
-            <button className={cn(BUTTON, 'ml-auto bg-indigo-600 text-white hover:bg-indigo-500')} disabled={busy} onClick={() => void takeCopy()}>
+            <button className={cn(BUTTON, 'ml-auto bg-solid-indigo-600 text-white hover:bg-solid-indigo-500')} disabled={busy} onClick={() => void takeCopy()}>
               Take a copy
             </button>
           )}

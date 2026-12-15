@@ -26,7 +26,7 @@ export function ViewBar({ views, disabled = false }: { views: BoardViewEntry[]; 
     <nav
       aria-label="Views"
       data-view-bar
-      className="flex h-[calc(56px+var(--safe-bottom))] shrink-0 items-stretch border-t border-slate-300 bg-white pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
+      className="flex h-[calc(56px+var(--safe-bottom))] shrink-0 items-stretch border-t border-slate-300 bg-surface pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       {views.map((view) => {
         const Icon = view.icon

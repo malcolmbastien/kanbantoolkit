@@ -71,14 +71,14 @@ interface Props {
 /** Dot colour per log event kind. */
 const LOG_STYLES: Record<string, string> = {
   created: 'bg-slate-300',
-  moved: 'bg-sky-500',
+  moved: 'bg-solid-sky-500',
   edited: 'bg-slate-400',
   linked: 'bg-violet-400',
   unlinked: 'bg-violet-200',
-  blocked: 'bg-rose-500',
-  unblocked: 'bg-emerald-500',
+  blocked: 'bg-solid-rose-500',
+  unblocked: 'bg-solid-emerald-500',
   noted: 'bg-indigo-400',
-  limit: 'bg-amber-500',
+  limit: 'bg-solid-amber-500',
 }
 
 /**
@@ -86,7 +86,7 @@ const LOG_STYLES: Record<string, string> = {
  * finger's height; a well that holds a text field gives the field the whole of it (`WELL_FIELD`), so
  * the part that takes the tap is the part that is drawn.
  */
-const WELL = 'flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 pointer-coarse:min-h-11'
+const WELL = 'flex items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 pointer-coarse:min-h-11'
 /** A well around a text field: the field is the height, not the well's padding. */
 const WELL_FIELD = 'pointer-coarse:py-0'
 /** A text field inside a well, on a coarse pointer. */
@@ -1346,7 +1346,7 @@ export function ItemPanel({ itemId }: Props) {
             <span className="tabular-nums text-slate-600">{entry.ms > 0 ? spanLabel(entry.ms) : '—'}</span>
             <span className="w-9 text-right tabular-nums text-slate-500">{Math.round(entry.share * 100)}%</span>
             {entry.current ? (
-              <span className="rounded-md bg-white px-1 text-micro font-semibold text-indigo-600 ring-1 ring-indigo-200">
+              <span className="rounded-md bg-surface px-1 text-micro font-semibold text-indigo-600 ring-1 ring-indigo-200">
                 now
               </span>
             ) : (
@@ -1390,7 +1390,7 @@ export function ItemPanel({ itemId }: Props) {
       {...layer}
       {...intentHandlers}
       className={cn(
-        'flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto border-l border-slate-300 bg-white shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]',
+        'flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto border-l border-slate-300 bg-surface shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]',
         PANEL_LAYER,
         'handheld:z-[46]',
       )}
@@ -1398,7 +1398,7 @@ export function ItemPanel({ itemId }: Props) {
       {/* ---- Header: the controls, what it is, what it is called, and the three views ----
           The row of controls is the one thing a short window (a phone on its side) keeps pinned:
           there the whole panel scrolls, and what it is, its title and its tabs go with the body. */}
-      <div data-panel-start tabIndex={-1} className="shrink-0 bg-white px-4 pt-3 outline-none short:sticky short:top-0 short:z-10 short:pb-1">
+      <div data-panel-start tabIndex={-1} className="shrink-0 bg-surface px-4 pt-3 outline-none short:sticky short:top-0 short:z-10 short:pb-1">
         <div className="flex items-center gap-2">
           {/* A drawer opened from somewhere that is not the board can take the reader to the
               cell; that is the one thing this header has to offer besides the card itself. */}
@@ -1436,7 +1436,7 @@ export function ItemPanel({ itemId }: Props) {
                     'flex items-center gap-1 rounded-md border px-2 py-1 text-micro font-medium transition',
                     connectionsOnItem
                       ? 'border-rose-300 bg-rose-50 text-rose-700'
-                      : 'border-slate-200 bg-white text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
+                      : 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
                   )}
                 >
                   <ArrowLeftRight size={12} aria-hidden /> Connections
@@ -1484,7 +1484,7 @@ export function ItemPanel({ itemId }: Props) {
                   disabled={!canDuplicate}
                   title={canDuplicate ? 'Copy into the same cell, below this one' : undefined}
                   className={cn(
-                    'tap flex items-center gap-1 rounded-lg border bg-white px-2 py-1 text-meta font-medium transition',
+                    'tap flex items-center gap-1 rounded-lg border bg-surface px-2 py-1 text-meta font-medium transition',
                     canDuplicate
                       ? 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                       : 'cursor-not-allowed border-slate-200 text-slate-400',
@@ -1504,7 +1504,7 @@ export function ItemPanel({ itemId }: Props) {
                 <button
                   onClick={requestArchive}
                   title="Archive this item and everything under it"
-                  className="tap flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  className="tap flex items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
                   <Archive size={12} /> Archive
                 </button>
@@ -1512,7 +1512,7 @@ export function ItemPanel({ itemId }: Props) {
                 <button
                   onClick={requestArchive}
                   title="Archive this item and everything under it as discarded, unfinished"
-                  className="tap flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  className="tap flex items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
                   <ArchiveX size={12} /> Discard
                 </button>
@@ -1527,7 +1527,7 @@ export function ItemPanel({ itemId }: Props) {
                     onConfirm: () => deleteItem(item.id),
                   })
                 }
-                className="tap flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-meta font-medium text-rose-600 transition hover:bg-rose-50"
+                className="tap flex items-center gap-1 rounded-lg border border-rose-200 bg-surface px-2 py-1 text-meta font-medium text-rose-600 transition hover:bg-rose-50"
               >
                 <Trash2 size={12} /> Delete
               </button>
@@ -1568,7 +1568,7 @@ export function ItemPanel({ itemId }: Props) {
           )}
           {!locked && (item.blocked ? (
             <button type="button" onClick={() => unblockItem(item.id)} className="tap group ml-auto flex shrink-0 items-center justify-end">
-              <span className="flex items-center gap-1 rounded-lg bg-rose-600 px-2 py-1 text-meta font-semibold text-white transition group-hover:bg-rose-700">
+              <span className="flex items-center gap-1 rounded-lg bg-solid-rose-600 px-2 py-1 text-meta font-semibold text-white transition group-hover:bg-solid-rose-700">
                 <Ban size={12} aria-hidden /> Unblock
               </span>
             </button>
@@ -1620,7 +1620,7 @@ export function ItemPanel({ itemId }: Props) {
                 setBlockReason('')
                 setBlockOpen(false)
               }}
-              className="tap flex shrink-0 items-center justify-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-meta font-semibold text-white transition hover:bg-rose-700"
+              className="tap flex shrink-0 items-center justify-center gap-1 rounded-lg bg-solid-rose-600 px-2.5 py-1.5 text-meta font-semibold text-white transition hover:bg-solid-rose-700"
             >
               <Ban size={12} /> Block
             </button>
@@ -1652,7 +1652,7 @@ export function ItemPanel({ itemId }: Props) {
                 aria-pressed={on}
                 className={cn(
                   'tap flex flex-1 shrink-0 handheld:flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-meta font-medium transition handheld:px-1',
-                  on ? 'bg-white font-semibold text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900',
+                  on ? 'bg-surface font-semibold text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900',
                 )}
               >
                 {t.label}
@@ -1676,7 +1676,7 @@ export function ItemPanel({ itemId }: Props) {
               onClick={() => {
                 void navigator.clipboard?.writeText(`${item.title}\n\n${item.description ?? ''}`.trim())
               }}
-              className="rounded-md border border-rose-300 bg-white px-2 py-0.5 text-meta font-medium text-rose-800 hover:bg-rose-100"
+              className="rounded-md border border-rose-300 bg-surface px-2 py-0.5 text-meta font-medium text-rose-800 hover:bg-rose-100"
             >
               Copy my words
             </button>
@@ -1691,7 +1691,7 @@ export function ItemPanel({ itemId }: Props) {
                 }
                 useSync.getState().forget(item.id)
               }}
-              className="rounded-md border border-rose-300 bg-white px-2 py-0.5 text-meta font-medium text-rose-800 hover:bg-rose-100"
+              className="rounded-md border border-rose-300 bg-surface px-2 py-0.5 text-meta font-medium text-rose-800 hover:bg-rose-100"
             >
               {refusal.server ? "Take the server's version" : 'Reload the card'}
             </button>
@@ -1751,7 +1751,7 @@ export function ItemPanel({ itemId }: Props) {
                   {somewhereToGo && (
                     <button
                       onClick={() => goTo(item.id)}
-                      className="ml-auto flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-micro font-medium text-amber-800 transition hover:bg-amber-100"
+                      className="ml-auto flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-surface px-2 py-0.5 text-micro font-medium text-amber-800 transition hover:bg-amber-100"
                       title={`Go to ${boardOf(item.id)?.name ?? 'the board'} with this initiative open`}
                     >
                       <SquareArrowOutUpRight size={11} /> Open on the board
@@ -1777,7 +1777,7 @@ export function ItemPanel({ itemId }: Props) {
                 </div>
 
                 {openWarningRow && (
-                  <div className="mt-2 rounded-lg bg-white/80 p-2 ring-1 ring-amber-200">
+                  <div className="mt-2 rounded-lg bg-surface/80 p-2 ring-1 ring-amber-200">
                     <p className="text-meta text-slate-700">{openWarningRow.why}</p>
                     {openWarningRow.cards.length > 0 && (
                       <div className="mt-1 space-y-0.5">
@@ -1920,7 +1920,7 @@ export function ItemPanel({ itemId }: Props) {
                       <ChevronDown size={12} className="ml-auto shrink-0 text-slate-400" />
                     </button>
                     {priorityOpen && (
-                      <div className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white py-0.5 shadow-lg">
+                      <div className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg">
                         <button
                           onClick={() => { setItemFields(item.id, { priority: undefined }); setPriorityOpen(false) }}
                           className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-600 hover:bg-slate-50"
@@ -1988,7 +1988,7 @@ export function ItemPanel({ itemId }: Props) {
                         <div
                           role="listbox"
                           aria-label="Type"
-                          className="absolute left-0 z-20 mt-1 w-max min-w-full max-w-[16rem] overflow-hidden rounded-lg border border-slate-200 bg-white py-0.5 shadow-lg"
+                          className="absolute left-0 z-20 mt-1 w-max min-w-full max-w-[16rem] overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
                         >
                           {typeOptions.map((t) => (
                             <button
@@ -2283,7 +2283,7 @@ export function ItemPanel({ itemId }: Props) {
                     aria-multiline="true"
                     aria-readonly={locked}
                     data-description-editor
-                    className="rich-text max-h-72 min-h-[96px] overflow-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-meta leading-relaxed text-slate-700"
+                    className="rich-text max-h-72 min-h-[96px] overflow-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-meta leading-relaxed text-slate-700"
                   >
                     {item.description ?? ''}
                   </div>
@@ -2326,7 +2326,7 @@ export function ItemPanel({ itemId }: Props) {
                         <span
                           className={cn(
                             'flex h-4 w-4 items-center justify-center rounded-md border transition',
-                            entry.done ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white',
+                            entry.done ? 'border-emerald-600 bg-solid-emerald-600 text-white' : 'border-slate-300 bg-surface',
                           )}
                         >
                           {entry.done && <Check size={11} />}
@@ -2346,7 +2346,7 @@ export function ItemPanel({ itemId }: Props) {
                             }
                           }}
                           onBlur={() => saveEntry(entry.id)}
-                          className="min-w-0 flex-1 rounded-md border border-indigo-300 bg-white px-1.5 py-0.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
+                          className="min-w-0 flex-1 rounded-md border border-indigo-300 bg-surface px-1.5 py-0.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
                         />
                       ) : (
                         <button
@@ -2409,7 +2409,7 @@ export function ItemPanel({ itemId }: Props) {
                           role="listbox"
                           aria-label={`Person for ${entry.text}`}
                           style={{ left: personAt.left, top: personAt.top }}
-                          className="fixed z-[60] max-h-64 w-[224px] overflow-y-auto rounded-lg border border-slate-300 bg-white py-1 shadow-xl"
+                          className="fixed z-[60] max-h-64 w-[224px] overflow-y-auto rounded-lg border border-slate-300 bg-surface py-1 shadow-xl"
                         >
                           <button
                             type="button"
@@ -2498,12 +2498,12 @@ export function ItemPanel({ itemId }: Props) {
                       if (e.key === 'Enter') addSubtask()
                     }}
                     placeholder="Add a sub-task…"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
                   />
                   <button
                     disabled={newSubtask.trim().length === 0}
                     onClick={addSubtask}
-                    className="tap flex shrink-0 items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-meta font-medium text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+                    className="tap flex shrink-0 items-center justify-center gap-1 rounded-lg bg-solid-indigo-600 px-2.5 py-1.5 text-meta font-medium text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <Plus size={12} /> Add
                   </button>
@@ -2627,7 +2627,7 @@ export function ItemPanel({ itemId }: Props) {
                       Nothing below it yet. Progress appears when work is added.
                     </p>
                   ) : (
-                    <div data-hierarchy-progress className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
+                    <div data-hierarchy-progress className="rounded-xl bg-surface p-3 ring-1 ring-slate-200">
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span data-hierarchy-percent className="text-title font-semibold tabular-nums text-slate-900">
                           {hierarchy.progress.percent}%
@@ -2694,7 +2694,7 @@ export function ItemPanel({ itemId }: Props) {
                         <button
                           type="button"
                           onClick={() => setHierarchyFlag(null)}
-                          className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-micro font-medium text-slate-600 transition hover:bg-slate-50"
+                          className="rounded-full border border-slate-300 bg-surface px-2 py-0.5 text-micro font-medium text-slate-600 transition hover:bg-slate-50"
                         >
                           All children
                         </button>
@@ -2716,7 +2716,7 @@ export function ItemPanel({ itemId }: Props) {
                   {hierarchy.plan.total === 0 ? (
                     <p className="text-meta text-slate-600">Nothing below it yet.</p>
                   ) : (
-                    <div data-hierarchy-plan className="overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+                    <div data-hierarchy-plan className="overflow-hidden rounded-xl bg-surface ring-1 ring-slate-200">
                       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-2.5 py-2 text-micro">
                         <span />
                         <span className="text-right font-semibold uppercase tracking-wide text-slate-600">This initiative</span>
@@ -2886,7 +2886,7 @@ export function ItemPanel({ itemId }: Props) {
           purpose: `item.comment` is a Viewer's, so the one control a read-only role keeps is the
           one it may actually use. An archived card takes no new notes. */}
       {tab === 'comments' && !archived && (
-      <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-2.5 short:sticky short:bottom-0 short:z-10">
+      <div className="shrink-0 border-t border-slate-200 bg-surface px-4 py-2.5 short:sticky short:bottom-0 short:z-10">
         <div className="relative flex items-center gap-2">
           {mentionOpen && mention && (
             <div
@@ -2894,7 +2894,7 @@ export function ItemPanel({ itemId }: Props) {
               data-mention-picker
               role="listbox"
               aria-label="Mention a teammate"
-              className="absolute bottom-full left-0 z-10 mb-1 w-[min(20rem,100%)] overflow-hidden rounded-lg border border-slate-300 bg-white py-1 shadow-xl"
+              className="absolute bottom-full left-0 z-10 mb-1 w-[min(20rem,100%)] overflow-hidden rounded-lg border border-slate-300 bg-surface py-1 shadow-xl"
             >
               {mention.matches.map((user, index) => (
                 <button
@@ -2913,7 +2913,7 @@ export function ItemPanel({ itemId }: Props) {
                     index === mentionActive ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-50',
                   )}
                 >
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-700 text-micro font-bold text-white">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-solid-slate-700 text-micro font-bold text-white">
                     {initialsOf(user.name)}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{user.name}</span>
@@ -2968,7 +2968,7 @@ export function ItemPanel({ itemId }: Props) {
           <button
             disabled={note.trim().length === 0}
             onClick={sendNote}
-            className="tap flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-meta font-semibold text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+            className="tap flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-solid-indigo-600 px-3 py-2 text-meta font-semibold text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
           >
             <Send size={13} /> Send
           </button>
@@ -3063,7 +3063,7 @@ function ColumnControl({ itemId, boardId, disabled }: { itemId: string; boardId:
             <div
               role="listbox"
               aria-label="Column"
-              className="absolute left-0 z-20 mt-1 max-h-72 w-max min-w-full max-w-[18rem] overflow-y-auto rounded-lg border border-slate-200 bg-white py-0.5 shadow-lg"
+              className="absolute left-0 z-20 mt-1 max-h-72 w-max min-w-full max-w-[18rem] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
             >
               {columns.map((column) => (
                 <button

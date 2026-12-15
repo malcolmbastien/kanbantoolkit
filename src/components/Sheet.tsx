@@ -54,7 +54,7 @@ export function Sheet({
       <div
         data-sheet-scrim
         aria-hidden="true"
-        className="fixed inset-0 z-[60] bg-slate-900/40"
+        className="fixed inset-0 z-[60] bg-scrim/40"
         onClick={onClose}
       />
       <div
@@ -63,7 +63,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-slate-300 bg-white pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] shadow-2xl"
+        className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-slate-300 bg-surface pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] shadow-2xl"
       >
         <header className="flex shrink-0 items-center gap-1 border-b border-slate-200 px-2">
           {onBack && (

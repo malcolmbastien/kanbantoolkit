@@ -50,7 +50,7 @@ type Panel = 'move' | 'priority' | 'type' | 'kind' | 'start' | 'end' | 'block'
 
 const ITEM = 'tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta text-slate-700 transition hover:bg-slate-100'
 const FIELD = 'tap min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400'
-const FLYOUT = 'fixed z-50 max-h-[60vh] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-2xl'
+const FLYOUT = 'fixed z-50 max-h-[60vh] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl'
 
 /**
  * The card context menu. Opens at the pointer (or from the card's ⋯ button) and
@@ -505,7 +505,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
       return wrap(
         <div className="flex items-center gap-1 px-2.5 py-1.5">
           <input type="date" value={draft} onChange={(e) => setDraft(e.target.value)} className={FIELD} />
-          <button onClick={() => run(() => apply(draft || undefined))} className="tap rounded-md bg-slate-800 px-2 py-1 text-meta font-medium text-white">
+          <button onClick={() => run(() => apply(draft || undefined))} className="tap rounded-md bg-solid-slate-800 px-2 py-1 text-meta font-medium text-white">
             Set
           </button>
           <button
@@ -533,7 +533,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
         />
         <button
           onClick={() => run(() => blockItems(itemIds, draft))}
-          className="tap rounded-md bg-rose-600 px-2 py-1 text-meta font-medium text-white hover:bg-rose-700"
+          className="tap rounded-md bg-solid-rose-600 px-2 py-1 text-meta font-medium text-white hover:bg-solid-rose-700"
         >
           Block
         </button>
@@ -551,7 +551,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
     const back = () => setPage(null)
     const FIELD_ROW = 'flex items-center gap-2 px-4 py-3'
     const SHEET_FIELD =
-      'min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-body text-slate-800 outline-none focus:ring-2 focus:ring-indigo-400'
+      'min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-surface px-3 text-body text-slate-800 outline-none focus:ring-2 focus:ring-indigo-400'
     const SHEET_BUTTON = 'tap flex shrink-0 items-center justify-center rounded-lg px-3 font-medium'
     const here = single && only ? placementOn(placements, only.id, boardId)?.laneId : undefined
 
@@ -658,7 +658,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
         <Sheet open onClose={onClose} onBack={back} title={name}>
           <div className={FIELD_ROW}>
             <input type="date" aria-label={name} value={draft} onChange={(e) => setDraft(e.target.value)} className={SHEET_FIELD} />
-            <button type="button" onClick={() => apply(draft || undefined)} className={cn(SHEET_BUTTON, 'bg-slate-800 text-white')}>
+            <button type="button" onClick={() => apply(draft || undefined)} className={cn(SHEET_BUTTON, 'bg-solid-slate-800 text-white')}>
               Set
             </button>
             <button type="button" onClick={() => apply(undefined)} className={cn(SHEET_BUTTON, 'text-slate-700 hover:bg-slate-100')}>
@@ -683,7 +683,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
               placeholder="Reason (optional)…"
               className={SHEET_FIELD}
             />
-            <button type="button" onClick={() => act(() => blockItems(itemIds, draft))} className={cn(SHEET_BUTTON, 'bg-rose-600 text-white')}>
+            <button type="button" onClick={() => act(() => blockItems(itemIds, draft))} className={cn(SHEET_BUTTON, 'bg-solid-rose-600 text-white')}>
               Block
             </button>
           </div>
@@ -822,7 +822,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
         aria-label="Card actions"
         onKeyDown={onArrow}
         style={{ top: menuTop, left: Math.min(x, window.innerWidth - 264) }}
-        className="fixed z-50 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-2xl"
+        className="fixed z-50 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl"
       >
         <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-micro font-bold uppercase tracking-wide text-slate-600">
           <MoreHorizontal size={12} />

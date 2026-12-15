@@ -16,6 +16,7 @@ to.
 | [`wip-policy`](../openspec/specs/wip-policy/spec.md) | Cards-flow WIP counting, at/over states and the board's visualize/justify/block policy. |
 | [`dependencies`](../openspec/specs/dependencies/spec.md) | Dependency links, derived state, external boundary work and the Connections reading. |
 | [`board-home`](../openspec/specs/board-home/spec.md) | The flat board list, per-board readings, descriptions, search and the home tab. |
+| [`appearance`](../openspec/specs/appearance/spec.md) | The light and dark themes: who chooses, where the choice is kept, and what dark keeps readable. |
 | [`dashboard-health`](../openspec/specs/dashboard-health/spec.md) | Dashboard status, attention signals and the separation of health level from warning reasons. |
 | [`card-alerts`](../openspec/specs/card-alerts/spec.md) | Where a card shows blocked and warning state at each detail level. |
 | [`timeline`](../openspec/specs/timeline/spec.md) | A Program board's timeline: swimlanes, dated descendants, the axis and its controls. |

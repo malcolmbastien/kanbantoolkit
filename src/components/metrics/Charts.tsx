@@ -88,7 +88,7 @@ export function CycleHistogram({
               title={`${bucket.tail ? `${bucket.from}+` : `${bucket.from}–${bucket.to - 1}`} days: ${bucket.count} card${bucket.count === 1 ? '' : 's'}`}
             >
               <div
-                className={cn('rounded-sm', bucket.count === 0 ? 'bg-slate-100' : 'bg-indigo-500')}
+                className={cn('rounded-sm', bucket.count === 0 ? 'bg-slate-100' : 'bg-solid-indigo-500')}
                 style={{ height: `${bucket.count === 0 ? 2 : Math.max(3, (bucket.count / tallest) * 100)}%` }}
               />
             </div>
@@ -97,7 +97,7 @@ export function CycleHistogram({
         {medianIndex !== undefined && service?.share !== 50 && (
           <span
             data-cycle-marker="p50"
-            className="pointer-events-none absolute inset-y-0 w-0.5 bg-slate-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+            className="pointer-events-none absolute inset-y-0 w-0.5 bg-solid-slate-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
             style={{ left: `${((medianIndex + 0.5) / buckets.length) * 100}%` }}
             title={`p50: ${days(p50)}`}
           />
@@ -105,7 +105,7 @@ export function CycleHistogram({
         {serviceIndex !== undefined && service !== undefined ? (
           <span
             data-cycle-marker={serviceMarkerKind}
-            className="pointer-events-none absolute inset-y-0 w-0.5 bg-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+            className="pointer-events-none absolute inset-y-0 w-0.5 bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
             style={{ left: `${((serviceIndex + 0.5) / buckets.length) * 100}%` }}
             title={`${shareLabel(service.share)} service level: ${days(service.days)}`}
           />
@@ -113,7 +113,7 @@ export function CycleHistogram({
           p85Index !== undefined && (
             <span
               data-cycle-marker="p85"
-              className="pointer-events-none absolute inset-y-0 w-0.5 bg-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+              className="pointer-events-none absolute inset-y-0 w-0.5 bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
               style={{ left: `${((p85Index + 0.5) / buckets.length) * 100}%` }}
               title={`p85: ${days(p85)}`}
             />
@@ -129,21 +129,21 @@ export function CycleHistogram({
           {service === undefined ? (
             <>
               <span className="flex items-center gap-1">
-                <span className="h-2 w-0.5 bg-slate-600" /> p50
+                <span className="h-2 w-0.5 bg-solid-slate-600" /> p50
               </span>
               <span className="flex items-center gap-1">
-                <span className="h-2 w-0.5 bg-rose-600" /> p85
+                <span className="h-2 w-0.5 bg-solid-rose-600" /> p85
               </span>
             </>
           ) : (
             <>
               {service.share !== 50 && (
                 <span className="flex items-center gap-1">
-                  <span className="h-2 w-0.5 bg-slate-600" /> median
+                  <span className="h-2 w-0.5 bg-solid-slate-600" /> median
                 </span>
               )}
               <span className="flex items-center gap-1">
-                <span className="h-2 w-0.5 bg-rose-600" /> {shareLabel(service.share)} service level
+                <span className="h-2 w-0.5 bg-solid-rose-600" /> {shareLabel(service.share)} service level
               </span>
             </>
           )}
@@ -278,7 +278,7 @@ export function WeeklyCycleRange({
                     {week.n > 0 && week.n < MIN_SAMPLE && (
                       <span
                         data-cycle-week-dot
-                        className="absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500 opacity-50"
+                        className="absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-solid-indigo-500 opacity-50"
                         style={{ bottom: `${((week.p50 ?? 0) / cap) * 100}%` }}
                       />
                     )}
@@ -297,7 +297,7 @@ export function WeeklyCycleRange({
                 className="pointer-events-none absolute inset-x-0 border-t border-dashed border-slate-400"
                 style={{ bottom: `${Math.min(100, (median / cap) * 100)}%` }}
               >
-                <span className="absolute right-0 -top-2 bg-white px-1 text-micro tabular-nums text-slate-600">
+                <span className="absolute right-0 -top-2 bg-surface px-1 text-micro tabular-nums text-slate-600">
                   median {days(median)}
                 </span>
               </span>
@@ -316,7 +316,7 @@ export function WeeklyCycleRange({
               <span className="h-2 w-2 rounded-sm bg-indigo-300/70" /> middle half
             </span>
             <span className="flex items-center gap-1">
-              <span className="h-0.5 w-2 bg-slate-700" /> median
+              <span className="h-0.5 w-2 bg-solid-slate-700" /> median
             </span>
             <span className="flex items-center gap-1">
               <span className="h-2 w-px bg-slate-400" /> range
@@ -325,7 +325,7 @@ export function WeeklyCycleRange({
               <button
                 type="button"
                 onClick={() => onFocus(null)}
-                className="tap rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-micro text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+                className="tap rounded-md border border-slate-200 bg-surface px-1.5 py-0.5 text-micro text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
               >
                 Clear week
               </button>
@@ -593,7 +593,7 @@ function AgeBar({ age, tallest, p85, className }: { age: number; tallest: number
       {p85 !== undefined && (
         <span
           data-aging-p85
-          className="absolute inset-y-[-2px] w-0.5 bg-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+          className="absolute inset-y-[-2px] w-0.5 bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
           style={{ left: `${Math.min(100, (p85 / tallest) * 100)}%` }}
           title={`Cycle p85: ${days(p85)}`}
         />
@@ -648,7 +648,7 @@ export function FlowStability({ records, buckets }: { records: FlowRecord[]; buc
                 >
                   {value > 0 && (
                     <span
-                      className="absolute bottom-1/2 left-1/2 w-4 max-w-full -translate-x-1/2 rounded-t-sm bg-emerald-500"
+                      className="absolute bottom-1/2 left-1/2 w-4 max-w-full -translate-x-1/2 rounded-t-sm bg-solid-emerald-500"
                       style={{ height: `${(value / maxAbs) * 50}%` }}
                     />
                   )}
@@ -685,7 +685,7 @@ export function FlowStability({ records, buckets }: { records: FlowRecord[]; buc
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">
             <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-sm bg-emerald-500" /> above the line: clearing
+              <span className="h-2 w-2 rounded-sm bg-solid-emerald-500" /> above the line: clearing
             </span>
             <span className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-sm bg-rose-400" /> below: accumulating
@@ -792,7 +792,7 @@ export function WipAging({
                   className="pointer-events-none absolute inset-x-0 border-t border-dashed border-slate-500"
                   style={{ bottom: `${(average / tallest) * 100}%` }}
                 >
-                  <span className="absolute right-0 -top-2 bg-white px-1 text-micro tabular-nums text-slate-600">
+                  <span className="absolute right-0 -top-2 bg-surface px-1 text-micro tabular-nums text-slate-600">
                     avg {average.toFixed(1)}
                   </span>
                 </span>
@@ -971,12 +971,12 @@ export function CycleScatter({
         aria-label="Cycle time against the date work was delivered"
       >
         {/* The frame and the two ends of the y axis. */}
-        <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} stroke="#cbd5e1" />
-        <line x1={plot.left} x2={plot.left} y1={plot.top} y2={plot.bottom} stroke="#cbd5e1" />
-        <text x={plot.left - 6} y={plot.bottom + 3} textAnchor="end" fontSize={fontSize} fill="#64748b">
+        <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} stroke="var(--color-slate-300)" />
+        <line x1={plot.left} x2={plot.left} y1={plot.top} y2={plot.bottom} stroke="var(--color-slate-300)" />
+        <text x={plot.left - 6} y={plot.bottom + 3} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
           0d
         </text>
-        <text x={plot.left - 6} y={plot.top + 3} textAnchor="end" fontSize={fontSize} fill="#64748b">
+        <text x={plot.left - 6} y={plot.top + 3} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
           {cap}d
         </text>
 
@@ -987,7 +987,7 @@ export function CycleScatter({
               x2={plot.right}
               y1={y(line.value)}
               y2={y(line.value)}
-              stroke={line.service ? '#e11d48' : '#94a3b8'}
+              stroke={line.service ? 'var(--color-rose-600)' : 'var(--color-slate-400)'}
               strokeWidth={line.service ? 1.5 : 1}
               strokeDasharray={line.service ? undefined : '4 3'}
             />
@@ -996,7 +996,7 @@ export function CycleScatter({
               y={y(line.value) - 3}
               textAnchor="end"
               fontSize={fontSize}
-              fill={line.service ? '#be123c' : '#64748b'}
+              fill={line.service ? 'var(--color-rose-700)' : 'var(--color-slate-500)'}
             >
               {line.label} {days(line.value)}
             </text>
@@ -1067,10 +1067,10 @@ export function CycleScatter({
           )
         })}
 
-        <text x={plot.left} y={height - 4} fontSize={fontSize} fill="#64748b">
+        <text x={plot.left} y={height - 4} fontSize={fontSize} fill="var(--color-slate-500)">
           {shortDate(from)}
         </text>
-        <text x={plot.right} y={height - 4} textAnchor="end" fontSize={fontSize} fill="#64748b">
+        <text x={plot.right} y={height - 4} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
           {shortDate(to)}
         </text>
       </svg>
@@ -1080,7 +1080,7 @@ export function CycleScatter({
           role="tooltip"
           data-flow-scatter-tip
           className={cn(
-            'pointer-events-none absolute z-20 w-60 -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-2.5 text-left shadow-lg',
+            'pointer-events-none absolute z-20 w-60 -translate-x-1/2 rounded-lg border border-slate-200 bg-surface p-2.5 text-left shadow-lg',
             hover.below ? 'translate-y-0' : '-translate-y-full',
           )}
           style={{ left: hover.left, top: hover.top }}
@@ -1170,7 +1170,7 @@ export function Stat({
 
 export function Panel({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <div className="mb-3 rounded-lg border border-slate-300 bg-white px-4 py-3 shadow-sm">
+    <div className="mb-3 rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
         <span className="text-meta font-bold uppercase tracking-wide text-slate-700">{title}</span>
         {note && <span className="text-micro text-slate-600">{note}</span>}

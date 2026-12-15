@@ -71,7 +71,7 @@ export function ConnectAgent() {
   if (!account) return null
 
   return (
-    <section data-connect-agent className="rounded-lg border border-slate-300 bg-white px-4 py-3">
+    <section data-connect-agent className="rounded-lg border border-slate-300 bg-surface px-4 py-3">
       <div className="flex items-center gap-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">
         <Plug size={12} /> Connect an agent
       </div>
@@ -85,10 +85,10 @@ export function ConnectAgent() {
           <div className="rounded-md border border-amber-300 bg-amber-50 p-2">
             <p className="text-micro font-semibold text-amber-900">This is the only time the token is shown.</p>
             <div className="mt-1 flex items-center gap-1">
-              <code data-agent-secret className="min-w-0 flex-1 select-all truncate rounded bg-white px-1.5 py-1 text-micro text-slate-800 ring-1 ring-amber-200">
+              <code data-agent-secret className="min-w-0 flex-1 select-all truncate rounded bg-surface px-1.5 py-1 text-micro text-slate-800 ring-1 ring-amber-200">
                 {secret}
               </code>
-              <button onClick={() => copy('secret', secret)} className="shrink-0 rounded border border-amber-300 bg-white px-2 py-0.5 text-micro font-medium text-amber-900">
+              <button onClick={() => copy('secret', secret)} className="shrink-0 rounded border border-amber-300 bg-surface px-2 py-0.5 text-micro font-medium text-amber-900">
                 {copied === 'secret' ? <Check size={11} /> : <Copy size={11} />}
               </button>
             </div>
@@ -101,7 +101,7 @@ export function ConnectAgent() {
                 {copied === 'http' ? 'copied' : 'copy'}
               </button>
             </div>
-            <pre className="mt-0.5 max-h-40 overflow-auto rounded bg-slate-900 px-2 py-1.5 text-micro text-slate-100">{httpConfig}</pre>
+            <pre className="mt-0.5 max-h-40 overflow-auto rounded bg-solid-slate-900 px-2 py-1.5 text-micro text-white">{httpConfig}</pre>
           </div>
 
           <div>
@@ -111,7 +111,7 @@ export function ConnectAgent() {
                 {copied === 'stdio' ? 'copied' : 'copy'}
               </button>
             </div>
-            <pre className="mt-0.5 max-h-40 overflow-auto rounded bg-slate-900 px-2 py-1.5 text-micro text-slate-100">{stdioConfig}</pre>
+            <pre className="mt-0.5 max-h-40 overflow-auto rounded bg-solid-slate-900 px-2 py-1.5 text-micro text-white">{stdioConfig}</pre>
             <p className="mt-1 text-micro text-slate-600">
               The stdio bridge forwards to this instance; it holds no rules of its own. On a machine where{' '}
               <code>kanbantoolkit login</code> has run, point <code>KANBANTOOLKIT_TOKEN_FILE</code> at the file instead of pasting the secret.
@@ -136,7 +136,7 @@ export function ConnectAgent() {
           <button
             onClick={() => void create()}
             disabled={busy}
-            className={cn('rounded-md bg-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-slate-800', busy && 'opacity-40')}
+            className={cn('rounded-md bg-solid-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-solid-slate-800', busy && 'opacity-40')}
           >
             {busy ? 'Making…' : 'Make the token'}
           </button>

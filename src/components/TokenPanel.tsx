@@ -123,7 +123,7 @@ export function TokenPanel({
           <div className="mt-1 flex items-center gap-1">
             <code
               data-token-secret
-              className="min-w-0 flex-1 select-all truncate rounded bg-white px-1.5 py-1 text-micro text-slate-800 ring-1 ring-amber-200"
+              className="min-w-0 flex-1 select-all truncate rounded bg-surface px-1.5 py-1 text-micro text-slate-800 ring-1 ring-amber-200"
             >
               {secret}
             </code>
@@ -205,7 +205,7 @@ export function TokenPanel({
             <button
               onClick={() => void mint()}
               disabled={busy === 'mint' || !name.trim() || chosen.length === 0}
-              className="rounded-md bg-slate-900 px-2 py-0.5 text-micro font-medium text-white hover:bg-slate-800 disabled:opacity-40"
+              className="rounded-md bg-solid-slate-900 px-2 py-0.5 text-micro font-medium text-white hover:bg-solid-slate-800 disabled:opacity-40"
             >
               {busy === 'mint' ? 'Making…' : 'Make the token'}
             </button>

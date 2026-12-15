@@ -122,7 +122,7 @@ test('more is a sheet', async ({ page }) => {
     els.map((el) => el.querySelector('[data-sheet-label]')?.textContent?.trim()),
   )
   // A touch screen has no keyboard to learn, so the shortcuts are not offered; the demo has no account.
-  expect(names).toEqual(['Search the workspace', 'Commands', 'Archive', 'My work', 'Board settings', 'Edit board'])
+  expect(names).toEqual(['Search the workspace', 'Commands', 'Archive', 'My work', 'Appearance: System', 'Board settings', 'Edit board'])
   await expect(panel.getByRole('menu')).toHaveCount(1)
 
   // A tap on the dimmed page above the sheet closes it.

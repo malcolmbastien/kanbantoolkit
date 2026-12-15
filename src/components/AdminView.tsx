@@ -76,7 +76,7 @@ export function AdminView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto flex w-full max-w-4xl min-h-0 flex-1 flex-col">
         {/* Admin is an organisation-level place, not a screen inside a board: opening it leaves
             the board, so it has no board to go back to. The workspace home is the logo's job. */}
@@ -173,7 +173,7 @@ function SnapshotsPanel() {
 
   return (
     <div className="space-y-3">
-      <section data-snapshots className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <section data-snapshots className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
         <div className="flex items-center gap-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">
           <History size={12} /> Snapshots
         </div>

@@ -35,6 +35,26 @@ test('a field does not zoom', async ({ page }) => {
   expect(await smallFields(page)).toEqual([])
 })
 
+const LIGHT_GROUND = '#e2e8f0'
+
+const themeColours = (page: Page) =>
+  page.locator('meta[name="theme-color"]').evaluateAll((metas) => metas.map((m) => m.getAttribute('content')))
+
+test('the theme colour follows the theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/app')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect.poll(async () => (await themeColours(page)).every((c) => c !== '#ffffff' && c !== LIGHT_GROUND)).toBe(true)
+  const dark = await themeColours(page)
+  expect(dark.length).toBeGreaterThan(0)
+  expect(new Set(dark).size).toBe(1)
+
+  await page.evaluate(() => localStorage.setItem('kanbantoolkit-theme', 'light'))
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect.poll(() => themeColours(page)).toEqual(Array(dark.length).fill(LIGHT_GROUND))
+})
+
 test('the phone type scale', async ({ page }) => {
   const meta = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-meta').trim())
   await page.goto('/app')

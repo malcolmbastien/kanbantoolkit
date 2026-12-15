@@ -201,9 +201,9 @@ export function BoardWorkspace() {
     })
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full max-w-6xl">
-        <div className="mb-3 rounded-lg border border-slate-300 bg-white">
+        <div className="mb-3 rounded-lg border border-slate-300 bg-surface">
           <div className="flex flex-wrap items-end gap-x-6 gap-y-2 px-4 py-3">
           <div>
             <h1 className="text-heading font-semibold text-slate-800">Workspace Home</h1>
@@ -216,7 +216,7 @@ export function BoardWorkspace() {
                 <ImportBoardButton />
                 <button
                   onClick={openNewBoard}
-                  className="tap flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-indigo-600 px-3 py-1.5 text-meta font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+                  className="tap flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-solid-indigo-600 px-3 py-1.5 text-meta font-semibold text-white shadow-sm transition hover:bg-solid-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
                   title="Create a board"
                 >
                   <Plus size={14} /> New board
@@ -240,7 +240,7 @@ export function BoardWorkspace() {
                   'tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-1 text-meta font-medium transition',
                   showArchived
                     ? 'border-slate-400 bg-slate-200 text-slate-700'
-                    : 'border-slate-300 bg-white text-slate-600 hover:text-slate-700',
+                    : 'border-slate-300 bg-surface text-slate-600 hover:text-slate-700',
                 )}
                 title={showArchived ? 'Hide retired boards' : 'Show retired boards'}
               >
@@ -253,7 +253,7 @@ export function BoardWorkspace() {
                     not about administering people. The reset lives out here, where it is seen. */}
                 <button
                   onClick={() => setView('admin')}
-                  className="tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                   title="Export, import and the copies this browser keeps"
                 >
                   <Database size={13} /> Workspace data
@@ -265,7 +265,7 @@ export function BoardWorkspace() {
             {signedIn && (
               <button
                 onClick={() => setView('admin')}
-                className="tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                className="tap flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                 title="This instance's people, its data and its health"
               >
                 <Database size={13} /> Admin
@@ -308,7 +308,7 @@ export function BoardWorkspace() {
         {boards.length > 0 && (
           <>
             {showShortcuts && (
-              <div className="mb-2 rounded-xl border border-slate-300 bg-white p-3">
+              <div className="mb-2 rounded-xl border border-slate-300 bg-surface p-3">
                 {favourites.length > 0 && (
                   <section
                     data-favourites
@@ -360,7 +360,7 @@ export function BoardWorkspace() {
                     onClick={() => setBandFilter(b)}
                     className={cn(
                       'tap flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1 text-meta font-medium transition',
-                      on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                      on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
                     )}
                   >
                     {style && <span className={cn('h-2 w-2 rounded-full', style.chip.split(' ')[0])} />}
@@ -373,7 +373,7 @@ export function BoardWorkspace() {
           </>
         )}
         {boards.length === 0 ? (
-          <div className="rounded-xl border border-slate-300 bg-white px-6 py-10 text-center">
+          <div className="rounded-xl border border-slate-300 bg-surface px-6 py-10 text-center">
             <p className="text-title font-semibold text-slate-900">This workspace is empty</p>
             <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
               A board is where the work lives: its stages, its columns and the cards in them. Make the
@@ -383,7 +383,7 @@ export function BoardWorkspace() {
               {canCreate && (
                 <button
                   onClick={openNewBoard}
-                  className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-meta font-semibold text-white transition hover:bg-indigo-500"
+                  className="flex items-center gap-1.5 rounded-md bg-solid-indigo-600 px-3 py-1.5 text-meta font-semibold text-white transition hover:bg-solid-indigo-500"
                 >
                   <Plus size={13} /> New board
                 </button>
@@ -391,7 +391,7 @@ export function BoardWorkspace() {
               {canManage && (
                 <button
                   onClick={() => setView('admin')}
-                  className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                 >
                   <Users size={13} /> Invite people
                 </button>
@@ -414,7 +414,7 @@ export function BoardWorkspace() {
                 setQ('')
                 setBandFilter('all')
               }}
-              className="tap mt-2 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+              className="tap mt-2 rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
             >
               Clear search and filters
             </button>
@@ -434,7 +434,7 @@ export function BoardWorkspace() {
                     key={b.id}
                     data-board-card={b.id}
                     className={cn(
-                      'relative flex flex-col gap-2.5 rounded-xl border border-slate-300 bg-white p-3 shadow-sm transition',
+                      'relative flex flex-col gap-2.5 rounded-xl border border-slate-300 bg-surface p-3 shadow-sm transition',
                       b.archived ? 'opacity-60' : 'hover:border-indigo-300 hover:shadow-md',
                     )}
                   >
@@ -563,7 +563,7 @@ export function BoardWorkspace() {
                             {menuFor === b.id && (
                               <>
                                 <div className="fixed inset-0 z-20" onClick={() => setMenuFor(null)} />
-                                <div className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-0.5 shadow-xl">
+                                <div className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-xl">
                                   {canCreate && (
                                     <MenuRow
                                       icon={<CopyPlus size={13} />}
@@ -622,7 +622,7 @@ export function BoardWorkspace() {
               <span className="text-micro font-semibold tabular-nums text-slate-600">{filteredTemplates.length}</span>
               <button
                 onClick={createTemplate}
-                className="tap ml-auto flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                className="tap ml-auto flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                 title="Create a template"
               >
                 <Plus size={13} /> New template
@@ -636,7 +636,7 @@ export function BoardWorkspace() {
                   <button
                     type="button"
                     onClick={() => setQ('')}
-                    className="tap mt-2 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                    className="tap mt-2 rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                   >
                     Clear search
                   </button>
@@ -648,7 +648,7 @@ export function BoardWorkspace() {
                   <div
                     key={t.id}
                     data-template-card={t.id}
-                    className="group flex flex-col overflow-hidden rounded-xl border border-dashed border-sky-300 bg-white shadow-sm transition hover:border-sky-400 hover:shadow-md"
+                    className="group flex flex-col overflow-hidden rounded-xl border border-dashed border-sky-300 bg-surface shadow-sm transition hover:border-sky-400 hover:shadow-md"
                   >
                     <button
                       onClick={() => setPreviewId(t.id)}
@@ -659,7 +659,7 @@ export function BoardWorkspace() {
                         <span className="grid h-9 w-9 place-items-center rounded-lg bg-sky-100 text-sky-700">
                           <Ruler size={16} />
                         </span>
-                        <span className="rounded-md bg-white/70 px-1.5 py-px text-micro font-semibold uppercase tracking-wide text-sky-700 ring-1 ring-sky-200">
+                        <span className="rounded-md bg-surface/70 px-1.5 py-px text-micro font-semibold uppercase tracking-wide text-sky-700 ring-1 ring-sky-200">
                           {BAND_STYLES[t.band].label}
                         </span>
                       </span>
@@ -679,7 +679,7 @@ export function BoardWorkspace() {
                       {canCreate && (
                         <button
                           onClick={() => useTemplate(t)}
-                          className="tap shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-micro font-semibold text-white transition hover:bg-indigo-500"
+                          className="tap shrink-0 rounded-md bg-solid-indigo-600 px-2 py-1 text-micro font-semibold text-white transition hover:bg-solid-indigo-500"
                           title={`Create a board from ${t.name}`}
                         >
                           Use template
@@ -764,7 +764,7 @@ function BoardDescription({ board }: { board: Board }) {
       <span
         role="note"
         className={cn(
-          'pointer-events-none invisible absolute left-0 top-6 z-30 w-64 rounded-lg border border-slate-200 bg-white p-2 text-meta font-normal leading-snug text-slate-600 opacity-0 shadow-xl transition group-hover/desc:visible group-hover/desc:opacity-100 group-focus-within/desc:visible group-focus-within/desc:opacity-100',
+          'pointer-events-none invisible absolute left-0 top-6 z-30 w-64 rounded-lg border border-slate-200 bg-surface p-2 text-meta font-normal leading-snug text-slate-600 opacity-0 shadow-xl transition group-hover/desc:visible group-hover/desc:opacity-100 group-focus-within/desc:visible group-focus-within/desc:opacity-100',
           'phone:left-3 phone:right-3 phone:top-auto phone:mt-12 phone:w-auto',
           open && 'visible opacity-100',
         )}

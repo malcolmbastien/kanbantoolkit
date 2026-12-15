@@ -243,9 +243,9 @@ export function ColumnStrip({
               className={cn(
                 'flex h-7 max-w-[14rem] items-center gap-1.5 rounded-full px-2.5 text-meta font-medium transition group-focus-visible:ring-2 group-focus-visible:ring-indigo-500',
                 over
-                  ? 'bg-rose-600 text-white'
+                  ? 'bg-solid-rose-600 text-white'
                   : here
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-solid-indigo-600 text-white'
                     : 'text-slate-600 group-hover:bg-slate-100 group-hover:text-slate-900',
                 // The current column over its limit keeps the alarm's colour and gains the edge.
                 over && here && 'ring-2 ring-slate-900 ring-offset-1 ring-offset-white',

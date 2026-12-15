@@ -6,6 +6,7 @@ import { AccountMenu } from './AccountMenu'
 import { SyncNotice } from './SyncNotice'
 import { ImportNotice } from './ImportNotice'
 import { BoardPicker } from './BoardPicker'
+import { ThemeToggle } from './ThemeToggle'
 import { cn } from '@/lib/utils'
 import { useMay } from '@/lib/permissions'
 import { openShortcuts } from '@/lib/shortcutDialog'
@@ -239,11 +240,11 @@ function WideTopBar(props: TopBarProps) {
         aria-label="Kanban Toolkit"
         className={cn(
           'tap flex shrink-0 items-center justify-center gap-2 rounded-md px-1.5 py-0.5 transition',
-          showBoards || showAdmin ? 'bg-white ring-1 ring-indigo-300' : 'hover:bg-white',
+          showBoards || showAdmin ? 'bg-surface ring-1 ring-indigo-300' : 'hover:bg-surface',
         )}
         title="Workspace home"
       >
-        <span className="grid h-6 w-6 place-items-center rounded bg-indigo-500 text-white shadow-sm">
+        <span className="grid h-6 w-6 place-items-center rounded bg-solid-indigo-500 text-white shadow-sm">
           <LayoutGrid size={14} />
         </span>
         <span className="hidden text-title font-semibold tracking-tight text-slate-900 lg:inline">Kanban Toolkit</span>
@@ -279,7 +280,7 @@ function WideTopBar(props: TopBarProps) {
                 onClick={view.onSelect}
                 aria-pressed={view.active}
                 disabled={editMode}
-                className={cn(viewButton, view.active ? style.lit : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900')}
+                className={cn(viewButton, view.active ? style.lit : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900')}
                 title={style.title}
               >
                 <Icon size={12} /> <BarLabel>{view.label}</BarLabel>
@@ -306,7 +307,7 @@ function WideTopBar(props: TopBarProps) {
                   disabled={editMode}
                   title={targetFlow ? `Add a card to ${targetFlow.name}` : 'Add a card'}
                   className={cn(
-                    'tap flex shrink-0 items-center justify-center gap-1 bg-indigo-600 px-2.5 py-1 text-meta font-medium text-white hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40',
+                    'tap flex shrink-0 items-center justify-center gap-1 bg-solid-indigo-600 px-2.5 py-1 text-meta font-medium text-white hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40',
                     cardFlows.length > 1 ? 'rounded-l-md' : 'rounded-md',
                   )}
                 >
@@ -321,7 +322,7 @@ function WideTopBar(props: TopBarProps) {
                     aria-expanded={flowMenuOpen}
                     aria-label="Choose a workflow for the new card"
                     title="Choose a workflow for the new card"
-                    className="tap flex shrink-0 items-center justify-center rounded-r-md border-l border-indigo-400/60 bg-indigo-600 px-1.5 text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+                    className="tap flex shrink-0 items-center justify-center rounded-r-md border-l border-indigo-400/60 bg-solid-indigo-600 px-1.5 text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <ChevronDown size={13} className={cn('transition', flowMenuOpen && 'rotate-180')} />
                   </button>
@@ -330,7 +331,7 @@ function WideTopBar(props: TopBarProps) {
                   <div
                     role="menu"
                     aria-label="Add a card to"
-                    className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-slate-200 bg-white py-1 text-slate-800 shadow-xl"
+                    className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-slate-200 bg-surface py-1 text-slate-800 shadow-xl"
                   >
                     <p className="px-2.5 py-1 text-micro font-semibold uppercase tracking-wide text-slate-500">
                       Add a card to
@@ -356,7 +357,7 @@ function WideTopBar(props: TopBarProps) {
                 onClick={onAddInitiative}
                 disabled={editMode}
                 title="Initiative — a new initiative on this board"
-                className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-white px-2.5 py-1 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
+                className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2.5 py-1 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
               >
                 {/* A lightbulb, not a second plus: the bar sheds its words on a busy window, and
                     two bare "+" buttons beside each other would not say which makes a card and
@@ -382,7 +383,7 @@ function WideTopBar(props: TopBarProps) {
           aria-label="Keyboard shortcuts"
           aria-keyshortcuts="?"
           title="Keyboard shortcuts (?)"
-          className="tap hidden h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900 lg:flex"
+          className="tap hidden h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-surface text-slate-600 transition hover:border-slate-300 hover:text-slate-900 lg:flex"
         >
           <Keyboard size={14} />
         </button>
@@ -393,14 +394,14 @@ function WideTopBar(props: TopBarProps) {
               <button
                 onClick={onSaveEdit}
                 disabled={!editChanged}
-                className="tap flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-emerald-600"
+                className="tap flex shrink-0 items-center gap-1 rounded-md bg-solid-emerald-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-solid-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-solid-emerald-600"
                 title={editChanged ? 'Save the layout' : 'No changes to save'}
               >
                 <Check size={13} /> <BarLabel>Save</BarLabel>
               </button>
               <button
                 onClick={onCancelEdit}
-                className="tap flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                className="tap flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
                 title="Discard the changes"
               >
                 <X size={13} /> <BarLabel>Cancel</BarLabel>
@@ -409,17 +410,18 @@ function WideTopBar(props: TopBarProps) {
           ) : (
             <button
               onClick={onEditBoard}
-              className="tap hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
+              className="tap hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
               title="Edit layout — split, add and rename lanes"
             >
               <Pencil size={13} /> <BarLabel>Edit layout</BarLabel>
             </button>
           ))}
+        <ThemeToggle className="hidden lg:flex" />
 
         {boardActive && !editMode && maySettings && (
           <button
             onClick={onOpenBoardSettings}
-            className="tap hidden shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
+            className="tap hidden shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
             title={isPortfolio(board) ? 'Board settings — title, board type, linked boards' : 'Board settings — title, card types, tags, WIP'}
           >
             <Settings size={13} /> <BarLabel>Board settings</BarLabel>
@@ -440,7 +442,7 @@ function WideTopBar(props: TopBarProps) {
             aria-haspopup="menu"
             aria-expanded={moreOpen}
             title="More actions"
-            className="tap flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+            className="tap flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-surface text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
           >
             <MoreHorizontal size={15} />
           </button>
@@ -448,7 +450,7 @@ function WideTopBar(props: TopBarProps) {
             <div
               role="menu"
               aria-label="More actions"
-              className="absolute right-0 top-full z-50 mt-1 w-52 rounded-md border border-slate-200 bg-white py-1 text-slate-800 shadow-xl"
+              className="absolute right-0 top-full z-50 mt-1 w-52 rounded-md border border-slate-200 bg-surface py-1 text-slate-800 shadow-xl"
             >
               <button
                 type="button"
@@ -474,6 +476,7 @@ function WideTopBar(props: TopBarProps) {
                   <Pencil size={13} className="shrink-0 text-slate-500" /> Edit layout
                 </button>
               )}
+              <ThemeToggle variant="menu" />
               {boardActive && !editMode && maySettings && (
                 <button
                   type="button"

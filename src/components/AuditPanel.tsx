@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
  */
 
 const FIELD =
-  'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
+  'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
 const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
 
 export function AuditPanel() {
@@ -45,7 +45,7 @@ export function AuditPanel() {
   const href = '/api/admin/audit.csv' + query
 
   return (
-    <section className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+    <section className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="text-body font-semibold text-slate-900">Audit log</h2>
         <span className="text-meta text-slate-500">

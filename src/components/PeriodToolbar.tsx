@@ -148,7 +148,7 @@ export function PeriodToolbar() {
               value={periodId}
               onChange={(e) => setPeriodId(e.target.value)}
               disabled={ordered.length === 0}
-              className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300 disabled:opacity-50"
+              className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300 disabled:opacity-50"
             >
               {ordered.length === 0 && <option value="">No periods yet</option>}
               {ordered.map((p) => {
@@ -168,7 +168,7 @@ export function PeriodToolbar() {
               setNewPeriodOpen((open) => !open)
               setPeriodError('')
             }}
-            className="flex items-center gap-1 rounded-md border border-violet-300 bg-white px-2 py-1 text-meta font-medium text-violet-700 transition hover:bg-violet-50"
+            className="flex items-center gap-1 rounded-md border border-violet-300 bg-surface px-2 py-1 text-meta font-medium text-violet-700 transition hover:bg-violet-50"
             title="Name a period, set its window, then add an objective"
           >
             <Plus size={12} /> New period
@@ -185,7 +185,7 @@ export function PeriodToolbar() {
                 setNewTitle('')
               }}
               placeholder={`New objective in ${selected?.name ?? 'a period'}…`}
-              className="w-48 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-violet-300"
+              className="w-48 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-violet-300"
             />
             <button
               disabled={!periodId || newTitle.trim().length < 2}
@@ -194,7 +194,7 @@ export function PeriodToolbar() {
                 addObjective(newTitle.trim(), periodId)
                 setNewTitle('')
               }}
-              className="flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-meta font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
+              className="flex items-center gap-1 rounded-md bg-solid-indigo-600 px-2.5 py-1 text-meta font-medium text-white hover:bg-solid-indigo-500 disabled:opacity-40"
             >
               <Plus size={12} /> New objective
             </button>
@@ -202,7 +202,7 @@ export function PeriodToolbar() {
         </div>
 
         {newPeriodOpen && (
-          <div className="flex w-full flex-wrap items-end gap-2 rounded-lg border border-violet-200 bg-white px-3 py-2">
+          <div className="flex w-full flex-wrap items-end gap-2 rounded-lg border border-violet-200 bg-surface px-3 py-2">
             <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
               New period
               <input
@@ -224,7 +224,7 @@ export function PeriodToolbar() {
                   }
                 }}
                 placeholder="e.g. FY27 Q1"
-                className="w-40 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                className="w-40 rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
               />
             </label>
             <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
@@ -234,7 +234,7 @@ export function PeriodToolbar() {
                 aria-label="New period start"
                 value={newPeriodStart}
                 onChange={(e) => setNewPeriodStart(e.target.value)}
-                className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
               />
             </label>
             <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
@@ -244,14 +244,14 @@ export function PeriodToolbar() {
                 aria-label="New period end"
                 value={newPeriodEnd}
                 onChange={(e) => setNewPeriodEnd(e.target.value)}
-                className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
               />
             </label>
             <button
               type="button"
               disabled={!newPeriod.trim()}
               onClick={createPeriod}
-              className="rounded-md bg-violet-700 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-violet-600 disabled:opacity-40"
+              className="rounded-md bg-solid-violet-700 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-solid-violet-600 disabled:opacity-40"
             >
               Create period
             </button>
@@ -277,7 +277,7 @@ export function PeriodToolbar() {
       </div>
 
       {selected && progress && (
-        <section data-period-header className="overflow-hidden rounded-xl border border-violet-300 border-l-4 border-l-violet-600 bg-white shadow-sm">
+        <section data-period-header className="overflow-hidden rounded-xl border border-violet-300 border-l-4 border-l-violet-600 bg-surface shadow-sm">
           <div className="bg-violet-50/70 px-4 py-3">
             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
               <div className="min-w-0 flex-1">
@@ -292,7 +292,7 @@ export function PeriodToolbar() {
                   <button
                     type="button"
                     onClick={beginPeriodEdit}
-                    className="flex items-center gap-1 rounded-md border border-violet-300 bg-white px-2 py-1 text-meta font-medium text-violet-700 transition hover:bg-violet-50"
+                    className="flex items-center gap-1 rounded-md border border-violet-300 bg-surface px-2 py-1 text-meta font-medium text-violet-700 transition hover:bg-violet-50"
                     title={`Edit ${selected.name}'s name and window`}
                   >
                     <Pencil size={12} /> Edit period
@@ -305,7 +305,7 @@ export function PeriodToolbar() {
                       removePeriod(selected.id)
                       setPeriodId(ordered.find((p) => p.id !== selected.id)?.id ?? '')
                     }}
-                    className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-rose-300 hover:text-rose-600"
+                    className="flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-rose-300 hover:text-rose-600"
                     title={`Delete ${selected.name}. Only offered while nothing is committed for it.`}
                   >
                     <Trash2 size={12} /> Delete period
@@ -332,7 +332,7 @@ export function PeriodToolbar() {
               )}
               {progress.percent !== undefined && (
                 <div className="h-1.5 min-w-32 flex-1 overflow-hidden rounded-full bg-violet-100">
-                  <div className="h-full rounded-full bg-violet-600 transition-all" style={{ width: `${progress.percent}%` }} />
+                  <div className="h-full rounded-full bg-solid-violet-600 transition-all" style={{ width: `${progress.percent}%` }} />
                 </div>
               )}
               {progressDetail(progress) && <span className="text-micro text-slate-500">{progressDetail(progress)}</span>}
@@ -355,7 +355,7 @@ export function PeriodToolbar() {
                     }
                     if (e.key === 'Escape') cancelPeriodEdit()
                   }}
-                  className="w-44 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                  className="w-44 rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
                 />
               </label>
               <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
@@ -365,7 +365,7 @@ export function PeriodToolbar() {
                   aria-label="Period start"
                   value={periodDraft.start}
                   onChange={(e) => setPeriodDraft((draft) => ({ ...draft, start: e.target.value }))}
-                  className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                  className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
                 />
               </label>
               <label className="flex flex-col gap-0.5 text-micro font-medium text-slate-600">
@@ -375,20 +375,20 @@ export function PeriodToolbar() {
                   aria-label="Period end"
                   value={periodDraft.end}
                   onChange={(e) => setPeriodDraft((draft) => ({ ...draft, end: e.target.value }))}
-                  className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
+                  className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-violet-300"
                 />
               </label>
               <button
                 type="button"
                 onClick={savePeriod}
-                className="rounded-md bg-violet-700 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-violet-600"
+                className="rounded-md bg-solid-violet-700 px-2.5 py-1 text-meta font-medium text-white transition hover:bg-solid-violet-600"
               >
                 Save period
               </button>
               <button
                 type="button"
                 onClick={cancelPeriodEdit}
-                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-slate-300"
+                className="rounded-md border border-slate-200 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-slate-300"
               >
                 Cancel
               </button>

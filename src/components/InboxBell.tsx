@@ -129,7 +129,7 @@ export function InboxBell() {
             <span
               className={cn(
                 'mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full',
-                row.read ? 'bg-transparent' : 'bg-amber-500',
+                row.read ? 'bg-transparent' : 'bg-solid-amber-500',
               )}
               aria-hidden
             />
@@ -163,7 +163,7 @@ export function InboxBell() {
             ? // In the narrow bar the bell is one of a row of plain icons, at a finger's size.
               cn('tap h-8 w-8 rounded-lg', unread > 0 ? 'text-amber-700 hover:bg-amber-50' : 'text-slate-600 hover:bg-slate-200 hover:text-slate-900')
             : cn(
-                'tap h-7 w-7 rounded-md border bg-white',
+                'tap h-7 w-7 rounded-md border bg-surface',
                 unread > 0
                   ? 'border-amber-300 text-amber-700 hover:bg-amber-50'
                   : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900',
@@ -175,7 +175,7 @@ export function InboxBell() {
           <span
             data-inbox-unread
             className={cn(
-              'absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-micro font-bold leading-none text-white',
+              'absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-solid-rose-600 px-1 text-micro font-bold leading-none text-white',
               phone && 'right-0.5 top-0.5',
             )}
           >
@@ -201,7 +201,7 @@ export function InboxBell() {
         open && (
           <div
             data-inbox-panel
-            className="absolute right-0 top-full z-50 mt-1 flex max-h-[70vh] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
+            className="absolute right-0 top-full z-50 mt-1 flex max-h-[70vh] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-slate-200 bg-surface shadow-lg"
           >
             <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
               <span className="flex items-center gap-1.5 text-meta font-semibold text-slate-800">

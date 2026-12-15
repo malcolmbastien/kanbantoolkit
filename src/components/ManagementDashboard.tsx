@@ -41,8 +41,8 @@ const DUE_TEXT = {
 } as const
 
 const DUE_DOT = {
-  overdue: 'bg-rose-600',
-  soon: 'bg-amber-500',
+  overdue: 'bg-solid-rose-600',
+  soon: 'bg-solid-amber-500',
   later: 'bg-slate-300',
 } as const
 
@@ -297,7 +297,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
           </div>
 
           {signalRows.length === 0 ? (
-            <div className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-meta text-slate-600 shadow-sm">
+            <div className="rounded-lg border border-slate-300 bg-surface px-4 py-3 text-meta text-slate-600 shadow-sm">
               {linkedAttention
                 ? 'Nothing needs attention. No linked initiative carries a signal.'
                 : filtersInitiatives
@@ -305,7 +305,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                   : 'Nothing needs attention. No unfinished item carries a signal.'}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm">
               {/* Eight signals, plus the default view they are read from. Nine tiles divide by
                   three and nine, so every width is a full row and the gap ground is never
                   left showing as an empty cell. */}
@@ -327,7 +327,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                     setAttentionFilter(filtersInitiatives ? (attentionFilter === 'all' ? null : 'all') : null)
                   }
                   className={cn(
-                    'flex flex-col items-start gap-0.5 bg-white px-4 py-2.5 text-left transition hover:bg-slate-50',
+                    'flex flex-col items-start gap-0.5 bg-surface px-4 py-2.5 text-left transition hover:bg-slate-50',
                     (filtersInitiatives ? attentionFilter === 'all' : attentionFilter === null) &&
                       'bg-slate-100 ring-2 ring-inset ring-slate-400',
                   )}
@@ -353,7 +353,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                       title={ATTENTION_HINT[tile.key]}
                       onClick={() => setAttentionFilter(active ? null : tile.key)}
                       className={cn(
-                        'flex flex-col items-start gap-0.5 bg-white px-4 py-2.5 text-left transition hover:bg-slate-50',
+                        'flex flex-col items-start gap-0.5 bg-surface px-4 py-2.5 text-left transition hover:bg-slate-50',
                         active && 'bg-slate-100 ring-2 ring-inset ring-slate-400',
                       )}
                     >
@@ -387,7 +387,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                   <button
                     type="button"
                     onClick={() => setAttentionFilter(null)}
-                    className="tap ml-auto rounded-md border border-slate-300 bg-white px-2 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
+                    className="tap ml-auto rounded-md border border-slate-300 bg-surface px-2 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
                   >
                     Clear filter
                   </button>
@@ -606,7 +606,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full max-w-5xl">
         {/* Header */}
         <div className={cn('mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-lg border px-4 py-3', accent.section)}>
@@ -646,7 +646,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
           </div>
 
           {flowColumns.length === 0 ? (
-            <div className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-meta text-slate-600 shadow-sm">
+            <div className="rounded-lg border border-slate-300 bg-surface px-4 py-3 text-meta text-slate-600 shadow-sm">
               This board has no cards flow.
             </div>
           ) : (
@@ -654,7 +654,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
               <div key={flow.id} className="mb-3 last:mb-0">
                 <h3 className="mb-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">{flow.name}</h3>
                 {columns.length === 0 ? (
-                  <div className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-meta text-slate-600 shadow-sm">
+                  <div className="rounded-lg border border-slate-300 bg-surface px-4 py-3 text-meta text-slate-600 shadow-sm">
                     This flow has no columns yet.
                   </div>
                 ) : (
@@ -665,7 +665,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                         const name = lane.name || STAGE_LABELS[stage]
                         const stale = oldest !== undefined && oldest >= STALE_AFTER_DAYS
                         return (
-                          <div key={lane.id} className="bg-white px-4 py-2.5">
+                          <div key={lane.id} className="bg-surface px-4 py-2.5">
                             <span className="flex items-center gap-1.5 text-meta text-slate-600">
                               <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: STAGE_COLOR[stage] }} />
                               <span className="truncate">{name}</span>
@@ -725,7 +725,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                   data-linked-work-board={linked.id}
                   onClick={() => selectBoard(linked.id)}
                   title={`Open ${linked.name}`}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-left shadow-sm transition hover:border-slate-400 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-300 bg-surface px-4 py-3 text-left shadow-sm transition hover:border-slate-400 hover:bg-slate-50"
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate text-body font-semibold text-slate-800">{linked.name}</span>
@@ -768,7 +768,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
             </div>
             <span className="ml-auto text-meta text-slate-500">Rolled up from the work below</span>
           </div>
-          <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm">
           {phone ? (
             <RowList label="Initiatives">
               {visibleInitiatives.map(({ item, roll, due, childInits, health }) => {
@@ -1089,7 +1089,7 @@ function HealthFlags({
             <span
               aria-hidden
               // A wrapped warning keeps its dot on the first line, beside the words it marks.
-              className={cn('h-1.5 w-1.5 shrink-0 rounded-full', inline && 'mt-[calc(0.5lh-3px)]', f.tone === 'risk' ? 'bg-rose-500' : 'bg-amber-500')}
+              className={cn('h-1.5 w-1.5 shrink-0 rounded-full', inline && 'mt-[calc(0.5lh-3px)]', f.tone === 'risk' ? 'bg-solid-rose-500' : 'bg-solid-amber-500')}
             />
             <span>
               {f.label}

@@ -131,7 +131,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
       aria-hidden
       role="presentation"
       style={{ left: at?.left ?? -9999, top: at?.top ?? -9999 }}
-      className="pointer-events-none fixed z-40 w-72 overflow-hidden rounded-lg border border-slate-300 bg-white text-meta shadow-xl"
+      className="pointer-events-none fixed z-40 w-72 overflow-hidden rounded-lg border border-slate-300 bg-surface text-meta shadow-xl"
     >
       <div className="space-y-2 px-3 py-2.5">
         {/* Priority keeps the top-right corner here too, as on every card face — not down in
@@ -197,7 +197,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="flex shrink-0 items-center -space-x-1">
                   {people.slice(0, 3).map((person) => (
-                    <PersonAvatar key={person.id} user={person} gone={person.gone} small className="ring-1 ring-white" />
+                    <PersonAvatar key={person.id} user={person} gone={person.gone} small className="ring-1 ring-surface" />
                   ))}
                 </span>
                 <span className="min-w-0 truncate">{people.map((person) => person.name).join(', ')}</span>
@@ -619,7 +619,7 @@ const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-inset f
 const LIFTABLE = '[-webkit-touch-callout:none] pointer-coarse:select-none'
 
 /** The one badge that is allowed to shout: a card's own blockage, in the header's top-right. */
-const BLOCKED_BADGE = cn('shrink-0 rounded-md bg-rose-600 px-1.5 text-micro font-bold uppercase tracking-wide text-white shadow-sm', MARK)
+const BLOCKED_BADGE = cn('shrink-0 rounded-md bg-solid-rose-600 px-1.5 text-micro font-bold uppercase tracking-wide text-white shadow-sm', MARK)
 
 /**
  * The type, as the chip that leads a card's header: 16px high, its words at the scale's smallest
@@ -715,7 +715,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   // already carries the state, and an empty box in the middle of the card is noise.
   const blockedAlert = item.blocked && !complete && item.blockedReason ? (
     <span
-      className="flex w-full items-start gap-1.5 rounded-md bg-white px-2 py-1.5 text-slate-800 shadow-sm ring-1 ring-rose-200"
+      className="flex w-full items-start gap-1.5 rounded-md bg-surface px-2 py-1.5 text-slate-800 shadow-sm ring-1 ring-rose-200"
       title={`Blocked: ${item.blockedReason}`}
     >
       <Ban size={14} className="mt-px shrink-0 text-rose-600" />
@@ -735,7 +735,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         className={cn(
           'flex w-fit shrink-0 items-center gap-1 rounded-md px-2 text-micro font-bold text-white',
           MARK,
-          blockedTone === 'aggregate' ? 'bg-amber-500' : 'bg-rose-600',
+          blockedTone === 'aggregate' ? 'bg-solid-amber-500' : 'bg-solid-rose-600',
         )}
         title={
           blockedTone === 'aggregate'
@@ -879,7 +879,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         onContextMenu={openOnContextMenu}
         className={cn(
           'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs transition',
-          blocked ? 'bg-rose-50' : 'bg-white',
+          blocked ? 'bg-rose-50' : 'bg-surface',
           cardEdges,
           summary.done && 'bg-slate-50',
           FOCUS_RING,
@@ -1064,7 +1064,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // flow; and the row can ask how wide it is, so a narrow one gives its words to the title
           // and keeps the due day as a toned icon.
           'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pl-3 pr-1.5 text-left shadow-xs transition pointer-coarse:min-h-[40px]',
-          blocked ? 'bg-rose-50' : 'bg-white',
+          blocked ? 'bg-rose-50' : 'bg-surface',
           cardEdges,
           summary.done && 'bg-slate-50',
           FOCUS_RING,
@@ -1217,13 +1217,13 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         {blocked && (
           <span
             data-card-marker="blocked"
-            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white"
+            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-solid-rose-600 ring-2 ring-surface"
           />
         )}
         {warned && (
           <span
             data-card-marker="warning"
-            className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white"
+            className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-solid-amber-500 ring-2 ring-surface"
           />
         )}
         {multi && <span className="pointer-events-none absolute inset-0 rounded-[4px] bg-indigo-500/20" aria-hidden />}
@@ -1291,7 +1291,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // `@container` lets the card shed detail as its column narrows (see the `@[Npx]:`
           // variants below) instead of overflowing a customised flow.
           '@container group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
-          blocked ? 'bg-rose-50' : 'bg-white',
+          blocked ? 'bg-rose-50' : 'bg-surface',
           cardEdges,
           summary.done && 'bg-slate-50',
           FOCUS_RING,
@@ -1496,7 +1496,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         // the rose rail of a blocked card. What is loud on a card is its state, not its type.
         // No floor: the card is as tall as what it says, so a card with little to say is short.
         'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
-        blocked ? 'bg-rose-50' : 'bg-white',
+        blocked ? 'bg-rose-50' : 'bg-surface',
         cardEdges,
         summary.done && 'bg-slate-50',
         FOCUS_RING,

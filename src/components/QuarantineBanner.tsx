@@ -34,7 +34,7 @@ export function QuarantineBanner() {
           const file = keptWorkspaceFile(kept)
           downloadText(file.filename, file.text, 'application/json')
         }}
-        className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 transition hover:border-amber-400 hover:bg-amber-100"
+        className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-amber-300 bg-surface px-2.5 py-1 font-semibold text-amber-900 transition hover:border-amber-400 hover:bg-amber-100"
         title="Download the workspace file that could not be read"
       >
         <Download size={13} /> Download the kept copy

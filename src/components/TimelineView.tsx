@@ -527,10 +527,10 @@ export function TimelineView({ boardId }: { boardId: string }) {
   }, [boardId, layout.today, layout.totalDays, dayPx, labelPx])
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full">
         {/* Header — the board's name, and how much of its work has dates at all. */}
-        <div className="mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-surface px-4 py-3 shadow-sm">
           <div>
             <div className="flex items-center gap-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">
               <ChartNoAxesGantt size={12} /> Timeline
@@ -561,7 +561,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
               title={
                 layout.today === null || initiatives.length === 0 ? 'Today is outside this timeline' : 'Scroll to today'
               }
-              className="tap flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-700 transition enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+              className="tap flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-700 transition enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
             >
               <CalendarDays size={13} /> Today
             </button>
@@ -570,7 +570,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
             <div
               role="group"
               aria-label="Zoom"
-              className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5"
+              className="flex items-center rounded-lg border border-slate-200 bg-surface p-0.5"
             >
               {TIMELINE_ZOOMS.map((zoom) => (
                 <button
@@ -582,7 +582,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   className={cn(
                     'tap rounded-md px-2 py-1 text-meta font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
                     timelineZoom === zoom
-                      ? 'bg-indigo-600 text-white shadow-sm'
+                      ? 'bg-solid-indigo-600 text-white shadow-sm'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                   )}
                 >
@@ -597,7 +597,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
         </div>
 
         {initiatives.length === 0 ? (
-          <div className="flex items-center justify-center rounded-lg border border-slate-200 bg-white p-10 shadow-sm">
+          <div className="flex items-center justify-center rounded-lg border border-slate-200 bg-surface p-10 shadow-sm">
             <div className="flex max-w-sm flex-col items-center gap-2 text-center">
               <ChartNoAxesGantt size={20} className="text-slate-400" />
               <h2 className="text-title font-semibold text-slate-800">No initiatives</h2>
@@ -610,13 +610,13 @@ export function TimelineView({ boardId }: { boardId: string }) {
                 as long as the work is. Nothing here drag-reschedules. The initiative column is
                 frozen to the left: a bar scrolled off its own name is unreadable, so the name
                 travels with the row. */}
-            <div ref={scroller} data-timeline-scroll data-dense className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+            <div ref={scroller} data-timeline-scroll data-dense className="overflow-x-auto rounded-lg border border-slate-200 bg-surface shadow-sm">
               <div className="relative flex" style={{ width: labelPx + layout.totalDays * dayPx }}>
                 {/* The initiative column — one row per scheduled initiative, in the layout's
                     own order, so every label sits beside its bar. */}
                 <div
                   data-timeline-labels
-                  className="sticky left-0 z-20 shrink-0 border-r border-slate-200 bg-white"
+                  className="sticky left-0 z-20 shrink-0 border-r border-slate-200 bg-surface"
                   style={{ width: labelPx }}
                 >
                   <div
@@ -791,7 +791,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                           top: bar.row * ROW_PX + 10,
                           height: ROW_PX - 20,
                           ...(bar.derived
-                            ? { background: '#f8fafc', color: '#334155', borderColor: chip.background }
+                            ? { background: 'var(--color-slate-50)', color: 'var(--color-slate-700)', borderColor: chip.background }
                             : { background: chip.background, color: chip.color }),
                         }}
                       >
@@ -845,13 +845,13 @@ export function TimelineView({ boardId }: { boardId: string }) {
                             (bar.from === 'end' || bar.from === 'both') &&
                               (bar.dueBeforeTarget ? 'ring-2 ring-amber-400' : 'ring-1 ring-inset ring-slate-900/20'),
                             bar.from === 'due' && 'h-2.5 w-2.5 rotate-45 rounded-[2px] ring-1 ring-white/50',
-                            bar.from === 'start' && 'h-3 w-3 rounded-full border-[3px] bg-white',
+                            bar.from === 'start' && 'h-3 w-3 rounded-full border-[3px] bg-surface',
                             bar.from === 'start' && bar.dueBeforeTarget && 'ring-2 ring-amber-400',
-                            bar.derived && 'border-2 border-dashed bg-white shadow-none',
+                            bar.derived && 'border-2 border-dashed bg-surface shadow-none',
                           )}
                           style={
                             bar.derived
-                              ? { borderColor: chip.background, background: '#ffffff' }
+                              ? { borderColor: chip.background, background: 'var(--color-surface)' }
                               : bar.from === 'start'
                                 ? { borderColor: chip.background }
                                 : bar.from === 'due'
@@ -893,8 +893,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         title={`Due ${due}${bar.dueBeforeTarget ? ' — before the target date' : ''}`}
                         aria-hidden
                         className={cn(
-                          'pointer-events-none absolute z-10 -translate-x-1/2 rotate-45 rounded-[1px] bg-rose-600',
-                          bar.dueBeforeTarget ? 'h-2.5 w-2.5 ring-2 ring-amber-500' : 'h-2 w-2 ring-1 ring-white',
+                          'pointer-events-none absolute z-10 -translate-x-1/2 rotate-45 rounded-[1px] bg-solid-rose-600',
+                          bar.dueBeforeTarget ? 'h-2.5 w-2.5 ring-2 ring-amber-500' : 'h-2 w-2 ring-1 ring-surface',
                         )}
                         style={{
                           left: (bar.due + 0.5) * dayPx,
@@ -922,7 +922,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         onClick={() => revealBar(bar)}
                         aria-label={`${edge === 'left' ? '← ' : ''}${date}${edge === 'right' ? ' →' : ''} — ${bar.title}. Scroll into view.`}
                         title={`${bar.title} \u00b7 ${barDates(bar)}`}
-                        className="absolute z-10 flex items-center rounded-full bg-white/95 px-2 py-0.5 text-micro pointer-coarse:min-h-6 font-semibold text-slate-600 shadow-sm ring-1 ring-slate-300 transition hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="absolute z-10 flex items-center rounded-full bg-surface/95 px-2 py-0.5 text-micro pointer-coarse:min-h-6 font-semibold text-slate-600 shadow-sm ring-1 ring-slate-300 transition hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                         style={{
                           top: bar.row * ROW_PX + 14,
                           ...(edge === 'left'
@@ -955,11 +955,11 @@ export function TimelineView({ boardId }: { boardId: string }) {
                     <>
                       <div
                         data-timeline-today
-                        className="absolute inset-y-0 z-10 w-px bg-rose-500"
+                        className="absolute inset-y-0 z-10 w-px bg-solid-rose-500"
                         style={{ left: (layout.today + 0.5) * dayPx }}
                       />
                       <span
-                        className="absolute top-0 z-10 -translate-x-1/2 rounded-b-md bg-rose-700 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-white"
+                        className="absolute top-0 z-10 -translate-x-1/2 rounded-b-md bg-solid-rose-700 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-white"
                         style={{ left: (layout.today + 0.5) * dayPx }}
                       >
                         Today
@@ -974,7 +974,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                 never invented onto the axis. These are the same initiative cards the
                 initiatives workflow draws, so the tray reads as work, not as buttons. */}
             {layout.unscheduled.length > 0 && (
-              <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="mt-3 rounded-lg border border-slate-200 bg-surface p-3 shadow-sm">
                 <div className="text-meta font-semibold uppercase tracking-wide text-slate-600">Unscheduled — no dates</div>
                 <p className="mt-1 text-micro text-slate-600">
                   These initiatives have no target or due date, so they are not placed on the chart. Set a date in an

@@ -140,7 +140,7 @@ export function ObjectiveStatusPicker({ value, onChange, label }: Props) {
             ref={panelRef}
             role="listbox"
             aria-label={label}
-            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 shadow-xl"
             style={{
               left: position.left,
               width: position.width,

@@ -138,7 +138,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
         name="Dependencies from other boards"
         collapsed={collapsed}
         onToggle={toggleWorkflow}
-        dot="bg-amber-600"
+        dot="bg-solid-amber-600"
         title="Dependencies from other boards"
         titleId="boundary-workflow-title"
         right={cardFiltersActive ? <NotFilteredBadge /> : undefined}
@@ -358,7 +358,7 @@ function BoundaryCard({
         style={
           identity
             ? { backgroundColor: tintOn(identity.color, 0.28), borderColor: identity.color }
-            : { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' }
+            : { backgroundColor: 'var(--color-slate-100)', borderColor: 'var(--color-slate-300)' }
         }
       >
         {hoverLayer()}
@@ -388,7 +388,7 @@ function BoundaryCard({
         onFocus={dimmed ? undefined : () => setHovered(true)}
         onBlur={dimmed ? undefined : closeHover}
         className={cn(
-          '@container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-white pr-1.5 text-left shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
+          '@container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-surface pr-1.5 text-left shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
           identity ? 'pl-3' : 'pl-2.5',
           cardBorder,
           selected
@@ -426,7 +426,7 @@ function BoundaryCard({
         data-boundary-state={entry.state}
         onClick={select}
         className={cn(
-          'relative cursor-pointer overflow-hidden rounded-lg border bg-white px-2 pb-2 pt-3 shadow-xs transition hover:shadow-sm',
+          'relative cursor-pointer overflow-hidden rounded-lg border bg-surface px-2 pb-2 pt-3 shadow-xs transition hover:shadow-sm',
           cardBorder,
           selected
             ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -453,7 +453,7 @@ function BoundaryCard({
             </span>
           )}
           {selected && (
-            <span className="flex shrink-0 items-center gap-0.5 rounded bg-slate-900 px-1.5 py-px text-micro font-semibold text-white">
+            <span className="flex shrink-0 items-center gap-0.5 rounded bg-solid-slate-900 px-1.5 py-px text-micro font-semibold text-white">
               <Link2 size={10} /> linked
             </span>
           )}
@@ -486,7 +486,7 @@ function BoundaryCard({
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-700" title={`This dependency sits on ${homeBoard}`}>
             {homeBoard}
           </span>
-          <span className="rounded-full bg-white px-2 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200" title={entry.dependents.map((d) => d.title).join(', ')}>
+          <span className="rounded-full bg-surface px-2 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200" title={entry.dependents.map((d) => d.title).join(', ')}>
             Waited on by {dependentCount}
           </span>
         </div>
@@ -506,7 +506,7 @@ function BoundaryCard({
       // card that can only be selected with a pointer is half a control.
       onClick={select}
       className={cn(
-        'relative cursor-pointer overflow-hidden rounded-lg border bg-white px-2.5 pb-2.5 pt-3 shadow-sm transition hover:shadow-md',
+        'relative cursor-pointer overflow-hidden rounded-lg border bg-surface px-2.5 pb-2.5 pt-3 shadow-sm transition hover:shadow-md',
         cardBorder,
         selected
           ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -533,7 +533,7 @@ function BoundaryCard({
           </span>
         )}
         {selected && (
-          <span className="flex shrink-0 items-center gap-0.5 rounded bg-slate-900 px-1.5 py-px text-micro font-semibold text-white">
+          <span className="flex shrink-0 items-center gap-0.5 rounded bg-solid-slate-900 px-1.5 py-px text-micro font-semibold text-white">
             <Link2 size={10} /> linked
           </span>
         )}

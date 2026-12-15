@@ -263,7 +263,7 @@ export function AccountMenu() {
           'tap flex items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-meta font-medium transition',
           auth.user
             ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-            : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
+            : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
         )}
         title={auth.user ? `${auth.user.email} — ${auth.user.role}` : 'Sign in'}
       >
@@ -271,10 +271,10 @@ export function AccountMenu() {
           <img
             src={auth.user.avatarUrl}
             alt=""
-            className="size-[20px] shrink-0 rounded-full object-cover ring-1 ring-white"
+            className="size-[20px] shrink-0 rounded-full object-cover ring-1 ring-surface"
           />
         ) : initial ? (
-          <span className="grid size-[20px] place-items-center rounded-full bg-emerald-600 text-micro font-semibold text-white">
+          <span className="grid size-[20px] place-items-center rounded-full bg-solid-emerald-600 text-micro font-semibold text-white">
             {initial}
           </span>
         ) : (
@@ -284,7 +284,7 @@ export function AccountMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 max-h-[calc(100vh-4rem)] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+        <div className="absolute right-0 top-full z-50 mt-1 max-h-[calc(100vh-4rem)] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-surface p-2 shadow-lg">
           {auth.user ? (
             <>
               <div className="px-1.5 pb-2">

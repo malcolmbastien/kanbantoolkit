@@ -143,7 +143,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
         // A flow in here sits inside the card's border and padding, 2.5rem narrower than a board's
         // own flow, so a page of it is that much narrower: a whole column fits, and the next one's
         // edge is still in view.
-        className="flex scroll-mt-2 flex-col overflow-hidden [--spacing-lane-page:min(calc(86vw-2.5rem),22rem)] rounded-lg border border-slate-300 border-l-4 border-l-violet-500 bg-white shadow-sm"
+        className="flex scroll-mt-2 flex-col overflow-hidden [--spacing-lane-page:min(calc(86vw-2.5rem),22rem)] rounded-lg border border-slate-300 border-l-4 border-l-violet-500 bg-surface shadow-sm"
       >
         <div className="flex items-center gap-2 border-b border-violet-100 bg-violet-50/70 px-3 py-2">
           <Target size={15} className="shrink-0 text-violet-600" />
@@ -268,7 +268,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                     addKeyResult(o.id, (krDraft[o.id] ?? '').trim())
                     setKrDraft((draft) => ({ ...draft, [o.id]: '' }))
                   }}
-                  className="flex items-center gap-1 rounded-md bg-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
+                  className="flex items-center gap-1 rounded-md bg-solid-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
                 >
                   <Plus size={11} /> Add
                 </button>
@@ -347,7 +347,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
       <PortfolioHeatmap heatmap={heatmap} />
 
       {objectives.length === 0 && (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-meta text-slate-600">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta text-slate-600">
           {periods.length === 0
             ? editing
               ? 'No periods yet. Name one above, set its window, then add an objective.'

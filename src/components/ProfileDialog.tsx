@@ -255,8 +255,8 @@ export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved()
   }
 
   return (
-    <div ref={dialogRef} className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label="Your profile">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 shadow-2xl ring-1 ring-slate-200">
+    <div ref={dialogRef} className="fixed inset-0 z-50 grid place-items-center bg-scrim/40 p-4" role="dialog" aria-modal="true" aria-label="Your profile">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-surface p-4 shadow-2xl ring-1 ring-slate-200">
         <div className="flex items-center justify-between">
           <h2 className="text-body font-semibold text-slate-900">Your profile</h2>
           <button onClick={onClose} aria-label="Close" className="rounded p-1 text-slate-500 hover:bg-slate-100">
@@ -317,7 +317,7 @@ export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved()
                       value={mailFrequency}
                       onChange={(event) => setMailFrequency(event.target.value as typeof mailFrequency)}
                       disabled={!mailOn}
-                      className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-meta text-slate-800 outline-none disabled:opacity-50"
+                      className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-800 outline-none disabled:opacity-50"
                     >
                       <option value="immediate">As it happens</option>
                       <option value="daily">Daily, 08:00</option>
@@ -429,7 +429,7 @@ export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved()
               <button
                 onClick={() => void save()}
                 disabled={busy || pictureBusy}
-                className="rounded-md bg-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-md bg-solid-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-solid-slate-800 disabled:opacity-50"
               >
                 {busy ? 'Saving…' : 'Save'}
               </button>

@@ -19,7 +19,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-[58] grid place-items-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-[58] grid place-items-center bg-scrim/50 p-4"
       onMouseDown={onClose}
     >
       <div
@@ -29,7 +29,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="shortcuts-title"
         onMouseDown={(event) => event.stopPropagation()}
-        className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
+        className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-2xl"
       >
         <header className="flex items-start gap-3 border-b border-slate-200 px-5 py-4">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">

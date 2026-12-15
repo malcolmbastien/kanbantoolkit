@@ -172,7 +172,7 @@ export function DescriptionEditor({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-xl border bg-white transition',
+        'overflow-hidden rounded-xl border bg-surface transition',
         locked ? 'border-slate-200' : 'border-slate-200 focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-400',
       )}
     >
@@ -232,11 +232,11 @@ export function DescriptionEditor({
             }}
             aria-label="Link address"
             placeholder="https://…"
-            className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-micro outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-300"
+            className="min-w-0 flex-1 rounded-md border border-slate-200 bg-surface px-1.5 py-0.5 text-micro outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-300"
           />
           <button
             type="submit"
-            className="shrink-0 rounded-md bg-slate-800 px-1.5 py-0.5 text-micro font-medium text-white transition hover:bg-slate-900 pointer-coarse:min-h-9 pointer-coarse:px-3"
+            className="shrink-0 rounded-md bg-solid-slate-800 px-1.5 py-0.5 text-micro font-medium text-white transition hover:bg-solid-slate-900 pointer-coarse:min-h-9 pointer-coarse:px-3"
           >
             Add
           </button>

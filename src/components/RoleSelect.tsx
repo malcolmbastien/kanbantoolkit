@@ -34,7 +34,7 @@ export function RoleSelect({
       title={compact ? ROLES.find((entry) => entry.id === value)?.description : undefined}
       onChange={(event) => onChange(event.target.value as Role)}
       className={cn(
-        'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none focus:border-indigo-400 disabled:opacity-40',
+        'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none focus:border-indigo-400 disabled:opacity-40',
         className,
       )}
     >

@@ -48,7 +48,7 @@ interface Detail {
 }
 
 const FIELD =
-  'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
+  'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
 const LABEL = 'block text-micro font-semibold uppercase tracking-wide text-slate-500'
 const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
 
@@ -268,7 +268,7 @@ export function PeoplePanel() {
   if (status) exportQuery.set('status', status)
 
   return (
-    <section className="mt-6 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+    <section className="mt-6 rounded-xl bg-surface p-4 ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-body font-semibold text-slate-900">People</h2>
         <span className="text-meta text-slate-500">{people.length} shown</span>
@@ -389,7 +389,7 @@ export function PeoplePanel() {
                 meta={
                   <>
                     <span className="flex items-center gap-1">
-                      <span className={cn('size-1.5 rounded-full', entry.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400')} />
+                      <span className={cn('size-1.5 rounded-full', entry.status === 'active' ? 'bg-solid-emerald-500' : 'bg-slate-400')} />
                       {entry.status}
                     </span>
                     <span>{roleOf(entry)}</span>
@@ -448,7 +448,7 @@ export function PeoplePanel() {
                 <td className="py-1.5 text-meta text-slate-700">{roleOf(entry)}</td>
                 <td className="py-1.5">
                   <span className="flex items-center gap-1 text-meta text-slate-700">
-                    <span className={cn('size-1.5 rounded-full', entry.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400')} />
+                    <span className={cn('size-1.5 rounded-full', entry.status === 'active' ? 'bg-solid-emerald-500' : 'bg-slate-400')} />
                     {entry.status}
                   </span>
                 </td>
@@ -478,13 +478,13 @@ export function PeoplePanel() {
       )}
 
       {person && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/30">
+        <div className="fixed inset-0 z-40 flex justify-end bg-scrim/30">
           <div
             ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-label={person.name}
-            className="flex h-full w-full max-w-sm flex-col gap-4 overflow-y-auto bg-white p-4 shadow-2xl"
+            className="flex h-full w-full max-w-sm flex-col gap-4 overflow-y-auto bg-surface p-4 shadow-2xl"
           >
             <div className="flex items-start justify-between">
               <div>
@@ -691,7 +691,7 @@ export function PeoplePanel() {
                   onClick={() => void call('delete', `/api/admin/users/${person.id}`, { method: 'DELETE' }, 'Account deleted.').then(() => setOpen(null))}
                   disabled={typed.trim().toLowerCase() !== person.email.toLowerCase() || busy === 'delete' || self}
                   title={self ? 'You cannot delete yourself' : 'Type the address to confirm'}
-                  className="flex-1 rounded-md bg-rose-600 px-2 py-1 text-meta font-medium text-white hover:bg-rose-500 disabled:opacity-40"
+                  className="flex-1 rounded-md bg-solid-rose-600 px-2 py-1 text-meta font-medium text-white hover:bg-solid-rose-500 disabled:opacity-40"
                 >
                   Delete account
                 </button>

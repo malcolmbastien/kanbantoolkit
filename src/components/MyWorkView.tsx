@@ -152,7 +152,7 @@ export function MyWorkView() {
                 value={meUserId ?? ''}
                 onChange={(e) => setUser(e.target.value || undefined)}
                 aria-label="Whose work to show"
-                className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-sky-300 pointer-coarse:min-h-11"
+                className="rounded-md border border-slate-300 bg-surface px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-sky-300 pointer-coarse:min-h-11"
               >
                 <option value="">— no one picked —</option>
                 {users.map((u) => (
@@ -165,7 +165,7 @@ export function MyWorkView() {
           )}
         </div>
         {visibleMentions.length > 0 && (
-          <section data-my-work-mentions className="mb-3 overflow-hidden rounded-lg border border-indigo-200 bg-white shadow-sm">
+          <section data-my-work-mentions className="mb-3 overflow-hidden rounded-lg border border-indigo-200 bg-surface shadow-sm">
             <div className="flex items-center gap-2 border-b border-indigo-100 bg-indigo-50 px-3 py-1.5">
               <AtSign size={13} className="shrink-0 text-indigo-700" />
               <span className="text-meta font-semibold text-indigo-900">Mentions</span>
@@ -211,7 +211,7 @@ export function MyWorkView() {
         )}
 
         {signedIn && !me ? (
-          <div className="rounded-lg border border-slate-300 bg-white px-4 py-8 text-center">
+          <div className="rounded-lg border border-slate-300 bg-surface px-4 py-8 text-center">
             <p className="text-body font-semibold text-slate-800">This workspace has no person for your account.</p>
             <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
               You are signed in as {account!.name} ({account!.email}), and no one by that name is on this
@@ -220,7 +220,7 @@ export function MyWorkView() {
             </p>
           </div>
         ) : !meUserId ? (
-          <div className="rounded-lg border border-slate-300 bg-white px-4 py-8 text-center">
+          <div className="rounded-lg border border-slate-300 bg-surface px-4 py-8 text-center">
             <p className="text-body font-semibold text-slate-800">Who is here?</p>
             <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
               My work shows what one person owns. This browser's workspace belongs to {users.length === 1 ? users[0].name : `${users.length} people`} — pick yours.
@@ -231,10 +231,10 @@ export function MyWorkView() {
                   <button
                     key={u.id}
                     onClick={() => setUser(u.id)}
-                    className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-meta font-medium text-slate-700 transition hover:border-sky-300 hover:text-sky-700 pointer-coarse:min-h-11"
+                    className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-surface px-3 py-1 text-meta font-medium text-slate-700 transition hover:border-sky-300 hover:text-sky-700 pointer-coarse:min-h-11"
                     title={`Show ${u.name}'s work`}
                   >
-                    <span className="grid h-4 w-4 place-items-center rounded-full bg-slate-700 text-micro font-bold text-white">{initialsOf(u.name)}</span>
+                    <span className="grid h-4 w-4 place-items-center rounded-full bg-solid-slate-700 text-micro font-bold text-white">{initialsOf(u.name)}</span>
                     I'm {u.name}
                   </button>
                 ))}
@@ -242,7 +242,7 @@ export function MyWorkView() {
             )}
           </div>
         ) : groups.length === 0 ? (
-          <div className="rounded-lg border border-slate-300 bg-white px-4 py-8 text-center">
+          <div className="rounded-lg border border-slate-300 bg-surface px-4 py-8 text-center">
             <p className="text-body font-semibold text-slate-800">Nothing assigned to {me?.name ?? 'you'}.</p>
             <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
               Assign work from a card's panel — assignees are on the item, so this view follows whatever board the work lives on.
@@ -251,7 +251,7 @@ export function MyWorkView() {
         ) : (
           <div className="space-y-3">
             {groups.map((g) => (
-              <section key={g.boardId} data-my-work-board={g.boardId} className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+              <section key={g.boardId} data-my-work-board={g.boardId} className="overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm">
                 <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-100 px-4 py-2">
                   {/* The band is named and drawn as well as coloured: a coloured dot alone left
                       a colour-blind reader to guess which type of board it sat at. */}
@@ -285,7 +285,7 @@ export function MyWorkView() {
                               ? 'border-amber-300 bg-amber-50/50'
                               : e.isResolved
                                 ? 'border-slate-200 bg-slate-50'
-                                : 'border-slate-200 bg-white hover:border-indigo-300 hover:shadow-sm',
+                                : 'border-slate-200 bg-surface hover:border-indigo-300 hover:shadow-sm',
                         )}
                       >
                         <button

@@ -35,7 +35,7 @@ interface Invitation {
 }
 
 const FIELD =
-  'rounded-md border border-slate-200 bg-white px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
+  'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
 const LABEL = 'block text-micro font-semibold uppercase tracking-wide text-slate-500'
 const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
 
@@ -198,7 +198,7 @@ export function InvitationsPanel() {
   const count = (value: string) => invites.filter((invite) => invite.state === value).length
 
   return (
-    <section className="mt-6 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+    <section className="mt-6 rounded-xl bg-surface p-4 ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-body font-semibold text-slate-900">Invitations</h2>
         <span className="text-meta text-slate-500">
@@ -213,7 +213,7 @@ export function InvitationsPanel() {
             <option value="expired">Expired</option>
             <option value="revoked">Revoked</option>
           </select>
-          <button onClick={() => setCreating(true)} className="flex items-center gap-1 rounded-md bg-indigo-600 px-2 py-1 text-meta font-medium text-white hover:bg-indigo-500">
+          <button onClick={() => setCreating(true)} className="flex items-center gap-1 rounded-md bg-solid-indigo-600 px-2 py-1 text-meta font-medium text-white hover:bg-solid-indigo-500">
             <Plus size={12} /> Invite
           </button>
         </div>
@@ -313,12 +313,12 @@ export function InvitationsPanel() {
       {creating && (
         <div
           ref={createRef}
-          className="fixed inset-0 z-40 grid place-items-center bg-slate-900/40 p-4"
+          className="fixed inset-0 z-40 grid place-items-center bg-scrim/40 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Invite somebody"
         >
-          <div className="w-full max-w-xl rounded-xl bg-white p-5 shadow-2xl ring-1 ring-slate-200">
+          <div className="w-full max-w-xl rounded-xl bg-surface p-5 shadow-2xl ring-1 ring-slate-200">
             <div className="flex items-center justify-between">
               <h3 className="text-body font-semibold text-slate-900">Invite somebody</h3>
               <button onClick={closeForm} aria-label="Close" className="rounded-md p-1 text-slate-500 hover:bg-slate-100">
@@ -368,7 +368,7 @@ export function InvitationsPanel() {
                       key={entry.id}
                       className={cn(
                         'flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 transition',
-                        picked ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200 bg-white hover:border-slate-300',
+                        picked ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200 bg-surface hover:border-slate-300',
                       )}
                     >
                       <input
@@ -405,7 +405,7 @@ export function InvitationsPanel() {
               <button
                 onClick={() => void send()}
                 disabled={busy || !email.includes('@')}
-                className="rounded-md bg-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-md bg-solid-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-solid-slate-800 disabled:opacity-50"
               >
                 {busy ? 'Making…' : 'Make the link'}
               </button>
@@ -417,12 +417,12 @@ export function InvitationsPanel() {
       {issued && (
         <div
           ref={issuedDialogRef}
-          className="fixed inset-0 z-40 grid place-items-center bg-slate-900/40 p-4"
+          className="fixed inset-0 z-40 grid place-items-center bg-scrim/40 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Invitation created"
         >
-          <div className="w-full max-w-md rounded-xl bg-white p-4 shadow-2xl ring-1 ring-slate-200">
+          <div className="w-full max-w-md rounded-xl bg-surface p-4 shadow-2xl ring-1 ring-slate-200">
             <h3 className="text-body font-semibold text-slate-900">Here is the link</h3>
             <p className="mt-0.5 text-meta text-slate-600">
               This link is shown once. When this closes it cannot be read again — send a new one if it is lost.
@@ -430,7 +430,7 @@ export function InvitationsPanel() {
 
             <div className="mt-2 flex gap-1.5">
               <input ref={issuedRef} readOnly value={issued} aria-label="Invitation link" className={cn(FIELD, 'w-full text-micro')} />
-              <button onClick={() => void copy()} className="flex shrink-0 items-center gap-1 rounded-md bg-slate-900 px-2 py-1 text-meta font-medium text-white hover:bg-slate-800">
+              <button onClick={() => void copy()} className="flex shrink-0 items-center gap-1 rounded-md bg-solid-slate-900 px-2 py-1 text-meta font-medium text-white hover:bg-solid-slate-800">
                 {copied ? <Check size={12} /> : <Copy size={12} />} Copy
               </button>
             </div>

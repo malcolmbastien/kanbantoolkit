@@ -90,7 +90,7 @@ export function ImportNotice({ variant = 'bar' }: { variant?: 'bar' | 'sheet' })
             type="button"
             onClick={onCopy}
             disabled={busy}
-            className="tap rounded-lg bg-slate-900 px-3 py-1.5 text-meta font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="tap rounded-lg bg-solid-slate-900 px-3 py-1.5 text-meta font-medium text-white hover:bg-solid-slate-800 disabled:opacity-50"
           >
             {busy ? 'Copying…' : 'Copy workspace'}
           </button>
@@ -117,7 +117,7 @@ export function ImportNotice({ variant = 'bar' }: { variant?: 'bar' | 'sheet' })
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+        <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-200 bg-surface p-3 shadow-lg">
           <p className="text-body font-medium text-slate-900">This workspace lives in this browser</p>
           <p className="mt-1 text-meta text-slate-600">
             Copy it to {user.email} so it is on the server too. The copy here stays, so nothing is lost if
@@ -130,7 +130,7 @@ export function ImportNotice({ variant = 'bar' }: { variant?: 'bar' | 'sheet' })
             <button
               onClick={onCopy}
               disabled={busy}
-              className="tap rounded-md bg-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              className="tap rounded-md bg-solid-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-solid-slate-800 disabled:opacity-50"
             >
               {busy ? 'Copying…' : 'Copy workspace'}
             </button>

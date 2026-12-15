@@ -18,24 +18,24 @@ import { useHandheld } from '@/lib/viewport'
  * in to read is a control you cannot use.
  */
 const BAR_CLS =
-  'fixed bottom-[calc(1rem+var(--bottom-chrome))] left-1/2 z-40 flex w-max max-w-[95vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-body text-slate-700 shadow-2xl'
+  'fixed bottom-[calc(1rem+var(--bottom-chrome))] left-1/2 z-40 flex w-max max-w-[95vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-surface px-3 py-2 text-body text-slate-700 shadow-2xl'
 /**
  * A handheld screen's bar: one row above the view bar, clear of the screen's edges — across a
  * phone, and no wider than it needs on a phone turned on its side.
  */
 const COMPACT_BAR_CLS =
-  'fixed bottom-[calc(0.5rem+var(--bottom-chrome))] left-[calc(0.5rem+var(--safe-left))] right-[calc(0.5rem+var(--safe-right))] z-40 mx-auto flex max-w-lg items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-3 pr-1.5 text-body text-slate-700 shadow-2xl'
+  'fixed bottom-[calc(0.5rem+var(--bottom-chrome))] left-[calc(0.5rem+var(--safe-left))] right-[calc(0.5rem+var(--safe-right))] z-40 mx-auto flex max-w-lg items-center gap-2 rounded-xl border border-slate-200 bg-surface py-1.5 pl-3 pr-1.5 text-body text-slate-700 shadow-2xl'
 const LABEL_CLS = 'flex items-center gap-1.5 text-slate-600'
 const SELECT_CLS =
-  'rounded-md border border-slate-200 bg-white px-1.5 py-1 text-body text-slate-800 outline-none transition hover:border-slate-300 focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11'
+  'rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-body text-slate-800 outline-none transition hover:border-slate-300 focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11'
 const PRIMARY_CLS =
-  'tap rounded-md bg-indigo-600 px-2 py-1 font-medium text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40'
+  'tap rounded-md bg-solid-indigo-600 px-2 py-1 font-medium text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40'
 const SECONDARY_CLS =
-  'tap flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900'
+  'tap flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900'
 const GHOST_CLS =
   'tap flex items-center gap-1 rounded-md px-2 py-1 font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900'
 const DANGER_CLS =
-  'tap flex items-center gap-1 rounded-md border border-rose-200 bg-white px-2 py-1 font-medium text-rose-600 transition hover:bg-rose-50'
+  'tap flex items-center gap-1 rounded-md border border-rose-200 bg-surface px-2 py-1 font-medium text-rose-600 transition hover:bg-rose-50'
 
 /** What a refused roll-up says, in the reason the shared rule returned. */
 const PARENT_REFUSAL: Record<ParentRefusal, string> = {

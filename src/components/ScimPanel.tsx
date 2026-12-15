@@ -64,7 +64,7 @@ export function ScimPanel() {
   }
 
   return (
-    <section data-scim className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-3">
+    <section data-scim className="mt-3 rounded-lg border border-slate-300 bg-surface px-4 py-3">
       <div className="flex items-center gap-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">
         <Network size={12} /> Directory provisioning
       </div>
@@ -85,10 +85,10 @@ export function ScimPanel() {
         <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2">
           <p className="text-micro font-semibold text-amber-900">Paste this into your provider once; it is not shown again.</p>
           <div className="mt-1 flex items-center gap-1">
-            <code data-scim-secret className="min-w-0 flex-1 select-all truncate rounded bg-white px-1.5 py-1 text-micro text-slate-800 ring-1 ring-amber-200">
+            <code data-scim-secret className="min-w-0 flex-1 select-all truncate rounded bg-surface px-1.5 py-1 text-micro text-slate-800 ring-1 ring-amber-200">
               {secret}
             </code>
-            <button onClick={() => copy('secret', secret)} className="shrink-0 rounded border border-amber-300 bg-white px-2 py-0.5 text-micro font-medium text-amber-900">
+            <button onClick={() => copy('secret', secret)} className="shrink-0 rounded border border-amber-300 bg-surface px-2 py-0.5 text-micro font-medium text-amber-900">
               {copied === 'secret' ? <Check size={11} /> : <Copy size={11} />}
             </button>
           </div>
@@ -126,7 +126,7 @@ export function ScimPanel() {
         <button
           onClick={() => void mint()}
           disabled={busy === 'mint' || !name.trim()}
-          className="rounded-md bg-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-slate-800 disabled:opacity-40"
+          className="rounded-md bg-solid-slate-900 px-2.5 py-1 text-meta font-medium text-white hover:bg-solid-slate-800 disabled:opacity-40"
         >
           {busy === 'mint' ? 'Making…' : 'Make a token'}
         </button>

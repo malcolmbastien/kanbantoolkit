@@ -7,6 +7,7 @@ import { ImportNotice, useImportNoticeShown } from './ImportNotice'
 import { BoardPicker } from './BoardPicker'
 import { GlobalSearchLayer } from './GlobalSearch'
 import { Sheet, SheetItem } from './Sheet'
+import { ThemeToggle } from './ThemeToggle'
 import { viewBarSplit } from './boardViews'
 import type { TopBarProps } from './TopBar'
 import { cn } from '@/lib/utils'
@@ -97,9 +98,9 @@ export function PhoneTopBar(props: TopBarProps) {
           onClick={onGoToBoards}
           aria-label="Kanban Toolkit"
           title="Workspace home"
-          className={cn(ICON_BUTTON, (showBoards || showAdmin) && 'bg-white ring-1 ring-indigo-300')}
+          className={cn(ICON_BUTTON, (showBoards || showAdmin) && 'bg-surface ring-1 ring-indigo-300')}
         >
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-indigo-500 text-white shadow-sm">
+          <span className="grid h-7 w-7 place-items-center rounded-md bg-solid-indigo-500 text-white shadow-sm">
             <LayoutGrid size={16} />
           </span>
         </button>
@@ -122,12 +123,12 @@ export function PhoneTopBar(props: TopBarProps) {
               title="Discard the changes"
               className="tap group flex shrink-0 items-center justify-center"
             >
-              <span className="flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-meta font-medium text-slate-700 transition group-hover:text-slate-900">
+              <span className="flex h-8 items-center rounded-lg border border-slate-300 bg-surface px-3 text-meta font-medium text-slate-700 transition group-hover:text-slate-900">
                 Cancel
               </span>
             </button>
             <button type="button" onClick={onSaveEdit} title="Save the layout" className="tap group flex shrink-0 items-center justify-center">
-              <span className="flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-meta font-semibold text-white transition group-hover:bg-emerald-500">
+              <span className="flex h-8 items-center gap-1 rounded-lg bg-solid-emerald-600 px-3 text-meta font-semibold text-white transition group-hover:bg-solid-emerald-500">
                 <Check size={16} aria-hidden /> Save
               </span>
             </button>
@@ -144,7 +145,7 @@ export function PhoneTopBar(props: TopBarProps) {
                 onClick={() => (makes.length === 1 ? makes[0].run() : setSheet('new'))}
                 className="tap group flex h-8 w-8 shrink-0 items-center justify-center"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm transition group-hover:bg-indigo-500">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-solid-indigo-600 text-white shadow-sm transition group-hover:bg-solid-indigo-500">
                   <Plus size={20} aria-hidden />
                 </span>
               </button>
@@ -164,7 +165,7 @@ export function PhoneTopBar(props: TopBarProps) {
         >
           <MoreHorizontal size={20} aria-hidden />
           {/* A notice lives under More here; the dot says there is one to read. */}
-          {notices && <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-slate-100" />}
+          {notices && <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-solid-amber-500 ring-2 ring-slate-100" />}
         </button>
       </header>
 
@@ -206,7 +207,7 @@ export function PhoneTopBar(props: TopBarProps) {
             <>
               <SheetItem
                 icon={
-                  <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-emerald-600 text-micro font-semibold text-white">
+                  <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-solid-emerald-600 text-micro font-semibold text-white">
                     {user.name.trim().charAt(0).toUpperCase()}
                   </span>
                 }
@@ -221,6 +222,7 @@ export function PhoneTopBar(props: TopBarProps) {
           ))}
         {/* A finger has no keys to learn. */}
         {!coarse && <SheetItem icon={icon(Keyboard)} label="Keyboard shortcuts" onSelect={() => then(openShortcuts)} />}
+        <ThemeToggle variant="sheet" />
         {boardActive && !editMode && maySettings && (
           <SheetItem icon={icon(Settings)} label="Board settings" onSelect={() => then(onOpenBoardSettings)} />
         )}

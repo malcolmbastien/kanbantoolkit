@@ -58,7 +58,7 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
         <div
           role="tooltip"
           style={{ top: pos.top, right: pos.right }}
-          className="fixed z-50 w-64 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-meta leading-relaxed text-slate-700 shadow-xl"
+          className="fixed z-50 w-64 rounded-md border border-slate-200 bg-surface px-2.5 py-2 text-meta leading-relaxed text-slate-700 shadow-xl"
         >
           <div className="mb-0.5 text-micro font-bold uppercase tracking-wide text-slate-600">Policy</div>
           <p className="whitespace-pre-wrap">{policy}</p>
@@ -187,7 +187,7 @@ export function LaneSettings({
       ref={panelRef}
       data-lane-settings
       style={{ top: pos.top, left: pos.left }}
-      className="fixed z-50 w-72 space-y-3 rounded-lg border border-slate-200 bg-white p-3 text-meta text-slate-800 shadow-2xl"
+      className="fixed z-50 w-72 space-y-3 rounded-lg border border-slate-200 bg-surface p-3 text-meta text-slate-800 shadow-2xl"
     >
       {!nameFixed && (
         <div>
@@ -281,7 +281,7 @@ export function LaneSettings({
             <Trash2 size={11} /> Remove lane
           </button>
         )}
-        <button onClick={onClose} className="rounded bg-indigo-600 px-2.5 py-1 font-medium text-white transition hover:bg-indigo-700">
+        <button onClick={onClose} className="rounded bg-solid-indigo-600 px-2.5 py-1 font-medium text-white transition hover:bg-solid-indigo-700">
           Done
         </button>
       </div>

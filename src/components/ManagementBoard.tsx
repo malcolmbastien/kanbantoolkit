@@ -116,7 +116,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
       <div
         data-board-toolbar
         className={cn(
-          'flex items-center border-b border-slate-200 bg-white text-meta text-slate-600',
+          'flex items-center border-b border-slate-200 bg-surface text-meta text-slate-600',
           handheld
             ? 'min-h-8 gap-1 pl-2 pr-1'
             : 'flex-wrap gap-2 px-3 py-1.5',
@@ -143,7 +143,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                   'flex items-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition',
                   editingObjectives
                     ? 'border-violet-300 bg-violet-50 text-violet-700'
-                    : 'border-slate-200 bg-white text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
+                    : 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
                 )}
               >
                 {editingObjectives ? <Check size={12} /> : <Pencil size={12} />}
@@ -214,7 +214,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
           'Linked boards',
           <div className="space-y-3 p-2">
             {linked.length === 0 && (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-meta text-slate-600">
+              <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta text-slate-600">
                 Nothing linked yet. Link a team board — or another coordination board — to roll its initiatives up here.
               </div>
             )}
@@ -247,7 +247,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                       <>
                         <button
                           onClick={() => selectBoard(t.id)}
-                          className="tap flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+                          className="tap flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-1.5 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
                           title={`Open ${t.name} in its own board`}
                         >
                           <ExternalLink size={10} /> Open board
@@ -296,7 +296,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
             title="Choose a team or coordination board to roll up here"
             aria-label="Link a board"
             className={cn(
-              'flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-meta font-medium text-slate-700 transition hover:bg-white',
+              'flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-meta font-medium text-slate-700 transition hover:bg-surface',
               accent.section,
             )}
           >

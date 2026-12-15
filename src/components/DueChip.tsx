@@ -11,7 +11,7 @@ import type { Item } from '@/domain/types'
 const TONE: Record<'overdue' | 'soon' | 'later', string> = {
   overdue: 'bg-rose-50 font-semibold text-rose-700 ring-rose-200',
   soon: 'bg-amber-50 font-semibold text-amber-800 ring-amber-200',
-  later: 'bg-white font-medium text-slate-600 ring-slate-200',
+  later: 'bg-surface font-medium text-slate-600 ring-slate-200',
 }
 
 /**

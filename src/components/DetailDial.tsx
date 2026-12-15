@@ -60,7 +60,7 @@ export function DetailDial({
       className={cn('flex shrink-0 items-center gap-1.5', className)}
     >
       <span className="text-micro font-semibold uppercase tracking-wide text-slate-600">Detail</span>
-      <div className="flex overflow-hidden rounded-md border border-slate-200 bg-white">
+      <div className="flex overflow-hidden rounded-md border border-slate-200 bg-surface">
         {BOARD_DETAIL_LEVELS.map((level) => (
           <button
             key={level}
@@ -74,7 +74,7 @@ export function DetailDial({
             onClick={() => setBoardDetail(boardId, level)}
             className={cn(
               'tap border-r border-slate-200 px-2 py-0.5 text-meta font-medium last:border-r-0',
-              detail === level ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+              detail === level ? 'bg-solid-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
               editMode && 'cursor-not-allowed opacity-60',
             )}
           >
@@ -111,7 +111,7 @@ export function DetailButton({ boardId, editMode }: { boardId: string; editMode:
         onClick={() => setOpen(true)}
         className="tap group flex shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <span className="flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-700 transition group-hover:border-slate-300 group-hover:text-slate-900">
+        <span className="flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-700 transition group-hover:border-slate-300 group-hover:text-slate-900">
           <Rows3 size={14} aria-hidden className="text-slate-500" />
           {label}
           <ChevronDown size={12} aria-hidden className="text-slate-500" />

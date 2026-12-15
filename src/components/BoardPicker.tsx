@@ -150,7 +150,7 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="tap flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-800 outline-none transition hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+        className="tap flex items-center gap-1.5 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-800 outline-none transition hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {current && (
           <span
@@ -171,7 +171,7 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
           role="listbox"
           aria-label="Boards"
           style={{ left: at.left, top: at.top }}
-          className="fixed z-50 max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl"
+          className="fixed z-50 max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-slate-200 bg-surface py-1 shadow-xl"
         >
           {sorted.map((b, i) => {
             const style = BAND_STYLES[b.band] ?? BAND_STYLES.team

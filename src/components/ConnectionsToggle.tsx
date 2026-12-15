@@ -27,14 +27,14 @@ export function ConnectionsLegend({ boardId }: { boardId: string }) {
     <span data-connection-legend className="hidden items-center gap-2 text-micro text-slate-600 xl:inline-flex">
       <span className="inline-flex items-center gap-1">
         <span aria-hidden className="flex items-center">
-          <span className="h-1.5 w-1.5 rounded-full border border-blue-600 bg-white" />
+          <span className="h-1.5 w-1.5 rounded-full border border-blue-600 bg-surface" />
           <span className="w-2.5 border-t-2 border-blue-600" />
         </span>
         Hierarchy
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden className="flex items-center">
-          <span className="h-1.5 w-1.5 rounded-full border border-rose-600 bg-white" />
+          <span className="h-1.5 w-1.5 rounded-full border border-rose-600 bg-surface" />
           <span className="w-2.5 border-t-2 border-rose-600" />
         </span>
         Dependency
@@ -92,7 +92,7 @@ export function ConnectionsToggle({ boardId }: { boardId: string }) {
         'tap flex shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-0.5 text-meta font-medium transition',
         active
           ? 'border-rose-300 bg-rose-50 text-rose-700'
-          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
+          : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
       )}
     >
       <ArrowLeftRight size={11} aria-hidden /> Connections

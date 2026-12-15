@@ -424,7 +424,7 @@ export default function App() {
           </ErrorBoundary>
         ) : selectedItemId ? (
           <ErrorBoundary label="The card panel">
-            <Suspense fallback={<aside aria-busy="true" className={`${PANEL_LOADING} bg-white`} />}>
+            <Suspense fallback={<aside aria-busy="true" className={`${PANEL_LOADING} bg-surface`} />}>
               <ItemPanel key={selectedItemId} itemId={selectedItemId} />
             </Suspense>
           </ErrorBoundary>

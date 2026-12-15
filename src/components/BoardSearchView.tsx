@@ -194,9 +194,9 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
         }`
 
   return (
-    <div data-board-search className="h-full min-h-0 overflow-auto bg-slate-200 p-4" data-board-id={boardId}>
+    <div data-board-search className="h-full min-h-0 overflow-auto bg-ground p-4" data-board-id={boardId}>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
-        <section className="rounded-lg border border-slate-300 bg-white px-4 py-3 shadow-sm">
+        <section className="rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm">
           <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
             {/* The label heads the whole row, and the icon sits inside the field: one box to read. */}
             <div className="min-w-[260px] flex-1 phone:min-w-0 phone:basis-full">
@@ -219,7 +219,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                   onKeyDown={onKeyDown}
                   aria-describedby="board-search-summary"
                   placeholder="Title, description, link or comment…"
-                  className="tap w-full rounded-md border border-slate-300 bg-white py-1.5 pl-8 pr-2.5 text-body text-slate-800 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-indigo-400"
+                  className="tap w-full rounded-md border border-slate-300 bg-surface py-1.5 pl-8 pr-2.5 text-body text-slate-800 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-indigo-400"
                 />
               </div>
             </div>
@@ -229,7 +229,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 aria-label="Sort search results"
                 value={sort}
                 onChange={(event) => setSort(event.target.value as BoardSearchSort)}
-                className="tap rounded-md border border-slate-300 bg-white px-2 py-1 text-meta text-slate-700"
+                className="tap rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta text-slate-700"
               >
                 <option value="relevance">Relevance</option>
                 <option value="title">Title</option>
@@ -252,7 +252,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             aria-expanded={filtersOpen}
             aria-controls="board-search-filters"
             onClick={() => setFiltersOpen((open) => !open)}
-            className="tap flex w-full items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-meta font-semibold text-slate-700 shadow-sm"
+            className="tap flex w-full items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-left text-meta font-semibold text-slate-700 shadow-sm"
           >
             <SlidersHorizontal size={14} aria-hidden className="shrink-0 text-slate-500" />
             Filters
@@ -266,7 +266,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
         <section
           id="board-search-filters"
           aria-label="Search filters"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 shadow-sm"
+          className="rounded-lg border border-slate-300 bg-surface px-3 py-2 shadow-sm"
         >
           <div className="flex flex-wrap items-end gap-2">
             <FilterSelect
@@ -351,7 +351,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                     'tap rounded-full border px-2 py-0.5 text-micro font-medium transition',
                     stage === value
                       ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
+                      : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300',
                   )}
                 >
                   {value === 'all' ? 'All' : STAGE_LABELS[value]}
@@ -405,7 +405,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             />
           )
         ) : (
-          <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm">
             {phone ? (
               <RowList label={`Search results for ${query.trim()}`}>
                 {shown.rows.map((hit, index) => {
@@ -590,7 +590,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                     type="button"
                     onClick={() => setPage((current) => Math.max(0, current - 1))}
                     disabled={shown.page <= 1}
-                    className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-meta font-medium text-slate-600 disabled:opacity-40"
+                    className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-medium text-slate-600 disabled:opacity-40"
                   >
                     <ChevronLeft size={12} /> Previous
                   </button>
@@ -598,7 +598,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                     type="button"
                     onClick={() => setPage((current) => Math.min(shown.pages - 1, current + 1))}
                     disabled={shown.page >= shown.pages}
-                    className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-meta font-medium text-slate-600 disabled:opacity-40"
+                    className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-medium text-slate-600 disabled:opacity-40"
                   >
                     Next <ChevronRight size={12} />
                   </button>
@@ -614,7 +614,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
 
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div data-search-empty className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-sm">
+    <div data-search-empty className="rounded-lg border border-dashed border-slate-300 bg-surface px-6 py-12 text-center shadow-sm">
       <Search size={24} className="mx-auto text-slate-400" />
       <div className="mt-2 text-heading font-semibold text-slate-800">{title}</div>
       <p className="mx-auto mt-1 max-w-xl text-meta text-slate-600">{body}</p>
@@ -640,7 +640,7 @@ function FilterSelect({
         aria-label={`Filter by ${label.toLowerCase()}`}
         value={value}
         onChange={(event) => onValue(event.target.value)}
-        className="tap min-w-[110px] rounded-md border border-slate-300 bg-white px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
+        className="tap min-w-[110px] rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -660,7 +660,7 @@ function StatusToggle({ label, checked, onChange }: { label: string; checked: bo
       onClick={() => onChange(!checked)}
       className={cn(
         'tap rounded-full border px-2 py-0.5 text-micro font-medium transition',
-        checked ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
+        checked ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300',
       )}
     >
       {label}

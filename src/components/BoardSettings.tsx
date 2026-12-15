@@ -241,7 +241,7 @@ export function BoardSettings() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onClick={close}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4" onClick={close}>
       <div
         ref={dialogRef}
         data-board-settings
@@ -249,7 +249,7 @@ export function BoardSettings() {
         aria-modal="true"
         aria-label="Board settings"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-xl"
       >
         <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-5">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -446,7 +446,7 @@ export function BoardSettings() {
                     <button
                       onClick={() => saveTypeEdit(t.id)}
                       disabled={!editName.trim()}
-                      className="shrink-0 rounded bg-emerald-600 px-1.5 py-1 text-body font-medium text-white disabled:opacity-40"
+                      className="shrink-0 rounded bg-solid-emerald-600 px-1.5 py-1 text-body font-medium text-white disabled:opacity-40"
                       title="Save this type"
                     >
                       Save
@@ -470,7 +470,7 @@ export function BoardSettings() {
                       <TypeIcon icon={t.icon} size={14} reserve style={{ color: t.color }} />
                       <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       {board.defaultCardTypeId === t.id && (
-                        <span className="shrink-0 rounded bg-slate-800 px-1 py-px text-meta font-semibold uppercase tracking-wide text-white">default</span>
+                        <span className="shrink-0 rounded bg-solid-slate-800 px-1 py-px text-meta font-semibold uppercase tracking-wide text-white">default</span>
                       )}
                       {t.id === NONE_TYPE_ID && (
                         <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-meta font-semibold uppercase tracking-wide text-slate-600">built-in</span>
@@ -527,7 +527,7 @@ export function BoardSettings() {
                 <button
                   disabled={!newTypeName.trim()}
                   onClick={addType}
-                  className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
+                  className="flex shrink-0 items-center gap-1 rounded bg-solid-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
                   title="Create this type for the whole workspace"
                 >
                   <Plus size={13} /> Add type
@@ -643,7 +643,7 @@ export function BoardSettings() {
                   <button
                     disabled={!newKindName.trim()}
                     onClick={addKind}
-                    className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
+                    className="flex shrink-0 items-center gap-1 rounded bg-solid-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
                     title="Create this kind for this board"
                   >
                     <Plus size={13} /> Add kind
@@ -721,7 +721,7 @@ export function BoardSettings() {
                       <button
                         onClick={() => saveTagEdit(t.id)}
                         disabled={!editTagName.trim()}
-                        className="shrink-0 rounded bg-emerald-600 px-1.5 py-1 text-body font-medium text-white disabled:opacity-40"
+                        className="shrink-0 rounded bg-solid-emerald-600 px-1.5 py-1 text-body font-medium text-white disabled:opacity-40"
                         title="Save this tag"
                       >
                         Save
@@ -790,7 +790,7 @@ export function BoardSettings() {
                   <button
                     disabled={!newTagName.trim()}
                     onClick={addTagToBoard}
-                    className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
+                    className="flex shrink-0 items-center gap-1 rounded bg-solid-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
                     title="Create this tag for this board"
                   >
                     <Plus size={13} /> Add tag
@@ -875,7 +875,7 @@ export function BoardSettings() {
           <button
             type="button"
             onClick={close}
-            className="rounded-md bg-indigo-600 px-3 py-1.5 text-body font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+            className="rounded-md bg-solid-indigo-600 px-3 py-1.5 text-body font-semibold text-white shadow-sm transition hover:bg-solid-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
           >
             Done
           </button>

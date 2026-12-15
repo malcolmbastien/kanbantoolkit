@@ -22,7 +22,7 @@ export function NotFilteredBadge() {
   return (
     <span
       data-not-filtered
-      className="shrink-0 rounded-full border border-dashed border-slate-300 bg-white/70 px-2 py-0.5 text-micro font-medium text-slate-600"
+      className="shrink-0 rounded-full border border-dashed border-slate-300 bg-surface/70 px-2 py-0.5 text-micro font-medium text-slate-600"
       title="Card filters narrow the cards workflow only; this workflow stays whole as context."
     >
       Not filtered
@@ -62,7 +62,7 @@ export function WorkflowHeader({
       className={cn(
         // Wraps only for the column strip: on a handheld screen a flow's columns are named on a second
         // line of the same sticky shelf, and in a wide window that line is empty and takes no room.
-        'flex min-h-flow-head flex-wrap items-center justify-between gap-x-2 rounded-md border border-slate-200/70 bg-white/80 px-1.5 backdrop-blur-sm',
+        'flex min-h-flow-head flex-wrap items-center justify-between gap-x-2 rounded-md border border-slate-200/70 bg-surface/80 px-1.5 backdrop-blur-sm',
         sticky && 'sticky top-0 z-20',
       )}
     >

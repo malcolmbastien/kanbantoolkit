@@ -54,7 +54,7 @@ export function PersonAvatar({
   }
   return (
     <span
-      className={cn(size, 'grid shrink-0 place-items-center rounded-full bg-slate-700 text-micro font-bold text-white', className)}
+      className={cn(size, 'grid shrink-0 place-items-center rounded-full bg-solid-slate-700 text-micro font-bold text-white', className)}
       title={user.name}
     >
       {initialsOf(user.name)}

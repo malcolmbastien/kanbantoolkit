@@ -108,7 +108,7 @@ export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }
                     <>
                       <span className="flex shrink-0 -space-x-1">
                         {assignees.slice(0, 3).map((user) => (
-                          <PersonAvatar key={user.id} user={user} small className="ring-2 ring-white" />
+                          <PersonAvatar key={user.id} user={user} small className="ring-2 ring-surface" />
                         ))}
                       </span>
                       <span className="min-w-0 truncate">{assignees.map((u) => u.name).join(', ')}</span>

@@ -183,7 +183,7 @@ export function BoardView({ requestMove }: Props) {
         // foot, not from the bar.
         <div
           data-board-toolbar
-          className="flex min-h-8 items-center gap-1 border-b border-slate-200/80 bg-white pl-2 pr-1 text-meta text-slate-600"
+          className="flex min-h-8 items-center gap-1 border-b border-slate-200/80 bg-surface pl-2 pr-1 text-meta text-slate-600"
         >
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden [&>*]:min-w-0 [&>*]:truncate">{chips}</div>
           <DetailButton boardId={boardId} editMode={editMode} />
@@ -199,12 +199,12 @@ export function BoardView({ requestMove }: Props) {
             <span
               className={cn(
                 'flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition',
-                filterCount > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-700 group-hover:text-slate-900',
+                filterCount > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-700 group-hover:text-slate-900',
               )}
             >
               <SlidersHorizontal size={14} aria-hidden /> Filters
               {filterCount > 0 && (
-                <span className="grid h-4 min-w-4 place-items-center rounded-full bg-indigo-500 px-1 text-micro font-bold text-white">
+                <span className="grid h-4 min-w-4 place-items-center rounded-full bg-solid-indigo-500 px-1 text-micro font-bold text-white">
                   {filterCount}
                 </span>
               )}
@@ -252,7 +252,7 @@ export function BoardView({ requestMove }: Props) {
       ) : (
       /* 32px: every control on it is a 24px target, and the bar is no taller than it takes to
           hold them. It still wraps on a narrow window rather than hiding a control. */
-      <div data-board-toolbar className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200/80 bg-white/90 px-3 py-0.5 text-meta text-slate-600 backdrop-blur-sm">
+      <div data-board-toolbar className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200/80 bg-surface/90 px-3 py-0.5 text-meta text-slate-600 backdrop-blur-sm">
         {chips}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
           {/* The board's own reading: how much of a card it draws. It lives here with the other
@@ -264,7 +264,7 @@ export function BoardView({ requestMove }: Props) {
           {mayArchiveDone && (
             <button
               onClick={archiveDone}
-              className="tap flex h-6 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+              className="tap flex h-6 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
               title="Archive every Done card on this board"
             >
               <Archive size={11} /> Archive done ({doneCount})
@@ -278,7 +278,7 @@ export function BoardView({ requestMove }: Props) {
             aria-pressed={showBoardActivity}
             className={cn(
               'tap flex h-6 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
-              showBoardActivity ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
+              showBoardActivity ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
             )}
             title="Read what has changed on this board"
           >
@@ -290,13 +290,13 @@ export function BoardView({ requestMove }: Props) {
             disabled={editMode}
             className={cn(
               'tap flex h-6 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
-              showFilters ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
+              showFilters ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
             )}
             title="Narrow the cards on this board"
           >
             <SlidersHorizontal size={12} /> Filters
             {filterCount > 0 && (
-              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-indigo-500 px-1 text-micro font-bold text-white">
+              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-solid-indigo-500 px-1 text-micro font-bold text-white">
                 {filterCount}
               </span>
             )}
@@ -305,7 +305,7 @@ export function BoardView({ requestMove }: Props) {
             <button
               onClick={clearFilters}
               data-filter-clear
-              className="tap flex h-6 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+              className="tap flex h-6 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
               title="Clear every active filter"
             >
               <X size={11} /> Clear filters
@@ -379,7 +379,7 @@ export function BoardView({ requestMove }: Props) {
                 name={name}
                 collapsed={collapsed}
                 onToggle={(button) => toggleWorkflow(flow.id, button)}
-                dot="bg-indigo-600"
+                dot="bg-solid-indigo-600"
                 title={
                   editMode && editable ? (
                     <InlineEdit
@@ -390,7 +390,7 @@ export function BoardView({ requestMove }: Props) {
                       // The name as it reads when the board is being worked: the header's own
                       // case and weight, so entering edit mode does not restyle the word.
                       className="rounded-md px-1 text-left transition hover:bg-indigo-100"
-                      inputClassName="w-40 rounded-md border border-indigo-300 bg-white px-1 text-meta font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+                      inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-meta font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
                     />
                   ) : (
                     <span className="px-1">{name}</span>
@@ -481,7 +481,7 @@ export function BoardView({ requestMove }: Props) {
               onClick={() => addCardsFlow()}
               title="Another set of columns on this board"
               aria-label="Add a cards flow"
-              className="flex w-fit items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-meta font-semibold text-white shadow-md ring-1 ring-indigo-700/20 transition hover:bg-indigo-500 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
+              className="flex w-fit items-center gap-1.5 rounded-full bg-solid-indigo-600 px-4 py-2 text-meta font-semibold text-white shadow-md ring-1 ring-indigo-700/20 transition hover:bg-solid-indigo-500 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
             >
               <Plus size={14} strokeWidth={2.5} /> Add a cards flow
             </button>
@@ -544,7 +544,7 @@ function FlowDescription({ flow, editable }: { flow: BoardFlow; editable: boolea
         placeholder="Describe this workflow (optional)"
         aria-label={`${flow.name} description`}
         maxLength={FLOW_DESCRIPTION_LIMIT}
-        className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white/70 px-1 py-0.5 text-meta text-slate-600 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:bg-white"
+        className="min-w-0 flex-1 rounded-md border border-slate-200 bg-surface/70 px-1 py-0.5 text-meta text-slate-600 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:bg-surface"
       />
       {draft.trim() && (
         <button

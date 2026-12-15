@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+@import './dark.css';
+
+/* `dark:` for the few places a class has to differ by theme rather than a token. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * Three conditions, three independent questions, and they are the only ones the layout asks.
@@ -83,6 +87,59 @@
   --color-board-ground: #e9eef5;
 
   /*
+   * The surface a card, a panel and a field are drawn on. It was `bg-white`, which is a colour
+   * and not a role: a white card is a surface, a white label on a red badge is white. Naming the
+   * role is what lets the dark theme change one and leave the other alone.
+   */
+  --color-surface: #ffffff;
+
+  /*
+   * The ground a page of panels lies on — the dashboard, the timeline, the flow view, the archive.
+   * It was `bg-slate-200`, and slate-200 is also a rule, a track and an avatar: in the dark theme
+   * those get lighter than a panel, and a page ground has to stay below it.
+   */
+  --color-ground: #e2e8f0;
+
+  /*
+   * The veil behind a dialog. It was `bg-slate-900/50`, and slate-900 is ink: in the dark theme
+   * ink is light, and a veil that lightens the page puts the dialog behind fog.
+   */
+  --color-scrim: #0f172a;
+
+  /*
+   * Solid fills: a ground that carries white words — a primary button, the Blocked badge, an
+   * avatar, a tooltip. They keep their value in both themes, which is why they are their own
+   * tokens: the same step used as *ink* (`text-indigo-600`, `border-rose-400`) has to get lighter
+   * on a dark surface, and one variable cannot do both.
+   */
+  --color-solid-amber-500: oklch(76.9% 0.188 70.08);
+  --color-solid-amber-600: oklch(66.6% 0.179 58.318);
+  --color-solid-blue-500: oklch(62.3% 0.214 259.815);
+  --color-solid-emerald-500: oklch(69.6% 0.17 162.48);
+  --color-solid-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-solid-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-solid-emerald-800: oklch(43.2% 0.095 166.913);
+  --color-solid-indigo-500: oklch(58.5% 0.233 277.117);
+  --color-solid-indigo-600: oklch(51.1% 0.262 276.966);
+  --color-solid-indigo-700: oklch(45.7% 0.24 277.023);
+  --color-solid-rose-500: oklch(64.5% 0.246 16.439);
+  --color-solid-rose-600: oklch(58.6% 0.253 17.585);
+  --color-solid-rose-700: oklch(51.4% 0.222 16.935);
+  --color-solid-sky-500: oklch(68.5% 0.169 237.323);
+  --color-solid-sky-600: oklch(58.8% 0.158 241.966);
+  --color-solid-sky-700: oklch(50% 0.134 242.749);
+  --color-solid-sky-800: oklch(44.3% 0.11 240.79);
+  --color-solid-slate-500: oklch(55.4% 0.046 257.417);
+  --color-solid-slate-600: oklch(44.6% 0.043 257.281);
+  --color-solid-slate-700: oklch(37.2% 0.044 257.287);
+  --color-solid-slate-800: oklch(27.9% 0.041 260.031);
+  --color-solid-slate-900: oklch(20.8% 0.042 265.755);
+  --color-solid-violet-500: oklch(60.6% 0.25 292.717);
+  --color-solid-violet-600: oklch(54.1% 0.281 293.009);
+  --color-solid-violet-700: oklch(49.1% 0.27 292.581);
+  --color-solid-violet-800: oklch(43.2% 0.232 292.759);
+
+  /*
    * The type scale. Sizes used to be arbitrary — `text-[10px]` here, `text-[11px]` there,
    * `text-[9px]` in a few places — which is how the interface drifted below the size at which
    * text is readable. Five named steps, and nothing below `micro`.
@@ -165,7 +222,7 @@ body,
 }
 
 body {
-  @apply bg-slate-200 text-slate-800 antialiased;
+  @apply bg-ground text-slate-800 antialiased;
 
   /*
    * The fallback for anything that sets no size of its own. Without it a control that forgot
@@ -173,6 +230,18 @@ body {
    * which is how the panel's tabs ended up the biggest text in the panel.
    */
   font-size: var(--text-meta);
+}
+
+/*
+ * The moment before the script runs. The theme is a class the script sets, and the policy that
+ * forbids inline scripts means it cannot be set from the document itself — so until it is, a dark
+ * device gets a dark page from the one thing that is already known: the device. The page is empty
+ * then, which is why the ground alone is enough.
+ */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) body {
+    background: oklch(0.17 0.02 258);
+  }
 }
 
 /*

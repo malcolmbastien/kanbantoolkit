@@ -50,7 +50,7 @@ export function ArchiveView() {
   const emptyLine = `Nothing archived on this board${q ? ' matches your search' : ' yet'}.`
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-slate-200 p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full max-w-4xl">
         <div className="mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-lg border border-amber-300 bg-amber-50/70 px-4 py-3">
           <div>
@@ -82,7 +82,7 @@ export function ArchiveView() {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm">
           {phone ? (
             <RowList label="Archived items">
               {archived.map((item) => {

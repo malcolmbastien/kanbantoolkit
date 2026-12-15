@@ -31,11 +31,11 @@ import type { AuthUser } from '@/lib/auth'
  * and only when the instance asks for it by name.
  */
 const FIELD =
-  'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-meta text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100'
+  'w-full rounded-lg border border-slate-200 bg-surface px-3 py-2 text-meta text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100'
 const PRIMARY =
-  'mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-meta font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-40'
+  'mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-solid-indigo-600 px-3 py-2 text-meta font-semibold text-white transition hover:bg-solid-indigo-500 disabled:opacity-40'
 const SECONDARY =
-  'flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-white hover:text-slate-900'
+  'flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-surface hover:text-slate-900'
 
 /** A label, an optional action beside it, and the field below. */
 function Field({ id, label, action, children }: { id: string; label: string; action?: ReactNode; children: ReactNode }) {
@@ -483,7 +483,7 @@ export function SignInPanel({ onSignedIn }: { onSignedIn: (user: AuthUser | null
                 onClick={() => startSignIn(provider.id, remember)}
                 className={SECONDARY}
               >
-                <span className="grid size-5 place-items-center rounded bg-white text-micro font-semibold text-slate-500 ring-1 ring-slate-200">
+                <span className="grid size-5 place-items-center rounded bg-surface text-micro font-semibold text-slate-500 ring-1 ring-slate-200">
                   {provider.label.charAt(0)}
                 </span>
                 Continue with {provider.label}

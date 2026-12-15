@@ -163,7 +163,7 @@ export function Attachments({ itemId, canWrite }: { itemId: string; canWrite: bo
                 type="button"
                 disabled={busy}
                 onClick={() => input.current?.click()}
-                className="flex shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-meta font-medium text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+                className="flex shrink-0 items-center gap-1 rounded-lg bg-solid-indigo-600 px-2.5 py-1.5 text-meta font-medium text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
               >
                 <Upload size={12} /> {busy ? 'Uploading…' : 'Upload'}
               </button>

@@ -25,7 +25,7 @@ export function StaleTabBanner() {
       </span>
       <button
         onClick={() => window.location.reload()}
-        className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-white px-2.5 py-1 font-semibold text-indigo-800 transition hover:border-indigo-400 hover:bg-indigo-100"
+        className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2.5 py-1 font-semibold text-indigo-800 transition hover:border-indigo-400 hover:bg-indigo-100"
         title="Reload this tab to use the workspace the other tab saved"
       >
         <RefreshCw size={13} /> Reload

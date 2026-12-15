@@ -37,7 +37,7 @@ export function DemoResetButton() {
           },
         })
       }
-      className="tap flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-rose-300 hover:text-rose-700 disabled:opacity-50"
+      className="tap flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 transition hover:border-rose-300 hover:text-rose-700 disabled:opacity-50"
       title="Replace the demo workspace with a fresh copy"
     >
       <RotateCcw size={13} /> Reset demo data

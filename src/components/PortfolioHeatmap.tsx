@@ -22,7 +22,7 @@ export function PortfolioHeatmap({ heatmap }: { heatmap: Heatmap }) {
   }
 
   return (
-    <section data-portfolio-heatmap aria-labelledby="portfolio-heatmap-title" className="rounded-lg border border-slate-300 bg-white shadow-sm">
+    <section data-portfolio-heatmap aria-labelledby="portfolio-heatmap-title" className="rounded-lg border border-slate-300 bg-surface shadow-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-3 py-2">
         <h2 id="portfolio-heatmap-title" className="text-title font-semibold tracking-tight text-slate-900">
           Portfolio at a glance
@@ -64,7 +64,7 @@ function Row({ row, onOpen }: { row: PortfolioRow; onOpen: () => void }) {
     <tr data-portfolio-row={row.objective.id} data-risk={row.risk} className={cn('border-t border-slate-100 align-top', risk.row)}>
       {/* The objective stays in view while the readings scroll past it on a narrow window, so the
           cell is opaque, and the row's tint is laid over it again rather than lost. */}
-      <th scope="row" className="sticky left-0 z-10 max-w-[18rem] bg-white px-3 py-2 text-left font-normal phone:max-w-[9rem]">
+      <th scope="row" className="sticky left-0 z-10 max-w-[18rem] bg-surface px-3 py-2 text-left font-normal phone:max-w-[9rem]">
         <span aria-hidden className={cn('pointer-events-none absolute inset-0', risk.row)} />
         <button
           onClick={onOpen}
@@ -92,7 +92,7 @@ function Row({ row, onOpen }: { row: PortfolioRow; onOpen: () => void }) {
           <div className="flex items-center gap-2">
             <span className="w-9 text-right font-semibold tabular-nums text-slate-800">{row.rollup.percent}%</span>
             <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
-              <span className="block h-full rounded-full bg-violet-500" style={{ width: `${row.rollup.percent}%` }} />
+              <span className="block h-full rounded-full bg-solid-violet-500" style={{ width: `${row.rollup.percent}%` }} />
             </span>
             <span className="whitespace-nowrap text-micro text-slate-500">
               {row.rollup.done}/{row.rollup.total} done

@@ -744,7 +744,7 @@ function Cell({
       ? OVER_HEAD
       : isSection && stage
         ? STAGE_COLUMN[stage].header
-        : 'border border-slate-200 bg-white/75 text-slate-700',
+        : 'border border-slate-200 bg-surface/75 text-slate-700',
   )
   const ctlTone = over
     ? 'text-white/85 hover:bg-white/15 hover:text-white'
@@ -758,7 +758,7 @@ function Cell({
       ? cn('font-bold', WIP_PILL.at)
       : isSection && stage
         ? cn('font-bold', STAGE_COLUMN[stage].count)
-        : 'bg-white/70 font-semibold text-slate-600 ring-1 ring-slate-300/60'
+        : 'bg-surface/70 font-semibold text-slate-600 ring-1 ring-slate-300/60'
   const countTitle = over
     ? `Over its WIP limit — ${count} initiative${count === 1 ? '' : 's'}, limit ${lane.wipLimit}`
     : atLimit
@@ -810,7 +810,7 @@ function Cell({
       >
         <button
           onClick={() => toggleCollapse(lane.id)}
-          className="tap grid h-7 w-7 shrink-0 place-items-center rounded-md text-slate-700 transition hover:bg-white/70"
+          className="tap grid h-7 w-7 shrink-0 place-items-center rounded-md text-slate-700 transition hover:bg-surface/70"
           title="Expand"
         >
           <ChevronsRight size={13} />
@@ -883,7 +883,7 @@ function Cell({
               over ? 'text-white hover:bg-white/15' : 'text-slate-700 hover:bg-slate-900/5',
             )}
             inputClassName={cn(
-              'w-full self-stretch rounded-md bg-white px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300',
+              'w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300',
               titleType,
             )}
           />

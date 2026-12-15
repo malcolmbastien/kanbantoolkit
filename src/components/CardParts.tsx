@@ -51,13 +51,13 @@ export function CardPeople({
           user={person}
           gone={person.gone}
           small={small}
-          className={small ? 'ring-1 ring-white' : 'h-5 w-5 ring-2 ring-white'}
+          className={small ? 'ring-1 ring-surface' : 'h-5 w-5 ring-2 ring-surface'}
         />
       ))}
       {people.length > 3 && (
         <span
           className={cn(
-            'grid place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600 ring-white',
+            'grid place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600 ring-surface',
             small ? 'h-4 w-4 ring-1' : 'h-5 w-5 ring-2',
           )}
           title={people.map((person) => person.name).join(', ')}
@@ -197,7 +197,7 @@ export function ExternalLinkChip({ item }: { item: Item }) {
       // The chip is as low as the foot's other chips; the `after:` box is what a pointer presses,
       // and it keeps the link a 24px target inside the band's own padding.
       className={cn(
-        'relative flex min-w-0 shrink items-center gap-1 rounded-md bg-white px-1.5 text-micro font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50',
+        'relative flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1.5 text-micro font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50',
         'after:absolute after:inset-x-0 after:-inset-y-[3px]',
         FOOT_CHIP,
       )}

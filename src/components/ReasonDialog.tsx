@@ -31,14 +31,14 @@ export function ReasonDialog() {
   }
 
   return (
-    <div data-reason-dialog className="fixed inset-0 z-[60] grid place-items-center bg-slate-900/50 p-4" onClick={cancel}>
+    <div data-reason-dialog className="fixed inset-0 z-[60] grid place-items-center bg-scrim/50 p-4" onClick={cancel}>
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="WIP limit exceeded"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-sm overflow-hidden rounded-lg border border-slate-200 bg-surface shadow-xl"
       >
         <div className="flex items-start gap-2.5 px-4 py-3">
           <Gauge size={16} className="mt-0.5 shrink-0 text-amber-500" />
@@ -63,14 +63,14 @@ export function ReasonDialog() {
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2.5">
           <button
             onClick={cancel}
-            className="tap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
+            className="tap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
           >
             Cancel
           </button>
           <button
             disabled={!reason.trim()}
             onClick={submit}
-            className="tap rounded-md bg-amber-600 px-2.5 py-1 text-meta font-semibold text-white hover:bg-amber-500 disabled:opacity-40"
+            className="tap rounded-md bg-solid-amber-600 px-2.5 py-1 text-meta font-semibold text-white hover:bg-solid-amber-500 disabled:opacity-40"
           >
             Move with reason
           </button>

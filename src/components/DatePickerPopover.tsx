@@ -125,7 +125,7 @@ export function DatePickerPopover({
         className={cn(
           'grid h-8 place-items-center rounded-full text-meta transition focus-visible:outline-2 focus-visible:outline-indigo-500',
           chosen
-            ? 'bg-indigo-600 font-semibold text-white'
+            ? 'bg-solid-indigo-600 font-semibold text-white'
             : 'text-slate-700 hover:bg-slate-100',
           !chosen && iso === todayIso && 'ring-1 ring-inset ring-indigo-400',
         )}
@@ -142,7 +142,7 @@ export function DatePickerPopover({
       aria-modal="true"
       aria-label={label}
       style={{ left: at.left, top: at.top, width: WIDTH }}
-      className="fixed z-[60] rounded-lg border border-slate-300 bg-white p-3 shadow-xl"
+      className="fixed z-[60] rounded-lg border border-slate-300 bg-surface p-3 shadow-xl"
     >
       <div className="flex items-center justify-between">
         <button

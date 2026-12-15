@@ -73,7 +73,7 @@ export function Overlays() {
   }, [])
 
   const chip =
-    'fixed bottom-[calc(1rem+var(--bottom-chrome))] left-[calc(1rem+var(--safe-left))] z-40 flex max-w-[min(26rem,80vw)] items-center gap-2 rounded-lg border border-indigo-400/60 bg-indigo-600 px-3 py-2 text-meta font-medium text-white shadow-2xl'
+    'fixed bottom-[calc(1rem+var(--bottom-chrome))] left-[calc(1rem+var(--safe-left))] z-40 flex max-w-[min(26rem,80vw)] items-center gap-2 rounded-lg border border-indigo-400/60 bg-solid-indigo-600 px-3 py-2 text-meta font-medium text-white shadow-2xl'
 
   return (
     <>

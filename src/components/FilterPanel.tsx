@@ -104,7 +104,7 @@ export function FilterPanel() {
   const assignedHere = users.filter((u) => (assigneeCounts.get(u.id) ?? 0) > 0)
   const optionCls = (available: boolean) =>
     cn(
-      'flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1 pointer-coarse:min-h-11',
+      'flex items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 pointer-coarse:min-h-11',
       available ? 'cursor-pointer hover:bg-slate-50' : 'cursor-not-allowed opacity-40',
     )
 
@@ -156,7 +156,7 @@ export function FilterPanel() {
       {...layer}
       className={cn('flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[46]')}
     >
-      <div data-panel-start tabIndex={-1} className="flex shrink-0 items-center gap-2 outline-none border-b border-slate-200 bg-white px-4 py-3 handheld:py-1.5 handheld:pr-2">
+      <div data-panel-start tabIndex={-1} className="flex shrink-0 items-center gap-2 outline-none border-b border-slate-200 bg-surface px-4 py-3 handheld:py-1.5 handheld:pr-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-title font-semibold text-slate-800">Card filters</h2>
           <div className="text-meta text-slate-600">
@@ -172,7 +172,7 @@ export function FilterPanel() {
           role="group"
           aria-label="Filter mode"
           title="What happens to cards that do not match the filter"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-meta text-slate-700"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-surface px-2.5 py-1.5 text-meta text-slate-700"
         >
           <span>Filter mode</span>
           <span className="flex overflow-hidden rounded-md border border-slate-200 bg-slate-50 p-0.5">
@@ -193,7 +193,7 @@ export function FilterPanel() {
                 }}
                 className={cn(
                   'rounded-md px-2 py-0.5 text-micro font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-4',
-                  filterDisplay === display ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-white',
+                  filterDisplay === display ? 'bg-solid-indigo-600 text-white' : 'text-slate-600 hover:bg-surface',
                 )}
               >
                 {display === 'dim' ? 'Dim' : 'Hide'}
@@ -236,7 +236,7 @@ export function FilterPanel() {
             value={filters.text ?? ''}
             onChange={(e) => setFilters({ text: e.target.value })}
             placeholder="Title or description contains…"
-            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-meta text-slate-700 placeholder:text-slate-400 pointer-coarse:min-h-11"
+            className="w-full rounded-md border border-slate-300 bg-surface px-2 py-1.5 text-meta text-slate-700 placeholder:text-slate-400 pointer-coarse:min-h-11"
           />
         </section>
 
@@ -275,7 +275,7 @@ export function FilterPanel() {
               <select
                 value={filters.initiativeId ?? ''}
                 onChange={(e) => setFilters({ initiativeId: e.target.value || undefined })}
-                className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-meta text-slate-700 pointer-coarse:min-h-11"
+                className="w-full rounded-md border border-slate-300 bg-surface px-2 py-1.5 text-meta text-slate-700 pointer-coarse:min-h-11"
               >
                 <option value="">Any initiative</option>
                 {initiativesHere.map((i) => (
@@ -295,7 +295,7 @@ export function FilterPanel() {
             {assignedHere.map((u) => {
               const on = filters.assigneeIds.includes(u.id)
               return (
-                <label key={u.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11">
+                <label key={u.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11">
                   <input
                     type="checkbox"
                     checked={on}
@@ -408,7 +408,7 @@ export function FilterPanel() {
                   className={cn(
                     'rounded-lg border px-2 py-1 text-meta font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-3',
                     available ? 'cursor-pointer' : 'cursor-not-allowed opacity-40',
-                    on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                    on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
                   )}
                 >
                   {d === undefined ? 'Any age' : `${d}+ days`}
@@ -492,7 +492,7 @@ function ToggleRow({
     <label
       title={disabled ? 'No active card carries this state' : undefined}
       className={cn(
-        'flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1 pointer-coarse:min-h-11',
+        'flex items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 pointer-coarse:min-h-11',
         disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:bg-slate-50',
       )}
     >
@@ -537,7 +537,7 @@ function SavedSection({
       ) : (
         <div className="space-y-1">
           {saved.map((s) => (
-            <div key={s.id} className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 pointer-coarse:py-0 pointer-coarse:pr-0">
+            <div key={s.id} className="flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 pointer-coarse:py-0 pointer-coarse:pr-0">
               <button
                 onClick={() => onApply(s.id)}
                 className={cn(
@@ -576,12 +576,12 @@ function SavedSection({
             if (e.key === 'Enter' && canSave) onSave()
           }}
           placeholder="Name these filters"
-          className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 pointer-coarse:min-h-11"
+          className="min-w-0 flex-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 pointer-coarse:min-h-11"
         />
         <button
           onClick={onSave}
           disabled={!canSave}
-          className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-white px-2 py-1 font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
+          className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2 py-1 font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
           title="Save the active filters under this name"
         >
           <Plus size={12} /> Save

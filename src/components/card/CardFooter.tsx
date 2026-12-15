@@ -47,7 +47,7 @@ export function CardFooter({
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {hasChecklist && (
           <span
-            className={cn('flex shrink-0 items-center gap-1 rounded-md bg-white px-1.5 text-micro text-slate-600 ring-1 ring-slate-200', FOOT_CHIP)}
+            className={cn('flex shrink-0 items-center gap-1 rounded-md bg-surface px-1.5 text-micro text-slate-600 ring-1 ring-slate-200', FOOT_CHIP)}
             title={`Sub-tasks: ${checklistDone} of ${checklistTotal} done`}
           >
             <ListChecks size={12} className="shrink-0 text-indigo-600" />

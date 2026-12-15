@@ -141,7 +141,7 @@ function SearchResults({ found, roomy = false }: { found: SearchAllBoards; roomy
         <div key={g.boardId}>
           <div
             className={cn(
-              'sticky top-0 bg-white/95 px-3 py-1 text-micro font-bold uppercase tracking-wide text-slate-600',
+              'sticky top-0 bg-surface/95 px-3 py-1 text-micro font-bold uppercase tracking-wide text-slate-600',
               roomy && 'px-4 py-1.5',
             )}
           >
@@ -261,7 +261,7 @@ export function GlobalSearch() {
         aria-label="Search the workspace"
         title="Search boards and cards across the workspace. Ctrl+K opens the command palette."
         className={cn(
-          'pointer-coarse:min-h-11 w-32 min-w-0 rounded-md border border-slate-200 bg-white py-1 pl-7 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-44 md:w-56 lg:w-64',
+          'pointer-coarse:min-h-11 w-32 min-w-0 rounded-md border border-slate-200 bg-surface py-1 pl-7 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-44 md:w-56 lg:w-64',
           search ? 'pr-2' : 'pr-2 md:pr-12',
         )}
       />
@@ -282,7 +282,7 @@ export function GlobalSearch() {
         </span>
       )}
       {showResults && (
-        <div className="absolute right-0 z-50 mt-1 max-h-[70vh] w-80 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl">
+        <div className="absolute right-0 z-50 mt-1 max-h-[70vh] w-80 overflow-y-auto rounded-md border border-slate-200 bg-surface py-1 shadow-xl">
           <SearchResults found={found} />
         </div>
       )}
@@ -308,7 +308,7 @@ export function GlobalSearchLayer({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-label="Search the workspace"
       data-search-layer
-      className="fixed inset-0 z-[60] flex flex-col bg-white pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] pt-[var(--safe-top)]"
+      className="fixed inset-0 z-[60] flex flex-col bg-surface pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] pt-[var(--safe-top)]"
     >
       <div className="flex shrink-0 items-center gap-1 border-b border-slate-300 bg-slate-100 py-1.5 pl-2 pr-1">
         <div className="relative min-w-0 flex-1">
@@ -320,7 +320,7 @@ export function GlobalSearchLayer({ onClose }: { onClose: () => void }) {
             placeholder="Search the workspace…"
             aria-label="Search the workspace"
             enterKeyHint="search"
-            className="h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-body text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400"
+            className="h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-surface pl-9 pr-3 text-body text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400"
           />
         </div>
         <button

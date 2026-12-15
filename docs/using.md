@@ -24,6 +24,12 @@ own rules decide — a full `block` column refuses the move with the same senten
 would be refused is not offered. The search field beside it searches every board by title,
 description and comment, and shows the line that matched.
 
+The app is drawn **light or dark**. It follows your device until you say otherwise: the appearance
+button in the top bar steps through **System**, **Light** and **Dark**, its icon shows the answer in
+force, and the command palette takes each by name ("Appearance: Dark"). On a narrow window the same
+choice is in **More**. The choice is this browser's — it survives a reload, and it is not part of
+the workspace, so an export does not carry it and resetting the demo does not change it.
+
 The top-bar field is a **jump**. **Search** in the board's view switcher is the **reading**: the same
 words, but scoped to this board's live work. A row opens the card and leaves the results behind it. The
 query is in the URL, so back and a shared link restore it. [Reading a board](reading-a-board.md#search-a-jump-and-a-reading)

@@ -50,7 +50,7 @@ export function LaneCtl({
         disabled
           ? 'cursor-not-allowed text-slate-400'
           : active
-            ? 'bg-indigo-600 text-white'
+            ? 'bg-solid-indigo-600 text-white'
             : 'text-slate-600 hover:bg-slate-300 hover:text-slate-900',
       )}
     >

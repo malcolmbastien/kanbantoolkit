@@ -265,6 +265,16 @@ task-master list            # terminal 2
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
+- **The dark theme redefines what a colour step means; a class names a role.** Under `.dark`
+  every Tailwind step keeps its job and changes its value (`src/dark.css`), so a component is
+  written once and there is **no `dark:` variant** anywhere. That holds only while a class says
+  what it is for: a card or panel is `bg-surface`, never `bg-white`; a fill that carries white
+  words is `bg-solid-<hue>-<step>`, never the bare step, which is ink and gets lighter; a view's
+  ground is `bg-ground` and a dialog's veil `bg-scrim/NN`. A colour mixed in script carries both
+  answers (`themed`, `tintOn`, `softChipColors` in `src/lib/colors.ts`) — never a hex in a `style`
+  that only the light theme was checked against. `legibility.test.ts` enforces the class rules.
+  The choice itself (`system | light | dark`) is this browser's, under its own key
+  (`kanbantoolkit-theme`), and never part of the persisted workspace.
 - **Three conditions decide the layout, and a variant is for a measure.** *Phone* is
   `(max-width: 639.98px)`; *handheld* is `(max-width: 639.98px), (max-height: 479.98px)`, so a phone turned
   sideways keeps the phone's panels; *coarse* is `(pointer: coarse)` and *no hover* `(hover: none)`. They are the

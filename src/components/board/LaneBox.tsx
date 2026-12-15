@@ -324,7 +324,7 @@ function SwimlaneBoard({
               ariaLabel={`Rename ${lane.name || 'this lane'}`}
               title="Rename this lane"
               className={cn(LANE_TITLE, 'w-full self-stretch rounded-md text-center leading-tight transition hover:bg-slate-900/5')}
-              inputClassName={cn('w-full self-stretch rounded-md bg-white px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300', LANE_TITLE)}
+              inputClassName={cn('w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300', LANE_TITLE)}
             />
           ) : (
             <span className={cn(LANE_TITLE, LANE_NAME)} title={lane.name || undefined}>{lane.name || 'Board'}</span>
@@ -387,13 +387,13 @@ function SwimlaneBoard({
                 ariaLabel={`Rename ${col.name}`}
                 title="Rename this lane"
                 className={cn(LANE_TITLE, 'w-full self-stretch rounded-md text-center leading-tight transition hover:bg-slate-900/5')}
-                inputClassName={cn('w-full self-stretch rounded-md bg-white px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300', LANE_TITLE)}
+                inputClassName={cn('w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300', LANE_TITLE)}
               />
             ) : (
               <span className={cn(LANE_TITLE, laneName(ctx.detail))} title={col.name || undefined}>{col.name}</span>
             )}
             <span className="flex justify-end">
-              <span className="inline-flex h-4 shrink-0 items-center rounded-md bg-slate-700 px-1.5 font-mono text-micro font-bold leading-none tabular-nums text-white">
+              <span className="inline-flex h-4 shrink-0 items-center rounded-md bg-solid-slate-700 px-1.5 font-mono text-micro font-bold leading-none tabular-nums text-white">
                 {countInLane(col.id, ctx)}
               </span>
             </span>
@@ -414,7 +414,7 @@ function SwimlaneBoard({
                 <span className={cn(LANE_SUBTITLE, 'handheld:rotate-180 handheld:whitespace-nowrap handheld:[writing-mode:vertical-rl]')} title={name}>
                   {name}
                 </span>
-                <span className="mt-0.5 inline-flex h-4 w-fit items-center rounded-md bg-slate-700 px-1.5 text-micro font-bold leading-none tabular-nums text-white">{railCount}</span>
+                <span className="mt-0.5 inline-flex h-4 w-fit items-center rounded-md bg-solid-slate-700 px-1.5 text-micro font-bold leading-none tabular-nums text-white">{railCount}</span>
               </div>
               {columns.map((col) => {
                 const cell = childrenOf(lanes, col.id).find((r) => r.name === name)
@@ -583,8 +583,8 @@ export function LaneBox({
               : top && stage
                 ? STAGE_COLUMN[stage].header
                 : top
-                  ? 'bg-white/60 text-slate-700'
-                  : 'border border-slate-200 bg-white/75 text-slate-700',
+                  ? 'bg-surface/60 text-slate-700'
+                  : 'border border-slate-200 bg-surface/75 text-slate-700',
         )}
       >
         {/* The limit's band belongs to the header's top edge: the tape and the words for a
@@ -626,7 +626,7 @@ export function LaneBox({
                 darkHeader ? 'hover:bg-white/15' : 'hover:bg-slate-900/5',
               )}
               inputClassName={cn(
-                'w-full self-stretch rounded-md bg-white px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300',
+                'w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300',
                 titleType,
               )}
             />
@@ -651,7 +651,7 @@ export function LaneBox({
               data-lane-count
               className={cn(
                 LANE_COUNT,
-                pill ? cn('font-bold', pill) : 'bg-white/70 font-semibold text-slate-600 ring-1 ring-slate-300/60',
+                pill ? cn('font-bold', pill) : 'bg-surface/70 font-semibold text-slate-600 ring-1 ring-slate-300/60',
               )}
               title={
                 over
@@ -687,7 +687,7 @@ export function LaneBox({
           <div
             className={cn(
               'flex w-0 min-w-full flex-wrap items-center gap-1.5',
-              wip ? 'mt-1 rounded-md bg-white/95 p-1 text-slate-700' : 'mt-1',
+              wip ? 'mt-1 rounded-md bg-surface/95 p-1 text-slate-700' : 'mt-1',
             )}
             style={{ contain: 'inline-size' }}
           >
@@ -772,7 +772,7 @@ export function LaneBox({
           onClick={() => ctx.toggleCollapse(lane.id)}
           className={cn(
             'tap grid h-7 w-7 shrink-0 place-items-center rounded-md transition',
-            wip === 'over' ? 'text-rose-700 hover:bg-rose-100' : 'text-slate-700 hover:bg-white/70',
+            wip === 'over' ? 'text-rose-700 hover:bg-rose-100' : 'text-slate-700 hover:bg-surface/70',
           )}
           title="Expand"
         >
@@ -781,7 +781,7 @@ export function LaneBox({
         <span
           className={cn(
             'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-micro font-bold tabular-nums',
-            wip === 'over' ? WIP_PILL.over : wip === 'at' ? WIP_PILL.at : 'bg-white/80 text-slate-700 ring-1 ring-slate-300/70',
+            wip === 'over' ? WIP_PILL.over : wip === 'at' ? WIP_PILL.at : 'bg-surface/80 text-slate-700 ring-1 ring-slate-300/70',
           )}
           title={`${count} card${count === 1 ? '' : 's'}${wip === 'over' ? ', over its limit' : wip === 'at' ? `, at its limit of ${lane.wipLimit}; the next card would exceed it` : ''}`}
         >

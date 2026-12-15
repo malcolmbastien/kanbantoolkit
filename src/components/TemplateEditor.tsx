@@ -231,7 +231,7 @@ export function TemplateEditor({
   const dt = 'text-micro font-bold uppercase tracking-wide text-slate-600'
   const field = 'rounded border border-slate-200 px-1.5 py-0.5 text-meta outline-none focus:border-indigo-300'
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onClick={requestClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4" onClick={requestClose}>
       <div
         ref={dialogRef}
         data-template-editor
@@ -239,7 +239,7 @@ export function TemplateEditor({
         aria-modal="true"
         aria-label={`Template: ${shown.name}`}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[88vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl"
+        className="max-h-[88vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-slate-200 bg-surface shadow-xl"
       >
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
           {editing ? (
@@ -267,7 +267,7 @@ export function TemplateEditor({
               {!editing && (
                 <button
                   onClick={beginEdit}
-                  className="ml-auto flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                  className="ml-auto flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
                   title="Edit the lanes and settings"
                 >
                   <Pencil size={13} /> Edit
@@ -294,7 +294,7 @@ export function TemplateEditor({
             {orderedFlows.map((flow) => (
               <section key={flow.key} data-template-flow={flow.key} className="min-w-0">
                 <div className="mb-1.5 flex items-center gap-1.5">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-600" />
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-solid-indigo-600" />
                   <h3 className="min-w-0 text-meta font-bold uppercase tracking-wide text-slate-700">
                     {editing && flow.kind !== 'initiatives' ? (
                       <InlineEdit
@@ -454,7 +454,7 @@ export function TemplateEditor({
                     <button
                       disabled={!newKindName.trim()}
                       onClick={addKind}
-                      className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
+                      className="flex shrink-0 items-center gap-1 rounded bg-solid-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
                       title="Create this kind on the template"
                     >
                       <Plus size={11} /> Add kind
@@ -468,7 +468,7 @@ export function TemplateEditor({
                   {kinds.map((kind) => (
                     <span
                       key={kind.id}
-                      className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-px text-micro text-slate-700"
+                      className="inline-flex items-center gap-1 rounded border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                     >
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: kind.color }} />
                       {kind.name}
@@ -521,7 +521,7 @@ export function TemplateEditor({
                     <button
                       disabled={!newTypeName.trim()}
                       onClick={addType}
-                      className="flex shrink-0 items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
+                      className="flex shrink-0 items-center gap-1 rounded bg-solid-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
                       title="Create this type and enable it on this template"
                     >
                       <Plus size={11} /> Add type
@@ -537,7 +537,7 @@ export function TemplateEditor({
                     .map((t) => (
                       <span
                         key={t.id}
-                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-px text-micro text-slate-700"
+                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                       >
                         <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
                         {t.name}
@@ -611,7 +611,7 @@ export function TemplateEditor({
                 </button>
                 <button
                   onClick={save}
-                  className="rounded-md bg-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-indigo-500"
+                  className="rounded-md bg-solid-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-solid-indigo-500"
                 >
                   Save
                 </button>
@@ -629,7 +629,7 @@ export function TemplateEditor({
               {onUse && (
                 <button
                   onClick={onUse}
-                  className="flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-indigo-500"
+                  className="flex items-center gap-1 rounded-md bg-solid-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-solid-indigo-500"
                   title="Create a board from this template"
                 >
                   <Plus size={13} /> Use template
@@ -717,7 +717,7 @@ function Lane({
       style={isRow ? undefined : { flexGrow: leafCount(template, lane.key), flexBasis: 0 }}
     >
       <div
-        className="mx-0.5 mt-0.5 flex items-center gap-1.5 rounded border border-slate-300 bg-white px-1.5 py-0.5"
+        className="mx-0.5 mt-0.5 flex items-center gap-1.5 rounded border border-slate-300 bg-surface px-1.5 py-0.5"
         style={lane.stage ? { borderTop: `3px solid ${STAGE_ACCENT[lane.stage]}` } : undefined}
       >
         {editing && !fixedName ? (
@@ -756,7 +756,7 @@ function Lane({
       </div>
 
       {editing && (
-        <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-white px-1 py-0.5">
+        <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-surface px-1 py-0.5">
           {/* The board's own edit cluster, over the template's lanes — the same
               capabilities, the same icons, the same refusals, from one component and
               one set of kernels, so the two never drift again. */}
@@ -794,7 +794,7 @@ function Lane({
             onChange={onChange}
           />
         ) : (
-          <div className="h-10 rounded border border-dashed border-slate-200 bg-white" />
+          <div className="h-10 rounded border border-dashed border-slate-200 bg-surface" />
         )}
         {settingsOpen && (
           <LaneSettings

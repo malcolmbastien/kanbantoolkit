@@ -139,14 +139,14 @@ export function TagInput({
           'w-full min-w-[7rem] text-meta outline-none',
           bare
             ? 'bg-transparent px-0.5 py-0.5 focus:ring-0 pointer-coarse:min-h-11'
-            : 'rounded-md border border-slate-200 bg-white px-1.5 py-1 focus:ring-2 focus:ring-indigo-300',
+            : 'rounded-md border border-slate-200 bg-surface px-1.5 py-1 focus:ring-2 focus:ring-indigo-300',
         )}
       />
       {open && (
         <div
           id={listId}
           role="listbox"
-          className="absolute left-0 top-full z-30 mt-1 max-h-56 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-0.5 shadow-lg"
+          className="absolute left-0 top-full z-30 mt-1 max-h-56 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
         >
           {options.length === 0 ? (
             <p className="px-2.5 py-1.5 text-meta text-slate-600">{empty}</p>

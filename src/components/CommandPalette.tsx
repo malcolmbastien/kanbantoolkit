@@ -4,8 +4,10 @@ import { canDesignBoard, isInitiativeItem, isPortfolio } from '@/domain/board'
 import { cardsFlows } from '@/domain/flows'
 import { effectiveStage, leafLanes } from '@/domain/lanes'
 import { KIND_LABEL, rankEntries, type PaletteEntry, type PaletteKind } from '@/domain/palette'
+import { THEME_LABEL, THEME_PREFERENCES } from '@/domain/theme'
 import { openShortcuts } from '@/lib/shortcutDialog'
 import { PALETTE_EVENT, takePaletteRequest } from '@/lib/shellEvents'
+import { setThemePreference } from '@/lib/theme'
 import { useCoarsePointer } from '@/lib/viewport'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
@@ -306,6 +308,16 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
         : [{ id: 'action:edit', kind: 'action' as PaletteKind, label: 'Edit layout', hint: 'Lanes, splits and flows', keywords: 'lanes columns rows wip layout', run: beginEdit }]),
       { id: 'action:filters', kind: 'action', label: 'Filters', hint: 'Narrow the cards here, across every flow', keywords: 'find narrow', run: toggleFilters },
       { id: 'action:shortcuts', kind: 'action', label: 'Keyboard shortcuts', hint: 'Every key in the app', keywords: 'keys help ? reference', run: openShortcuts },
+      // The three answers by name, rather than the bar's one stepping button: a person who types
+      // "dark" wants dark, not the next one along.
+      ...THEME_PREFERENCES.map((preference) => ({
+        id: `action:appearance-${preference}`,
+        kind: 'action' as PaletteKind,
+        label: `Appearance: ${THEME_LABEL[preference]}`,
+        hint: preference === 'system' ? 'Follow this device' : `Draw the app ${preference}, on this browser`,
+        keywords: 'theme dark light mode night colour color scheme',
+        run: () => setThemePreference(preference),
+      })),
       ...(canSettings
         ? [{
             id: 'action:settings',
@@ -423,12 +435,12 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
     <div
       // On a handheld screen the palette spans the width from the top edge, below the notch, so the
       // keyboard that rises from the foot leaves the box and the first rows in view.
-      className="fixed inset-0 z-[55] flex items-start justify-center bg-slate-900/40 px-4 pt-[12vh] handheld:px-0 handheld:pt-0"
+      className="fixed inset-0 z-[55] flex items-start justify-center bg-scrim/40 px-4 pt-[12vh] handheld:px-0 handheld:pt-0"
       onMouseDown={close}
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl handheld:max-w-none handheld:rounded-t-none handheld:border-x-0 handheld:border-t-0 handheld:pl-[var(--safe-left)] handheld:pr-[var(--safe-right)] handheld:pt-[var(--safe-top)]"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-2xl handheld:max-w-none handheld:rounded-t-none handheld:border-x-0 handheld:border-t-0 handheld:pl-[var(--safe-left)] handheld:pr-[var(--safe-right)] handheld:pt-[var(--safe-top)]"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -485,7 +497,7 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
                     type="button"
                     data-palette-prompt-clear
                     onClick={() => answer('')}
-                    className="tap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
+                    className="tap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
                   >
                     Clear
                   </button>
@@ -494,7 +506,7 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
                   type="button"
                   data-palette-prompt-submit
                   onClick={() => answer(query)}
-                  className="tap rounded-md bg-indigo-600 px-3 py-1 text-meta font-semibold text-white hover:bg-indigo-500"
+                  className="tap rounded-md bg-solid-indigo-600 px-3 py-1 text-meta font-semibold text-white hover:bg-solid-indigo-500"
                 >
                   {prompt.kind === 'date' ? 'Set' : 'Done'}
                 </button>
