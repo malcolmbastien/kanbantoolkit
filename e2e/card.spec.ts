@@ -25,7 +25,7 @@ async function face(page: import('@playwright/test').Page, id: string) {
       title: box([...card.querySelectorAll('div')].find((d) => d.textContent?.trim() === 'Rebuild the signup form') ?? null),
       subtasks: box(card.querySelector('[title^="Sub-tasks"]')),
       age: box(card.querySelector('[title$="days in this lane"]')),
-      people: box(card.querySelector('[class*="-space-x-1.5"]')),
+      people: box(card.querySelector('[class*="-space-x-"]')),
       // Anything a reader could press *on the roll-up itself*: there must be nothing, and the line
       // itself must not be the control.
       control:
@@ -167,7 +167,7 @@ test('a column header wears its stage colour', async ({ page }) => {
   // A soft tint of the stage's hue with dark ink: identifiable, but not shouting over the cards.
   const done = page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: 'Done' }).first()
   await expect(done).toHaveClass(/bg-emerald-200/)
-  await expect(done.locator('[data-lane-count]')).toHaveClass(/bg-white/)
+  await expect(done.locator('[data-lane-count]')).toHaveClass(/bg-surface/)
 
   // A sub-column header is a white shelf with a thin outline, not a second dark column.
   const dev = page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: 'Dev' }).first()

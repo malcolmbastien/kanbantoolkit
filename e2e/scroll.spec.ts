@@ -53,9 +53,11 @@ test('opening a drawer does not move the card the reader is looking at', async (
   const other = await page.locator('[data-board-scroll]').evaluate((box) => {
     const bounds = box.getBoundingClientRect()
     const cards = [...box.querySelectorAll<HTMLElement>('[data-workflow] [data-card-id]')]
+    // Comfortably inside the scroller, not in the edge margin `useRevealSelection` considers
+    // out of view: selecting a near-edge card is a request to bring it into view.
     const second = cards.filter((c) => {
       const rect = c.getBoundingClientRect()
-      return rect.top >= bounds.top && rect.top < bounds.bottom - 60
+      return rect.top >= bounds.top + 20 && rect.top < bounds.bottom - 60 && rect.bottom <= bounds.bottom - 20
     })[1]
     return second?.dataset.cardId ?? null
   })

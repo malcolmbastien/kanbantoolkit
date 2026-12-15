@@ -52,8 +52,9 @@ test('a blocked card wears its state on the card, not only in the badge row', as
     })
   const blockedBorder = await border(blocked)
   const normalBorder = await border(normal)
-  // The rose rail is the blocked card's alone: normal cards carry no type-colour rail.
-  expect(blockedBorder.leftWidth).toBe('4px')
+  // The rose edge is the blocked card's alone, and it runs all the way round: a bar down one side
+  // of a rounded box is a decoration idiom, a full edge is the state.
+  expect(blockedBorder.leftWidth).toBe('1px')
   expect(normalBorder.leftWidth).toBe('1px')
   expect(blockedBorder.leftColor).not.toBe(normalBorder.leftColor)
   // Type is the top channel; the blocked surface, badge and footer are the detail channel.
