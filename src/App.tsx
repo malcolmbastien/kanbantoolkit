@@ -8,6 +8,8 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 
 import { Overlays } from './components/Overlays'
 import { TopBar } from './components/TopBar'
+import { ViewBar } from './components/ViewBar'
+import { boardViews, viewBarSplit } from './components/boardViews'
 import { boardCardTypeId, canAddInitiative, initiativeTypeId, isAggregating } from './domain/board'
 import { cardsFlows, initiativesFlow } from './domain/flows'
 import { leafLanes } from './domain/lanes'
@@ -18,6 +20,8 @@ import { useVocabularySync } from './lib/vocabularySync'
 import { draftChanged, isBoardSurface, useStore } from './store'
 import { viewOf } from './lib/url'
 import { headingFor } from './lib/title'
+import { cn } from './lib/utils'
+import { usePhone } from './lib/viewport'
 
 /**
  * The board is the app's own path, so it is downloaded with the app. The workspace home — the
@@ -162,7 +166,12 @@ export default function App() {
         target?.closest('[data-board-search]') ||
         target?.closest('[data-detail-dial]') ||
         target?.closest('[data-connections-toggle]') ||
-        target?.closest('[data-timeline-controls]')
+        target?.closest('[data-timeline-controls]') ||
+        // A sheet, its veil and the search layer are the shell's own layers over the board: a press
+        // there answers them, and leaves the open card and the selection as they were.
+        target?.closest('[data-sheet]') ||
+        target?.closest('[data-sheet-scrim]') ||
+        target?.closest('[data-search-layer]')
       ) {
         return
       }
@@ -183,6 +192,27 @@ export default function App() {
   // A portfolio connects the initiatives that already exist rather than making new ones,
   // so neither the palette nor the toolbar offers a way to make one there.
   const addsInitiatives = canAddInitiative(boards.find((b) => b.id === boardId))
+
+  // The board's views, said once for the wide bar and for the phone's view bar at the foot.
+  const phone = usePhone()
+  const views = boardViews({
+    board: boards.find((b) => b.id === boardId),
+    showDashboard,
+    showTimeline,
+    showArchive,
+    showSearch,
+    showMetrics,
+    showBoards,
+    showAdmin,
+    onShowBoard: () => setView('board'),
+    onShowDashboard: () => setView('dashboard'),
+    onShowTimeline: () => setView('timeline'),
+    onShowMetrics: () => setView('flow'),
+    onShowArchive: () => setView('archive'),
+    onShowSearch: () => setView('search'),
+  })
+  // Home and Admin belong to the organisation, not to a board, so they have no board's views.
+  const viewBar = phone && !showBoards && !showAdmin ? viewBarSplit(views).bar : []
 
   /**
    * The seam a board's WIP policy intercepts. The place a drop offered travels with it, because
@@ -290,12 +320,7 @@ export default function App() {
         showBoards={showBoards}
         showAdmin={showAdmin}
         onSelectBoard={selectBoard}
-        onShowBoard={() => setView('board')}
-        onShowDashboard={() => setView('dashboard')}
-        onShowTimeline={() => setView('timeline')}
-        onShowMetrics={() => setView('flow')}
-        onShowArchive={() => setView('archive')}
-        onShowSearch={() => setView('search')}
+        views={views}
         onGoToBoards={goToBoards}
         onEditBoard={beginEdit}
         onSaveEdit={saveEdit}
@@ -310,7 +335,14 @@ export default function App() {
       <QuarantineBanner />
       <StaleTabBanner />
 
-      <div className="flex min-h-0 flex-1">
+      {/* The view and the panels beside it keep clear of the screen's sides — a phone on its side
+          has its notch there — and of its foot where no view bar stands between them and it. */}
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 pl-[var(--safe-left)] pr-[var(--safe-right)]',
+          viewBar.length === 0 && 'pb-[var(--safe-bottom)]',
+        )}
+      >
         <main aria-label={heading} className="min-w-0 flex-1">
           {view !== 'boards' && view !== 'admin' && (
             <h1 className="sr-only">
@@ -372,6 +404,9 @@ export default function App() {
           </ErrorBoundary>
         ) : null}
       </div>
+
+      {/* In the page's column, not over it: what the board draws ends above it. */}
+      {viewBar.length > 0 && <ViewBar views={viewBar} disabled={editMode} />}
 
       {showBoardSettings && (
         <Suspense fallback={null}>

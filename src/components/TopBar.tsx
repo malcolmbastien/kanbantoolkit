@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Archive, ChartNoAxesGantt, Check, ChevronDown, Kanban, Keyboard, LayoutDashboard, LayoutGrid, Lightbulb, MoreHorizontal, Pencil, Plus, Search, Settings, TrendingUp, X } from 'lucide-react'
+import { Check, ChevronDown, Keyboard, LayoutGrid, Lightbulb, MoreHorizontal, Pencil, Plus, Settings, X } from 'lucide-react'
 import { GlobalSearch } from './GlobalSearch'
 import { InboxBell } from './InboxBell'
 import { AccountMenu } from './AccountMenu'
@@ -11,9 +11,12 @@ import { useMay } from '@/lib/permissions'
 import { openShortcuts } from '@/lib/shortcutDialog'
 import { canAddInitiative, canDesignBoard, isAggregating, isPortfolio } from '@/domain/board'
 import { isBoardSurface } from '@/store'
+import { usePhone } from '@/lib/viewport'
+import { PhoneTopBar } from './PhoneTopBar'
+import type { BoardViewEntry, BoardViewId } from './boardViews'
 import type { Board } from '@/domain/types'
 
-interface Props {
+export interface TopBarProps {
   boards: Board[]
   boardId: string
   editMode: boolean
@@ -30,12 +33,8 @@ interface Props {
   /** The workspace's own administration: copies and storage. */
   showAdmin: boolean
   onSelectBoard: (id: string) => void
-  onShowBoard: () => void
-  onShowDashboard: () => void
-  onShowTimeline: () => void
-  onShowArchive: () => void
-  onShowSearch: () => void
-  onShowMetrics: () => void
+  /** The board's views, from `boardViews` — the same list the phone's view bar reads. */
+  views: BoardViewEntry[]
   /** The logo: leave the board section for the board workspace. */
   onGoToBoards: () => void
   onEditBoard: () => void
@@ -116,14 +115,36 @@ function useBarWords(barRef: RefObject<HTMLElement | null>, navRef: RefObject<HT
   return words
 }
 
-export function TopBar(props: Props) {
+/**
+ * How each view is drawn in the wide bar: its tooltip and the colour it is lit in. Which views a
+ * board has, their order and which is current come from `boardViews`.
+ */
+const WIDE_VIEW: Record<BoardViewId, { title: string; lit: string }> = {
+  board: { title: 'Board', lit: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
+  dashboard: { title: "Dashboard — this board's initiatives at a glance", lit: 'border-violet-300 bg-violet-50 text-violet-700' },
+  timeline: { title: "Timeline — this board's initiatives over time", lit: 'border-teal-300 bg-teal-50 text-teal-700' },
+  flow: { title: "Flow — delivery metrics from each card's history", lit: 'border-sky-300 bg-sky-50 text-sky-700' },
+  archive: { title: 'Archive — filed-away items, still searchable', lit: 'border-amber-300 bg-amber-50 text-amber-700' },
+  search: { title: "Search — this board's live work", lit: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
+}
+
+/**
+ * The bar across the top of every screen. A narrow window has its own (`PhoneTopBar`): one row
+ * that names the board, with the views moved to the foot of the screen and the menus as sheets.
+ */
+export function TopBar(props: TopBarProps) {
+  const phone = usePhone()
+  return phone ? <PhoneTopBar {...props} /> : <WideTopBar {...props} />
+}
+
+function WideTopBar(props: TopBarProps) {
   // A Viewer reads and comments; the controls that write are not offered, because the server would
   // refuse them and a button that answers 403 is a lie about what the product does.
   const may = useMay()
   const mayWrite = may('item.write')
   const mayDesign = may('board.design')
   const maySettings = may('board.settings')
-  const { boards, boardId, editMode, editChanged, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showAdmin, onSelectBoard, onShowBoard, onShowDashboard, onShowTimeline, onShowArchive, onShowSearch, onShowMetrics, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
+  const { boards, boardId, editMode, editChanged, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
 
   // The flow the main button adds to. Choosing a flow from the arrow both remembers it for the
   // next press and makes the card now, so a second flow is one gesture, not a setting to hunt for.
@@ -176,7 +197,6 @@ export function TopBar(props: Props) {
   // so it has no Initiative button either. Flow is the same rule as cards: it reads a cards flow's
   // history, so a board with no cards flow has none.
   const board = boards.find((b) => b.id === boardId)
-  const portfolio = isPortfolio(board)
   const makesCards = !isAggregating(board)
   // Edit layout is a team's and a programme's act: a portfolio's shape is its objectives, made in the
   // strategy map, so there is no lane tree there for it to open. A mode already open is finished or
@@ -191,7 +211,9 @@ export function TopBar(props: Props) {
     navRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [boardActive, showDashboard, showTimeline, showArchive, showSearch, showMetrics])
 
-  const viewButton = 'flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition disabled:pointer-events-none disabled:opacity-40'
+  // Every control of the bar is `tap`: on a coarse pointer — a tablet, a phone on its side — it is a
+  // finger's size and the bar grows to hold it; a mouse gets the bar it always had.
+  const viewButton = 'tap flex shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition disabled:pointer-events-none disabled:opacity-40'
 
   return (
     // One row, always. The bar never wraps into a second line: the words are shown only while the
@@ -201,13 +223,14 @@ export function TopBar(props: Props) {
       ref={barRef}
       data-top-bar
       data-bar-words={words}
-      className="flex flex-nowrap items-center gap-2 border-b border-slate-300 bg-slate-100 px-3 py-2 text-slate-700 shadow-sm"
+      // 40px: the tallest control is 30, and the bar is the frame around the board, not the board.
+      className="flex min-h-10 flex-nowrap items-center gap-2 border-b border-slate-300 bg-slate-100 pb-1 pl-[calc(0.75rem+var(--safe-left))] pr-[calc(0.75rem+var(--safe-right))] pt-[calc(0.25rem+var(--safe-top))] text-slate-700 shadow-sm"
     >
       <button
         onClick={onGoToBoards}
         aria-label="Kanban Toolkit"
         className={cn(
-          'flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 transition',
+          'tap flex shrink-0 items-center justify-center gap-2 rounded-md px-1.5 py-0.5 transition',
           showBoards || showAdmin ? 'bg-white ring-1 ring-indigo-300' : 'hover:bg-white',
         )}
         title="Workspace home"
@@ -235,99 +258,26 @@ export function TopBar(props: Props) {
             <BoardPicker boards={boards} boardId={boardId} onSelect={onSelectBoard} disabled={editMode} />
           </div>
 
-          {!portfolio && <div className="h-5 w-px shrink-0 bg-slate-200" />}
+          {views[0]?.id === 'board' && <div className="h-5 w-px shrink-0 bg-slate-200" />}
 
-          {!portfolio && (
-            <button
-              onClick={onShowBoard}
-              aria-pressed={boardActive}
-              disabled={editMode}
-              className={cn(
-                viewButton,
-                boardActive ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
-              )}
-              title="Board"
-            >
-              <Kanban size={12} /> <BarLabel>Board</BarLabel>
-            </button>
-          )}
-
-          {!portfolio && (
-            <>
+          {/* Which views a board has is `boardViews`'s to say: a portfolio has Search alone, and a
+              board with no cards flow has no Flow. */}
+          {views.map((view) => {
+            const Icon = view.icon
+            const style = WIDE_VIEW[view.id]
+            return (
               <button
-                onClick={onShowDashboard}
-                aria-pressed={showDashboard}
+                key={view.id}
+                onClick={view.onSelect}
+                aria-pressed={view.active}
                 disabled={editMode}
-                className={cn(
-                  viewButton,
-                  showDashboard ? 'border-violet-300 bg-violet-50 text-violet-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
-                )}
-                title="Dashboard — this board's initiatives at a glance"
+                className={cn(viewButton, view.active ? style.lit : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900')}
+                title={style.title}
               >
-                <LayoutDashboard size={12} /> <BarLabel>Dashboard</BarLabel>
+                <Icon size={12} /> <BarLabel>{view.label}</BarLabel>
               </button>
-
-              <button
-                onClick={onShowTimeline}
-                aria-pressed={showTimeline}
-                disabled={editMode}
-                className={cn(
-                  viewButton,
-                  showTimeline ? 'border-teal-300 bg-teal-50 text-teal-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
-                )}
-                title="Timeline — this board's initiatives over time"
-              >
-                <ChartNoAxesGantt size={12} /> <BarLabel>Timeline</BarLabel>
-              </button>
-            </>
-          )}
-
-          {/* Flow reads a cards flow's own history. A programme or portfolio board aggregates other
-              boards and has no cards flow, so it has no delivery flow of its own to report. */}
-          {makesCards && (
-            <button
-              onClick={onShowMetrics}
-              aria-pressed={showMetrics}
-              disabled={editMode}
-              className={cn(
-                viewButton,
-                showMetrics ? 'border-sky-300 bg-sky-50 text-sky-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
-              )}
-              title="Flow — delivery metrics from each card's history"
-            >
-              <TrendingUp size={12} /> <BarLabel>Flow</BarLabel>
-            </button>
-          )}
-
-          {!portfolio && (
-            <button
-              onClick={onShowArchive}
-              aria-pressed={showArchive}
-              disabled={editMode}
-              className={cn(
-                viewButton,
-                showArchive ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
-              )}
-              title="Archive — filed-away items, still searchable"
-            >
-              <Archive size={12} /> <BarLabel>Archive</BarLabel>
-            </button>
-          )}
-
-          {/* Search reads the board's own live work, whatever kind of board it is: a programme and
-              a portfolio read initiatives too, and both need the review table. */}
-          <button
-            onClick={onShowSearch}
-            aria-pressed={showSearch}
-            disabled={editMode}
-            className={cn(
-              viewButton,
-              showSearch ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
-            )}
-            title="Search — this board's live work"
-          >
-            <Search size={12} /> <BarLabel>Search</BarLabel>
-          </button>
+            )
+          })}
         </nav>
       )}
 
@@ -348,7 +298,7 @@ export function TopBar(props: Props) {
                   disabled={editMode}
                   title={targetFlow ? `Add a card to ${targetFlow.name}` : 'Add a card'}
                   className={cn(
-                    'flex shrink-0 items-center gap-1 bg-indigo-600 px-2.5 py-1 text-meta font-medium text-white hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40',
+                    'tap flex shrink-0 items-center justify-center gap-1 bg-indigo-600 px-2.5 py-1 text-meta font-medium text-white hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40',
                     cardFlows.length > 1 ? 'rounded-l-md' : 'rounded-md',
                   )}
                 >
@@ -363,7 +313,7 @@ export function TopBar(props: Props) {
                     aria-expanded={flowMenuOpen}
                     aria-label="Choose a workflow for the new card"
                     title="Choose a workflow for the new card"
-                    className="flex shrink-0 items-center rounded-r-md border-l border-indigo-400/60 bg-indigo-600 px-1.5 text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+                    className="tap flex shrink-0 items-center justify-center rounded-r-md border-l border-indigo-400/60 bg-indigo-600 px-1.5 text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <ChevronDown size={13} className={cn('transition', flowMenuOpen && 'rotate-180')} />
                   </button>
@@ -383,7 +333,7 @@ export function TopBar(props: Props) {
                         type="button"
                         role="menuitem"
                         onClick={() => addCardTo(flow.id)}
-                        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-100"
+                        className="tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-100"
                       >
                         <span className="min-w-0 flex-1 truncate">{flow.name}</span>
                         {flow.id === targetFlow?.id && <Check size={12} className="shrink-0 text-indigo-600" />}
@@ -398,7 +348,7 @@ export function TopBar(props: Props) {
                 onClick={onAddInitiative}
                 disabled={editMode}
                 title="Initiative — a new initiative on this board"
-                className="flex shrink-0 items-center gap-1 rounded-md border border-indigo-300 bg-white px-2.5 py-1 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
+                className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-white px-2.5 py-1 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
               >
                 {/* A lightbulb, not a second plus: the bar sheds its words on a busy window, and
                     two bare "+" buttons beside each other would not say which makes a card and
@@ -424,7 +374,7 @@ export function TopBar(props: Props) {
           aria-label="Keyboard shortcuts"
           aria-keyshortcuts="?"
           title="Keyboard shortcuts (?)"
-          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900 lg:flex"
+          className="tap hidden h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900 lg:flex"
         >
           <Keyboard size={14} />
         </button>
@@ -435,14 +385,14 @@ export function TopBar(props: Props) {
               <button
                 onClick={onSaveEdit}
                 disabled={!editChanged}
-                className="flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-emerald-600"
+                className="tap flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-emerald-600"
                 title={editChanged ? 'Save the layout' : 'No changes to save'}
               >
                 <Check size={13} /> <BarLabel>Save</BarLabel>
               </button>
               <button
                 onClick={onCancelEdit}
-                className="flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                className="tap flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
                 title="Discard the changes"
               >
                 <X size={13} /> <BarLabel>Cancel</BarLabel>
@@ -451,7 +401,7 @@ export function TopBar(props: Props) {
           ) : (
             <button
               onClick={onEditBoard}
-              className="hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
+              className="tap hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
               title="Edit layout — split, add and rename lanes"
             >
               <Pencil size={13} /> <BarLabel>Edit layout</BarLabel>
@@ -461,7 +411,7 @@ export function TopBar(props: Props) {
         {boardActive && !editMode && maySettings && (
           <button
             onClick={onOpenBoardSettings}
-            className="hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
+            className="tap hidden shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
             title={isPortfolio(board) ? 'Board settings — title, board type, linked boards' : 'Board settings — title, card types, tags, WIP'}
           >
             <Settings size={13} /> <BarLabel>Board settings</BarLabel>
@@ -482,7 +432,7 @@ export function TopBar(props: Props) {
             aria-haspopup="menu"
             aria-expanded={moreOpen}
             title="More actions"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+            className="tap flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
           >
             <MoreHorizontal size={15} />
           </button>
