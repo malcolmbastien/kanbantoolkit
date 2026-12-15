@@ -140,7 +140,7 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
   }
 
   return (
-    <div className="relative" ref={boxRef}>
+    <div className="relative min-w-0 max-w-full" ref={boxRef}>
       <button
         type="button"
         ref={buttonRef}
@@ -150,7 +150,7 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="tap flex items-center gap-1.5 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-800 outline-none transition hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+        className="tap flex max-w-full items-center gap-1.5 overflow-hidden rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-800 outline-none transition hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {current && (
           <span
@@ -162,7 +162,7 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
             {(BAND_STYLES[current.band] ?? BAND_STYLES.team).label}
           </span>
         )}
-        <span className="max-w-[96px] truncate sm:max-w-[120px]">{current?.name ?? 'Board'}</span>
+        <span className="max-w-[96px] min-w-0 truncate sm:max-w-[120px]">{current?.name ?? 'Board'}</span>
         <ChevronDown size={13} className={cn('shrink-0 text-slate-400 transition', open && 'rotate-180')} />
       </button>
 
