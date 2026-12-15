@@ -7,9 +7,9 @@ import { boardInitiatives, isPortfolio, portfolioInitiatives } from '@/domain/bo
 import { checklistProgress, isDiscarded, type Graph } from '@/domain/derive'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { buildBoardModel } from '@/domain/boardModel'
-import { programTimelineGroups } from '@/domain/programTimeline'
+import { timelineGroupsFor } from '@/domain/programTimeline'
 import { childWindowsOf } from '@/domain/timelineWindows'
-import { layoutProgramTimeline, layoutTimeline, type TimelineBar, type TimelineDay, type TimelineEntry, type TimelineGroupLayout, type TimelineRow } from '@/domain/timelineLayout'
+import { layoutProgramTimeline, type TimelineBar, type TimelineDay, type TimelineEntry, type TimelineGroupLayout, type TimelineRow } from '@/domain/timelineLayout'
 import { TIMELINE_DAY_PX, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS } from '@/domain/timelineZoom'
 import { peopleOf } from '@/domain/users'
 import { parseDay } from '@/domain/filters'
@@ -202,6 +202,7 @@ function TimelineLabelRow({
       : []
 
   if (row.header) {
+    const expandable = Boolean(group && group.below > 0)
     const notes = [
       STAGE_LABELS[row.entry.bucket],
       group?.below ? `${group.below} below` : 'No work below',
@@ -216,7 +217,7 @@ function TimelineLabelRow({
         data-timeline-label-id={row.entry.id}
         title={title}
         className="relative flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 pr-2"
-        style={{ height: ROW_PX, paddingLeft: 30 }}
+        style={{ height: ROW_PX, paddingLeft: expandable ? 30 : 8 }}
       >
         {childTrunk !== undefined && (
           <span
@@ -225,16 +226,18 @@ function TimelineLabelRow({
             style={{ left: childTrunk, top: ROW_PX / 2, height: ROW_PX / 2 }}
           />
         )}
-        <button
-          type="button"
-          data-timeline-group-toggle={row.groupId}
-          onClick={() => onToggle(row.groupId)}
-          aria-expanded={!group?.collapsed}
-          aria-label={`${group?.collapsed ? 'Expand' : 'Collapse'} ${row.entry.title}`}
-          className="absolute top-1/2 left-1 z-10 grid h-5 w-5 -translate-y-1/2 pointer-coarse:h-6 pointer-coarse:w-6 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
-        >
-          {group?.collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-        </button>
+        {expandable && (
+          <button
+            type="button"
+            data-timeline-group-toggle={row.groupId}
+            onClick={() => onToggle(row.groupId)}
+            aria-expanded={!group?.collapsed}
+            aria-label={`${group?.collapsed ? 'Expand' : 'Collapse'} ${row.entry.title}`}
+            className="absolute top-1/2 left-1 z-10 grid h-5 w-5 -translate-y-1/2 pointer-coarse:h-6 pointer-coarse:w-6 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
+          >
+            {group?.collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+          </button>
+        )}
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} />
         <button type="button" onClick={() => onOpen(row.entry.id)} className={cn('min-w-0 flex-1 text-left', narrow && 'flex flex-col justify-center self-stretch')}>
           <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700')}>
@@ -402,46 +405,35 @@ export function TimelineView({ boardId }: { boardId: string }) {
     () => childWindowsOf(graph),
     [items, edges, links, placements, lanes],
   )
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
-  // Collapse is a reading, not a design: a different board starts with every swimlane open.
-  useEffect(() => setCollapsedGroups(new Set()), [boardId])
+  // Collapse is a reading, not a design: a different board starts fresh. A Program board opens its
+  // swimlanes; a Team or Portfolio timeline keeps its flat list with each initiative's children
+  // folded beneath it until the reader expands it.
+  const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({})
+  useEffect(() => setToggledGroups({}), [boardId])
   const toggleGroup = (id: string) =>
-    setCollapsedGroups((current) => {
-      const next = new Set(current)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    setToggledGroups((current) => ({ ...current, [id]: !(current[id] ?? !program) }))
   const groups = useMemo(() => {
-    if (!program) return []
     const withWindow = (entry: TimelineEntry): TimelineEntry => {
       if (entry.itemKind !== 'initiative') return entry
       const window = childWindows.get(entry.id)
       return window ? { ...entry, rollupStartDate: window.start, rollupEndDate: window.end } : entry
     }
-    return programTimelineGroups(graph, boards, boardId, issueTypes, (id) => model.rollup.get(id)?.bucket ?? 'backlog').map(
+    return timelineGroupsFor(graph, boards, issueTypes, initiatives, (id) => model.rollup.get(id)?.bucket ?? 'backlog').map(
       (group) => ({ root: withWindow(group.root), children: group.children.map(withWindow) }),
     )
-  }, [program, boards, boardId, edges, issueTypes, items, lanes, links, placements, model, childWindows])
-  const layout = useMemo(
+  }, [boards, issueTypes, initiatives, items, edges, links, placements, lanes, model, childWindows])
+  const collapsedGroups = useMemo(
     () =>
-      program
-        ? layoutProgramTimeline(groups, { collapsed: collapsedGroups })
-        : layoutTimeline(
-            initiatives.map((i) => {
-              const window = childWindows.get(i.id)
-              return {
-                id: i.id,
-                title: i.title,
-                targetStartDate: i.targetStartDate,
-                targetEndDate: i.targetEndDate,
-                dueDate: i.dueDate,
-                ...(window ? { rollupStartDate: window.start, rollupEndDate: window.end } : {}),
-                bucket: model.rollup.get(i.id)?.bucket ?? 'backlog',
-              }
-            }),
-          ),
-    [program, groups, collapsedGroups, initiatives, model, childWindows],
+      new Set(
+        groups
+          .filter((group) => group.children.length > 0 && (toggledGroups[group.root.id] ?? !program))
+          .map((group) => group.root.id),
+      ),
+    [groups, toggledGroups, program],
+  )
+  const layout = useMemo(
+    () => layoutProgramTimeline(groups, { collapsed: collapsedGroups }),
+    [groups, collapsedGroups],
   )
   const groupByRow = useMemo(
     () => new Map((layout.groups ?? []).map((group) => [group.row, group])),
@@ -450,30 +442,16 @@ export function TimelineView({ boardId }: { boardId: string }) {
   // The flat timeline has one row per scheduled initiative; the grouped one already carries its
   // header and child rows. Both are drawn by the same label component, so dates, status, board and
   // a due promise read the same way on every board type.
-  const labelRows = useMemo<TimelineRow[]>(
-    () =>
-      layout.rows ??
-      layout.bars.map((bar) => ({
-        row: bar.row,
-        groupId: '',
-        depth: 0,
-        header: false,
-        entry: { id: bar.id, title: bar.title, bucket: bar.bucket, itemKind: 'initiative' as const },
-        bar,
-      })),
-    [layout.rows, layout.bars],
-  )
+  const labelRows = useMemo<TimelineRow[]>(() => layout.rows ?? [], [layout.rows])
 
   // One width for the whole axis, and the people of every block resolved once for the three places
   // a block can show them. A grouped timeline's rows carry cards as well as initiatives, so the
   // directory is read for every entry the layout draws.
   const dayPx = TIMELINE_DAY_PX[timelineZoom]
   const peopleByBar = useMemo(() => {
-    const ids = program
-      ? groups.flatMap((group) => [group.root.id, ...group.children.map((child) => child.id)])
-      : initiatives.map((initiative) => initiative.id)
+    const ids = groups.flatMap((group) => [group.root.id, ...group.children.map((child) => child.id)])
     return new Map(ids.map((id) => [id, peopleOf(users, model.itemsById.get(id)?.assignees)]))
-  }, [program, groups, initiatives, users, model])
+  }, [groups, users, model])
 
   /**
    * Zooming keeps the reader's place.

@@ -252,7 +252,7 @@ Its parent is set from **Change parent** in the panel or **Set parent…** in th
   sits on an indented row beneath it, naming the board that carries it. An initiative with work
   below it also carries a dashed child range — the earliest start and latest end its descendants
   cover. When the initiative has no dates of its own, that range is its bar, dashed and marked
-  **rolled up from children**; it is derived, never written onto the initiative. Undated descendants are counted on the heading rather than given a day.
+  **rolled up from children**; it is derived, never written onto the initiative. Undated descendants are counted on the heading rather than given a day. On a **Team** or **Portfolio** board every initiative with work below has an expand control as well: it starts folded, and expanding shows its dated child cards and nested initiatives on indented rows — opening one opens its panel, where its target and due dates can be adjusted.
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,
   throughput, aging work, WIP by age, net flow, a service level you can read from either end (a

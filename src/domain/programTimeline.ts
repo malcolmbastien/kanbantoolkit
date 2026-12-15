@@ -17,14 +17,14 @@ import type { Board, IssueType, Item } from './types'
  * the card itself. The walk is depth-first, siblings ordered by their earliest target date, and
  * deduplicated so a repeated edge cannot draw the same work twice.
  */
-export function programTimelineGroups(
+/** Build timeline swimlanes from a chosen population of initiatives and their descendants. */
+export function timelineGroupsFor(
   graph: Graph,
   boards: Board[],
-  boardId: string,
   issueTypes: IssueType[],
+  population: Item[],
   bucketOf: (id: string) => RollupBucket,
 ): TimelineGroupInput[] {
-  const population = boardInitiatives(graph, boardId, issueTypes)
   if (population.length === 0) return []
 
   const itemsById = new Map(graph.items.map((item) => [item.id, item]))
@@ -97,4 +97,15 @@ export function programTimelineGroups(
     const entry = walk(root, 0)
     return entry.length > 0 ? [{ root: entry[0], children: entry.slice(1) }] : []
   })
+}
+
+/** A Program board's swimlanes: its placed initiatives grouped under their top-level roots. */
+export function programTimelineGroups(
+  graph: Graph,
+  boards: Board[],
+  boardId: string,
+  issueTypes: IssueType[],
+  bucketOf: (id: string) => RollupBucket,
+): TimelineGroupInput[] {
+  return timelineGroupsFor(graph, boards, issueTypes, boardInitiatives(graph, boardId, issueTypes), bucketOf)
 }

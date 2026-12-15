@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFixture } from './fixture'
-import { programTimelineGroups } from './programTimeline'
+import { programTimelineGroups, timelineGroupsFor } from './programTimeline'
 import type { Graph } from './derive'
 import type { Item } from './types'
 
@@ -102,6 +102,14 @@ describe('program timeline swimlanes', () => {
     )
     expect(group.root.bucket).toBe('inProgress')
     expect(group.children.every((child) => child.bucket === 'backlog')).toBe(true)
+  })
+
+  it('groups any chosen population, so a Team or Portfolio timeline can expand its own initiatives', () => {
+    const growth = fixture.items.find((item) => item.id === 'init-growth')!
+    const groups = timelineGroupsFor(graphOf(), fixture.boards, fixture.issueTypes, [growth], bucket)
+    expect(groups).toHaveLength(1)
+    expect(groups[0].root.id).toBe('init-growth')
+    expect(groups[0].children.map((child) => child.id)).toContain('init-signup')
   })
 
   it('has nothing to group on a board with no placed initiatives', () => {

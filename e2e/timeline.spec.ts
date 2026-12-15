@@ -175,6 +175,42 @@ test('a shared link opens the reading it names, and a width it does not know is 
   await expect(page).not.toHaveURL(/zoom=/)
 })
 
+test('a Team board timeline expands an initiative to its child cards, where their dates can be edited', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+
+  // A Team board keeps its initiative rows; the children are folded under the initiative until
+  // it is expanded.
+  const toggle = page.locator('[data-timeline-group-toggle="init-billing"]')
+  await expect(toggle).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const child = page.locator('[data-timeline-label-id="st-invoice-numbering"]')
+  await expect(child).toHaveCount(0)
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(child).toBeVisible()
+  await expect(child).toHaveAttribute('data-timeline-child', 'card')
+  await expect(child).toContainText('Team Atlas')
+  await expect(child).toContainText('User Story')
+  await expect(page.locator('[data-timeline-bar-id="st-invoice-numbering"]')).toBeVisible()
+
+  // A child row opens its existing panel, where its target dates can be adjusted.
+  await child.getByRole('button', { name: /Migrate invoice numbering/ }).click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  await panel.getByLabel('Target start').fill('2026-12-01')
+  await expect(child).toContainText('Dec 1')
+
+  // Closing the panel and collapsing the initiative hides the child rows again.
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(child).toHaveCount(0)
+})
+
 test('a Program board groups the plan below its top-level initiatives', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()

@@ -74,16 +74,6 @@ Rows, bars, and the collapse control SHALL NOT reschedule or edit work. Opening 
 - **THEN** the item's panel opens
 - **AND** no date is written
 
-### Requirement: Other board types keep their flat reading
-
-A Team or Portfolio board's timeline SHALL keep its current flat list of initiatives.
-
-#### Scenario: A Team board's timeline
-
-- **WHEN** a person opens a Team board's timeline
-- **THEN** each scheduled initiative keeps its own row
-- **AND** no swimlane grouping is introduced
-
 ### Requirement: A due date is a key date of its own
 
 The timeline SHALL mark an item's due date on its row, separately from its target window. A due date SHALL NOT change the target window, status, rollup or section. An item with a due date but no target date SHALL be placed at the due date rather than left in the unscheduled tray. A due date outside the target window SHALL widen the axis to hold it.
@@ -254,3 +244,25 @@ The timeline SHALL derive each initiative’s child window from its dated descen
 - **WHEN** an initiative has no dated descendants
 - **THEN** no child window is invented
 - **AND** its own dates, or its place in the unscheduled tray, are unchanged
+
+### Requirement: A Team or Portfolio timeline expands an initiative to its children
+
+A Team or Portfolio board's timeline SHALL list its initiatives on their own rows and SHALL offer an expand control when an initiative has descendants. It SHALL start with children folded away; expanding SHALL show dated descendants — nested initiatives and cards — on indented rows with guides, and collapsing SHALL hide them again. Opening a child row SHALL open its item panel, where its dates can be changed.
+
+#### Scenario: A Team board's timeline
+
+- **WHEN** a person opens a Team board's timeline
+- **THEN** each scheduled initiative keeps its own row
+- **AND** its descendants are folded away until it is expanded
+
+#### Scenario: Expanding an initiative
+
+- **WHEN** a person expands an initiative with dated child cards
+- **THEN** the child cards appear on indented rows beneath it with their dates
+- **AND** opening a child row opens its panel, where its dates can be adjusted
+
+#### Scenario: Collapsing an initiative
+
+- **WHEN** a person collapses the initiative
+- **THEN** its child rows disappear
+- **AND** the initiative's own row and bar remain
