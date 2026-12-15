@@ -1,4 +1,5 @@
 import { Minus, Plus, X } from 'lucide-react'
+import { PANEL_LAYER, PanelClose, usePanelLayer } from './item-panel/parts'
 import { boardInitiatives, boardTags, cardTypes, initiativeTypeId, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import { lineageOf, statusOf, type Graph } from '@/domain/derive'
 import { effectiveStage } from '@/domain/lanes'
@@ -10,7 +11,7 @@ import { chipColors } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { announce } from '@/lib/announce'
 import { useStore } from '@/store'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Item, Tag } from '@/domain/types'
 import { TypeIcon } from './TypeIcon'
 
@@ -103,7 +104,7 @@ export function FilterPanel() {
   const assignedHere = users.filter((u) => (assigneeCounts.get(u.id) ?? 0) > 0)
   const optionCls = (available: boolean) =>
     cn(
-      'flex items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1',
+      'flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1 pointer-coarse:min-h-11',
       available ? 'cursor-pointer hover:bg-slate-50' : 'cursor-not-allowed opacity-40',
     )
 
@@ -143,20 +144,27 @@ export function FilterPanel() {
   const [saveName, setSaveName] = useState('')
   const flows = useStore((s) => s.flows)
   const flowsHere = cardsFlows(flows, boardId)
+  const panelRef = useRef<HTMLElement>(null)
+  const layer = usePanelLayer(panelRef, toggleFilters)
 
   return (
-    <aside data-filters-panel className="flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50">
-      <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
+    <aside
+      ref={panelRef}
+      data-filters-panel
+      data-panel="filters"
+      aria-label="Card filters"
+      {...layer}
+      className={cn('flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[46]')}
+    >
+      <div data-panel-start tabIndex={-1} className="flex shrink-0 items-center gap-2 outline-none border-b border-slate-200 bg-white px-4 py-3 handheld:py-1.5 handheld:pr-2">
         <div className="min-w-0 flex-1">
-          <div className="text-title font-semibold text-slate-800">Card filters</div>
+          <h2 className="text-title font-semibold text-slate-800">Card filters</h2>
           <div className="text-meta text-slate-600">
             Narrow the cards workflow; initiatives and external work stay as context
             {flowsHere.length > 1 ? ' — every cards flow' : ''}.
           </div>
         </div>
-        <button onClick={toggleFilters} className="text-slate-600 hover:text-slate-600" title="Close filters">
-          <X size={16} />
-        </button>
+        <PanelClose label="Close filters" onClick={toggleFilters} />
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 text-meta">
@@ -167,7 +175,7 @@ export function FilterPanel() {
           className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-meta text-slate-700"
         >
           <span>Filter mode</span>
-          <span className="flex overflow-hidden rounded border border-slate-200 bg-slate-50 p-0.5">
+          <span className="flex overflow-hidden rounded-md border border-slate-200 bg-slate-50 p-0.5">
             {(['dim', 'hide'] as const).map((display) => (
               <button
                 key={display}
@@ -184,7 +192,7 @@ export function FilterPanel() {
                   }
                 }}
                 className={cn(
-                  'rounded px-2 py-0.5 text-micro font-medium transition',
+                  'rounded-md px-2 py-0.5 text-micro font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-4',
                   filterDisplay === display ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-white',
                 )}
               >
@@ -228,7 +236,7 @@ export function FilterPanel() {
             value={filters.text ?? ''}
             onChange={(e) => setFilters({ text: e.target.value })}
             placeholder="Title or description contains…"
-            className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-meta text-slate-700 placeholder:text-slate-400"
+            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-meta text-slate-700 placeholder:text-slate-400 pointer-coarse:min-h-11"
           />
         </section>
 
@@ -267,7 +275,7 @@ export function FilterPanel() {
               <select
                 value={filters.initiativeId ?? ''}
                 onChange={(e) => setFilters({ initiativeId: e.target.value || undefined })}
-                className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-meta text-slate-700"
+                className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-meta text-slate-700 pointer-coarse:min-h-11"
               >
                 <option value="">Any initiative</option>
                 {initiativesHere.map((i) => (
@@ -287,7 +295,7 @@ export function FilterPanel() {
             {assignedHere.map((u) => {
               const on = filters.assigneeIds.includes(u.id)
               return (
-                <label key={u.id} className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1 hover:bg-slate-50">
+                <label key={u.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11">
                   <input
                     type="checkbox"
                     checked={on}
@@ -398,7 +406,7 @@ export function FilterPanel() {
                   title={available ? undefined : 'No active card is that old in its lane'}
                   onClick={() => setFilters({ minAgeDays: d })}
                   className={cn(
-                    'rounded-lg border px-2 py-1 text-meta font-medium transition',
+                    'rounded-lg border px-2 py-1 text-meta font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-3',
                     available ? 'cursor-pointer' : 'cursor-not-allowed opacity-40',
                     on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
                   )}
@@ -457,7 +465,7 @@ export function FilterPanel() {
         {hasActiveFilters(filters) && (
           <button
             onClick={clearFilters}
-            className="w-full rounded border border-slate-300 px-2 py-1.5 text-meta font-medium text-slate-600 hover:bg-slate-100"
+            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-meta font-medium text-slate-600 hover:bg-slate-100 pointer-coarse:min-h-11"
           >
             Clear all filters
           </button>
@@ -484,7 +492,7 @@ function ToggleRow({
     <label
       title={disabled ? 'No active card carries this state' : undefined}
       className={cn(
-        'flex items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1',
+        'flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1 pointer-coarse:min-h-11',
         disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:bg-slate-50',
       )}
     >
@@ -529,11 +537,11 @@ function SavedSection({
       ) : (
         <div className="space-y-1">
           {saved.map((s) => (
-            <div key={s.id} className="flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1">
+            <div key={s.id} className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 pointer-coarse:py-0 pointer-coarse:pr-0">
               <button
                 onClick={() => onApply(s.id)}
                 className={cn(
-                  'min-w-0 flex-1 truncate text-left text-slate-700',
+                  'min-w-0 flex-1 truncate text-left text-slate-700 pointer-coarse:min-h-11',
                   s.id === activeId && 'font-semibold text-indigo-700',
                 )}
                 title={`Apply the ${s.name} filters`}
@@ -542,13 +550,18 @@ function SavedSection({
               </button>
               {!s.boardId && (
                 <span
-                  className="shrink-0 rounded bg-slate-100 px-1 text-micro text-slate-600"
+                  className="shrink-0 rounded-md bg-slate-100 px-1 text-micro text-slate-600"
                   title="Saved before presets were per board, so it shows on every board"
                 >
                   shared
                 </span>
               )}
-              <button onClick={() => onRemove(s.id)} className="shrink-0 text-slate-400 hover:text-slate-700" title={`Forget ${s.name}`}>
+              <button
+                onClick={() => onRemove(s.id)}
+                className="tap flex shrink-0 items-center justify-center text-slate-500 hover:text-slate-700"
+                title={`Forget ${s.name}`}
+                aria-label={`Forget ${s.name}`}
+              >
                 <X size={12} />
               </button>
             </div>
@@ -563,12 +576,12 @@ function SavedSection({
             if (e.key === 'Enter' && canSave) onSave()
           }}
           placeholder="Name these filters"
-          className="min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400"
+          className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 pointer-coarse:min-h-11"
         />
         <button
           onClick={onSave}
           disabled={!canSave}
-          className="flex shrink-0 items-center gap-1 rounded-md border border-indigo-300 bg-white px-2 py-1 font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
+          className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-white px-2 py-1 font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
           title="Save the active filters under this name"
         >
           <Plus size={12} /> Save

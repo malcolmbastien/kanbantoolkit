@@ -121,7 +121,7 @@ export function Attachments({ itemId, canWrite }: { itemId: string; canWrite: bo
                       onClick={() => void remove(file)}
                       title="Delete file"
                       aria-label={`Delete ${file.fileName}`}
-                      className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                      className="shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 size={12} />
                     </button>

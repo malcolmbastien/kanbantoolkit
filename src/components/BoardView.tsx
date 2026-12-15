@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Activity, Archive, ChevronDown, ChevronUp, CopyPlus, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { Activity, Archive, ChevronDown, ChevronUp, CopyPlus, MoreHorizontal, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BoardCanvas } from './BoardCanvas'
-import { DetailDial } from './DetailDial'
-import { ConnectionsLegend, ConnectionsToggle } from './ConnectionsToggle'
+import { DetailButton, DetailDial } from './DetailDial'
+import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
+import { Sheet, SheetItem } from './Sheet'
 import { ConnectionsLinks } from './ConnectionsLinks'
 import { InlineEdit } from './InlineEdit'
 import { BoardSummary } from './BoardSummary'
@@ -28,6 +29,7 @@ import { useStore } from '@/store'
 import { usePanScroll } from '@/lib/usePanScroll'
 import { useMay } from '@/lib/permissions'
 import { useAuth } from '@/lib/auth'
+import { useHandheld } from '@/lib/viewport'
 import type { BoardFlow, Item } from '@/domain/types'
 
 interface Props {
@@ -61,6 +63,10 @@ export function BoardView({ requestMove }: Props) {
   const clearFilters = useStore((s) => s.clearFilters)
 
   const issueTypes = useStore((s) => s.issueTypes)
+  // A handheld screen keeps the toolbar to one row: the detail level as a named button, the filters,
+  // and the rest under one Board actions sheet.
+  const handheld = useHandheld()
+  const [actionsOpen, setActionsOpen] = useState(false)
 
   const board = boards.find((b) => b.id === boardId)
   // A Viewer reads a board and comments on it, and is offered nothing that writes to it. The
@@ -129,44 +135,135 @@ export function BoardView({ requestMove }: Props) {
   const flowsOnBoard = cardsFlows(flows, boardId)
   const initiativesBand = initiativesFlow(flows, boardId)
 
+  const filterCount = activeFilterCount(filters)
+  const mayArchiveDone = doneCount > 0 && !editMode && may('item.delete')
+  const archiveDone = () =>
+    askConfirm({
+      title: `Archive ${doneCount} done item${doneCount === 1 ? '' : 's'}?`,
+      body: 'They leave the board and stay in the Archive.',
+      confirmLabel: 'Archive',
+      onConfirm: () => archiveDoneOnBoard(boardId),
+    })
+  /** Close the sheet, then act: the caret goes back to Board actions before a panel takes it. */
+  const then = (action: () => void) => {
+    setActionsOpen(false)
+    window.setTimeout(action, 0)
+  }
+
+  // The board's state, said on the left of either bar.
+  const chips = (
+    <>
+      {board?.archived && <ArchivedBoardChip />}
+      {signedIn && !editable && (
+        <span
+          className="rounded-md bg-slate-100 px-1.5 py-px font-semibold text-slate-600 ring-1 ring-slate-300"
+          title="Your role is Viewer: you can read this board and comment"
+        >
+          read-only · viewer
+        </span>
+      )}
+      {editMode && (
+        <span className="rounded-md bg-amber-100 px-1.5 py-px font-semibold text-amber-800 ring-1 ring-amber-300">
+          edit mode · unsaved changes
+        </span>
+      )}
+    </>
+  )
+
   // The board's secondary bar: board-scoped controls live with the board. On the left,
   // the board's state; Filters sits at the far right, in the corner where its panel opens —
   // a control belongs against the surface it commands.
   return (
     <div className="flex h-full min-h-0 flex-col bg-board-ground">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 bg-white/90 px-3 py-1 text-meta text-slate-600 backdrop-blur-sm">
-        {board?.archived && <ArchivedBoardChip />}
-        {signedIn && !editable && (
-          <span
-            className="rounded bg-slate-100 px-1.5 py-px font-semibold text-slate-600 ring-1 ring-slate-300"
-            title="Your role is Viewer: you can read this board and comment"
+      {handheld ? (
+        // One row on a handheld screen: the state takes what is left and ends in an ellipsis, so
+        // the three controls are always on screen. A solid ground and no blur: a blurring bar is a
+        // containing block for what is fixed inside it, and its sheets must rise from the screen's
+        // foot, not from the bar.
+        <div
+          data-board-toolbar
+          className="flex min-h-8 items-center gap-1 border-b border-slate-200/80 bg-white pl-2 pr-1 text-meta text-slate-600"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden [&>*]:min-w-0 [&>*]:truncate">{chips}</div>
+          <DetailButton boardId={boardId} editMode={editMode} />
+          <button
+            type="button"
+            onClick={toggleFilters}
+            data-filters-toggle
+            disabled={editMode}
+            aria-expanded={showFilters}
+            title="Narrow the cards on this board"
+            className="tap group flex shrink-0 items-center justify-center disabled:pointer-events-none disabled:opacity-40"
           >
-            read-only · viewer
-          </span>
-        )}
-        {editMode && (
-          <span className="rounded bg-amber-100 px-1.5 py-px font-semibold text-amber-800 ring-1 ring-amber-300">
-            edit mode · unsaved changes
-          </span>
-        )}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <span
+              className={cn(
+                'flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition',
+                filterCount > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-700 group-hover:text-slate-900',
+              )}
+            >
+              <SlidersHorizontal size={14} aria-hidden /> Filters
+              {filterCount > 0 && (
+                <span className="grid h-4 min-w-4 place-items-center rounded-full bg-indigo-500 px-1 text-micro font-bold text-white">
+                  {filterCount}
+                </span>
+              )}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-board-actions
+            aria-label="Board actions"
+            title="Board actions"
+            aria-haspopup="dialog"
+            aria-expanded={actionsOpen}
+            onClick={() => setActionsOpen(true)}
+            className="tap flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            <MoreHorizontal size={18} aria-hidden />
+          </button>
+          <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="Board actions" menu>
+            <ConnectionsSheetItem boardId={boardId} then={then} />
+            {mayArchiveDone && (
+              <SheetItem
+                icon={<Archive size={20} aria-hidden className="text-slate-600" />}
+                label={`Archive done (${doneCount})`}
+                hint="Every Done card leaves the board for the Archive"
+                onSelect={() => then(archiveDone)}
+              />
+            )}
+            <SheetItem
+              icon={<Activity size={20} aria-hidden className="text-slate-600" />}
+              label="Activity"
+              hint="What has changed on this board"
+              disabled={editMode}
+              onSelect={() => then(toggleBoardActivity)}
+            />
+            {filterCount > 0 && !editMode && (
+              <SheetItem
+                icon={<X size={20} aria-hidden className="text-slate-600" />}
+                label="Clear filters"
+                hint={`${filterCount} active`}
+                onSelect={() => then(clearFilters)}
+              />
+            )}
+          </Sheet>
+        </div>
+      ) : (
+      /* 32px: every control on it is a 24px target, and the bar is no taller than it takes to
+          hold them. It still wraps on a narrow window rather than hiding a control. */
+      <div data-board-toolbar className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200/80 bg-white/90 px-3 py-0.5 text-meta text-slate-600 backdrop-blur-sm">
+        {chips}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
           {/* The board's own reading: how much of a card it draws. It lives here with the other
               controls that command the surface beneath it, not in the global bar. */}
           <ConnectionsLegend boardId={boardId} />
           <DetailDial boardId={boardId} editMode={editMode} />
           <ConnectionsToggle boardId={boardId} />
           <span aria-hidden className="h-4 w-px bg-slate-200" />
-          {doneCount > 0 && !editMode && may('item.delete') && (
+          {mayArchiveDone && (
             <button
-              onClick={() =>
-                askConfirm({
-                  title: `Archive ${doneCount} done item${doneCount === 1 ? '' : 's'}?`,
-                  body: 'They leave the board and stay in the Archive.',
-                  confirmLabel: 'Archive',
-                  onConfirm: () => archiveDoneOnBoard(boardId),
-                })
-              }
-              className="flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+              onClick={archiveDone}
+              className="tap flex h-6 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
               title="Archive every Done card on this board"
             >
               <Archive size={11} /> Archive done ({doneCount})
@@ -179,8 +276,8 @@ export function BoardView({ requestMove }: Props) {
             disabled={editMode}
             aria-pressed={showBoardActivity}
             className={cn(
-              'flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
-              showBoardActivity ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
+              'tap flex h-6 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
+              showBoardActivity ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
             )}
             title="Read what has changed on this board"
           >
@@ -191,23 +288,23 @@ export function BoardView({ requestMove }: Props) {
             data-filters-toggle
             disabled={editMode}
             className={cn(
-              'flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
-              showFilters ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
+              'tap flex h-6 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
+              showFilters ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
             )}
             title="Narrow the cards on this board"
           >
             <SlidersHorizontal size={12} /> Filters
-            {activeFilterCount(filters) > 0 && (
+            {filterCount > 0 && (
               <span className="grid h-4 min-w-4 place-items-center rounded-full bg-indigo-500 px-1 text-micro font-bold text-white">
-                {activeFilterCount(filters)}
+                {filterCount}
               </span>
             )}
           </button>
-          {activeFilterCount(filters) > 0 && !editMode && (
+          {filterCount > 0 && !editMode && (
             <button
               onClick={clearFilters}
               data-filter-clear
-              className="flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+              className="tap flex h-6 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
               title="Clear every active filter"
             >
               <X size={11} /> Clear filters
@@ -215,6 +312,7 @@ export function BoardView({ requestMove }: Props) {
           )}
         </div>
       </div>
+      )}
 
       <div
         ref={pan.ref}
@@ -232,7 +330,9 @@ export function BoardView({ requestMove }: Props) {
         {/* Initiatives workflow — this team's initiatives, by rollup. The strategic surface:
             a tinted band of its own, so a reader knows which workflow they are looking at
             before reading a single column. */}
-        <section className="space-y-1.5">
+        {/* A flow's header sits close over its own columns and further from the flow above: the
+            body carries 4px of its own, so the pair reads as one band. */}
+        <section className="space-y-0.5">
           <WorkflowHeader
             name="Initiatives workflow"
             collapsed={initiativesCollapsed}
@@ -266,7 +366,7 @@ export function BoardView({ requestMove }: Props) {
           return (
             <section
               key={flow.id}
-              className="space-y-1.5"
+              className="space-y-0.5"
               data-flow-band={flow.id}
               data-flow-name={name}
               aria-label={`${name} — cards flow`}
@@ -283,11 +383,13 @@ export function BoardView({ requestMove }: Props) {
                       onSave={(next) => renameFlow(flow.id, next)}
                       ariaLabel={`Rename ${name}`}
                       title="Rename this flow"
-                      className="rounded px-1 py-0.5 text-left uppercase tracking-wide transition hover:bg-indigo-100"
-                      inputClassName="w-40 rounded border border-indigo-300 bg-white px-1 py-0.5 text-body font-bold uppercase tracking-wide text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+                      // The name as it reads when the board is being worked: the header's own
+                      // case and weight, so entering edit mode does not restyle the word.
+                      className="rounded-md px-1 text-left transition hover:bg-indigo-100"
+                      inputClassName="w-40 rounded-md border border-indigo-300 bg-white px-1 text-meta font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
                     />
                   ) : (
-                    <span className="px-1 py-0.5">{name}</span>
+                    <span className="px-1">{name}</span>
                   )
                 }
                 description={<FlowDescription flow={flow} editable={editMode && editable} />}
@@ -300,7 +402,7 @@ export function BoardView({ requestMove }: Props) {
                           disabled={index <= 0}
                           title="Move this flow up"
                           aria-label={`Move ${name} up`}
-                          className="grid h-6 w-6 place-items-center rounded text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
+                          className="grid h-6 w-6 place-items-center rounded-md text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
                         >
                           <ChevronUp size={13} />
                         </button>
@@ -309,7 +411,7 @@ export function BoardView({ requestMove }: Props) {
                           disabled={index >= flowsOnBoard.length - 1}
                           title="Move this flow down"
                           aria-label={`Move ${name} down`}
-                          className="grid h-6 w-6 place-items-center rounded text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
+                          className="grid h-6 w-6 place-items-center rounded-md text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
                         >
                           <ChevronDown size={13} />
                         </button>
@@ -317,7 +419,7 @@ export function BoardView({ requestMove }: Props) {
                           onClick={() => copyCardsFlow(flow.id)}
                           title="Copy this flow and its columns"
                           aria-label={`Copy ${name}`}
-                          className="grid h-6 w-6 place-items-center rounded text-slate-600 transition hover:bg-indigo-100 hover:text-indigo-800"
+                          className="grid h-6 w-6 place-items-center rounded-md text-slate-600 transition hover:bg-indigo-100 hover:text-indigo-800"
                         >
                           <CopyPlus size={13} />
                         </button>
@@ -343,7 +445,7 @@ export function BoardView({ requestMove }: Props) {
                                 : 'Move its cards to another flow first'
                           }
                           aria-label={`Remove ${name}`}
-                          className="grid h-6 w-6 place-items-center rounded text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:pointer-events-none disabled:opacity-30"
+                          className="grid h-6 w-6 place-items-center rounded-md text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:pointer-events-none disabled:opacity-30"
                         >
                           <Trash2 size={12} />
                         </button>
@@ -437,7 +539,7 @@ function FlowDescription({ flow, editable }: { flow: BoardFlow; editable: boolea
         placeholder="Describe this workflow (optional)"
         aria-label={`${flow.name} description`}
         maxLength={FLOW_DESCRIPTION_LIMIT}
-        className="min-w-0 flex-1 rounded border border-slate-200 bg-white/70 px-1 py-0.5 text-meta text-slate-600 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:bg-white"
+        className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white/70 px-1 py-0.5 text-meta text-slate-600 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:bg-white"
       />
       {draft.trim() && (
         <button
@@ -450,7 +552,7 @@ function FlowDescription({ flow, editable }: { flow: BoardFlow; editable: boolea
           }}
           aria-label={`Clear ${flow.name} description`}
           title="Clear this description"
-          className="grid h-5 w-5 shrink-0 place-items-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
         >
           <X size={11} />
         </button>

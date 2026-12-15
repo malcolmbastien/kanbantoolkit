@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import { History, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { History } from 'lucide-react'
+import { PANEL_LAYER, PanelClose, usePanelLayer } from './item-panel/parts'
+import { cn } from '@/lib/utils'
 import { initialsOf, nameOfUser } from '@/domain/users'
 import type { BoardActivityEvent } from '@/domain/types'
 import { SEED_TODAY } from '@/domain/seed'
@@ -119,13 +121,19 @@ export function BoardActivityPanel() {
     return { item, active }
   }
 
+  const panelRef = useRef<HTMLElement>(null)
+  const layer = usePanelLayer(panelRef, () => setShowBoardActivity(false))
+
   return (
     <aside
+      ref={panelRef}
       data-board-activity
+      data-panel="activity"
       aria-label={`Board activity: ${board?.name ?? 'this board'}`}
-      className="flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50"
+      {...layer}
+      className={cn('flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[46]')}
     >
-      <header className="flex shrink-0 items-start gap-2 border-b border-slate-200 bg-white px-4 py-3">
+      <header data-panel-start tabIndex={-1} className="flex shrink-0 items-start outline-none gap-2 border-b border-slate-200 bg-white px-4 py-3 handheld:items-center handheld:py-1.5 handheld:pr-2">
         <History size={16} className="mt-0.5 shrink-0 text-indigo-600" />
         <div className="min-w-0 flex-1">
           <h2 className="text-title font-semibold text-slate-900">Board activity</h2>
@@ -134,16 +142,7 @@ export function BoardActivityPanel() {
             {events.length > 0 && <span className="text-slate-500"> · Newest first</span>}
           </p>
         </div>
-        <button
-          type="button"
-          data-board-activity-close
-          onClick={() => setShowBoardActivity(false)}
-          className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
-          title="Close board activity"
-          aria-label="Close board activity"
-        >
-          <X size={16} />
-        </button>
+        <PanelClose label="Close board activity" onClick={() => setShowBoardActivity(false)} data-board-activity-close />
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
@@ -189,10 +188,12 @@ export function BoardActivityPanel() {
                                 <button
                                   type="button"
                                   onClick={() => openItem(card.item!.id)}
-                                  className="font-medium text-indigo-700 underline-offset-2 transition hover:underline"
+                                  // On a coarse pointer the title is a finger's height, its extra reach
+                                  // spilling over the lines around it rather than spacing them out.
+                                  className="font-medium text-indigo-700 underline-offset-2 transition hover:underline pointer-coarse:-my-3 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:max-w-full pointer-coarse:items-center pointer-coarse:align-middle"
                                   title={`Open ${card.item.title}`}
                                 >
-                                  {card.item.title}
+                                  <span className="pointer-coarse:truncate">{card.item.title}</span>
                                 </button>
                               </>
                             ) : card?.item ? (
@@ -219,7 +220,7 @@ export function BoardActivityPanel() {
                 type="button"
                 onClick={() => void loadEarlier()}
                 disabled={busy}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-meta text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-meta text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60 pointer-coarse:min-h-11"
               >
                 {busy ? 'Loading…' : 'Load earlier activity'}
               </button>

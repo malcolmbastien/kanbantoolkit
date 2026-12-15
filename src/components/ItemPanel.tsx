@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useItemWarnings } from './item-panel/useItemWarnings'
-import { BoardTarget, IconButton, PlanRow, stageCount, whenLabel } from './item-panel/parts'
+import { BoardTarget, IconButton, PANEL_LAYER, PlanRow, stageCount, usePanelLayer, whenLabel } from './item-panel/parts'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
 import { Attachments } from './item-panel/Attachments'
 import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Target, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
@@ -53,6 +53,9 @@ import { isDemoWorkspace } from '@/lib/demo'
 import { toggleWatch } from '@/lib/watch'
 import { useStore, isBoardSurface, type ItemPanelTab } from '@/store'
 import { buildBoardModel } from '@/domain/boardModel'
+import { moveTargets } from '@/domain/columnStrip'
+import { usePhone } from '@/lib/viewport'
+import { closeThen, Sheet, SheetItem } from './Sheet'
 import { TagInput } from './TagInput'
 import { PersonAvatar } from './PersonAvatar'
 import { DatePickerPopover } from './DatePickerPopover'
@@ -78,8 +81,16 @@ const LOG_STYLES: Record<string, string> = {
   limit: 'bg-amber-500',
 }
 
-/** The one field style: a white well on the card's grey ground. */
-const WELL = 'flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5'
+/**
+ * The one field style: a white well on the card's grey ground. On a coarse pointer it is a
+ * finger's height; a well that holds a text field gives the field the whole of it (`WELL_FIELD`), so
+ * the part that takes the tap is the part that is drawn.
+ */
+const WELL = 'flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 pointer-coarse:min-h-11'
+/** A well around a text field: the field is the height, not the well's padding. */
+const WELL_FIELD = 'pointer-coarse:py-0'
+/** A text field inside a well, on a coarse pointer. */
+const FIELD_TAP = 'pointer-coarse:min-h-11'
 const CHIP = 'flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-1.5 text-meta font-medium text-slate-700 ring-1 ring-slate-200'
 
 /** The stages in the order a board reads them, which is the order the work below is listed in. */
@@ -134,9 +145,12 @@ export function ItemPanel({ itemId }: Props) {
   const keyResults = useStore((s) => s.keyResults)
   const users = useStore((s) => s.users)
   const close = useStore((s) => s.openItem)
-  // The panel sits beside the board rather than over it, so focus is not trapped here — but when
-  // it closes the caret goes back to the card that opened it.
+  // Beside the board the panel is not modal, so focus is not trapped here — but when it closes the
+  // caret goes back to the card that opened it. On a handheld screen it covers the board and is a
+  // dialog, which keeps the caret inside until it closes.
   useReturnFocus()
+  const panelRef = useRef<HTMLElement>(null)
+  const layer = usePanelLayer(panelRef, () => close(null))
   const setItemFields = useStore((s) => s.setItemFields)
   const setDueDate = useStore((s) => s.setDueDate)
   const setExternalLink = useStore((s) => s.setExternalLink)
@@ -975,12 +989,12 @@ export function ItemPanel({ itemId }: Props) {
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5">
               <span
-                className="shrink-0 rounded px-1 py-px text-micro font-semibold uppercase tracking-wide"
+                className="shrink-0 rounded-md px-1 py-px text-micro font-semibold uppercase tracking-wide"
                 style={{ backgroundColor: colors.background, color: colors.color }}
               >
                 {type.name}
               </span>
-              <button onClick={onOpen} title={`Open ${c.title}`} className="min-w-0 flex-1 truncate text-left text-slate-700 transition hover:text-indigo-600">
+              <button onClick={onOpen} title={`Open ${c.title}`} className="min-w-0 flex-1 truncate text-left text-slate-700 transition hover:text-indigo-600 pointer-coarse:min-h-11">
                 {c.title}
               </button>
             </div>
@@ -1026,14 +1040,14 @@ export function ItemPanel({ itemId }: Props) {
             )}
           </div>
           {c.archived && (
-            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
+            <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
               {archiveOutcome(c, graph) === 'discarded' ? 'discarded' : 'archived'}
             </span>
           )}
           {opts.onRemove && (
             <button
               onClick={opts.onRemove}
-              className="shrink-0 text-slate-500 transition hover:text-rose-600"
+              className="tap flex shrink-0 items-center justify-center text-slate-500 transition hover:text-rose-600"
               title="Remove this link"
               aria-label={`Remove the link to ${c.title}`}
             >
@@ -1064,18 +1078,18 @@ export function ItemPanel({ itemId }: Props) {
           onClick={() => openOrGo(c.id)}
           title={`Open ${c.title}${there ? ` — on ${there.name}` : ''}`}
           className={cn(
-            'flex w-full items-center gap-2 py-2 pl-2.5 text-left transition hover:bg-slate-50',
-            opts.onRemove ? 'pr-8' : 'pr-2.5',
+            'flex w-full items-center gap-2 py-2 pl-2.5 text-left transition hover:bg-slate-50 pointer-coarse:min-h-11',
+            opts.onRemove ? 'pr-8 pointer-coarse:pr-12' : 'pr-2.5',
           )}
         >
           <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[bucket])} />
           <span className="min-w-0 flex-1 truncate text-meta text-slate-700">{c.title}</span>
           {c.archived && (
-            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
+            <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
               {archiveOutcome(c, graph) === 'discarded' ? 'discarded' : 'archived'}
             </span>
           )}
-          <span className={cn('shrink-0 rounded px-1.5 py-0.5 text-micro font-semibold', stageChip(bucket))}>{STAGE_LABELS[bucket]}</span>
+          <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(bucket))}>{STAGE_LABELS[bucket]}</span>
           <BoardTarget name={there?.name} away={Boolean(there && there.id !== boardId)} />
         </button>
         {opts.onRemove && (
@@ -1083,7 +1097,7 @@ export function ItemPanel({ itemId }: Props) {
             onClick={opts.onRemove}
             title="Remove this link"
             aria-label={`Remove the link to ${c.title}`}
-            className="absolute right-1.5 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
+            className="tap absolute right-1.5 top-1/2 z-10 flex -translate-y-1/2 items-center justify-center rounded-md p-1 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 pointer-coarse:right-0"
           >
             <X size={12} />
           </button>
@@ -1180,7 +1194,7 @@ export function ItemPanel({ itemId }: Props) {
         <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Flow</h3>
         {item.archivedAt && <span className="text-micro text-slate-500">Filed {dayLabel(item.archivedAt)}</span>}
       </div>
-      <div className="mt-2 grid grid-cols-3 gap-2" data-flow-stats>
+      <div className="mt-2 grid grid-cols-3 gap-2 phone:grid-cols-2" data-flow-stats>
         <div data-flow-stat="progress" className="min-w-0">
           <p className="truncate text-meta font-semibold tabular-nums text-slate-800">{initiativeReading.percent}%</p>
           <p className="truncate text-micro text-slate-500">Progress</p>
@@ -1220,7 +1234,7 @@ export function ItemPanel({ itemId }: Props) {
               data-flow-oldest
               onClick={() => openOrGo(initiativeReading.oldest!.id)}
               title={`Open ${initiativeReading.oldest.title}`}
-              className="mt-1.5 flex w-full items-center gap-1.5 rounded text-left text-micro text-slate-700 transition hover:text-indigo-700"
+              className="mt-1.5 flex w-full items-center gap-1.5 rounded-md text-left text-micro text-slate-700 transition hover:text-indigo-700 pointer-coarse:min-h-11"
             >
               <ArrowRight size={11} className="shrink-0 text-slate-400" />
               <span className="min-w-0 flex-1 truncate">
@@ -1268,7 +1282,7 @@ export function ItemPanel({ itemId }: Props) {
         <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Flow</h3>
         <span className="text-micro text-slate-600">{flowScopeText}</span>
       </div>
-      <div className="mt-2 grid grid-cols-3 gap-2" data-flow-stats>
+      <div className="mt-2 grid grid-cols-3 gap-2 phone:grid-cols-2" data-flow-stats>
         <div
           data-flow-stat="open"
           className="min-w-0"
@@ -1332,7 +1346,7 @@ export function ItemPanel({ itemId }: Props) {
             <span className="tabular-nums text-slate-600">{entry.ms > 0 ? spanLabel(entry.ms) : '—'}</span>
             <span className="w-9 text-right tabular-nums text-slate-500">{Math.round(entry.share * 100)}%</span>
             {entry.current ? (
-              <span className="rounded bg-white px-1 text-micro font-semibold text-indigo-600 ring-1 ring-indigo-200">
+              <span className="rounded-md bg-white px-1 text-micro font-semibold text-indigo-600 ring-1 ring-indigo-200">
                 now
               </span>
             ) : (
@@ -1369,23 +1383,35 @@ export function ItemPanel({ itemId }: Props) {
 
   return (
     <aside
+      ref={panelRef}
       data-item-panel
+      data-panel="card"
       aria-label={`Card details: ${item.title}`}
+      {...layer}
       {...intentHandlers}
-      className="flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-white shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]"
+      className={cn(
+        'flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto border-l border-slate-300 bg-white shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]',
+        PANEL_LAYER,
+        'handheld:z-[46]',
+      )}
     >
-      {/* ---- Header: the controls, what it is, what it is called, and the three views ---- */}
-      <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-3">
+      {/* ---- Header: the controls, what it is, what it is called, and the three views ----
+          The row of controls is the one thing a short window (a phone on its side) keeps pinned:
+          there the whole panel scrolls, and what it is, its title and its tabs go with the body. */}
+      <div data-panel-start tabIndex={-1} className="shrink-0 bg-white px-4 pt-3 outline-none short:sticky short:top-0 short:z-10 short:pb-1">
         <div className="flex items-center gap-2">
           {/* A drawer opened from somewhere that is not the board can take the reader to the
               cell; that is the one thing this header has to offer besides the card itself. */}
           {somewhereToGo && (
             <button
+              type="button"
               onClick={() => goTo(item.id)}
               title={`Open this card on ${itemBoard?.name ?? 'its board'}`}
-              className="flex shrink-0 items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-micro font-semibold text-indigo-700 transition hover:bg-indigo-100"
+              className="tap group flex shrink-0 items-center"
             >
-              <SquareArrowOutUpRight size={12} /> Open on board
+              <span className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-micro font-semibold text-indigo-700 transition group-hover:bg-indigo-100">
+                <SquareArrowOutUpRight size={12} aria-hidden /> Open on board
+              </span>
             </button>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
@@ -1403,14 +1429,18 @@ export function ItemPanel({ itemId }: Props) {
                 title={connectionsOnItem ? 'Hide this item’s connections' : 'Show this item’s connections on the board'}
                 aria-pressed={connectionsOnItem}
                 onClick={() => setConnectionScope(connectionsOnItem ? null : item.id)}
-                className={cn(
-                  'flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-micro font-medium transition',
-                  connectionsOnItem
-                    ? 'border-rose-300 bg-rose-50 text-rose-700'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
-                )}
+                className="tap group flex shrink-0 items-center"
               >
-                <ArrowLeftRight size={12} aria-hidden /> Connections
+                <span
+                  className={cn(
+                    'flex items-center gap-1 rounded-md border px-2 py-1 text-micro font-medium transition',
+                    connectionsOnItem
+                      ? 'border-rose-300 bg-rose-50 text-rose-700'
+                      : 'border-slate-200 bg-white text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
+                  )}
+                >
+                  <ArrowLeftRight size={12} aria-hidden /> Connections
+                </span>
               </button>
             )}
             {!locked && (
@@ -1424,11 +1454,14 @@ export function ItemPanel({ itemId }: Props) {
             )}
             {archived && (
               <button
+                type="button"
                 onClick={() => unarchiveItem(item.id)}
                 title="Restore this item"
-                className="flex shrink-0 items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-micro font-semibold text-amber-800 transition hover:bg-amber-100"
+                className="tap group flex shrink-0 items-center"
               >
-                <RotateCcw size={12} /> Restore
+                <span className="flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-micro font-semibold text-amber-800 transition group-hover:bg-amber-100">
+                  <RotateCcw size={12} aria-hidden /> Restore
+                </span>
               </button>
             )}
             <IconButton title="Close" danger onClick={() => close(null)}>
@@ -1436,6 +1469,8 @@ export function ItemPanel({ itemId }: Props) {
             </IconButton>
           </div>
         </div>
+      </div>
+      <header className="shrink-0 border-b border-slate-200 px-4 pb-3">
 
         {moreOpen && (
           <div className="mt-2 space-y-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
@@ -1449,7 +1484,7 @@ export function ItemPanel({ itemId }: Props) {
                   disabled={!canDuplicate}
                   title={canDuplicate ? 'Copy into the same cell, below this one' : undefined}
                   className={cn(
-                    'flex items-center gap-1 rounded-lg border bg-white px-2 py-1 text-meta font-medium transition',
+                    'tap flex items-center gap-1 rounded-lg border bg-white px-2 py-1 text-meta font-medium transition',
                     canDuplicate
                       ? 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                       : 'cursor-not-allowed border-slate-200 text-slate-400',
@@ -1461,7 +1496,7 @@ export function ItemPanel({ itemId }: Props) {
               {item.archived ? (
                 <button
                   onClick={() => unarchiveItem(item.id)}
-                  className="flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-meta font-medium text-amber-800 transition hover:bg-amber-100"
+                  className="tap flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-meta font-medium text-amber-800 transition hover:bg-amber-100"
                 >
                   <Archive size={12} /> Restore
                 </button>
@@ -1469,7 +1504,7 @@ export function ItemPanel({ itemId }: Props) {
                 <button
                   onClick={requestArchive}
                   title="Archive this item and everything under it"
-                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  className="tap flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
                   <Archive size={12} /> Archive
                 </button>
@@ -1477,7 +1512,7 @@ export function ItemPanel({ itemId }: Props) {
                 <button
                   onClick={requestArchive}
                   title="Archive this item and everything under it as discarded, unfinished"
-                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  className="tap flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
                   <ArchiveX size={12} /> Discard
                 </button>
@@ -1492,7 +1527,7 @@ export function ItemPanel({ itemId }: Props) {
                     onConfirm: () => deleteItem(item.id),
                   })
                 }
-                className="flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-meta font-medium text-rose-600 transition hover:bg-rose-50"
+                className="tap flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-meta font-medium text-rose-600 transition hover:bg-rose-50"
               >
                 <Trash2 size={12} /> Delete
               </button>
@@ -1514,7 +1549,8 @@ export function ItemPanel({ itemId }: Props) {
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {type.id !== NONE_TYPE_ID && (
             <span
-              className="rounded px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide"
+              data-panel-type
+              className="min-w-0 truncate rounded-md px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide"
               style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
             >
               {type.name}
@@ -1531,23 +1567,28 @@ export function ItemPanel({ itemId }: Props) {
             </span>
           )}
           {!locked && (item.blocked ? (
-            <button
-              onClick={() => unblockItem(item.id)}
-              className="ml-auto flex items-center gap-1 rounded-lg bg-rose-600 px-2 py-1 text-meta font-semibold text-white transition hover:bg-rose-700"
-            >
-              <Ban size={12} /> Unblock
+            <button type="button" onClick={() => unblockItem(item.id)} className="tap group ml-auto flex shrink-0 items-center justify-end">
+              <span className="flex items-center gap-1 rounded-lg bg-rose-600 px-2 py-1 text-meta font-semibold text-white transition group-hover:bg-rose-700">
+                <Ban size={12} aria-hidden /> Unblock
+              </span>
             </button>
           ) : (
             <button
+              type="button"
               onClick={() => setBlockOpen((o) => !o)}
-              className={cn(
-                'ml-auto flex items-center gap-1 rounded-lg border px-2 py-1 text-meta font-medium transition',
-                blockOpen
-                  ? 'border-rose-200 bg-rose-50 text-rose-700'
-                  : 'border-slate-200 text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600',
-              )}
+              aria-expanded={blockOpen}
+              className="tap group ml-auto flex shrink-0 items-center justify-end"
             >
-              <Flag size={12} /> Mark blocked
+              <span
+                className={cn(
+                  'flex items-center gap-1 rounded-lg border px-2 py-1 text-meta font-medium transition',
+                  blockOpen
+                    ? 'border-rose-200 bg-rose-50 text-rose-700'
+                    : 'border-slate-200 text-slate-600 group-hover:border-rose-200 group-hover:bg-rose-50 group-hover:text-rose-600',
+                )}
+              >
+                <Flag size={12} aria-hidden /> Mark blocked
+              </span>
             </button>
           ))}
         </div>
@@ -1579,7 +1620,7 @@ export function ItemPanel({ itemId }: Props) {
                 setBlockReason('')
                 setBlockOpen(false)
               }}
-              className="flex shrink-0 items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-meta font-semibold text-white transition hover:bg-rose-700"
+              className="tap flex shrink-0 items-center justify-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-meta font-semibold text-white transition hover:bg-rose-700"
             >
               <Ban size={12} /> Block
             </button>
@@ -1595,19 +1636,22 @@ export function ItemPanel({ itemId }: Props) {
           onBlur={() => endTextEdit('title')}
           onChange={(e) => setItemFields(item.id, { title: e.target.value })}
           aria-label="Title"
-          className="mt-2 w-full rounded-lg border border-transparent bg-transparent text-heading font-semibold leading-snug text-slate-900 transition hover:border-slate-200 focus:border-indigo-300 focus:outline-none"
+          className="mt-2 w-full rounded-lg border border-transparent bg-transparent text-heading font-semibold leading-snug text-slate-900 transition hover:border-slate-200 focus:border-indigo-300 focus:outline-none pointer-coarse:min-h-11"
         />
 
-        <div className="mt-3 flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5">
+        {/* One row, always: a label never breaks onto a second line, and a strip wider than the
+            panel scrolls sideways rather than wrapping. */}
+        <div data-panel-tabs className="mt-3 flex items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-slate-100 p-0.5 [scrollbar-width:none]">
           {tabs.map((t) => {
             const on = tab === t.id
             return (
               <button
                 key={t.id}
+                type="button"
                 onClick={() => setTab(t.id)}
                 aria-pressed={on}
                 className={cn(
-                  'flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-meta font-medium transition',
+                  'tap flex flex-1 shrink-0 handheld:flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-meta font-medium transition',
                   on ? 'bg-white font-semibold text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900',
                 )}
               >
@@ -1685,9 +1729,9 @@ export function ItemPanel({ itemId }: Props) {
           the tab bar above them. */}
       <fieldset
         disabled={locked}
-        className="m-0 flex min-h-0 min-w-0 flex-1 flex-col border-0 p-0"
+        className="m-0 flex min-h-0 min-w-0 flex-1 flex-col border-0 p-0 short:flex-none"
       >
-      <div className="min-h-0 flex-1 select-text space-y-5 overflow-y-auto px-4 py-4 text-meta">
+      <div className="min-h-0 flex-1 select-text space-y-5 overflow-y-auto px-4 py-4 text-meta short:flex-none short:overflow-visible">
         {tab === 'overview' && (
           <>
             {/* Warnings first, because that is what they are for: the card's badge row says
@@ -1722,7 +1766,7 @@ export function ItemPanel({ itemId }: Props) {
                       onClick={() => setOpenWarning(openWarning === w.key ? null : w.key)}
                       title={w.why}
                       aria-expanded={openWarning === w.key}
-                      className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[w.tone], 'flex items-center gap-1 transition hover:brightness-95')}
+                      className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[w.tone], 'flex items-center gap-1 transition hover:brightness-95 pointer-coarse:min-h-11 pointer-coarse:px-3')}
                     >
                       {w.label}
                       {w.cards.length > 0 && (
@@ -1744,7 +1788,7 @@ export function ItemPanel({ itemId }: Props) {
                               key={c.id}
                               onClick={() => goTo(c.id)}
                               title={`Open ${c.title}${there ? ` — on ${there.name}` : ''}`}
-                              className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left transition hover:bg-amber-100/70"
+                              className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left transition hover:bg-amber-100/70"
                             >
                               <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: chipColors(typeColor(c.typeId)).background }} />
                               <span className="min-w-0 flex-1 truncate text-slate-700">{c.title}</span>
@@ -1815,11 +1859,13 @@ export function ItemPanel({ itemId }: Props) {
                           type="button"
                           onClick={() => goTo(warning.parent.id)}
                           title={`Open ${warning.parent.title}`}
-                          className="font-medium text-indigo-700 hover:underline"
+                          // Under a finger the name is a line of its own, tall enough to tap, and
+                          // the reason follows on the next; in a sentence it would be 18 px tall.
+                          className="tap font-medium text-indigo-700 hover:underline pointer-coarse:flex pointer-coarse:items-center pointer-coarse:text-left"
                         >
                           {warning.parent.title}
                         </button>
-                        {' \u00b7 '}
+                        <span className="pointer-coarse:hidden">{' \u00b7 '}</span>
                         {warning.why}
                       </span>
                     </li>
@@ -1845,8 +1891,17 @@ export function ItemPanel({ itemId }: Props) {
                   </div>
                 </Field>
 
-                <Field label="Priority">
-                  <div className="relative">
+                {/* Where the card is, and a way to move it without a drag: on a phone the column it
+                    is going to may be four swipes away. It sits in the panel's fieldset and closes
+                    with the other fields when the panel is locked — somebody else's pen, a Viewer,
+                    a filed card. A card someone else holds is still moved from its menu or by a
+                    drag, where arrangement is not the lease's business. */}
+                {!isInitiative && !archived && (
+                  <ColumnControl itemId={item.id} boardId={boardId} disabled={!canWrite} />
+                )}
+
+                <Field label="Priority" className={isInitiative || archived ? undefined : 'col-span-2'}>
+                  <div className={cn('relative', !isInitiative && !archived && 'w-fit min-w-[11rem] max-w-full')}>
                     <button
                       onClick={() => setPriorityOpen((o) => !o)}
                       className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
@@ -1879,7 +1934,7 @@ export function ItemPanel({ itemId }: Props) {
                             <button
                               key={p}
                               onClick={() => { setItemFields(item.id, { priority: p }); setPriorityOpen(false) }}
-                              className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
+                              className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
                               <Icon size={12} className={dot} /> {label}
                               {item.priority === p && <Check size={11} className="ml-auto text-indigo-600" />}
@@ -1943,7 +1998,7 @@ export function ItemPanel({ itemId }: Props) {
                               aria-selected={item.typeId === t.id}
                               data-type-id={t.id}
                               onClick={() => { setItemFields(item.id, { typeId: t.id }); setTypeOpen(false) }}
-                              className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
+                              className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
                               {t.id === NONE_TYPE_ID ? (
                                 <span data-type-none className="grid h-2.5 w-2.5 shrink-0 place-items-center text-slate-400">
@@ -1992,7 +2047,7 @@ export function ItemPanel({ itemId }: Props) {
                       input until the chips spilled onto a line of their own with no field around
                       them. Typing searches the workspace's own people: there is no way here to
                       invent one, because a person is an account and an invitation is the way in. */}
-                  <div className={cn(WELL, 'min-h-[34px] flex-wrap gap-1')}>
+                  <div data-dense className={cn(WELL, 'min-h-[34px] flex-wrap gap-1 pointer-coarse:py-0.5')}>
                     {(item.assignees ?? []).map((id) => {
                       const u = userById(id)
                       const name = nameOfUser(users, id) ?? FORMER_MEMBER
@@ -2001,14 +2056,12 @@ export function ItemPanel({ itemId }: Props) {
                           {u ? (
                             <PersonAvatar user={u} small />
                           ) : (
-                            <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-slate-200 text-micro font-bold text-slate-600 ring-1 ring-slate-200">
-                              ?
-                            </span>
+                            <PersonAvatar user={{ name }} gone small className="ring-1 ring-slate-200" />
                           )}
                           {name}
                           <button
                             onClick={() => setItemFields(item.id, { assignees: (item.assignees ?? []).filter((x) => x !== id) })}
-                            className="text-slate-500 transition hover:text-rose-600"
+                            className="flex items-center justify-center text-slate-500 transition hover:text-rose-600 pointer-coarse:-my-1 pointer-coarse:-mr-1 pointer-coarse:h-6 pointer-coarse:w-6"
                             title={`Remove ${name}`}
                             aria-label={`Remove ${name}`}
                           >
@@ -2040,20 +2093,20 @@ export function ItemPanel({ itemId }: Props) {
                   {/* The shape People wears: one well, its chips inside, and the way to add one
                       on the last line. Type to find a tag the board defines — or to make a new
                       one, which the board settings then owns like any other. */}
-                  <div className={cn(WELL, 'min-h-[34px] flex-wrap gap-1')}>
+                  <div data-dense className={cn(WELL, 'min-h-[34px] flex-wrap gap-1 pointer-coarse:py-0.5')}>
                     {itemTags.map((t) => {
                       const chip = chipColors(t.color)
                       return (
                         <span
                           key={t.id}
-                          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-meta font-medium"
+                          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium"
                           style={{ backgroundColor: chip.background, color: chip.color }}
                         >
                           <TypeIcon icon={t.icon} size={11} reserve />
                           {t.name}
                           <button
                             onClick={() => toggleItemTag(boardId, item.id, t.id)}
-                            className="opacity-60 transition hover:opacity-100"
+                            className="flex items-center justify-center opacity-60 transition hover:opacity-100 pointer-coarse:-my-1 pointer-coarse:-mr-1 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:opacity-100"
                             title={`Remove ${t.name}`}
                             aria-label={`Remove ${t.name}`}
                           >
@@ -2077,14 +2130,14 @@ export function ItemPanel({ itemId }: Props) {
                 </Field>
 
                 <Field label="Target dates" className="col-span-2">
-                  <div className={WELL}>
+                  <div className={cn(WELL, WELL_FIELD)}>
                     <CalendarDays size={13} className="shrink-0 text-slate-400" />
                     <input
                       type="date"
                       value={item.targetStartDate ?? ''}
                       onChange={(e) => setItemFields(item.id, { targetStartDate: e.target.value || undefined })}
                       aria-label="Target start"
-                      className="min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none"
+                      className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                     />
                     <ArrowRight size={12} className="shrink-0 text-slate-400" />
                     <input
@@ -2092,7 +2145,7 @@ export function ItemPanel({ itemId }: Props) {
                       value={item.targetEndDate ?? ''}
                       onChange={(e) => setItemFields(item.id, { targetEndDate: e.target.value || undefined })}
                       aria-label="Target end"
-                      className="min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none"
+                      className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                     />
                   </div>
                 </Field>
@@ -2106,21 +2159,21 @@ export function ItemPanel({ itemId }: Props) {
                   hint={item.dueDate ? undefined : 'The day it is promised for, apart from the target window.'}
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <div className={cn(WELL, 'w-[11.5rem] max-w-full')}>
+                    <div className={cn(WELL, WELL_FIELD, 'w-[11.5rem] max-w-full')}>
                       <CalendarClock size={13} className="shrink-0 text-slate-400" />
                       <input
                         type="date"
                         value={item.dueDate ?? ''}
                         onChange={(e) => setDueDate(item.id, e.target.value || undefined)}
                         aria-label="Due date"
-                        className="min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none"
+                        className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                       />
                       {item.dueDate && (
                         <button
                           onClick={() => setDueDate(item.id, undefined)}
                           title="Clear the due date"
                           aria-label="Clear the due date"
-                          className="shrink-0 text-slate-500 transition hover:text-rose-600"
+                          className="tap -mr-2 flex shrink-0 items-center justify-center text-slate-500 transition hover:text-rose-600"
                         >
                           <X size={11} />
                         </button>
@@ -2140,7 +2193,7 @@ export function ItemPanel({ itemId }: Props) {
                   hint="Where the work lives elsewhere: a ticket, design or page. Use http or https."
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <div className={cn(WELL, 'flex-1')}>
+                    <div className={cn(WELL, WELL_FIELD, 'flex-1')}>
                       <Link2 size={13} className="shrink-0 text-slate-400" />
                       <input
                         value={linkDraft ? linkDraft.label : item.externalLabel ?? ''}
@@ -2151,10 +2204,10 @@ export function ItemPanel({ itemId }: Props) {
                         onBlur={commitLink}
                         aria-label="External link label"
                         placeholder="Label, e.g. ATLAS-12"
-                        className="min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none"
+                        className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                       />
                     </div>
-                    <div className={cn(WELL, 'flex-[2]')}>
+                    <div className={cn(WELL, WELL_FIELD, 'flex-[2]')}>
                       <input
                         value={linkDraft ? linkDraft.url : item.externalUrl ?? ''}
                         onChange={(e) => {
@@ -2165,14 +2218,14 @@ export function ItemPanel({ itemId }: Props) {
                         aria-label="External link URL"
                         placeholder="https://…"
                         inputMode="url"
-                        className="min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none"
+                        className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                       />
                       {(item.externalUrl || linkDraft?.url) && (
                         <button
                           onClick={clearLink}
                           title="Remove the link"
                           aria-label="Remove the external link"
-                          className="shrink-0 text-slate-500 transition hover:text-rose-600"
+                          className="tap -mr-2 flex shrink-0 items-center justify-center text-slate-500 transition hover:text-rose-600"
                         >
                           <X size={11} />
                         </button>
@@ -2212,7 +2265,7 @@ export function ItemPanel({ itemId }: Props) {
                 type="button"
                 onClick={() => setTab('hierarchy')}
                 title="Parent and relationships"
-                className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left ring-1 ring-slate-200 transition hover:bg-slate-100"
+                className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left ring-1 ring-slate-200 transition hover:bg-slate-100 pointer-coarse:min-h-11"
               >
                 <CornerLeftUp size={14} className="shrink-0 text-slate-400" />
                 <span className="shrink-0 text-micro font-medium text-slate-500">Parent</span>
@@ -2263,12 +2316,16 @@ export function ItemPanel({ itemId }: Props) {
                 <div className="space-y-0.5">
                   {checklist.length === 0 && <p className="text-meta text-slate-600">No sub-tasks yet.</p>}
                   {checklist.map((entry) => (
-                    <div key={entry.id} className="rounded-lg transition hover:bg-slate-50">
-                    <div className="group flex items-center gap-2 px-1.5 py-1.5">
-                      <button onClick={() => toggleChecklistEntry(item.id, entry.id)} title={entry.done ? 'Untick' : 'Tick'} className="shrink-0">
+                    <div key={entry.id} data-checklist-entry className="rounded-lg transition hover:bg-slate-50">
+                    <div className="group flex items-center gap-2 px-1.5 py-1.5 pointer-coarse:gap-0 pointer-coarse:py-0">
+                      <button
+                        onClick={() => toggleChecklistEntry(item.id, entry.id)}
+                        title={entry.done ? 'Untick' : 'Tick'}
+                        className="tap flex shrink-0 items-center justify-center"
+                      >
                         <span
                           className={cn(
-                            'flex h-4 w-4 items-center justify-center rounded border transition',
+                            'flex h-4 w-4 items-center justify-center rounded-md border transition',
                             entry.done ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white',
                           )}
                         >
@@ -2289,14 +2346,14 @@ export function ItemPanel({ itemId }: Props) {
                             }
                           }}
                           onBlur={() => saveEntry(entry.id)}
-                          className="min-w-0 flex-1 rounded border border-indigo-300 bg-white px-1.5 py-0.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400"
+                          className="min-w-0 flex-1 rounded-md border border-indigo-300 bg-white px-1.5 py-0.5 text-meta outline-none focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
                         />
                       ) : (
                         <button
                           onClick={() => startEditingEntry(entry.id, entry.text)}
                           title="Click to edit. Clearing it removes the line."
                           className={cn(
-                            'min-w-0 flex-1 cursor-text truncate text-left text-meta',
+                            'min-w-0 flex-1 cursor-text truncate text-left text-meta pointer-coarse:self-stretch',
                             entry.done ? 'text-slate-600 line-through' : 'text-slate-700',
                           )}
                         >
@@ -2334,7 +2391,7 @@ export function ItemPanel({ itemId }: Props) {
                         aria-expanded={personEntry === entry.id}
                         aria-haspopup="listbox"
                         className={cn(
-                          'grid h-6 w-6 shrink-0 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500',
+                          'tap no-hover:opacity-100 grid h-6 w-6 shrink-0 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500',
                           entry.assigneeId ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
                         )}
                       >
@@ -2407,7 +2464,7 @@ export function ItemPanel({ itemId }: Props) {
                         aria-label={`Due date for ${entry.text}`}
                         aria-expanded={dateEntry === entry.id}
                         aria-haspopup="dialog"
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500"
+                        className="tap no-hover:opacity-100 grid h-6 w-6 shrink-0 place-items-center rounded text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500"
                       >
                         <CalendarDays size={13} aria-hidden />
                       </button>
@@ -2425,7 +2482,7 @@ export function ItemPanel({ itemId }: Props) {
                         onClick={() => removeChecklistEntry(item.id, entry.id)}
                         title="Remove"
                         aria-label={`Remove ${entry.text}`}
-                        className="shrink-0 text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-rose-600"
+                        className="tap flex shrink-0 items-center justify-center text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100 no-hover:opacity-100"
                       >
                         <X size={13} />
                       </button>
@@ -2441,12 +2498,12 @@ export function ItemPanel({ itemId }: Props) {
                       if (e.key === 'Enter') addSubtask()
                     }}
                     placeholder="Add a sub-task…"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
                   />
                   <button
                     disabled={newSubtask.trim().length === 0}
                     onClick={addSubtask}
-                    className="flex shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-meta font-medium text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+                    className="tap flex shrink-0 items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-meta font-medium text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <Plus size={12} /> Add
                   </button>
@@ -2522,7 +2579,7 @@ export function ItemPanel({ itemId }: Props) {
                           : 'Objectives live on a portfolio board'
                       }
                       className={cn(
-                        'flex w-full items-center gap-2 bg-indigo-50/60 px-2.5 py-2 text-left transition',
+                        'flex w-full items-center gap-2 bg-indigo-50/60 px-2.5 py-2 text-left transition pointer-coarse:min-h-11',
                         onPortfolioBoard ? 'hover:bg-indigo-50' : 'cursor-default',
                       )}
                     >
@@ -2546,7 +2603,7 @@ export function ItemPanel({ itemId }: Props) {
                         key={node.id}
                         onClick={() => openOrGo(node.id)}
                         title={`Open ${node.title}${there ? ` — on ${there.name}` : ''}`}
-                        className="group flex w-full items-center gap-2 px-2.5 py-2 text-left transition hover:bg-slate-50"
+                        className="group flex w-full items-center gap-2 px-2.5 py-2 text-left transition hover:bg-slate-50 pointer-coarse:min-h-11"
                       >
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: typeColor(node.typeId) }} />
                         <span className="min-w-0 flex-1 truncate text-meta text-slate-700">{node.title}</span>
@@ -2592,7 +2649,7 @@ export function ItemPanel({ itemId }: Props) {
                           done: hierarchy.progress.done,
                         }}
                       />
-                      <div className="mt-2 grid grid-cols-4 gap-1">
+                      <div className="mt-2 grid grid-cols-4 gap-1 phone:grid-cols-2 phone:gap-y-2">
                         {STAGE_ORDER.map((stage) => (
                           <div key={stage} data-hierarchy-stage={stage} className="min-w-0 text-center" title={`${STAGE_LABELS[stage]}: ${stageCount(hierarchy.progress, stage)}`}>
                             <div className="text-body font-semibold tabular-nums text-slate-800">{stageCount(hierarchy.progress, stage)}</div>
@@ -2622,7 +2679,7 @@ export function ItemPanel({ itemId }: Props) {
                             title={canFilter ? `${flag.why} Click to show the children that carry it.` : flag.why}
                             onClick={() => setHierarchyFlag(active ? null : flag.key)}
                             className={cn(
-                              'rounded-full border px-2 py-0.5 text-micro font-medium transition disabled:cursor-default disabled:opacity-75',
+                              'rounded-full border px-2 py-0.5 text-micro font-medium transition disabled:cursor-default disabled:opacity-75 pointer-coarse:min-h-11 pointer-coarse:px-3',
                               flag.tone === 'risk'
                                 ? 'border-rose-200 bg-rose-50 text-rose-700'
                                 : 'border-amber-200 bg-amber-50 text-amber-800',
@@ -2751,7 +2808,7 @@ export function ItemPanel({ itemId }: Props) {
                 noun="item"
                 emptyLabel="Nothing is available to depend on."
                 noMatchLabel="No item matches."
-                triggerClassName="w-full"
+                triggerClassName="w-full pointer-coarse:min-h-11"
               />
               <p className="text-micro text-slate-600">A link records a dependency; it does not block the card.</p>
             </Section>
@@ -2774,7 +2831,7 @@ export function ItemPanel({ itemId }: Props) {
                         }}
                         title={here ? 'This board' : `Go to ${b?.name ?? 'board'}`}
                         className={cn(
-                          'flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition',
+                          'flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition pointer-coarse:min-h-11',
                           here ? 'border-slate-200 bg-slate-50' : 'border-slate-200 hover:border-indigo-300 hover:bg-indigo-50',
                         )}
                       >
@@ -2829,7 +2886,7 @@ export function ItemPanel({ itemId }: Props) {
           purpose: `item.comment` is a Viewer's, so the one control a read-only role keeps is the
           one it may actually use. An archived card takes no new notes. */}
       {tab === 'comments' && !archived && (
-      <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-2.5">
+      <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-2.5 short:sticky short:bottom-0 short:z-10">
         <div className="relative flex items-center gap-2">
           {mentionOpen && mention && (
             <div
@@ -2906,22 +2963,134 @@ export function ItemPanel({ itemId }: Props) {
             aria-autocomplete="list"
             aria-expanded={mentionOpen}
             aria-controls={mentionOpen ? 'mention-picker' : undefined}
-            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400"
+            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
           />
           <button
             disabled={note.trim().length === 0}
             onClick={sendNote}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-meta font-semibold text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+            className="tap flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-meta font-semibold text-white transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-40"
           >
             <Send size={13} /> Send
           </button>
         </div>
         <div className="mt-1.5 flex items-center justify-between px-0.5 text-micro text-slate-600">
-          <span>Enter to send · @ to mention</span>
+          {/* A finger has no Enter key to learn: the Send button says it. */}
+          <span>
+            <span className="pointer-coarse:hidden">Enter to send · </span>@ to mention
+          </span>
           <span>Markdown</span>
         </div>
       </div>
       )}
     </aside>
+  )
+}
+
+/**
+ * The card's column, named, and the columns of its flow to move it to.
+ *
+ * A Status says where the work stands; this says where the card sits, and is the way to move it by
+ * name — on any device, and on a phone the way that needs no drag across columns that are not on
+ * screen. The choice goes through the same move a drop and the card menu's Move to make, so a WIP
+ * limit, a reason and the feedback all apply. A phone lists the columns in a sheet;
+ * a wider window drops a list under the control, as Type does.
+ */
+function ColumnControl({ itemId, boardId, disabled }: { itemId: string; boardId: string; disabled: boolean }) {
+  const lanes = useStore((s) => s.lanes)
+  const flows = useStore((s) => s.flows)
+  const placements = useStore((s) => s.placements)
+  const moveCard = useStore((s) => s.moveCard)
+  const phone = usePhone()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open || phone) return
+    const away = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+    }
+    // The list is the topmost thing in the panel: Escape closes it and goes no further, so neither
+    // the panel's dialog on a short screen nor the app's own Escape closes the card with it. On the
+    // capture phase, because both of those listen on the document and the window.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', escape, true)
+    }
+  }, [open, phone])
+
+  const laneId = placementOn(placements, itemId, boardId)?.laneId
+  const flowId = lanes.find((l) => l.id === laneId)?.flowId
+  // A card read on another board, or sitting outside a cards flow, has no column here to change.
+  if (!laneId || !flowId || flows.find((f) => f.id === flowId)?.kind !== 'cards') return null
+  const columns = moveTargets(lanes, flowId)
+  const current = columns.find((c) => c.id === laneId)
+  if (!current) return null
+
+  const choose = (to: string) => {
+    if (to === laneId) {
+      setOpen(false)
+      return
+    }
+    closeThen(() => setOpen(false), () => moveCard(itemId, boardId, to))
+  }
+
+  return (
+    <>
+      <Field label="Column">
+        <div ref={ref} className="relative min-w-0">
+          <button
+            type="button"
+            aria-label={`Column: ${current.name}`}
+            aria-haspopup={phone ? 'dialog' : 'listbox'}
+            aria-expanded={open}
+            disabled={disabled}
+            onClick={() => setOpen((o) => !o)}
+            className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400 disabled:cursor-not-allowed disabled:opacity-60')}
+          >
+            <span data-column-name className="min-w-0 truncate text-meta text-slate-800">
+              {current.name}
+            </span>
+            <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', open && !phone && 'rotate-180')} />
+          </button>
+          {open && !phone && (
+            <div
+              role="listbox"
+              aria-label="Column"
+              className="absolute left-0 z-20 mt-1 max-h-72 w-max min-w-full max-w-[18rem] overflow-y-auto rounded-lg border border-slate-200 bg-white py-0.5 shadow-lg"
+            >
+              {columns.map((column) => (
+                <button
+                  key={column.id}
+                  type="button"
+                  role="option"
+                  aria-selected={column.id === laneId}
+                  onClick={() => choose(column.id)}
+                  className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
+                >
+                  <span className="flex-1 truncate">{column.name}</span>
+                  {column.id === laneId && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </Field>
+      {/* Outside the field: a field is a label, and a press on the sheet's veil inside one would be
+          handed on to the control it labels — closing the sheet and opening it again. */}
+      {phone && (
+        <Sheet open={open} onClose={() => setOpen(false)} title="Column" menu>
+          {columns.map((column) => (
+            <SheetItem key={column.id} label={column.name} checked={column.id === laneId} onSelect={() => choose(column.id)} />
+          ))}
+        </Sheet>
+      )}
+    </>
   )
 }

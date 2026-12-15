@@ -6,11 +6,60 @@
  * of its render path (task 270).
  */
 
-import type { ReactNode } from 'react'
-import { ArrowRight } from 'lucide-react'
+import type { ReactNode, RefObject } from 'react'
+import { ArrowRight, X } from 'lucide-react'
 import type { HierarchyProgress } from '@/domain/initiativeHierarchy'
 import type { Stage } from '@/domain/types'
+import { useDialogFocus } from '@/lib/useDialogFocus'
 import { cn } from '@/lib/utils'
+import { useHandheld } from '@/lib/viewport'
+
+/**
+ * A side panel on a handheld screen: the whole screen, its own edges clear of the notch and the
+ * home indicator. On a wide window the same `<aside>` is the column it always was — every class
+ * here is under `handheld:`. Above the top bar and the view bar, below a dialog or a sheet the
+ * panel itself opens. The card panel, the filters and the activity sit one step above My work, so a
+ * card opened from My work covers it and closing the card shows My work again.
+ */
+export const PANEL_LAYER =
+  'handheld:fixed handheld:inset-0 handheld:h-auto handheld:w-auto handheld:max-w-none handheld:border-0 handheld:shadow-none handheld:pt-[var(--safe-top)] handheld:pr-[var(--safe-right)] handheld:pb-[var(--safe-bottom)] handheld:pl-[var(--safe-left)]'
+
+/**
+ * What a side panel is on a handheld screen: a modal dialog. The caret goes in and comes back to
+ * what opened it, Tab stays inside, Escape closes it once whatever inside has had its say. The
+ * returned props make the `<aside>` the dialog; on a wide window there are none, and the panel is
+ * the column beside the board it always was. The page behind is made inert by the shell.
+ */
+export function usePanelLayer(
+  ref: RefObject<HTMLElement | null>,
+  onClose: () => void,
+): { role?: 'dialog'; 'aria-modal'?: true } {
+  const handheld = useHandheld()
+  // The caret lands on the panel's header, not its first control: a ring on the first button says
+  // that button was chosen, and it was not. Tab goes on from there.
+  useDialogFocus(ref, onClose, handheld, '[data-panel-start]', true)
+  return handheld ? { role: 'dialog', 'aria-modal': true } : {}
+}
+
+/**
+ * A side panel's Close. Inside the dialog a handheld screen makes of the panel it is plain "Close",
+ * the dialog's name saying what closes; beside the board it names the panel, since two can be open.
+ */
+export function PanelClose({ label, onClick, ...data }: { label: string; onClick: () => void } & Record<`data-${string}`, unknown>) {
+  const handheld = useHandheld()
+  return (
+    <button
+      type="button"
+      {...data}
+      onClick={onClick}
+      title={label}
+      aria-label={handheld ? 'Close' : label}
+      className="tap grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+    >
+      <X size={16} aria-hidden />
+    </button>
+  )
+}
 
 /**
  * When something happened, as a person says it: today, yesterday, or the date.
@@ -44,10 +93,12 @@ export function IconButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       title={title}
+      aria-label={title}
       className={cn(
-        'grid h-7 w-7 place-items-center rounded-lg transition',
+        'tap grid h-7 w-7 shrink-0 place-items-center rounded-lg transition',
         danger
           ? 'text-slate-500 hover:bg-rose-50 hover:text-rose-600'
           : active

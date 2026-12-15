@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { PANEL_LAYER, PanelClose, usePanelLayer } from './item-panel/parts'
 import { AtSign, Ban, Check, PanelRight, TriangleAlert, UserRound, X } from 'lucide-react'
 import { BandBadge } from './BandBadge'
 import { DueChip } from './DueChip'
@@ -112,29 +113,29 @@ export function MyWorkView() {
           ? 'watch'
           : undefined
 
+  const panelRef = useRef<HTMLElement>(null)
+  const layer = usePanelLayer(panelRef, () => setMyWork(false))
+
   return (
     <aside
+      ref={panelRef}
       data-my-work
+      data-panel="mywork"
       aria-label="My work"
-      className="flex h-full min-h-0 w-[420px] shrink-0 flex-col border-l-2 border-sky-300 bg-slate-50"
+      {...layer}
+      className={cn('flex h-full min-h-0 w-[420px] shrink-0 flex-col border-l-2 border-sky-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[45]')}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50/90 px-3 py-2">
+      <div data-panel-start tabIndex={-1} className="flex shrink-0 items-center gap-2 outline-none border-b border-sky-200 bg-sky-50/90 px-3 py-2 handheld:py-1.5 handheld:pr-2">
         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-sky-100 text-sky-700 ring-1 ring-sky-200">
           <UserRound size={13} />
         </span>
-        <span className="text-body font-semibold text-slate-900">My work</span>
-        <span className="text-meta text-slate-600">
+        <h2 className="shrink-0 text-body font-semibold text-slate-900">My work</h2>
+        <span className="min-w-0 truncate text-meta text-slate-600">
           {total} assigned item{total === 1 ? '' : 's'}
           {total > 0 ? ` on ${groups.length} board${groups.length === 1 ? '' : 's'}` : ''}
         </span>
-        <button
-          onClick={() => setMyWork(false)}
-          aria-label="Close My work"
-          title="Close My work"
-          className="ml-auto rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
-        >
-          <X size={15} />
-        </button>
+        <span className="ml-auto" />
+        <PanelClose label="Close My work" onClick={() => setMyWork(false)} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -151,7 +152,7 @@ export function MyWorkView() {
                 value={meUserId ?? ''}
                 onChange={(e) => setUser(e.target.value || undefined)}
                 aria-label="Whose work to show"
-                className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-sky-300"
+                className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-sky-300 pointer-coarse:min-h-11"
               >
                 <option value="">— no one picked —</option>
                 {users.map((u) => (
@@ -197,7 +198,7 @@ export function MyWorkView() {
                       onClick={() => dismiss(mention)}
                       aria-label={`Dismiss mention on ${mention.item.title}`}
                       title="Dismiss this mention"
-                      className="absolute right-1.5 top-1.5 flex h-8 items-center gap-1 rounded px-2 text-micro font-medium text-slate-500 opacity-70 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-rose-300 group-hover:opacity-100 pointer-coarse:h-10"
+                      className="absolute right-1.5 top-1.5 flex h-8 items-center gap-1 rounded-md px-2 text-micro font-medium text-slate-500 opacity-70 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-rose-300 group-hover:opacity-100 pointer-coarse:h-11 no-hover:opacity-100"
                     >
                       <span>Dismiss</span>
                       <X size={12} />
@@ -230,7 +231,7 @@ export function MyWorkView() {
                   <button
                     key={u.id}
                     onClick={() => setUser(u.id)}
-                    className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-meta font-medium text-slate-700 transition hover:border-sky-300 hover:text-sky-700"
+                    className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-meta font-medium text-slate-700 transition hover:border-sky-300 hover:text-sky-700 pointer-coarse:min-h-11"
                     title={`Show ${u.name}'s work`}
                   >
                     <span className="grid h-4 w-4 place-items-center rounded-full bg-slate-700 text-micro font-bold text-white">{initialsOf(u.name)}</span>
@@ -302,7 +303,7 @@ export function MyWorkView() {
                               {type?.name ?? 'Item'}
                             </span>
                             {e.item.blocked && (
-                              <span className="flex shrink-0 items-center gap-0.5 rounded bg-rose-100 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-rose-700">
+                              <span className="flex shrink-0 items-center gap-0.5 rounded-md bg-rose-100 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-rose-700">
                                 <Ban size={10} /> Blocked
                               </span>
                             )}
@@ -311,7 +312,7 @@ export function MyWorkView() {
                                 narrowed the board. */}
                             <DueChip item={e.item} complete={e.isResolved} />
                             {e.isResolved && (
-                              <span className="flex shrink-0 items-center gap-0.5 rounded bg-emerald-100 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-emerald-800">
+                              <span className="flex shrink-0 items-center gap-0.5 rounded-md bg-emerald-100 px-1.5 py-px text-micro font-bold uppercase tracking-wide text-emerald-800">
                                 <Check size={10} /> Done
                               </span>
                             )}

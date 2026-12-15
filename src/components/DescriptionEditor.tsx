@@ -177,7 +177,7 @@ export function DescriptionEditor({
       )}
     >
       {!locked && (
-        <div className="flex items-center gap-0.5 border-b border-slate-200 bg-slate-50/80 px-1.5 py-1">
+        <div data-dense className="flex items-center gap-0.5 border-b border-slate-200 bg-slate-50/80 px-1.5 py-1 pointer-coarse:gap-1">
           <Tool label="Bold" pressed={active.bold} onPress={() => editor?.chain().focus().toggleBold().run()}>
             <Bold size={13} />
           </Tool>
@@ -217,6 +217,7 @@ export function DescriptionEditor({
             event.preventDefault()
             applyLink()
           }}
+          data-dense
           className="flex items-center gap-1 border-b border-slate-200 bg-slate-50/80 px-1.5 py-1"
         >
           <input
@@ -231,11 +232,11 @@ export function DescriptionEditor({
             }}
             aria-label="Link address"
             placeholder="https://…"
-            className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-micro outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-300"
+            className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-micro outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-300"
           />
           <button
             type="submit"
-            className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-micro font-medium text-white transition hover:bg-slate-900"
+            className="shrink-0 rounded-md bg-slate-800 px-1.5 py-0.5 text-micro font-medium text-white transition hover:bg-slate-900 pointer-coarse:min-h-9 pointer-coarse:px-3"
           >
             Add
           </button>
@@ -243,7 +244,7 @@ export function DescriptionEditor({
             type="button"
             onClick={cancelLink}
             aria-label="Cancel link"
-            className="grid h-5 w-5 shrink-0 place-items-center rounded text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
+            className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 pointer-coarse:h-9 pointer-coarse:w-9"
           >
             <X size={12} />
           </button>
@@ -294,7 +295,7 @@ function Tool({
       onPointerDown={(event) => event.preventDefault()}
       onClick={onPress}
       className={cn(
-        'grid h-6 w-6 shrink-0 place-items-center rounded text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 disabled:opacity-40',
+        'grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 disabled:opacity-40 pointer-coarse:h-9 pointer-coarse:w-9',
         pressed && 'bg-slate-200 text-slate-900',
       )}
     >
