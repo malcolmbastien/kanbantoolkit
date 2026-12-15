@@ -29,7 +29,7 @@ export function WorkflowToggle({
       aria-label={`${verb} ${name}`}
       title={`${verb} ${name}`}
       className={cn(
-        'grid h-7 w-7 shrink-0 place-items-center rounded text-slate-600 transition hover:bg-slate-200 hover:text-slate-800 pointer-coarse:h-9 pointer-coarse:w-9',
+        'tap grid h-7 w-7 shrink-0 place-items-center rounded-md text-slate-600 transition hover:bg-slate-200 hover:text-slate-800',
         className,
       )}
     >

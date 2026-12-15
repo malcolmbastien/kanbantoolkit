@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { WorkflowToggle } from './WorkflowToggle'
+import { StripSlot } from './board/ColumnStrip'
 
 /**
  * The header of a workflow band — the shelf that names a flow, folds it away and carries its
@@ -57,12 +58,15 @@ export function WorkflowHeader({
 }) {
   return (
     <div
+      data-flow-header
       className={cn(
-        'flex min-h-flow-head items-center justify-between gap-2 rounded-md border border-slate-200/70 bg-white/80 px-1.5 backdrop-blur-sm',
+        // Wraps only for the column strip: on a handheld screen a flow's columns are named on a second
+        // line of the same sticky shelf, and in a wide window that line is empty and takes no room.
+        'flex min-h-flow-head flex-wrap items-center justify-between gap-x-2 rounded-md border border-slate-200/70 bg-white/80 px-1.5 backdrop-blur-sm',
         sticky && 'sticky top-0 z-20',
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
         {onToggle && <WorkflowToggle name={name} collapsed={collapsed ?? false} onToggle={onToggle} className="h-6 w-6" />}
         <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} />
         <h2
@@ -72,7 +76,7 @@ export function WorkflowHeader({
           {title}
         </h2>
         {description !== undefined && description !== null && (
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
             {typeof description === 'string' ? (
               <span className="min-w-0 truncate text-meta text-slate-600">{description}</span>
             ) : (
@@ -81,7 +85,8 @@ export function WorkflowHeader({
           </div>
         )}
       </div>
-      {right && <div className="flex shrink-0 items-center gap-1">{right}</div>}
+      {right && <div className="flex shrink-0 items-center gap-1 short:order-2">{right}</div>}
+      <StripSlot name={name} />
     </div>
   )
 }

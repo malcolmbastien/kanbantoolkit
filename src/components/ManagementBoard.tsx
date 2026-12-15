@@ -4,6 +4,7 @@ import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BandBadge } from './BandBadge'
 import { BoardSummary } from './BoardSummary'
 import { WorkflowHeader } from './WorkflowHeader'
+import { StripScope } from './board/ColumnStrip'
 import { DetailButton, DetailDial } from './DetailDial'
 import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
 import { Sheet } from './Sheet'
@@ -85,6 +86,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
     const dot = tone === 'band' ? accent.dot : 'bg-slate-400'
     return (
       <section key={key} className="space-y-2">
+        <StripScope>
         <WorkflowHeader
           name={name}
           collapsed={collapsible ? isCollapsed : undefined}
@@ -98,6 +100,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
           sticky={tone === 'band'}
         />
         {!isCollapsed && <div>{body}</div>}
+        </StripScope>
       </section>
     )
   }
@@ -220,6 +223,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
               return (
                 <div key={t.id} data-linked-board={t.id} className="space-y-2">
                   {/* Each band is a flow of its own, with its own strip. */}
+                  <StripScope>
                   <WorkflowHeader
                     name={t.name}
                     collapsed={isCollapsed ?? false}
@@ -264,6 +268,7 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                     }
                   />
                   {!isCollapsed && <BoardSummary boardId={t.id} viewedBoardId={board.id} variant="initiatives" />}
+                  </StripScope>
                 </div>
               )
             })}

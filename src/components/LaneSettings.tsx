@@ -30,7 +30,7 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
         onBlur={() => setPos(null)}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'grid h-6 w-6 shrink-0 place-items-center rounded transition pointer-coarse:h-9 pointer-coarse:w-9',
+          'tap grid h-6 w-6 shrink-0 place-items-center rounded-md transition',
           onDark
             ? 'text-white/80 hover:bg-white/15 hover:text-white'
             : 'text-slate-600 hover:bg-slate-200 hover:text-slate-700',

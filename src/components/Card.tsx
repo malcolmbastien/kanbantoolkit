@@ -552,7 +552,7 @@ function DependencyCount({
       : 'Open hierarchy and connections'
   const attention = dependencyTone(items) === 'attention'
   const shape = cn(
-    'flex shrink-0 items-center rounded py-0.5 text-micro font-semibold tabular-nums ring-1 transition',
+    'flex shrink-0 items-center rounded-md py-0.5 text-micro font-semibold tabular-nums ring-1 transition pointer-coarse:inline-flex pointer-coarse:min-h-6 pointer-coarse:min-w-6 pointer-coarse:justify-center',
     open
       ? 'bg-indigo-100 text-indigo-800 ring-indigo-300'
       : attention

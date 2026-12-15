@@ -9,6 +9,7 @@ import { ConnectionsLinks } from './ConnectionsLinks'
 import { InlineEdit } from './InlineEdit'
 import { BoardSummary } from './BoardSummary'
 import { BoundaryWorkflow } from './BoundaryWorkflow'
+import { StripScope } from './board/ColumnStrip'
 // A coordination surface is for a programme or portfolio board; a team board should not download
 // it to draw a column of cards. Boundary work stays static: it is a section of the board on first
 // paint, and a placeholder that changes height after it loads moves the bottom of the board under
@@ -333,6 +334,7 @@ export function BoardView({ requestMove }: Props) {
         {/* A flow's header sits close over its own columns and further from the flow above: the
             body carries 4px of its own, so the pair reads as one band. */}
         <section className="space-y-0.5">
+          <StripScope>
           <WorkflowHeader
             name="Initiatives workflow"
             collapsed={initiativesCollapsed}
@@ -353,6 +355,7 @@ export function BoardView({ requestMove }: Props) {
               the board's kinds. Without it a team board's initiatives were read as somebody else's
               band: a kind could be set and stored, and the card never grew the header that says so. */}
           {!initiativesCollapsed && <BoardSummary boardId={boardId} variant="initiatives" interactive={editable} />}
+          </StripScope>
         </section>
 
         {/* Cards flows — the team's own column sets, one band each. Stacked rather than tabbed:
@@ -371,6 +374,7 @@ export function BoardView({ requestMove }: Props) {
               data-flow-name={name}
               aria-label={`${name} — cards flow`}
             >
+              <StripScope>
               <WorkflowHeader
                 name={name}
                 collapsed={collapsed}
@@ -457,6 +461,7 @@ export function BoardView({ requestMove }: Props) {
               {!collapsed && (
                 <BoardCanvas boardId={boardId} flowId={flow.id} interactive={editable} onMove={requestMove} />
               )}
+              </StripScope>
             </section>
           )
         })}

@@ -109,7 +109,12 @@
   --spacing-flow-head: 32px; /* a workflow's own header line: a little taller than its columns */
   --spacing-cell-floor: 56px; /* an empty cell: still a place to drop */
   --spacing-cell-floor-tight: 36px; /* … at Compact */
+  --spacing-cell-floor-mini: 32px; /* … at Mini */
   --spacing-compact-row: 24px; /* a Compact card: one line */
+  /* One column of a flow on a handheld screen: wide enough to read a card, narrow enough that the
+     next column's edge stays in view and says there is more. */
+  --spacing-lane-page: min(86vw, 22rem);
+  --spacing-lane-min: 176px; /* the narrowest a lane may get */
 }
 
 /*
