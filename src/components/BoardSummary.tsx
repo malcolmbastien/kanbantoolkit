@@ -24,7 +24,6 @@ import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib
 import { cn } from '@/lib/utils'
 import { announce } from '@/lib/announce'
 import {
-  AlertTriangle,
   ArrowLeftRight,
   BetweenHorizontalStart,
   ChevronDown,
@@ -43,13 +42,7 @@ import { useDrag } from '@/lib/drag'
 import type { IssueType, Item, Lane, Stage } from '@/domain/types'
 import { initiativesFlow } from '@/domain/flows'
 import { childSymbols } from './childSymbols'
-
-/**
- * A lane header row: the name truly centred, with the WIP count and any edit controls pinned
- * right. The side columns are `1fr` each and the middle sizes to the name, so the centring
- * holds whether or not a lane carries a count or is being edited.
- */
-const HEAD_ROW = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1'
+import { HEAD_CTL, HEAD_ROW, LANE_COUNT, LANE_HEAD, LANE_SUBTITLE, LANE_TITLE, WipBand } from './board/LaneBox'
 
 /** Why a cell under an initiative in the air will not take it. */
 interface DropRefusal {
@@ -546,7 +539,7 @@ export function BoardSummary({
       ref={flowRef}
       data-workflow="initiatives"
       data-drop-refusal={previewRefusal ? '' : undefined}
-      className={cn('relative flex gap-2 px-2 py-1.5', previewRefusal && 'cursor-not-allowed')}
+      className={cn('relative flex gap-board-gap px-2 py-1', previewRefusal && 'cursor-not-allowed')}
       style={lift && dragStartHeight.current !== null ? { minHeight: dragStartHeight.current } : undefined}
     >
       {lift && (
@@ -701,21 +694,30 @@ function Cell({
   // the name its own ground without becoming a card: the work below stays the brightest plane.
   const over = wip === 'over'
   const atLimit = wip === 'at'
+  // Only a breach paints a solid bar; a stage header is a tint with dark text — the same header
+  // the cards flow draws, so a column reads as the same object on either workflow.
   const head = cn(
-    'mx-1 mt-1 mb-1 gap-1.5 rounded-md px-2.5 py-1.5',
+    LANE_HEAD,
+    editable && 'pb-1',
     over
-      ? WIP_SURFACE.over.header
+      ? cn(WIP_SURFACE.over.header, 'border-0 ring-1 ring-inset ring-rose-300')
       : isSection && stage
-        ? cn('shadow-sm', STAGE_COLUMN[stage].header)
+        ? STAGE_COLUMN[stage].header
         : 'border border-slate-200 bg-white/75 text-slate-700',
   )
+  const ctlTone = over
+    ? 'text-white/85 hover:bg-white/15 hover:text-white'
+    : isSection && stage
+      ? STAGE_COLUMN[stage].fold
+      : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
+  const titleType = isSection ? LANE_TITLE : LANE_SUBTITLE
   const headCount = over
-    ? cn('rounded-full px-1.5 py-0.5 font-bold', WIP_PILL.over)
+    ? cn('font-bold', WIP_PILL.over)
     : atLimit
-      ? cn('rounded-full px-1.5 py-0.5 font-bold', WIP_PILL.at)
+      ? cn('font-bold', WIP_PILL.at)
       : isSection && stage
-        ? cn('rounded-full px-1.5 py-0.5 font-bold', STAGE_COLUMN[stage].count)
-        : 'rounded-full bg-white/70 px-1.5 py-0.5 font-semibold text-slate-600 ring-1 ring-slate-300/60'
+        ? cn('font-bold', STAGE_COLUMN[stage].count)
+        : 'bg-white/70 font-semibold text-slate-600 ring-1 ring-slate-300/60'
   const countTitle = over
     ? `Over its WIP limit — ${count} initiative${count === 1 ? '' : 's'}, limit ${lane.wipLimit}`
     : atLimit
@@ -799,14 +801,8 @@ function Cell({
       data-section-id={sectionId}
     >
       <div className={head} data-lane-header>
-        {over && (
-          <div
-            aria-hidden
-            data-wip-stripe="over"
-            className="-mx-2.5 -mt-1.5 mb-1.5 h-2.5 rounded-t-md"
-            style={{ backgroundImage: WIP_SURFACE.over.hazard }}
-          />
-        )}
+        {/* The limit's band belongs to the header's top edge, as on the cards flow. */}
+        {wip && <WipBand wip={wip} />}
         {/* The same three slots the cards workflow uses: the fold control left, the name
             centred, the count and any edit controls right. The left slot was a spacer, which is
             what put this workflow's fold control over on the right with the editing. */}
@@ -818,15 +814,10 @@ function Cell({
                 e.stopPropagation()
                 toggleCollapse(lane.id)
               }}
-              className={cn(
-                'grid h-6 w-6 shrink-0 place-items-center rounded transition pointer-coarse:h-9 pointer-coarse:w-9',
-                isSection
-                  ? 'text-white/80 hover:bg-white/15 hover:text-white'
-                  : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800',
-              )}
+              className={cn(HEAD_CTL, ctlTone)}
               title={collapsedLanes[lane.id] === true ? 'Expand' : 'Collapse column'}
             >
-              {collapsedLanes[lane.id] === true ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+              {collapsedLanes[lane.id] === true ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
             </button>
           )}
         </span>
@@ -838,24 +829,24 @@ function Cell({
             onSave={(name) => renameLane(lane.id, name)}
             ariaLabel={`Rename ${lane.name}`}
             title="Rename this lane"
-            // Bigger than its row, like the board's headers: the negative margin cancels the
-            // padding, so the field is easier to hit and its text has not moved.
+            // Bigger than its row, like the board's headers: the same height its controls use.
             className={cn(
-              'w-full self-stretch -my-0.5 rounded py-0.5 text-center text-meta font-bold uppercase leading-tight tracking-wide transition',
-              isSection ? 'text-white hover:bg-white/15' : 'text-slate-700 hover:bg-slate-900/5',
+              titleType,
+              'w-full self-stretch rounded-md text-center leading-tight transition',
+              over ? 'text-white hover:bg-white/15' : 'text-slate-700 hover:bg-slate-900/5',
             )}
-            inputClassName="w-full self-stretch -my-0.5 rounded bg-white px-1 py-0.5 text-center text-meta font-semibold uppercase leading-tight tracking-wide text-slate-900 outline-none ring-1 ring-inset ring-indigo-300"
+            inputClassName={cn(
+              'w-full self-stretch rounded-md bg-white px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300',
+              titleType,
+            )}
           />
         ) : (
-          <span className="text-center text-meta font-bold uppercase leading-tight tracking-wide">
-            {lane.name}
-          </span>
+          <span className={titleType}>{lane.name}</span>
         )}
         <span className="flex items-center justify-end gap-1">
-          {over && <AlertTriangle size={12} className="shrink-0 text-yellow-300" aria-label="Over its WIP limit" />}
           <span
             data-lane-count
-            className={cn('shrink-0 text-micro font-semibold tabular-nums', headCount)}
+            className={cn(LANE_COUNT, headCount)}
             title={countTitle}
           >
             {count}{isSection && lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
@@ -922,18 +913,6 @@ function Cell({
           )}
         </span>
         </div>
-        {wip && (
-          <div
-            data-wip-label={wip}
-            className={cn(
-              '-mx-2.5 -mb-1.5 mt-1.5 rounded-b-md border-t px-2.5 py-1 text-center text-micro',
-              over ? 'font-bold uppercase tracking-wide' : 'font-medium',
-              WIP_SURFACE[wip].rule,
-            )}
-          >
-            {WIP_SURFACE[wip].label}
-          </div>
-        )}
       </div>
 
       {/* Every cell is a drop target, and says which section it belongs to: an initiative never
@@ -945,8 +924,8 @@ function Cell({
         aria-label={`${lanePath(lanes, lane.id).join(' / ') || lane.name || 'Cell'} — ${count} initiative${count === 1 ? '' : 's'}`}
         className={
           detail === 'mini'
-            ? 'flex min-h-[96px] min-w-0 flex-1 flex-row flex-wrap content-start gap-1 p-1.5'
-            : 'flex min-h-[96px] min-w-0 flex-1 flex-col gap-2 p-1.5'
+            ? 'flex min-h-cell-floor min-w-0 flex-1 flex-row flex-wrap content-start gap-1 p-1'
+            : 'flex min-h-cell-floor min-w-0 flex-1 flex-col gap-card-gap p-1'
         }
       >
         {children}

@@ -696,7 +696,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   // already carries the state, and an empty box in the middle of the card is noise.
   const blockedAlert = item.blocked && !complete && item.blockedReason ? (
     <span
-      className="flex w-full items-start gap-2 rounded-md bg-white px-2.5 py-2 text-slate-800 shadow-sm ring-1 ring-rose-200"
+      className="flex w-full items-start gap-1.5 rounded-md bg-white px-2 py-1.5 text-slate-800 shadow-sm ring-1 ring-rose-200"
       title={`Blocked: ${item.blockedReason}`}
     >
       <Ban size={14} className="mt-0.5 shrink-0 text-rose-600" />
@@ -796,7 +796,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         onClick={openOnClick}
         onContextMenu={openOnContextMenu}
         className={cn(
-          'group relative flex min-h-[76px] w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs transition',
+          'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs transition',
           blocked ? 'bg-rose-50' : 'bg-white',
           cardEdges,
           summary.done && 'bg-slate-50',
@@ -829,7 +829,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           />
         )}
         {wide && kind && <KindBand kind={kind} />}
-        <div className="flex items-center gap-1.5 px-2 pb-1 pt-2.5">
+        <div className="flex items-center gap-1.5 px-card-pad pb-0.5 pt-2">
           {!wide && type.id !== NONE_TYPE_ID && (
             <span
               className="inline-flex min-h-[18px] min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-micro font-bold uppercase tracking-wide"
@@ -879,7 +879,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
 
         <div
           className={cn(
-            'line-clamp-2 break-words px-2 pt-0.5 text-body font-semibold leading-snug',
+            'line-clamp-2 break-words px-card-pad pt-0.5 text-meta font-semibold leading-snug',
             summary.done ? 'text-slate-700' : 'text-slate-900',
           )}
         >
@@ -887,14 +887,14 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         </div>
 
         {summaryStages && (
-          <div className="px-2 pt-1">
+          <div className="px-card-pad pt-0.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-micro text-slate-500">
                 {summaryStages.total} {summaryStages.total === 1 ? 'item' : 'items'} below
               </span>
               {summaryPercent !== undefined && (
                 <span
-                  className="text-body font-bold tabular-nums"
+                  className="text-meta font-bold tabular-nums"
                   style={{ color: summaryPercent >= 100 ? '#047857' : summaryPercent > 0 ? '#4338ca' : '#475569' }}
                   title="Share of the work below that is done"
                 >
@@ -909,7 +909,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         <div
           data-card-footer={summaryFoot ? '' : undefined}
           className={cn(
-            'mt-auto flex items-end justify-between gap-2 px-2 pb-1.5 pt-1',
+            'mt-auto flex items-center justify-between gap-2 px-card-pad pb-1 pt-0.5',
             summaryFoot && cn('border-t', footerSurface(blocked, Boolean(summary.done))),
           )}
         >
@@ -1172,11 +1172,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             where a kind is changed. */}
         {kind && <KindBand kind={kind} />}
 
-        <div className="flex flex-1 flex-col gap-2 p-3">
+        <div className="flex flex-1 flex-col gap-1.5 px-card-pad pb-1.5 pt-2">
           {/* The title, at the size the reading happens at. Beside it the one small judgement it
               carries: priority. */}
           <div className="flex items-start gap-2">
-            <span className={cn('min-w-0 flex-1 line-clamp-3 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
+            <span className={cn('min-w-0 flex-1 line-clamp-3 break-words text-body font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
               {item.title}
             </span>
             <span className="flex shrink-0 items-center gap-1.5 pt-1">
@@ -1288,7 +1288,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           <div
             data-card-footer
             className={cn(
-              'mt-auto flex items-center justify-between gap-2 border-t px-3 py-1.5',
+              'mt-auto flex items-center justify-between gap-2 border-t px-card-pad py-1',
               footerSurface(blocked, Boolean(summary.done)),
             )}
           >
@@ -1350,7 +1350,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         // Flat and quiet: a hairline border and white surface. The type is a chip in the identity
         // row, not a rail: a coloured edge on every card competed with the one edge that matters,
         // the rose rail of a blocked card. What is loud on a card is its state, not its type.
-        'group relative flex min-h-[116px] w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
+        // No floor: the card is as tall as what it says, so a card with little to say is short.
+        'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
         blocked ? 'bg-rose-50' : 'bg-white',
         cardEdges,
         summary.done && 'bg-slate-50',
@@ -1382,7 +1383,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             reader weighs it by sit at the trailing edge, on the same line at every card width. */}
         <div
           data-card-header
-          className="flex items-center justify-between gap-2 px-3 pb-0.5 pt-3"
+          // `pt-2` clears the 3px type stripe on the top edge with room to spare.
+          className="flex items-center justify-between gap-2 px-card-pad pb-0.5 pt-2"
         >
           {type.id !== NONE_TYPE_ID && (
             <span
@@ -1452,8 +1454,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         </div>
 
         {/* Tier 2 — the title, then the lineage that places it, then what the card is saying. */}
-        <div className="flex flex-1 flex-col gap-1.5 px-3 pb-2.5 pt-1.5">
-          <div className={cn('line-clamp-2 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
+        <div className="flex flex-1 flex-col gap-1 px-card-pad pb-1.5 pt-1">
+          <div className={cn('line-clamp-2 break-words text-body font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
             {item.title}
           </div>
 

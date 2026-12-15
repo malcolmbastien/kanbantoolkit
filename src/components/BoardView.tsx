@@ -134,7 +134,7 @@ export function BoardView({ requestMove }: Props) {
   // a control belongs against the surface it commands.
   return (
     <div className="flex h-full min-h-0 flex-col bg-board-ground">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 bg-white/90 px-3 py-1.5 text-meta text-slate-600 backdrop-blur-sm">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 bg-white/90 px-3 py-1 text-meta text-slate-600 backdrop-blur-sm">
         {board?.archived && <ArchivedBoardChip />}
         {signedIn && !editable && (
           <span
@@ -166,7 +166,7 @@ export function BoardView({ requestMove }: Props) {
                   onConfirm: () => archiveDoneOnBoard(boardId),
                 })
               }
-              className="flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+              className="flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
               title="Archive every Done card on this board"
             >
               <Archive size={11} /> Archive done ({doneCount})
@@ -179,7 +179,7 @@ export function BoardView({ requestMove }: Props) {
             disabled={editMode}
             aria-pressed={showBoardActivity}
             className={cn(
-              'flex items-center gap-1 rounded-md border px-2 py-1 font-medium transition disabled:pointer-events-none disabled:opacity-40',
+              'flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
               showBoardActivity ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
             )}
             title="Read what has changed on this board"
@@ -191,7 +191,7 @@ export function BoardView({ requestMove }: Props) {
             data-filters-toggle
             disabled={editMode}
             className={cn(
-              'flex items-center gap-1 rounded-md border px-2 py-1 font-medium transition disabled:pointer-events-none disabled:opacity-40',
+              'flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
               showFilters ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900',
             )}
             title="Narrow the cards on this board"
@@ -207,7 +207,7 @@ export function BoardView({ requestMove }: Props) {
             <button
               onClick={clearFilters}
               data-filter-clear
-              className="flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+              className="flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
               title="Clear every active filter"
             >
               <X size={11} /> Clear filters
@@ -225,9 +225,9 @@ export function BoardView({ requestMove }: Props) {
         // browser, and testable.
         style={{ overflowAnchor: 'none' }}
         data-board-scroll
-        className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-3', pan.panning ? 'cursor-grabbing select-none' : 'cursor-grab')}
+        className={cn('min-h-0 flex-1 overflow-y-auto px-2 py-1.5', pan.panning ? 'cursor-grabbing select-none' : 'cursor-grab')}
       >
-        <div ref={contentRef} className="relative space-y-4">
+        <div ref={contentRef} className="relative space-y-board-gap">
         <ConnectionsLinks contentRef={contentRef} boardId={boardId} />
         {/* Initiatives workflow — this team's initiatives, by rollup. The strategic surface:
             a tinted band of its own, so a reader knows which workflow they are looking at

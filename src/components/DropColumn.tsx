@@ -60,8 +60,8 @@ export function DropColumn({
       data-lane-id={laneId}
       className={
         dense
-          ? 'flex min-h-[96px] flex-1 flex-row flex-wrap content-start gap-1 p-1 transition'
-          : 'flex min-h-[96px] flex-1 flex-col gap-2 p-1 transition'
+          ? 'flex min-h-cell-floor flex-1 flex-row flex-wrap content-start gap-1 p-1 transition'
+          : 'flex min-h-cell-floor flex-1 flex-col gap-card-gap p-1 transition'
       }
     >
       {remaining.map((item, i) => (

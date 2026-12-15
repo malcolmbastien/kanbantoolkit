@@ -58,16 +58,16 @@ export function WorkflowHeader({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-2 rounded-lg border border-slate-200/70 bg-white/80 px-3 py-1 backdrop-blur-sm',
+        'flex min-h-flow-head items-center justify-between gap-2 rounded-md border border-slate-200/70 bg-white/80 px-1.5 backdrop-blur-sm',
         sticky && 'sticky top-0 z-20',
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        {onToggle && <WorkflowToggle name={name} collapsed={collapsed ?? false} onToggle={onToggle} />}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        {onToggle && <WorkflowToggle name={name} collapsed={collapsed ?? false} onToggle={onToggle} className="h-6 w-6" />}
         <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} />
         <h2
           id={titleId}
-          className="flex shrink-0 items-center text-body font-semibold uppercase tracking-wide text-slate-700"
+          className="flex shrink-0 items-center text-meta font-semibold text-slate-800"
         >
           {title}
         </h2>

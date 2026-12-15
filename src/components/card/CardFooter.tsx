@@ -43,7 +43,7 @@ export function CardFooter({
   return (
     <div
       data-card-footer
-      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-3 py-1.5', footerSurface(blocked, done))}
+      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-card-pad py-1', footerSurface(blocked, done))}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {hasChecklist && (

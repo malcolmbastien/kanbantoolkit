@@ -11,6 +11,7 @@ import { stillScrolling } from '@/lib/useStillScroll'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
+import { LANE_COUNT, LANE_HEAD, LANE_TITLE } from './board/LaneBox'
 import { MiniHoverCard } from './MiniHoverCard'
 import type { IssueType } from '@/domain/types'
 
@@ -129,7 +130,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
           a column that wrapped to a second row would break that reading. Below the width four
           columns need, the row scrolls sideways instead — the same answer the lanes give. */}
       {!collapsed && (
-        <div className="flex gap-2.5 overflow-x-auto overscroll-x-contain pb-1.5">
+        <div className="flex gap-board-gap overflow-x-auto overscroll-x-contain pb-1">
         {STAGES.map((stage) => {
           const inStage = boundaryInStage(entries, stage)
           return (
@@ -139,17 +140,15 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
               role="group"
               aria-label={`${STAGE_LABELS[stage]} — external dependencies`}
               className={cn(
-                'flex min-h-[140px] min-w-[196px] flex-1 flex-col overflow-hidden rounded-xl border shadow-sm',
+                'flex min-w-[196px] flex-1 flex-col overflow-hidden rounded-xl border shadow-sm',
                 STAGE_COLUMN[stage].surface,
               )}
             >
-              <div className={cn('mx-1 mt-1 mb-1 rounded-md px-2.5 py-1.5 shadow-sm', STAGE_COLUMN[stage].header)}>
+              <div className={cn(LANE_HEAD, STAGE_COLUMN[stage].header)}>
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1">
                   <span aria-hidden className="h-1.5 w-1.5" />
-                  <span className="text-center text-meta font-bold uppercase leading-tight tracking-wide">
-                    {STAGE_LABELS[stage]}
-                  </span>
-                  <span className={cn('rounded-full px-1.5 py-0.5 text-micro font-bold tabular-nums', STAGE_COLUMN[stage].count)}>
+                  <span className={LANE_TITLE}>{STAGE_LABELS[stage]}</span>
+                  <span className={cn(LANE_COUNT, 'font-bold', STAGE_COLUMN[stage].count)}>
                     {inStage.length}
                   </span>
                 </div>
@@ -157,8 +156,8 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
               <div
                 className={
                   detail === 'mini'
-                    ? 'flex flex-wrap content-start gap-1 p-1.5'
-                    : 'flex flex-col gap-2 p-1.5'
+                    ? 'flex min-h-cell-floor flex-wrap content-start gap-1 p-1'
+                    : 'flex min-h-cell-floor flex-col gap-card-gap p-1'
                 }
               >
                 {inStage.map((entry) => (

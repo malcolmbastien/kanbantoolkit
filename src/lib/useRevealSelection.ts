@@ -39,11 +39,14 @@ export function useRevealSelection(scroller: RefObject<HTMLElement | null>): voi
       }
       const view = box.getBoundingClientRect()
       const rect = card.getBoundingClientRect()
+      // Vertically a card needs a little air from the sticky headers and the edge; horizontally
+      // "inside the scroller" is enough — the board's own padding is narrow, and a card that is
+      // fully in view must not be re-centred (both axes) for sitting near its column's edge.
       const visible =
         rect.top >= view.top + MARGIN &&
         rect.bottom <= view.bottom - MARGIN &&
-        rect.left >= view.left + MARGIN &&
-        rect.right <= view.right - MARGIN
+        rect.left >= view.left &&
+        rect.right <= view.right
       if (visible) return
       stillScrolling()
       card.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })

@@ -364,7 +364,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
           pan.handlers.onPointerDown(event)
         }}
         className={cn(
-          'min-h-0 flex-1 overflow-auto py-1.5',
+          'min-h-0 flex-1 overflow-auto py-1',
           // The surface is draggable, so it says so — and holds the selection still while
           // it is being dragged.
           pan.panning || lifting ? 'cursor-grabbing select-none' : 'cursor-grab',
@@ -385,7 +385,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
           role="tree"
           aria-label={boardName ? `${boardName} — ${flowName ?? 'cards'} lanes` : 'Lanes'}
           aria-describedby={`card-help-${flowId ?? 'cards'}`}
-          className="min-h-[120px] w-full min-w-min"
+          className="w-full min-w-min"
         >
           {root ? (
             <LaneBox
