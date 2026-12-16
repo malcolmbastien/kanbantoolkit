@@ -294,7 +294,7 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'move_item',
     description:
-      'Move a card or an initiative into a cell, at a position. The board’s WIP policy decides: `visualize` lets it through, `justify` refuses with `reason_required` until a reason is given, and `block` refuses with the lane and its limit. A card goes in a cards cell — in any of the board’s cards flows, and moving between them is a move — and an initiative in an initiatives cell; an initiative’s move may not cross the section its work derives. A reason, when accepted, is recorded on the card and in its history.',
+      'Move a card or an initiative into a cell, at a position. A card cannot leave a cell while any of that cell’s exit criteria is unticked: the refusal is `exit_criteria_open` and a WIP reason does not waive it. The board’s WIP policy decides: `visualize` lets it through, `justify` refuses with `reason_required` until a reason is given, and `block` refuses with the lane and its limit. A card goes in a cards cell — in any of the board’s cards flows, and moving between them is a move — and an initiative in an initiatives cell; an initiative’s move may not cross the section its work derives. A reason, when accepted, is recorded on the card and in its history.',
     scope: 'items:write',
     action: 'item.move',
     inputSchema: object(

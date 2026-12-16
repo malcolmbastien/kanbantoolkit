@@ -45,8 +45,10 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
   - A cell may list **exit criteria** (`exitCriteria?`: at most 50, each an id and a line of at most
     2,000 characters), what a card meets before it leaves. A card carries its ticks on them
     (`criteriaChecks?`: at most 500, one per criterion, time, optional person and note); a tick
-    stays on the card when it leaves the cell. Neither is enforced — nothing holds or refuses a
-    move, and no status, rollup, WIP or warning reads them. Templates carry none of this; copied
+    stays on the card when it leaves the cell. A card cannot leave its cell while any criterion is
+    unticked — the move rule refuses it (`exit_criteria_open`), names the cell and the count, and a
+    WIP reason does not waive it; repositioning within the cell still works, and entering a cell is
+    not checked. No status, rollup, WIP or warning reads them. Templates carry none of this; copied
     cells and boards give their criteria fresh ids.
   - **All design actions live behind edit mode.**
 - **A checklist point may name a person, a day and a time.** `ChecklistEntry { id, text, done,

@@ -223,6 +223,91 @@ describe('what a WIP limit does to a move', () => {
   })
 })
 
+describe('exit criteria on the cell a card leaves', () => {
+  const criteria = [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }]
+
+  /** A card in `backlog`, which asks for both criteria before it may leave. */
+  const gated = (extra: Partial<MoveSlice> = {}) =>
+    slice({
+      placements: [place('i-1', 'backlog')],
+      lanes: [
+        lane('backlog', { stage: 'backlog', exitCriteria: criteria }),
+        lane('doing', { stage: 'inProgress' }),
+        lane('done', { stage: 'done' }),
+      ],
+      ...extra,
+    })
+
+  it('refuses the move out with the cell, the count and the stable code', () => {
+    const outcome = moveCard(gated(), { itemId: 'i-1', boardId: 'b', laneId: 'doing' }, context)
+    expect(outcome).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'exit_criteria_open',
+        message: 'backlog has 2 unticked exit criteria.',
+        details: { laneId: 'backlog', laneName: 'backlog', remaining: 2 },
+      },
+    })
+  })
+
+  it('counts down as criteria are ticked and lets the card leave once all are done, keeping the ticks', () => {
+    const state = gated({ items: [item('i-1', { criteriaChecks: [{ criterionId: 'k1', at: 1 }] })] })
+    expect(moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'doing' }, context)).toMatchObject({
+      kind: 'refused',
+      refusal: { code: 'exit_criteria_open', message: 'backlog has 1 unticked exit criterion.' },
+    })
+
+    const all = gated({
+      items: [item('i-1', { criteriaChecks: [{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }] })],
+    })
+    const outcome = moveCard(all, { itemId: 'i-1', boardId: 'b', laneId: 'doing' }, context)
+    expect(outcome.kind).toBe('moved')
+    if (outcome.kind !== 'moved') return
+    expect(outcome.placement.laneId).toBe('doing')
+    expect(outcome.items.find((i) => i.id === 'i-1')!.criteriaChecks).toEqual([
+      { criterionId: 'k1', at: 1 },
+      { criterionId: 'k2', at: 2 },
+    ])
+  })
+
+  it('still lets a card be repositioned within its own cell while a criterion is open', () => {
+    const outcome = moveCard(gated(), { itemId: 'i-1', boardId: 'b', laneId: 'backlog', index: 0 }, context)
+    expect(outcome.kind).toBe('moved')
+    if (outcome.kind !== 'moved') return
+    expect(outcome.positionOnly).toBe(true)
+  })
+
+  it('only gates the cell being left, not the cell being entered', () => {
+    const state = slice({
+      placements: [place('i-1', 'doing')],
+      lanes: [
+        lane('doing', { stage: 'inProgress' }),
+        lane('review', { stage: 'inProgress', exitCriteria: criteria }),
+      ],
+    })
+    expect(moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'review' }, context).kind).toBe('moved')
+  })
+
+  it('refuses because of the criteria before asking for a WIP reason, and a reason does not waive them', () => {
+    const state = slice({
+      boards: [board({ wipEnforcement: 'justify' })],
+      items: [item('i-1'), item('i-2')],
+      placements: [place('i-1', 'backlog'), place('i-2', 'doing')],
+      lanes: [
+        lane('backlog', { stage: 'backlog', exitCriteria: [criteria[0]] }),
+        lane('doing', { stage: 'inProgress', wipLimit: 1 }),
+      ],
+    })
+    expect(moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'doing' }, context)).toMatchObject({
+      kind: 'refused',
+      refusal: { code: 'exit_criteria_open' },
+    })
+    expect(
+      moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'doing', reason: 'Signed off' }, context),
+    ).toMatchObject({ kind: 'refused', refusal: { code: 'exit_criteria_open' } })
+  })
+})
+
 describe('a position in a lane', () => {
   it('lands at the index the caller named, and renumbers the lane densely', () => {
     const state = slice({

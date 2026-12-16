@@ -502,7 +502,7 @@ export function v1Routes(runtime: Runtime) {
         '200': { description: 'The item’s new place' },
         '404': { description: 'No such item or cell' },
         '409': { description: 'The item moved past the revision the move was based on' },
-        '422': { description: 'The domain refused it: `wip_blocked`, `reason_required`, `section_fixed`' },
+        '422': { description: 'The domain refused it: `exit_criteria_open`, `wip_blocked`, `reason_required`, `section_fixed`' },
       },
       handler: async (c, caller) => {
         const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null

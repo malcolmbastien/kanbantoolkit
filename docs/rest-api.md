@@ -209,6 +209,7 @@ twice. It lives in the same table the app's own queue uses, and is pruned after 
 | `404` | `not_found` | no such board, item or cell |
 | `409` | `stale` | the revision moved; `details.item` is the truth |
 | `409` | `not_empty` | an import into a workspace that already has boards |
+| `422` | `exit_criteria_open` | the card's current cell has unticked exit criteria; `details` names the cell and `remaining` |
 | `422` | `wip_blocked` | the lane's policy is `block` and it is at its limit |
 | `422` | `reason_required` | the lane's policy is `justify`; send `reason` |
 | `422` | `section_fixed` | an initiative's section is derived from its work; the move would cross one |
@@ -216,10 +217,12 @@ twice. It lives in the same table the app's own queue uses, and is pruned after 
 | `422` | `invalid` | a field this route will not take |
 | `429` | `rate_limited` | the minute is spent; `details.retryAfter` |
 
-**What a move refuses.** The WIP policy is the board's, not the API's: `visualize` lets it through,
-`justify` answers `reason_required` until a reason is given, and `block` refuses. A move into another
-workflow, or an initiative across a section, is refused in the same words the app uses: the same
-function (`src/domain/move.ts`) decides.
+**What a move refuses.** A card cannot leave a cell while any of that cell's exit criteria is
+unticked: the answer is `exit_criteria_open` with details `{ laneId, laneName, remaining }`, and it is
+checked before the WIP policy so a reason cannot waive it. The WIP policy is the board's, not the
+API's: `visualize` lets it through, `justify` answers `reason_required` until a reason is given, and
+`block` refuses. A move into another workflow, or an initiative across a section, is refused in the
+same words the app uses: the same function (`src/domain/move.ts`) decides.
 
 **What a promotion refuses.** A card becomes an initiative only where the board has an initiatives
 cell for its stage; an item that is already an initiative, a filed-away card, a portfolio board, and

@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { laneRegion, openBoard } from './support'
+import { cardsIn, dropAtEnd, laneRegion, openBoard } from './support'
 
-test('a cell can list exit criteria and a card ticks them', async ({ page }) => {
+test('a cell can list exit criteria, blocks a move while one is open, and a card ticks it', async ({ page }) => {
   await openBoard(page)
   const backlog = laneRegion(page, 'Backlog')
-  const card = backlog.locator('[data-card-id]').first()
+  const [cardId] = await cardsIn(page, 'Backlog')
+  const card = page.locator(`[data-card-id="${cardId}"]`)
 
   // The cell lists none, so the card drawer offers no section.
   await card.click({ position: { x: 40, y: 30 } })
@@ -25,6 +26,14 @@ test('a cell can list exit criteria and a card ticks them', async ({ page }) => 
   await settings.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
 
+  // With the criterion still open the card cannot leave Backlog: it stays put and the refusal names
+  // the cell and what is missing, the same way a WIP block speaks.
+  await dropAtEnd(page, cardId, 'Done')
+  await expect(page.locator('[data-announcer]')).toContainText('was not moved')
+  await expect(page.locator('[data-announcer]')).toContainText('Backlog has 1 unticked exit criterion.')
+  await expect.poll(() => cardsIn(page, 'Backlog')).toContain(cardId)
+  await expect.poll(() => cardsIn(page, 'Done')).not.toContain(cardId)
+
   // The card in that cell lists the criterion and can tick it; the tick survives a reload.
   await card.click({ position: { x: 40, y: 30 } })
   await expect(panel.getByText('Exit criteria', { exact: true })).toBeVisible()
@@ -36,6 +45,13 @@ test('a cell can list exit criteria and a card ticks them', async ({ page }) => 
 
   await page.reload()
   await expect(laneRegion(page, 'Backlog')).toBeVisible()
-  await laneRegion(page, 'Backlog').locator('[data-card-id]').first().click({ position: { x: 40, y: 30 } })
+  await page.locator(`[data-card-id="${cardId}"]`).click({ position: { x: 40, y: 30 } })
   await expect(panel.getByRole('button', { name: 'Ready for review' })).toHaveAttribute('aria-pressed', 'true')
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // All criteria are ticked, so the card is free to leave the cell.
+  await dropAtEnd(page, cardId, 'Done')
+  await expect.poll(() => cardsIn(page, 'Done')).toContain(cardId)
+  await expect.poll(() => cardsIn(page, 'Backlog')).not.toContain(cardId)
 })

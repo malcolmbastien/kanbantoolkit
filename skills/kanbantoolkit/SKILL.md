@@ -50,6 +50,9 @@ Never invent an id, a lane or a person. If you do not know it, read it.
 - **An initiative's section is derived** from the work below it (all done → Done; anything under
   way → In Progress; anything committed → Not Started; none committed → Backlog). A move rearranges
   a cell inside that section and cannot cross it.
+- **A card cannot leave a cell with unticked exit criteria.** The refusal is `exit_criteria_open`
+  (details name the cell and `remaining`); a WIP reason does not waive it. Tick the criteria first,
+  or stay in the cell.
 - **WIP is per lane, and per board policy.** `visualize` lets a move through, `justify` refuses with
   `reason_required` until you repeat the move with a reason, `block` refuses outright
   (`wip_blocked`). The reason, once accepted, is recorded on the card.
@@ -66,6 +69,7 @@ A refused call is a result with `isError: true`, a sentence a person can read, a
 
 | Code | Means | Do |
 | --- | --- | --- |
+| `exit_criteria_open` | the card’s current cell has unticked exit criteria | tick them in the card, then move again |
 | `wip_blocked` | the lane is full and the board will not let work over | move elsewhere, or ask a person to free space |
 | `reason_required` | the lane needs a reason (a `justify` policy) | repeat the move with `reason` |
 | `section_fixed` | an initiative cannot leave its derived section | rearrange inside the section, or change the work below |

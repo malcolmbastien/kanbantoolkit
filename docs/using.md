@@ -158,6 +158,14 @@ hold the move until a reason is given (**justify**), or refuse it (**block**) â€
 every cards flow on the board. An initiatives **section** can carry a WIP limit too, but it only
 warns: its **N/limit** counts the initiatives whose rollup put them there, and no move is held by it.
 
+A cell can also list **exit criteria** â€” the steps an item must complete before it moves forward. In
+**Edit layout**, open the cell's settings and add, rename or remove criteria. A card in that cell
+shows them under **Exit criteria** in its drawer; tick each one as it is done. A card cannot leave
+the cell while any criterion is unticked: the move is refused with a message naming the cell and how
+many criteria remain, like a blocked WIP move, and a reason for a full destination does not waive
+it. Moving the card within its cell, or into a cell that lists criteria, still works, and a tick
+stays on the card when it leaves. Templates carry no exit criteria.
+
 <kbd>Shift</kbd>-click cards to select several. Dragging any card in the selection moves the whole
 group to the cell it is dropped in, with the grabbed card at the drop point and the rest following
 it; the selection stays active. A group move goes through the same WIP policy as one card, and a
@@ -319,8 +327,8 @@ rather not drag, the card's menu has **Move to**, which lists every column the c
 card panel has a **Column** control beside **Status** on every device. A mouse still drags after a few
 pixels, as on a wide screen.
 
-All of these go through the same rule as a drag with a mouse: a column's WIP limit and
-the reason dialog apply, and a move that is refused says why.
+All of these go through the same rule as a drag with a mouse: a column's WIP limit, the reason
+dialog and the exit criteria of the cell a card is leaving apply, and a move that is refused says why.
 
 **Select** in the card's menu starts a selection. While one exists, a tap adds or removes a card, and the
 bar at the bottom shows how many are chosen, **Actions** and **Done**.

@@ -83,6 +83,29 @@ describe('what the app says', () => {
     expect(heard[0]).toContain('limit of 1')
   })
 
+  it('says a card cannot leave a cell until its exit criteria are ticked', () => {
+    const state = s()
+    const cells = state.placements.filter((p) => {
+      const lane = state.lanes.find((l) => l.id === p.laneId)
+      return p.boardId === state.boardId && lane && state.flows.find((f) => f.id === lane.flowId)?.kind === 'cards' && lane.parentId
+    })
+    const source = cells[0]
+    const other = cells.find((p) => p.laneId !== source.laneId)!
+    const title = state.items.find((i) => i.id === source.itemId)!.title
+    const laneName = state.lanes.find((l) => l.id === source.laneId)!.name
+    s().setLaneExitCriteria(source.laneId, [{ id: 'k-exit', text: 'Reviewed' }])
+
+    expect(s().moveCard(source.itemId, state.boardId, other.laneId)).toBe(false)
+    expect(heard[0]).toContain(title)
+    expect(heard[0]).toContain('was not moved')
+    expect(heard[0]).toContain(`${laneName} has 1 unticked exit criterion.`)
+    expect(s().placements.find((p) => p.id === source.id)?.laneId).toBe(source.laneId)
+
+    s().toggleCriterionCheck(source.itemId, 'k-exit')
+    expect(s().moveCard(source.itemId, state.boardId, other.laneId)).toBe(true)
+    expect(s().placements.find((p) => p.id === source.id)?.laneId).toBe(other.laneId)
+  })
+
   it('says where a reordered card landed, and says nothing when it cannot move', () => {
     const { ordered } = crowdedLane()
     const [first, second] = ordered.map((p) => p.itemId)

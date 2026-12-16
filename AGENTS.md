@@ -122,8 +122,8 @@ task-master list            # terminal 2
   finger scrolls until it has pressed and held 350 ms within 10 px, which lifts the card
   (`src/domain/touchLift.ts`, `src/lib/useCardLift.ts`). A lifted card held at a flow's edge pages to the
   next column and at the board's top or bottom scrolls it (`src/lib/edgeScroll.ts`). Every route — drag,
-  lift, the card menu's **Move to**, the panel's **Column** — ends in `moveCard`, so a limit and the reason
-  dialog hold for all of them.
+  lift, the card menu's **Move to**, the panel's **Column** — ends in `moveCard`, so a limit, the reason
+  dialog and the exit criteria of the cell being left hold for all of them.
 - **Hierarchy is generic and structural.** A card has at most one parent (`setParent`
   enforces it). `depth` is derived — never add a `level` field.
 - **An item's identity is its `id`, and that is the app's own business.** Edges, placements, the
@@ -265,6 +265,17 @@ task-master list            # terminal 2
   count is the initiatives whose rollup put them in that section, and a card move is never held or
   refused by it. Counts read the **column**, not the view: narrowing what you *see* (search,
   filters) never changes the load a column carries.
+- **Exit criteria gate leaving a cell.** A cell may list **exit criteria** (`Lane.exitCriteria`, at
+  most 50, each an id and at most 2,000 characters) — the steps a card must complete before it
+  moves forward. Lane settings offer them; the card drawer shows the current cell's criteria with
+  ticks per card (`Item.criteriaChecks`, at most 500, one per criterion, time, optional person and
+  note). A card cannot move out of a cell while any of its criteria is unticked: the domain rule in
+  `moveCard` refuses with `exit_criteria_open` before the WIP policy, names the cell and the
+  remaining count, and the store announces it as it does a blocked WIP move; a WIP reason does not
+  waive it. Repositioning within the cell is position only and passes, entering a cell is not
+  checked, and a tick stays on the card after it leaves. Copied flows, duplicated lanes and
+  duplicated boards give their criteria fresh ids; templates carry none, and neither status, rollup,
+  WIP nor warnings read them.
 - **An error report is about the code, never the workspace.** `POST /api/errors` accepts a
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the

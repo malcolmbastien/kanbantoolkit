@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
-import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
+import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
 import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
@@ -1199,6 +1199,20 @@ export const useStore = create<Store>()(
         if (targetBoardId === state.boardId) return
         const lane = defaultDropLane(state.boards.find((b) => b.id === targetBoardId), state.flows, state.lanes, targetBoardId)
         if (!lane) return
+        // Handing cards to another board still takes them out of the cell they are in on this one:
+        // the same exit criteria hold, and the whole selection is judged before anything moves.
+        const blocked = state.items
+          .filter((item) => ids.has(item.id))
+          .map((item) => {
+            const placement = state.placements.find((p) => p.itemId === item.id && p.boardId === state.boardId)
+            return exitCriteriaBlock(item, placement ? state.lanes.find((l) => l.id === placement.laneId) : undefined)
+          })
+          .find(Boolean)
+        if (blocked) {
+          const count = ids.size
+          announce(`${count} card${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} not moved: ${blocked.message}`)
+          return
+        }
         const stage = effectiveStage(state.lanes, lane.id)
         const at = nextRank(state.placements, lane.id)
         set({
@@ -2576,12 +2590,13 @@ export const useStore = create<Store>()(
         )
 
         if (outcome.kind === 'refused') {
-          // A refusal under `block` is said: a drop that just does not happen looks identical to a
-          // drop the board did not see. The other refusals (a cell of the other workflow, a lane
-          // that is gone) are the pointer being over nothing, and silence is the right answer.
-          if (outcome.refusal.code === 'wip_blocked') {
+          // A refusal under `block` or by the cell's exit criteria is said: a drop that just does not
+          // happen looks identical to a drop the board did not see. The other refusals (a cell of the
+          // other workflow, a lane that is gone) are the pointer being over nothing, and silence is
+          // the right answer.
+          if (outcome.refusal.code === 'wip_blocked' || outcome.refusal.code === 'exit_criteria_open') {
             const title = state.items.find((i) => i.id === itemId)?.title ?? 'The card'
-            announce(`${title} was not moved: ${outcome.refusal.details.laneName} is at its limit of ${outcome.refusal.details.limit}.`)
+            announce(`${title} was not moved: ${outcome.refusal.message}`)
           }
           return false
         }

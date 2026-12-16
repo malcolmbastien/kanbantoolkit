@@ -906,6 +906,36 @@ describe('a move is the domain’s move', () => {
     expect(kinds.map((row) => row.kind).sort()).toEqual(['limit', 'moved'])
   })
 
+  it('refuses a card leaving a cell with unticked exit criteria, before any WIP reason', async () => {
+    const { signIn, token, db } = await world()
+    const person = await signIn('editor@example.com', 'editor')
+    const writer = await token(person, ['items:write'], 'writer')
+    await db.run(`UPDATE lanes SET exit_criteria = '[{"id":"k-ready","text":"Ready"}]' WHERE id = 'l-backlog'`)
+    await db.run("UPDATE boards SET wip_enforcement = 'justify' WHERE id = 'b-1'")
+    await db.run("UPDATE placements SET lane_id = 'l-done' WHERE item_id = 'i-3'")
+
+    const refused = await writer.call('/boards/b-1/items/i-1/move', {
+      method: 'POST',
+      body: body({ laneId: 'l-done', reason: 'Signed off' }),
+    })
+    expect(refused.status).toBe(422)
+    const error = (await refused.json()) as { error: { code: string; message: string; details: Record<string, unknown> } }
+    expect(error.error).toMatchObject({
+      code: 'exit_criteria_open',
+      message: 'l-backlog has 1 unticked exit criterion.',
+      details: { laneId: 'l-backlog', laneName: 'l-backlog', remaining: 1 },
+    })
+    expect(await db.get('SELECT lane_id FROM placements WHERE item_id = ?1', ['i-1'])).toEqual({ lane_id: 'l-backlog' })
+
+    await db.run(`UPDATE items SET criteria_checks = '[{"criterionId":"k-ready","at":1}]' WHERE id = 'i-1'`)
+    const landed = await writer.call('/boards/b-1/items/i-1/move', {
+      method: 'POST',
+      body: body({ laneId: 'l-done', reason: 'Signed off' }),
+    })
+    expect(landed.status).toBe(200)
+    expect(await db.get('SELECT lane_id FROM placements WHERE item_id = ?1', ['i-1'])).toEqual({ lane_id: 'l-done' })
+  })
+
   it('places a card at the index it was given', async () => {
     const { signIn, token, db } = await world()
     const person = await signIn('editor@example.com', 'editor')

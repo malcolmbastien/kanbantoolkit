@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { copyCardsFlow } from './flows'
-import { criteriaOf, openCriteria, toggleCriterion } from './exitCriteria'
+import { criteriaOf, exitCriteriaBlock, openCriteria, toggleCriterion } from './exitCriteria'
 import type { BoardFlow, Item, Lane } from './types'
 
 const cell = (extra: Partial<Lane> = {}): Lane => ({
@@ -43,6 +43,18 @@ describe('exit criteria', () => {
     const two = toggleCriterion(toggleCriterion(item('a'), 'k1', 1), 'k2', 2)
     expect(two.criteriaChecks).toEqual([{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }])
     expect(toggleCriterion(two, 'k1', 3).criteriaChecks).toEqual([{ criterionId: 'k2', at: 2 }])
+  })
+
+  it('names the cell and counts the criteria still open on the way out', () => {
+    const lane = cell({ name: 'Review', exitCriteria: [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }] })
+    const two = exitCriteriaBlock(item('a'), lane)
+    expect(two).toMatchObject({ laneId: 'c1', laneName: 'Review', remaining: 2, message: 'Review has 2 unticked exit criteria.' })
+    const one = exitCriteriaBlock(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }] }), lane)
+    expect(one).toMatchObject({ remaining: 1, message: 'Review has 1 unticked exit criterion.' })
+    // Ticking every criterion, or having no cell or no criteria, is no block at all.
+    expect(exitCriteriaBlock(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }] }), lane)).toBeUndefined()
+    expect(exitCriteriaBlock(item('a'), cell())).toBeUndefined()
+    expect(exitCriteriaBlock(item('a'), undefined)).toBeUndefined()
   })
 
   it('gives a copied flow its own criterion ids', () => {

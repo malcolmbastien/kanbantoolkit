@@ -29,6 +29,31 @@ export function openCriteria(item: Item, lane: Lane | undefined): ExitCriterion[
   return criteriaOf(lane).filter((criterion) => !ticked.has(criterion.id))
 }
 
+/** Why a card may not leave a cell yet: the cell, how many criteria are unticked, and the sentence. */
+export interface ExitCriteriaBlock {
+  laneId: string
+  laneName: string
+  remaining: number
+  message: string
+}
+
+/**
+ * The gate a card meets on its way out of a cell: its current cell's criteria, every one ticked.
+ * A cell with no criteria, a card with all of them ticked, and a card with no cell all pass.
+ */
+export function exitCriteriaBlock(item: Item, lane: Lane | undefined): ExitCriteriaBlock | undefined {
+  if (!lane) return undefined
+  const open = openCriteria(item, lane)
+  if (open.length === 0) return undefined
+  const laneName = lane.name || 'that cell'
+  return {
+    laneId: lane.id,
+    laneName,
+    remaining: open.length,
+    message: `${laneName} has ${open.length} unticked exit criteri${open.length === 1 ? 'on' : 'a'}.`,
+  }
+}
+
 /**
  * Ticks a criterion, or unticks it when it is ticked already. One check per criterion; the last
  * untick leaves the card without the field rather than with an empty list.
