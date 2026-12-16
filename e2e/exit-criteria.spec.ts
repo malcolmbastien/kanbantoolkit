@@ -52,14 +52,16 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(notice).toContainText('Backlog has 1 unticked exit criterion.')
   await expect(notice).toContainText('Still unticked:')
   await expect(notice).toContainText('Ready for review')
-  const review = notice.getByRole('button', { name: 'Review exit criteria' })
-  await expect(review).toBeVisible()
-  await review.click()
+  await expect(notice.getByRole('button', { name: 'Review exit criteria' })).toHaveCount(0)
+
+  // It dismisses manually…
+  await notice.getByRole('button', { name: 'Dismiss', exact: true }).click()
   await expect(notice).toHaveCount(0)
-  await expect(panel).toBeVisible()
-  await expect(panel.getByText('Exit criteria', { exact: true })).toBeVisible()
-  await panel.getByRole('button', { name: 'Close' }).click()
-  await expect(panel).toHaveCount(0)
+
+  // …and on its own timer after another refused attempt.
+  await dropAtEnd(page, cardId, 'Done')
+  await expect(notice).toBeVisible()
+  await expect(notice).toHaveCount(0, { timeout: 12_000 })
 
   // Tick the criterion straight on the card face: it does not open the drawer, the checklist turns
   // emerald, and the drawer agrees when the card is opened.

@@ -432,26 +432,26 @@ be amber while any is unticked and emerald once all are ticked. No criteria SHAL
 
 When a move is refused because the card's cell has unticked exit criteria, the app SHALL show a
 visible notice naming the card (or the count for a bulk move) and the cell's remaining count,
-listing the unticked criteria when one card was refused and offering a way to open its drawer.
-The notice SHALL stay until dismissed, the card is opened, its criterion is ticked, a move
-succeeds, or the board or view changes. It SHALL NOT block the board or change any work.
+listing the unticked criteria when one card was refused. The notice SHALL dismiss itself after a timer and MAY be dismissed manually sooner. It SHALL also close when the card is opened, its
+criterion is ticked, a move succeeds, or the board or view changes. It SHALL NOT block the board
+or change any work.
 
 #### Scenario: A single card is refused
 
 - **WHEN** a person drags a card out of a cell whose exit criteria are unticked
 - **THEN** the card stays in its cell and a visible amber notice names the card and the cell
-- **AND** the notice lists the unticked criteria and offers **Review exit criteria**
+- **AND** the notice lists the unticked criteria and offers manual dismissal
 - **AND** the screen-reader announcement carries the same refusal
 
 #### Scenario: Reviewing from the notice
 
-- **WHEN** the person presses **Review exit criteria**
-- **THEN** the card's drawer opens
-- **AND** the notice closes
+- **WHEN** the notice is visible
+- **THEN** it does not offer a button to open the card's drawer
+- **AND** the card can still be opened from the board
 
 #### Scenario: The notice clears
 
-- **WHEN** the person ticks a criterion on the card, opens the card, dismisses the notice, moves successfully, or changes board or view
+- **WHEN** the person dismisses it manually, its timer elapses, they tick a criterion on the card, open the card, move successfully, or change board or view
 - **THEN** the notice is gone
 
 #### Scenario: A bulk refusal

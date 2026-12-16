@@ -1,4 +1,5 @@
-import { ClipboardCheck, TriangleAlert, X } from 'lucide-react'
+import { useEffect } from 'react'
+import { TriangleAlert, X } from 'lucide-react'
 import { useStore } from '@/store'
 import { cn } from '@/lib/utils'
 
@@ -7,15 +8,21 @@ import { cn } from '@/lib/utils'
  *
  * A drop that springs back with no visible sentence looks like a broken board. This notice sits
  * above the board's lower edge — above the bulk bar when a selection is active — names the card
- * and the cell, lists the unticked criteria (the same words as the cell settings) and offers the
- * one card straight to its drawer, where the checklist can be ticked. The sr-only Announcer speaks
- * the same refusal; this is the sighted reader's answer.
+ * and the cell and lists the unticked criteria (the same words as the cell settings). It dismisses
+ * itself after a short timer, and Dismiss or the X ends it sooner. The sr-only Announcer speaks the
+ * same refusal; this is the sighted reader's answer.
  */
+export const MOVE_BLOCKED_NOTICE_MS = 8_000
+
 export function MoveBlockedNotice() {
   const notice = useStore((s) => s.moveBlocked)
   const multi = useStore((s) => s.multiSelect.length > 0)
   const dismiss = useStore((s) => s.dismissMoveBlocked)
-  const openItem = useStore((s) => s.openItem)
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(dismiss, MOVE_BLOCKED_NOTICE_MS)
+    return () => window.clearTimeout(timer)
+  }, [notice?.id, dismiss])
   if (!notice) return null
 
   const shown = notice.criteria.slice(0, 2)
@@ -48,20 +55,7 @@ export function MoveBlockedNotice() {
             {more > 0 ? ` and ${more} more` : ''}
           </p>
         )}
-        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          {notice.itemId && (
-            <button
-              type="button"
-              onClick={() => {
-                const itemId = notice.itemId
-                dismiss()
-                if (itemId) openItem(itemId)
-              }}
-              className="tap flex items-center gap-1.5 rounded-md border border-amber-300 bg-surface px-2 py-1 text-micro font-semibold text-amber-900 transition hover:bg-amber-100"
-            >
-              <ClipboardCheck size={12} aria-hidden /> Review exit criteria
-            </button>
-          )}
+        <div className="mt-1.5">
           <button
             type="button"
             onClick={dismiss}

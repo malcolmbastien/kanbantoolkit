@@ -149,7 +149,7 @@ export interface MoveBlocked {
   message: string
   /** The unticked criteria of the cell, in order, for the detail line. */
   criteria: string[]
-  /** The one card to open when the refusal named a single card. */
+  /** The card a single-card refusal was about; ticking its criterion clears the notice. */
   itemId?: string
 }
 

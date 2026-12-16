@@ -82,8 +82,8 @@ one.
 
 A move a card cannot make because its cell's exit criteria are unticked springs back and raises a
 visible notice above the board's foot — above the bulk bar while a selection is active — naming the
-card (or the number of cards for a bulk move), the cell and the unticked criteria. **Review exit
-criteria** opens that card's drawer; dismissing or ticking a criterion closes the notice.
+card (or the number of cards for a bulk move), the cell and the unticked criteria. It dismisses
+itself after a short timer; Dismiss, its X, ticking a criterion or opening the card closes it sooner.
 
 The level changes only the drawing. The same items are in the same cells, with the same counts, WIP,
 filters, search, selection, drag, card menu and keyboard moves. It is remembered in this
