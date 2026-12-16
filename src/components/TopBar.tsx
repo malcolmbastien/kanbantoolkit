@@ -401,7 +401,7 @@ function WideTopBar(props: TopBarProps) {
               </button>
               <button
                 onClick={onCancelEdit}
-                className="tap flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                className="tap flex shrink-0 items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-meta font-medium text-rose-700 transition hover:border-rose-400 hover:bg-rose-100 hover:text-rose-800"
                 title="Discard the changes"
               >
                 <X size={13} /> <BarLabel>Cancel</BarLabel>

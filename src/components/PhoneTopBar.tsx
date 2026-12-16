@@ -123,7 +123,7 @@ export function PhoneTopBar(props: TopBarProps) {
               title="Discard the changes"
               className="tap group flex shrink-0 items-center justify-center"
             >
-              <span className="flex h-8 items-center rounded-lg border border-slate-300 bg-surface px-3 text-meta font-medium text-slate-700 transition group-hover:text-slate-900">
+              <span className="flex h-8 items-center rounded-lg border border-rose-300 bg-rose-50 px-3 text-meta font-medium text-rose-700 transition group-hover:border-rose-400 group-hover:bg-rose-100 group-hover:text-rose-800">
                 Cancel
               </span>
             </button>
