@@ -126,7 +126,8 @@ band names its flow, and a card belongs to exactly one of them.
 
 In **Edit layout** a cards flow can be added (**Add a cards flow**), copied, renamed, moved up or
 down, and removed — but only while it is empty and another cards flow remains, so a board never
-drops to none and work is never thrown away with a column set. **Copy** keeps the flow's columns and
+drops to none and work is never thrown away with a column set. On a **team** board the initiatives
+flow can be renamed in its header too; its four typed sections and their order stay fixed. **Copy** keeps the flow's columns and
 description under a name ending in “Copy”; its cards stay where they are. A program or portfolio board aggregates other
 boards and has no cards flow of its own. While **Edit layout** is open the board switcher is disabled;
 the workspace-home link asks before leaving, because leaving would discard the unsaved design.

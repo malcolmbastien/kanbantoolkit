@@ -12,7 +12,7 @@
  * one answer, so a button that is offered is a button that works.
  */
 
-import type { BoardFlow, FlowKind, Lane, Placement } from './types'
+import type { Board, BoardFlow, FlowKind, Lane, Placement } from './types'
 
 /** How long a workflow's optional sub-header may be: a line, not an essay. */
 export const FLOW_DESCRIPTION_LIMIT = 200
@@ -57,9 +57,27 @@ export function flowLaneIds(lanes: Lane[], flowId: string): Set<string> {
   return new Set(lanes.filter((l) => l.flowId === flowId).map((l) => l.id))
 }
 
-/** The initiatives flow is the board's external shape, not the team's: cards flows are named. */
-export function canRenameFlow(flows: BoardFlow[], flowId: string): boolean {
-  return flowOf(flows, flowId)?.kind === 'cards'
+/**
+ * The default heading of a board's initiatives flow. Older workspaces store the shorter model
+ * name "Initiatives"; it still reads as the standard heading until somebody names it themselves.
+ */
+export const INITIATIVES_FLOW_LABEL = 'Initiatives workflow'
+
+/** What a workflow's header calls it: a cards flow's own name, or the initiatives flow's title. */
+export function flowTitle(flow: BoardFlow): string {
+  if (flow.kind !== 'initiatives') return flow.name
+  return flow.name && flow.name !== 'Initiatives' ? flow.name : INITIATIVES_FLOW_LABEL
+}
+
+/**
+ * The cards flows are the team's own, so they are named freely. A team board may name its
+ * initiatives flow too; on a coordination board it keeps the standard heading management reads.
+ */
+export function canRenameFlow(flows: BoardFlow[], flowId: string, boards: Board[] = []): boolean {
+  const flow = flowOf(flows, flowId)
+  if (!flow) return false
+  if (flow.kind === 'cards') return true
+  return boards.find((board) => board.id === flow.boardId)?.band === 'team'
 }
 
 /** Cards flows are ordered by the team; the initiatives flow sits where it always has. */

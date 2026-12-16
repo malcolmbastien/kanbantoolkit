@@ -26,6 +26,28 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
   await page.keyboard.press('Enter')
 }
 
+test('a team board names its initiatives workflow from the header', async ({ page }) => {
+  await openBoard(page)
+  await expect(page.getByRole('heading', { name: 'Initiatives workflow' })).toBeVisible()
+
+  await editBoard(page)
+  await page.getByRole('button', { name: 'Rename Initiatives workflow' }).click()
+  const field = page.getByRole('textbox', { name: 'Rename Initiatives workflow' })
+  await field.fill('Outcomes')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
+  await saveBoard(page)
+
+  await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Rename Outcomes' })).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Collapse Outcomes' }).click()
+  await page.getByRole('button', { name: 'Expand Outcomes' }).click()
+  await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
+})
+
 test('the demo ships a board with two cards flows, and they read apart', async ({ page }) => {
   await openBoard(page)
 

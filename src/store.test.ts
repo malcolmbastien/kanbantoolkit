@@ -3655,13 +3655,18 @@ describe('the flows of a board', () => {
     s().setFlowDescription('nope', 'x')
   })
 
-  it('names a cards flow, trims it, refuses an empty name — and never renames the initiatives flow', () => {
+  it('names a cards flow and a team board’s initiatives flow, refusing an empty name', () => {
     const id = s().addCardsFlow()!
     expect(s().renameFlow(id, '  Support  ')).toBe(true)
     expect(s().flows.find((f) => f.id === id)?.name).toBe('Support')
     expect(s().renameFlow(id, '   ')).toBe(false)
     expect(s().flows.find((f) => f.id === id)?.name).toBe('Support')
-    expect(s().renameFlow(flow('b-atlas', 'initiatives'), 'Outcomes')).toBe(false)
+    expect(s().renameFlow(flow('b-atlas', 'initiatives'), 'Outcomes')).toBe(true)
+    expect(s().flows.find((f) => f.kind === 'initiatives' && f.boardId === 'b-atlas')?.name).toBe('Outcomes')
+    // A coordination board's initiatives flow keeps the standard heading.
+    const program = s().addBoard('Coordination', 'program')
+    const programInitiatives = s().flows.find((f) => f.boardId === program && f.kind === 'initiatives')!.id
+    expect(s().renameFlow(programInitiatives, 'Something else')).toBe(false)
   })
 
   it('reorders the cards flows, and leaves the initiatives flow where it is', () => {

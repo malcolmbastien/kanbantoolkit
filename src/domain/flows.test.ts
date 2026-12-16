@@ -7,13 +7,14 @@ import {
   copyCardsFlow,
   flowLaneIds,
   flowOf,
+  flowTitle,
   flowsOf,
   initiativesFlow,
   kindOf,
   nextFlowName,
 } from './flows'
 import { leafLanes, rootLane, topLevelLanes } from './lanes'
-import type { BoardFlow, Lane, Placement } from './types'
+import type { Board, BoardFlow, Lane, Placement } from './types'
 
 /**
  * A board's flows are its lane trees, named and ordered. The old model had no such record: a lane
@@ -127,12 +128,22 @@ describe('a board’s flows', () => {
     expect([...flowLaneIds(lanes, 'f-delivery')].sort()).toEqual(['d-backlog', 'd-done', 'd-root'])
   })
 
-  it('lets the team name, order and remove a cards flow — and never the initiatives one', () => {
+  it('lets the team name, order and remove a cards flow — and name the initiatives flow only on a team board', () => {
+    const team = [{ id: 'b', band: 'team' } as Board]
+    const program = [{ id: 'b', band: 'program' } as Board]
     expect(canRenameFlow(flows, 'f-support')).toBe(true)
     expect(canReorderFlow(flows, 'f-support')).toBe(true)
+    expect(canRenameFlow(flows, 'f-initiatives', team)).toBe(true)
+    expect(canRenameFlow(flows, 'f-initiatives', program)).toBe(false)
     expect(canRenameFlow(flows, 'f-initiatives')).toBe(false)
     expect(canReorderFlow(flows, 'f-initiatives')).toBe(false)
     expect(canRemoveFlow(flows, 'f-initiatives', [], [])).toBe(false)
+  })
+
+  it('reads the initiatives flow with its standard heading until the team names it', () => {
+    expect(flowTitle(flow('f-initiatives', 'initiatives', 'Initiatives'))).toBe('Initiatives workflow')
+    expect(flowTitle(flow('f-initiatives', 'initiatives', 'Outcomes'))).toBe('Outcomes')
+    expect(flowTitle(flow('f-cards', 'cards', 'Cards'))).toBe('Cards')
   })
 
   it('keeps the last cards flow, and refuses one that still holds a card', () => {

@@ -20,7 +20,7 @@ const ManagementBoard = lazy(() =>
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
 import { activeFilterCount } from '@/domain/filters'
-import { canRemoveFlow, cardsFlows, FLOW_DESCRIPTION_LIMIT, initiativesFlow } from '@/domain/flows'
+import { canRemoveFlow, canRenameFlow, cardsFlows, FLOW_DESCRIPTION_LIMIT, flowTitle, initiativesFlow } from '@/domain/flows'
 import { effectiveStage } from '@/domain/lanes'
 import { BAND_ACCENT } from '@/lib/colors'
 import { stillScrolling, useStillScroll } from '@/lib/useStillScroll'
@@ -336,11 +336,24 @@ export function BoardView({ requestMove }: Props) {
         <section className="space-y-0.5">
           <StripScope>
           <WorkflowHeader
-            name="Initiatives workflow"
+            name={initiativesBand ? flowTitle(initiativesBand) : 'Initiatives workflow'}
             collapsed={initiativesCollapsed}
             onToggle={(button) => toggleWorkflow(initiativesKey, button)}
             dot={accent.dot}
-            title="Initiatives workflow"
+            title={
+              editMode && editable && initiativesBand && canRenameFlow(flows, initiativesBand.id, boards) ? (
+                <InlineEdit
+                  value={flowTitle(initiativesBand)}
+                  onSave={(next) => renameFlow(initiativesBand.id, next)}
+                  ariaLabel={`Rename ${flowTitle(initiativesBand)}`}
+                  title="Rename this flow"
+                  className="rounded-md px-1 text-left transition hover:bg-indigo-100"
+                  inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-meta font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+                />
+              ) : (
+                <span className="px-1">{initiativesBand ? flowTitle(initiativesBand) : 'Initiatives workflow'}</span>
+              )
+            }
             description={initiativesBand ? <FlowDescription flow={initiativesBand} editable={editMode && editable} /> : undefined}
             right={
               <>
@@ -542,7 +555,7 @@ function FlowDescription({ flow, editable }: { flow: BoardFlow; editable: boolea
           }
         }}
         placeholder="Describe this workflow (optional)"
-        aria-label={`${flow.name} description`}
+        aria-label={`${flowTitle(flow)} description`}
         maxLength={FLOW_DESCRIPTION_LIMIT}
         className="min-w-0 flex-1 rounded-md border border-slate-200 bg-surface/70 px-1 py-0.5 text-meta text-slate-600 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:bg-surface"
       />
@@ -555,7 +568,7 @@ function FlowDescription({ flow, editable }: { flow: BoardFlow; editable: boolea
             setDraft('')
             setFlowDescription(flow.id, '')
           }}
-          aria-label={`Clear ${flow.name} description`}
+          aria-label={`Clear ${flowTitle(flow)} description`}
           title="Clear this description"
           className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
         >

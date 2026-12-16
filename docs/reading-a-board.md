@@ -148,7 +148,9 @@ A board has exactly **one initiatives flow** and **one or more cards flows**.
 - A card belongs to exactly one cards flow. Dragging it into another flow is a move: the target
   flow's columns and WIP limits apply, and the card keeps its identity and history.
 - **Edit layout** is where a cards flow is added, copied, renamed, reordered or removed. A flow can only be
-  removed while it is empty, and while another cards flow remains.
+  removed while it is empty, and while another cards flow remains. On a **team** board the initiatives
+  flow can also be renamed in place; its typed sections stay fixed, and a coordination board keeps
+  the standard heading.
 - The board's **WIP enforcement** is board-wide, so a card moved from elsewhere follows the policy
   of the column it lands in. A new card is made from a workflow's own Backlog, or from the toolbar
   with its workflow chosen. The Flow view can be narrowed to one cards flow, and to one card type

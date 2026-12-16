@@ -615,7 +615,7 @@ export interface Actions {
    * in the source; the copy is an empty design.
    */
   copyCardsFlow: (flowId: string) => string | undefined
-  /** Name a cards flow. Empty is refused; the initiatives flow is not the team's to name. */
+  /** Name a flow. Empty is refused; a team board may name its initiatives flow too. */
   renameFlow: (flowId: string, name: string) => boolean
   /**
    * What this workflow is for, in the board's own words — or empty for no line at all. A
@@ -2159,7 +2159,7 @@ export const useStore = create<Store>()(
         const state = get()
         const label = name.trim()
         // The rule is the domain's, so the control that shows and the action that runs agree.
-        if (!label || !canRenameFlow(state.flows, flowId)) return false
+        if (!label || !canRenameFlow(state.flows, flowId, state.boards)) return false
         set({ flows: state.flows.map((f) => (f.id === flowId ? { ...f, name: label } : f)) })
         const boardId = state.flows.find((f) => f.id === flowId)?.boardId
         if (boardId) recordBoardChange(boardId, `renamed a workflow to “${label}”`)

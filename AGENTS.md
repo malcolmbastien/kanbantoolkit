@@ -155,7 +155,8 @@ task-master list            # terminal 2
 - **Flows, not kinds.** The **cards** flows are the team's own: their column names, splits, WIP
   limits, name and order, reworked whenever they like. The **initiatives** flow is the external
   representation management reads: typed sections and the cells initiatives are arranged in, one
-  per board, never renamed, reordered or removed. Neither is a copy of the other and nothing is
+  per board, never reordered or removed; on a **team** board the team may rename it, while a
+  coordination board keeps the standard heading. Neither is a copy of the other and nothing is
   entered twice — an initiative's *section* is derived from the work below — so a team can
   reshape its board on Tuesday and the portfolio is still correct on Wednesday. A card is in
   exactly one flow (one placement per board), so a move between cards flows is a move, and the
