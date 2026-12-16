@@ -150,6 +150,27 @@ test('dark is composed: a card above its ground, readable, and a veil that darke
   expect(await luminance(sheet, 'backgroundColor')).toBeGreaterThan(veil)
 })
 
+test('changing the theme repaints the whole screen without staggered colour transitions', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => localStorage.setItem('kanbantoolkit-theme', 'light'))
+  await openBoard(page)
+
+  const state = await page.evaluate(() => {
+    const button = [...document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')].find((el) => el.checkVisibility())
+    if (!button) throw new Error('no visible appearance control')
+    const card = document.querySelector<HTMLElement>('[data-card-id]')!
+    const before = getComputedStyle(card).backgroundColor
+    button.click()
+    void document.body.offsetHeight
+    const transitions = document.getAnimations().filter((animation) => animation instanceof CSSTransition).length
+    return { before, after: getComputedStyle(card).backgroundColor, transitions, theme: document.documentElement.dataset.theme }
+  })
+  expect(state.theme).toBe('dark')
+  expect(state.after).not.toBe(state.before)
+  expect(state.transitions).toBe(0)
+})
+
 test('the appearance is not the workspace: a reset keeps it and an export does not carry it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ colorScheme: 'light' })

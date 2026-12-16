@@ -69,8 +69,15 @@ function apply(): void {
   if (typeof document === 'undefined') return
   const theme = currentTheme()
   const root = document.documentElement
+  // A theme change is one repaint. Components carry `transition` for hover and selection, so
+  // switching the palette while those are live makes cards, buttons and badges slide their colours
+  // at different times from the page around them. Suppress transitions for the style flush that
+  // commits the new palette, then let interactions transition as usual.
+  root.classList.add('theme-switching')
   root.classList.toggle('dark', theme === 'dark')
   root.dataset.theme = theme
+  void root.offsetWidth
+  root.classList.remove('theme-switching')
   syncThemeColour()
 }
 

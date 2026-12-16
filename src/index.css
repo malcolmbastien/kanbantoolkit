@@ -233,6 +233,18 @@ body {
 }
 
 /*
+ * A theme change is one repaint, not a collection of colour transitions. Cards, buttons and badges
+ * carry `transition` for hover and selection; `theme.ts` puts this class on the root while it
+ * commits a new theme and flushes the styles once, so no part of the screen trails another.
+ */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+/*
  * The moment before the script runs. The theme is a class the script sets, and the policy that
  * forbids inline scripts means it cannot be set from the document itself — so until it is, a dark
  * device gets a dark page from the one thing that is already known: the device. The page is empty
