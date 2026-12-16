@@ -246,6 +246,8 @@ export interface Ctx {
     itemId: string | null
     laneId: string | null
     index: number | null
+    /** Why this lane would refuse the card in the air, when exit criteria block leaving its cell. */
+    refusal: string | null
     /** The lifted card's height, so the gap it leaves is the card's own shape. Its width is the
       lane's: a card fills the lane it lands in. */
     height: number | null
@@ -976,6 +978,7 @@ export function LaneBox({
         draggingIds={ctx.drag.groupIds}
         draggingHeight={ctx.drag.height}
         at={ctx.drag.laneId === lane.id ? ctx.drag.index : null}
+        refusal={ctx.drag.laneId === lane.id ? ctx.drag.refusal : null}
         items={cards.map((c) => {
           const pid = ctx.model.parentOf.get(c.id)
           const p = pid ? ctx.model.itemsById.get(pid) : undefined

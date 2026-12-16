@@ -48,7 +48,9 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
     stays on the card when it leaves the cell. A card cannot leave its cell while any criterion is
     unticked — the move rule refuses it (`exit_criteria_open`), names the cell and the count, and a
     WIP reason does not waive it; repositioning within the cell still works, and entering a cell is
-    not checked. The card face shows the checklist itself at Full, below the footer, with a tickable
+    not checked. Dragging a card or group over another cell previews that same refusal — a rose
+    blocked hint names the cell and remaining count, with a no-drop ring and cursor — while the
+    drop still raises the notice. The card face shows the checklist itself at Full, below the footer, with a tickable
     row per criterion, and a chip with ticked/total counts at Summary and Compact while Mini keeps
     the counts only in its accessible name and hover reading; amber while any remain, emerald once
     all are done. Ticking or unticking appends an `edited` history entry naming the criterion. A

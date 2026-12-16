@@ -1,4 +1,4 @@
-import type { ExitCriterion, Item, Lane } from './types'
+import type { ExitCriterion, Item, Lane, Placement } from './types'
 
 /** The ceilings the store and the server both keep. */
 export const MAX_CRITERIA_CHECKS = 500
@@ -86,6 +86,30 @@ export function exitCriteriaBlock(item: Item, lane: Lane | undefined): ExitCrite
     remaining: open.length,
     message: `${laneName} has ${open.length} unticked exit criteri${open.length === 1 ? 'on' : 'a'}.`,
   }
+}
+
+/**
+ * The drag-time reading of the same gate `moveCard` applies: the first carried card that would
+ * leave its cell while a criterion is unticked. Repositioning a card within its own cell is no
+ * refusal, and a group is judged whole — one blocked card blocks the drop.
+ */
+export function exitCriteriaMoveBlock(
+  items: readonly Item[],
+  placements: readonly Placement[],
+  lanes: readonly Lane[],
+  boardId: string,
+  itemIds: readonly string[],
+  targetLaneId: string,
+): ExitCriteriaBlock | undefined {
+  for (const id of itemIds) {
+    const placement = placements.find((p) => p.itemId === id && p.boardId === boardId)
+    if (!placement || placement.laneId === targetLaneId) continue
+    const item = items.find((i) => i.id === id)
+    if (!item) continue
+    const blocked = exitCriteriaBlock(item, lanes.find((l) => l.id === placement.laneId))
+    if (blocked) return blocked
+  }
+  return undefined
 }
 
 /**

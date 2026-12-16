@@ -163,7 +163,9 @@ A cell can also list **exit criteria** — the steps an item must complete befor
 shows them under **Exit criteria** in its drawer; tick each one as it is done. A card cannot leave
 the cell while any criterion is unticked: the move is refused with a message naming the cell and how
 many criteria remain, like a blocked WIP move, and a reason for a full destination does not waive
-it. At Full a card in that cell shows the checklist below its footer; press a row there to tick it
+it. While a card (or a selection containing one) is dragged out of such a cell, the would-be gap
+turns into a rose **Exit criteria open** hint naming the cell and remaining count, and the target
+lane shows a no-drop cursor; releasing still raises the warning. At Full a card in that cell shows the checklist below its footer; press a row there to tick it
 without opening the card. Summary and Compact show an exit-criteria chip with the ticked/total
 counts — amber while any remain and emerald once all are done. Mini carries no exit-criteria
 marker, though its hover and focus reading and accessible name still give the counts. Moving the

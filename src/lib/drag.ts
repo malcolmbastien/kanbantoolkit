@@ -16,6 +16,8 @@ export interface DragPreview {
   height: number
   laneId: string | null
   index: number | null
+  /** Why the lane under the pointer would refuse the move, when it refuses because criteria are open. */
+  refusal?: string
 }
 
 interface DragState {
@@ -33,7 +35,8 @@ const same = (a: DragPreview | null, b: DragPreview | null) =>
     a.itemId === b.itemId &&
     a.height === b.height &&
     a.laneId === b.laneId &&
-    a.index === b.index)
+    a.index === b.index &&
+    a.refusal === b.refusal)
 
 export const useDrag = create<DragState>((set, get) => ({
   dragPreview: null,

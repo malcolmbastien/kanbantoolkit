@@ -4,6 +4,7 @@ import { insertionIndex } from '@/lib/dropIndex'
 import { parentTargetUnder } from '@/lib/dropTarget'
 import type { Graph } from '@/domain/derive'
 import { boardCardTypeId } from '@/domain/board'
+import { exitCriteriaMoveBlock } from '@/domain/exitCriteria'
 import { detailFor, type BoardDetail } from '@/domain/boardDetail'
 import { rootLane } from '@/domain/lanes'
 import { ageDays, initiativeScope } from '@/domain/filters'
@@ -224,8 +225,15 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
       const parent = parentTargetUnder(x, y, itemId, graph, issueTypes)
       const group = parent ? [itemId] : dragGroup(itemId)
       const gap = parent ? null : gapUnder(new Set(group), x, y, detail === 'mini')
+      const refusal = gap ? exitCriteriaMoveBlock(items, placements, lanes, boardId, group, gap.laneId) : undefined
       setDropTarget(parent)
-      setDragPreview({ itemId, height, laneId: gap?.laneId ?? null, index: gap?.index ?? null })
+      setDragPreview({
+        itemId,
+        height,
+        laneId: gap?.laneId ?? null,
+        index: gap?.index ?? null,
+        ...(refusal ? { refusal: refusal.message } : {}),
+      })
     },
     onDrop: (itemId, x, y) => {
       setDragPreview(null)
@@ -295,6 +303,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
       itemId: lift?.itemId ?? dragPreview?.itemId ?? null,
       laneId: dragPreview?.laneId ?? null,
       index: dragPreview?.index ?? null,
+      refusal: dragPreview?.refusal ?? null,
       height: dragPreview?.height ?? lift?.height ?? null,
       dropTargetId: lifting ? dropTargetId : null,
       groupIds:
@@ -362,6 +371,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
       ref={rowRef}
       data-workflow="cards"
       data-flow={flowId}
+      data-drop-refusal={dragPreview?.refusal ? '' : undefined}
       className="relative flex min-h-0 flex-1"
     >
       <div
@@ -391,7 +401,11 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
               ),
           // The surface is draggable, so it says so — and holds the selection still while
           // it is being dragged.
-          pan.panning || lifting ? 'cursor-grabbing select-none' : 'cursor-grab',
+          pan.panning || lifting
+            ? dragPreview?.refusal
+              ? 'cursor-not-allowed select-none'
+              : 'cursor-grabbing select-none'
+            : 'cursor-grab',
           // While a card is in the air the cards underneath are scenery, not targets: they
           // must not light up, offer their menu, or show a pointer cursor as the card passes
           // over them. Taking away their pointer events does all three at once, and it leaves

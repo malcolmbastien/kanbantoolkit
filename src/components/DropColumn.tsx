@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { DropGap } from './DropGap'
+import { cn } from '@/lib/utils'
 
 /**
  * A lane's cards, and the gap a lifted card would land in.
@@ -23,6 +24,7 @@ export function DropColumn({
   draggingIds,
   draggingHeight,
   at,
+  refusal = null,
   footer,
   dense = false,
   tight = false,
@@ -41,6 +43,8 @@ export function DropColumn({
   draggingHeight?: number | null
   /** The gap currently shown in this lane, if any. */
   at?: number | null
+  /** The card in the air would land here, but leaving its cell is blocked by unticked criteria. */
+  refusal?: string | null
   footer?: React.ReactNode
   /** Mini detail: the cards are tiles, arranged in a wrapping grid rather than a column. */
   dense?: boolean
@@ -56,18 +60,21 @@ export function DropColumn({
   // A shadow, not a box: the lifted card is the thing you are holding, so what it leaves
   // behind is the shape it will occupy — recessed, the way a shadow is, and the card's own
   // size, so a tall card does not leave a short shadow.
-  const placeholder = <DropGap height={draggingHeight ?? undefined} compact={dense} />
+  const refused = Boolean(refusal)
+  const placeholder = <DropGap height={draggingHeight ?? undefined} compact={dense} refusal={refusal ?? undefined} />
 
   return (
     <div
       data-lane-id={laneId}
-      className={
+      data-drop-refusal={refused ? '' : undefined}
+      className={cn(
         dense
           ? 'flex min-h-cell-floor-mini flex-1 flex-row flex-wrap content-start gap-1 p-1 transition'
           : tight
             ? 'flex min-h-cell-floor-tight flex-1 flex-col gap-card-gap-tight p-1 transition'
-            : 'flex min-h-cell-floor flex-1 flex-col gap-card-gap p-1 transition'
-      }
+            : 'flex min-h-cell-floor flex-1 flex-col gap-card-gap p-1 transition',
+        refused && 'cursor-not-allowed ring-2 ring-inset ring-rose-400/70',
+      )}
     >
       {remaining.map((item, i) => (
         <Fragment key={item.id}>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardsIn, dropAtEnd, laneRegion, openBoard } from './support'
+import { cardsIn, dropAtEnd, lane, laneRegion, openBoard } from './support'
 
 test('a cell can list exit criteria, blocks a move while one is open, and a card ticks it', async ({ page }) => {
   await openBoard(page)
@@ -36,11 +36,24 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   const criterion = checklist.getByRole('button', { name: 'Ready for review' })
   await expect(criterion).toHaveAttribute('aria-pressed', 'false')
 
-  // With the criterion still open the card cannot leave Backlog: it stays put and the refusal names
-  // the cell and what is missing, the same way a WIP block speaks — visibly, not only to a screen
-  // reader.
+  // With the criterion still open the card cannot leave Backlog. While it is dragged over
+  // Done the drop preview itself refuses — amber/rose blocked gap, no-drop lane and cursor —
+  // and the drop springs back with the visible warning.
   const title = (await card.getAttribute('aria-label'))!
-  await dropAtEnd(page, cardId, 'Done')
+  const cardBox = (await card.boundingBox())!
+  const doneBox = (await lane(page, 'Done').boundingBox())!
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(doneBox.x + doneBox.width / 2, doneBox.y + doneBox.height - 10, { steps: 12 })
+  const doneLane = lane(page, 'Done')
+  await expect(doneLane).toHaveAttribute('data-drop-refusal', '')
+  const blockedGap = doneLane.locator('[data-drop-placeholder][data-drop-blocked]')
+  await expect(blockedGap).toBeVisible()
+  await expect(blockedGap).toContainText('Exit criteria open')
+  await expect(blockedGap).toContainText('Backlog has 1 unticked exit criterion.')
+  await expect(page.locator('[data-workflow="cards"]').first()).toHaveAttribute('data-drop-refusal', '')
+  await expect(doneLane).toHaveCSS('cursor', 'not-allowed')
+  await page.mouse.up()
   await expect(page.locator('[data-announcer]')).toContainText('was not moved')
   await expect(page.locator('[data-announcer]')).toContainText('Backlog has 1 unticked exit criterion.')
   await expect.poll(() => cardsIn(page, 'Backlog')).toContain(cardId)

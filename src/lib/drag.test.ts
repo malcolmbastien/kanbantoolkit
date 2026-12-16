@@ -14,9 +14,10 @@ describe('the drag store', () => {
     const preview = { itemId: 'i-1', height: 80, laneId: 'l-1', index: 2 }
     useDrag.getState().setDragPreview(preview)
     useDrag.getState().setDragPreview({ ...preview })
+    useDrag.getState().setDragPreview({ ...preview, refusal: 'Backlog has 1 unticked exit criterion.' })
     useDrag.getState().setDropTarget('init-1')
     useDrag.getState().setDropTarget('init-1')
-    expect(changes).toBe(2)
+    expect(changes).toBe(3)
     stop()
   })
 })

@@ -273,7 +273,10 @@ task-master list            # terminal 2
   `moveCard` refuses with `exit_criteria_open` before the WIP policy, names the cell and the
   remaining count, and the store announces it as it does a blocked WIP move; a WIP reason does not
   waive it. Repositioning within the cell is position only and passes, entering a cell is not
-  checked, and a tick stays on the card after it leaves. The card face shows the gate at every
+  checked, and a tick stays on the card after it leaves. While a card or group with open criteria
+  is dragged over a destination outside the source cell, `exitCriteriaMoveBlock` previews the same
+  refusal: the gap becomes a rose **Exit criteria open** hint, the target lane carries
+  `data-drop-refusal` and a no-drop cursor, and the source cell still allows repositioning. The card face shows the gate at every
   detail level: at Full the checklist sits in its own section below the card footer, each row
   ticking (or unticking) the criterion without opening or dragging the card and disabling when the
   card is locked or read-only; Summary and Compact show an amber-to-emerald chip with ticked/total

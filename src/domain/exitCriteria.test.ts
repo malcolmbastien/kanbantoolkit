@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { copyCardsFlow } from './flows'
-import { criteriaOf, criteriaProgress, criteriaStates, criterionTextOf, exitCriteriaBlock, openCriteria, toggleCriterion } from './exitCriteria'
-import type { BoardFlow, Item, Lane } from './types'
+import { criteriaOf, criteriaProgress, criteriaStates, criterionTextOf, exitCriteriaBlock, exitCriteriaMoveBlock, openCriteria, toggleCriterion } from './exitCriteria'
+import type { BoardFlow, Item, Lane, Placement } from './types'
 
 const cell = (extra: Partial<Lane> = {}): Lane => ({
   id: 'c1',
@@ -79,6 +79,32 @@ describe('exit criteria', () => {
     const lanes = [cell({ id: 'c1' }), cell({ id: 'c2', exitCriteria: [{ id: 'k2', text: 'Paid' }] })]
     expect(criterionTextOf(lanes, 'k2')).toBe('Paid')
     expect(criterionTextOf(lanes, 'gone')).toBeUndefined()
+  })
+
+  it('predicts the same gate for a single drag or a group, while staying inside the cell passes', () => {
+    const lanes = [
+      cell({ id: 'c1', name: 'Backlog', exitCriteria: [{ id: 'k1', text: 'Reviewed' }] }),
+      cell({ id: 'c2', name: 'Done' }),
+    ]
+    const card = item('a')
+    const other = item('b')
+    const placements: Placement[] = [
+      { id: 'p1', boardId: 'b', itemId: 'a', laneId: 'c1' },
+      { id: 'p2', boardId: 'b', itemId: 'b', laneId: 'c2' },
+    ]
+    expect(exitCriteriaMoveBlock([card, other], placements, lanes, 'b', ['a'], 'c1')).toBeUndefined()
+    expect(exitCriteriaMoveBlock([card, other], placements, lanes, 'b', ['a'], 'c2')).toMatchObject({
+      laneId: 'c1',
+      laneName: 'Backlog',
+      remaining: 1,
+      message: 'Backlog has 1 unticked exit criterion.',
+    })
+    // A selection is judged whole: the second card outside the criteria cell still cannot land.
+    expect(exitCriteriaMoveBlock([card, other], placements, lanes, 'b', ['b', 'a'], 'c2')).toMatchObject({ laneId: 'c1' })
+    // Ticking the last criterion releases the drag preview as it does the store's move.
+    const done = item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }] })
+    expect(exitCriteriaMoveBlock([done, other], placements, lanes, 'b', ['a'], 'c2')).toBeUndefined()
+    expect(exitCriteriaMoveBlock([card, other], placements, lanes, 'b', ['a'], 'c2')).toBeDefined()
   })
 
   it('gives a copied flow its own criterion ids', () => {
