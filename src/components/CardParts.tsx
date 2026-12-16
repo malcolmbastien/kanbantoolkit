@@ -9,7 +9,7 @@
 
 import { Check, ClipboardCheck, Link2, Tag as TagIcon, TriangleAlert } from 'lucide-react'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
-import type { CriteriaProgress } from '@/domain/exitCriteria'
+import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeType, Item, Tag } from '@/domain/types'
 import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, tintOn } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -225,6 +225,89 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
         </span>
       )}
     </>
+  )
+}
+
+/**
+ * The cell's exit criteria as a checklist on the Full card face, below the footer band.
+ *
+ * A row is a button in its own right: pressing it ticks the criterion rather than opening the card,
+ * and it stops the pointer and key events at the card's own gesture seam. The header keeps the
+ * same amber-to-emerald reading as the chip at Summary, with the counts and a title naming what
+ * remains.
+ */
+export function ExitCriteriaChecklist({
+  criteria,
+  progress,
+  onToggle,
+  className,
+}: {
+  criteria: CriterionState[]
+  progress: CriteriaProgress
+  /** Absent on a read-only card: the rows then show their state without offering a tick. */
+  onToggle?: (criterionId: string) => void
+  className?: string
+}) {
+  if (criteria.length === 0) return null
+  const complete = progress.done >= progress.total
+  const title = exitCriteriaLabel(progress)
+  return (
+    <div
+      data-card-exit-criteria-list
+      data-exit-criteria={complete ? 'done' : 'open'}
+      title={title}
+      className={cn('border-t border-slate-200 bg-surface px-card-pad py-1.5', className)}
+    >
+      <div className="flex items-center gap-1.5 text-micro font-semibold">
+        <ClipboardCheck size={12} className={cn('shrink-0', complete ? 'text-emerald-700' : 'text-amber-700')} aria-hidden />
+        <span className={complete ? 'text-emerald-800' : 'text-amber-900'}>Exit criteria</span>
+        <span
+          className={cn(
+            'ml-auto rounded px-1.5 py-px tabular-nums ring-1',
+            complete ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-amber-50 text-amber-900 ring-amber-200',
+          )}
+        >
+          {progress.done}/{progress.total}
+        </span>
+      </div>
+      <ul className="mt-1 space-y-0.5">
+        {criteria.map((criterion) => (
+          <li key={criterion.id}>
+            <button
+              type="button"
+              data-criterion-id={criterion.id}
+              data-criterion-done={criterion.done ? '' : undefined}
+              aria-pressed={criterion.done}
+              disabled={!onToggle}
+              title={criterion.done ? `Untick “${criterion.text}”` : `Tick “${criterion.text}”`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggle?.(criterion.id)
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              className={cn(
+                'flex w-full items-start gap-1.5 rounded-md px-1 py-0.5 text-left text-meta leading-snug transition pointer-coarse:min-h-6',
+                onToggle ? 'hover:bg-slate-50' : 'cursor-default',
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border transition',
+                  criterion.done ? 'border-emerald-600 bg-solid-emerald-600 text-white' : 'border-slate-300 bg-surface',
+                )}
+              >
+                {criterion.done && <Check size={10} strokeWidth={3} />}
+              </span>
+              <span className={cn('min-w-0 break-words', criterion.done ? 'text-slate-600 line-through' : 'text-slate-700')}>
+                {criterion.text}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

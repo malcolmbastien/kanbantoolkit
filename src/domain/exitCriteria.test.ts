@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { copyCardsFlow } from './flows'
-import { criteriaOf, criteriaProgress, exitCriteriaBlock, openCriteria, toggleCriterion } from './exitCriteria'
+import { criteriaOf, criteriaProgress, criteriaStates, exitCriteriaBlock, openCriteria, toggleCriterion } from './exitCriteria'
 import type { BoardFlow, Item, Lane } from './types'
 
 const cell = (extra: Partial<Lane> = {}): Lane => ({
@@ -55,6 +55,15 @@ describe('exit criteria', () => {
     expect(exitCriteriaBlock(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }] }), lane)).toBeUndefined()
     expect(exitCriteriaBlock(item('a'), cell())).toBeUndefined()
     expect(exitCriteriaBlock(item('a'), undefined)).toBeUndefined()
+  })
+
+  it('lists the cell’s criteria with the card’s own ticks', () => {
+    const lane = cell({ exitCriteria: [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }] })
+    expect(criteriaStates(item('a', { criteriaChecks: [{ criterionId: 'k2', at: 2 }] }), lane)).toEqual([
+      { id: 'k1', text: 'Reviewed', done: false },
+      { id: 'k2', text: 'Paid', done: true },
+    ])
+    expect(criteriaStates(item('a'), undefined)).toEqual([])
   })
 
   it('reads how many of the cell’s criteria the card has ticked', () => {

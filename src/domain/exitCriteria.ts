@@ -29,6 +29,19 @@ export function openCriteria(item: Item, lane: Lane | undefined): ExitCriterion[
   return criteriaOf(lane).filter((criterion) => !ticked.has(criterion.id))
 }
 
+/** One criterion of the cell as a card currently reads it: its words and whether it is ticked. */
+export interface CriterionState {
+  id: string
+  text: string
+  done: boolean
+}
+
+/** A cell's criteria in order, each with this card's tick state. */
+export function criteriaStates(item: Item, lane: Lane | undefined): CriterionState[] {
+  const ticked = new Set((item.criteriaChecks ?? []).map((check) => check.criterionId))
+  return criteriaOf(lane).map((criterion) => ({ ...criterion, done: ticked.has(criterion.id) }))
+}
+
 /** How many of a cell's criteria the card has ticked, out of how many the cell lists. */
 export interface CriteriaProgress {
   done: number
@@ -37,8 +50,8 @@ export interface CriteriaProgress {
 
 /** A card's progress through the exit criteria of the cell it sits in. A cell with none is 0/0. */
 export function criteriaProgress(item: Item, lane: Lane | undefined): CriteriaProgress {
-  const total = criteriaOf(lane).length
-  return { done: total - openCriteria(item, lane).length, total }
+  const states = criteriaStates(item, lane)
+  return { done: states.filter((criterion) => criterion.done).length, total: states.length }
 }
 
 /** Why a card may not leave a cell yet: the cell, how many criteria are unticked, and the sentence. */

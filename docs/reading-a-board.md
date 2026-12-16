@@ -31,7 +31,9 @@ stage of the column it came from. The top-level columns themselves are not added
 Every board has a **Detail** dial in its secondary bar, beside **Archive done** and **Filters**:
 **Mini → Compact → Summary → Full**.
 
-- **Full** is the card described on this page — every field, badge and control.
+- **Full** is the card described on this page — every field, badge and control. When its cell lists
+  exit criteria, the checklist sits in a new section below the card footer; each row ticks its
+  criterion directly without opening or dragging the card.
 - **Compact** is one line per card: a type-coloured edge, the title, a blocked badge or warning
   triangle where needed, a compact exit-criteria chip (icon and ticked/total counts) when its cell
   lists any, an initiative's percentage, the due chip (its words show where the row is wide
@@ -71,11 +73,12 @@ A blocker that is itself blocked or overdue gives the door an amber tone; the ca
 badge remains the hard stop, because waiting and blocked are different facts.
 
 Every card ends in a **footer band**, at Full and Summary alike: the promise (due date), the link,
-the checklist, the exit-criteria chip when its cell lists any, the finished stamp and the people
-sit on one opaque strip at the foot. The exit-criteria chip is amber while any criterion is
-unticked and emerald once all are ticked; its title names the counts and what remains. A blocked
-card's band is rose, like its surface; a done card's is grey; a card with nothing in its foot draws
-no band rather than an empty one.
+the checklist, the finished stamp and the people sit on one opaque strip at the foot. At Summary a
+cell's exit-criteria chip sits in that band; at Full the checklist is its own section below the
+band. The exit-criteria reading is amber while any criterion is unticked and emerald once all are
+ticked; its title names the counts and what remains. A blocked card's band is rose, like its
+surface; a done card's is grey; a card with nothing in its foot draws no band rather than an empty
+one.
 
 The level changes only the drawing. The same items are in the same cells, with the same counts, WIP,
 filters, search, selection, drag, card menu and keyboard moves. It is remembered in this

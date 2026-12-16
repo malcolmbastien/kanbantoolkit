@@ -10,6 +10,12 @@ import type { Item, IssueType } from '@/domain/types'
  * did not, does not — which is the whole point of having it).
  */
 type CardProps = Parameters<typeof cardPropsEqual>[0]
+type Criteria = CardProps['summary']['exitCriteria']
+const criteria = (entries: Array<[string, boolean]>): Criteria => ({
+  done: entries.filter(([, done]) => done).length,
+  total: entries.length,
+  items: entries.map(([text, done], index) => ({ id: `k${index}`, text, done })),
+})
 
 const type: IssueType = { id: 't-story', name: 'User Story', color: '#0ea5e9' }
 const item = (patch: Partial<Item> = {}): Item => ({ id: 'a', title: 'A card', typeId: 't-story', createdAt: 0, ...patch })
@@ -62,8 +68,21 @@ describe('card memo', () => {
     expect(cardPropsEqual(props(), props({ item: item({ title: 'Renamed' }) }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, blockedBelow: 1 } }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, checklist: { done: 2, total: 2 } } }))).toBe(false)
-    expect(cardPropsEqual(props(), props({ summary: { ...summary, exitCriteria: { done: 0, total: 2 } } }))).toBe(false)
-    expect(cardPropsEqual(props({ summary: { ...summary, exitCriteria: { done: 1, total: 2 } } }), props({ summary: { ...summary, exitCriteria: { done: 1, total: 2 } } }))).toBe(true)
+    expect(cardPropsEqual(props(), props({ summary: { ...summary, exitCriteria: criteria([['Reviewed', false], ['Paid', false]]) } }))).toBe(false)
+    const half = criteria([['Reviewed', true], ['Paid', false]])
+    expect(
+      cardPropsEqual(
+        props({ summary: { ...summary, exitCriteria: half } }),
+        props({ summary: { ...summary, exitCriteria: criteria([['Reviewed', true], ['Paid', false]]) } }),
+      ),
+    ).toBe(true)
+    // A criterion's words are drawn on the Full checklist, so editing one re-renders the card.
+    expect(
+      cardPropsEqual(
+        props({ summary: { ...summary, exitCriteria: half } }),
+        props({ summary: { ...summary, exitCriteria: criteria([['Reviewed twice', true], ['Paid', false]]) } }),
+      ),
+    ).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, ageDays: undefined } }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, unowned: true } }))).toBe(false)
     const stages = { total: 3, backlog: 1, notStarted: 1, inProgress: 1, done: 0 }
@@ -184,48 +203,72 @@ describe('card face — Compact', () => {
 
 describe('card face — exit criteria indicator', () => {
   const draw = (patch: Partial<CardProps> = {}) => renderToStaticMarkup(createElement(Card, props(patch)))
-  const withCriteria = (progress?: { done: number; total: number }) => ({
+  const withCriteria = (progress?: Criteria) => ({
     ...summary,
     checklist: undefined,
     exitCriteria: progress,
   })
 
-  it('shows an amber chip with the counts on a Full card, and emerald once all are ticked', () => {
-    const open = draw({ summary: withCriteria({ done: 1, total: 2 }) })
+  it('draws the checklist on a Full card, and emerald once all are ticked', () => {
+    const open = draw({ summary: withCriteria(criteria([['Reviewed', true], ['Paid', false]])) })
     expect(open).toContain('data-card-exit-criteria="open"')
+    expect(open).toContain('data-card-exit-criteria-list')
     expect(open).toContain('data-exit-criteria="open"')
     expect(open).toContain('Exit criteria')
     expect(open).toContain('1/2')
+    expect(open).toContain('Reviewed')
+    expect(open).toContain('Paid')
+    expect(open).toContain('aria-pressed="true"')
+    expect(open).toContain('aria-pressed="false"')
+    expect(open).toContain('data-criterion-done=""')
     expect(open).toContain('1 remaining before this card can leave its cell')
+    // Read-only draw (no toggle callback): the checklist is visible but not offered as a control.
+    expect(open).toContain('disabled=""')
 
-    const done = draw({ summary: withCriteria({ done: 2, total: 2 }) })
+    const done = draw({ summary: withCriteria(criteria([['Reviewed', true], ['Paid', true]])) })
     expect(done).toContain('data-card-exit-criteria="done"')
+    expect(done).toContain('data-card-exit-criteria-list')
     expect(done).toContain('data-exit-criteria="done"')
     expect(done).toContain('2/2')
     expect(done).toContain('ready to move on')
+  })
+
+  it('places the checklist below the card footer', () => {
+    const html = draw({
+      item: item({ dueDate: '2031-03-12' }),
+      summary: withCriteria(criteria([['Reviewed', true], ['Paid', false]])),
+    })
+    expect(html).toContain('data-card-footer')
+    expect(html.indexOf('data-card-footer')).toBeLessThan(html.indexOf('data-card-exit-criteria-list'))
+    expect(html.indexOf('data-card-exit-criteria-list')).toBeGreaterThan(html.lastIndexOf('data-due'))
   })
 
   it('draws nothing when the cell lists no criteria', () => {
     const html = draw({ summary: withCriteria(undefined) })
     expect(html).not.toContain('data-card-exit-criteria')
     expect(html).not.toContain('data-exit-criteria')
+    expect(html).not.toContain('data-card-exit-criteria-list')
     expect(html).not.toContain('Exit criteria')
   })
 
-  it('keeps the indicator at Summary, Compact and Mini detail', () => {
-    const progress = { done: 1, total: 2 }
+  it('keeps the chip at Summary, Compact and Mini instead of the Full checklist', () => {
+    const progress = criteria([['Reviewed', true], ['Paid', false]])
     const summaryHtml = draw({ detail: 'summary', summary: withCriteria(progress) })
     expect(summaryHtml).toContain('data-card-detail="summary"')
     expect(summaryHtml).toContain('data-card-exit-criteria="open"')
     expect(summaryHtml).toContain('data-card-footer')
+    expect(summaryHtml).toContain('data-exit-criteria="open"')
     expect(summaryHtml).toContain('Exit criteria')
     expect(summaryHtml).toContain('1/2')
+    expect(summaryHtml).not.toContain('data-card-exit-criteria-list')
+    expect(summaryHtml).not.toContain('Paid')
 
     const compact = draw({ detail: 'compact', summary: withCriteria(progress) })
     expect(compact).toContain('data-card-detail="compact"')
     expect(compact).toContain('data-card-exit-criteria="open"')
     expect(compact).toContain('data-exit-criteria="open"')
     expect(compact).toContain('1/2')
+    expect(compact).not.toContain('data-card-exit-criteria-list')
     // The compact chip drops the label; the row's accessible name keeps the words.
     expect(compact).toContain('Exit criteria 1 of 2 ticked')
 
@@ -233,6 +276,7 @@ describe('card face — exit criteria indicator', () => {
     expect(mini).toContain('data-card-detail="mini"')
     expect(mini).toContain('data-card-exit-criteria="open"')
     expect(mini).toContain('data-card-marker="exit-criteria"')
+    expect(mini).not.toContain('data-card-exit-criteria-list')
     expect(mini).toContain('Exit criteria 1 of 2 ticked')
   })
 })

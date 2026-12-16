@@ -12,8 +12,7 @@ import type { Item, User } from '@/domain/types'
 import { STAGE_COLOR } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { DueChip } from '../DueChip'
-import type { CriteriaProgress } from '@/domain/exitCriteria'
-import { CardPeople, DoneStamp, ExitCriteriaChip, ExternalLinkChip, FOOT_CHIP, footerSurface } from '../CardParts'
+import { CardPeople, DoneStamp, ExternalLinkChip, FOOT_CHIP, footerSurface } from '../CardParts'
 
 export function CardFooter({
   item,
@@ -25,7 +24,6 @@ export function CardFooter({
   checklistDone,
   checklistTotal,
   checklistPct,
-  exitCriteria,
   assignees,
 }: {
   item: Item
@@ -37,11 +35,10 @@ export function CardFooter({
   checklistDone: number
   checklistTotal: number
   checklistPct: number
-  exitCriteria?: CriteriaProgress
   assignees: Array<User & { gone?: boolean }>
 }) {
   const hasChecklist = checklistTotal > 0
-  if (!(hasChecklist || Boolean(exitCriteria?.total) || aged || done || assignees.length > 0 || Boolean(item.dueDate) || hasExternalLink(item))) return null
+  if (!(hasChecklist || aged || done || assignees.length > 0 || Boolean(item.dueDate) || hasExternalLink(item))) return null
   return (
     <div
       data-card-footer
@@ -65,7 +62,6 @@ export function CardFooter({
             </span>
           </span>
         )}
-        {exitCriteria && exitCriteria.total > 0 && <ExitCriteriaChip progress={exitCriteria} className={FOOT_CHIP} />}
         <DueChip item={item} complete={complete} className={FOOT_CHIP} />
         <ExternalLinkChip item={item} />
         {aged && ageDays !== undefined && (

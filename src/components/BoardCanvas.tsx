@@ -78,6 +78,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
   const setLaneKind = useStore((s) => s.setLaneKind)
   const setLaneDescription = useStore((s) => s.setLaneDescription)
   const setLaneExitCriteria = useStore((s) => s.setLaneExitCriteria)
+  const toggleCriterionCheck = useStore((s) => s.toggleCriterionCheck)
   const removeLane = useStore((s) => s.removeLane)
   const renameLane = useStore((s) => s.renameLane)
   const addCard = useStore((s) => s.addCard)
@@ -281,7 +282,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
     return map
   }, [placements, boardId])
   const ctx: Ctx = {
-    lanes, items, issueTypes, graph, users, boards, editMode, detail, filters, filterDisplay, boundaryId, boardId, multiSelect, connectionScopeId, toggleMultiSelect, askConfirm, selectedItemId, boardItems, effectiveLane,
+    lanes, items, issueTypes, graph, users, boards, editMode, detail, filters, filterDisplay, boundaryId, boardId, multiSelect, connectionScopeId, toggleMultiSelect, toggleCriterionCheck, askConfirm, selectedItemId, boardItems, effectiveLane,
     model,
     ageOf: (itemId) => ageDays(boardPlacement.get(itemId)),
     initiativeScope: initiativeScope(filters, graph),

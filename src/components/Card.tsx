@@ -12,9 +12,9 @@ import { STALE_AFTER_DAYS } from '@/domain/filters'
 import { dependencyTone } from '@/domain/derive'
 import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
-import type { CriteriaProgress } from '@/domain/exitCriteria'
+import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeType, Tag } from '@/domain/types'
-import { CardPeople, DoneStamp, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, footerSurface, KindBand, MARK, TagChips, WarningBadge } from './CardParts'
+import { CardPeople, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, footerSurface, KindBand, MARK, TagChips, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
@@ -50,7 +50,7 @@ export interface CardSummary {
   /** Checklist progress inside the card (sub-tasks). */
   checklist?: { done: number; total: number }
   /** Progress through the exit criteria of the cell the card sits in, when it lists any. */
-  exitCriteria?: CriteriaProgress
+  exitCriteria?: CriteriaProgress & { items: CriterionState[] }
   /** Every leaf below is done — the card, or the initiative, is finished. See `DoneStamp`. */
   done?: boolean
 }
@@ -457,6 +457,8 @@ interface Props {
   onMultiSelect?: (id: string) => void
   /** Right-click (or the ⋯ button) — open the card context menu at (x, y). */
   onContextMenu?: (id: string, x: number, y: number) => void
+  /** Tick or untick one of the card's cell exit criteria from the Full face's checklist. */
+  onToggleCriterion?: (itemId: string, criterionId: string) => void
 }
 
 
@@ -630,7 +632,7 @@ const BLOCKED_BADGE = cn('shrink-0 rounded-md bg-solid-rose-600 px-1.5 text-micr
  */
 const TYPE_CHIP = 'inline-flex h-4 shrink-0 items-center whitespace-nowrap rounded-md border px-1.5 text-micro font-bold uppercase leading-none tracking-normal'
 
-function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, kind, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, connectionsOpen = false, showConnections = true, lateStart, multi, dimmed, filterDimmed, inert, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift }: Props) {
+function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, kind, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, connectionsOpen = false, showConnections = true, lateStart, multi, dimmed, filterDimmed, inert, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
   const complete = summary.done || completed
   const held = heldByOther(usePresence((state) => state.locks), item.id)
 
@@ -1661,9 +1663,17 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           checklistDone={checklistDone}
           checklistTotal={checklistTotal}
           checklistPct={checklistPct}
-          exitCriteria={exitCriteria}
           assignees={assignees}
         />
+        {exitCriteria && (
+          <ExitCriteriaChecklist
+            criteria={exitCriteria.items}
+            progress={exitCriteria}
+            onToggle={
+              onToggleCriterion && !locked && !inert ? (criterionId) => onToggleCriterion(item.id, criterionId) : undefined
+            }
+          />
+        )}
       </div>
       {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
     </div>
@@ -1735,6 +1745,21 @@ export function cardPropsEqual(a: Props, b: Props): boolean {
   return summaryEqual(a.summary, b.summary)
 }
 
+const criteriaEqual = (
+  a: CardSummary['exitCriteria'],
+  b: CardSummary['exitCriteria'],
+): boolean =>
+  a === b ||
+  (Boolean(a) &&
+    Boolean(b) &&
+    a!.done === b!.done &&
+    a!.total === b!.total &&
+    a!.items.length === b!.items.length &&
+    a!.items.every((criterion, index) => {
+      const other = b!.items[index]
+      return criterion.id === other.id && criterion.text === other.text && criterion.done === other.done
+    }))
+
 const summaryEqual = (a: CardSummary, b: CardSummary) =>
   a.childCount === b.childCount &&
   a.blockedBelow === b.blockedBelow &&
@@ -1750,8 +1775,7 @@ const summaryEqual = (a: CardSummary, b: CardSummary) =>
   a.ageDays === b.ageDays &&
   a.checklist?.done === b.checklist?.done &&
   a.checklist?.total === b.checklist?.total &&
-  a.exitCriteria?.done === b.exitCriteria?.done &&
-  a.exitCriteria?.total === b.exitCriteria?.total
+  criteriaEqual(a.exitCriteria, b.exitCriteria)
 
 
 /** A card that does not re-render when nothing about it changed. See `cardPropsEqual`. */
