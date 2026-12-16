@@ -15,10 +15,10 @@ export type Priority = NonNullable<Item['priority']>
  * about it — the type, a blockage — which are what a reader scans a card for.
  */
 export const PRIORITY_META: Record<Priority, { label: string; icon: typeof ChevronUp; dot: string }> = {
-  urgent: { label: 'Urgent', icon: ChevronsUp, dot: 'text-rose-600' },
-  high: { label: 'High', icon: ChevronUp, dot: 'text-amber-600' },
-  medium: { label: 'Medium', icon: Minus, dot: 'text-sky-600' },
-  low: { label: 'Low', icon: ChevronDown, dot: 'text-slate-600' },
+  urgent: { label: 'Urgent', icon: ChevronsUp, dot: 'text-rose-700' },
+  high: { label: 'High', icon: ChevronUp, dot: 'text-amber-700' },
+  medium: { label: 'Medium', icon: Minus, dot: 'text-sky-700' },
+  low: { label: 'Low', icon: ChevronDown, dot: 'text-slate-700' },
 }
 
 /** The order the ramp is offered in — loudest first. */
@@ -31,7 +31,15 @@ export const PRIORITY_ORDER: Priority[] = ['urgent', 'high', 'medium', 'low']
  * labelled for a reader who cannot see it — the shape says which way the ramp points, the tone
  * says how far up it is.
  */
-export function PriorityBadge({ priority, size = 14 }: { priority?: Priority; size?: number }) {
+export function PriorityBadge({
+  priority,
+  size = 16,
+  strokeWidth = 2.75,
+}: {
+  priority?: Priority
+  size?: number
+  strokeWidth?: number
+}) {
   if (!priority) return null
   const { label, icon: Icon, dot } = PRIORITY_META[priority]
   return (
@@ -41,7 +49,7 @@ export function PriorityBadge({ priority, size = 14 }: { priority?: Priority; si
       title={`Priority: ${label.toLowerCase()}`}
       className="flex shrink-0 items-center"
     >
-      <Icon size={size} className={cn('shrink-0', dot)} />
+      <Icon size={size} strokeWidth={strokeWidth} className={cn('shrink-0', dot)} />
     </span>
   )
 }

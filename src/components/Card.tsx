@@ -1232,7 +1232,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             marker's outside dot cannot cover it entirely. */}
         {item.priority && (
           <span className="pointer-events-none absolute right-[1px] top-[1px]">
-            <PriorityBadge priority={item.priority} size={11} />
+            <PriorityBadge priority={item.priority} size={14} />
           </span>
         )}
         {blocked && (

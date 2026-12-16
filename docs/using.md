@@ -189,6 +189,9 @@ palette — for the full sheet, grouped by where each key works.
 
 ## A card
 
+On the card face priority is a bold chevron mark in the top-right corner: double up for **Urgent**,
+one up for **High**, a dash for **Medium**, one down for **Low**, in stronger tones at each step.
+
 Choose a card to open its panel. **Overview** holds the title, the description (a rich editor with a
 formatting toolbar), status, priority, type, people, tags, target dates, the day the work is due and
 an external link to where the work lives elsewhere; the creator is recorded and is not editable.
