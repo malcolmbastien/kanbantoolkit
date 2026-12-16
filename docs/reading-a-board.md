@@ -238,8 +238,8 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   blocked/waiting/unowned work or the last movement of its children. When the child history is not loaded it says
   **Movement not loaded** rather than treating the initiative's creation as a movement, and there
   is no section-age clock until the work below can support one.
-- **Flow & History** is the item's own record of changes: every move, edit, block and link, with
-  who and when.
+- **Flow & History** is the item's own record of changes: every move, edit, exit-criteria tick,
+  block and link, with who and when.
 
 Opening a card also brings it into view: the board scrolls the card into the middle of what is left
 beside the drawer. A card already in view is

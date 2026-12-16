@@ -283,9 +283,11 @@ task-master list            # terminal 2
   `MoveBlocked` notice (`MoveBlockedNotice`, view-only in the store) above the board's foot — above
   the bulk bar while selecting — naming the card or count, the cell and the unticked criteria and
   dismissing itself after a short timer; Dismiss or the X ends it sooner, as do ticking a criterion,
-  opening the card, a successful move or a board/view change. Copied flows, duplicated lanes and
-  duplicated boards give their criteria fresh ids; templates carry none, and neither status, rollup,
-  WIP nor warnings read them.
+  opening the card, a successful move or a board/view change. Ticking or unticking a criterion
+  appends an `edited` history entry (`Ticked exit criterion “<text>”` / `Unticked exit criterion
+  “<text>”`, or without the text when no lane lists it any more) with the actor and time; no-op
+  refusals write none. Copied flows, duplicated lanes and duplicated boards give their criteria
+  fresh ids; templates carry none, and neither status, rollup, WIP nor warnings read them.
 - **An error report is about the code, never the workspace.** `POST /api/errors` accepts a
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the

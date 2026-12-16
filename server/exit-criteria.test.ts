@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from './app'
 import type { Database } from './db'
 import { fromSqlite } from './sqlite'
-import type { CriterionCheck, ExitCriterion, Item, Lane } from '../src/domain/types'
+import type { CriterionCheck, ExitCriterion, Item, ItemLogEntry, Lane } from '../src/domain/types'
 import type { Workspace } from './workspace/types'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
@@ -94,6 +94,12 @@ async function server() {
     return (await workspace()).items.find((item) => item.id === id)
   }
 
+  async function readLog(id: string): Promise<ItemLogEntry[]> {
+    const response = await request(`/api/workspace/items/${id}/log`, { headers: { cookie: signedIn } })
+    expect(response.status).toBe(200)
+    return ((await response.json()) as { entries: ItemLogEntry[] }).entries
+  }
+
   async function write(item: Item, baseRev = 0) {
     const response = await request(`/api/workspace/items/${item.id}`, {
       method: 'PATCH',
@@ -103,7 +109,7 @@ async function server() {
     expect(response.status).toBe(200)
   }
 
-  return { cell, design, importLanes, card, read, write }
+  return { cell, design, importLanes, card, read, readLog, write }
 }
 
 describe('a cell’s kind and exit criteria', () => {
@@ -196,6 +202,15 @@ describe('criteria checks on a card', () => {
     expect(stored).toHaveLength(500)
     expect(stored?.[0]).toEqual({ criterionId: 'k0', at: 1, by: 'first' })
     expect(new Set(stored?.map((entry) => entry.criterionId)).size).toBe(500)
+  })
+
+  it('keeps a criterion tick’s history entry through the card write', async () => {
+    const { card, read, readLog, write } = await server()
+    const entry = { id: 'l-tick', at: 1_700_000_000_000, kind: 'edited' as const, note: 'Ticked exit criterion “Ready for review”', by: 'u1' }
+    await write(card('i1', { criteriaChecks: [{ criterionId: 'k1', at: entry.at, by: 'u1' }], log: [entry] }))
+    const stored = await read('i1')
+    expect(stored?.criteriaChecks).toEqual([{ criterionId: 'k1', at: entry.at, by: 'u1' }])
+    expect(await readLog('i1')).toEqual([entry])
   })
 
   it('stores nothing for a list with no real check', async () => {

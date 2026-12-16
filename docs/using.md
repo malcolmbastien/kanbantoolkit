@@ -170,7 +170,9 @@ marker, though its hover and focus reading and accessible name still give the co
 card within its cell, or into a cell that lists criteria, still works, and a tick stays on the card
 when it leaves. A refused move raises a visible notice above the board's foot naming the card, the
 cell and the unticked criteria; it dismisses itself after a short timer, or sooner when Dismiss is
-pressed, a criterion is ticked or the card is opened. Templates carry no exit criteria.
+pressed, a criterion is ticked or the card is opened. Ticking or unticking a criterion adds an
+entry to the card's **Flow & History** naming the criterion, with who and when. Templates carry no
+exit criteria.
 
 <kbd>Shift</kbd>-click cards to select several. Dragging any card in the selection moves the whole
 group to the cell it is dropped in, with the grabbed card at the drop point and the rest following
@@ -199,7 +201,7 @@ Select words in the description and the toolbar formats them in place while the 
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``
 are recognised as they close. **Comments** is the conversation about the card, with the composer at
 the bottom of that tab; **Relationships** shows the parent, the work below and dependencies; **Flow & History** is the
-card's record of changes — every move, edit, block and link, with who and when. At the top of
+card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when. At the top of
 **Flow & History**, a **Flow** section reduces the card's own time to three numbers — open or lead, cycle, and the current
 cell or delivery day.
 

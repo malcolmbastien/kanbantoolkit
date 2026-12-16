@@ -54,6 +54,15 @@ export function criteriaProgress(item: Item, lane: Lane | undefined): CriteriaPr
   return { done: states.filter((criterion) => criterion.done).length, total: states.length }
 }
 
+/** The words of a criterion any lane still lists — a history note names it, never its id. */
+export function criterionTextOf(lanes: readonly Lane[], criterionId: string): string | undefined {
+  for (const lane of lanes) {
+    const found = lane.exitCriteria?.find((criterion) => criterion.id === criterionId)
+    if (found) return found.text
+  }
+  return undefined
+}
+
 /** Why a card may not leave a cell yet: the cell, how many criteria are unticked, and the sentence. */
 export interface ExitCriteriaBlock {
   laneId: string

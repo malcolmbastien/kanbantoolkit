@@ -3047,12 +3047,16 @@ describe('store actions', () => {
     s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
     const checks = () => s().items.find((i) => i.id === 'st-email')?.criteriaChecks
 
+    const log = () => s().items.find((i) => i.id === 'st-email')?.log ?? []
+    const before = log().length
     s().toggleCriterionCheck('st-email', 'no-such-criterion')
     expect(checks()).toBeUndefined()
+    expect(log()).toHaveLength(before)
 
     s().toggleCriterionCheck('st-email', 'k1')
     expect(checks()).toMatchObject([{ criterionId: 'k1' }])
     expect(typeof checks()?.[0].at).toBe('number')
+    expect(log().at(-1)).toMatchObject({ kind: 'edited', note: 'Ticked exit criterion “Reviewed”' })
 
     // One of the two is still unticked, so the card cannot leave its cell.
     const placement = s().placements.find((p) => p.itemId === 'st-email' && p.boardId === 'b-atlas')!
@@ -3060,21 +3064,27 @@ describe('store actions', () => {
     expect(s().placements.find((p) => p.id === placement.id)?.laneId).toBe(ns.id)
 
     s().toggleCriterionCheck('st-email', 'k2')
+    expect(log().at(-1)).toMatchObject({ kind: 'edited', note: 'Ticked exit criterion “Paid”' })
     expect(s().moveCard('st-email', 'b-atlas', ip.id)).toBe(true)
     expect(s().placements.find((p) => p.id === placement.id)?.laneId).toBe(ip.id)
     expect(checks()).toMatchObject([{ criterionId: 'k1' }, { criterionId: 'k2' }])
 
-    // Unticking still works after the cell stopped asking for them.
-    s().setLaneExitCriteria(ns.id, [])
+    // Unticking names the criterion while a lane still lists it; after the cell stopped asking,
+    // an orphaned tick untick says what happened without inventing a name.
     s().toggleCriterionCheck('st-email', 'k1')
+    expect(log().at(-1)).toMatchObject({ kind: 'edited', note: 'Unticked exit criterion “Reviewed”' })
     expect(checks()).toMatchObject([{ criterionId: 'k2' }])
+    s().setLaneExitCriteria(ns.id, [])
     s().toggleCriterionCheck('st-email', 'k2')
+    expect(log().at(-1)).toMatchObject({ kind: 'edited', note: 'Unticked exit criterion' })
     expect(checks()).toBeUndefined()
 
     s().archiveItems(['st-sso'])
+    const archivedLog = s().items.find((i) => i.id === 'st-sso')!.log?.length ?? 0
     s().setLaneExitCriteria(ns.id, [{ id: 'k3', text: 'Again' }])
     s().toggleCriterionCheck('st-sso', 'k3')
     expect(s().items.find((i) => i.id === 'st-sso')?.criteriaChecks).toBeUndefined()
+    expect(s().items.find((i) => i.id === 'st-sso')!.log?.length ?? 0).toBe(archivedLog)
   })
 
   it('a bulk move out of a cell with open exit criteria refuses the whole selection', () => {

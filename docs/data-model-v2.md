@@ -51,7 +51,8 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
     not checked. The card face shows the checklist itself at Full, below the footer, with a tickable
     row per criterion, and a chip with ticked/total counts at Summary and Compact while Mini keeps
     the counts only in its accessible name and hover reading; amber while any remain, emerald once
-    all are done. A refused move shows a visible notice naming
+    all are done. Ticking or unticking appends an `edited` history entry naming the criterion. A
+    refused move shows a visible notice naming
     the card, the cell and the unticked criteria; it dismisses itself after a short timer. No
     status, rollup, WIP or warning reads them.
     Templates carry none of this; copied cells and boards give their criteria fresh ids.

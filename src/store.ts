@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
-import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
+import { criterionTextOf, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
 import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
@@ -2859,8 +2859,15 @@ export const useStore = create<Store>()(
         const ticked = (item.criteriaChecks ?? []).some((check) => check.criterionId === criterionId)
         if (!ticked && !state.lanes.some((l) => l.exitCriteria?.some((c) => c.id === criterionId))) return
         const now = Date.now()
+        const toggled = toggleCriterion(item, criterionId, now, currentAuthor())
+        if (toggled === item) return
+        const name = criterionTextOf(state.lanes, criterionId)
+        // Keep the note within the 2,000-character item-log text ceiling even for a maximal criterion.
+        const shown = name ? (name.length > 1_950 ? `${name.slice(0, 1_949)}…` : name) : undefined
+        const note = `${ticked ? 'Unticked' : 'Ticked'} exit criterion${shown ? ` “${shown}”` : ''}`
+        const logged: Item = { ...toggled, log: [...(toggled.log ?? []), logEntry('edited', note)] }
         const cleared = state.moveBlocked?.itemId === itemId ? { moveBlocked: null } : {}
-        set({ items: writeItems(state, (i) => (i.id === itemId ? toggleCriterion(i, criterionId, now, currentAuthor()) : i)), ...cleared })
+        set({ items: writeItems(state, (i) => (i.id === itemId ? logged : i)), ...cleared })
       },
 
       addChecklistItem: (itemId, text) => {

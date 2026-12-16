@@ -76,6 +76,8 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await card.click({ position: { x: 40, y: 30 } })
   await expect(panel.getByText('1 of 1 done', { exact: true })).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Ready for review' })).toHaveAttribute('aria-pressed', 'true')
+  await panel.getByRole('button', { name: 'Flow & History' }).click()
+  await expect(panel).toContainText('Ticked exit criterion “Ready for review”')
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(panel).toHaveCount(0)
 

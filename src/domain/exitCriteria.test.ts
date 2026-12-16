@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { copyCardsFlow } from './flows'
-import { criteriaOf, criteriaProgress, criteriaStates, exitCriteriaBlock, openCriteria, toggleCriterion } from './exitCriteria'
+import { criteriaOf, criteriaProgress, criteriaStates, criterionTextOf, exitCriteriaBlock, openCriteria, toggleCriterion } from './exitCriteria'
 import type { BoardFlow, Item, Lane } from './types'
 
 const cell = (extra: Partial<Lane> = {}): Lane => ({
@@ -73,6 +73,12 @@ describe('exit criteria', () => {
     expect(criteriaProgress(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }] }), lane)).toEqual({ done: 2, total: 2 })
     expect(criteriaProgress(item('a'), cell())).toEqual({ done: 0, total: 0 })
     expect(criteriaProgress(item('a'), undefined)).toEqual({ done: 0, total: 0 })
+  })
+
+  it('finds a criterion’s words in any lane that still lists it', () => {
+    const lanes = [cell({ id: 'c1' }), cell({ id: 'c2', exitCriteria: [{ id: 'k2', text: 'Paid' }] })]
+    expect(criterionTextOf(lanes, 'k2')).toBe('Paid')
+    expect(criterionTextOf(lanes, 'gone')).toBeUndefined()
   })
 
   it('gives a copied flow its own criterion ids', () => {
