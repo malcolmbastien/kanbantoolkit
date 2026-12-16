@@ -316,7 +316,7 @@ export function LaneSettings({
               </button>
             </form>
           )}
-          <p className={hint}>Shown on the card while it sits here. Nothing is blocked.</p>
+          <p className={hint}>Items must complete these steps before moving forward.</p>
         </div>
       )}
 

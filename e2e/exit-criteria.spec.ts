@@ -18,6 +18,7 @@ test('a cell can list exit criteria and a card ticks them', async ({ page }) => 
   await page.getByRole('button', { name: 'Edit layout' }).click()
   await backlog.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
   const settings = page.locator('[data-lane-settings]')
+  await expect(settings.getByText('Items must complete these steps before moving forward.')).toBeVisible()
   await settings.getByLabel('New exit criterion').fill('Ready for review')
   await settings.getByRole('button', { name: 'Add exit criterion' }).click()
   await expect(settings.getByRole('textbox', { name: 'Exit criterion 1', exact: true })).toHaveValue('Ready for review')
