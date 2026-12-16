@@ -57,6 +57,7 @@ export const initialView: ViewState = {
   multiSelect: [],
   confirm: null,
   wipPrompt: null,
+  moveBlocked: null,
   cardMenu: null,
 }
 

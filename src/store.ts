@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
-import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
+import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
 import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
@@ -136,6 +136,21 @@ export interface WipPrompt {
    * landed the card at the end of the lane rather than where it was put.
    */
   index?: number
+}
+
+/** A visible refusal when a card cannot leave a cell with unticked exit criteria. */
+export interface MoveBlocked {
+  /** Fresh per refusal, so a repeated attempt restarts the notice. */
+  id: string
+  boardId: string
+  /** "Email verification was not moved", or the count for a bulk move. */
+  headline: string
+  /** The domain sentence, e.g. "Backlog has 1 unticked exit criterion." */
+  message: string
+  /** The unticked criteria of the cell, in order, for the detail line. */
+  criteria: string[]
+  /** The one card to open when the refusal named a single card. */
+  itemId?: string
 }
 
 /** The open card context menu, anchored at a viewport position. */
@@ -320,6 +335,8 @@ export interface ViewState {
   confirm: ConfirmRequest | null
   /** A move held back by a `justify` WIP limit — rendered by ReasonDialog. */
   wipPrompt: WipPrompt | null
+  /** A move refused because the card's cell has unticked exit criteria — rendered as a notice. */
+  moveBlocked: MoveBlocked | null
   /** The open card context menu (a topmost layer for Escape/click-away). */
   cardMenu: CardMenuState | null
 }
@@ -492,6 +509,8 @@ export interface Actions {
   /** Supply a reason for a held-back WIP move, or drop it. */
   confirmWipPrompt: (reason: string) => void
   cancelWipPrompt: () => void
+  /** Dismiss the visible notice about a move refused by exit criteria. */
+  dismissMoveBlocked: () => void
   /** Open/close the card context menu. */
   openCardMenu: (itemId: string, x: number, y: number) => void
   closeCardMenu: () => void
@@ -928,6 +947,7 @@ export const useStore = create<Store>()(
           metricsServiceShare: DEFAULT_SERVICE_SHARE,
           boundaryId: null,
           connectionScopeId: null,
+          moveBlocked: null,
           // A lens is off whenever a board is loaded: it is a reading asked for now, not a
           // preference that follows the person from their last visit.
           connectionsOn: {},
@@ -996,6 +1016,7 @@ export const useStore = create<Store>()(
           titleFocusItemId: null,
           commentFocusId: null,
           multiSelect: [],
+          moveBlocked: null,
           // An item's own connections belong to its open drawer; opening another item or closing
           // the drawer ends that reading, the same way it ends the boundary focus below.
           connectionScopeId: null,
@@ -1188,6 +1209,7 @@ export const useStore = create<Store>()(
         get().moveCardToIndex(prompt.itemId, prompt.boardId, prompt.laneId, prompt.index)
       },
       cancelWipPrompt: () => set({ wipPrompt: null }),
+      dismissMoveBlocked: () => set({ moveBlocked: null }),
       openCardMenu: (itemId, x, y) => set({ cardMenu: { itemId, x, y } }),
       closeCardMenu: () => set({ cardMenu: null }),
 
@@ -1205,12 +1227,25 @@ export const useStore = create<Store>()(
           .filter((item) => ids.has(item.id))
           .map((item) => {
             const placement = state.placements.find((p) => p.itemId === item.id && p.boardId === state.boardId)
-            return exitCriteriaBlock(item, placement ? state.lanes.find((l) => l.id === placement.laneId) : undefined)
+            const source = placement ? state.lanes.find((l) => l.id === placement.laneId) : undefined
+            return { item, source, refusal: exitCriteriaBlock(item, source) }
           })
-          .find(Boolean)
-        if (blocked) {
+          .find((entry) => entry.refusal)
+        if (blocked?.refusal) {
           const count = ids.size
-          announce(`${count} card${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} not moved: ${blocked.message}`)
+          const headline = `${count} card${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} not moved`
+          announce(`${headline}: ${blocked.refusal.message}`)
+          const open = count === 1 && blocked.source ? openCriteria(blocked.item, blocked.source).map((criterion) => criterion.text) : []
+          set({
+            moveBlocked: {
+              id: uid(),
+              boardId: state.boardId,
+              headline,
+              message: blocked.refusal.message,
+              criteria: open,
+              ...(count === 1 ? { itemId: blocked.item.id } : {}),
+            },
+          })
           return
         }
         const stage = effectiveStage(state.lanes, lane.id)
@@ -1242,6 +1277,7 @@ export const useStore = create<Store>()(
           }),
           // They are not on this board any more, so they are not selected on it either.
           multiSelect: [],
+          moveBlocked: null,
         })
       },
 
@@ -1272,7 +1308,24 @@ export const useStore = create<Store>()(
           )
           if (outcome.kind === 'refused') {
             const count = ids.length
-            announce(`${count} card${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} not moved: ${outcome.refusal.message}`)
+            const headline = `${count} card${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} not moved`
+            const refusal = outcome.refusal
+            announce(`${headline}: ${refusal.message}`)
+            if (refusal.code === 'exit_criteria_open') {
+              const item = state.items.find((entry) => entry.id === id)
+              const source = state.lanes.find((lane) => lane.id === refusal.details.laneId)
+              const open = count === 1 && item && source ? openCriteria(item, source).map((criterion) => criterion.text) : []
+              set({
+                moveBlocked: {
+                  id: uid(),
+                  boardId: state.boardId,
+                  headline,
+                  message: refusal.message,
+                  criteria: open,
+                  ...(count === 1 ? { itemId: id } : {}),
+                },
+              })
+            }
             return false
           }
           if (outcome.kind === 'held') {
@@ -1284,7 +1337,7 @@ export const useStore = create<Store>()(
           if (atIndex !== undefined) atIndex += 1
         }
         if (movedIds.length === 0) return false
-        set({ items: slice.items, placements: slice.placements })
+        set({ items: slice.items, placements: slice.placements, moveBlocked: null })
         const after = get()
         for (const id of movedIds) {
           void appendHistory(id, addedLog(state, after, id))
@@ -1492,7 +1545,7 @@ export const useStore = create<Store>()(
        */
       setView: (view) => {
         const s = get()
-        set({ showBoardActivity: false })
+        set({ showBoardActivity: false, moveBlocked: null })
         if (view === 'dashboard') s.setDashboard(true)
         else if (view === 'timeline') s.setTimeline(true)
         else if (view === 'flow') s.setMetrics(true)
@@ -2594,9 +2647,25 @@ export const useStore = create<Store>()(
           // happen looks identical to a drop the board did not see. The other refusals (a cell of the
           // other workflow, a lane that is gone) are the pointer being over nothing, and silence is
           // the right answer.
-          if (outcome.refusal.code === 'wip_blocked' || outcome.refusal.code === 'exit_criteria_open') {
-            const title = state.items.find((i) => i.id === itemId)?.title ?? 'The card'
-            announce(`${title} was not moved: ${outcome.refusal.message}`)
+          const item = state.items.find((i) => i.id === itemId)
+          const title = item?.title ?? 'The card'
+          const refusal = outcome.refusal
+          if (refusal.code === 'wip_blocked' || refusal.code === 'exit_criteria_open') {
+            announce(`${title} was not moved: ${refusal.message}`)
+          }
+          if (refusal.code === 'exit_criteria_open') {
+            const source = state.lanes.find((lane) => lane.id === refusal.details.laneId)
+            const open = item && source ? openCriteria(item, source).map((criterion) => criterion.text) : []
+            set({
+              moveBlocked: {
+                id: uid(),
+                boardId,
+                headline: `${title} was not moved`,
+                message: refusal.message,
+                criteria: open,
+                itemId,
+              },
+            })
           }
           return false
         }
@@ -2618,7 +2687,10 @@ export const useStore = create<Store>()(
 
         // Already there: nothing moved, nothing to say, and the answer is yes — a caller with a
         // position of its own may still write it.
-        if (outcome.positionOnly) return true
+        if (outcome.positionOnly) {
+          if (state.moveBlocked) set({ moveBlocked: null })
+          return true
+        }
 
         // A move is also the moment a warning can arrive: committed work over Backlog work is
         // noticed rather than blocked, and somebody who cannot see the card's badge needs to hear it.
@@ -2634,7 +2706,7 @@ export const useStore = create<Store>()(
           uncommittedBelow(itemId, graphOf(outcome.items, outcome.placements)),
         )
 
-        set({ placements: outcome.placements, items: outcome.items })
+        set({ placements: outcome.placements, items: outcome.items, moveBlocked: null })
         get().appendBoardActivity(activityEvent(boardId, 'card.updated', itemId))
         // The entry the move left is a fact about the card, and the design sync does not carry it.
         // It goes to the server without a revision: a drag is arrangement.
@@ -2787,7 +2859,8 @@ export const useStore = create<Store>()(
         const ticked = (item.criteriaChecks ?? []).some((check) => check.criterionId === criterionId)
         if (!ticked && !state.lanes.some((l) => l.exitCriteria?.some((c) => c.id === criterionId))) return
         const now = Date.now()
-        set({ items: writeItems(state, (i) => (i.id === itemId ? toggleCriterion(i, criterionId, now, currentAuthor()) : i)) })
+        const cleared = state.moveBlocked?.itemId === itemId ? { moveBlocked: null } : {}
+        set({ items: writeItems(state, (i) => (i.id === itemId ? toggleCriterion(i, criterionId, now, currentAuthor()) : i)), ...cleared })
       },
 
       addChecklistItem: (itemId, text) => {

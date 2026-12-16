@@ -4,6 +4,7 @@ import { StorageBanner } from './components/StorageBanner'
 import { QuarantineBanner } from './components/QuarantineBanner'
 import { StaleTabBanner } from './components/StaleTabBanner'
 import { Announcer } from './components/Announcer'
+import { MoveBlockedNotice } from './components/MoveBlockedNotice'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
 import { Overlays } from './components/Overlays'
@@ -474,6 +475,7 @@ export default function App() {
           <BulkActions />
         </Suspense>
       )}
+      <MoveBlockedNotice />
     </div>
   )
 }

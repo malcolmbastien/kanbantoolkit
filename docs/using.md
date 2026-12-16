@@ -167,7 +167,9 @@ it. At Full a card in that cell shows the checklist below its footer; press a ro
 without opening the card. Summary and Compact show an exit-criteria chip with the ticked/total
 counts, and Mini shows a marker — amber while any remain and emerald once all are done. Moving the
 card within its cell, or into a cell that lists criteria, still works, and a tick stays on the card
-when it leaves. Templates carry no exit criteria.
+when it leaves. A refused move raises a visible notice above the board's foot naming the card, the
+cell and the unticked criteria, with **Review exit criteria** to open the card; ticking a
+criterion, opening the card or dismissing the notice closes it. Templates carry no exit criteria.
 
 <kbd>Shift</kbd>-click cards to select several. Dragging any card in the selection moves the whole
 group to the cell it is dropped in, with the grabbed card at the drop point and the rest following

@@ -50,7 +50,9 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
     WIP reason does not waive it; repositioning within the cell still works, and entering a cell is
     not checked. The card face shows the checklist itself at Full, below the footer, with a tickable
     row per criterion, and a chip with ticked/total counts at Summary and Compact (a marker at Mini);
-    amber while any remain, emerald once all are done. No status, rollup, WIP or warning reads them.
+    amber while any remain, emerald once all are done. A refused move shows a visible notice naming
+    the card, the cell and the unticked criteria, with a door to the card. No status, rollup, WIP or
+    warning reads them.
     Templates carry none of this; copied cells and boards give their criteria fresh ids.
   - **All design actions live behind edit mode.**
 - **A checklist point may name a person, a day and a time.** `ChecklistEntry { id, text, done,

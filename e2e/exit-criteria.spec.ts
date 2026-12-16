@@ -37,12 +37,29 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(criterion).toHaveAttribute('aria-pressed', 'false')
 
   // With the criterion still open the card cannot leave Backlog: it stays put and the refusal names
-  // the cell and what is missing, the same way a WIP block speaks.
+  // the cell and what is missing, the same way a WIP block speaks — visibly, not only to a screen
+  // reader.
+  const title = (await card.getAttribute('aria-label'))!
   await dropAtEnd(page, cardId, 'Done')
   await expect(page.locator('[data-announcer]')).toContainText('was not moved')
   await expect(page.locator('[data-announcer]')).toContainText('Backlog has 1 unticked exit criterion.')
   await expect.poll(() => cardsIn(page, 'Backlog')).toContain(cardId)
   await expect.poll(() => cardsIn(page, 'Done')).not.toContain(cardId)
+
+  const notice = page.locator('[data-move-blocked]')
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText(`${title} was not moved`)
+  await expect(notice).toContainText('Backlog has 1 unticked exit criterion.')
+  await expect(notice).toContainText('Still unticked:')
+  await expect(notice).toContainText('Ready for review')
+  const review = notice.getByRole('button', { name: 'Review exit criteria' })
+  await expect(review).toBeVisible()
+  await review.click()
+  await expect(notice).toHaveCount(0)
+  await expect(panel).toBeVisible()
+  await expect(panel.getByText('Exit criteria', { exact: true })).toBeVisible()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
 
   // Tick the criterion straight on the card face: it does not open the drawer, the checklist turns
   // emerald, and the drawer agrees when the card is opened.

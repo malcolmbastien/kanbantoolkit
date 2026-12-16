@@ -3078,6 +3078,7 @@ describe('store actions', () => {
   })
 
   it('a bulk move out of a cell with open exit criteria refuses the whole selection', () => {
+    useStore.setState({ boardId: 'b-atlas' })
     const ns = laneByName('b-atlas', 'Not Started')
     const ip = laneByName('b-atlas', 'In Progress')
     s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }])
@@ -3086,6 +3087,42 @@ describe('store actions', () => {
     const other = s().placements.find((p) => p.boardId === 'b-atlas' && p.itemId !== 'st-email' && p.laneId !== ns.id)!
     expect(s().moveCardsToLane([other.itemId, 'st-email'], ip.id)).toBe(false)
     expect(JSON.stringify(s().placements)).toBe(before)
+    expect(s().moveBlocked).toMatchObject({
+      boardId: 'b-atlas',
+      headline: '2 cards were not moved',
+      message: 'Not Started has 1 unticked exit criterion.',
+      criteria: [],
+    })
+    expect(s().moveBlocked?.itemId).toBeUndefined()
+  })
+
+  it('records a visible move notice naming the unticked criteria, and clears it on tick or dismissal', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    const ip = laneByName('b-atlas', 'In Progress')
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    s().toggleCriterionCheck('st-email', 'k2')
+
+    expect(s().moveCard('st-email', 'b-atlas', ip.id)).toBe(false)
+    expect(s().moveBlocked).toMatchObject({
+      boardId: 'b-atlas',
+      headline: 'Email verification was not moved',
+      message: 'Not Started has 1 unticked exit criterion.',
+      criteria: ['Reviewed'],
+      itemId: 'st-email',
+    })
+
+    s().dismissMoveBlocked()
+    expect(s().moveBlocked).toBeNull()
+
+    // A repeated attempt brings the notice back; ticking the last criterion closes it.
+    expect(s().moveCard('st-email', 'b-atlas', ip.id)).toBe(false)
+    expect(s().moveBlocked?.itemId).toBe('st-email')
+    s().toggleCriterionCheck('st-email', 'k1')
+    expect(s().moveBlocked).toBeNull()
+
+    // A successful move carries no stale notice.
+    expect(s().moveCard('st-email', 'b-atlas', ip.id)).toBe(true)
+    expect(s().moveBlocked).toBeNull()
   })
 
   it('persists collapsed columns, while selection/filters stay view-only', () => {

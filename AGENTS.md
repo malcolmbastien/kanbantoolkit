@@ -278,9 +278,13 @@ task-master list            # terminal 2
   ticking (or unticking) the criterion without opening or dragging the card and disabling when the
   card is locked or read-only; Summary and Compact show an amber-to-emerald chip with ticked/total
   counts (Compact drops its label but keeps it in the accessible name); Mini shows a marker with the
-  counts in its reading; a cell with no criteria shows nothing. Copied flows, duplicated lanes and
-  duplicated boards give their criteria fresh ids; templates carry none, and neither status, rollup,
-  WIP nor warnings read them.
+  counts in its reading; a cell with no criteria shows nothing. A refused move raises a visible
+  `MoveBlocked` notice (`MoveBlockedNotice`, view-only in the store) above the board's foot — above
+  the bulk bar while selecting — naming the card or count, the cell and the unticked criteria, with
+  **Review exit criteria** opening the card; ticking a criterion, opening the card, dismissing, a
+  successful move or a board/view change clears it. Copied flows, duplicated lanes and duplicated
+  boards give their criteria fresh ids; templates carry none, and neither status, rollup, WIP nor
+  warnings read them.
 - **An error report is about the code, never the workspace.** `POST /api/errors` accepts a
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the
