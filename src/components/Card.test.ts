@@ -275,7 +275,7 @@ describe('card face — exit criteria indicator', () => {
     const mini = draw({ detail: 'mini', summary: withCriteria(progress) })
     expect(mini).toContain('data-card-detail="mini"')
     expect(mini).toContain('data-card-exit-criteria="open"')
-    expect(mini).toContain('data-card-marker="exit-criteria"')
+    expect(mini).not.toContain('data-card-marker="exit-criteria"')
     expect(mini).not.toContain('data-card-exit-criteria-list')
     expect(mini).toContain('Exit criteria 1 of 2 ticked')
   })

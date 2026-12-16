@@ -397,11 +397,12 @@ stay on the card after it leaves.
 
 ### Requirement: A card face shows its cell's exit criteria progress
 
-A card whose cell lists exit criteria SHALL show them at every detail level: at Full a tickable
-checklist below the footer, at Summary and Compact a chip with counts, at Mini a marker whose counts
-sit in the accessible name and hover layer. Pressing a checklist row SHALL toggle its criterion
-without opening or dragging the card, and rows SHALL be disabled when read-only. The reading SHALL
-be amber while any is unticked and emerald once all are ticked. No criteria SHALL draw no indicator.
+A card whose cell lists exit criteria SHALL show them at each detail level: at Full a tickable
+checklist below the footer, at Summary and Compact a chip with counts, and at Mini no marker while
+the tile's accessible name and hover layer carry the counts. Pressing a checklist row SHALL toggle
+its criterion without opening or dragging it, and rows SHALL be disabled when read-only. The
+reading SHALL be amber while any is unticked and emerald once all are ticked. No criteria SHALL
+draw no indicator.
 
 #### Scenario: An open criterion on a Full card
 
@@ -421,7 +422,7 @@ be amber while any is unticked and emerald once all are ticked. No criteria SHAL
 - **WHEN** the board is drawn at Summary, Compact or Mini detail
 - **THEN** Summary shows the chip in its footer band
 - **AND** Compact shows its compact icon-and-count chip with the words in the accessible name
-- **AND** Mini shows a marker with the counts in the tile's accessible name and hover layer
+- **AND** Mini shows no marker, while its accessible name and hover layer carry the counts
 
 #### Scenario: A cell with no criteria
 

@@ -49,9 +49,8 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
   links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
   its **Blocked** badge, with no warning triangle beside it.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour, a red marker
-  when the card is blocked, an amber marker when it has a warning, and an amber or emerald marker
-  when its cell lists exit criteria (amber while any are unticked, emerald once all are done). A
-  blocked card shows only the red warning marker. Hovering or focusing a tile
+  when the card is blocked, and an amber marker when it has a warning. A blocked card shows only
+  the red warning marker; Mini carries no marker for exit criteria. Hovering or focusing a tile
   opens a reading card with the title and type, what it rolls up to, who is assigned (or
   **Unassigned**), the exit-criteria counts when its cell lists them, and the reason behind each
   red or amber marker — the same words the tile's accessible name carries. The layer is visual only: it takes no click, and it closes on a press,

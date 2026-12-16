@@ -1247,16 +1247,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-solid-amber-500 ring-2 ring-surface"
           />
         )}
-        {exitCriteria && (
-          <span
-            data-card-marker="exit-criteria"
-            aria-hidden
-            className={cn(
-              'absolute -bottom-1 -left-1 h-2 w-2 rounded-full ring-2 ring-surface',
-              exitCriteriaDone ? 'bg-solid-emerald-500' : 'bg-solid-amber-500',
-            )}
-          />
-        )}
         {multi && <span className="pointer-events-none absolute inset-0 rounded-[4px] bg-indigo-500/20" aria-hidden />}
 
         {hoverLayer()}

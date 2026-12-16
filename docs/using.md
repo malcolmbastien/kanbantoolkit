@@ -165,7 +165,8 @@ the cell while any criterion is unticked: the move is refused with a message nam
 many criteria remain, like a blocked WIP move, and a reason for a full destination does not waive
 it. At Full a card in that cell shows the checklist below its footer; press a row there to tick it
 without opening the card. Summary and Compact show an exit-criteria chip with the ticked/total
-counts, and Mini shows a marker — amber while any remain and emerald once all are done. Moving the
+counts — amber while any remain and emerald once all are done. Mini carries no exit-criteria
+marker, though its hover and focus reading and accessible name still give the counts. Moving the
 card within its cell, or into a cell that lists criteria, still works, and a tick stays on the card
 when it leaves. A refused move raises a visible notice above the board's foot naming the card, the
 cell and the unticked criteria; it dismisses itself after a short timer, or sooner when Dismiss is
