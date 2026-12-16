@@ -29,6 +29,18 @@ export function openCriteria(item: Item, lane: Lane | undefined): ExitCriterion[
   return criteriaOf(lane).filter((criterion) => !ticked.has(criterion.id))
 }
 
+/** How many of a cell's criteria the card has ticked, out of how many the cell lists. */
+export interface CriteriaProgress {
+  done: number
+  total: number
+}
+
+/** A card's progress through the exit criteria of the cell it sits in. A cell with none is 0/0. */
+export function criteriaProgress(item: Item, lane: Lane | undefined): CriteriaProgress {
+  const total = criteriaOf(lane).length
+  return { done: total - openCriteria(item, lane).length, total }
+}
+
 /** Why a card may not leave a cell yet: the cell, how many criteria are unticked, and the sentence. */
 export interface ExitCriteriaBlock {
   laneId: string

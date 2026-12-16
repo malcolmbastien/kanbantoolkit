@@ -273,9 +273,11 @@ task-master list            # terminal 2
   `moveCard` refuses with `exit_criteria_open` before the WIP policy, names the cell and the
   remaining count, and the store announces it as it does a blocked WIP move; a WIP reason does not
   waive it. Repositioning within the cell is position only and passes, entering a cell is not
-  checked, and a tick stays on the card after it leaves. Copied flows, duplicated lanes and
-  duplicated boards give their criteria fresh ids; templates carry none, and neither status, rollup,
-  WIP nor warnings read them.
+  checked, and a tick stays on the card after it leaves. The card face shows the gate's progress at
+  every detail level — an amber-to-emerald chip with ticked/total counts in the Full and Summary
+  foot, a compact chip on the Compact row, and a marker with counts in the Mini reading — and never
+  when the cell lists none. Copied flows, duplicated lanes and duplicated boards give their criteria
+  fresh ids; templates carry none, and neither status, rollup, WIP nor warnings read them.
 - **An error report is about the code, never the workspace.** `POST /api/errors` accepts a
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the

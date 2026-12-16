@@ -26,6 +26,13 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await settings.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
 
+  // The card wears the gate on its face: amber and 0/1 while the criterion is unticked.
+  const chip = card.locator('[data-exit-criteria]')
+  await expect(card).toHaveAttribute('data-card-exit-criteria', 'open')
+  await expect(chip).toContainText('Exit criteria')
+  await expect(chip).toContainText('0/1')
+  await expect(chip).toHaveAttribute('title', /0 of 1 ticked.*1 remaining before this card can leave its cell/)
+
   // With the criterion still open the card cannot leave Backlog: it stays put and the refusal names
   // the cell and what is missing, the same way a WIP block speaks.
   await dropAtEnd(page, cardId, 'Done')
@@ -50,8 +57,34 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(panel).toHaveCount(0)
 
+  // All criteria are ticked: the card's indicator turns emerald and its counts read 1/1.
+  const moved = page.locator(`[data-card-id="${cardId}"]`)
+  await expect(moved).toHaveAttribute('data-card-exit-criteria', 'done')
+  await expect(moved.locator('[data-exit-criteria]')).toContainText('1/1')
+  await expect(moved.locator('[data-exit-criteria]')).toContainText('Exit criteria')
+
+  // The indicator adapts to every detail level, with the counts in the reading where the chip
+  // cannot show its words.
+  await page.getByRole('radio', { name: 'Summary' }).click()
+  await expect(moved).toHaveAttribute('data-card-detail', 'summary')
+  await expect(moved.locator('[data-card-footer] [data-exit-criteria]')).toContainText('Exit criteria')
+  await page.getByRole('radio', { name: 'Compact' }).click()
+  await expect(moved).toHaveAttribute('data-card-detail', 'compact')
+  await expect(moved.locator('[data-exit-criteria]')).toContainText('1/1')
+  await expect(moved).toHaveAttribute('aria-label', /Exit criteria 1 of 1 ticked/)
+  await page.getByRole('radio', { name: 'Mini' }).click()
+  await expect(moved).toHaveAttribute('data-card-detail', 'mini')
+  await expect(moved.locator('[data-card-marker="exit-criteria"]')).toBeVisible()
+  await moved.hover()
+  await expect(page.locator('[data-mini-hover-card]')).toContainText('Exit criteria')
+  await page.mouse.move(2, 2)
+  await page.getByRole('radio', { name: 'Full' }).click()
+  await expect(moved).toHaveAttribute('data-card-detail', 'full')
+
   // All criteria are ticked, so the card is free to leave the cell.
   await dropAtEnd(page, cardId, 'Done')
   await expect.poll(() => cardsIn(page, 'Done')).toContain(cardId)
   await expect.poll(() => cardsIn(page, 'Backlog')).not.toContain(cardId)
+  // Done lists no criteria for that cell, so the moved card wears no such indicator there.
+  expect(await page.locator(`[data-card-id="${cardId}"]`).getAttribute('data-card-exit-criteria')).toBeNull()
 })

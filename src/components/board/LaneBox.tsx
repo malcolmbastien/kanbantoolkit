@@ -12,6 +12,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Hourglass, Plu
 import type { ConfirmRequest } from '@/store'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
+import { criteriaProgress } from '@/domain/exitCriteria'
 import { tagsOf } from '@/domain/board'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import type { BoardDetail } from '@/domain/boardDetail'
@@ -982,6 +983,7 @@ export function LaneBox({
           // emphasis changes. Hide mode has already removed it above.
           const filteredOut = ctx.filterDisplay === 'dim' && !matches(c)
           const stage = ctx.effectiveLane.get(c.id) ? effectiveStage(lanes, ctx.effectiveLane.get(c.id)!) : undefined
+          const exitCriteria = criteriaProgress(c, lane)
           // The pick's root is the card the edge is being formed for: it keeps its place and its
           // ring while everything that is not a choice recedes. Waiting for a parent, only the
           // initiatives are choices — and not the card's current parent, which would change
@@ -1044,6 +1046,7 @@ export function LaneBox({
                 // neither is aged. A card in Done with an open child is still done.
                 ageDays: stage && stage !== 'backlog' && stage !== 'done' ? ctx.ageOf(c.id) : undefined,
                 checklist: checklistProgress(c),
+                ...(exitCriteria.total > 0 ? { exitCriteria } : {}),
               }}
             />
             ),

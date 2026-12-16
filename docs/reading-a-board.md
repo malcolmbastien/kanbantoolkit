@@ -33,23 +33,26 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
 
 - **Full** is the card described on this page — every field, badge and control.
 - **Compact** is one line per card: a type-coloured edge, the title, a blocked badge or warning
-  triangle where needed, an initiative's percentage, the due chip (its words show where the row is
-  wide enough), and the first person with a `+N` count. Hovering or focusing the row opens the same
-  reading layer a Mini tile uses; the whole reading — type, parent, people, open dependencies and
-  warnings — also sits in its accessible name. Long titles truncate; the card still
+  triangle where needed, a compact exit-criteria chip (icon and ticked/total counts) when its cell
+  lists any, an initiative's percentage, the due chip (its words show where the row is wide
+  enough), and the first person with a `+N` count. Hovering or focusing the row opens the same
+  reading layer a Mini tile uses; the whole reading — type, parent, people, open dependencies, exit
+  criteria and warnings — also sits in its accessible name. Long titles truncate; the card still
   opens, drags and takes the menu like any other.
-- **Summary** keeps the title, type, due date and people, with the due date and people in the same
-  footer band Full uses. An initiative also keeps its **progress bar** and percentage. It carries no **warning words**: a small red or amber triangle
+- **Summary** keeps the title, type, exit-criteria chip when its cell lists any, due date and
+  people, with the chip, due date and people in the same footer band Full uses. An initiative also
+  keeps its **progress bar** and percentage. It carries no **warning words**: a small red or amber triangle
   marks that warnings exist, with their sentences in its title — and opening the card gathers those
   warnings at the top of the drawer, whichever detail level drew it. The description, tags, checklist,
   links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
   its **Blocked** badge, with no warning triangle beside it.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour, a red marker
-  when the card is blocked, and an amber marker when it has a warning. A blocked card shows only the
-  red marker. Hovering or focusing a tile
+  when the card is blocked, an amber marker when it has a warning, and an amber or emerald marker
+  when its cell lists exit criteria (amber while any are unticked, emerald once all are done). A
+  blocked card shows only the red warning marker. Hovering or focusing a tile
   opens a reading card with the title and type, what it rolls up to, who is assigned (or
-  **Unassigned**) and the reason behind each red or amber marker — the same words the tile's
-  accessible name carries. The layer is visual only: it takes no click, and it closes on a press,
+  **Unassigned**), the exit-criteria counts when its cell lists them, and the reason behind each
+  red or amber marker — the same words the tile's accessible name carries. The layer is visual only: it takes no click, and it closes on a press,
   a scroll or when focus leaves. An **external dependency** tile opens the same way, with its state,
   home board and the cards here that wait on it.
 
@@ -68,9 +71,11 @@ A blocker that is itself blocked or overdue gives the door an amber tone; the ca
 badge remains the hard stop, because waiting and blocked are different facts.
 
 Every card ends in a **footer band**, at Full and Summary alike: the promise (due date), the link,
-the checklist, the finished stamp and the people sit on one opaque strip at the foot. A blocked card's band is rose, like its
-surface; a done card's is grey; a card with nothing in its foot draws no band rather than an empty
-one.
+the checklist, the exit-criteria chip when its cell lists any, the finished stamp and the people
+sit on one opaque strip at the foot. The exit-criteria chip is amber while any criterion is
+unticked and emerald once all are ticked; its title names the counts and what remains. A blocked
+card's band is rose, like its surface; a done card's is grey; a card with nothing in its foot draws
+no band rather than an empty one.
 
 The level changes only the drawing. The same items are in the same cells, with the same counts, WIP,
 filters, search, selection, drag, card menu and keyboard moves. It is remembered in this

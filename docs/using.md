@@ -163,8 +163,10 @@ A cell can also list **exit criteria** — the steps an item must complete befor
 shows them under **Exit criteria** in its drawer; tick each one as it is done. A card cannot leave
 the cell while any criterion is unticked: the move is refused with a message naming the cell and how
 many criteria remain, like a blocked WIP move, and a reason for a full destination does not waive
-it. Moving the card within its cell, or into a cell that lists criteria, still works, and a tick
-stays on the card when it leaves. Templates carry no exit criteria.
+it. Each card in a cell with criteria wears an indicator showing how many are ticked: amber while
+any remain and emerald once all are done. Moving the card within its cell, or into a cell that
+lists criteria, still works, and a tick stays on the card when it leaves. Templates carry no exit
+criteria.
 
 <kbd>Shift</kbd>-click cards to select several. Dragging any card in the selection moves the whole
 group to the cell it is dropped in, with the grabbed card at the drop point and the rest following

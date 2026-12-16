@@ -62,6 +62,8 @@ describe('card memo', () => {
     expect(cardPropsEqual(props(), props({ item: item({ title: 'Renamed' }) }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, blockedBelow: 1 } }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, checklist: { done: 2, total: 2 } } }))).toBe(false)
+    expect(cardPropsEqual(props(), props({ summary: { ...summary, exitCriteria: { done: 0, total: 2 } } }))).toBe(false)
+    expect(cardPropsEqual(props({ summary: { ...summary, exitCriteria: { done: 1, total: 2 } } }), props({ summary: { ...summary, exitCriteria: { done: 1, total: 2 } } }))).toBe(true)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, ageDays: undefined } }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, unowned: true } }))).toBe(false)
     const stages = { total: 3, backlog: 1, notStarted: 1, inProgress: 1, done: 0 }
@@ -176,5 +178,61 @@ describe('card face — Compact', () => {
 
   it('redraws when the level changes', () => {
     expect(cardPropsEqual(props({ detail: 'summary' }), props({ detail: 'compact' }))).toBe(false)
+  })
+})
+
+
+describe('card face — exit criteria indicator', () => {
+  const draw = (patch: Partial<CardProps> = {}) => renderToStaticMarkup(createElement(Card, props(patch)))
+  const withCriteria = (progress?: { done: number; total: number }) => ({
+    ...summary,
+    checklist: undefined,
+    exitCriteria: progress,
+  })
+
+  it('shows an amber chip with the counts on a Full card, and emerald once all are ticked', () => {
+    const open = draw({ summary: withCriteria({ done: 1, total: 2 }) })
+    expect(open).toContain('data-card-exit-criteria="open"')
+    expect(open).toContain('data-exit-criteria="open"')
+    expect(open).toContain('Exit criteria')
+    expect(open).toContain('1/2')
+    expect(open).toContain('1 remaining before this card can leave its cell')
+
+    const done = draw({ summary: withCriteria({ done: 2, total: 2 }) })
+    expect(done).toContain('data-card-exit-criteria="done"')
+    expect(done).toContain('data-exit-criteria="done"')
+    expect(done).toContain('2/2')
+    expect(done).toContain('ready to move on')
+  })
+
+  it('draws nothing when the cell lists no criteria', () => {
+    const html = draw({ summary: withCriteria(undefined) })
+    expect(html).not.toContain('data-card-exit-criteria')
+    expect(html).not.toContain('data-exit-criteria')
+    expect(html).not.toContain('Exit criteria')
+  })
+
+  it('keeps the indicator at Summary, Compact and Mini detail', () => {
+    const progress = { done: 1, total: 2 }
+    const summaryHtml = draw({ detail: 'summary', summary: withCriteria(progress) })
+    expect(summaryHtml).toContain('data-card-detail="summary"')
+    expect(summaryHtml).toContain('data-card-exit-criteria="open"')
+    expect(summaryHtml).toContain('data-card-footer')
+    expect(summaryHtml).toContain('Exit criteria')
+    expect(summaryHtml).toContain('1/2')
+
+    const compact = draw({ detail: 'compact', summary: withCriteria(progress) })
+    expect(compact).toContain('data-card-detail="compact"')
+    expect(compact).toContain('data-card-exit-criteria="open"')
+    expect(compact).toContain('data-exit-criteria="open"')
+    expect(compact).toContain('1/2')
+    // The compact chip drops the label; the row's accessible name keeps the words.
+    expect(compact).toContain('Exit criteria 1 of 2 ticked')
+
+    const mini = draw({ detail: 'mini', summary: withCriteria(progress) })
+    expect(mini).toContain('data-card-detail="mini"')
+    expect(mini).toContain('data-card-exit-criteria="open"')
+    expect(mini).toContain('data-card-marker="exit-criteria"')
+    expect(mini).toContain('Exit criteria 1 of 2 ticked')
   })
 })

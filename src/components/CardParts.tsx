@@ -7,8 +7,9 @@
  * read the same shape without importing the card (task 270).
  */
 
-import { Check, Link2, Tag as TagIcon, TriangleAlert } from 'lucide-react'
+import { Check, ClipboardCheck, Link2, Tag as TagIcon, TriangleAlert } from 'lucide-react'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
+import type { CriteriaProgress } from '@/domain/exitCriteria'
 import type { InitiativeType, Item, Tag } from '@/domain/types'
 import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, tintOn } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -28,6 +29,58 @@ import { PersonAvatar } from './PersonAvatar'
  */
 export const MARK = 'py-0 leading-4'
 export const FOOT_CHIP = 'py-px leading-4'
+
+/** The accessible sentence for a card's exit-criteria progress, in the same words everywhere. */
+export function exitCriteriaLabel(progress: CriteriaProgress): string {
+  const remaining = Math.max(0, progress.total - progress.done)
+  if (remaining === 0) return `Exit criteria ${progress.done} of ${progress.total} ticked — ready to move on`
+  return `Exit criteria ${progress.done} of ${progress.total} ticked — ${remaining} remaining before this card can leave its cell`
+}
+
+/**
+ * A card's progress through its cell's exit criteria: the gate a reader needs to see before
+ * wondering why a drag bounced. Amber while any criterion is unticked; emerald once all are done.
+ * `compact` keeps only the icon and counts where the row is one line; the title and the card's
+ * accessible reading carry the words.
+ */
+export function ExitCriteriaChip({
+  progress,
+  compact = false,
+  className,
+}: {
+  progress?: CriteriaProgress
+  compact?: boolean
+  className?: string
+}) {
+  if (!progress || progress.total === 0) return null
+  const done = progress.done >= progress.total
+  const title = exitCriteriaLabel(progress)
+  return (
+    <span
+      data-exit-criteria={done ? 'done' : 'open'}
+      title={title}
+      className={cn(
+        'flex shrink-0 items-center gap-1 rounded-md px-1.5 text-micro font-medium ring-1',
+        done ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-amber-50 text-amber-900 ring-amber-200',
+        className,
+      )}
+    >
+      <ClipboardCheck size={12} className={cn('shrink-0', done ? 'text-emerald-700' : 'text-amber-700')} aria-hidden />
+      {compact ? (
+        <span className="font-semibold tabular-nums">
+          {progress.done}/{progress.total}
+        </span>
+      ) : (
+        <>
+          <span>Exit criteria</span>
+          <span className="font-semibold tabular-nums">
+            {progress.done}/{progress.total}
+          </span>
+        </>
+      )}
+    </span>
+  )
+}
 
 /**
  * The people a card belongs to, as a short stack of faces: three, and a count of the rest.

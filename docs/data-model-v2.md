@@ -48,8 +48,9 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
     stays on the card when it leaves the cell. A card cannot leave its cell while any criterion is
     unticked — the move rule refuses it (`exit_criteria_open`), names the cell and the count, and a
     WIP reason does not waive it; repositioning within the cell still works, and entering a cell is
-    not checked. No status, rollup, WIP or warning reads them. Templates carry none of this; copied
-    cells and boards give their criteria fresh ids.
+    not checked. The card face shows how many criteria are ticked: an amber chip while any remain,
+    emerald once all are done (a marker at Mini). No status, rollup, WIP or warning reads them.
+    Templates carry none of this; copied cells and boards give their criteria fresh ids.
   - **All design actions live behind edit mode.**
 - **A checklist point may name a person, a day and a time.** `ChecklistEntry { id, text, done,
   assigneeId?, dueDate?, doneAt? }`: the person is a `users` id, the day is `YYYY-MM-DD`, and

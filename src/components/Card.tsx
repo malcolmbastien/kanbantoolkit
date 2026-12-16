@@ -12,8 +12,9 @@ import { STALE_AFTER_DAYS } from '@/domain/filters'
 import { dependencyTone } from '@/domain/derive'
 import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
+import type { CriteriaProgress } from '@/domain/exitCriteria'
 import type { InitiativeType, Tag } from '@/domain/types'
-import { CardPeople, DoneStamp, ExternalLinkChip, FOOT_CHIP, footerSurface, KindBand, MARK, TagChips, WarningBadge } from './CardParts'
+import { CardPeople, DoneStamp, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, footerSurface, KindBand, MARK, TagChips, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
@@ -48,6 +49,8 @@ export interface CardSummary {
   rollupStages?: StageCounts
   /** Checklist progress inside the card (sub-tasks). */
   checklist?: { done: number; total: number }
+  /** Progress through the exit criteria of the cell the card sits in, when it lists any. */
+  exitCriteria?: CriteriaProgress
   /** Every leaf below is done — the card, or the initiative, is finished. See `DoneStamp`. */
   done?: boolean
 }
@@ -754,6 +757,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   const checklistDone = checklist?.done ?? 0
   const checklistTotal = checklist?.total ?? 0
   const checklistPct = checklistTotal > 0 ? Math.round((checklistDone / checklistTotal) * 100) : 0
+  const exitCriteria = summary.exitCriteria && summary.exitCriteria.total > 0 ? summary.exitCriteria : undefined
+  const exitCriteriaDone = Boolean(exitCriteria && exitCriteria.done >= exitCriteria.total)
+  const exitCriteriaState = exitCriteria ? (exitCriteriaDone ? 'done' : 'open') : undefined
   // Open sub-tasks past their day, in the same words the drawer's signal and the compact marks
   // use — the Full face's badge is hand-picked, so it reads the list itself.
   const lateSubCount = complete ? 0 : lateSubtasks(item).length
@@ -814,6 +820,12 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
 
         <p className="mt-1.5 break-words text-meta font-semibold leading-snug text-slate-900">{item.title}</p>
 
+        {exitCriteria && (
+          <p data-mini-hover-exit-criteria className="mt-1.5 flex">
+            <ExitCriteriaChip progress={exitCriteria} className={MARK} />
+          </p>
+        )}
+
         {parent && (
           <p className="mt-1 flex min-w-0 items-center gap-1 text-micro text-slate-500">
             <CornerDownRight size={11} className="shrink-0 text-slate-400" aria-hidden />
@@ -856,7 +868,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     // The foot is a line, not a band: at this level a rule and a second surface under two lines of
     // card cost more than the date and the faces they frame. It is marked as the foot only when it
     // holds something.
-    const summaryFoot = Boolean(item.dueDate) || assignees.length > 0
+    const summaryFoot = Boolean(item.dueDate) || assignees.length > 0 || Boolean(exitCriteria)
     const summaryTone = summaryWarnings.some((warning) => warning.tone === 'risk') ? 'risk' : 'watch'
     const summaryWarningLabel = summaryWarnings.map((warning) => warning.why ?? warning.label).join(' · ')
     // An initiative's progress is not a detail of its full face: the bar and its number are the
@@ -874,6 +886,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         data-card-detail="summary"
         data-card-initiative={wide ? '' : undefined}
         data-card-blocked={blocked ? '' : undefined}
+        data-card-exit-criteria={exitCriteriaState}
         data-pick-root={connectRoot ? '' : undefined}
         onClick={openOnClick}
         onContextMenu={openOnContextMenu}
@@ -997,6 +1010,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               carries no warning words: a small triangle above marks their presence, and Full is
               where each one explains itself. */}
           <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <ExitCriteriaChip progress={exitCriteria} className={MARK} />
             <DueChip item={item} complete={complete} className={MARK} />
           </div>
           <CardPeople people={assignees} small />
@@ -1019,6 +1033,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       parent ? `Rolls up to ${parent.title}` : null,
       assignees.length > 0 ? `Assigned to ${assignees.map((person) => person.name).join(', ')}` : 'Unassigned',
       openDependencies ? `${openDependencies} open ${openDependencies === 1 ? 'dependency' : 'dependencies'}` : null,
+      exitCriteria ? exitCriteriaLabel(exitCriteria) : null,
       ...miniAttention.map((warning) => warning.why ?? warning.label),
     ]
       .filter(Boolean)
@@ -1034,6 +1049,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         data-card-detail="compact"
         data-card-initiative={wide ? '' : undefined}
         data-card-blocked={blocked ? '' : undefined}
+        data-card-exit-criteria={exitCriteriaState}
         data-pick-root={connectRoot ? '' : undefined}
         onClick={openOnClick}
         onContextMenu={openOnContextMenu}
@@ -1114,6 +1130,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           </span>
         )}
         {blocked && <span className={BLOCKED_BADGE}>Blocked</span>}
+        <ExitCriteriaChip progress={exitCriteria} compact className={MARK} />
         {compactPercent !== undefined && (
           <span
             className="shrink-0 text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
@@ -1152,6 +1169,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       parent ? `Rolls up to ${parent.title}` : null,
       assignees.length > 0 ? `Assigned to ${assignees.map((person) => person.name).join(', ')}` : 'Unassigned',
       openDependencies ? `${openDependencies} open ${openDependencies === 1 ? 'dependency' : 'dependencies'}` : null,
+      exitCriteria ? exitCriteriaLabel(exitCriteria) : null,
       ...miniAttention.map((warning) => warning.why ?? warning.label),
     ]
       .filter(Boolean)
@@ -1168,6 +1186,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         data-card-detail="mini"
         data-card-initiative={wide ? '' : undefined}
         data-card-blocked={blocked ? '' : undefined}
+        data-card-exit-criteria={exitCriteriaState}
         data-card-warning={warned ? '' : undefined}
         data-pick-root={connectRoot ? '' : undefined}
         onClick={openOnClick}
@@ -1226,6 +1245,16 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-solid-amber-500 ring-2 ring-surface"
           />
         )}
+        {exitCriteria && (
+          <span
+            data-card-marker="exit-criteria"
+            aria-hidden
+            className={cn(
+              'absolute -bottom-1 -left-1 h-2 w-2 rounded-full ring-2 ring-surface',
+              exitCriteriaDone ? 'bg-solid-emerald-500' : 'bg-solid-amber-500',
+            )}
+          />
+        )}
         {multi && <span className="pointer-events-none absolute inset-0 rounded-[4px] bg-indigo-500/20" aria-hidden />}
 
         {hoverLayer()}
@@ -1269,6 +1298,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         // the marker is how a drop finds the cards that could be its target. A card is not one.
         data-card-initiative=""
         data-card-blocked={blocked ? '' : undefined}
+        data-card-exit-criteria={exitCriteriaState}
         data-pick-root={connectRoot ? '' : undefined}
         onContextMenu={(e) => {
           if (inert) {
@@ -1472,6 +1502,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       data-card-id={item.id}
       data-card-detail="full"
       data-card-blocked={blocked ? '' : undefined}
+      data-card-exit-criteria={exitCriteriaState}
       data-pick-root={connectRoot ? '' : undefined}
       onClick={(e) => {
         e.stopPropagation()
@@ -1630,6 +1661,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           checklistDone={checklistDone}
           checklistTotal={checklistTotal}
           checklistPct={checklistPct}
+          exitCriteria={exitCriteria}
           assignees={assignees}
         />
       </div>
@@ -1717,7 +1749,9 @@ const summaryEqual = (a: CardSummary, b: CardSummary) =>
   a.done === b.done &&
   a.ageDays === b.ageDays &&
   a.checklist?.done === b.checklist?.done &&
-  a.checklist?.total === b.checklist?.total
+  a.checklist?.total === b.checklist?.total &&
+  a.exitCriteria?.done === b.exitCriteria?.done &&
+  a.exitCriteria?.total === b.exitCriteria?.total
 
 
 /** A card that does not re-render when nothing about it changed. See `cardPropsEqual`. */
