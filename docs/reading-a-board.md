@@ -179,9 +179,11 @@ as Dev or Test under In Progress becomes its own rail. A folded rail keeps its n
 accent, and expanding it gives the cards back.
 
 Each workflow can also carry an optional line under its name — what the workflow is for, in the
-board's own words. In **Edit layout** the line is edited in place beside the name: Enter or a click
-away saves it, Escape reverts, and the clear control removes it. A workflow with no line shows only
-its name and count.
+board's own words — and its own colour and optional icon. In **Edit layout** the line is edited in
+place beside the name, with a colour swatch and icon picker beside it: Enter or a click away saves
+it, Escape reverts, and the clear control removes it. A workflow with no line shows only its name
+and count; with no icon it keeps its coloured dot, and with one the glyph takes the dot's place in
+the chosen colour.
 
 ## The side drawer
 

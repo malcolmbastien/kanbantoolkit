@@ -48,6 +48,31 @@ test('a team board names its initiatives workflow from the header', async ({ pag
   await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
 })
 
+test('a workflow’s colour and icon are chosen in edit mode and persist', async ({ page }) => {
+  await openBoard(page)
+  const cards = band(page, 'Cards')
+  await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#6366f1')
+  await expect(cards.locator('[data-flow-mark]')).not.toHaveAttribute('data-flow-icon', /./)
+
+  await editBoard(page)
+  await expect(page.getByRole('button', { name: /^Initiatives workflow colour:/ })).toBeVisible()
+  await cards.getByRole('button', { name: /^Cards colour:/ }).click()
+  await page.getByRole('button', { name: 'Rose' }).click()
+  await cards.getByRole('button', { name: /^Cards: No icon/ }).click()
+  await page.getByRole('group', { name: 'Cards icon' }).getByRole('button', { name: 'Bug icon' }).click()
+  await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#f43f5e')
+  await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'bug')
+  await saveBoard(page)
+
+  await expect(page.getByRole('button', { name: /^Cards colour:/ })).toHaveCount(0)
+  const saved = band(page, 'Cards')
+  await expect(saved.locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#f43f5e')
+  await expect(saved.locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'bug')
+  await page.reload()
+  await expect(band(page, 'Cards').locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#f43f5e')
+  await expect(band(page, 'Cards').locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'bug')
+})
+
 test('the demo ships a board with two cards flows, and they read apart', async ({ page }) => {
   await openBoard(page)
 

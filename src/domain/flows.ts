@@ -12,7 +12,7 @@
  * one answer, so a button that is offered is a button that works.
  */
 
-import type { Board, BoardFlow, FlowKind, Lane, Placement } from './types'
+import type { Board, BoardBand, BoardFlow, FlowKind, Lane, Placement } from './types'
 
 /** How long a workflow's optional sub-header may be: a line, not an essay. */
 export const FLOW_DESCRIPTION_LIMIT = 200
@@ -55,6 +55,28 @@ export function kindOf(flows: BoardFlow[], flowId: string | undefined): FlowKind
  */
 export function flowLaneIds(lanes: Lane[], flowId: string): Set<string> {
   return new Set(lanes.filter((l) => l.flowId === flowId).map((l) => l.id))
+}
+
+/**
+ * The colours a workflow wears before someone chooses one. They are the vocabulary's own
+ * presets, so the default is already a swatch in the picker.
+ */
+export const FLOW_DEFAULT_COLORS: Record<'cards' | BoardBand, string> = {
+  cards: '#6366f1',
+  team: '#10b981',
+  program: '#0ea5e9',
+  portfolio: '#8b5cf6',
+}
+
+/** Whether a stored colour is one of the six-digit hex colours the picker writes. */
+export function isFlowColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+}
+
+/** A workflow's colour: its own choice, or the default for its kind and board band. */
+export function flowColor(flow: Pick<BoardFlow, 'kind' | 'color'>, band: BoardBand = 'team'): string {
+  if (isFlowColor(flow.color)) return flow.color
+  return flow.kind === 'cards' ? FLOW_DEFAULT_COLORS.cards : FLOW_DEFAULT_COLORS[band]
 }
 
 /**

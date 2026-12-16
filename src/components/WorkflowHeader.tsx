@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { WorkflowToggle } from './WorkflowToggle'
 import { StripSlot } from './board/ColumnStrip'
+import { FlowMark } from './FlowAppearance'
 
 /**
  * The header of a workflow band — the shelf that names a flow, folds it away and carries its
@@ -12,7 +13,7 @@ import { StripSlot } from './board/ColumnStrip'
  * all the same thing to a reader: a named flow with a body beneath it. They used to be drawn in
  * several places, and drifted — a program board's headers were a rule rather than a shelf, so the
  * same workflow looked like a different kind of object depending on which board carried it. The
- * chrome lives here once; only the dot's colour (the band) and the slots change.
+ * chrome lives here once; only the mark's colour and icon and the slots change.
  *
  * The header is sticky by default: a flow can be taller than the board, and its name has to stay
  * in view while its columns scroll under it.
@@ -34,21 +35,27 @@ export function WorkflowHeader({
   name,
   collapsed,
   onToggle,
-  dot,
+  color,
+  icon,
   title,
   description,
   right,
   titleId,
   sticky = true,
+  appearanceEditor,
 }: {
   /** The workflow's own name, used for the fold control's accessible label. */
   name: string
   collapsed?: boolean
   onToggle?: (button: HTMLButtonElement) => void
-  /** The dot's colour class — the band a board belongs to, or the flow's own accent. */
-  dot: string
-  /** The heading itself. A ReactNode because a cards flow's name is edited in place. */
+  /** The mark's colour: the workflow's own choice, or its board-kind default. */
+  color: string
+  /** The mark's optional glyph, from the curated set. */
+  icon?: string
+  /** The heading itself. A ReactNode because a flow's name is edited in place. */
   title: ReactNode
+  /** The colour and icon pickers, shown in Edit layout. */
+  appearanceEditor?: ReactNode
   /** An optional line beside the name: what this flow is for, or which reading it is. */
   description?: ReactNode
   /** Counts and design controls, pinned right. */
@@ -68,13 +75,14 @@ export function WorkflowHeader({
     >
       <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
         {onToggle && <WorkflowToggle name={name} collapsed={collapsed ?? false} onToggle={onToggle} className="h-6 w-6" />}
-        <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} />
+        <FlowMark color={color} icon={icon} />
         <h2
           id={titleId}
           className="flex shrink-0 items-center text-meta font-semibold text-slate-800"
         >
           {title}
         </h2>
+        {appearanceEditor}
         {description !== undefined && description !== null && (
           <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
             {typeof description === 'string' ? (

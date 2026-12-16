@@ -150,5 +150,9 @@ export const WORKSPACE_SCHEMA = 1
  * 58 adds `template_lanes.kind`: the same queue/active mark on a template's lanes, so a board made
  * from a template starts with the template's queues marked. A database without it would drop the
  * mark on every vocabulary write — refused at the door like every shape before it.
+ *
+ * 59 adds `board_flows.color` / `icon` and `template_flows.color` / `icon`: a workflow's own mark.
+ * A database without them would drop the chosen colour and glyph on every design write — refused
+ * at the door like every shape before it.
  */
-export const REQUIRED_SCHEMA = 58
+export const REQUIRED_SCHEMA = 59

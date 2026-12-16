@@ -39,6 +39,8 @@ import type { Database } from '../db'
 import type { Workspace } from './types'
 import { WORKSPACE_ROW } from './types'
 import type { Graph } from '../../src/domain/derive'
+import { isFlowColor } from '../../src/domain/flows'
+import { isTypeIconKey } from '../../src/domain/typeIcons'
 
 type Row = Record<string, unknown>
 
@@ -141,6 +143,8 @@ async function readFlows(db: Database, workspaceId: string): Promise<BoardFlow[]
     }
     const description = maybeText(row.description)
     if (description !== undefined) flow.description = description
+    if (isFlowColor(row.color)) flow.color = row.color
+    if (isTypeIconKey(row.icon)) flow.icon = row.icon
     return flow
   })
 }
@@ -483,6 +487,8 @@ async function readTemplates(db: Database, workspaceId: string): Promise<BoardTe
         key: text(flow.key),
         kind: text(flow.kind) as BoardTemplate['flows'][number]['kind'],
         name: text(flow.name),
+        ...(isFlowColor(flow.color) ? { color: flow.color } : {}),
+        ...(isTypeIconKey(flow.icon) ? { icon: flow.icon } : {}),
         order: count(flow.position),
       })),
       lanes: (lanesByTemplate.get(id) ?? []).map((lane) => ({

@@ -3669,6 +3669,17 @@ describe('the flows of a board', () => {
     expect(s().renameFlow(programInitiatives, 'Something else')).toBe(false)
   })
 
+  it('gives a workflow a colour and icon, validating both', () => {
+    const id = s().flows.find((f) => f.boardId === 'b-atlas' && f.kind === 'cards')!.id
+    s().setFlowColor(id, '#f43f5e')
+    s().setFlowIcon(id, 'rocket')
+    expect(s().flows.find((f) => f.id === id)).toMatchObject({ color: '#f43f5e', icon: 'rocket' })
+    s().setFlowColor(id, 'not-a-colour')
+    s().setFlowIcon(id, 'not-an-icon')
+    expect(s().flows.find((f) => f.id === id)).toMatchObject({ color: '#f43f5e' })
+    expect(s().flows.find((f) => f.id === id)?.icon).toBeUndefined()
+  })
+
   it('reorders the cards flows, and leaves the initiatives flow where it is', () => {
     const id = s().addCardsFlow()!
     // Cards, Support, Cards Workflow 2 — one step left puts it between them.

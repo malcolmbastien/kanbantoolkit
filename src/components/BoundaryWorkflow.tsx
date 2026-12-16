@@ -138,7 +138,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
         name="Dependencies from other boards"
         collapsed={collapsed}
         onToggle={toggleWorkflow}
-        dot="bg-solid-amber-600"
+        color="#f59e0b"
         title="Dependencies from other boards"
         titleId="boundary-workflow-title"
         right={cardFiltersActive ? <NotFilteredBadge /> : undefined}

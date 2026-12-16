@@ -13,9 +13,11 @@ import {
   copyCardsFlow as copyCardsFlowOperation,
   FLOW_DESCRIPTION_LIMIT,
   initiativesFlow,
+  isFlowColor,
   kindOf,
   nextFlowName,
 } from '@/domain/flows'
+import { isTypeIconKey } from '@/domain/typeIcons'
 import { hasActiveFilters, NO_FILTERS, type CardFilters, type FilterDisplay, type SavedFilter } from '@/domain/filters'
 import { STRESS_PREFIX, stressBoard } from '@/domain/stressBoard'
 import { createSeed } from '@/domain/seed'
@@ -622,6 +624,10 @@ export interface Actions {
    * description is design, but it is not naming: the initiatives flow may carry one too.
    */
   setFlowDescription: (flowId: string, description: string) => void
+  /** Choose a workflow’s own colour, from the vocabulary presets. */
+  setFlowColor: (flowId: string, color: string) => void
+  /** Choose or clear a workflow’s icon, from the curated set. */
+  setFlowIcon: (flowId: string, icon: string | undefined) => void
   /** Move a cards flow within the strip (delta -1 = left, +1 = right). */
   moveFlow: (flowId: string, delta: number) => boolean
   /**
@@ -2182,6 +2188,31 @@ export const useStore = create<Store>()(
           }),
         })
         recordBoardChange(flow.boardId, `changed the description of the workflow “${flow.name}”`)
+      },
+
+      setFlowColor: (flowId, color) => {
+        const state = get()
+        const flow = state.flows.find((f) => f.id === flowId)
+        if (!flow || !isFlowColor(color) || flow.color?.toLowerCase() === color.toLowerCase()) return
+        set({ flows: state.flows.map((f) => (f.id === flowId ? { ...f, color } : f)) })
+        recordBoardChange(flow.boardId, `changed the colour of the workflow “${flow.name}”`)
+      },
+
+      setFlowIcon: (flowId, icon) => {
+        const state = get()
+        const flow = state.flows.find((f) => f.id === flowId)
+        if (!flow) return
+        const next = icon && isTypeIconKey(icon) ? icon : undefined
+        if ((flow.icon ?? undefined) === next) return
+        set({
+          flows: state.flows.map((f) => {
+            if (f.id !== flowId) return f
+            if (next) return { ...f, icon: next }
+            const { icon: _old, ...rest } = f
+            return rest
+          }),
+        })
+        recordBoardChange(flow.boardId, `changed the icon of the workflow “${flow.name}”`)
       },
 
       moveFlow: (flowId, delta) => {

@@ -18,11 +18,11 @@ const ManagementBoard = lazy(() =>
   import('./ManagementBoard').then((module) => ({ default: module.ManagementBoard })),
 )
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
+import { FlowAppearancePicker } from './FlowAppearance'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
 import { activeFilterCount } from '@/domain/filters'
-import { canRemoveFlow, canRenameFlow, cardsFlows, FLOW_DESCRIPTION_LIMIT, flowTitle, initiativesFlow } from '@/domain/flows'
+import { canRemoveFlow, canRenameFlow, cardsFlows, FLOW_DEFAULT_COLORS, FLOW_DESCRIPTION_LIMIT, flowColor, flowTitle, initiativesFlow } from '@/domain/flows'
 import { effectiveStage } from '@/domain/lanes'
-import { BAND_ACCENT } from '@/lib/colors'
 import { stillScrolling, useStillScroll } from '@/lib/useStillScroll'
 import { useRevealSelection } from '@/lib/useRevealSelection'
 import { cn } from '@/lib/utils'
@@ -113,7 +113,6 @@ export function BoardView({ requestMove }: Props) {
     )
   }
 
-  const accent = BAND_ACCENT[board?.band ?? 'team']
   const initiativesKey = `initiatives:${boardId}`
   const initiativesCollapsed = collapsedWorkflows[initiativesKey] === true
 
@@ -339,7 +338,13 @@ export function BoardView({ requestMove }: Props) {
             name={initiativesBand ? flowTitle(initiativesBand) : 'Initiatives workflow'}
             collapsed={initiativesCollapsed}
             onToggle={(button) => toggleWorkflow(initiativesKey, button)}
-            dot={accent.dot}
+            color={initiativesBand ? flowColor(initiativesBand, board?.band ?? 'team') : FLOW_DEFAULT_COLORS.team}
+            icon={initiativesBand?.icon}
+            appearanceEditor={
+              editMode && editable && initiativesBand ? (
+                <FlowAppearancePicker flow={initiativesBand} band={board?.band ?? 'team'} />
+              ) : undefined
+            }
             title={
               editMode && editable && initiativesBand && canRenameFlow(flows, initiativesBand.id, boards) ? (
                 <InlineEdit
@@ -392,7 +397,9 @@ export function BoardView({ requestMove }: Props) {
                 name={name}
                 collapsed={collapsed}
                 onToggle={(button) => toggleWorkflow(flow.id, button)}
-                dot="bg-solid-indigo-600"
+                color={flowColor(flow, board?.band ?? 'team')}
+                icon={flow.icon}
+                appearanceEditor={editMode && editable ? <FlowAppearancePicker flow={flow} band={board?.band ?? 'team'} /> : undefined}
                 title={
                   editMode && editable ? (
                     <InlineEdit

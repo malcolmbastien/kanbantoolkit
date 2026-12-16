@@ -341,17 +341,19 @@ describe('a template is the design of the boards it makes', () => {
 
   it('captures every flow a board reads — its cards flows and its initiatives', () => {
     const atlas = s.boards.find((b) => b.id === 'b-atlas')!
+    const flowsWithMark = s.flows.map((f) => (f.id === flow(s.flows, 'b-atlas') ? { ...f, color: '#f43f5e', icon: 'rocket' } : f))
     const escalations: BoardFlow = { id: 'f-escalations', boardId: 'b-atlas', kind: 'cards', name: 'Escalations', order: 2 }
     const lanes = [
       ...s.lanes,
       { id: 'l-escalations', boardId: 'b-atlas', parentId: null, order: 0, name: '', flowId: 'f-escalations', orientation: 'columns' as const },
       { id: 'l-escalations-backlog', boardId: 'b-atlas', parentId: 'l-escalations', order: 0, name: 'Backlog', flowId: 'f-escalations', stage: 'backlog' as const },
     ]
-    const template = templateFromBoard('t-two', 'Two flows', atlas, lanes, [...s.flows, escalations])
+    const template = templateFromBoard('t-two', 'Two flows', atlas, lanes, [...flowsWithMark, escalations])
 
     // A team's design is what it draws (its cards flows) plus the shape the organisation reads
     // through it (its initiatives flow) — both are part of the board being templateUrl'd.
     expect(template.flows.map((f) => f.name)).toEqual(['Initiatives', 'Cards', 'Support', 'Escalations'])
+    expect(template.flows.find((f) => f.name === 'Cards')).toMatchObject({ color: '#f43f5e', icon: 'rocket' })
     expect(template.flows.map((f) => f.kind)).toEqual(['initiatives', 'cards', 'cards', 'cards'])
     expect(template.lanes.every((l) => template.flows.some((f) => f.key === l.flowKey))).toBe(true)
     // The third cards flow's own tree, with its own top level.
@@ -381,17 +383,19 @@ describe('a template is the design of the boards it makes', () => {
 
   it('mints one board flow per template flow, each lane under its own root', () => {
     const atlas = s.boards.find((b) => b.id === 'b-atlas')!
+    const flowsWithMark = s.flows.map((f) => (f.id === flow(s.flows, 'b-atlas') ? { ...f, color: '#f43f5e', icon: 'rocket' } : f))
     const escalations: BoardFlow = { id: 'f-escalations', boardId: 'b-atlas', kind: 'cards', name: 'Escalations', order: 2 }
     const lanes = [
       ...s.lanes,
       { id: 'l-escalations', boardId: 'b-atlas', parentId: null, order: 0, name: '', flowId: 'f-escalations', orientation: 'columns' as const },
       { id: 'l-escalations-backlog', boardId: 'b-atlas', parentId: 'l-escalations', order: 0, name: 'Backlog', flowId: 'f-escalations', stage: 'backlog' as const },
     ]
-    const template = templateFromBoard('t-two', 'Two flows', atlas, lanes, [...s.flows, escalations])
+    const template = templateFromBoard('t-two', 'Two flows', atlas, lanes, [...flowsWithMark, escalations])
 
     let n = 0
     const built = lanesFromTemplate(template, 'b-new', () => `id${++n}`)
     expect(built.flows.map((f) => f.name)).toEqual(['Initiatives', 'Cards', 'Support', 'Escalations'])
+    expect(built.flows.find((f) => f.name === 'Cards')).toMatchObject({ color: '#f43f5e', icon: 'rocket' })
     const roots = built.lanes.filter((l) => l.parentId === null)
     expect(roots).toHaveLength(4)
     // Every lane's nearest root is a root of its own flow: the trees never mix.

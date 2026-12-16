@@ -135,8 +135,10 @@ the workspace-home link asks before leaving, because leaving would discard the u
 Folding is a view
 choice, not an edit.
 
-Each workflow can carry an optional line under its name — what it is for. In **Edit layout** the field
-sits beside the name; leave it empty and the workflow shows only its name and count.
+Each workflow can carry an optional line under its name — what it is for — and its own colour and
+optional icon. In **Edit layout** the line sits beside the name, with the colour and icon pickers
+beside it; leave the line empty and the workflow shows only its name and count. A workflow with no
+icon keeps its coloured dot; choosing an icon replaces the dot with that glyph in the chosen colour.
 
 The drawer, card pips, initiative rollups and external dependencies are explained in [Reading a board](reading-a-board.md).
 

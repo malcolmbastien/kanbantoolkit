@@ -233,6 +233,13 @@ export interface BoardFlow {
    * workflow's name; a workflow with no line shows only its name and count.
    */
   description?: string
+  /**
+   * The workflow's own colour and optional icon, replacing the coloured dot with a mark the team
+   * picks. Absent keeps the board's default colour for its kind. A value names a preset hex or
+   * one glyph from the curated set; unknown values are ignored.
+   */
+  color?: string
+  icon?: string
   /** Position among the board's flows of the same kind; 0 for the first. */
   order: number
 }
@@ -248,6 +255,8 @@ export interface TemplateFlow {
   key: string
   kind: FlowKind
   name: string
+  color?: string
+  icon?: string
   order: number
 }
 

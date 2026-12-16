@@ -105,7 +105,7 @@ const workspace: Workspace = {
     },
   ],
   flows: [
-    { id: 'f-atlas-cards', boardId: 'b-atlas', kind: 'cards', name: 'Cards', description: 'The team’s delivery flow.', order: 0 },
+    { id: 'f-atlas-cards', boardId: 'b-atlas', kind: 'cards', name: 'Cards', description: 'The team’s delivery flow.', color: '#f43f5e', icon: 'rocket', order: 0 },
     { id: 'f-atlas-init', boardId: 'b-atlas', kind: 'initiatives', name: 'Initiatives', order: 0 },
     { id: 'f-port-init', boardId: 'b-port', kind: 'initiatives', name: 'Initiatives', order: 0 },
   ],
@@ -197,7 +197,7 @@ const workspace: Workspace = {
       wipEnforcement: 'visualize',
       flows: [
         { key: 'f0', kind: 'cards', name: 'Cards', order: 0 },
-        { key: 'f1', kind: 'cards', name: 'Support', order: 1 },
+        { key: 'f1', kind: 'cards', name: 'Support', color: '#0ea5e9', icon: 'bug', order: 1 },
       ],
       lanes: [
         { key: 'a', flowKey: 'f0', parentKey: null, order: 0, name: 'Backlog' },

@@ -31,6 +31,7 @@ import type {
 } from '../../src/domain/types'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
+import { isFlowColor } from '../../src/domain/flows'
 import { normalizeObjectiveStatus } from '../../src/domain/objectives'
 import type { Vocabulary, Workspace } from './types'
 
@@ -253,7 +254,12 @@ export function parseWorkspace(input: unknown): Workspace | null {
   const boards = rows<Board>(raw.boards, 200)
   if (!boards.length) return null
   const lanes = rows<Lane>(raw.lanes, 2_000)
-  const flows = rows<BoardFlow>(raw.flows, 1_000)
+  const flows = rows<BoardFlow>(raw.flows, 1_000).map((flow) => {
+    const next = { ...flow }
+    if (!isFlowColor(next.color)) delete next.color
+    if (!isTypeIconKey(next.icon)) delete next.icon
+    return next
+  })
   if (lanes.length > 0 && flows.length === 0) return null
 
   return {
@@ -351,7 +357,14 @@ const parseTemplate = (raw: Record<string, unknown>): BoardTemplate | null => {
     const flowName = requiredText(flow.name, LIMITS.title)
     // The two flows a board has: the team's cards and the organisation's initiatives.
     if (!key || !flowName || (flow.kind !== 'cards' && flow.kind !== 'initiatives')) return null
-    flows.push({ key, kind: flow.kind, name: flowName, order: number(flow.order) ?? 0 })
+    flows.push({
+      key,
+      kind: flow.kind,
+      name: flowName,
+      ...(isFlowColor(flow.color) ? { color: flow.color } : {}),
+      ...(isTypeIconKey(flow.icon) ? { icon: flow.icon } : {}),
+      order: number(flow.order) ?? 0,
+    })
   }
   if (new Set(flows.map((f) => f.key)).size !== flows.length) return null
   // A board has exactly one initiatives flow, so a template cannot name two.
@@ -462,7 +475,14 @@ export function canonicalTemplate(template: BoardTemplate): BoardTemplate {
     name: template.name,
     band: template.band,
     flows: [...template.flows]
-      .map((f) => ({ key: f.key, kind: f.kind, name: f.name, order: f.order }))
+      .map((f) => ({
+        key: f.key,
+        kind: f.kind,
+        name: f.name,
+        ...(isFlowColor(f.color) ? { color: f.color } : {}),
+        ...(isTypeIconKey(f.icon) ? { icon: f.icon } : {}),
+        order: f.order,
+      }))
       .sort((a, b) => a.key.localeCompare(b.key)),
     lanes: [...template.lanes]
       .map((l) => ({

@@ -15,7 +15,7 @@
  * their own path, and a position is late rather than lost — the next write carries it.
  */
 
-import { FLOW_DESCRIPTION_LIMIT } from '../../src/domain/flows'
+import { FLOW_DESCRIPTION_LIMIT, isFlowColor } from '../../src/domain/flows'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { Board, BoardBand, BoardFlow, Lane, Placement } from '../../src/domain/types'
 import type { Database } from '../db'
@@ -220,9 +220,19 @@ export async function writeDesign(
     const description =
       typeof flow.description === 'string' ? flow.description.trim().slice(0, FLOW_DESCRIPTION_LIMIT) : ''
     statements.push({
-      sql: `INSERT OR REPLACE INTO board_flows (id, workspace_id, board_id, kind, name, description, position)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
-      params: [flow.id, workspaceId, flow.boardId, flow.kind, flow.name ?? '', description || null, flow.order ?? 0],
+      sql: `INSERT OR REPLACE INTO board_flows (id, workspace_id, board_id, kind, name, description, color, icon, position)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+      params: [
+        flow.id,
+        workspaceId,
+        flow.boardId,
+        flow.kind,
+        flow.name ?? '',
+        description || null,
+        isFlowColor(flow.color) ? flow.color : null,
+        isTypeIconKey(flow.icon) ? flow.icon : null,
+        flow.order ?? 0,
+      ],
     })
   }
   for (const lane of design.lanes) {

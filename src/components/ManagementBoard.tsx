@@ -4,6 +4,7 @@ import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BandBadge } from './BandBadge'
 import { BoardSummary } from './BoardSummary'
 import { WorkflowHeader } from './WorkflowHeader'
+import { FlowAppearancePicker } from './FlowAppearance'
 import { StripScope } from './board/ColumnStrip'
 import { DetailButton, DetailDial } from './DetailDial'
 import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
@@ -12,6 +13,7 @@ import { ConnectionsLinks } from './ConnectionsLinks'
 import { StrategyMap } from './StrategyMap'
 import { BAND_ACCENT } from '@/lib/colors'
 import { linkableBoards } from '@/domain/board'
+import { FLOW_DEFAULT_COLORS, flowColor, initiativesFlow } from '@/domain/flows'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
@@ -33,6 +35,7 @@ const LinkBoardDialog = lazy(() =>
  */
 export function ManagementBoard({ boardId }: { boardId: string }) {
   const boards = useStore((s) => s.boards)
+  const flows = useStore((s) => s.flows)
   const addLinkedBoard = useStore((s) => s.addLinkedBoard)
   const removeLinkedBoard = useStore((s) => s.removeLinkedBoard)
   const selectBoard = useStore((s) => s.selectBoard)
@@ -81,9 +84,10 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
     collapsible = true,
     tone: 'band' | 'slate' = 'slate',
     description?: React.ReactNode,
+    appearance?: { color?: string; icon?: string; editor?: React.ReactNode },
   ) => {
     const isCollapsed = collapsed[key]
-    const dot = tone === 'band' ? accent.dot : 'bg-slate-400'
+    const color = appearance?.color ?? (tone === 'band' ? FLOW_DEFAULT_COLORS[board.band] : '#94a3b8')
     return (
       <section key={key} className="space-y-2">
         <StripScope>
@@ -91,7 +95,9 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
           name={name}
           collapsed={collapsible ? isCollapsed : undefined}
           onToggle={collapsible ? () => setCollapsed((c) => ({ ...c, [key]: !c[key] })) : undefined}
-          dot={dot}
+          color={color}
+          icon={appearance?.icon}
+          appearanceEditor={appearance?.editor}
           title={name}
           description={description}
           right={right}
@@ -201,6 +207,18 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
             true,
             'band',
             'the outcomes this board owns',
+            (() => {
+              const initiatives = initiativesFlow(flows, board.id)
+              if (!initiatives) return undefined
+              return {
+                color: flowColor(initiatives, board.band),
+                icon: initiatives.icon,
+                editor:
+                  editMode && may('item.write') ? (
+                    <FlowAppearancePicker flow={initiatives} band={board.band} />
+                  ) : undefined,
+              }
+            })(),
           )
         )}
 
@@ -228,7 +246,11 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                     name={t.name}
                     collapsed={isCollapsed ?? false}
                     onToggle={() => setCollapsed((c) => ({ ...c, [`linked-${t.id}`]: !c[`linked-${t.id}`] }))}
-                    dot={BAND_ACCENT[t.band].dot}
+                    color={(() => {
+                      const flow = initiativesFlow(flows, t.id)
+                      return flow ? flowColor(flow, t.band) : FLOW_DEFAULT_COLORS[t.band]
+                    })()}
+                    icon={initiativesFlow(flows, t.id)?.icon}
                     title={
                       <>
                         <BandBadge band={t.band} />

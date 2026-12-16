@@ -3,6 +3,8 @@ import { ChevronDown, ChevronUp, Hourglass, Minus, Pencil, Plus, Trash2, X } fro
 import { InlineEdit } from './InlineEdit'
 import { BAND_STYLES, BOARD_BANDS } from './BandBadge'
 import { LaneEditControls } from './LaneCtl'
+import { FlowMark } from './FlowAppearance'
+import { flowColor } from '@/domain/flows'
 import { LaneSettings } from './LaneSettings'
 import { cardTypes, NONE_TYPE_ID } from '@/domain/board'
 import {
@@ -294,7 +296,7 @@ export function TemplateEditor({
             {orderedFlows.map((flow) => (
               <section key={flow.key} data-template-flow={flow.key} className="min-w-0">
                 <div className="mb-1.5 flex items-center gap-1.5">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-solid-indigo-600" />
+                  <FlowMark color={flowColor(flow, shown.band)} icon={flow.icon} />
                   <h3 className="min-w-0 text-meta font-bold uppercase tracking-wide text-slate-700">
                     {editing && flow.kind !== 'initiatives' ? (
                       <InlineEdit

@@ -9,7 +9,7 @@
  * Everything goes through one transaction, because a half-written workspace is worse than none.
  */
 
-import { FLOW_DESCRIPTION_LIMIT } from '../../src/domain/flows'
+import { FLOW_DESCRIPTION_LIMIT, isFlowColor } from '../../src/domain/flows'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { Item, Placement, ItemLogEntry } from '../../src/domain/types'
 import type { Database, Statement } from '../db'
@@ -352,6 +352,8 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
         key: flow.key,
         kind: flow.kind,
         name: flow.name,
+        color: value(isFlowColor(flow.color) ? flow.color : undefined),
+        icon: value(isTypeIconKey(flow.icon) ? flow.icon : undefined),
         position: flow.order,
       }, workspaceId)
     }
@@ -504,6 +506,8 @@ export async function writeWorkspace(
       kind: flow.kind,
       name: flow.name,
       description: value(flow.description?.trim().slice(0, FLOW_DESCRIPTION_LIMIT)),
+      color: value(isFlowColor(flow.color) ? flow.color : undefined),
+      icon: value(isTypeIconKey(flow.icon) ? flow.icon : undefined),
       position: flow.order,
     }, workspaceId)
   }

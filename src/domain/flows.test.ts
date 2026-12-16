@@ -6,6 +6,8 @@ import {
   cardsFlows,
   copyCardsFlow,
   flowLaneIds,
+  FLOW_DEFAULT_COLORS,
+  flowColor,
   flowOf,
   flowTitle,
   flowsOf,
@@ -138,6 +140,14 @@ describe('a board’s flows', () => {
     expect(canRenameFlow(flows, 'f-initiatives')).toBe(false)
     expect(canReorderFlow(flows, 'f-initiatives')).toBe(false)
     expect(canRemoveFlow(flows, 'f-initiatives', [], [])).toBe(false)
+  })
+
+  it('gives a workflow its own colour, or the default for its kind and band', () => {
+    expect(flowColor(flow('f-cards', 'cards', 'Cards'), 'team')).toBe(FLOW_DEFAULT_COLORS.cards)
+    expect(flowColor(flow('f-init', 'initiatives', 'Initiatives'), 'team')).toBe(FLOW_DEFAULT_COLORS.team)
+    expect(flowColor(flow('f-init', 'initiatives', 'Initiatives'), 'program')).toBe(FLOW_DEFAULT_COLORS.program)
+    expect(flowColor({ ...flow('f-cards', 'cards', 'Cards'), color: '#f43f5e' }, 'team')).toBe('#f43f5e')
+    expect(flowColor({ ...flow('f-cards', 'cards', 'Cards'), color: 'not-a-colour' }, 'team')).toBe(FLOW_DEFAULT_COLORS.cards)
   })
 
   it('reads the initiatives flow with its standard heading until the team names it', () => {

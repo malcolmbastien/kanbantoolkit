@@ -180,7 +180,14 @@ export function templateFromBoard(id: string, name: string, board: Board, lanes:
     id,
     name,
     band: board.band,
-    flows: captured.map((flow, i) => ({ key: `f${i}`, kind: flow.kind, name: flow.name, order: i })),
+    flows: captured.map((flow, i) => ({
+      key: `f${i}`,
+      kind: flow.kind,
+      name: flow.name,
+      ...(flow.color ? { color: flow.color } : {}),
+      ...(flow.icon ? { icon: flow.icon } : {}),
+      order: i,
+    })),
     lanes: flat.map((l) => ({
       key: keyOf.get(l.id)!,
       flowKey: flowKeyOf.get(l.flowId)!,
@@ -220,6 +227,8 @@ export function lanesFromTemplate(
     boardId,
     kind: flow.kind,
     name: flow.name,
+    ...(flow.color ? { color: flow.color } : {}),
+    ...(flow.icon ? { icon: flow.icon } : {}),
     order: flow.order,
   }))
   const flowIdOf = new Map(ordered.map((flow, i) => [flow.key, flows[i].id]))
