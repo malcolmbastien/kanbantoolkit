@@ -263,6 +263,17 @@ test('both workflows put the column editor controls on the header row', async ({
   expect(Math.abs(cardsBox.height - initiativesBox.height), 'both workflows draw the header the same height').toBeLessThan(3)
 })
 
+test('Connections is disabled while editing the layout', async ({ page }) => {
+  await openBoard(page)
+  const connections = page.getByRole('button', { name: 'Connections', exact: true })
+  await expect(connections).toBeEnabled()
+  await editBoard(page)
+  await expect(connections).toBeDisabled()
+  await expect(connections).toHaveClass(/disabled:opacity-40/)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(connections).toBeEnabled()
+})
+
 test('the design controls are not on the working board', async ({ page }) => {
   await openBoard(page)
   const split = page.getByRole('button', { name: 'Split this cell into columns' })

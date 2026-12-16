@@ -223,7 +223,7 @@ export function BoardView({ requestMove }: Props) {
             <MoreHorizontal size={18} aria-hidden />
           </button>
           <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="Board actions" menu>
-            <ConnectionsSheetItem boardId={boardId} then={then} />
+            <ConnectionsSheetItem boardId={boardId} then={then} disabled={editMode} />
             {mayArchiveDone && (
               <SheetItem
                 icon={<Archive size={20} aria-hidden className="text-slate-600" />}
@@ -259,7 +259,7 @@ export function BoardView({ requestMove }: Props) {
               controls that command the surface beneath it, not in the global bar. */}
           <ConnectionsLegend boardId={boardId} />
           <DetailDial boardId={boardId} editMode={editMode} />
-          <ConnectionsToggle boardId={boardId} />
+          <ConnectionsToggle boardId={boardId} disabled={editMode} />
           <span aria-hidden className="h-4 w-px bg-slate-200" />
           {mayArchiveDone && (
             <button
@@ -555,7 +555,7 @@ function FlowDescription({ flow, editable }: { flow: BoardFlow; editable: boolea
           }
         }}
         placeholder="Describe this workflow (optional)"
-        aria-label={`${flowTitle(flow)} description`}
+        aria-label={`${flow.name} description`}
         maxLength={FLOW_DESCRIPTION_LIMIT}
         className="min-w-0 flex-1 rounded-md border border-slate-200 bg-surface/70 px-1 py-0.5 text-meta text-slate-600 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:bg-surface"
       />
@@ -568,7 +568,7 @@ function FlowDescription({ flow, editable }: { flow: BoardFlow; editable: boolea
             setDraft('')
             setFlowDescription(flow.id, '')
           }}
-          aria-label={`Clear ${flowTitle(flow)} description`}
+          aria-label={`Clear ${flow.name} description`}
           title="Clear this description"
           className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
         >

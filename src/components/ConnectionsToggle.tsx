@@ -66,19 +66,20 @@ function useConnections(boardId: string): { active: boolean; toggle: () => void 
  * a sheet's row has no pressed look to carry it — and `then` runs the switch once the sheet is gone,
  * so the board is in view when the strings appear.
  */
-export function ConnectionsSheetItem({ boardId, then }: { boardId: string; then: (action: () => void) => void }) {
+export function ConnectionsSheetItem({ boardId, then, disabled = false }: { boardId: string; then: (action: () => void) => void; disabled?: boolean }) {
   const { active, toggle } = useConnections(boardId)
   return (
     <SheetItem
       icon={<ArrowLeftRight size={20} aria-hidden className={active ? 'text-rose-600' : 'text-slate-600'} />}
       label="Connections"
       hint={active ? 'On · the hierarchy and dependency strings are drawn' : 'Off · no strings are drawn'}
+      disabled={disabled}
       onSelect={() => then(toggle)}
     />
   )
 }
 
-export function ConnectionsToggle({ boardId }: { boardId: string }) {
+export function ConnectionsToggle({ boardId, disabled = false }: { boardId: string; disabled?: boolean }) {
   const { active, toggle } = useConnections(boardId)
 
   return (
@@ -86,10 +87,11 @@ export function ConnectionsToggle({ boardId }: { boardId: string }) {
       type="button"
       data-connections-toggle
       aria-pressed={active}
+      disabled={disabled}
       onClick={toggle}
       title={active ? 'Hide the hierarchy and dependency strings' : 'Show every hierarchy and dependency edge on this board'}
       className={cn(
-        'tap flex shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-0.5 text-meta font-medium transition',
+        'tap flex shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-0.5 text-meta font-medium transition disabled:pointer-events-none disabled:opacity-40',
         active
           ? 'border-rose-300 bg-rose-50 text-rose-700'
           : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
