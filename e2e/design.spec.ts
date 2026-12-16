@@ -242,6 +242,27 @@ test('a split In Progress column does not starve Backlog, and narrow chips trunc
   expect(overlap, 'the type chip does not overprint the badges').toBeLessThanOrEqual(2)
 })
 
+test('both workflows put the column editor controls on the header row', async ({ page }) => {
+  await openBoard(page)
+  await editBoard(page)
+
+  const splitButton = page.getByRole('button', { name: 'Split this cell into columns' })
+  const cardsHead = page.locator('[data-workflow="cards"] [data-lane-header]').filter({ has: splitButton }).first()
+  const initiativesHead = page.locator('[data-workflow="initiatives"] [data-lane-header]').filter({ has: splitButton }).first()
+  for (const [name, head] of [['cards', cardsHead], ['initiatives', initiativesHead]] as const) {
+    const control = await head.getByRole('button', { name: 'Split this cell into columns' }).boundingBox()
+    const count = await head.locator('[data-lane-count]').first().boundingBox()
+    expect(control && count, `${name}: controls and count are on the header`).toBeTruthy()
+    expect(
+      Math.abs((control!.y + control!.height / 2) - (count!.y + count!.height / 2)),
+      `${name}: the editor controls sit on the header row`,
+    ).toBeLessThan(3)
+  }
+  const cardsBox = (await cardsHead.boundingBox())!
+  const initiativesBox = (await initiativesHead.boundingBox())!
+  expect(Math.abs(cardsBox.height - initiativesBox.height), 'both workflows draw the header the same height').toBeLessThan(3)
+})
+
 test('the design controls are not on the working board', async ({ page }) => {
   await openBoard(page)
   const split = page.getByRole('button', { name: 'Split this cell into columns' })

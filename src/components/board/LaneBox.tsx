@@ -570,7 +570,7 @@ export function LaneBox({
         className={cn(
           LANE_HEAD,
           mini && MINI_HEAD,
-          // In edit mode the controls sit under the name, and need their own foot.
+          // In edit mode the header gets a little more foot for its inline controls.
           editMode && !isRoot && 'pb-1',
           collapsed
             ? // A collapsed row says so in its own right: a dashed edge and a muted ground, so
@@ -680,37 +680,29 @@ export function LaneBox({
                 <LanePolicy policy={lane.description} onDark={darkHeader} />
               </span>
             )}
+            {editMode && !isRoot && (
+              // The same control component the template editor uses — inline on the right, as
+              // on the initiatives workflow.
+              <LaneEditControls
+                isLeafCell={isLeafCell}
+                top={top}
+                orientation={lane.orientation}
+                horizontal={parentOrientation !== 'rows'}
+                canMovePrev={canMovePrev}
+                canMoveNext={canMoveNext}
+                onMove={(d) => ctx.moveLane(lane.id, d)}
+                onSplit={(o) => ctx.splitLane(lane.id, o)}
+                onAdd={() => ctx.addLane(lane.id)}
+                onFlip={() => ctx.setLaneOrientation(lane.id, (lane.orientation ?? 'columns') === 'rows' ? 'columns' : 'rows')}
+                onInsert={() => ctx.insertLaneAfter(lane.id)}
+                onDuplicate={() => ctx.duplicateLane(lane.id)}
+                onSettings={() => setSettingsOpen((o) => !o)}
+                settingsActive={settingsOpen}
+                settingsBtnRef={settingsBtnRef}
+              />
+            )}
           </span>
         </div>
-
-        {editMode && !isRoot && (
-          <div
-            className={cn(
-              'flex w-0 min-w-full flex-wrap items-center gap-1.5',
-              wip ? 'mt-1 rounded-md bg-surface/95 p-1 text-slate-700' : 'mt-1',
-            )}
-            style={{ contain: 'inline-size' }}
-          >
-            {/* The same control component the template editor uses — one cluster, one rulebook. */}
-            <LaneEditControls
-              isLeafCell={isLeafCell}
-              top={top}
-              orientation={lane.orientation}
-              horizontal={parentOrientation !== 'rows'}
-              canMovePrev={canMovePrev}
-              canMoveNext={canMoveNext}
-              onMove={(d) => ctx.moveLane(lane.id, d)}
-              onSplit={(o) => ctx.splitLane(lane.id, o)}
-              onAdd={() => ctx.addLane(lane.id)}
-              onFlip={() => ctx.setLaneOrientation(lane.id, (lane.orientation ?? 'columns') === 'rows' ? 'columns' : 'rows')}
-              onInsert={() => ctx.insertLaneAfter(lane.id)}
-              onDuplicate={() => ctx.duplicateLane(lane.id)}
-              onSettings={() => setSettingsOpen((o) => !o)}
-              settingsActive={settingsOpen}
-              settingsBtnRef={settingsBtnRef}
-            />
-          </div>
-        )}
         {settingsOpen && (
           <LaneSettings
             lane={lane}
