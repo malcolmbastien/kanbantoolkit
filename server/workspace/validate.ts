@@ -11,6 +11,7 @@ import type {
   BoardFlow,
   BoardTemplate,
   ChecklistEntry,
+  CriterionCheck,
   Edge,
   InitiativeType,
   Item,
@@ -29,6 +30,7 @@ import type {
   TemplateLane,
   User,
 } from '../../src/domain/types'
+import { MAX_CRITERIA_CHECKS } from '../../src/domain/exitCriteria'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import { isFlowColor } from '../../src/domain/flows'
@@ -106,6 +108,32 @@ function checklist(value: unknown): ChecklistEntry[] | undefined {
       return point
     })
     .filter((entry): entry is ChecklistEntry => entry !== undefined)
+}
+
+/**
+ * A card's ticks: one per criterion (the first stays), each with an id, a time and optionally who
+ * and why. Entries that are not ticks are dropped first and the ceiling is applied to what is left,
+ * so a long list of junk cannot push a real tick out.
+ */
+function criteriaChecks(value: unknown): CriterionCheck[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const seen = new Set<string>()
+  const checks: CriterionCheck[] = []
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue
+    const raw = entry as Record<string, unknown>
+    const criterionId = typeof raw.criterionId === 'string' ? raw.criterionId : undefined
+    const at = number(raw.at)
+    if (!criterionId?.trim() || criterionId.length > LIMITS.id || at === undefined || seen.has(criterionId)) continue
+    seen.add(criterionId)
+    const check: CriterionCheck = { criterionId, at }
+    const by = text(raw.by, LIMITS.id)
+    if (by !== undefined) check.by = by
+    const note = text(raw.note, LIMITS.text)
+    if (note !== undefined) check.note = note
+    checks.push(check)
+  }
+  return checks.slice(0, MAX_CRITERIA_CHECKS)
 }
 
 function log(value: unknown): ItemLogEntry[] | undefined {
@@ -204,6 +232,8 @@ export function parseItem(input: unknown): Item | null {
   if (discarded !== undefined) item.discarded = discarded
   const entries = checklist(raw.checklist)
   if (entries?.length) item.checklist = entries
+  const checks = criteriaChecks(raw.criteriaChecks)
+  if (checks?.length) item.criteriaChecks = checks
   const history = log(raw.log)
   if (history?.length) item.log = history
 

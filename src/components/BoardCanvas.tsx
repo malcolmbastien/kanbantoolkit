@@ -77,6 +77,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
   const setLaneWip = useStore((s) => s.setLaneWip)
   const setLaneKind = useStore((s) => s.setLaneKind)
   const setLaneDescription = useStore((s) => s.setLaneDescription)
+  const setLaneExitCriteria = useStore((s) => s.setLaneExitCriteria)
   const removeLane = useStore((s) => s.removeLane)
   const renameLane = useStore((s) => s.renameLane)
   const addCard = useStore((s) => s.addCard)
@@ -346,7 +347,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
       }
       openItem(itemId)
     },
-    openItem, splitLane, addLane, insertLaneAfter, duplicateLane, toggleCollapse, collapsedLanes, moveLane, setLaneOrientation, setLaneWip, setLaneKind, setLaneDescription, removeLane, renameLane,
+    openItem, splitLane, addLane, insertLaneAfter, duplicateLane, toggleCollapse, collapsedLanes, moveLane, setLaneOrientation, setLaneWip, setLaneKind, setLaneDescription, setLaneExitCriteria, removeLane, renameLane,
     openDependencies: openItemDependencies,
     onAddCard: (laneId) => {
       const typeId = boardCardTypeId(boards.find((b) => b.id === boardId), issueTypes)

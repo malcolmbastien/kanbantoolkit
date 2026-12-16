@@ -154,5 +154,9 @@ export const WORKSPACE_SCHEMA = 1
  * 59 adds `board_flows.color` / `icon` and `template_flows.color` / `icon`: a workflow's own mark.
  * A database without them would drop the chosen colour and glyph on every design write — refused
  * at the door like every shape before it.
+ *
+ * 60 adds `lanes.exit_criteria` and `items.criteria_checks`: what a cell asks of a card before it
+ * leaves, and what has been ticked. A database without them would drop both on every design or
+ * card write while answering as if it had kept them, so it is refused rather than served.
  */
-export const REQUIRED_SCHEMA = 59
+export const REQUIRED_SCHEMA = 60

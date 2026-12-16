@@ -1,8 +1,9 @@
 import { useTapToggle } from '@/lib/useTapToggle'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { Info, Trash2 } from 'lucide-react'
-import type { Lane, LaneKind } from '@/domain/types'
-import { cn } from '@/lib/utils'
+import { Info, Plus, Trash2 } from 'lucide-react'
+import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA } from '@/domain/exitCriteria'
+import type { ExitCriterion, Lane, LaneKind } from '@/domain/types'
+import { cn, uid } from '@/lib/utils'
 
 /** The settings panel's own width (`w-72`) — the popover clamps against it. */
 const PANEL_W = 288
@@ -70,7 +71,7 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
 
 interface LaneSettingsProps {
   /** Structural on purpose: a template lane edits through this same popover. */
-  lane: Pick<Lane, 'name' | 'wipLimit' | 'description'> & Partial<Pick<Lane, 'kind'>>
+  lane: Pick<Lane, 'name' | 'wipLimit' | 'description'> & Partial<Pick<Lane, 'kind' | 'exitCriteria'>>
   /**
    * Top-level typed columns: their name is the team's own, so it is editable here like any
    * other lane's — only removal is unavailable, because a board must keep one column per stage.
@@ -86,6 +87,8 @@ interface LaneSettingsProps {
    * the initiatives flow and the template editor do not offer it.
    */
   setKind?: (kind: LaneKind) => void
+  /** Exit criteria. Offered, like kind, only where the caller gives it (board cells, not templates). */
+  setCriteria?: (criteria: ExitCriterion[]) => void
   setPolicy: (text: string | undefined) => void
   remove: () => void
   /** False when the lane may not be removed — a cards lane with work in it. */
@@ -110,6 +113,7 @@ export function LaneSettings({
   rename,
   setWip,
   setKind,
+  setCriteria,
   setPolicy,
   remove,
   canRemove = true,
@@ -120,6 +124,8 @@ export function LaneSettings({
   const [name, setNameDraft] = useState(lane.name)
   const [wip, setWipDraft] = useState(lane.wipLimit !== undefined ? String(lane.wipLimit) : '')
   const [policy, setPolicyDraft] = useState(lane.description ?? '')
+  const [criteria, setCriteriaDraft] = useState<ExitCriterion[]>(lane.exitCriteria ?? [])
+  const [newCriterion, setNewCriterion] = useState('')
   const panelRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
 
@@ -246,6 +252,71 @@ export function LaneSettings({
             <option value="queue">Queue — work waits here</option>
           </select>
           <p className={hint}>Flow efficiency counts time since commitment spent in Active lanes.</p>
+        </div>
+      )}
+
+      {setCriteria && (
+        <div>
+          <span className={label}>Exit criteria</span>
+          <ul className="space-y-1">
+            {criteria.map((criterion, index) => (
+              <li key={criterion.id} className="flex items-center gap-1">
+                <input
+                  aria-label={`Exit criterion ${index + 1}`}
+                  value={criterion.text}
+                  maxLength={MAX_CRITERION_TEXT}
+                  onChange={(e) => setCriteriaDraft(criteria.map((c) => (c.id === criterion.id ? { ...c, text: e.target.value } : c)))}
+                  onBlur={() => setCriteria(criteria)}
+                  className={field}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rest = criteria.filter((c) => c.id !== criterion.id)
+                    setCriteriaDraft(rest)
+                    setCriteria(rest)
+                  }}
+                  title="Remove this criterion"
+                  aria-label={`Remove exit criterion ${index + 1}`}
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {criteria.length < MAX_EXIT_CRITERIA && (
+            <form
+              className="mt-1 flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const text = newCriterion.trim()
+                if (!text) return
+                const next = [...criteria, { id: uid(), text }]
+                setCriteriaDraft(next)
+                setCriteria(next)
+                setNewCriterion('')
+              }}
+            >
+              <input
+                aria-label="New exit criterion"
+                value={newCriterion}
+                maxLength={MAX_CRITERION_TEXT}
+                onChange={(e) => setNewCriterion(e.target.value)}
+                placeholder="Add a criterion…"
+                className={field}
+              />
+              <button
+                type="submit"
+                title="Add this criterion"
+                aria-label="Add exit criterion"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded text-slate-600 transition hover:bg-slate-200 hover:text-slate-700"
+              >
+                <Plus size={12} />
+              </button>
+            </form>
+          )}
+          <p className={hint}>Shown on the card while it sits here. Nothing is blocked.</p>
         </div>
       )}
 

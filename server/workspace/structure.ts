@@ -19,6 +19,7 @@ import { FLOW_DESCRIPTION_LIMIT, isFlowColor } from '../../src/domain/flows'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { Board, BoardBand, BoardFlow, Lane, Placement } from '../../src/domain/types'
 import type { Database } from '../db'
+import { laneExtras } from './write'
 
 type Value = string | number | bigint | null | Uint8Array
 
@@ -236,10 +237,11 @@ export async function writeDesign(
     })
   }
   for (const lane of design.lanes) {
+    const extras = laneExtras(lane)
     statements.push({
       sql: `INSERT OR REPLACE INTO lanes (id, workspace_id, board_id, parent_id, position, name, flow_id,
-              orientation, stage, wip_limit, description, kind)
-            VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+              orientation, stage, wip_limit, description, kind, exit_criteria)
+            VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
       params: [
         lane.id,
         workspaceId,
@@ -252,6 +254,7 @@ export async function writeDesign(
         lane.wipLimit ?? null,
         lane.description ?? '',
         lane.kind ?? null,
+        extras.exitCriteria,
       ],
     })
   }

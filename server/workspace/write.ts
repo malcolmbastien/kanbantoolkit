@@ -9,9 +9,10 @@
  * Everything goes through one transaction, because a half-written workspace is worse than none.
  */
 
+import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA } from '../../src/domain/exitCriteria'
 import { FLOW_DESCRIPTION_LIMIT, isFlowColor } from '../../src/domain/flows'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
-import type { Item, Placement, ItemLogEntry } from '../../src/domain/types'
+import type { ExitCriterion, Item, Lane, Placement, ItemLogEntry } from '../../src/domain/types'
 import type { Database, Statement } from '../db'
 import type { Workspace } from './types'
 import type { Vocabulary } from './types'
@@ -109,6 +110,25 @@ function add(statements: Statement[], table: string, row: Row, workspaceId: stri
   })
 }
 
+/**
+ * A cell's exit criteria, as the JSON column it is stored in.
+ *
+ * A lane reaches the server unchecked field by field, so this is where they are made safe: keep the
+ * entries that have an id (once each) and a text, cut to their ceilings. Both write sites use it.
+ */
+export function laneExtras(lane: Partial<Lane>): { exitCriteria: string | null } {
+  const seen = new Set<string>()
+  const criteria: ExitCriterion[] = []
+  for (const entry of Array.isArray(lane.exitCriteria) ? (lane.exitCriteria as unknown[]) : []) {
+    if (!entry || typeof entry !== 'object') continue
+    const { id, text } = entry as Record<string, unknown>
+    if (typeof id !== 'string' || !id.trim() || id.length > 100 || typeof text !== 'string' || seen.has(id)) continue
+    seen.add(id)
+    criteria.push({ id, text: text.slice(0, MAX_CRITERION_TEXT) })
+  }
+  return { exitCriteria: criteria.length > 0 ? JSON.stringify(criteria.slice(0, MAX_EXIT_CRITERIA)) : null }
+}
+
 /** An item's own columns, as the row they are stored in. */
 function itemRow(item: Item): Row {
   return {
@@ -120,6 +140,7 @@ function itemRow(item: Item): Row {
     initiative_type_id: value(item.initiativeTypeId),
     tag_ids: json(item.tagIds),
     assignees: json(item.assignees),
+    criteria_checks: json(item.criteriaChecks),
     priority: value(item.priority),
     target_start_date: value(item.targetStartDate),
     target_end_date: value(item.targetEndDate),
@@ -515,6 +536,7 @@ export async function writeWorkspace(
   // The tree is built flat and wired afterwards, because a lane in the array can be a grandchild of
   // one that comes later — and a foreign key does not care about the order an array happened to use.
   for (const lane of workspace.lanes) {
+    const extras = laneExtras(lane)
     add(statements, 'lanes', {
       id: lane.id,
       board_id: lane.boardId,
@@ -527,6 +549,7 @@ export async function writeWorkspace(
       wip_limit: value(lane.wipLimit),
       description: value(lane.description),
       kind: value(lane.kind),
+      exit_criteria: extras.exitCriteria,
     }, workspaceId)
   }
   for (const lane of workspace.lanes) {

@@ -1348,6 +1348,19 @@ describe('store actions', () => {
     expect(childrenOf(s().lanes, root.id).map((l) => l.name)).toEqual(topBefore)
   })
 
+  it('a duplicated cell gets its own exit criterion ids, with the same texts', () => {
+    const dev = laneByName('b-atlas', 'Dev')
+    s().setLaneExitCriteria(dev.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    s().duplicateLane(dev.id)
+    s().duplicateLane(dev.id)
+    const copies = s().lanes.filter((l) => l.name === 'Dev copy')
+    expect(copies).toHaveLength(2)
+    const ids = copies.flatMap((l) => l.exitCriteria!.map((c) => c.id))
+    expect(copies.every((l) => l.exitCriteria!.map((c) => c.text).join() === 'Reviewed,Paid')).toBe(true)
+    expect(new Set([...ids, 'k1', 'k2']).size).toBe(6)
+    expect(s().lanes.find((l) => l.id === dev.id)?.exitCriteria?.map((c) => c.id)).toEqual(['k1', 'k2'])
+  })
+
   it('duplicates a container with its sub-lanes (structure, not cards)', () => {
     const ns = laneByName('b-atlas', 'Not Started')
     s().splitLane(ns.id, 'columns')
@@ -2994,6 +3007,66 @@ describe('store actions', () => {
     expect(s().lanes.find((l) => l.id === ns.id)?.description).toBe('Pull one at a time.')
     s().setLaneDescription(ns.id, undefined)
     expect(s().lanes.find((l) => l.id === ns.id)?.description).toBeUndefined()
+  })
+
+  it('a cell’s exit criteria are stored on the lane and never move a card', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    const placementsBefore = JSON.stringify(s().placements)
+    // Blank texts and repeated ids are dropped, a long text is cut, and the list stops at 50.
+    const sixty = Array.from({ length: 60 }, (_, n) => ({ id: `k${n}`, text: `Criterion ${n}` }))
+    s().setLaneExitCriteria(ns.id, [{ id: 'blank', text: '   ' }, { id: 'k0', text: 'x'.repeat(2_500) }, { id: 'k0', text: 'twice' }, ...sixty])
+    const kept = s().lanes.find((l) => l.id === ns.id)?.exitCriteria
+    expect(kept).toHaveLength(50)
+    expect(kept?.[0]).toEqual({ id: 'k0', text: 'x'.repeat(2_000) })
+    s().setLaneExitCriteria(ns.id, [])
+    expect('exitCriteria' in s().lanes.find((l) => l.id === ns.id)!).toBe(false)
+    expect(JSON.stringify(s().placements)).toBe(placementsBefore)
+  })
+
+  it('writes nothing and logs nothing when the exit criteria stay the same', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    const lanes = s().lanes
+    const logged = s().boardActivity?.length ?? 0
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'blank', text: '  ' }, { id: 'k2', text: 'Paid' }])
+    expect(s().lanes).toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged)
+    const ip = laneByName('b-atlas', 'In Progress')
+    s().setLaneExitCriteria(ip.id, [])
+    expect(s().lanes).toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged)
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed twice' }, { id: 'k2', text: 'Paid' }])
+    expect(s().lanes).not.toBe(lanes)
+    expect(s().boardActivity?.length ?? 0).toBe(logged + 1)
+  })
+
+  it('ticks an exit criterion on a card, keeps the tick when the card moves, and refuses an unknown one', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    const ip = laneByName('b-atlas', 'In Progress')
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }])
+    const checks = () => s().items.find((i) => i.id === 'st-email')?.criteriaChecks
+
+    s().toggleCriterionCheck('st-email', 'no-such-criterion')
+    expect(checks()).toBeUndefined()
+
+    s().toggleCriterionCheck('st-email', 'k1')
+    expect(checks()).toMatchObject([{ criterionId: 'k1' }])
+    expect(typeof checks()?.[0].at).toBe('number')
+
+    const placement = s().placements.find((p) => p.itemId === 'st-email' && p.boardId === 'b-atlas')!
+    s().moveCard('st-email', 'b-atlas', ip.id)
+    expect(s().placements.find((p) => p.id === placement.id)?.laneId).toBe(ip.id)
+    expect(checks()).toMatchObject([{ criterionId: 'k1' }])
+
+    s().setLaneExitCriteria(ns.id, [])
+    s().toggleCriterionCheck('st-email', 'k1')
+    expect(checks()).toBeUndefined()
+
+    s().archiveItems(['st-sso'])
+    s().setLaneExitCriteria(ns.id, [{ id: 'k3', text: 'Again' }])
+    s().toggleCriterionCheck('st-sso', 'k3')
+    expect(s().items.find((i) => i.id === 'st-sso')?.criteriaChecks).toBeUndefined()
   })
 
   it('persists collapsed columns, while selection/filters stay view-only', () => {

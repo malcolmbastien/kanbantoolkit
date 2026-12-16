@@ -1,4 +1,5 @@
 import { decompositionChildren, decompositionParent, descendants, rollupOf, type Graph } from './derive'
+import { withFreshCriterionIds } from './exitCriteria'
 import { childrenOf, leafLanes, leavesUnder, placementsInOrder, rootLane } from './lanes'
 import { cardsFlows, initiativesFlow } from './flows'
 import { templateFlowsInOrder } from './template'
@@ -319,13 +320,18 @@ export function duplicateBoard(
         : {}),
       ...(board.tags ? { tags: board.tags.map((t) => ({ ...t, id: tagIds.get(t.id)! })) } : {}),
       },
-    lanes: subtree.map((lane) => ({
-      ...lane,
-      id: idOf.get(lane.id)!,
-      boardId: id,
-      flowId: flowIdOf.get(lane.flowId)!,
-      parentId: lane.parentId ? idOf.get(lane.parentId) ?? null : null,
-    })),
+    lanes: subtree.map((lane) =>
+      withFreshCriterionIds(
+        {
+          ...lane,
+          id: idOf.get(lane.id)!,
+          boardId: id,
+          flowId: flowIdOf.get(lane.flowId)!,
+          parentId: lane.parentId ? idOf.get(lane.parentId) ?? null : null,
+        },
+        uid,
+      ),
+    ),
     flows: copiedFlows.map((flow) => ({ ...flow, boardId: id })),
   }
 }

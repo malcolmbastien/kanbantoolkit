@@ -11,8 +11,10 @@ IssueType  { id, name, color }                              # custom, editable i
 Board      { id, name }
 BoardFlow  { id, boardId, kind: cards|initiatives, name, order }  # one lane tree each
 Lane       { id, boardId, flowId, parentId, order, name,     # recursive tree, inside one flow
-             orientation?, stage?, wipLimit?, kind? }        # stage lives on top-level columns
+             orientation?, stage?, wipLimit?, kind?,        # stage lives on top-level columns
+             exitCriteria? }                                # criteria a card meets before leaving
 Item       { id, title, typeId, createdById?, assignee?, ... }   # no board/state/level field
+             criteriaChecks? }                              # ticks on exit criteria, stay with card
 Edge       { decomposition | dependency | attribution }
 Placement  { id, boardId, itemId, laneId }                  # the card's board + cell
 ```
@@ -40,6 +42,12 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
     lane settings: work waits in a queue and is done in an active lane. Splits inherit the mark;
     the initiatives flow offers none. A move stamps the kind it landed in, so flow readings keep
     the marking the card actually sat in.
+  - A cell may list **exit criteria** (`exitCriteria?`: at most 50, each an id and a line of at most
+    2,000 characters), what a card meets before it leaves. A card carries its ticks on them
+    (`criteriaChecks?`: at most 500, one per criterion, time, optional person and note); a tick
+    stays on the card when it leaves the cell. Neither is enforced — nothing holds or refuses a
+    move, and no status, rollup, WIP or warning reads them. Templates carry none of this; copied
+    cells and boards give their criteria fresh ids.
   - **All design actions live behind edit mode.**
 - **A checklist point may name a person, a day and a time.** `ChecklistEntry { id, text, done,
   assigneeId?, dueDate?, doneAt? }`: the person is a `users` id, the day is `YYYY-MM-DD`, and

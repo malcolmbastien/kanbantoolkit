@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
+import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
 import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
@@ -71,7 +72,7 @@ import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import { isBoardDetail, type BoardDetail } from '@/domain/boardDetail'
 import { isDemoWorkspace } from '@/lib/demo'
 import { noteVisit, pruneFavourites, pruneVisits, toggleFavourite, type BoardVisit } from '@/domain/boardShortcuts'
-import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, FlowState, InitiativeType, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
+import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, ExitCriterion, FlowState, InitiativeType, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
 import { demoInboxRows, type InboxRow } from '@/domain/inbox'
 
 export interface Draft {
@@ -729,6 +730,11 @@ export interface Actions {
   /** Land a card at a position in a lane, counting the cards already there. */
   moveCardToIndex: (itemId: string, boardId: string, laneId: string, index: number) => void
   setItemFields: (id: string, patch: Partial<Item>) => void
+  /**
+   * Ticks one exit criterion on a card, or unticks it. The tick stays on the card when it leaves
+   * the cell. Refused for a filed-away card and for a criterion no cell lists (unticking is always allowed).
+   */
+  toggleCriterionCheck: (itemId: string, criterionId: string) => void
 
   /** Checklist inside a card — sub-tasks (never schedulable, never WIP). */
   addChecklistItem: (itemId: string, text: string) => void
@@ -753,6 +759,11 @@ export interface Actions {
   setLaneWip: (laneId: string, wipLimit: number | undefined) => void
   /** Set a lane's policy text (entry/exit rules). */
   setLaneDescription: (laneId: string, description: string | undefined) => void
+  /**
+   * Sets what a card meets before it leaves a cell: at most 50, a blank text dropped, a text cut to
+   * 2,000 characters. An empty list clears them. Ticks on the cards stay as they are.
+   */
+  setLaneExitCriteria: (laneId: string, criteria: ExitCriterion[]) => void
   /**
    * Mark a cards-flow lane Queue or Active. Refused on the initiatives flow, whose lanes
    * arrange initiatives rather than deliver work — the same hiding the WIP limit gets there.
@@ -2754,6 +2765,16 @@ export const useStore = create<Store>()(
         })
       },
 
+      toggleCriterionCheck: (itemId, criterionId) => {
+        const state = get()
+        const item = state.items.find((i) => i.id === itemId)
+        if (!item || item.archived) return
+        const ticked = (item.criteriaChecks ?? []).some((check) => check.criterionId === criterionId)
+        if (!ticked && !state.lanes.some((l) => l.exitCriteria?.some((c) => c.id === criterionId))) return
+        const now = Date.now()
+        set({ items: writeItems(state, (i) => (i.id === itemId ? toggleCriterion(i, criterionId, now, currentAuthor()) : i)) })
+      },
+
       addChecklistItem: (itemId, text) => {
         const t = text.trim()
         if (!t) return
@@ -2852,8 +2873,10 @@ export const useStore = create<Store>()(
         if (!src) return
         // Clones are spread from the original lanes, so they carry the board and
         // flow with them — the kernel only knows nodes.
-        const { nodes } = duplicateLaneNode(state.lanes, laneId, uid)
-        set({ lanes: nodes })
+        const { nodes, created } = duplicateLaneNode(state.lanes, laneId, uid)
+        // A copied cell keeps its criteria's texts but not their ids: ticks belong to one cell.
+        const copied = new Set(created.map((l) => l.id))
+        set({ lanes: nodes.map((l) => (copied.has(l.id) ? withFreshCriterionIds(l, uid) : l)) })
         recordBoardChange(src.boardId, `duplicated the lane “${src.name || 'lane'}”`)
       },
 
@@ -2937,6 +2960,27 @@ export const useStore = create<Store>()(
           lane.boardId,
           `marked “${lane.name || 'lane'}” as ${kind === 'queue' ? 'a queue' : 'active work'}`,
         )
+      },
+
+      setLaneExitCriteria: (laneId, criteria) => {
+        const lane = get().lanes.find((l) => l.id === laneId)
+        if (!lane) return
+        const seen = new Set<string>()
+        const kept = criteria
+          .filter((c) => c.id && c.text.trim() && !seen.has(c.id) && seen.add(c.id))
+          .slice(0, MAX_EXIT_CRITERIA)
+          .map((c) => ({ id: c.id, text: c.text.slice(0, MAX_CRITERION_TEXT) }))
+        // Leaving the field without a change is no change: nothing written, nothing in the board's log.
+        const before = lane.exitCriteria ?? []
+        if (kept.length === before.length && kept.every((c, i) => c.id === before[i]!.id && c.text === before[i]!.text)) return
+        set({
+          lanes: get().lanes.map((l) => {
+            if (l.id !== laneId) return l
+            const { exitCriteria: _criteria, ...rest } = l
+            return kept.length > 0 ? { ...rest, exitCriteria: kept } : rest
+          }),
+        })
+        recordBoardChange(lane.boardId, `changed the exit criteria of “${lane.name || 'lane'}”`)
       },
 
       setParent: (childId, parentId) => {

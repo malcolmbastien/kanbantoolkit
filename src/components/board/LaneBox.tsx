@@ -20,7 +20,7 @@ import { childrenOf, effectiveLaneKind, effectiveStage, isTopLevel, laneDepth, l
 import { matchesFilters, type CardFilters, type FilterDisplay } from '@/domain/filters'
 import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
-import type { Board, IssueType, Item, Lane, LaneKind, User } from '@/domain/types'
+import type { Board, ExitCriterion, IssueType, Item, Lane, LaneKind, User } from '@/domain/types'
 import type { BoardModel } from '@/domain/boardModel'
 import { stripRole } from '@/domain/columnStrip'
 import { useCoarsePointer, useHandheld } from '@/lib/viewport'
@@ -269,6 +269,7 @@ export interface Ctx {
   setLaneWip: (laneId: string, wipLimit: number | undefined) => void
   setLaneKind: (laneId: string, kind: LaneKind) => void
   setLaneDescription: (laneId: string, description: string | undefined) => void
+  setLaneExitCriteria: (laneId: string, criteria: ExitCriterion[]) => void
   removeLane: (laneId: string) => void
   renameLane: (laneId: string, name: string) => void
   onAddCard: (laneId: string) => void
@@ -713,6 +714,7 @@ export function LaneBox({
             setWip={(w) => ctx.setLaneWip(lane.id, w)}
             setKind={(k) => ctx.setLaneKind(lane.id, k)}
             setPolicy={(text) => ctx.setLaneDescription(lane.id, text)}
+            setCriteria={(criteria) => ctx.setLaneExitCriteria(lane.id, criteria)}
             remove={() => {
               setSettingsOpen(false)
               removeWithConfirm()

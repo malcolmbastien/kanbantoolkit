@@ -78,6 +78,20 @@ export type Stage = 'backlog' | 'notStarted' | 'inProgress' | 'done'
  */
 export type LaneKind = 'queue' | 'active'
 
+/** One condition a card meets before it leaves a cell. The text is at most 2,000 characters. */
+export interface ExitCriterion {
+  id: string
+  text: string
+}
+
+/** A tick on one criterion: when, by whom and an optional note. It belongs to the card. */
+export interface CriterionCheck {
+  criterionId: string
+  at: number
+  by?: string
+  note?: string
+}
+
 /**
  * A LeanKit lane. A lane with no children is a leaf **cell** that holds cards.
  * A lane with children is a **container**; `orientation` says how its children
@@ -121,6 +135,8 @@ export interface Lane {
    * a lane never rewrites the history the flow readings are computed from.
    */
   kind?: LaneKind
+  /** What a card meets before it leaves this cell: at most 50. Shown, never enforced. */
+  exitCriteria?: ExitCriterion[]
 }
 
 /**
@@ -504,6 +520,11 @@ export interface Item {
    * never schedulable work: no placement, no WIP, no rollup.
    */
   checklist?: ChecklistEntry[]
+  /**
+   * Ticks on the exit criteria of the cells this card has sat in: at most 500, one per criterion.
+   * They stay on the card when it leaves a cell and never affect status, rollup or WIP.
+   */
+  criteriaChecks?: CriterionCheck[]
 }
 
 /** The explicit board + cell a card sits in. One per board. */

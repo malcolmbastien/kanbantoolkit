@@ -130,6 +130,7 @@ const EDITABLE_FIELDS: Array<{ key: keyof Item; label: string }> = [
   { key: 'externalLabel', label: 'external link' },
   { key: 'externalUrl', label: 'external link' },
   { key: 'checklist', label: 'checklist' },
+  { key: 'criteriaChecks', label: 'exit criteria' },
   { key: 'archived', label: 'archived' },
   { key: 'discarded', label: 'discarded' },
 ]

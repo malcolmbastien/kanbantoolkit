@@ -18,8 +18,10 @@ import type {
   BoardFlow,
   BoardTemplate,
   ChecklistEntry,
+  CriterionCheck,
   Edge,
   EdgeKind,
+  ExitCriterion,
   Item,
   ItemLink,
   ItemLogEntry,
@@ -181,6 +183,8 @@ function laneFrom(row: Row): Lane {
   // which is Active — the same defensive answer the icon keys get.
   const kind = maybeText(row.kind)
   if (kind === 'queue' || kind === 'active') lane.kind = kind as LaneKind
+  const criteria = parse<ExitCriterion[]>(row.exit_criteria)
+  if (criteria !== undefined) lane.exitCriteria = criteria
   return lane
 }
 
@@ -273,6 +277,8 @@ function itemFrom(row: Row, checklist: Row[], log: Row[]): Item {
     if (archivedAt !== undefined) item.archivedAt = archivedAt
     const discarded = maybeFlag(row.discarded)
     if (discarded !== undefined) item.discarded = discarded
+    const checks = parse<CriterionCheck[]>(row.criteria_checks)
+    if (checks !== undefined) item.criteriaChecks = checks
 
     if (checklist.length) {
       item.checklist = checklist.map((entry) => {

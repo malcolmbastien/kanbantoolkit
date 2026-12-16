@@ -512,6 +512,20 @@ describe('duplicating a board', () => {
     return out
   }
 
+  it('gives a copied board’s cells their own exit criterion ids', () => {
+    const atlas = s.boards.find((b) => b.id === 'b-atlas')!
+    const source = s.lanes.find((l) => l.boardId === atlas.id && l.parentId !== null)!
+    const lanes = s.lanes.map((l) => (l.id === source.id ? { ...l, exitCriteria: [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }] } : l))
+    const uid = keys()
+    const first = duplicateBoard(atlas, lanes, s.flows, uid)
+    const second = duplicateBoard(atlas, lanes, s.flows, uid)
+    const copied = (out: typeof first) => out.lanes.find((l) => l.exitCriteria)!.exitCriteria!
+    expect(copied(first).map((c) => c.text)).toEqual(['Reviewed', 'Paid'])
+    const ids = [...copied(first), ...copied(second)].map((c) => c.id)
+    expect(ids).toHaveLength(4)
+    expect(new Set([...ids, 'k1', 'k2']).size).toBe(6)
+  })
+
   it('copies the design with fresh ids, sharing nothing with the original', () => {
     const atlas = s.boards.find((b) => b.id === 'b-atlas')!
     const { board, lanes, flows } = duplicateBoard(atlas, s.lanes, s.flows, keys())
