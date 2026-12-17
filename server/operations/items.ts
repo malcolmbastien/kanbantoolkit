@@ -131,6 +131,14 @@ export async function listItems(caller: OpCaller, filters: ItemFilters): Promise
       `(instr(lower(i.title), ${needle}) > 0
         OR instr(lower(coalesce(i.description, '')), ${needle}) > 0
         OR EXISTS (
+          -- A description's # card reference matches the target's current title, not only its
+          -- stored fallback label; scoped by its workspace_id against the item's.
+          SELECT 1 FROM items referred
+           WHERE referred.workspace_id = i.workspace_id
+             AND instr(lower(referred.title), ${needle}) > 0
+             AND instr(coalesce(i.description, ''), '](card:' || referred.id || ')') > 0
+        )
+        OR EXISTS (
           -- scoped by its item, which the listing has already scoped to this workspace
           SELECT 1 FROM item_log note
            WHERE note.item_id = i.id AND note.kind = 'noted'

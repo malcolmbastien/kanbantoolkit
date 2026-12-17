@@ -20,6 +20,7 @@ of events and a signing secret. The secret is shown once.
 | `item.blocked` | A card is explicitly blocked. |
 | `item.unblocked` | That block is cleared. |
 | `item.noted` | A note is added to a card, with the mentions it names. |
+| `item.mentioned` | A teammate is newly tagged in a card description; `data.mentions` names the new ids. |
 | `item.updated` | A card’s fields are edited; `data.fields` names them, never the words themselves. |
 | `initiative.health_changed` | The derived health of an initiative above the changed item changes. |
 | `objective.mapped` | A top-level initiative is mapped to an objective. |
@@ -118,7 +119,8 @@ There is no inbound webhook and no chat client. A webhook is an event out; a rec
 people to read it writes that part.
 
 The product's own readers are the **inbox** and the **email digest**, and both read the same
-`outbound_events` rather than keeping a second history. The inbox is a per-watch cursor
+`outbound_events` rather than keeping a second history; a `@` tag in a description reaches them as
+`item.mentioned`, the same way a comment mention reaches them as `item.noted`. The inbox is a per-watch cursor
 (`item_watch.since_seq`) over the events on the cards a person watches; the digest is a per-person
 cursor over the same outbox, computed when it sends. So a row in the bell and a delivery to a receiver cannot disagree about what happened. A chat integration is a receiver, not another event
 layer.

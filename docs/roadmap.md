@@ -37,9 +37,10 @@ a D1 database, and a browser holds a cache of the workspace:
 
 ## What is left
 
-The open work is in the backlog:
-
-- **Field-level presence and takeover notices**, from the collaboration design (`docs/collaboration.md`).
+The open roadmap has no unfinished item from the collaboration design. Card locking, the editing
+lease and the per-item revision already prevent two people from overwriting one another; field-level
+presence and takeover notices are deliberately not planned because they add UI without changing that
+safety.
 
 ## The order that was followed
 

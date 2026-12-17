@@ -466,6 +466,12 @@ export interface Actions {
    */
   moveCardsToLane: (itemIds: string[], laneId: string, index?: number) => boolean
   setItemsType: (itemIds: string[], typeId: string) => void
+  /** Set or clear priority across a selection. */
+  setItemsPriority: (itemIds: string[], priority: Item['priority']) => void
+  /** Add a tag defined on the board to every listed item, once each. */
+  addItemsTag: (boardId: string, itemIds: string[], tagId: string) => void
+  /** Remove every tag from the listed items. */
+  clearItemsTags: (itemIds: string[]) => void
   /**
    * Add an **existing** person to an item. A person is named by id, and an id the directory does
    * not hold is refused: an item does not mint people, and an invitation is the way in.
@@ -479,6 +485,8 @@ export interface Actions {
   removeItemsAssignee: (itemIds: string[], userId: string) => void
   setItemsTargetStart: (itemIds: string[], date: string | undefined) => void
   setItemsTargetEnd: (itemIds: string[], date: string | undefined) => void
+  /** Set or clear the one-day promise on every listed item. */
+  setItemsDueDate: (itemIds: string[], date: string | undefined) => void
   /**
    * When this one piece of work is due — one day, and a promise; empty clears it.
    *
@@ -1372,6 +1380,39 @@ export const useStore = create<Store>()(
         })
       },
 
+      setItemsPriority: (itemIds, priority) => {
+        if (priority !== undefined && !['urgent', 'high', 'medium', 'low'].includes(priority)) return
+        const ids = new Set(itemIds)
+        set({
+          items: writeItems(get(), (i) =>
+            ids.has(i.id) && i.priority !== priority ? { ...i, priority } : i,
+          ),
+        })
+      },
+
+      addItemsTag: (boardId, itemIds, tagId) => {
+        const state = get()
+        // Adding needs the tag to belong to the board, as the single-card picker does.
+        if (!boardTags(state.boards.find((b) => b.id === boardId)).some((t) => t.id === tagId)) return
+        const ids = new Set(itemIds)
+        set({
+          items: writeItems(state, (i) => {
+            if (!ids.has(i.id)) return i
+            const carried = i.tagIds ?? []
+            return carried.includes(tagId) ? i : { ...i, tagIds: [...carried, tagId] }
+          }),
+        })
+      },
+
+      clearItemsTags: (itemIds) => {
+        const ids = new Set(itemIds)
+        set({
+          items: writeItems(get(), (i) =>
+            ids.has(i.id) && (i.tagIds ?? []).length > 0 ? { ...i, tagIds: undefined } : i,
+          ),
+        })
+      },
+
       addAssignee: (itemId, userId) => {
         const state = get()
         // An item does not mint people: the id has to be somebody this workspace already has.
@@ -1418,6 +1459,16 @@ export const useStore = create<Store>()(
       setItemsTargetEnd: (itemIds, targetEndDate) => {
         const ids = new Set(itemIds)
         set({ items: writeItems(get(), (i) => (ids.has(i.id) ? { ...i, targetEndDate } : i)) })
+      },
+      setItemsDueDate: (itemIds, date) => {
+        const dueDate = date?.trim() || undefined
+        if (dueDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return
+        const ids = new Set(itemIds)
+        set({
+          items: writeItems(get(), (i) =>
+            ids.has(i.id) && i.dueDate !== dueDate ? { ...i, dueDate } : i,
+          ),
+        })
       },
       setDueDate: (itemId, date) => {
         const state = get()

@@ -874,3 +874,129 @@ archived SHALL remain readable.
 
 - **WHEN** a referenced card is archived after the reference was written
 - **THEN** the description chip remains readable
+
+### Requirement: A new description tag reaches the notification layer
+
+A teammate newly tagged with `@` in a card description SHALL emit one `item.mentioned` event
+naming that teammate, available to webhooks, the inbox for watchers and the email digest. Saving
+the same description again SHALL NOT notify again; removing and re-adding a tag SHALL. Description
+card references searched or listed through the API SHALL resolve current target titles, never ids.
+
+#### Scenario: One tag, one mention event
+
+- **WHEN** a description gains a tag for a teammate who was not tagged there before
+- **THEN** one `item.mentioned` event names that teammate
+- **AND** saving the same description again emits no second mention
+
+#### Scenario: A description tag reaches the digest
+
+- **WHEN** the digest period includes a new description tag naming the reader
+- **THEN** the message lists it under “You were mentioned” as a description mention
+
+#### Scenario: API search reads the current target title
+
+- **WHEN** a referenced card is renamed and another card’s description is searched or listed
+- **THEN** the source card matches the new title and shows no stored id
+
+### Requirement: The multi-select bar triages priority, tags and target dates
+
+The bulk bar SHALL set or clear priority, add a tag defined on the board or clear every tag, and
+set or clear target start and end dates for every selected item. It SHALL ignore a tag from another
+board, avoid duplicate tags, and leave status, rollup, WIP, dependencies and metrics unchanged.
+
+#### Scenario: Triaging a selection
+
+- **WHEN** a person selects two cards and sets High priority, a board tag and target dates in the bulk bar
+- **THEN** both cards carry High priority, that tag and those dates
+- **AND** their status, rollup and WIP are unchanged
+
+#### Scenario: A tag from another board
+
+- **WHEN** the bulk action is given a tag id the current board does not define
+- **THEN** no item changes
+
+#### Scenario: Clearing triage fields
+
+- **WHEN** a person clears priority, tags or a target date on a selection
+- **THEN** the field is absent on every selected item
+
+### Requirement: Bulk triage choices carry their visual cues
+
+The multi-select bar's Type, Priority, Tags and Target-date controls SHALL carry the same icons,
+colours or badges as the cards: type colour and icon, priority chevron and tone badge, tag colour
+and icon, and calendar cues for target dates. Type, Priority and Tags menus SHALL open above the
+bottom bar when there is more room above, summarise a shared value on the trigger, and close on
+Escape without clearing the selection.
+
+#### Scenario: Reading the bulk triage menu
+
+- **WHEN** a person opens Priority or Tags in the bulk bar
+- **THEN** each option shows its priority chevron/tone or tag colour/icon
+- **AND** choosing one updates the trigger with the shared value
+
+#### Scenario: Closing a bulk menu
+
+- **WHEN** a person presses Escape with a bulk triage menu open
+- **THEN** the menu closes and the card selection stays active
+
+#### Scenario: The handheld selection sheet
+
+- **WHEN** the actions sheet opens on a handheld screen
+- **THEN** the triage controls keep their cues and fit the sheet
+
+### Requirement: Shift-clicking a criterion selects its card
+
+Shift-clicking an exit-criteria row on a Full card SHALL start or extend the card's
+multi-selection and SHALL NOT change the criterion. A plain click SHALL still tick or untick the
+criterion without opening or dragging the card.
+
+#### Scenario: Shift-click on a criterion row
+
+- **WHEN** a person shift-clicks an unticked criterion on a Full card
+- **THEN** the card joins the multi-selection and the criterion stays unticked
+- **AND** the card drawer does not open
+
+#### Scenario: Plain click still ticks
+
+- **WHEN** a person clicks the criterion without Shift
+- **THEN** the criterion toggles and the card is not selected
+
+### Requirement: The bulk bar groups its actions
+
+The multi-select bar SHALL present its selection count and **Clear selection** in a header row and
+group its actions into labelled **Move**, **Triage**, **Organize** and **File** sections. The
+handheld selection sheet SHALL use the same groups, and triage menus SHALL render above the fixed
+bar without clipping while keeping Escape and outside-press dismissal.
+
+#### Scenario: Reading the bulk bar at a glance
+
+- **WHEN** a person selects several cards on a wide screen
+- **THEN** Move, Triage, Organize and File are separate labelled groups
+- **AND** selection count and Clear selection sit above them
+
+#### Scenario: Using a triage menu
+
+- **WHEN** a person opens a Triage menu near the bottom of the screen
+- **THEN** the menu appears above the bar, whole and clickable
+
+#### Scenario: The handheld sheet
+
+- **WHEN** the actions sheet opens on a handheld screen
+- **THEN** the same four groups organise its controls
+
+### Requirement: Bulk triage sets a due date
+
+The multi-select bar SHALL set or clear a due date for every selected item from its Triage group.
+The date SHALL be one `YYYY-MM-DD` day; a malformed value SHALL be refused. Setting or clearing
+SHALL change only the promised day and leave status, rollup, WIP, dependencies and metrics untouched.
+
+#### Scenario: Setting a due date on a selection
+
+- **WHEN** a person enters a due date in the Triage group for two selected cards
+- **THEN** both cards carry that due date
+- **AND** clearing the field removes it from both
+
+#### Scenario: A malformed due date
+
+- **WHEN** a caller supplies something other than a `YYYY-MM-DD` day
+- **THEN** nothing changes

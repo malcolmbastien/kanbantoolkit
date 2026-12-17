@@ -171,7 +171,8 @@ for a full destination does not waive it. Moving the card backwards to an earlie
 While a card (or a selection containing one) is dragged forward out of such a cell, the would-be gap
 turns red, a hint in front of the dragged card reads **Exit criteria open** with the cell and
 remaining count, and the target lane shows a no-drop cursor; releasing still raises the warning. At Full a card in that cell shows the checklist below its footer; press a row there to tick it
-without opening the card. Summary and Compact show an exit-criteria chip with the ticked/total
+without opening the card, or <kbd>Shift</kbd>-click a row to select the card for a bulk action
+without ticking it. Summary and Compact show an exit-criteria chip with the ticked/total
 counts — amber while any remain and emerald once all are done. Mini carries no exit-criteria
 marker, though its hover and focus reading and accessible name still give the counts. Moving the
 card within its cell, backwards to an earlier stage, or into a cell that lists criteria, still works,
@@ -185,7 +186,13 @@ exit criteria.
 <kbd>Shift</kbd>-click cards to select several. Dragging any card in the selection moves the whole
 group to the cell it is dropped in, with the grabbed card at the drop point and the rest following
 it; the selection stays active. A group move goes through the same WIP policy as one card, and a
-group the lane cannot take is refused whole rather than half-moved.
+group the lane cannot take is refused whole rather than half-moved. The bulk bar groups its actions into **Move** (lane and board), **Triage** (type, priority, tags
+and target dates), **Organize** (roll up to and assign) and **File** (discard/archive and delete),
+with the selection count and **Clear selection** above them. The **Triage** controls set or clear **Priority**, add one of the board’s **Tags** (or clear them
+all), set the promised **Due** date and set or clear the **Target dates** window. The controls carry the same icons and colours as the cards — type
+colour/icon, priority chevron and tone badge, tag colour/icon and calendar-tinted dates — and their
+menus open above the bar and close on Escape without clearing the selection. These are field edits
+on the selected items only and change no status, rollup, WIP or dependency.
 
 The keyboard reaches everything. Focus a card and press
 <kbd>Shift</kbd>+<kbd>F10</kbd> for its menu — **Move to lane**, **Move earlier**, **Move later**,
@@ -233,8 +240,10 @@ without changing the comment.
 
 A teammate tagged with `@` in a card description also appears under **Mentions** in **My work**,
 marked **Description**; clicking it opens the card on **Overview**. Dismissing it hides that row
-for you in this browser without changing the description. Card references and teammate tags are
-context only: they never affect status, rollup, dependencies, WIP or flow.
+for you in this browser without changing the description. A newly tagged teammate also reaches the
+card’s watchers through the inbox, the email digest and webhooks (`item.mentioned`); re-saving the
+same description does not notify twice. Card references and teammate tags are context only: they
+never affect status, rollup, dependencies, WIP or flow.
 
 <img src="img/guide/mention-comments.webp" alt="Comments in the card drawer showing a comment with a mention of Riley Kim marked as a pill in the sentence" width="420">
 

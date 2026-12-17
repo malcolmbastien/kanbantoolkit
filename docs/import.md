@@ -37,6 +37,11 @@ column names, then lets you correct every one before it reads the rows:
   cards with a completion date are imported as Done and the rest into Backlog.
 - **Description**, **Type**, **Assignee**, **Labels/Tags**, **Created**, **Resolved/Done**,
   **Due date**, **Parent** and **Archived** are optional.
+- Common spreadsheet headings are recognised automatically — for example **Card Name**,
+  **Workflow Status**, **Assigned To**, **Labels**, **Long Description**, **Issue Type**,
+  **Deadline Date** and **Completed On**. If you correct a mapping, this browser remembers that
+  heading for the next spreadsheet; moving a field off a heading forgets the old meaning unless
+  another field still uses it.
 - Several assignees or labels can sit in one cell separated by commas or semicolons.
 - A parent is matched by the optional **ID/Key** column; a parent that is not in the file is
   imported at the root with a warning.
@@ -57,8 +62,9 @@ never uploaded. Dates that cannot be read are warnings, not guesses.
 - **Types.** Each Jira issue type maps to one of the workspace's card types. A missing or unmatched
   type becomes **None**, and the warning says so.
 
-The preview says how many cards will be created, and lists the warnings — including any people it
-could not match — before anything is written.
+The preview says how many cards will be created and shows the first five as they will arrive —
+title, stage, type, people, tags and due date — with the warnings, including any people it could
+not match, before anything is written. **Cancel** leaves the workspace exactly as it was.
 
 ## What is created
 

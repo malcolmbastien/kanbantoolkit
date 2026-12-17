@@ -30,7 +30,7 @@ test('a plain CSV is mapped by column and imported as one board', async ({ page 
   await page.getByRole('button', { name: /Import board/ }).click()
   const dialog = page.locator('[data-import-board-dialog]')
   const csv = [
-    'ID,Title,Status,Type,Assignee,Tags,Due',
+    'Ticket Key,Card Name,Workflow Status,Issue Type,Assigned To,Labels,Due Date',
     'K-1,"Fix, login",Doing,Bug,Riley Kim,"ui,frontend",2026-10-10',
     'K-2,Child card,To Do,Task,,backend,',
   ].join('\n')
@@ -42,10 +42,22 @@ test('a plain CSV is mapped by column and imported as one board', async ({ page 
     buffer: Buffer.from(csv),
   })
 
-  // The headers are guessed, and every guess can be corrected before anything is written.
+  // Common spreadsheet headings are recognised, and every guess can be corrected before anything
+  // is written.
   await expect(dialog.getByLabel('CSV column for Title')).toHaveValue('1')
   await expect(dialog.getByLabel('CSV column for Status')).toHaveValue('2')
+  await expect(dialog.getByLabel('CSV column for Type')).toHaveValue('3')
+  await expect(dialog.getByLabel('CSV column for Assignee')).toHaveValue('4')
+  await expect(dialog.getByLabel('CSV column for Labels or tags')).toHaveValue('5')
+  await expect(dialog.getByLabel('CSV column for Due date')).toHaveValue('6')
   await expect(dialog.locator('[data-import-preview]')).toContainText('2 cards')
+  const preview = dialog.locator('[data-import-preview-card="K-1"]')
+  await expect(preview).toContainText('Fix, login')
+  await expect(preview).toContainText('In Progress')
+  await expect(preview).toContainText('Bug')
+  await expect(preview).toContainText('Riley Kim')
+  await expect(preview).toContainText('ui, frontend')
+  await expect(preview).toContainText('2026-10-10')
   await expect(dialog.getByRole('button', { name: 'Stage for Doing' })).toContainText('In Progress')
   await expect(dialog.getByLabel('Person for Riley Kim')).toHaveValue('u-rk')
   await dialog.getByLabel('Imported board name').fill('Plain import')
@@ -73,6 +85,31 @@ test('cancelling a plain CSV import leaves no board behind', async ({ page }) =>
   await expect(dialog.locator('[data-import-preview]')).toContainText('1 card')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByRole('button', { name: /CSV should not exist/ })).toHaveCount(0)
+})
+
+test('a corrected CSV heading is remembered for the next import', async ({ page }) => {
+  await page.goto('/app?view=boards')
+  const csv = 'Title,Mystery Box\nFirst card,Feature\n'
+  const openDialog = async () => {
+    await page.getByRole('button', { name: /Import board/ }).click()
+    const dialog = page.locator('[data-import-board-dialog]')
+    await dialog.getByLabel('Import source').selectOption('csv')
+    await dialog.getByLabel('Import file').setInputFiles({
+      name: 'remember.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv),
+    })
+    return dialog
+  }
+
+  const first = await openDialog()
+  await expect(first.getByLabel('CSV column for Type')).toHaveValue('')
+  await first.getByLabel('CSV column for Type').selectOption('1')
+  await expect(first.getByLabel('CSV column for Type')).toHaveValue('1')
+  await first.getByRole('button', { name: 'Cancel' }).click()
+
+  const again = await openDialog()
+  await expect(again.getByLabel('CSV column for Type')).toHaveValue('1')
 })
 
 test('a Trello board is imported as one board and opens with its cards', async ({ page }) => {

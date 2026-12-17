@@ -3,10 +3,11 @@
 > Design, not code. One person holds a card's pen at a time: how that is scoped, arbitrated and made
 > safe when a lease lapses, and what the app must do before any of it is built.
 
-**Status:** partly built. The lease, its heartbeat and the revision check are in the code
-(`server/workspace/locks.ts`, `src/lib/lease.ts`, and the `/items/:id/lock` routes), and an instance uses
-them. This page is still the design record for the rest, including the takeover notices and field-level
-presence in Stage 3.
+**Status:** built for the safety guarantee. The lease, its heartbeat and the per-item revision check
+are in the code (`server/workspace/locks.ts`, `src/lib/lease.ts`, and the `/items/:id/lock` routes),
+and an instance uses them. Field-level presence and takeover notices are deliberately not planned:
+the lock and revision already prevent conflicting writes, and the drawer names the current holder
+when it refuses one.
 
 ## The requirement
 
@@ -164,18 +165,20 @@ Safe to do before accounts exist:
 
 ## Where it lands
 
-Phase 1 of the production plan gains the four groundwork items; **Stage 2** ships the lease, presence
-and the revision check alongside accounts and the server-authoritative store, because "who is editing"
-needs real identity; **Stage 3** adds the polish — takeover notices, "ask to take over", and
-field-level presence.
+Phase 1 of the production plan gained the four groundwork items; **Stage 2** shipped the lease,
+presence of the holder and the revision check alongside accounts and the server-authoritative store,
+because "who is editing" needs real identity. The proposed Stage 3 polish — takeover notices, "ask to
+take over", and field-level presence — is deliberately not pursued: the safety promise is already met
+by the lease and revision.
 
 ## Open questions
 
 - Does a relationship edit need the *other* card's lock? **Recommendation:** no. The lock belongs to
   the card whose content changes; an edge is recorded on both logs, but only the edited card's drawer
   is blocked.
-- "Ask to take over" — a nudge to the holder, or nothing? Not needed for v1.
-- Field-level presence ("Maya is in the description") — pleasant, not required.
+- "Ask to take over" and field-level presence ("Maya is in the description") — deliberately not
+  built. The lease, the holder named on refusal and the revision check already protect the card;
+  these would add UI without changing the guarantee.
 - Per-field last-write-wins as an alternative to blocking: rejected, because the product wants one pen
   in a card, and the revision check already prevents silent overwrites.
 

@@ -192,6 +192,32 @@ describe('the events a card write produces', () => {
       toStage: 'done',
     })
   })
+
+  it('announces newly tagged teammates in a description once, and not an unrelated edit', async () => {
+    const db = database()
+    const before = card({ description: 'Ask [Ada](user:u-1) first.' })
+    const after = card({ description: 'Ask [Ada](user:u-1) and [Grace](user:u-2) now.' })
+
+    await emitItemChange(db, 'workspace', before, after, graph, 'u-1')
+    const mentioned = (await events(db)).filter((event) => event.type === 'item.mentioned')
+    expect(mentioned).toHaveLength(1)
+    expect(JSON.parse(mentioned[0].payload).data).toMatchObject({
+      itemId: 'i-1',
+      mentions: ['u-2'],
+    })
+
+    await db.run('DELETE FROM outbound_events')
+    await emitItemChange(db, 'workspace', after, after, graph, 'u-1')
+    await emitItemChange(
+      db,
+      'workspace',
+      after,
+      { ...after, description: 'Read [Ada](user:u-1) and [Grace](user:u-2) now.' },
+      graph,
+      'u-1',
+    )
+    expect((await events(db)).filter((event) => event.type === 'item.mentioned')).toEqual([])
+  })
 })
 
 describe('derived initiative health', () => {

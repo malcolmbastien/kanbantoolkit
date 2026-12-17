@@ -61,6 +61,19 @@ describe('the inbox', () => {
     expect(
       inboxSentence({
         id: 'e4',
+        type: 'item.mentioned',
+        at: 1,
+        read: false,
+        actor: 'Maya',
+        itemId: 'i-signup',
+        itemTitle: 'Rebuild the signup form',
+        mentions: ['u-noah'],
+      }),
+    ).toBe('Maya mentioned a teammate in Rebuild the signup form')
+
+    expect(
+      inboxSentence({
+        id: 'e5',
         type: 'initiative.health_changed',
         at: 1,
         read: false,
@@ -73,7 +86,7 @@ describe('the inbox', () => {
     // An unknown kind is still a row, because a quiet omission is worse than a vague sentence.
     expect(
       inboxSentence({
-        id: 'e5',
+        id: 'e6',
         type: 'objective.mapped' as never,
         at: 1,
         read: false,

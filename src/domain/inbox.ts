@@ -96,6 +96,10 @@ export function inboxSentence(row: InboxRow): string {
       return `${who} unblocked ${row.itemTitle}`
     case 'item.noted':
       return `${who} noted on ${row.itemTitle}`
+    case 'item.mentioned': {
+      const count = row.mentions?.length ?? 0
+      return `${who} mentioned ${count === 1 ? 'a teammate' : 'teammates'} in ${row.itemTitle}`
+    }
     case 'item.updated': {
       const fields = row.fields?.length ? ` (${row.fields.join(', ')})` : row.detail ? ` (${row.detail})` : ''
       return `${who} edited ${row.itemTitle}${fields}`

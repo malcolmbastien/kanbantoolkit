@@ -42,6 +42,68 @@ test('dragging one card moves the whole selection, and keeps the selection', asy
   await expect(bulk).toContainText('2 selected')
 })
 
+test('bulk triage sets priority, tags and target dates for the whole selection', async ({ page }) => {
+  await openBoard(page)
+  const first = page.locator('[data-card-id="st-signup-rebuild"]')
+  const second = page.locator('[data-card-id="st-signup-validation"]')
+
+  await first.click({ modifiers: ['Shift'] })
+  await second.click({ modifiers: ['Shift'] })
+  const bulk = page.locator('[data-bulk-actions]')
+  await expect(bulk).toContainText('2 selected')
+  // The bar groups its actions instead of presenting one continuous row.
+  await expect(bulk.locator('[data-bulk-group]')).toHaveCount(4)
+  for (const group of ['Move', 'Triage', 'Organize', 'File']) {
+    await expect(bulk.locator('[data-bulk-group]').getByRole('heading', { name: group, exact: true })).toBeVisible()
+  }
+
+  const priorityTrigger = bulk.getByLabel('Set priority for selected cards')
+  await priorityTrigger.click()
+  const priorityMenu = page.getByRole('listbox', { name: 'Set priority for selected cards' })
+  // Escape closes the menu alone, leaving the selection active.
+  await page.keyboard.press('Escape')
+  await expect(priorityMenu).toHaveCount(0)
+  await expect(bulk).toContainText('2 selected')
+  await priorityTrigger.click()
+  const high = priorityMenu.getByRole('option', { name: 'High' })
+  await expect(high.locator('[data-priority-icon]')).toBeVisible()
+  await high.click()
+  await expect(priorityTrigger).toContainText('High')
+
+  const tagTrigger = bulk.getByLabel('Add a tag to selected cards')
+  await tagTrigger.click()
+  const tagMenu = page.getByRole('listbox', { name: 'Add a tag to selected cards' })
+  const security = tagMenu.getByRole('option', { name: 'security' })
+  await expect(security.locator('[data-tag-swatch]')).toBeVisible()
+  await security.click()
+  await expect(tagTrigger).toContainText('security')
+
+  await bulk.getByLabel('Target start for selected cards').fill('2026-11-02')
+  await bulk.getByLabel('Target end for selected cards').fill('2026-11-27')
+  await bulk.getByLabel('Due date for selected cards').fill('2026-11-15')
+  await expect(bulk.getByLabel('Target start for selected cards')).toHaveValue('2026-11-02')
+  await expect(bulk.getByLabel('Target end for selected cards')).toHaveValue('2026-11-27')
+  await expect(bulk.getByLabel('Due date for selected cards')).toHaveValue('2026-11-15')
+
+  await bulk.getByTitle('Clear the selection (Esc)').click()
+  await first.click()
+  let panel = page.locator('[data-item-panel]')
+  await expect(panel.locator('label', { hasText: 'Priority' }).locator('button').first()).toContainText('High')
+  await expect(panel).toContainText('security')
+  await expect(panel.getByLabel('Target start', { exact: true })).toHaveValue('2026-11-02')
+  await expect(panel.getByLabel('Target end', { exact: true })).toHaveValue('2026-11-27')
+  await expect(panel.getByLabel('Due date', { exact: true })).toHaveValue('2026-11-15')
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  await second.click()
+  panel = page.locator('[data-item-panel]')
+  await expect(panel.locator('label', { hasText: 'Priority' }).locator('button').first()).toContainText('High')
+  await expect(panel).toContainText('security')
+  await expect(panel.getByLabel('Target start', { exact: true })).toHaveValue('2026-11-02')
+  await expect(panel.getByLabel('Target end', { exact: true })).toHaveValue('2026-11-27')
+  await expect(panel.getByLabel('Due date', { exact: true })).toHaveValue('2026-11-15')
+})
+
 test('a card group leaves the other cards selectable, and the assignee list opens upward', async ({ page }) => {
   await openBoard(page)
   const first = page.locator('[data-card-id="st-signup-rebuild"]')

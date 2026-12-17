@@ -152,6 +152,30 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(page.locator(`[data-card-id="${cardId}"] [data-card-exit-criteria-list]`)).toHaveCount(0)
 })
 
+test('shift-clicking an exit criterion selects its card instead of ticking it', async ({ page }) => {
+  await openBoard(page)
+  const backlog = laneRegion(page, 'Backlog')
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await backlog.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
+  const settings = page.locator('[data-lane-settings]')
+  await settings.getByLabel('New exit criterion').fill('Ready for review')
+  await settings.getByRole('button', { name: 'Add exit criterion' }).click()
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  const [cardId] = await cardsIn(page, 'Backlog')
+  const card = page.locator(`[data-card-id="${cardId}"]`)
+  const criterion = card.locator('[data-card-exit-criteria-list]').getByRole('button', { name: 'Ready for review' })
+  await criterion.click({ modifiers: ['Shift'] })
+  await expect(criterion).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-bulk-actions]')).toContainText('1 selected')
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+
+  // A plain click still ticks the criterion.
+  await criterion.click()
+  await expect(criterion).toHaveAttribute('aria-pressed', 'true')
+})
+
 test("a cell's info tooltip shows its exit criteria below its policy", async ({ page }) => {
   await openBoard(page)
   const notStarted = laneRegion(page, 'Not Started')

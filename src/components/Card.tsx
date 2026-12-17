@@ -1662,6 +1662,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             onToggle={
               onToggleCriterion && !locked && !inert ? (criterionId) => onToggleCriterion(item.id, criterionId) : undefined
             }
+            onMultiSelect={onMultiSelect && !locked && !inert ? () => onMultiSelect(item.id) : undefined}
           />
         )}
       </div>

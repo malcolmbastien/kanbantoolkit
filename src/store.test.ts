@@ -3419,6 +3419,12 @@ describe('store actions', () => {
     expect(s().items.find((i) => i.id === 'st-email')?.targetEndDate).toBe('2026-02-05')
     s().setItemsTargetEnd(['st-email'], undefined)
     expect(s().items.find((i) => i.id === 'st-email')?.targetEndDate).toBeUndefined()
+    s().setItemsDueDate(['st-email', 'st-sso'], '2026-03-01')
+    expect(['st-email', 'st-sso'].map((id) => s().items.find((i) => i.id === id)?.dueDate)).toEqual(['2026-03-01', '2026-03-01'])
+    s().setItemsDueDate(['st-email'], 'tomorrow')
+    expect(s().items.find((i) => i.id === 'st-email')?.dueDate).toBe('2026-03-01')
+    s().setItemsDueDate(['st-email', 'st-sso'], undefined)
+    expect(['st-email', 'st-sso'].map((id) => s().items.find((i) => i.id === id)?.dueDate)).toEqual([undefined, undefined])
 
     s().blockItems(['st-email', 'st-sso'], 'Waiting on legal')
     expect(s().items.find((i) => i.id === 'st-email')?.blocked).toBe(true)
@@ -3432,6 +3438,27 @@ describe('store actions', () => {
     expect(s().items.find((i) => i.id === 'st-email')?.assignees).toEqual([uid])
     s().removeItemsAssignee(['st-email'], uid)
     expect(s().items.find((i) => i.id === 'st-email')?.assignees).toBeUndefined()
+  })
+
+  it('bulk priority and tags write every selected item and refuse labels from another board', () => {
+    const ids = ['st-email', 'st-sso']
+    s().setItemsPriority(ids, 'high')
+    expect(ids.map((id) => s().items.find((i) => i.id === id)?.priority)).toEqual(['high', 'high'])
+    s().setItemsPriority(ids, undefined)
+    expect(ids.map((id) => s().items.find((i) => i.id === id)?.priority)).toEqual([undefined, undefined])
+
+    const security = s().addTag('b-atlas', 'security', '#f43f5e')!
+    s().addItemsTag('b-atlas', ids, security)
+    expect(ids.map((id) => s().items.find((i) => i.id === id)?.tagIds)).toEqual([[security], [security]])
+    // Adding twice does not duplicate; a tag from another board is refused.
+    s().addItemsTag('b-atlas', ids, security)
+    expect(s().items.find((i) => i.id === 'st-email')?.tagIds).toEqual([security])
+    const foreign = s().addTag('b-nova', 'data', '#8b5cf6')!
+    s().addItemsTag('b-atlas', ids, foreign)
+    expect(s().items.find((i) => i.id === 'st-email')?.tagIds).toEqual([security])
+
+    s().clearItemsTags(ids)
+    expect(ids.map((id) => s().items.find((i) => i.id === id)?.tagIds)).toEqual([undefined, undefined])
   })
 
   it('a due date is one day, written to the log, and the same on an initiative', () => {

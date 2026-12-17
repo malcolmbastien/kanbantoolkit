@@ -217,14 +217,18 @@ export async function buildDigest(options: {
     assignedLines.push(`- ${row.itemTitle} — ${inboxSentence(row)}`)
   }
 
-  // A mention is one line per note, not one per card, because a mention is a sentence addressed to
-  // a person.
+  // A mention is one line per note or description tag, not one per card, because a mention is a
+  // sentence addressed to a person.
   for (const row of rows) {
-    if (row.type !== 'item.noted' || !row.mentions?.includes(recipient.id)) continue
-    const key = `m:${row.entryId ?? row.id}`
+    const note = row.type === 'item.noted'
+    const description = row.type === 'item.mentioned'
+    if ((!note && !description) || !row.mentions?.includes(recipient.id)) continue
+    const key = `m:${note ? (row.entryId ?? row.id) : row.id}`
     if (used.has(key)) continue
     used.add(key)
-    mentionLines.push(`- ${row.itemTitle} — ${row.actor ?? 'Somebody'} mentioned you`)
+    mentionLines.push(
+      `- ${row.itemTitle} — ${row.actor ?? 'Somebody'} mentioned you${description ? ' in the description' : ''}`,
+    )
   }
 
   // An initiative that went at risk is its own section: a reader scans for trouble.
@@ -244,7 +248,7 @@ export async function buildDigest(options: {
     if (used.has(`a:${row.itemId}`) || used.has(`h:${row.itemId}`)) spoken.add(row.itemId)
   }
   for (const row of rows) {
-    if (row.type !== 'item.noted' || !row.mentions?.includes(recipient.id)) continue
+    if ((row.type !== 'item.noted' && row.type !== 'item.mentioned') || !row.mentions?.includes(recipient.id)) continue
     spoken.add(row.itemId)
   }
 

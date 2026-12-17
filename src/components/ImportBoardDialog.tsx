@@ -15,6 +15,7 @@ import {
   type ParsedImport,
 } from '@/domain/import'
 import { StagePicker } from './StagePicker'
+import { loadRememberedCsvColumns, rememberCsvColumn, type RememberedCsvColumns } from '@/lib/csvMemory'
 import { useDialogFocus } from '@/lib/useDialogFocus'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
@@ -67,6 +68,7 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
   const [csvTable, setCsvTable] = useState<CsvTable | undefined>()
   const [csvColumns, setCsvColumns] = useState<CsvColumns>({})
   const [csvText, setCsvText] = useState('')
+  const [rememberedColumns, setRememberedColumns] = useState<RememberedCsvColumns>(() => loadRememberedCsvColumns())
   const fileRef = useRef<HTMLInputElement>(null)
 
   const types = cardTypes(issueTypes)
@@ -115,7 +117,7 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
       if (source === 'csv') {
         if (file.size > MAX_CSV_BYTES) throw new Error('That file is larger than 5 MB; choose a smaller CSV.')
         const table = readCsv(text)
-        const columns = guessCsvColumns(table.headers)
+        const columns = guessCsvColumns(table.headers, rememberedColumns)
         setCsvTable(table)
         setCsvText(text)
         setCsvColumns(columns)
@@ -140,8 +142,24 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
   }
 
   const setCsvColumn = (field: keyof CsvColumns, value: string) => {
-    const next = { ...csvColumns, [field]: value === '' ? undefined : Number(value) }
+    const index = value === '' ? undefined : Number(value)
+    const previous = csvColumns[field]
+    const next = { ...csvColumns, [field]: index }
     setCsvColumns(next)
+    if (csvTable) {
+      // A correction is remembered by header, so the next spreadsheet with the same heading is
+      // already mapped. Moving a field off a header forgets its old meaning unless another field
+      // still uses it.
+      if (previous !== undefined && previous !== index) {
+        const oldHeader = csvTable.headers[previous]
+        const stillUsed = CSV_FIELDS.some((entry) => entry.key !== field && next[entry.key] === previous)
+        if (oldHeader && !stillUsed) setRememberedColumns(rememberCsvColumn(oldHeader, undefined))
+      }
+      if (index !== undefined) {
+        const header = csvTable.headers[index]
+        if (header) setRememberedColumns(rememberCsvColumn(header, field))
+      }
+    }
     if (!csvText) return
     try {
       applyParsed(parsePlainCsv(csvText, next), boardName, true)
@@ -393,8 +411,59 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
                 <p>
                   <span className="font-semibold">{plan?.cards.length ?? 0}</span> card{(plan?.cards.length ?? 0) === 1 ? '' : 's'} in{' '}
                   <span className="font-semibold">{parsed.lists.length}</span> source list{parsed.lists.length === 1 ? '' : 's'}, on one board
-                  with four stages.
+                  with four stages. Nothing is written until <span className="font-semibold">Import board</span>.
                 </p>
+                {plan && plan.cards.length > 0 && (
+                  <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-surface">
+                    <table data-import-preview-cards className="w-full min-w-[32rem] border-collapse text-left text-micro">
+                      <thead className="border-b border-slate-200 text-slate-500">
+                        <tr>
+                          <th className="px-2 py-1.5 font-semibold">Card</th>
+                          <th className="px-2 py-1.5 font-semibold">Stage</th>
+                          <th className="px-2 py-1.5 font-semibold">Type</th>
+                          <th className="px-2 py-1.5 font-semibold">People</th>
+                          <th className="px-2 py-1.5 font-semibold">Tags</th>
+                          <th className="px-2 py-1.5 font-semibold">Due</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {plan.cards.slice(0, 5).map((entry) => {
+                          const lane = plan.lanes.find((candidate) => candidate.key === entry.laneKey)
+                          const parent = lane?.parentKey
+                            ? plan.lanes.find((candidate) => candidate.key === lane.parentKey)
+                            : undefined
+                          const laneLabel = parent ? `${parent.name} · ${lane?.name}` : (lane?.name ?? entry.laneKey)
+                          const typeLabel = types.find((type) => type.id === entry.typeId)?.name ?? 'None'
+                          const names = entry.assigneeIds
+                            .map((id) => users.find((user) => user.id === id)?.name)
+                            .filter((name): name is string => Boolean(name))
+                          return (
+                            <tr key={entry.key} data-import-preview-card={entry.key} className="border-b border-slate-100 last:border-0">
+                              <td className="max-w-[14rem] truncate px-2 py-1.5 font-medium text-slate-800" title={entry.title}>
+                                {entry.title}
+                                {entry.archived && <span className="ml-1 text-slate-500">(archived)</span>}
+                              </td>
+                              <td className="px-2 py-1.5 text-slate-600">{laneLabel}</td>
+                              <td className="px-2 py-1.5 text-slate-600">{typeLabel}</td>
+                              <td className="max-w-[10rem] truncate px-2 py-1.5 text-slate-600" title={names.join(', ')}>
+                                {names.join(', ') || '—'}
+                              </td>
+                              <td className="max-w-[10rem] truncate px-2 py-1.5 text-slate-600" title={entry.tagKeys.join(', ')}>
+                                {entry.tagKeys.join(', ') || '—'}
+                              </td>
+                              <td className="px-2 py-1.5 tabular-nums text-slate-600">{entry.dueDate ?? '—'}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                    {plan.cards.length > 5 && (
+                      <p className="border-t border-slate-100 px-2 py-1.5 text-micro text-slate-500">
+                        Showing the first 5 of {plan.cards.length} cards.
+                      </p>
+                    )}
+                  </div>
+                )}
                 {plan && plan.warnings.length > 0 && (
                   <ul className="mt-1 list-disc space-y-0.5 pl-4 text-micro text-amber-800">
                     {plan.warnings.slice(0, 8).map((warning) => (

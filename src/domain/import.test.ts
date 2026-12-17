@@ -214,6 +214,46 @@ describe('importing a plain CSV', () => {
     expect(guessCsvColumns(table.headers)).toMatchObject({ title: 0, status: 1, assignee: 2, labels: 3 })
   })
 
+  it('recognises common spreadsheet headings and prefers a remembered correction', () => {
+    const headers = [
+      'Card Name',
+      'Workflow Status',
+      'Assigned To',
+      'Labels',
+      'Deadline Date',
+      'Long Description',
+      'Issue Type',
+      'Raised At',
+      'Completed On',
+      'Parent Key',
+      'Is Archived',
+      'Ticket Key',
+    ]
+    expect(guessCsvColumns(headers)).toMatchObject({
+      title: 0,
+      status: 1,
+      assignee: 2,
+      labels: 3,
+      due: 4,
+      description: 5,
+      type: 6,
+      created: 7,
+      resolved: 8,
+      parent: 9,
+      archived: 10,
+      key: 11,
+    })
+    // A remembered correction overrides the built-in guess for that header.
+    expect(guessCsvColumns(headers, { 'card name': 'description' })).toMatchObject({
+      description: 0,
+    })
+    expect(guessCsvColumns(headers, { 'card name': 'description' }).title).toBeUndefined()
+    expect(guessCsvColumns(['Mystery Box', 'Title'], { 'mystery box': 'assignee' })).toMatchObject({
+      assignee: 0,
+      title: 1,
+    })
+  })
+
   it('refuses a file without a title column, and warns about a parent that is not in the file', () => {
     expect(() => parsePlainCsv('A,B\n1,2', {})).toThrow(/title/)
     const parsed = parsePlainCsv('Title,Parent\nOrphan,MISSING', { title: 0, parent: 1 })

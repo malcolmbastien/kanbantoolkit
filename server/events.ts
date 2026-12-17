@@ -14,6 +14,7 @@
 
 import { isInitiativeItem } from '../src/domain/board'
 import { decompositionParent, type Graph } from '../src/domain/derive'
+import { referencedUserIds } from '../src/domain/references'
 import { initiativeHealth, type InitiativeHealth } from '../src/domain/health'
 import { buildBoardModel } from '../src/domain/boardModel'
 import type { Item, IssueType } from '../src/domain/types'
@@ -245,9 +246,31 @@ export async function emitItemChange(
         { itemId: after.id, title: after.title, typeId: after.typeId, ...(boardId ? { boardId } : {}) },
         actorId,
       )
+      const mentions = referencedUserIds(after.description ?? '')
+      if (mentions.length) {
+        await emitEvent(
+          db,
+          workspaceId,
+          'item.mentioned',
+          { itemId: after.id, title: after.title, mentions, ...(boardId ? { boardId } : {}) },
+          actorId,
+        )
+      }
     }
 
     if (before && after) {
+      const alreadyMentioned = new Set(referencedUserIds(before.description ?? ''))
+      const mentioned = referencedUserIds(after.description ?? '').filter((id) => !alreadyMentioned.has(id))
+      if (mentioned.length) {
+        await emitEvent(
+          db,
+          workspaceId,
+          'item.mentioned',
+          { itemId: after.id, title: after.title, mentions: mentioned, ...(boardId ? { boardId } : {}) },
+          actorId,
+        )
+      }
+
       if (!before.blocked && after.blocked) {
         await emitEvent(
           db,

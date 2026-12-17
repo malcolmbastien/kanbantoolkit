@@ -17,6 +17,7 @@ import { writeWorkspace } from './workspace/write'
 import { readWorkspace } from './workspace/read'
 import { boardView, compactItem, listBoards, listItems, type ItemFilters } from './operations'
 import { searchHits } from '../src/domain/search'
+import { cardReferenceMarkdown } from '../src/domain/references'
 import { STRESS_BOARD_ID, stressBoard } from '../src/domain/stressBoard'
 import type { Workspace } from './workspace/types'
 import type { Board, BoardFlow, Item, Lane, Placement } from '../src/domain/types'
@@ -331,6 +332,30 @@ describe('reading', () => {
     }
     expect(note.data).toHaveLength(1)
     expect(note.data[0]).toMatchObject({ id: 'i-3', match: { field: 'note', matched: 'rollout plan' } })
+  })
+
+  it('reads a description’s card references by the target’s current title, never its id', async () => {
+    const { signIn, token, db } = await world()
+    const person = await signIn('editor@example.com', 'editor')
+    const reader = await token(person, ['items:read', 'boards:read'], 'reader')
+    await db.run('UPDATE items SET description = ?1 WHERE id = ?2', [
+      `Follows ${cardReferenceMarkdown('i-2', 'Old label')}.`,
+      'i-1',
+    ])
+    await db.run("UPDATE items SET title = 'Gateway retry policy' WHERE id = 'i-2'")
+
+    const found = (await (await reader.call('/search?q=Gateway%20retry')).json()) as {
+      data: Array<{ id: string; match: { field: string; before: string; matched: string; after: string } }>
+    }
+    const described = found.data.find((entry) => entry.id === 'i-1')
+    expect(described?.match.field).toBe('description')
+    const line = `${described?.match.before}${described?.match.matched}${described?.match.after}`
+    expect(line).toContain('#Gateway retry policy')
+    expect(line).not.toContain('i-2')
+    expect(line).not.toContain('Old label')
+
+    const listed = await listItems({ db, workspaceId: 'workspace' } as never, { q: 'Gateway retry' })
+    expect(listed.ok && listed.value.data.map((entry) => entry.id)).toContain('i-1')
   })
 
   it('says who the token speaks for, so "my" has an id', async () => {

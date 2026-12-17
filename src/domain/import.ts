@@ -327,27 +327,102 @@ export interface CsvColumns {
   archived?: number
 }
 
-/** The common names a plain spreadsheet uses, guessed only so the reader can correct them. */
-export function guessCsvColumns(headers: string[]): CsvColumns {
-  const normal = headers.map((header) => header.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' '))
-  const pick = (...names: string[]): number | undefined => {
-    const index = normal.findIndex((header) => names.includes(header))
-    return index < 0 ? undefined : index
+/** The columns a plain CSV can map to. */
+export type CsvColumnField = keyof CsvColumns
+
+export const CSV_COLUMN_FIELDS: CsvColumnField[] = [
+  'title',
+  'status',
+  'key',
+  'description',
+  'type',
+  'assignee',
+  'labels',
+  'created',
+  'resolved',
+  'due',
+  'parent',
+  'archived',
+]
+
+/** A header as a lookup key: case, punctuation and separators do not make a different name. */
+export function normalizeCsvHeader(header: string): string {
+  return header
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * The common names a plain spreadsheet uses, guessed only so the reader can correct them.
+ *
+ * Common spreadsheet headings are recognised in their usual spellings (including "Card Name",
+ * "Assigned To" and "Workflow Status"), and a mapping the person corrected before can be remembered
+ * by header name. A built-in guess never overrides a remembered correction.
+ */
+export function guessCsvColumns(
+  headers: string[],
+  remembered: Partial<Record<string, CsvColumnField>> = {},
+): CsvColumns {
+  const normal = headers.map(normalizeCsvHeader)
+  const guessed: CsvColumns = {}
+  const used = new Set<number>()
+  const aliases: Record<CsvColumnField, string[]> = {
+    title: [
+      'title', 'summary', 'name', 'card', 'card name', 'card title', 'issue', 'issue title', 'task', 'task title',
+      'task name', 'subject', 'work item', 'work item title', 'item title', 'story', 'backlog item',
+    ],
+    key: [
+      'key', 'id', 'issue key', 'card id', 'card key', 'ticket', 'ticket id', 'ticket key', 'number',
+      'work item id', 'item id', 'reference', 'ref',
+    ],
+    status: [
+      'status', 'list', 'column', 'column name', 'state', 'stage', 'workflow status', 'workflow stage',
+      'board column', 'board list', 'lane', 'workflow', 'status name',
+    ],
+    description: ['description', 'desc', 'details', 'notes', 'note', 'body', 'content', 'text', 'long description'],
+    type: ['type', 'issue type', 'card type', 'work item type', 'task type', 'kind', 'category'],
+    assignee: [
+      'assignee', 'assignees', 'assignee name', 'owner', 'owners', 'assigned to', 'assigned', 'person',
+      'people', 'responsible', 'member', 'members', 'user', 'resource', 'resources',
+    ],
+    labels: ['labels', 'label', 'label name', 'label names', 'tags', 'tag', 'tag name', 'tag names'],
+    created: [
+      'created', 'created at', 'created on', 'created date', 'date created', 'opened', 'opened at', 'opened on',
+      'open date', 'reported', 'reported at', 'reported on', 'reported date', 'date reported', 'raise date',
+      'raised', 'raised at', 'raised on',
+    ],
+    resolved: [
+      'resolved', 'resolved at', 'resolved on', 'resolved date', 'date resolved', 'resolution date', 'done',
+      'done at', 'done on', 'done date', 'completed', 'completed at', 'completed on', 'completed date',
+      'date completed', 'closed', 'closed at', 'closed on', 'closed date', 'finished', 'finished at',
+      'finished on', 'finish date',
+    ],
+    due: ['due', 'due date', 'due on', 'date due', 'deadline', 'deadline date', 'target date', 'promise date'],
+    parent: ['parent', 'parent key', 'parent id', 'parent card', 'parent issue', 'parent task', 'epic', 'epic key', 'epic link'],
+    archived: ['archived', 'is archived', 'archive', 'is archive', 'filed away'],
   }
-  return {
-    title: pick('title', 'summary', 'name', 'card'),
-    key: pick('key', 'id', 'issue key', 'card id'),
-    status: pick('status', 'list', 'column', 'state', 'stage'),
-    description: pick('description', 'desc', 'details', 'notes', 'body'),
-    type: pick('type', 'issue type', 'card type'),
-    assignee: pick('assignee', 'assignees', 'owner', 'assigned to', 'person'),
-    labels: pick('labels', 'label', 'tags', 'tag'),
-    created: pick('created', 'created at', 'created date', 'date created'),
-    resolved: pick('resolved', 'resolved at', 'done', 'completed', 'completed at', 'closed at'),
-    due: pick('due', 'due date', 'deadline'),
-    parent: pick('parent', 'parent key', 'parent id', 'epic', 'epic link'),
-    archived: pick('archived', 'is archived'),
+  const knownAliases = Object.fromEntries(
+    CSV_COLUMN_FIELDS.map((field) => [field, new Set(aliases[field].map(normalizeCsvHeader))]),
+  ) as Record<CsvColumnField, Set<string>>
+
+  // A remembered correction wins for its header; one column still fills at most one field.
+  for (const [index, key] of normal.entries()) {
+    const field = remembered[key]
+    if (!field || !CSV_COLUMN_FIELDS.includes(field) || guessed[field] !== undefined) continue
+    guessed[field] = index
+    used.add(index)
   }
+  for (const field of CSV_COLUMN_FIELDS) {
+    if (guessed[field] !== undefined) continue
+    const index = normal.findIndex((key, at) => !used.has(at) && knownAliases[field].has(key))
+    if (index < 0) continue
+    guessed[field] = index
+    used.add(index)
+  }
+  return guessed
 }
 
 const archivedValue = (value: string): boolean => /^(true|yes|y|1|archived)$/i.test(value.trim())

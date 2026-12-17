@@ -1,13 +1,17 @@
-import { useEffect, useState } from 'react'
-import { Archive, ArchiveX, CheckSquare, MoreHorizontal, Trash2, TriangleAlert, X } from 'lucide-react'
-import { canSetParent, cardTypes, defaultDropLane, isInitiativeItem, parentRefusal, type ParentRefusal } from '@/domain/board'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Archive, ArchiveX, CalendarClock, CalendarDays, Check, CheckSquare, ChevronDown, Flag, MoreHorizontal, Shapes, Tag, Trash2, TriangleAlert, X } from 'lucide-react'
+import { boardTags, canSetParent, cardTypes, defaultDropLane, isInitiativeItem, NONE_TYPE_ID, parentRefusal, type ParentRefusal } from '@/domain/board'
 import { isComplete, descendants, type Graph } from '@/domain/derive'
 import { lanePath, leafLanes } from '@/domain/lanes'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { useStore } from '@/store'
 import { cardsFlows } from '@/domain/flows'
+import { chipColors } from '@/lib/colors'
+import { PRIORITY_META, PRIORITY_ORDER, type Priority } from './PriorityBadge'
 import { PersonPicker } from './PersonPicker'
 import { closeThen, Sheet } from './Sheet'
+import { TypeIcon } from './TypeIcon'
 import { cn } from '@/lib/utils'
 import { useHandheld } from '@/lib/viewport'
 
@@ -18,16 +22,15 @@ import { useHandheld } from '@/lib/viewport'
  * in to read is a control you cannot use.
  */
 const BAR_CLS =
-  'fixed bottom-[calc(1rem+var(--bottom-chrome))] left-1/2 z-40 flex w-max max-w-[95vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-surface px-3 py-2 text-body text-slate-700 shadow-2xl'
+  'fixed bottom-[calc(1rem+var(--bottom-chrome))] left-1/2 z-40 flex max-h-[calc(100vh-var(--bottom-chrome)-2rem)] w-[min(95vw,86rem)] -translate-x-1/2 flex-col gap-2 overflow-y-auto rounded-xl border border-slate-200 bg-surface px-3 py-2 text-body text-slate-700 shadow-2xl'
 /**
  * A handheld screen's bar: one row above the view bar, clear of the screen's edges — across a
  * phone, and no wider than it needs on a phone turned on its side.
  */
 const COMPACT_BAR_CLS =
   'fixed bottom-[calc(0.5rem+var(--bottom-chrome))] left-[calc(0.5rem+var(--safe-left))] right-[calc(0.5rem+var(--safe-right))] z-40 mx-auto flex max-w-lg items-center gap-2 rounded-xl border border-slate-200 bg-surface py-1.5 pl-3 pr-1.5 text-body text-slate-700 shadow-2xl'
-const LABEL_CLS = 'flex items-center gap-1.5 text-slate-600'
 const SELECT_CLS =
-  'rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-body text-slate-800 outline-none transition hover:border-slate-300 focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11'
+  'w-full min-w-0 rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-body text-slate-800 outline-none transition hover:border-slate-300 focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11'
 const PRIMARY_CLS =
   'tap rounded-md bg-solid-indigo-600 px-2 py-1 font-medium text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40'
 const SECONDARY_CLS =
@@ -36,6 +39,220 @@ const GHOST_CLS =
   'tap flex items-center gap-1 rounded-md px-2 py-1 font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900'
 const DANGER_CLS =
   'tap flex items-center gap-1 rounded-md border border-rose-200 bg-surface px-2 py-1 font-medium text-rose-600 transition hover:bg-rose-50'
+const TRIAGE_TRIGGER_CLS =
+  'tap inline-flex w-full min-w-0 items-center gap-1.5 rounded-md border border-slate-200 bg-surface px-2 py-1 text-body text-slate-700 outline-none transition hover:border-slate-300 hover:bg-slate-50 focus:ring-2 focus:ring-indigo-400 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:min-h-11'
+const PRIORITY_CHIP: Record<Priority, string> = {
+  urgent: 'bg-rose-50 text-rose-700 ring-rose-200',
+  high: 'bg-amber-50 text-amber-800 ring-amber-200',
+  medium: 'bg-sky-50 text-sky-700 ring-sky-200',
+  low: 'bg-slate-100 text-slate-700 ring-slate-200',
+}
+
+interface TriageOption {
+  key: string
+  label: ReactNode
+  leading?: ReactNode
+  checked?: boolean
+  disabled?: boolean
+  danger?: boolean
+  dividerBefore?: boolean
+  onSelect: () => void
+}
+
+/**
+ * A compact bulk-bar menu with a fixed, viewport-aware list.
+ *
+ * The trigger summarises the selection with the same icon or colour its menu rows use; the menu
+ * opens above the bottom-fixed bar when there is more room there than below.
+ */
+function TriageSelect({
+  ariaLabel,
+  title,
+  summary,
+  options,
+  disabled = false,
+  width = 230,
+}: {
+  ariaLabel: string
+  title?: string
+  summary: ReactNode
+  options: TriageOption[]
+  disabled?: boolean
+  width?: number
+}) {
+  const [open, setOpen] = useState(false)
+  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number; width: number; maxHeight: number } | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuId = useId()
+
+  const locate = () => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const actualWidth = Math.min(width, window.innerWidth - 16)
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - actualWidth - 8))
+    const below = window.innerHeight - rect.bottom - 8
+    const above = rect.top - 8
+    const upward = above >= 120 && (below < 190 || above >= below)
+    const room = Math.max(80, Math.min(280, upward ? above : below))
+    setPlace(
+      upward
+        ? { left, bottom: window.innerHeight - rect.top + 4, width: actualWidth, maxHeight: room }
+        : { left, top: rect.bottom + 4, width: actualWidth, maxHeight: room },
+    )
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const away = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    const close = () => setOpen(false)
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', key, true)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('keydown', key, true)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', close, true)
+    }
+  }, [open])
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        title={title}
+        onClick={() => {
+          if (open) {
+            setOpen(false)
+            return
+          }
+          locate()
+          setOpen(true)
+        }}
+        className={TRIAGE_TRIGGER_CLS}
+      >
+        <span className="min-w-0 flex-1 truncate text-left">{summary}</span>
+        <ChevronDown size={12} className={cn('shrink-0 text-slate-400 transition', open && 'rotate-180')} />
+      </button>
+      {open &&
+        place &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="listbox"
+            aria-label={ariaLabel}
+            data-bulk-menu
+            style={{
+              position: 'fixed',
+              left: place.left,
+              ...(place.bottom === undefined ? { top: place.top } : { bottom: place.bottom }),
+              width: place.width,
+              maxHeight: place.maxHeight,
+            }}
+            className="z-[70] overflow-y-auto rounded-lg border border-slate-300 bg-surface py-1 shadow-xl"
+          >
+            {options.map((option) => (
+              <div key={option.key}>
+                {option.dividerBefore && <div className="my-1 h-px bg-slate-100" />}
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={option.checked ?? false}
+                  disabled={option.disabled}
+                  data-triage-option={option.key}
+                  onClick={() => {
+                    setOpen(false)
+                    option.onSelect()
+                  }}
+                  className={cn(
+                    'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition pointer-coarse:min-h-11',
+                    option.disabled
+                      ? 'cursor-default opacity-40'
+                      : option.danger
+                        ? 'text-rose-700 hover:bg-rose-50'
+                        : 'text-slate-700 hover:bg-slate-50',
+                  )}
+                >
+                  {option.leading && <span className="flex shrink-0 items-center">{option.leading}</span>}
+                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  {option.checked && <Check size={12} className="shrink-0 text-indigo-600" />}
+                </button>
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
+
+/** One labelled field inside a bulk-bar group. */
+function BulkField({
+  label,
+  icon,
+  field,
+  className,
+  children,
+}: {
+  label: string
+  icon?: ReactNode
+  field?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div data-bulk-field={field} className={cn('flex min-w-0 flex-col gap-1', className)}>
+      <span className="flex items-center gap-1 text-micro font-semibold uppercase tracking-wide text-slate-500">
+        {icon}
+        {label}
+      </span>
+      {children}
+    </div>
+  )
+}
+
+/** A named cluster of related bulk actions, so the bar reads as groups rather than one row. */
+function BulkGroup({
+  title,
+  className,
+  children,
+}: {
+  title: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <section
+      data-bulk-group={title.toLowerCase()}
+      className={cn('flex min-w-0 flex-col gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/60 p-2', className)}
+    >
+      <h3 className="text-micro font-bold uppercase tracking-wide text-slate-500">{title}</h3>
+      {children}
+    </section>
+  )
+}
 
 /** What a refused roll-up says, in the reason the shared rule returned. */
 const PARENT_REFUSAL: Record<ParentRefusal, string> = {
@@ -63,6 +280,12 @@ export function BulkActions() {
   const moveCardsToBoard = useStore((s) => s.moveCardsToBoard)
   const boards = useStore((s) => s.boards)
   const setItemsType = useStore((s) => s.setItemsType)
+  const setItemsPriority = useStore((s) => s.setItemsPriority)
+  const addItemsTag = useStore((s) => s.addItemsTag)
+  const clearItemsTags = useStore((s) => s.clearItemsTags)
+  const setItemsTargetStart = useStore((s) => s.setItemsTargetStart)
+  const setItemsTargetEnd = useStore((s) => s.setItemsTargetEnd)
+  const setItemsDueDate = useStore((s) => s.setItemsDueDate)
   const items = useStore((s) => s.items)
   const objectives = useStore((s) => s.objectives)
   // An initiative is never retyped, so the control is not offered for a selection that
@@ -83,9 +306,17 @@ export function BulkActions() {
   const [targetBoard, setTargetBoard] = useState('')
   const [parentTarget, setParentTarget] = useState('')
   const [parentRefused, setParentRefused] = useState<ParentRefusal | null>(null)
+  const [targetStart, setTargetStart] = useState('')
+  const [targetEnd, setTargetEnd] = useState('')
+  const [dueDate, setDueDate] = useState('')
 
   // A refusal is about the selection it was judged against, so it does not outlive it.
-  useEffect(() => setParentRefused(null), [multiSelect])
+  useEffect(() => {
+    setParentRefused(null)
+    setTargetStart('')
+    setTargetEnd('')
+    setDueDate('')
+  }, [multiSelect])
 
   // A handheld screen — narrow, or a phone on its side — has no room for the whole bar.
   const compact = useHandheld()
@@ -106,12 +337,26 @@ export function BulkActions() {
     .filter((b) => b.id !== boardId)
     .map((b) => ({ board: b, lane: defaultDropLane(b, flows, lanes, b.id) }))
   const types = cardTypes(issueTypes)
+  const tags = boardTags(boards.find((b) => b.id === boardId))
   const count = multiSelect.length
   // One act, two words: done work is archived, unfinished work is discarded, and each card in the
   // selection is judged by its own state. The button takes the weaker word, so a mixed selection
   // never promises an archive it would not deliver.
   const allComplete =
     count > 0 && multiSelect.every((id) => isComplete(id, { items, edges, links, placements, lanes }))
+  const selectedItems = items.filter((item) => multiSelect.includes(item.id))
+  const sharedTypeId =
+    selectedItems.length > 0 && selectedItems.every((item) => item.typeId === selectedItems[0].typeId)
+      ? selectedItems[0].typeId
+      : undefined
+  const sharedType = types.find((type) => type.id === sharedTypeId)
+  const priorityValues = new Set(selectedItems.map((item) => item.priority ?? 'none'))
+  const sharedPriority: Priority | 'none' | undefined =
+    priorityValues.size === 1 ? (selectedItems[0]?.priority ?? 'none') : undefined
+  const commonTags = tags.filter(
+    (tag) => selectedItems.length > 0 && selectedItems.every((item) => (item.tagIds ?? []).includes(tag.id)),
+  )
+  const selectionHasAnyTag = selectedItems.some((item) => (item.tagIds ?? []).length > 0)
 
   // The initiatives that could take every one of them: the list the drawer's parent control
   // offers for one item, narrowed to what the whole selection accepts — so a choice that is
@@ -194,14 +439,14 @@ export function BulkActions() {
     </span>
   )
 
-  const arrange = (
+  const moveFields = (
     <>
-      <label className={LABEL_CLS}>
-        Move to
+      <BulkField label="Lane" field="lane" className="min-w-[8rem] flex-1">
         <select
           value=""
           onChange={(e) => e.target.value && moveCardsToLane(multiSelect, e.target.value)}
           className={SELECT_CLS}
+          aria-label="Move to lane"
           title="Move every selected card to a lane"
         >
           <option value="">lane…</option>
@@ -223,117 +468,340 @@ export function BulkActions() {
                 </option>
               ))}
         </select>
-      </label>
+      </BulkField>
 
       {/* Handing work to another board, which is a different act from moving it within this
           one: the cards leave, and where they land is that board's own answer. */}
       {elsewhere.length > 0 && (
-        <label className={LABEL_CLS}>
-          Move to board
-          <select
-            value={targetBoard}
-            onChange={(e) => setTargetBoard(e.target.value)}
-            className={SELECT_CLS}
-            title="Move the selected cards to another board's landing cell"
-          >
-            <option value="">board…</option>
-            {elsewhere.map(({ board, lane }) => (
-              <option key={board.id} value={board.id}>
-                {board.name}
-                {lane ? ` → ${lanePath(lanes, lane.id).join(' / ')}` : ' → no cell'}
-              </option>
-            ))}
-          </select>
-          <button
-            disabled={!targetBoard}
-            onClick={() => {
-              moveCardsToBoard(multiSelect, targetBoard)
-              setTargetBoard('')
-            }}
-            className={PRIMARY_CLS}
-          >
-            Move
-          </button>
-        </label>
+        <BulkField label="Board" field="board" className="min-w-[12rem] flex-1">
+          <span className="flex min-w-0 items-center gap-1">
+            <select
+              value={targetBoard}
+              onChange={(e) => setTargetBoard(e.target.value)}
+              className={cn(SELECT_CLS, 'flex-1')}
+              aria-label="Move to board"
+              title="Move the selected cards to another board's landing cell"
+            >
+              <option value="">board…</option>
+              {elsewhere.map(({ board, lane }) => (
+                <option key={board.id} value={board.id}>
+                  {board.name}
+                  {lane ? ` → ${lanePath(lanes, lane.id).join(' / ')}` : ' → no cell'}
+                </option>
+              ))}
+            </select>
+            <button
+              disabled={!targetBoard}
+              onClick={() => {
+                moveCardsToBoard(multiSelect, targetBoard)
+                setTargetBoard('')
+              }}
+              className={PRIMARY_CLS}
+            >
+              Move
+            </button>
+          </span>
+        </BulkField>
       )}
+    </>
+  )
 
+  const triageFields = (
+    <>
       {!selectionHasInitiative && (
-        <label className={LABEL_CLS}>
-          Type
-          <select
-            value=""
-            onChange={(e) => e.target.value && setItemsType(multiSelect, e.target.value)}
-            className={SELECT_CLS}
+        <BulkField label="Type" icon={<Shapes size={12} className="text-slate-400" aria-hidden />} field="type">
+          <TriageSelect
+            ariaLabel="Set type for selected cards"
             title="Change the type of every selected card"
-          >
-            <option value="">type…</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            summary={
+              sharedType ? (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {sharedType.id === NONE_TYPE_ID ? (
+                    <span className="grid h-2.5 w-2.5 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500">
+                      <span className="h-0.5 w-1.5 rounded-full bg-slate-400" />
+                    </span>
+                  ) : (
+                    <span data-type-swatch className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: sharedType.color }} />
+                  )}
+                  <TypeIcon icon={sharedType.icon} size={12} reserve style={{ color: sharedType.color }} />
+                  <span className="truncate">{sharedType.name}</span>
+                </span>
+              ) : (
+                <span className="text-slate-500">type…</span>
+              )
+            }
+            options={types.map((type) => {
+              const tint = chipColors(type.color)
+              return {
+                key: type.id,
+                label: type.name,
+                leading: (
+                  <span className="flex items-center gap-1">
+                    {type.id === NONE_TYPE_ID ? (
+                      <span className="grid h-2.5 w-2.5 place-items-center rounded-full bg-slate-100">
+                        <span className="h-0.5 w-1.5 rounded-full bg-slate-400" />
+                      </span>
+                    ) : (
+                      <span data-type-swatch className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tint.background, boxShadow: `inset 0 0 0 1px ${tint.color}` }} />
+                    )}
+                    <TypeIcon icon={type.icon} size={12} reserve style={{ color: type.color }} />
+                  </span>
+                ),
+                checked: sharedTypeId === type.id,
+                onSelect: () => setItemsType(multiSelect, type.id),
+              }
+            })}
+          />
+        </BulkField>
       )}
 
+      <BulkField label="Priority" icon={<Flag size={12} className="text-slate-400" aria-hidden />} field="priority">
+        <TriageSelect
+          ariaLabel="Set priority for selected cards"
+          title="Set priority for every selected item"
+          disabled={Boolean(held)}
+          summary={
+            sharedPriority === undefined ? (
+              <span className="text-slate-500">priority…</span>
+            ) : sharedPriority === 'none' ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-px text-micro font-semibold text-slate-600 ring-1 ring-slate-200">
+                None
+              </span>
+            ) : (
+              (() => {
+                const meta = PRIORITY_META[sharedPriority]
+                const Icon = meta.icon
+                return (
+                  <span className={cn('inline-flex items-center gap-1 rounded-full px-1.5 py-px text-micro font-semibold ring-1', PRIORITY_CHIP[sharedPriority])}>
+                    <Icon size={11} className={meta.dot} aria-hidden /> {meta.label}
+                  </span>
+                )
+              })()
+            )
+          }
+          options={[
+            ...PRIORITY_ORDER.map((priority) => {
+              const meta = PRIORITY_META[priority]
+              const Icon = meta.icon
+              return {
+                key: priority,
+                label: (
+                  <span className={cn('inline-flex items-center gap-1 rounded-full px-1.5 py-px text-micro font-semibold ring-1', PRIORITY_CHIP[priority])}>
+                    {meta.label}
+                  </span>
+                ),
+                leading: (
+                  <span data-priority-icon className={cn('grid h-5 w-5 place-items-center rounded-md', PRIORITY_CHIP[priority])}>
+                    <Icon size={12} className={meta.dot} aria-hidden />
+                  </span>
+                ),
+                checked: sharedPriority === priority,
+                onSelect: () => setItemsPriority(multiSelect, priority),
+              }
+            }),
+            {
+              key: 'none',
+              label: 'None',
+              leading: (
+                <span className="grid h-5 w-5 place-items-center rounded-md bg-slate-100 text-slate-500 ring-1 ring-slate-200">
+                  <span className="h-0.5 w-2 rounded-full bg-slate-400" />
+                </span>
+              ),
+              checked: sharedPriority === 'none',
+              dividerBefore: true,
+              onSelect: () => setItemsPriority(multiSelect, undefined),
+            },
+          ]}
+        />
+      </BulkField>
+
+      <BulkField label="Tags" icon={<Tag size={12} className="text-slate-400" aria-hidden />} field="tags">
+        <TriageSelect
+          ariaLabel="Add a tag to selected cards"
+          title={tags.length === 0 ? 'This board has no tags yet' : 'Add a tag to every selected item'}
+          disabled={Boolean(held) || tags.length === 0}
+          summary={
+            commonTags.length > 0 ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="flex shrink-0 items-center gap-0.5">
+                  {commonTags.slice(0, 2).map((tag) => (
+                    <span
+                      key={tag.id}
+                      data-tag-swatch
+                      className="h-2.5 w-2.5 rounded-full ring-1 ring-surface"
+                      style={{ backgroundColor: chipColors(tag.color).color }}
+                    />
+                  ))}
+                </span>
+                <span className="truncate">{commonTags.length === 1 ? commonTags[0].name : `${commonTags.length} tags`}</span>
+              </span>
+            ) : (
+              <span className="text-slate-500">{tags.length === 0 ? 'no tags' : 'tag…'}</span>
+            )
+          }
+          options={[
+            ...tags.map((tag) => {
+              const tint = chipColors(tag.color)
+              const onAll = commonTags.some((common) => common.id === tag.id)
+              return {
+                key: tag.id,
+                label: tag.name,
+                leading: (
+                  <span className="flex items-center gap-1">
+                    <span data-tag-swatch className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tint.background, boxShadow: `inset 0 0 0 1px ${tint.color}` }} />
+                    <TypeIcon icon={tag.icon} size={12} reserve style={{ color: tag.color }} />
+                  </span>
+                ),
+                checked: onAll,
+                onSelect: () => addItemsTag(boardId, multiSelect, tag.id),
+              }
+            }),
+            {
+              key: 'clear',
+              label: 'Clear tags',
+              leading: <X size={12} aria-hidden />,
+              danger: true,
+              dividerBefore: true,
+              disabled: !selectionHasAnyTag,
+              onSelect: () => clearItemsTags(multiSelect),
+            },
+          ]}
+        />
+      </BulkField>
+
+      <BulkField
+        label="Due"
+        icon={<CalendarClock size={12} className="text-slate-400" aria-hidden />}
+        field="due"
+        className={selectionHasInitiative ? 'col-span-2' : undefined}
+      >
+        <input
+          type="date"
+          value={dueDate}
+          disabled={Boolean(held)}
+          onChange={(e) => {
+            const value = e.target.value
+            setDueDate(value)
+            setItemsDueDate(multiSelect, value || undefined)
+          }}
+          aria-label="Due date for selected cards"
+          title="Set the promised day for every selected item"
+          className={cn(
+            SELECT_CLS,
+            'min-w-0 px-1 text-meta',
+            dueDate && 'border-rose-300 bg-rose-50 text-rose-900',
+          )}
+        />
+      </BulkField>
+
+      <BulkField
+        label="Target dates"
+        icon={<CalendarDays size={12} className="text-slate-400" aria-hidden />}
+        field="target-dates"
+        className="col-span-2"
+      >
+        <span className="flex w-full min-w-0 items-center gap-1">
+          <input
+            type="date"
+            value={targetStart}
+            disabled={Boolean(held)}
+            onChange={(e) => {
+              const value = e.target.value
+              setTargetStart(value)
+              setItemsTargetStart(multiSelect, value || undefined)
+            }}
+            aria-label="Target start for selected cards"
+            title="Set target start for every selected item"
+            className={cn(
+              SELECT_CLS,
+              'min-w-0 flex-1 px-1 text-meta',
+              targetStart && 'border-indigo-300 bg-indigo-50 text-indigo-900',
+            )}
+          />
+          <span aria-hidden className="text-slate-400">→</span>
+          <input
+            type="date"
+            value={targetEnd}
+            disabled={Boolean(held)}
+            onChange={(e) => {
+              const value = e.target.value
+              setTargetEnd(value)
+              setItemsTargetEnd(multiSelect, value || undefined)
+            }}
+            aria-label="Target end for selected cards"
+            title="Set target end for every selected item"
+            className={cn(
+              SELECT_CLS,
+              'min-w-0 flex-1 px-1 text-meta',
+              targetEnd && 'border-indigo-300 bg-indigo-50 text-indigo-900',
+            )}
+          />
+        </span>
+      </BulkField>
+    </>
+  )
+
+  const organizeFields = (
+    <>
       {/* Hierarchy is not retyping: an initiative can be a child of another, so this control
           is offered for every selection, initiatives included. */}
       {parentBlock ? (
-        <span role="status" className="flex items-center gap-1.5 rounded-md bg-indigo-50 px-2 py-1 font-medium text-indigo-900">
-          <TriangleAlert size={13} className="shrink-0" />
+        <span role="status" className="flex items-start gap-1.5 rounded-md bg-indigo-50 px-2 py-1 text-meta font-medium text-indigo-900">
+          <TriangleAlert size={13} className="mt-0.5 shrink-0" />
           {parentBlock.reason === 'serves_objective'
             ? `${parentBlock.item?.title ?? 'One item'} serves ${blockedObjective?.title ?? 'an objective'}; clear its objective before rolling it up.`
             : `${parentBlock.item?.title ?? 'One item'} cannot take a parent.`}
         </span>
       ) : parentCandidates.length > 0 && (
-        <label className={LABEL_CLS}>
-          Roll up to
-          <select
-            value={parentTarget}
-            onChange={(e) => {
-              setParentTarget(e.target.value)
-              setParentRefused(null)
-            }}
-            className={SELECT_CLS}
-            title="Make every selected item a child of one initiative"
+        <BulkField label="Roll up to" field="roll-up">
+          <span className="flex min-w-0 items-center gap-1">
+            <select
+              value={parentTarget}
+              onChange={(e) => {
+                setParentTarget(e.target.value)
+                setParentRefused(null)
+              }}
+              className={cn(SELECT_CLS, 'flex-1')}
+              aria-label="Roll up to"
+              title="Make every selected item a child of one initiative"
+            >
+              <option value="">initiative…</option>
+              {parentCandidates.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.title}
+                </option>
+              ))}
+            </select>
+            <button disabled={!parentTarget || Boolean(held)} onClick={applyParent} className={PRIMARY_CLS}>
+              Set
+            </button>
+          </span>
+          {parentRefused && (
+            <span role="status" className="flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-micro font-medium text-amber-800 ring-1 ring-amber-300">
+              <TriangleAlert size={12} className="shrink-0" /> {PARENT_REFUSAL[parentRefused]}
+            </span>
+          )}
+        </BulkField>
+      )}
+
+      <BulkField label="Assign" field="assign">
+        <span className="flex min-w-0 items-center gap-1">
+          <PersonPicker
+            users={users}
+            onPick={(user) => addItemsAssignee(multiSelect, user.id)}
+            label="Add a person to the selected cards"
+            className="min-w-0 flex-1"
+          />
+          <button
+            type="button"
+            onClick={() => clearItemsAssignees(multiSelect)}
+            className={GHOST_CLS}
+            title="Remove every assignee from the selection"
           >
-            <option value="">initiative…</option>
-            {parentCandidates.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.title}
-              </option>
-            ))}
-          </select>
-          <button disabled={!parentTarget || Boolean(held)} onClick={applyParent} className={PRIMARY_CLS}>
-            Set
+            <X size={12} aria-hidden /> Clear
           </button>
-        </label>
-      )}
-
-      {/* A refusal is a warning, so it wears the warning's colours — the same amber the drawer's
-          health section uses — rather than a colour of its own. */}
-      {parentRefused && (
-        <span role="status" className="flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 font-medium text-amber-800 ring-1 ring-amber-300">
-          <TriangleAlert size={13} className="shrink-0" /> {PARENT_REFUSAL[parentRefused]}
         </span>
-      )}
-
-      <label className={LABEL_CLS}>
-        Assign
-        <PersonPicker
-          users={users}
-          onPick={(user) => addItemsAssignee(multiSelect, user.id)}
-          label="Add a person to the selected cards"
-          className="w-36"
-        />
-        <button
-          onClick={() => clearItemsAssignees(multiSelect)}
-          className={GHOST_CLS}
-          title="Remove every assignee from the selection"
-        >
-          Clear
-        </button>
-      </label>
+      </BulkField>
     </>
   )
 
@@ -374,6 +842,8 @@ export function BulkActions() {
     </>
   )
 
+  const triageGridClass = 'grid grid-cols-2 items-end gap-x-3 gap-y-2'
+
   if (compact) {
     // A handheld screen has room for the count and two buttons. The actions are a sheet named for the
     // selection, and Done ends it — the finger's Escape.
@@ -395,10 +865,20 @@ export function BulkActions() {
           </button>
         </div>
         <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={`${count} selected`}>
-          <div className="flex flex-col gap-3 px-4 py-3 [&>label]:grid [&>label]:grid-cols-[7rem_minmax(0,1fr)_auto] [&>label]:gap-2">
+          <div className="flex flex-col gap-3 px-4 py-3">
             {heldNotice}
-            {arrange}
-            <div className="flex flex-wrap gap-2">{fileAway}</div>
+            <BulkGroup title="Move">
+              <div className="grid gap-2">{moveFields}</div>
+            </BulkGroup>
+            <BulkGroup title="Triage">
+              <div className={triageGridClass}>{triageFields}</div>
+            </BulkGroup>
+            <BulkGroup title="Organize">
+              <div className="flex flex-col gap-2">{organizeFields}</div>
+            </BulkGroup>
+            <BulkGroup title="File">
+              <div className="flex flex-wrap gap-2">{fileAway}</div>
+            </BulkGroup>
           </div>
         </Sheet>
       </>
@@ -407,15 +887,32 @@ export function BulkActions() {
 
   return (
     <div data-bulk-actions className={BAR_CLS}>
-      {countLabel}
-      {heldNotice}
-      <span className="h-5 w-px bg-slate-200" />
-      {arrange}
-      <span className="h-5 w-px bg-slate-200" />
-      {fileAway}
-      <button onClick={clearMultiSelect} className={GHOST_CLS} title="Clear the selection (Esc)">
-        <X size={13} /> Clear
-      </button>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 pb-1.5">
+        {countLabel}
+        {heldNotice}
+        <button
+          type="button"
+          onClick={clearMultiSelect}
+          className={cn(GHOST_CLS, 'ml-auto')}
+          title="Clear the selection (Esc)"
+        >
+          <X size={13} /> Clear selection
+        </button>
+      </div>
+      <div className="flex flex-wrap items-stretch gap-2">
+        <BulkGroup title="Move" className="min-w-[15rem] flex-[1.1]">
+          <div className="flex flex-wrap items-end gap-2">{moveFields}</div>
+        </BulkGroup>
+        <BulkGroup title="Triage" className="min-w-[22rem] flex-[1.6]">
+          <div className={triageGridClass}>{triageFields}</div>
+        </BulkGroup>
+        <BulkGroup title="Organize" className="min-w-[16rem] flex-1">
+          <div className="flex flex-col gap-2">{organizeFields}</div>
+        </BulkGroup>
+        <BulkGroup title="File" className="min-w-[9rem] flex-none">
+          <div className="flex flex-wrap items-center gap-2">{fileAway}</div>
+        </BulkGroup>
+      </div>
     </div>
   )
 }

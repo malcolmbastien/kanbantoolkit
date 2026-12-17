@@ -195,6 +195,21 @@ describe('the digest', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('delivers a description tag as a mention, without requiring a watch on the card', async () => {
+    const { db, sent, mail } = await world({ mailOn: true, frequency: 'immediate' })
+
+    await emitEvent(
+      db,
+      'workspace',
+      'item.mentioned',
+      { itemId: 'i-mention', title: 'Rate-limit the gateway', mentions: ['u-ada'] },
+      'u-grace',
+    )
+    expect(await sendDigests(db, { mail, now: NOW })).toMatchObject({ sent: 1 })
+    expect(sent[0].text).toContain('You were mentioned')
+    expect(sent[0].text).toContain('Rate-limit the gateway — Grace mentioned you in the description')
+  })
+
   it('does not quote a card’s history that predates the watch', async () => {
     const { db, sent, mail } = await world({ mailOn: true, frequency: 'immediate' })
 

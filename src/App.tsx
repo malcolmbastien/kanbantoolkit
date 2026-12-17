@@ -167,6 +167,7 @@ export default function App() {
         target?.closest('[data-card-id]') ||
         target?.closest('[data-item-row]') ||
         target?.closest('[data-bulk-actions]') ||
+        target?.closest('[data-bulk-menu]') ||
         target?.closest('[data-item-panel]') ||
         target?.closest('[data-item-picker]') ||
         target?.closest('[data-confirm-dialog]') ||

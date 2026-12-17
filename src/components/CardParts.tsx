@@ -240,12 +240,15 @@ export function ExitCriteriaChecklist({
   criteria,
   progress,
   onToggle,
+  onMultiSelect,
   className,
 }: {
   criteria: CriterionState[]
   progress: CriteriaProgress
   /** Absent on a read-only card: the rows then show their state without offering a tick. */
   onToggle?: (criterionId: string) => void
+  /** Shift-click on a row is the card's own multi-select gesture, not a tick. */
+  onMultiSelect?: () => void
   className?: string
 }) {
   if (criteria.length === 0) return null
@@ -278,10 +281,14 @@ export function ExitCriteriaChecklist({
               data-criterion-id={criterion.id}
               data-criterion-done={criterion.done ? '' : undefined}
               aria-pressed={criterion.done}
-              disabled={!onToggle}
+              disabled={!onToggle && !onMultiSelect}
               title={criterion.done ? `Untick “${criterion.text}”` : `Tick “${criterion.text}”`}
               onClick={(e) => {
                 e.stopPropagation()
+                if (e.shiftKey && onMultiSelect) {
+                  onMultiSelect()
+                  return
+                }
                 onToggle?.(criterion.id)
               }}
               onPointerDown={(e) => e.stopPropagation()}
