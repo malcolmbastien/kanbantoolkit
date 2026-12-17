@@ -441,9 +441,9 @@ and the cards here that wait on it are named beside it.*
 - Selecting an external dependency card — the one wearing the **linked** badge — draws the same
   dependency string the Connections lens draws for each open link: from the card here that waits to
   the external card, with the circle on the waiting card and the arrow on the external card. It also
-  highlights those dependents. Nothing is drawn at rest, and the string is a reading aid, not a
-  control. A satisfied or closed link keeps its entry in the band but has no string, because the
-  work is no longer waiting.
+  highlights those dependents without dimming the rest of the board. Nothing is drawn at rest, and
+  the string is a reading aid, not a control. A satisfied or closed link keeps its entry in the band
+  but has no string, because the work is no longer waiting.
 - The section is a **lens**, not an editor: nothing can be dragged into it, and the only way to move
   the external work is to open it on the board that owns it.
 

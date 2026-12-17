@@ -1008,12 +1008,7 @@ export function LaneBox({
                 .map((id) => ctx.model.itemsById.get(id))
                 .filter((item): item is Item => Boolean(item))}
               multi={ctx.multiSelect.includes(c.id)}
-              dimmed={
-                // A selected boundary card is the thing being read: everything that does not wait
-                // on it recedes, so the relationship is visible across the whole board.
-                (ctx.boundaryId !== null && !ctx.model.openDependencies.get(c.id)?.has(ctx.boundaryId)) ||
-                picking
-              }
+              dimmed={picking}
               filterDimmed={filteredOut}
               inert={picking}
               connectRoot={pickRoot}

@@ -133,14 +133,18 @@ test('a dependency card names the cards here that wait on it, and each counts wh
   const linkedBadge = identity.locator('[data-boundary-linked]')
   await expect(linkedBadge.locator('svg.lucide-arrow-left-right')).toHaveCount(1)
   await expect(linkedBadge.locator('svg')).toHaveCount(1)
-  // Unrelated cards recede while the relationship is the thing being read.
-  await expect(page.locator('[data-card-id="st-usage-billing"]')).toHaveClass(/opacity-40/)
+  // The dependents are highlighted without dimming the unrelated cards around them.
+  const dependent = page.locator('[data-card-id="st-enterprise-sso"]')
+  const other = page.locator('[data-card-id="st-usage-billing"]')
+  await expect(dependent).toHaveClass(/outline-slate-900/)
+  await expect(other).not.toHaveClass(/opacity-40/)
 
   // The same face clears it: one control, two states.
   await title.click()
   await expect(title).toHaveAttribute('aria-pressed', 'false')
   await expect(identity.locator('[data-boundary-linked]')).toHaveCount(0)
-  await expect(page.locator('[data-card-id="st-usage-billing"]')).not.toHaveClass(/opacity-40/)
+  await expect(dependent).not.toHaveClass(/outline-slate-900/)
+  await expect(other).not.toHaveClass(/opacity-40/)
 
   // Keyboard: the name is a button, so Enter does what the click did.
   await title.focus()
@@ -240,10 +244,10 @@ test('clicking away ends the focus, and a card takes it over', async ({ page }) 
   const title = identity.getByRole('button', { name: 'Identity platform', exact: true })
   const other = page.locator('[data-card-id="st-usage-billing"]')
 
-  // Focus a boundary card: everything else recedes.
+  // Focus a boundary card: dependents are highlighted, while other cards stay undimmed.
   await title.click()
   await expect(title).toHaveAttribute('aria-pressed', 'true')
-  await expect(other).toHaveClass(/opacity-40/)
+  await expect(other).not.toHaveClass(/opacity-40/)
 
   // Selecting another card ends the focus and does what a card does: it opens its drawer.
   await other.click()
