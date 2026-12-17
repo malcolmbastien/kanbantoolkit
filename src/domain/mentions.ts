@@ -1,3 +1,4 @@
+import { referenceContext, referencedUserIds } from './references'
 import type { Item, ItemLogEntry, Placement, User } from './types'
 
 /**
@@ -117,6 +118,8 @@ export interface MentionEntry {
   entry: ItemLogEntry
   /** The board the item sits on, when it is placed. */
   boardId?: string
+  /** Present when the tag lives in the card description rather than in a comment. */
+  source?: 'description'
 }
 
 /**
@@ -131,10 +134,24 @@ export function mentionsFor(items: Item[], placements: Placement[], userId: stri
   const boardOf = new Map(placements.map((placement) => [placement.itemId, placement.boardId]))
   const found: MentionEntry[] = []
   for (const item of items) {
+    const boardId = boardOf.get(item.id)
     for (const entry of item.log ?? []) {
       if (entry.kind !== 'noted' || !entry.mentions?.includes(userId)) continue
-      const boardId = boardOf.get(item.id)
       found.push({ item, entry, ...(boardId ? { boardId } : {}) })
+    }
+    if (referencedUserIds(item.description ?? '').includes(userId)) {
+      const context = referenceContext(item.description ?? '', 'user', userId)
+      // One stable entry per card's description, timed at the latest description edit so it sorts
+      // sensibly beside comments without inventing a comment in the card's history.
+      const edited = [...(item.log ?? [])].reverse().find((entry) => entry.kind === 'edited' && entry.note === 'description edited')
+      const entry: ItemLogEntry = {
+        id: 'description-mention',
+        at: edited?.at ?? item.createdAt,
+        kind: 'edited',
+        ...(edited?.by ? { by: edited.by } : {}),
+        ...(context ? { note: context } : {}),
+      }
+      found.push({ item, entry, source: 'description', ...(boardId ? { boardId } : {}) })
     }
   }
   return found.sort((a, b) => b.entry.at - a.entry.at || a.item.id.localeCompare(b.item.id))

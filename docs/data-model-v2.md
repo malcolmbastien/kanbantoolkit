@@ -23,6 +23,12 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
 
 - **One parent, many children.** `setParent` replaces any existing parent; a card has at
   most one.
+- **Inline references live in the description, not as edges.** A description may store an `@`
+  teammate tag and a `#` card reference as private markdown links whose target is `user:<id>` or
+  `card:<id>` and whose label is the fallback name or title. Renderers resolve the
+  current name or title; card **Mentions** and **Mentioned by** are derived by reading the
+  descriptions, with no link record to drift. Neither affects status, rollup, dependencies, WIP,
+  flow metrics or exports of the graph. Comments keep `@Name` text with their `mentions` user ids.
 - **A dependency runs across the decomposition, never along it.** A link may not join an item to
   its own parent or to anything below it, and may not close a loop through links already made.
   `canDepend` is the one rule, read by the picker and the store; a refused link writes nothing.

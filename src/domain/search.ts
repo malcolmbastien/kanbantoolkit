@@ -1,3 +1,4 @@
+import { displayReferences, type ReferenceResolvers } from './references'
 import type { Item, ItemLogEntry } from './types'
 
 /**
@@ -83,14 +84,18 @@ function matchIn(text: string, query: string, field: SearchField): SearchMatch |
  * A note is an entry of kind `noted`; the item's other history (a move, an edit) is not a comment
  * and is not searched.
  */
-export function matchOf(item: Item, query: string): SearchMatch | undefined {
+export function matchOf(item: Item, query: string, refs?: ReferenceResolvers): SearchMatch | undefined {
   const q = query.trim().toLowerCase()
   if (!q) return undefined
 
   const title = matchIn(item.title, q, 'title')
   if (title) return title
 
-  const description = item.description ? matchIn(item.description, q, 'description') : undefined
+  // Inline references read as the `#Title` / `@Name` chips show, never as their stored link markup
+  // or an item id.
+  const description = item.description
+    ? matchIn(displayReferences(item.description, refs), q, 'description')
+    : undefined
   if (description) return description
 
   const link = item.externalLabel ? matchIn(item.externalLabel, q, 'link') : undefined
@@ -114,12 +119,14 @@ export const SEARCH_FIELD_ORDER: Record<SearchField, number> = { title: 0, descr
  * Title matches are listed before body matches, and body matches before notes, so the most
  * name-like answer is first; within a field the items keep the order they were given.
  */
-export function searchHits(items: Item[], query: string): SearchHit[] {
+export function searchHits(items: Item[], query: string, refs?: ReferenceResolvers): SearchHit[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
+  const byId = new Map(items.map((item) => [item.id, item]))
+  const resolvers = refs ?? { card: (id: string) => byId.get(id)?.title }
   const hits: SearchHit[] = []
   for (const item of items) {
-    const match = matchOf(item, q)
+    const match = matchOf(item, q, resolvers)
     if (match) hits.push({ item, match })
   }
   return hits

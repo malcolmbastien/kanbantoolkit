@@ -132,6 +132,16 @@ task-master list            # terminal 2
   a `USER6` numbered from an item's position changes when a card is added or a type changes, so it
   is a name that lies about being one — the words on the card are what a person reads and searches
   by.
+- **Inline references in descriptions are context, not edges.** A card description may store `@`
+  teammate tags and `#` card references as private markdown links whose target is `user:<id>` or
+  `card:<id>` and whose label is the fallback name or title. Chips resolve the current name or
+  title; **Card mentions** (`Mentions` / `Mentioned by` in Relationships) and description tags in
+  **My work** are derived from the descriptions — never a copied link table — and neither affects
+  status, rollup, dependencies, WIP, blocking or flow metrics. Comments keep `@Name` plus their
+  `mentions` ids. The description `#` picker opens on the symbol, suggests active cards other than
+  the card being edited (never archived ones), filters by title, and Escape closes it alone; `# `
+  at the start of a line stays the heading shortcut. Search reads the chip labels, never the stored
+  ids.
 - **Issue types are labels + colour + an optional icon.** The icon is a key into the curated set
   (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour; absent or unknown draws
   nothing, and it affects nothing derived. Columns come from a board's lane tree, never from

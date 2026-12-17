@@ -97,7 +97,8 @@ type a word, see matches from every board, press Enter, land on the card. The **
 board's view switcher is a **reading**: it searches only the live work this board carries, keeps the
 result set in front of you, and shows the metadata a reader needs to judge a row without opening it.
 
-The query searches titles, descriptions, external-link labels and comments, in the same words the
+The query searches titles, descriptions, external-link labels and comments — reading inline card
+and teammate references by their `#Title` / `@Name` labels, never their stored ids — in the same words the
 top-bar finder uses. A comment the browser does not hold is asked of the server, scoped to this
 board's work; a static deployment searches what it has. Archived work stays in the Archive, which has
 its own search — this view reads live work only.
@@ -130,6 +131,9 @@ not close the open drawer or clear a selection.
 - **Dependency** — a waiting item → blocker link, as a solid red string with a circle where it
   leaves the waiting item and an arrow at the blocker. Read it as **“this (circle) waits on that
   (arrow)”**.
+
+Card mentions written in descriptions are context rather than edges: they are listed in the
+card's **Relationships** face and are not drawn as board strings.
 
 Strings leave the source near its bottom-left corner, inside the card rather than on the border,
 and land just inside the target's nearest edge. Several strings on one card fan out from the same
@@ -206,7 +210,12 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
 - **Overview** holds the fields: title, description (a rich editor with a formatting toolbar and
   Markdown shortcuts), status, priority, type, people, tags, target dates, due date, an external
   link and the checklist. The description formats in place and still stores Markdown; typing `# `,
-  `- `, `1. `, `**bold**` or `` `code` `` formats as it is typed. The target dates are the plan a management surface reads; the
+  `- `, `1. `, `**bold**` or `` `code` `` formats as it is typed. Typing `@` tags a teammate and
+  `#` opens the card picker at once — active cards only, excluding the card itself and filtering
+  by title as you type; Escape closes just the picker, and `# ` at the start of a line still starts
+  a heading. Each choice is an inline chip showing the target’s current name or title, surviving a
+  rename, and a card chip opens the referenced card on any board. A deleted target keeps its saved
+  label and a card archived later stays readable. The target dates are the plan a management surface reads; the
   due date is the one day the work is promised for, and it is the date the **Overdue** and **Due soon**
   filters and every late badge speak about. A passed due date is never a block: it is a chip, and it
   clears when the day is moved or the work is done.
@@ -221,9 +230,14 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   for: active work. An archived or discarded item is not offered as a dependency, and an archived item
   cannot be given one. The parent picker follows the same rule — only active initiatives are parents.
   A dependency is a plan, not a block. It never stops a move, and it clears itself when the item it
-  waits on reaches Done.
+  waits on reaches Done. **Card mentions** are derived from the descriptions: **Mentions** lists
+  the cards this description references, and **Mentioned by** lists cards whose descriptions
+  reference this one, with the matching sentence as context. A card mention is context, never a
+  hierarchy or dependency: it changes no status, rollup, WIP or flow, and removing the reference
+  removes both directions.
 - **Comments** is the conversation about the item; write at the bottom of that tab. A comment is
-  Markdown and `@` mentions a teammate.
+  Markdown and `@` mentions a teammate. A description tag also appears under **Mentions** in that
+  person’s **My work**, marked **Description** and opening the card on **Overview**.
 - **Flow** is the drawer's reading of time, and it sits at the top of the **Flow & History** tab rather than in
   Overview. It is derived from the card's own moves, not
   from a field somebody keeps up to date. Three numbers lead: **Open** (or **Lead** once the card

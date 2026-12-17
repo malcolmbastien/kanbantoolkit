@@ -74,6 +74,18 @@ describe('search — a card is found by all the words on it', () => {
     expect(searchItems(items, 'zzzzz')).toEqual([])
   })
 
+  it('reads inline card and teammate references by their labels, never their stored ids', () => {
+    const target = card('i-2', 'Billing retry policy')
+    const described = card('i-1', 'Signup form', {
+      description: 'Depends on [Old title](card:i-2) and asks [Ada](user:u-ada) about the retry budget.',
+    })
+    const hit = searchHits([described, target], 'retry budget')[0]
+    expect(hit.match.field).toBe('description')
+    expect(`${hit.match.before}${hit.match.matched}${hit.match.after}`).toContain('#Billing retry policy')
+    expect(`${hit.match.before}${hit.match.matched}${hit.match.after}`).toContain('@Ada')
+    expect(JSON.stringify(hit.match)).not.toContain('i-2')
+  })
+
   it('does not search a move or an edit as if it were a comment', () => {
     const moved = card('moved', 'A move', {
       log: [{ id: 'l', at: 1, kind: 'moved', note: 'Backlog → Done' }],

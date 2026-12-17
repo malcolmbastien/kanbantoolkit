@@ -7,6 +7,8 @@
  * which is also the subset contenteditable can produce with `execCommand`.
  */
 
+import { cardReferenceMarkdown, userMentionMarkdown } from '../domain/references'
+
 const BLOCK = new Set(['P', 'DIV', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'BLOCKQUOTE'])
 
 const text = (node: Node): string => (node.textContent ?? '').replace(/\u00a0/g, ' ')
@@ -34,6 +36,15 @@ function inline(node: Node): string {
     case 'A': {
       const href = node.getAttribute('href')?.trim()
       return href && inner.trim() ? `[${inner}](${href})` : inner
+    }
+    case 'SPAN': {
+      // The description's inline reference chips serialize back to their private markdown links.
+      // The chip shows `#Title` / `@Name`; the prefix is the renderer's, not part of the label.
+      const cardId = node.getAttribute('data-card-ref')?.trim()
+      if (cardId) return cardReferenceMarkdown(cardId, inner.replace(/^#/, ''))
+      const userId = node.getAttribute('data-user-mention')?.trim()
+      if (userId) return userMentionMarkdown(userId, inner.replace(/^@/, ''))
+      return inner
     }
     default:
       return inner

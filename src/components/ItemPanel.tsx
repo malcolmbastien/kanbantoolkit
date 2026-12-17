@@ -26,6 +26,7 @@ import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
 import { blockedSpans, cardFlowReading, cycleTimes, deliveredSince, flowRecordFromMoves, MIN_SAMPLE, percentile, windowStart, type StageMove } from '@/domain/metrics'
 import { insertMention, mentionQueryAt, mentionedIds } from '@/domain/mentions'
+import { cardReferenceReading } from '@/domain/references'
 /**
  * The description editor is a screen-sized dependency: TipTap and ProseMirror are most of the
  * drawer's chunk, and a reader opening a card to check a date should not download an editor first.
@@ -435,6 +436,13 @@ export function ItemPanel({ itemId }: Props) {
         : [],
     [item?.id, tab, items, edges, links, placements, lanes],
   )
+  // Card mentions are derived from the descriptions themselves, so the drawer and the backlink
+  // rows read the same tokens a chip renders.
+  const referenceReading = useMemo(() => {
+    if (!item) return { references: [], referencedBy: [] }
+    const titles = new Map(items.map((entry) => [entry.id, entry.title]))
+    return cardReferenceReading(item, items, { card: (id) => titles.get(id) })
+  }, [item, items])
 
   // A refusal that was only a lease ends when the lease does: the card is editable again without
   // anybody having to press anything. This tab's own pen does not count — taking it back is the
@@ -1075,7 +1083,7 @@ export function ItemPanel({ itemId }: Props) {
    * thing being waited on is done. The remove action sits on top at the row's edge: the row is
    * one target, and the action that takes it away is deliberately not part of it.
    */
-  const linkRow = (c: Item, opts: { onRemove?: () => void } = {}) => {
+  const linkRow = (c: Item, opts: { onRemove?: () => void; context?: string } = {}) => {
     const there = boardOf(c.id)
     const bucket = model.rollup.get(c.id)!.bucket
     return (
@@ -1098,6 +1106,15 @@ export function ItemPanel({ itemId }: Props) {
           <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(bucket))}>{STAGE_LABELS[bucket]}</span>
           <BoardTarget name={there?.name} away={Boolean(there && there.id !== boardId)} />
         </button>
+        {opts.context && (
+          <p
+            data-reference-context
+            title={opts.context}
+            className="line-clamp-2 px-2.5 pb-2 text-left text-micro leading-snug text-slate-600"
+          >
+            {opts.context}
+          </p>
+        )}
         {opts.onRemove && (
           <button
             onClick={opts.onRemove}
@@ -2297,6 +2314,8 @@ export function ItemPanel({ itemId }: Props) {
               >
                 <DescriptionEditor
                   key={item.id}
+                  itemId={item.id}
+                  onOpenCard={openOrGo}
                   value={item.description ?? ''}
                   locked={locked}
                   onChange={(description) => setItemFields(item.id, { description })}
@@ -2854,6 +2873,30 @@ export function ItemPanel({ itemId }: Props) {
                 triggerClassName="w-full pointer-coarse:min-h-11"
               />
               <p className="text-micro text-slate-600">A link records a dependency; it does not block the card.</p>
+            </Section>
+
+            {/* Card mentions — context written where the reason lives, in the descriptions. Derived
+                from the tokens rather than stored as another link table, so a rename is read live and
+                removing a sentence removes both directions. */}
+            <Section
+              label="Card mentions"
+              count={referenceReading.references.length + referenceReading.referencedBy.length}
+            >
+              {dependencyGroup(
+                'Mentions',
+                'Cards named in this card’s description with #',
+                'None yet. Type # in the description to reference a card.',
+                referenceReading.references.map((c) => linkRow(c)),
+              )}
+              {dependencyGroup(
+                'Mentioned by',
+                'Cards whose descriptions mention this card',
+                'No other card mentions this one yet.',
+                referenceReading.referencedBy.map(({ item: c, context }) => linkRow(c, { context })),
+              )}
+              <p className="text-micro text-slate-600">
+                Card mentions are context, not a hierarchy or a dependency; they do not affect status, rollup, WIP or flow.
+              </p>
             </Section>
 
             {/* Placements — the boards this item is on, and the cell in each. */}

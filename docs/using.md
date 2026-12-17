@@ -207,8 +207,15 @@ formatting toolbar), status, priority, type, people, tags, target dates, the day
 an external link to where the work lives elsewhere; the creator is recorded and is not editable.
 Select words in the description and the toolbar formats them in place while the field still stores Markdown. Markdown shortcuts work as you
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``
-are recognised as they close. **Comments** is the conversation about the card, with the composer at
-the bottom of that tab; **Relationships** shows the parent, the work below and dependencies; **Flow & History** is the
+are recognised as they close. Typing `@` in the description offers a teammate to tag, and `#`
+opens the searchable card picker at once, offering active cards only and filtering by title as you
+type; Escape closes the picker without closing the card, and `# ` at the start of a line still
+makes a heading. Each choice is an inline chip that keeps the target’s stable id and follows its
+current name or title after a rename; clicking a card chip opens that card, including from another
+board, and a card archived later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
+the bottom of that tab; **Relationships** shows the parent, the work below, dependencies and
+**Card mentions** — the cards this description references and the cards whose descriptions
+reference this one, with the matching sentence as context; **Flow & History** is the
 card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when. At the top of
 **Flow & History**, a **Flow** section reduces the card's own time to three numbers — open or lead, cycle, and the current
 cell or delivery day.
@@ -223,6 +230,11 @@ Mentions are flat: there are no replies and no threads. The person is recorded o
 shown as a pill in the sentence, and the comment appears under **Mentions** in **My work**. Clicking the mention opens the card on
 **Comments** with that comment in view; the dismiss control beside it hides the notification for you
 without changing the comment.
+
+A teammate tagged with `@` in a card description also appears under **Mentions** in **My work**,
+marked **Description**; clicking it opens the card on **Overview**. Dismissing it hides that row
+for you in this browser without changing the description. Card references and teammate tags are
+context only: they never affect status, rollup, dependencies, WIP or flow.
 
 <img src="img/guide/mention-comments.webp" alt="Comments in the card drawer showing a comment with a mention of Riley Kim marked as a pill in the sentence" width="420">
 

@@ -57,6 +57,30 @@ describe('mentions in notes', () => {
     expect(found.find((entry) => entry.item.id === 'new')?.boardId).toBeUndefined()
   })
 
+  it('finds a teammate tagged in a description, with the sentence and the latest description edit', () => {
+    const item: Item = {
+      id: 'i-1',
+      title: 'One',
+      typeId: 't-card',
+      createdAt: 1,
+      description: 'Ask [Riley Kim](user:u-riley) to review this.',
+      log: [{ id: 'e-1', at: 5, kind: 'edited', note: 'description edited', by: 'u-maya' }],
+    }
+    const found = mentionsFor([item], [{ id: 'p-1', boardId: 'b-1', itemId: 'i-1', laneId: 'l-1' }], 'u-riley')
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({
+      item,
+      source: 'description',
+      boardId: 'b-1',
+      entry: {
+        id: 'description-mention',
+        at: 5,
+        by: 'u-maya',
+        note: 'Ask @Riley Kim to review this.',
+      },
+    })
+  })
+
   it('matches a note read to the cards this browser holds', () => {
     const items: Item[] = [
       { id: 'i-1', title: 'One', typeId: 't-card', createdAt: 1 },

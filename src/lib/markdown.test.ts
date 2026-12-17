@@ -45,6 +45,31 @@ describe('renderMarkdown link addresses', () => {
   })
 })
 
+describe('renderMarkdown inline references', () => {
+  it('renders card and teammate links as chips with safe, current labels', () => {
+    const html = renderMarkdown('[Old title](card:i-1) and [Old name](user:u-1)')
+    expect(html).toContain('data-card-ref="i-1"')
+    expect(html).toContain('>#Old title</span>')
+    expect(html).toContain('data-user-mention="u-1"')
+    expect(html).toContain('>@Old name</span>')
+    expect(html).not.toContain('href="card:')
+
+    const resolved = renderMarkdown('[Old title](card:i-1) and [Old name](user:u-1)', {
+      card: () => 'New <title>',
+      user: () => 'New & name',
+    })
+    expect(resolved).toContain('>#New &lt;title&gt;</span>')
+    expect(resolved).toContain('>@New &amp; name</span>')
+    expect(resolved).not.toContain('<title>')
+  })
+
+  it('keeps a bracket in a reference label from breaking the link syntax', () => {
+    const html = renderMarkdown('[A \\[draft\\]](card:i-1)')
+    expect(html).toContain('data-card-ref="i-1"')
+    expect(html).toContain('>#A [draft]</span>')
+  })
+})
+
 describe('safeMarkdownUrl', () => {
   it('fills in https for a bare address and refuses a script scheme', () => {
     expect(safeMarkdownUrl('example.com/docs')).toBe('https://example.com/docs')

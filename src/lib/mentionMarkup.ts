@@ -1,13 +1,13 @@
 import type { User } from '@/domain/types'
 import { renderMarkdown } from './markdown'
+import { USER_MENTION_PILL } from './referenceMarkup'
 
 /** Text that may sit before an `@` without making it an email address. */
 const BEFORE = /[\s([{"'`]/
 /** Text that ends a name in a sentence. */
 const AFTER = /[\s.,!?;:()[\]{}"'`]/
 
-const PILL =
-  'rounded-full bg-indigo-50 px-1.5 py-px text-micro font-medium text-indigo-700 ring-1 ring-indigo-200'
+const PILL = USER_MENTION_PILL
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 

@@ -114,6 +114,8 @@ export function searchBoard(input: BoardSearchInput): BoardSearchHit[] {
     .filter((row): row is { placement: Placement; item: Item } => Boolean(row.item) && !row.item!.archived)
 
   const byId = new Map(ordered.map((row, boardIndex) => [row.item.id, { ...row, boardIndex }]))
+  const titleById = new Map(items.map((item) => [item.id, item.title]))
+  const refs = { card: (id: string) => titleById.get(id) }
   const scope = initiativeScope(filters, graph)
   // The query is the text reading; the board's text filter is the same idea and would narrow the
   // notes away, so it is not applied twice.
@@ -122,7 +124,7 @@ export function searchBoard(input: BoardSearchInput): BoardSearchHit[] {
   const hits: BoardSearchHit[] = []
   const matched = new Set<string>()
   for (const { item, placement, boardIndex } of byId.values()) {
-    const match = matchOf(item, q)
+    const match = matchOf(item, q, refs)
     if (!match) continue
     const itemStage = stageOfItem(item, placement, graph, issueTypes)
     if (input.stage && input.stage !== 'all' && itemStage !== input.stage) continue

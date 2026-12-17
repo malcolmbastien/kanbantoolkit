@@ -89,10 +89,14 @@ export function MyWorkView() {
     openItem(itemId)
   }
 
-  /** Open the card on its conversation, with the comment the mention names in view. */
+  /** Open the card where its mention lives: the comment in view, or Overview for a description tag. */
   const openMention = (mention: (typeof mentions)[number]) => {
     if (mention.boardId) selectBoard(mention.boardId)
     openItem(mention.item.id)
+    if (mention.source === 'description') {
+      setPanelTab('overview')
+      return
+    }
     setPanelTab('comments')
     focusComment(mention.entry.id)
   }
@@ -173,11 +177,13 @@ export function MyWorkView() {
             </div>
             <div className="space-y-1 p-1.5">
               {visibleMentions.slice(0, 12).map((mention, index) => {
-                const author = nameOfUser(users, mention.entry.by) ?? 'Unknown author'
+                const description = mention.source === 'description'
+                const author = description ? 'Description' : (nameOfUser(users, mention.entry.by) ?? 'Unknown author')
                 return (
                   <div key={`${mention.item.id}-${mention.entry.id}-${index}`} className="group relative">
                     <button
                       data-my-work-mention={mention.item.id}
+                      data-my-work-mention-source={description ? 'description' : 'comment'}
                       onClick={() => openMention(mention)}
                       className="flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 pr-20 text-left transition hover:bg-indigo-50"
                     >
