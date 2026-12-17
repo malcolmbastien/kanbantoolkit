@@ -14,7 +14,7 @@ import { itemFromRow, readItem, readWorkspace } from '../workspace/read'
 import { appliedItemOf, writeItemAndPlacements } from '../workspace/write'
 import { emitItemChange, emitObjectiveMapping } from '../events'
 import { parseItem } from '../workspace/validate'
-import { auditWrite, boundedLimit, compactItem, decodeCursor, editedEntry, heldFromAgent, newId, no, ok, pageOf, type Op, type OpCaller } from './shared'
+import { auditWrite, boundedLimit, compactItem, decodeCursor, editedEntry, heldFromAgent, itemBoardIds, newId, no, ok, pageOf, recordBoardActivity, type Op, type OpCaller } from './shared'
 import type { Item, ItemLogEntry, Placement } from '../../src/domain/types'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
@@ -371,6 +371,7 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
     { items: state.items, edges: state.edges, links: state.links, placements: state.placements, lanes: state.lanes },
     caller.user.id,
   )
+  await recordBoardActivity(caller, 'card.created', item.id, [board.id])
 
   return ok({ item: compactItem(item, placement), ...(parentId ? { parentId } : {}) })
 }
@@ -614,6 +615,14 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
     { items: state.items, edges: state.edges, links: state.links, placements: state.placements, lanes: state.lanes },
     caller.user.id,
   )
+  if (entries.length > 0) {
+    await recordBoardActivity(
+      caller,
+      'card.updated',
+      itemId,
+      state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
+    )
+  }
 
   return ok({ item: compactItem(stored) })
 }
@@ -680,6 +689,12 @@ export async function linkItems(caller: OpCaller, itemId: string, body: Dependen
     undefined,
     auditWrite(caller, 'item.link', itemId, { dependsOn }),
   )
+  await recordBoardActivity(
+    caller,
+    'card.updated',
+    itemId,
+    state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
+  )
   return ok({ itemId, dependsOn, linked: true, item: compactItem(stored) })
 }
 
@@ -719,6 +734,12 @@ export async function unlinkItems(caller: OpCaller, itemId: string, dependsOn: s
     caller.workspaceId,
     undefined,
     auditWrite(caller, 'item.unlink', itemId, { dependsOn }),
+  )
+  await recordBoardActivity(
+    caller,
+    'card.updated',
+    itemId,
+    state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
   )
   return ok({ itemId, dependsOn, linked: false, item: compactItem(stored) })
 }
@@ -784,6 +805,7 @@ export async function promoteItem(caller: OpCaller, boardId: string, itemId: str
     }),
   )
   await emitItemChange(caller.db, caller.workspaceId, current, stored, state, caller.user.id)
+  await recordBoardActivity(caller, 'card.updated', itemId, [boardId])
   return ok({ item: compactItem(stored, outcome.placement) })
 }
 
@@ -861,6 +883,7 @@ export async function moveItem(caller: OpCaller, boardId: string, itemId: string
     { items: state.items, edges: state.edges, links: state.links, placements: state.placements, lanes: state.lanes },
     caller.user.id,
   )
+  await recordBoardActivity(caller, 'card.updated', itemId, [boardId])
 
   return ok({
     item: compactItem(moved, outcome.placement),
@@ -912,6 +935,12 @@ export async function setParentItem(caller: OpCaller, itemId: string, parentId: 
       caller.workspaceId,
     ])
   }
+  await recordBoardActivity(
+    caller,
+    'card.updated',
+    itemId,
+    state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
+  )
 
   return ok({ item: compactItem(stored), parentId: parentId ?? null })
 }
@@ -952,6 +981,7 @@ export async function mapInitiative(caller: OpCaller, objectiveId: string, itemI
       ]
   await caller.db.batch(statements)
   await emitObjectiveMapping(caller.db, caller.workspaceId, objectiveId, itemId, mapped, caller.user.id)
+  await recordBoardActivity(caller, 'card.updated', itemId, await itemBoardIds(caller, itemId))
   return ok({
     objectiveId,
     itemId,

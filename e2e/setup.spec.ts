@@ -196,15 +196,18 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     await grace.getByRole('button', { name: 'Sign in', exact: true }).last().click()
     await expect(grace.getByRole('button', { name: /Grace Hopper/ })).toBeVisible()
 
-    // A personal Developer surface is for every signed-in person, not only administrators:
+    // A personal Developer tab is for every signed-in person, not only administrators:
     // the agent token acts as Grace, so it cannot live behind Admin.
     await grace.getByRole('button', { name: /Grace Hopper/ }).click()
-    await grace.getByRole('button', { name: 'Developer', exact: true }).click()
-    const developer = grace.getByRole('dialog', { name: 'Developer' })
-    await expect(developer).toBeVisible()
-    await expect(developer.getByText('Connect an agent', { exact: true })).toBeVisible()
-    await expect(developer.locator('[data-token-panel]')).toBeVisible()
-    await developer.getByRole('button', { name: 'Close' }).click()
+    await expect(grace.getByRole('button', { name: 'Developer', exact: true })).toHaveCount(0)
+    await expect(grace.getByRole('menuitem', { name: 'Developer', exact: true })).toHaveCount(0)
+    await grace.getByRole('button', { name: 'Profile', exact: true }).click()
+    const profile = grace.getByRole('dialog', { name: 'Your profile' })
+    await expect(profile).toBeVisible()
+    await profile.getByRole('tab', { name: 'Developer' }).click()
+    await expect(profile.getByText('Connect an agent', { exact: true })).toBeVisible()
+    await expect(profile.locator('[data-token-panel]')).toBeVisible()
+    await profile.getByRole('button', { name: 'Close' }).click()
 
     // The workspace home: every board, and no way to make, copy, archive, template or import one.
     await grace.goto(`${ORIGIN}/app?view=boards`)
@@ -348,4 +351,60 @@ test('an agent connects itself, and the person approves it in the browser', asyn
   const text = await listed.text()
   expect(text).toContain('nightly export')
   expect(text).not.toContain(secret)
+})
+
+test('an agent write appears in Flow & History and Board Activity with its token mark', async ({ page, request }) => {
+  // A write capability for the agent, minted from the signed-in administrator's session.
+  await page.goto(`${ORIGIN}/app`)
+  await page.getByLabel('Email address').fill('ada@example.com')
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).last().click()
+  await expect(page.getByRole('button', { name: /Ada Lovelace/ })).toBeVisible()
+
+  // Give the admin a face so the history entry's author photo has something to draw.
+  const face = await page.request.patch(`${ORIGIN}/api/me`, {
+    data: { avatarUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' },
+  })
+  expect(face.status()).toBe(204)
+
+  const minted = await page.request.post(`${ORIGIN}/api/tokens`, {
+    data: { name: 'OpenCode', scopes: ['boards:read', 'items:read', 'items:write'] },
+  })
+  expect(minted.status()).toBe(201)
+  const { secret } = (await minted.json()) as { secret: string }
+  const auth = { authorization: `Bearer ${secret}` }
+  const boards = (await (await request.get(`${ORIGIN}/api/v1/boards`, { headers: auth })).json()) as {
+    data: Array<{ id: string; name: string }>
+  }
+  const board = boards.data.find((b) => b.name === 'Team Atlas')!
+  const cards = (await (await request.get(`${ORIGIN}/api/v1/items?boardId=${board.id}`, { headers: auth })).json()) as {
+    data: Array<{ id: string; title: string; rev: number }>
+  }
+  const card = cards.data.find((item) => item.title === 'New card')!
+  const patched = await request.patch(`${ORIGIN}/api/v1/items/${card.id}`, {
+    headers: auth,
+    data: { baseRev: card.rev, description: 'Written through the OpenCode token.' },
+  })
+  expect(patched.status()).toBe(200)
+
+  // The card's Flow & History shows the author's face, the token name and its provider mark.
+  await page.goto(`${ORIGIN}/app?board=${board.id}`)
+  await expect(page.locator('[data-workflow="cards"]')).toBeVisible()
+  await page.locator(`[data-card-id="${card.id}"]`).click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Flow & History' }).click()
+  await expect(panel.locator('[data-agent-via="OpenCode"]')).toBeVisible()
+  await expect(panel.locator('[data-agent-provider="opencode"]')).toBeVisible()
+  await expect(panel.locator('img[title="Ada Lovelace"]').first()).toBeVisible()
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  // The board's own Activity drawer records the same agent action with its token mark.
+  await page.getByRole('button', { name: 'Activity', exact: true }).click()
+  const activity = page.locator('[data-board-activity]')
+  await expect(activity).toBeVisible()
+  const updated = activity.locator('[data-board-activity-row="card.updated"]').filter({ hasText: 'New card' })
+  await expect(updated).toContainText('via OpenCode')
+  await expect(updated.locator('[data-agent-provider="opencode"]')).toBeVisible()
+  await expect(updated.locator('img[title="Ada Lovelace"]').first()).toBeVisible()
 })

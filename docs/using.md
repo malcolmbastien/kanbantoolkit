@@ -80,9 +80,10 @@ replaces the card drawer with the filter drawer; the press does not dismiss the 
 control first.
 
 **Activity** in the same bar opens the board's own stream in that drawer: cards made, changed and
-deleted, and changes to the board's design and workflows, with who and when. It is not a second
-card record — a card still on the board links into its drawer, and a deleted card is never named.
-[Reading a board](reading-a-board.md#board-activity) has the reading in full.
+deleted, and changes to the board's design and workflows, with who and when. An agent's changes are
+recorded here too, with the token name and a small provider mark beside the person's photo. It is
+not a second card record — a card still on the board links into its drawer, and a deleted card is
+never named. [Reading a board](reading-a-board.md#board-activity) has the reading in full.
 
 The same secondary bar has a **Connections** toggle. It
 is a reading aid: off whenever a board is loaded, and it does not change the work or intercept a
@@ -223,7 +224,9 @@ board, and a card archived later stays readable as a chip. **Comments** is the c
 the bottom of that tab; **Relationships** shows the parent, the work below, dependencies and
 **Card mentions** — the cards this description references and the cards whose descriptions
 reference this one, with the matching sentence as context; **Flow & History** is the
-card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when. At the top of
+card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when.
+Each entry shows the author's photo, and an agent's change also names its token with a small
+provider mark beside it. At the top of
 **Flow & History**, a **Flow** section reduces the card's own time to three numbers — open or lead, cycle, and the current
 cell or delivery day.
 

@@ -1126,6 +1126,31 @@ describe('the answers a client depends on', () => {
     expect(entry?.data).toContain(writer.id)
     expect(entry?.data).toContain('item.update')
   })
+
+  it('records agent actions in the board activity stream with the token name', async () => {
+    const { signIn, token } = await world()
+    const person = await signIn('editor@example.com', 'editor')
+    const writer = await token(person, ['boards:read', 'items:read', 'items:write'], 'OpenCode')
+
+    expect((await writer.call('/items/i-1', { method: 'PATCH', body: body({ baseRev: 1, title: 'Agent changed' }) })).status).toBe(200)
+    expect((await writer.call('/boards/b-1/items/i-2/move', { method: 'POST', body: body({ laneId: 'l-doing' }) })).status).toBe(200)
+    const created = await writer.call('/items', {
+      method: 'POST',
+      body: body({ boardId: 'b-1', title: 'Agent card', typeId: 't-card' }),
+    })
+    expect(created.status).toBe(201)
+    const createdItem = ((await created.json()) as { item: { id: string } }).item
+
+    const page = (await (await person.call('/api/workspace/boards/b-1/activity')).json()) as {
+      events: Array<{ kind: string; actorId?: string; via?: string; itemId?: string }>
+    }
+    const agentEvents = page.events.filter((event) => event.via === 'OpenCode')
+    expect(agentEvents.map((event) => event.kind).sort()).toEqual(['card.created', 'card.updated', 'card.updated'])
+    expect(agentEvents.every((event) => event.actorId === person.id)).toBe(true)
+    expect(agentEvents.some((event) => event.itemId === 'i-1')).toBe(true)
+    expect(agentEvents.some((event) => event.itemId === 'i-2')).toBe(true)
+    expect(agentEvents.find((event) => event.kind === 'card.created')?.itemId).toBe(createdItem.id)
+  })
 })
 
 describe('the worked script', () => {

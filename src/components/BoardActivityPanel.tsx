@@ -4,6 +4,8 @@ import { PANEL_LAYER, PanelClose, usePanelLayer } from './item-panel/parts'
 import { cn } from '@/lib/utils'
 import { initialsOf, nameOfUser } from '@/domain/users'
 import type { BoardActivityEvent } from '@/domain/types'
+import { PersonAvatar } from './PersonAvatar'
+import { AgentVia } from './AgentVia'
 import { SEED_TODAY } from '@/domain/seed'
 import { isDemoWorkspace } from '@/lib/demo'
 import { fetchBoardActivity } from '@/lib/history'
@@ -164,6 +166,7 @@ export function BoardActivityPanel() {
                 <ul className="space-y-2">
                   {group.map((event) => {
                     const actor = actorName(event)
+                    const actorUser = event.actorId ? users.find((user) => user.id === event.actorId) : undefined
                     const card = cardFor(event)
                     const action =
                       event.kind === 'board.updated'
@@ -171,13 +174,21 @@ export function BoardActivityPanel() {
                         : CARD_ACTION[event.kind as keyof typeof CARD_ACTION]
                     return (
                       <li key={event.id} data-board-activity-row={event.kind} className="flex gap-2.5 rounded-xl bg-surface p-2.5 ring-1 ring-slate-200">
-                        <span
-                          className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-solid-slate-800 text-micro font-semibold text-white"
-                          title={actor}
-                          aria-hidden
-                        >
-                          {initialsOf(actor)}
-                        </span>
+                        {event.actorId ? (
+                          <PersonAvatar
+                            user={actorUser ?? { name: actor }}
+                            gone={!actorUser}
+                            className="mt-0.5"
+                          />
+                        ) : (
+                          <span
+                            className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-solid-slate-800 text-micro font-semibold text-white"
+                            title={actor}
+                            aria-hidden
+                          >
+                            {initialsOf(actor)}
+                          </span>
+                        )}
                         <div className="min-w-0 flex-1">
                           <p className="text-meta leading-snug text-slate-700">
                             <span className="font-semibold text-slate-900">{actor}</span>{' '}
@@ -202,11 +213,11 @@ export function BoardActivityPanel() {
                               <span className="text-slate-600"> · a card that has since been deleted</span>
                             ) : null}
                           </p>
-                          <p className="mt-0.5 text-micro text-slate-500">
+                          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro text-slate-500">
                             <time dateTime={new Date(event.at).toISOString()} title={new Date(event.at).toLocaleString()}>
                               {timeLabel(event.at)}
                             </time>
-                            {event.via ? ` · via ${event.via}` : ''}
+                            {event.via ? <AgentVia name={event.via} /> : null}
                           </p>
                         </div>
                       </li>

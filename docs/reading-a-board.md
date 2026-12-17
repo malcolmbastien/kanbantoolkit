@@ -254,7 +254,8 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   **Movement not loaded** rather than treating the initiative's creation as a movement, and there
   is no section-age clock until the work below can support one.
 - **Flow & History** is the item's own record of changes: every move, edit, exit-criteria tick,
-  block and link, with who and when.
+  block and link, with who and when, the author's photo, and — for an agent token — its name and
+  provider mark.
 
 Opening a card also brings it into view: the board scrolls the card into the middle of what is left
 beside the drawer. A card already in view is
@@ -283,7 +284,9 @@ Comments, lineage in Relationships and the Flow reading and record in Flow & His
 
 **Activity** in the board's secondary bar opens the board's own stream on the right. It is a
 reading of the board, not a second copy of a card: a card made, changed or deleted, and a change to
-the board's design or workflows, in one list with who did it and when. A card's many changes are
+the board's design or workflows, in one list with who did it and when. Changes made by an agent
+through `/api/v1` are recorded here too, carrying the token name and its provider mark beside the
+person's photo. A card's many changes are
 one **updated** row rather than a field-by-field diary — that detail belongs to the card's own
 **Flow & History** tab — and a card still on this board is a link into its drawer. A card that has since left
 the board is named in place without a link; a **deleted** card leaves the event and nothing else:

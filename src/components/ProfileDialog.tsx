@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { mySessions, revokeSession, signOutEverywhere, type SessionInfo } from '@/lib/sessions'
 import { useAuth } from '@/lib/auth'
 import { useDialogFocus } from '@/lib/useDialogFocus'
 import { useStore } from '@/store'
+import { TokenPanel } from './TokenPanel'
+import { ConnectAgent } from './ConnectAgent'
 
 /**
- * The profile a person owns.
- *
- * Name, picture, time zone and language — and nothing else. The address is shown and not offered,
- * because it is the address a provider vouched for; changing it here would be claiming one nobody
- * verified. The ways into the account are listed underneath, and the last one cannot be removed.
+ * The personal surface a person owns: the **Profile** tab is identity — name, picture, time zone,
+ * language, ways in and sessions — and the **Developer** tab holds the machine credentials and the
+ * one-click agent connection. The address is shown and not offered, because it is the address a
+ * provider vouched for; changing it here would be claiming one nobody verified. The ways into the
+ * account are listed underneath, and the last one cannot be removed.
  *
  * Every call fails soft: with no server there is no profile service, and the dialog says so rather
  * than the menu breaking.
@@ -103,8 +105,15 @@ const FIELD =
 const when = (value: string) =>
   new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
+type ProfileTab = 'profile' | 'developer'
+const PROFILE_TABS: Array<{ id: ProfileTab; label: string }> = [
+  { id: 'profile', label: 'Profile' },
+  { id: 'developer', label: 'Developer' },
+]
+
 export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved(): void }) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const [tab, setTab] = useState<ProfileTab>('profile')
   // The role decides which scopes a token may be minted for; the server decides again at mint.
   const account = useAuth((state) => state.user)
   // A modal like every other: the caret is in it until it closes, and then it goes back.
@@ -240,6 +249,21 @@ export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved()
     }
   }
 
+  const moveTab = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return
+    event.preventDefault()
+    const index = PROFILE_TABS.findIndex((entry) => entry.id === tab)
+    let next = index
+    if (event.key === 'ArrowRight') next = (index + 1) % PROFILE_TABS.length
+    else if (event.key === 'ArrowLeft') next = (index - 1 + PROFILE_TABS.length) % PROFILE_TABS.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = PROFILE_TABS.length - 1
+    const target = PROFILE_TABS[next]
+    if (!target) return
+    setTab(target.id)
+    requestAnimationFrame(() => document.getElementById(`profile-tab-${target.id}`)?.focus())
+  }
+
   async function unlink(identity: Identity) {
     setError(undefined)
     try {
@@ -256,7 +280,12 @@ export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved()
 
   return (
     <div ref={dialogRef} className="fixed inset-0 z-50 grid place-items-center bg-scrim/40 p-4" role="dialog" aria-modal="true" aria-label="Your profile">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-surface p-4 shadow-2xl ring-1 ring-slate-200">
+      <div
+        className={cn(
+          'max-h-[90vh] w-full overflow-y-auto rounded-xl bg-surface p-4 shadow-2xl ring-1 ring-slate-200',
+          tab === 'developer' ? 'max-w-2xl' : 'max-w-md',
+        )}
+      >
         <div className="flex items-center justify-between">
           <h2 className="text-body font-semibold text-slate-900">Your profile</h2>
           <button onClick={onClose} aria-label="Close" className="rounded p-1 text-slate-500 hover:bg-slate-100">
@@ -264,6 +293,41 @@ export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved()
           </button>
         </div>
 
+        <div
+          role="tablist"
+          aria-label="Profile sections"
+          aria-orientation="horizontal"
+          className="mt-3 flex gap-1 border-b border-slate-200"
+        >
+          {PROFILE_TABS.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              id={`profile-tab-${entry.id}`}
+              role="tab"
+              aria-selected={tab === entry.id}
+              aria-controls={`profile-panel-${entry.id}`}
+              tabIndex={tab === entry.id ? 0 : -1}
+              onClick={() => setTab(entry.id)}
+              onKeyDown={moveTab}
+              className={cn(
+                '-mb-px border-b-2 px-4 py-2 text-body font-medium transition',
+                tab === entry.id
+                  ? 'border-indigo-600 text-indigo-700'
+                  : 'border-transparent text-slate-600 hover:text-slate-900',
+              )}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+
+        <div
+          role="tabpanel"
+          id="profile-panel-profile"
+          aria-labelledby="profile-tab-profile"
+          hidden={tab !== 'profile'}
+        >
         {!profile && !error && <p className="mt-3 text-meta text-slate-600">Loading…</p>}
         {error && <p className="mt-3 rounded-md bg-rose-50 px-2 py-1 text-meta text-rose-800">{error}</p>}
 
@@ -436,6 +500,26 @@ export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved()
             </div>
           </div>
         )}
+        </div>
+
+        <div
+          role="tabpanel"
+          id="profile-panel-developer"
+          aria-labelledby="profile-tab-developer"
+          hidden={tab !== 'developer'}
+          className="mt-3 space-y-3"
+        >
+          {account ? (
+            <>
+              <div data-developer-tokens>
+                <TokenPanel role={account.role} instanceRole={account.instanceRole} />
+              </div>
+              <ConnectAgent />
+            </>
+          ) : (
+            <p className="text-meta text-slate-600">Sign in to manage agent credentials.</p>
+          )}
+        </div>
       </div>
     </div>
   )

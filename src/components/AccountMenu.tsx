@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Code2, ListChecks, LifeBuoy, LogOut, Settings2, ShieldCheck, UserRound } from 'lucide-react'
+import { ListChecks, LifeBuoy, LogOut, Settings2, ShieldCheck, UserRound } from 'lucide-react'
 import { useStore } from '@/store'
 
 // A dialog nobody has opened yet is not part of the first download — and neither is the sign-in
 // surface, which a person uses once and then never again.
 const ProfileDialog = lazy(() => import('./ProfileDialog').then((module) => ({ default: module.ProfileDialog })))
-const DeveloperDialog = lazy(() => import('./DeveloperDialog').then((module) => ({ default: module.DeveloperDialog })))
 const SignInPanel = lazy(() => import('./SignInPanel').then((module) => ({ default: module.SignInPanel })))
 import { loadAuth, signOut, useAuth } from '@/lib/auth'
 import { signedInAs } from '@/lib/identity'
@@ -48,7 +47,6 @@ export function AccountMenu() {
     // The preferences link in a digest arrives here: it names the profile, not the menu.
     return new URLSearchParams(window.location.search).get('profile') === '1'
   })
-  const [developerOpen, setDeveloperOpen] = useState(false)
   const [open, setOpen] = useState(() => {
     if (typeof window === 'undefined') return false
     const query = new URLSearchParams(window.location.search)
@@ -116,15 +114,6 @@ export function AccountMenu() {
             setProfileOpen(true)
           },
         },
-        {
-          key: 'developer',
-          icon: <Code2 size={phone ? 20 : 13} />,
-          label: 'Developer',
-          run: () => {
-            setOpen(false)
-            setDeveloperOpen(true)
-          },
-        },
         // Admin is the instance's own administration, so it is offered only to the people who have
         // it. The server checks again; this is the courtesy, not the rule.
         ...(auth.user.instanceRole === 'admin' || auth.user.role === 'admin'
@@ -188,11 +177,6 @@ export function AccountMenu() {
       {profileOpen && (
         <Suspense fallback={null}>
           <ProfileDialog onClose={() => setProfileOpen(false)} onSaved={() => void loadAuth()} />
-        </Suspense>
-      )}
-      {developerOpen && (
-        <Suspense fallback={null}>
-          <DeveloperDialog onClose={() => setDeveloperOpen(false)} />
         </Suspense>
       )}
     </>

@@ -10,7 +10,7 @@ import { can } from '../../src/domain/roles'
 import { itemBelongsElsewhere, readItem, readNotesMatching, readUsers, readWorkspace } from '../workspace/read'
 import { appendHistory } from '../workspace/write'
 import { emitItemChange } from '../events'
-import { auditWrite, boundedLimit, compactItem, newId, no, ok, pageOf, type OpCaller } from './shared'
+import { auditWrite, boundedLimit, compactItem, itemBoardIds, newId, no, ok, pageOf, recordBoardActivity, type OpCaller } from './shared'
 import type { ItemLogEntry } from '../../src/domain/types'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
@@ -75,6 +75,7 @@ export async function addNote(caller: OpCaller, itemId: string, body: NoteInput)
   // One trail row for the call, written with the note: a token's act that left no audit row would
   // be the one act the admin screen could not explain.
   await caller.db.batch([auditWrite(caller, 'item.note', itemId)])
+  await recordBoardActivity(caller, 'card.updated', itemId, await itemBoardIds(caller, itemId))
   return ok({ item: compactItem(current), entry })
 }
 

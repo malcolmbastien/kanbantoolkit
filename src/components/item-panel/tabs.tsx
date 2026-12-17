@@ -13,6 +13,7 @@ import type { LogPage } from '@/lib/history'
 import type { ItemLogEntry, User } from '@/domain/types'
 import { cn } from '@/lib/utils'
 import { PersonAvatar } from '../PersonAvatar'
+import { AgentVia } from '../AgentVia'
 import { Section } from '../ItemHierarchySections'
 import { whenLabel } from './parts'
 
@@ -72,7 +73,7 @@ export function CommentsTab({
                     </>
                   ) : null}
                   <span>{whenLabel(entry.at)}</span>
-                  {entry.via ? <span className="text-slate-500">· via {entry.via}</span> : null}
+                  {entry.via ? <AgentVia name={entry.via} /> : null}
                 </div>
                 <div
                   className="mt-1 text-meta leading-relaxed text-slate-700"
@@ -112,6 +113,7 @@ export function HistoryTab({
   loadEarlier,
   historyTotal,
   logLength,
+  userById,
   authorOf,
   logStyles,
 }: {
@@ -125,6 +127,7 @@ export function HistoryTab({
   loadEarlier: () => void
   historyTotal: number
   logLength: number
+  userById: (id: string) => User | undefined
   authorOf: (entry: ItemLogEntry) => string | undefined
   logStyles: Record<string, string>
 }) {
@@ -144,6 +147,7 @@ export function HistoryTab({
               // Landing in Done is the entry the whole history was heading for: it wears the
               // accent, so a delivered card's story ends visibly instead of in the same grey.
               const doneMove = entry.kind === 'moved' && entry.toStage === 'done'
+              const author = entry.by ? userById(entry.by) : undefined
               return (
                 <div
                   key={entry.id}
@@ -164,10 +168,25 @@ export function HistoryTab({
                       <span className="font-medium capitalize">{entry.kind}</span>
                       {entry.note ? ` — ${entry.note}` : ''}
                     </div>
-                    <div className="text-micro text-slate-600">
-                      {whenLabel(entry.at)}
-                      {authorOf(entry) ? ` · ${authorOf(entry)}` : ''}
-                      {entry.via ? <span className="text-slate-500"> · via {entry.via}</span> : null}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro text-slate-600">
+                      <span>{whenLabel(entry.at)}</span>
+                      {entry.by ? (
+                        <>
+                          <span aria-hidden>·</span>
+                          <PersonAvatar
+                            user={author ?? { name: authorOf(entry) ?? FORMER_MEMBER }}
+                            gone={!author}
+                            small
+                          />
+                          <span className="font-medium text-slate-700">{authorOf(entry) ?? FORMER_MEMBER}</span>
+                        </>
+                      ) : null}
+                      {entry.via ? (
+                        <>
+                          <span aria-hidden>·</span>
+                          <AgentVia name={entry.via} />
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 </div>

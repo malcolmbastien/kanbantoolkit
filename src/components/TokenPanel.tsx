@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, KeyRound, Plus } from 'lucide-react'
+import { Check, Copy, Plus } from 'lucide-react'
+import { AgentProviderIcon } from './AgentVia'
 import { SCOPE_ORDER, SCOPES, describeScopes, type Scope } from '@/domain/scopes'
 import { cn } from '@/lib/utils'
 import { mintFor, revokeFor, scopeChoices, tokensFor, type TokenInfo } from '@/lib/tokens'
@@ -226,8 +227,8 @@ export function TokenPanel({
               )}
             >
               <span className="min-w-0">
-                <span className="flex items-center gap-1 truncate">
-                  <KeyRound size={11} className="shrink-0 text-slate-400" />
+                <span className="flex items-center gap-1.5 truncate">
+                  <AgentProviderIcon name={token.name} />
                   <span className="truncate font-medium">{token.name}</span>
                   {live ? null : <span className="shrink-0 text-micro">revoked or expired</span>}
                 </span>

@@ -814,7 +814,11 @@ export function ItemPanel({ itemId }: Props) {
     today,
     now,
   })
-  const openWarningRow = warnings.find((w) => w.key === openWarning)
+  // The blocked state owns one callout in the header, so the warning summary lists only the
+  // remaining findings rather than counting the blocker twice.
+  const shownWarnings = warnings.filter((w) => w.key !== 'own-blocked')
+  const shownCardWarnings = cardWarnings.filter((w) => w.key !== 'blocked')
+  const openWarningRow = shownWarnings.find((w) => w.key === openWarning)
 
   /**
    * The hierarchy reading above the children: the rollup, the risks the health rules and the card
@@ -1589,13 +1593,7 @@ export function ItemPanel({ itemId }: Props) {
               On {itemBoard.name}
             </span>
           )}
-          {!locked && (item.blocked ? (
-            <button type="button" onClick={() => unblockItem(item.id)} className="tap group ml-auto flex shrink-0 items-center justify-end">
-              <span className="flex items-center gap-1 rounded-lg bg-solid-rose-600 px-2 py-1 text-meta font-semibold text-white transition group-hover:bg-solid-rose-700">
-                <Ban size={12} aria-hidden /> Unblock
-              </span>
-            </button>
-          ) : (
+          {!locked && !item.blocked && (
             <button
               type="button"
               onClick={() => setBlockOpen((o) => !o)}
@@ -1613,13 +1611,45 @@ export function ItemPanel({ itemId }: Props) {
                 <Flag size={12} aria-hidden /> Mark blocked
               </span>
             </button>
-          ))}
+          )}
         </div>
 
-        {!archived && item.blocked && item.blockedReason && (
-          <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-meta text-rose-800 ring-1 ring-rose-200">
-            {item.blockedReason}
-          </p>
+        {/* The title is the panel's heading: the one thing at the size the reading happens at. */}
+        <input
+          ref={titleRef}
+          value={item.title}
+          disabled={locked}
+          onFocus={() => startTextEdit(item.id, 'title', item.title)}
+          onBlur={() => endTextEdit('title')}
+          onChange={(e) => setItemFields(item.id, { title: e.target.value })}
+          aria-label="Title"
+          className="mt-2 w-full rounded-lg border border-transparent bg-transparent text-heading font-semibold leading-snug text-slate-900 transition hover:border-slate-200 focus:border-indigo-300 focus:outline-none pointer-coarse:min-h-11"
+        />
+
+        {!archived && item.blocked && (
+          <div
+            data-blocked-callout
+            className="mt-2 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2 text-rose-900 ring-1 ring-rose-200"
+          >
+            <Ban size={14} className="mt-0.5 shrink-0 text-rose-600" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-meta font-semibold leading-snug">Blocked</p>
+              {item.blockedReason && (
+                <p data-blocked-reason className="mt-0.5 break-words text-meta leading-snug text-rose-800">
+                  {item.blockedReason}
+                </p>
+              )}
+            </div>
+            {!locked && (
+              <button
+                type="button"
+                onClick={() => unblockItem(item.id)}
+                className="tap flex shrink-0 items-center gap-1 rounded-md border border-rose-300 bg-surface px-2 py-1 text-meta font-medium text-rose-700 transition hover:bg-rose-100"
+              >
+                <Ban size={12} aria-hidden /> Unblock
+              </button>
+            )}
+          </div>
         )}
         {!archived && blockOpen && !item.blocked && (
           <div className="mt-2 flex items-center gap-1.5">
@@ -1649,18 +1679,6 @@ export function ItemPanel({ itemId }: Props) {
             </button>
           </div>
         )}
-
-        {/* The title is the panel's heading: the one thing at the size the reading happens at. */}
-        <input
-          ref={titleRef}
-          value={item.title}
-          disabled={locked}
-          onFocus={() => startTextEdit(item.id, 'title', item.title)}
-          onBlur={() => endTextEdit('title')}
-          onChange={(e) => setItemFields(item.id, { title: e.target.value })}
-          aria-label="Title"
-          className="mt-2 w-full rounded-lg border border-transparent bg-transparent text-heading font-semibold leading-snug text-slate-900 transition hover:border-slate-200 focus:border-indigo-300 focus:outline-none pointer-coarse:min-h-11"
-        />
 
         {/* One row, always: a label never breaks onto a second line, and a strip wider than the
             panel scrolls sideways rather than wrapping. */}
@@ -1760,16 +1778,16 @@ export function ItemPanel({ itemId }: Props) {
             {/* Warnings first, because that is what they are for: the card's badge row says
                 something is wrong, and this says how much and takes you to it. One chip per
                 signal — the summary — and the work behind a chip on request. */}
-            {isInitiative && !archived && warnings.length > 0 && (
+            {isInitiative && !archived && shownWarnings.length > 0 && (
               <section
                 data-card-warnings
-                aria-label={`${warnings.length} warning${warnings.length === 1 ? '' : 's'}`}
+                aria-label={`${shownWarnings.length} warning${shownWarnings.length === 1 ? '' : 's'}`}
                 className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200"
               >
                 <div className="flex items-center gap-2">
                   <span className="flex items-center gap-1.5 text-meta font-semibold text-amber-900">
                     <TriangleAlert size={14} className="shrink-0" />
-                    {warnings.length} {warnings.length === 1 ? 'warning' : 'warnings'}
+                    {shownWarnings.length} {shownWarnings.length === 1 ? 'warning' : 'warnings'}
                   </span>
                   {somewhereToGo && (
                     <button
@@ -1783,7 +1801,7 @@ export function ItemPanel({ itemId }: Props) {
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {warnings.map((w) => (
+                  {shownWarnings.map((w) => (
                     <button
                       key={w.key}
                       onClick={() => setOpenWarning(openWarning === w.key ? null : w.key)}
@@ -1834,20 +1852,20 @@ export function ItemPanel({ itemId }: Props) {
               </section>
             )}
 
-            {!isInitiative && !archived && cardWarnings.length > 0 && (
+            {!isInitiative && !archived && shownCardWarnings.length > 0 && (
               <section
                 data-card-warnings
-                aria-label={`${cardWarnings.length} warning${cardWarnings.length === 1 ? '' : 's'}`}
+                aria-label={`${shownCardWarnings.length} warning${shownCardWarnings.length === 1 ? '' : 's'}`}
                 className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200"
               >
                 <div className="flex items-center gap-2">
                   <span className="flex items-center gap-1.5 text-meta font-semibold text-amber-900">
                     <TriangleAlert size={14} className="shrink-0" />
-                    {cardWarnings.length} {cardWarnings.length === 1 ? 'warning' : 'warnings'}
+                    {shownCardWarnings.length} {shownCardWarnings.length === 1 ? 'warning' : 'warnings'}
                   </span>
                 </div>
                 <ul className="mt-2 space-y-1.5">
-                  {cardWarnings.map((warning) => (
+                  {shownCardWarnings.map((warning) => (
                     <li key={warning.key} data-card-warning={warning.key} className="flex flex-wrap items-start gap-1.5">
                       <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[warning.tone], 'shrink-0')}>{warning.label}</span>
                       <span className="min-w-0 flex-1 text-meta leading-snug text-slate-700">{warning.why}</span>
@@ -2960,6 +2978,7 @@ export function ItemPanel({ itemId }: Props) {
             loadEarlier={loadEarlier}
             historyTotal={historyTotal}
             logLength={log.length}
+            userById={userById}
             authorOf={authorOf}
             logStyles={LOG_STYLES}
           />

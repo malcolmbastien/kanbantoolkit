@@ -1,0 +1,4 @@
+Agent provider icons are from @lobehub/icons-static-svg v1.107.0
+https://github.com/lobehub/lobe-icons
+Copyright LobeHub <i@lobehub.com>
+Licensed under the MIT License.

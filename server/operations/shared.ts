@@ -17,6 +17,7 @@ import type { Database, Statement } from '../db'
 import { randomToken } from '../auth/oauth'
 import type { AuthUser } from '../auth/session'
 import { heldByOther } from '../workspace/locks'
+import { writeBoardActivity } from '../workspace/activity'
 import type { Role } from '../../src/domain/roles'
 import type { Scope } from '../../src/domain/scopes'
 import type { Board, BoardFlow, Item, ItemLogEntry, Lane, Placement } from '../../src/domain/types'
@@ -175,6 +176,42 @@ export const auditWrite = (caller: OpCaller, operation: string, target: string, 
   })
 
 export const newId = (prefix = 'i') => `${prefix}_${randomToken(9)}`
+
+/**
+ * Record one board-activity row for a write made through a token.
+ *
+ * The app feeds the stream from the browser as each change is accepted; an agent has no browser,
+ * so its operations write the same rows at the server seam. The actor is the token's owner and the
+ * token's name travels as `via`, which is what turns "Malcolm updated a card" into "Malcolm via
+ * OpenCode updated a card" in the board's Activity drawer.
+ */
+export async function recordBoardActivity(
+  caller: OpCaller,
+  kind: 'card.created' | 'card.updated' | 'card.deleted',
+  itemId: string | undefined,
+  boardIds: Iterable<string>,
+): Promise<void> {
+  for (const boardId of new Set(boardIds)) {
+    if (!boardId) continue
+    await writeBoardActivity(
+      caller.db,
+      caller.workspaceId,
+      boardId,
+      { event: { id: newId('ba'), boardId, kind, ...(itemId ? { itemId } : {}) } },
+      caller.user.id,
+      caller.tokenName,
+    )
+  }
+}
+
+/** The boards an item is placed on, for a board-activity row after a content change. */
+export async function itemBoardIds(caller: OpCaller, itemId: string): Promise<string[]> {
+  const rows = await caller.db.all<{ board_id: string }>(
+    'SELECT DISTINCT board_id FROM placements WHERE workspace_id = ?1 AND item_id = ?2',
+    [caller.workspaceId, itemId],
+  )
+  return rows.map((row) => row.board_id)
+}
 
 export const editedEntry = (context: { id: () => string; at: number; by: string }, what: string): ItemLogEntry => ({
   id: context.id(),

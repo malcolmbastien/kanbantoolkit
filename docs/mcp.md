@@ -3,8 +3,10 @@
 Kanban Toolkit speaks [Model Context Protocol](https://modelcontextprotocol.io), so an agent can read and
 write your board on your behalf. The tools are named after things a person does on the board, they
 call the same operations as [`/api/v1`](rest-api.md), and the same domain rules decide them. A move an
-agent makes is a move: a WIP limit can refuse it, it is recorded in the item's history, and the
-history says whose token made it.
+agent makes is a move: a WIP limit can refuse it, it is recorded in the item's history and the
+Board Activity stream, and both name the token beside the person. The audit log keeps a token write
+as an `api.write` row naming the operation and token. History and activity entries also carry the
+person's photo and a small mark for the provider the token was named after.
 
 This page is for someone who runs an instance and wants an agent to work on it. The project's
 contributor rules are in [`AGENTS.md`](../AGENTS.md).
@@ -33,7 +35,7 @@ in the image.
 
 A token is a secret that identifies you to the instance.
 
-**From the app.** Sign in, open **Developer → Connect an agent** in your account menu, choose a name, and choose whether the
+**From the app.** Sign in, open **Profile → Developer → Connect an agent**, choose a name, and choose whether the
 agent may write. The app shows the configuration with the secret in it, once.
 
 - Read-only mints `boards:read`, `items:read`, `people:read` and `items:comment`.

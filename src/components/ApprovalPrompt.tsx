@@ -112,7 +112,7 @@ export function ApprovalPrompt({ code: given }: { code?: string }) {
           {done ? (
             <p className="text-meta text-slate-700">
               Approved. You can close this tab and go back to the tool — it has the credential now, and it
-              will show up under <span className="font-medium">Machines and agents</span> in your profile.
+              will show up under <span className="font-medium">Profile → Developer</span>.
             </p>
           ) : (
             <>
