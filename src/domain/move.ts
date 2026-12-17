@@ -16,8 +16,9 @@
  * - **wrong workflow** — a card does not live in an initiatives cell, and an initiative does not
  *   live in a card lane. A board may carry several cards flows, so the refusal is about the
  *   *kind* of the target's tree, never about which tree it is.
- * - **exit criteria** — a card may not leave a cell while one of that cell's criteria is unticked.
- *   Moving within the cell is a position and passes; a tick belongs to the card and stays on it.
+ * - **exit criteria** — a card may not move forward out of a cell while one of that cell's criteria
+ *   is unticked. Moving backward, or within the cell, passes; a tick belongs to the card and stays
+ *   on it.
  * - **WIP** — `block` refuses; `justify` holds until a reason arrives, and the *place the gesture
  *   offered* is carried with the hold so answering lands the card where it was put rather than at
  *   the end of the lane.
@@ -32,7 +33,7 @@
 import { canPlaceInSection, rollupOf, type Graph } from './derive'
 import { exitCriteriaBlock } from './exitCriteria'
 import { kindOf } from './flows'
-import { effectiveLaneKind, effectiveStage, laneNameAt, lanePath, nextRank, placementsInOrder, subtreeIds } from './lanes'
+import { effectiveLaneKind, effectiveStage, laneNameAt, lanePath, movesBackward, nextRank, placementsInOrder, subtreeIds } from './lanes'
 import type { Board, BoardFlow, Item, ItemLogEntry, Lane, Placement } from './types'
 
 /** The state a move reads. Exactly this and no more, so a caller can pass a snapshot. */
@@ -245,10 +246,11 @@ export function moveCard(slice: MoveSlice, input: MoveInput, context: MoveContex
     }
   }
 
-  // Leaving a cell asks for its exit criteria first: a reason for a full destination cannot waive
-  // what the cell the card is still in asks of it.
-  if (existing) {
-    const blocked = exitCriteriaBlock(item, slice.lanes.find((l) => l.id === existing.laneId))
+  // Moving forward out of a cell asks for its exit criteria first: going back to an earlier stage
+  // is allowed, and a reason for a full destination cannot waive what the cell the card is leaving
+  // forward asks of it.
+  if (existing && !movesBackward(slice.lanes, existing.laneId, lane.id)) {
+    const blocked = exitCriteriaBlock(item, slice.lanes, existing.laneId)
     if (blocked) {
       return {
         kind: 'refused',

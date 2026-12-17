@@ -528,9 +528,17 @@ test('backlog health is read apart from the delivery figures', async ({ page }) 
   const view = page.locator('[data-flow-view]')
 
   // The demo board carries work still in Backlog: its count and age are shown as their own
-  // reading, beside — never inside — the lead, cycle and efficiency figures above them.
+  // reading, beside — never inside — the lead, cycle and efficiency figures above them, as
+  // three labelled metrics on one aligned row.
   const health = view.locator('[data-backlog-health]')
-  await expect(health).toContainText(/Backlog health/)
-  await expect(health).toContainText(/waiting · median age \d/)
-  await expect(health).toContainText(/oldest \d/)
+  await expect(health).toContainText('Backlog health')
+  await expect(health.locator('[data-backlog-metric="waiting"]')).toContainText(/\d+cards?/)
+  await expect(health.locator('[data-backlog-metric="median-age"]')).toContainText(/\d+(\.\d+)?d/)
+  await expect(health.locator('[data-backlog-metric="oldest"]')).toContainText(/\d+(\.\d+)?d/)
+  const metrics = health.locator('[data-backlog-metric]')
+  await expect(metrics).toHaveCount(3)
+  const tops = await metrics.evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().top)),
+  )
+  expect(new Set(tops).size, 'the three backlog readings share one row').toBe(1)
 })

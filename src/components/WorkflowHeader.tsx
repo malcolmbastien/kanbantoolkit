@@ -13,7 +13,8 @@ import { FlowMark } from './FlowAppearance'
  * all the same thing to a reader: a named flow with a body beneath it. They used to be drawn in
  * several places, and drifted — a program board's headers were a rule rather than a shelf, so the
  * same workflow looked like a different kind of object depending on which board carried it. The
- * chrome lives here once; only the mark's colour and icon and the slots change.
+ * chrome lives here once; only the mark's colour and icon, an optional own surface, a fixed mark
+ * for a workflow that is not a board flow, and the slots change.
  *
  * The header is sticky by default: a flow can be taller than the board, and its name has to stay
  * in view while its columns scroll under it.
@@ -37,11 +38,13 @@ export function WorkflowHeader({
   onToggle,
   color,
   icon,
+  mark,
   title,
   description,
   right,
   titleId,
   sticky = true,
+  surface,
   appearanceEditor,
 }: {
   /** The workflow's own name, used for the fold control's accessible label. */
@@ -49,9 +52,14 @@ export function WorkflowHeader({
   collapsed?: boolean
   onToggle?: (button: HTMLButtonElement) => void
   /** The mark's colour: the workflow's own choice, or its board-kind default. */
-  color: string
+  color?: string
   /** The mark's optional glyph, from the curated set. */
   icon?: string
+  /**
+   * A fixed mark for a workflow that is not the board's own — the boundary lens. It replaces
+   * the editable flow mark and has no colour or icon picker.
+   */
+  mark?: ReactNode
   /** The heading itself. A ReactNode because a flow's name is edited in place. */
   title: ReactNode
   /** The colour and icon pickers, shown in Edit layout. */
@@ -62,6 +70,8 @@ export function WorkflowHeader({
   right?: ReactNode
   titleId?: string
   sticky?: boolean
+  /** A ground and border of the workflow's own, instead of the shared neutral shelf. */
+  surface?: string
 }) {
   return (
     <div
@@ -69,13 +79,19 @@ export function WorkflowHeader({
       className={cn(
         // Wraps only for the column strip: on a handheld screen a flow's columns are named on a second
         // line of the same sticky shelf, and in a wide window that line is empty and takes no room.
-        'flex min-h-flow-head flex-wrap items-center justify-between gap-x-2 rounded-md border border-slate-200/70 bg-surface/80 px-1.5 backdrop-blur-sm',
+        // No backdrop-filter here: it would become the containing block for the fixed colour and
+        // icon pickers inside the header and place them far from their trigger.
+        'flex min-h-flow-head flex-wrap items-center justify-between gap-x-2 rounded-md border px-1.5',
+        surface ?? 'border-slate-200/70 bg-surface',
         sticky && 'sticky top-0 z-20',
+        // Each header is its own stacking context; raise the one whose picker is open so its
+        // panel paints in front of every other sticky workflow header.
+        'has-[[data-picker-panel]]:z-30',
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
         {onToggle && <WorkflowToggle name={name} collapsed={collapsed ?? false} onToggle={onToggle} className="h-6 w-6" />}
-        <FlowMark color={color} icon={icon} />
+        {mark ?? (color ? <FlowMark color={color} icon={icon} /> : null)}
         <h2
           id={titleId}
           className="flex shrink-0 items-center text-meta font-semibold text-slate-800"

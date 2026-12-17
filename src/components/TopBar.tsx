@@ -416,8 +416,6 @@ function WideTopBar(props: TopBarProps) {
               <Pencil size={13} /> <BarLabel>Edit layout</BarLabel>
             </button>
           ))}
-        <ThemeToggle className="hidden lg:flex" />
-
         {boardActive && !editMode && maySettings && (
           <button
             onClick={onOpenBoardSettings}
@@ -427,6 +425,7 @@ function WideTopBar(props: TopBarProps) {
             <Settings size={13} /> <BarLabel>Board settings</BarLabel>
           </button>
         )}
+        <ThemeToggle className="hidden lg:flex" />
 
         <div
           ref={moreRef}

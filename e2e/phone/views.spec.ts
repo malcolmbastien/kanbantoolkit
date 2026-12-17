@@ -239,7 +239,7 @@ test("a board's description by touch", async ({ page }) => {
   await expect(text).toBeHidden()
 })
 
-test("a column's policy by touch", async ({ page }) => {
+test("a column's info by touch", async ({ page }) => {
   await page.goto(board())
   await expect(page.locator('[data-board-toolbar]')).toBeVisible()
   const policy = 'Pull from the left, oldest first.'
@@ -256,7 +256,7 @@ test("a column's policy by touch", async ({ page }) => {
   )
   await page.reload()
   await page.waitForLoadState('networkidle')
-  const info = page.locator('section[data-flow-name="Cards"] [data-column-id]').first().getByRole('button', { name: 'Lane policy' }).first()
+  const info = page.locator('section[data-flow-name="Cards"] [data-column-id]').first().getByRole('button', { name: 'Lane info' }).first()
   const tip = page.getByRole('tooltip').filter({ hasText: policy })
   await info.tap()
   await expect(tip).toBeVisible()

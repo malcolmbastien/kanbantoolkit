@@ -32,8 +32,8 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
 **Mini → Compact → Summary → Full**.
 
 - **Full** is the card described on this page — every field, badge and control. When its cell lists
-  exit criteria, the checklist sits in a new section below the card footer; each row ticks its
-  criterion directly without opening or dragging the card.
+  exit criteria — its own or a parent lane's — the checklist sits in a new section below the card
+  footer; each row ticks its criterion directly without opening or dragging the card.
 - **Compact** is one line per card: a type-coloured edge, the title, a blocked badge or warning
   triangle where needed, a compact exit-criteria chip (icon and ticked/total counts) when its cell
   lists any, an initiative's percentage, the due chip (its words show where the row is wide
@@ -79,10 +79,11 @@ ticked; its title names the counts and what remains. A blocked card's band is ro
 surface; a done card's is grey; a card with nothing in its foot draws no band rather than an empty
 one.
 
-A move a card cannot make because its cell's exit criteria are unticked springs back and raises a
-visible notice above the board's foot — above the bulk bar while a selection is active — naming the
-card (or the number of cards for a bulk move), the cell and the unticked criteria. It dismisses
-itself after a short timer; Dismiss, its X, ticking a criterion or opening the card closes it sooner.
+A forward move a card cannot make because its cell's exit criteria are unticked springs back and
+raises a visible notice above the board's foot — above the bulk bar while a selection is active —
+naming the card (or the number of cards for a bulk move), the cell and the unticked criteria. Moving
+a card backwards to an earlier stage is allowed. The notice dismisses itself after a short timer;
+Dismiss, its X, ticking a criterion or opening the card closes it sooner.
 
 The level changes only the drawing. The same items are in the same cells, with the same counts, WIP,
 filters, search, selection, drag, card menu and keyboard moves. It is remembered in this
@@ -395,7 +396,10 @@ their children.
 ## Dependencies from other boards — linked work
 
 Some work waits on something that lives on **another board**. The **Dependencies from other boards** section
-below the cards is where that edge is read.
+below the cards is where that edge is read. Its header wears a warm amber ground and border and a
+fixed chain-link mark instead of the dot board flows use, so the section reads as an external lens
+rather than another lane tree. The boundary workflow is not customizable: it has no colour or icon
+picker even in **Edit layout**.
 
 <img src="img/guide/boundary-workflow.webp" alt="The dependencies-from-other-boards workflow, with external items in their stages and the cards here that wait on them" width="1000">
 
@@ -415,7 +419,8 @@ and the cards here that wait on it are named beside it.*
 - External dependency cards follow the board's **Detail** level: **Full** names the dependent
   cards, **Summary** keeps the type, title, home board and dependent count, **Compact** is one line
   with the title and home board, and **Mini** is a type-coloured tile. Selection and the **linked**
-  badge work at every level.
+  badge work at every level; the badge wears the same connector icon as an initiative card's
+  connections badge.
 - Selecting an external dependency card — the one wearing the **linked** badge — draws the same
   dependency string the Connections lens draws for each open link: from the card here that waits to
   the external card, with the circle on the waiting card and the arrow on the external card. It also

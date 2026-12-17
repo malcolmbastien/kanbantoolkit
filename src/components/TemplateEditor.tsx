@@ -807,6 +807,7 @@ function Lane({
             rename={(name) => apply(templateRenameLane(template, lane.key, name))}
             setWip={(w) => apply(templateSetLaneWip(template, lane.key, w))}
             setKind={flowKind === 'cards' ? (k) => apply(templateSetLaneKind(template, lane.key, k)) : undefined}
+            effectiveKind={flowKind === 'cards' ? effectiveTemplateLaneKind(template, lane.key) : undefined}
             setPolicy={(text) => apply(templateSetLanePolicy(template, lane.key, text))}
             nameFixed={fixedName}
             wipHidden={flowKind === 'initiatives'}

@@ -34,7 +34,7 @@ export const FOOT_CHIP = 'py-px leading-4'
 export function exitCriteriaLabel(progress: CriteriaProgress): string {
   const remaining = Math.max(0, progress.total - progress.done)
   if (remaining === 0) return `Exit criteria ${progress.done} of ${progress.total} ticked — ready to move on`
-  return `Exit criteria ${progress.done} of ${progress.total} ticked — ${remaining} remaining before this card can leave its cell`
+  return `Exit criteria ${progress.done} of ${progress.total} ticked — ${remaining} remaining before this card can move forward`
 }
 
 /**

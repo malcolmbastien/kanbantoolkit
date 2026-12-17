@@ -188,7 +188,7 @@ Writes:
 | --- | --- | --- |
 | `create_item` | `items:write` | a board, lane, type, parent, tag or assignee that does not exist; a lane of the wrong kind of flow; a `size`, because boards count issues, not points; a `createdById`, because the server records the creator |
 | `update_item` | `items:write` | a missing or stale `baseRev`, returning the current item; a change of type into or out of Initiative or Sub-task (`invalid`); a `size`; a `createdById`; a parent that is not an initiative, or would make a cycle; a card a person has open (`423`) |
-| `move_item` | `items:write` | a card leaving a cell with unticked exit criteria; a `block` lane at its limit; a `justify` lane without a reason; a card into an initiatives cell, or an initiative into a cards cell; an initiative across its section |
+| `move_item` | `items:write` | a card moving forward out of a cell with unticked exit criteria; a `block` lane at its limit; a `justify` lane without a reason; a card into an initiatives cell, or an initiative into a cards cell; an initiative across its section |
 | `convert_to_initiative` | `items:write` | an item that is already an initiative; a filed-away card; a portfolio board; a card not placed on that board; a board with no initiatives cell for the card's stage |
 | `set_parent` | `items:write` | a parent that is not an initiative, the item itself, or one of its own descendants |
 | `add_dependency` | `items:write` | a self-link, a link along the decomposition (parent or descendant), a link that would close a loop, or a dependent item a person has open (`423`) |
@@ -236,7 +236,7 @@ read:
 
 | Code | Meaning | What to do |
 | --- | --- | --- |
-| `exit_criteria_open` | the card’s current cell has unticked exit criteria | tick them in the card, then move again |
+| `exit_criteria_open` | the card is moving forward out of a cell with unticked exit criteria | tick them in the card, then move again — or move it backwards to an earlier stage |
 | `wip_blocked` | the lane is full, and its board does not let work over the limit | move elsewhere, or ask someone to free space |
 | `reason_required` | the lane needs a reason to accept the card | repeat the move with the reason |
 | `section_fixed` | an initiative cannot leave its section | move it within the section |

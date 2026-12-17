@@ -481,6 +481,12 @@ export const WIP_SURFACE = {
  * board type reads from the work itself: Team = green, Program = blue,
  * Portfolio = violet.
  */
+/**
+ * The external-dependencies workflow's header ground. It is a lens over other boards' work, not a
+ * third lane tree, so it wears its own warm shelf rather than the neutral one every board flow shares.
+ */
+export const BOUNDARY_WORKFLOW_HEADER = 'border-amber-300 bg-amber-100'
+
 export const BAND_ACCENT: Record<
   BoardBand,
   {

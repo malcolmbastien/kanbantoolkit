@@ -56,10 +56,31 @@ test('a workflow’s colour and icon are chosen in edit mode and persist', async
 
   await editBoard(page)
   await expect(page.getByRole('button', { name: /^Initiatives workflow colour:/ })).toBeVisible()
-  await cards.getByRole('button', { name: /^Cards colour:/ }).click()
+  const colourTrigger = cards.getByRole('button', { name: /^Cards colour:/ })
+  const colourTriggerBox = (await colourTrigger.boundingBox())!
+  await colourTrigger.click()
+  const colourPanel = page.getByRole('group', { name: 'Cards colour presets' })
+  await expect(colourPanel).toBeVisible()
+  // The open header is raised above the other sticky workflow headers while its picker shows.
+  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '30')
+  await expect(page.locator('[data-workflow="boundary"] [data-flow-header]')).toHaveCSS('z-index', '20')
+  const colourPanelBox = (await colourPanel.boundingBox())!
+  expect(colourPanelBox.y - (colourTriggerBox.y + colourTriggerBox.height)).toBeGreaterThanOrEqual(0)
+  expect(colourPanelBox.y - (colourTriggerBox.y + colourTriggerBox.height)).toBeLessThan(20)
+  expect(Math.abs(colourPanelBox.x - colourTriggerBox.x)).toBeLessThan(20)
   await page.getByRole('button', { name: 'Rose' }).click()
-  await cards.getByRole('button', { name: /^Cards: No icon/ }).click()
-  await page.getByRole('group', { name: 'Cards icon' }).getByRole('button', { name: 'Bug icon' }).click()
+  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '20')
+  const iconTrigger = cards.getByRole('button', { name: /^Cards: No icon/ })
+  const iconTriggerBox = (await iconTrigger.boundingBox())!
+  await iconTrigger.click()
+  const iconPanel = page.getByRole('group', { name: 'Cards icon' })
+  await expect(iconPanel).toBeVisible()
+  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '30')
+  const iconPanelBox = (await iconPanel.boundingBox())!
+  expect(iconPanelBox.y - (iconTriggerBox.y + iconTriggerBox.height)).toBeGreaterThanOrEqual(0)
+  expect(iconPanelBox.y - (iconTriggerBox.y + iconTriggerBox.height)).toBeLessThan(20)
+  await iconPanel.getByRole('button', { name: 'Bug icon' }).click()
+  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '20')
   await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#f43f5e')
   await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'bug')
   await saveBoard(page)

@@ -712,7 +712,6 @@ function Cell({
   const renameLane = useStore((s) => s.renameLane)
   const setLaneWip = useStore((s) => s.setLaneWip)
   const setLaneDescription = useStore((s) => s.setLaneDescription)
-  const askConfirm = useStore((s) => s.askConfirm)
   const toggleCollapse = useStore((s) => s.toggleCollapse)
   const collapsedLanes = useStore((s) => s.collapsedLanes)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -764,19 +763,6 @@ function Cell({
     : atLimit
       ? `At its limit — ${count} of ${lane.wipLimit}; the next initiative would exceed it`
       : `${count} initiative${count === 1 ? '' : 's'}${isSection && lane.wipLimit !== undefined ? ` of ${lane.wipLimit}` : ''}`
-  const removeWithConfirm = () => {
-    const kids = leavesUnder(lanes, lane.id).filter((l) => l.id !== lane.id)
-    const target = kids[0]
-    askConfirm({
-      title: `Remove ${lane.name || 'this cell'}?`,
-      body: target
-        ? `Its initiatives move to "${target.name}", and the cell is deleted.`
-        : 'Its initiatives move to a neighbouring cell, and the cell is deleted.',
-      confirmLabel: 'Remove',
-      onConfirm: () => removeLane(lane.id),
-    })
-  }
-
   // A folded section is a vertical strip; a folded cell of one is horizontal, because that is
   // how it sits. Same strip as the cards workflow, and the same accent, so a folded column
   // reads as the column it is on either surface.
@@ -1008,7 +994,7 @@ function Cell({
           setPolicy={(text) => setLaneDescription(lane.id, text)}
           remove={() => {
             setSettingsOpen(false)
-            removeWithConfirm()
+            removeLane(lane.id)
           }}
         />
       )}

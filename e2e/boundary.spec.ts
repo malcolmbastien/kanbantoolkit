@@ -28,6 +28,39 @@ test('boundary work is a workflow below the cards, in the four typed stages', as
   await expect(workflow.locator('[data-card-id]')).toHaveCount(0)
   // The band says what it is: linked work from other boards.
   await expect(workflow.getByRole('heading', { name: 'Dependencies from other boards' })).toBeVisible()
+
+  // Its header wears its own warm ground, distinct from the neutral shelf of the board's flows,
+  // and a fixed chain-link mark in place of the orange dot.
+  const boundaryHeader = workflow.locator('[data-flow-header]')
+  const cardsHeader = page.locator('[data-flow-band]').first().locator('[data-flow-header]')
+  const background = (locator: typeof boundaryHeader) => locator.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const boundaryBackground = await background(boundaryHeader)
+  expect(boundaryBackground).not.toBe(await background(cardsHeader))
+  expect(boundaryBackground).not.toBe('rgba(0, 0, 0, 0)')
+  const mark = workflow.locator('[data-boundary-mark]')
+  await expect(mark).toHaveAttribute('data-flow-mark', '')
+  await expect(mark.locator('svg')).toBeVisible()
+  await expect(mark).not.toHaveAttribute('data-flow-color')
+  await expect(mark).not.toHaveAttribute('data-flow-icon')
+})
+
+test('the boundary header uses a fixed dependency mark and is not customizable', async ({ page }) => {
+  await openBoard(page)
+  const workflow = page.locator('[data-workflow="boundary"]')
+  const header = workflow.locator('[data-flow-header]')
+  await expect(header.getByRole('heading', { name: 'Dependencies from other boards' })).toBeVisible()
+  await expect(header.locator('[data-boundary-mark] svg')).toBeVisible()
+
+  // Edit layout gives board flows their colour and icon pickers, but never the boundary header.
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await expect(page.getByRole('button', { name: /^Cards colour:/ })).toBeVisible()
+  await expect(header.getByRole('button', { name: /^Dependencies from other boards colour:/ })).toHaveCount(0)
+  await expect(header.getByRole('button', { name: /^Dependencies from other boards:/ })).toHaveCount(0)
+  // The mark is unchanged while editing and after leaving edit mode.
+  await expect(header.locator('[data-boundary-mark] svg')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(header.locator('[data-boundary-mark] svg')).toBeVisible()
+  await expect(header.getByRole('button', { name: /^Dependencies from other boards colour:/ })).toHaveCount(0)
 })
 
 test('an external item with no type or kind wears no accent or type badge', async ({ page }) => {
@@ -97,12 +130,16 @@ test('a dependency card names the cards here that wait on it, and each counts wh
   await title.click()
   await expect(title).toHaveAttribute('aria-pressed', 'true')
   await expect(identity).toContainText('linked')
+  const linkedBadge = identity.locator('[data-boundary-linked]')
+  await expect(linkedBadge.locator('svg.lucide-arrow-left-right')).toHaveCount(1)
+  await expect(linkedBadge.locator('svg')).toHaveCount(1)
   // Unrelated cards recede while the relationship is the thing being read.
   await expect(page.locator('[data-card-id="st-usage-billing"]')).toHaveClass(/opacity-40/)
 
   // The same face clears it: one control, two states.
   await title.click()
   await expect(title).toHaveAttribute('aria-pressed', 'false')
+  await expect(identity.locator('[data-boundary-linked]')).toHaveCount(0)
   await expect(page.locator('[data-card-id="st-usage-billing"]')).not.toHaveClass(/opacity-40/)
 
   // Keyboard: the name is a button, so Enter does what the click did.

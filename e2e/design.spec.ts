@@ -141,7 +141,7 @@ test('a cell added to a split accepts a card', async ({ page }) => {
   await expect.poll(() => cardsIn(page, 'Column 3')).toEqual([moved])
 })
 
-test('a cell that holds cards cannot be removed, and an empty one moves nothing', async ({ page }) => {
+test('a cell that holds cards cannot be removed, and an empty one goes without confirmation', async ({ page }) => {
   await openBoard(page)
   const cards = await cardsIn(page, 'Backlog')
 
@@ -169,7 +169,8 @@ test('a cell that holds cards cannot be removed, and an empty one moves nothing'
     .getByRole('button', { name: /Name, WIP limit and policy/ })
     .click()
   await page.getByRole('button', { name: 'Remove lane' }).click()
-  await page.locator('[role="dialog"]').getByRole('button', { name: 'Remove lane' }).click()
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0)
+  await expect(lane(page, 'Column 2')).toHaveCount(0)
   await saveBoard(page)
 
   await expect(lane(page, 'Column 2')).toHaveCount(0)
@@ -178,22 +179,24 @@ test('a cell that holds cards cannot be removed, and an empty one moves nothing'
   expect(await cardsIn(page, 'Column 3')).toEqual([moved])
 })
 
-test('a lane can be marked Queue in its settings, and the header says so', async ({ page }) => {
+test('Backlog and Not Started default to Queue, and a lane may be marked Active', async ({ page }) => {
   await openBoard(page)
+  // The stage defaults mark waiting columns, and leave a working column plain.
+  await expect(laneRegion(page, 'Backlog').getByRole('img', { name: 'Queue' })).toBeVisible()
+  await expect(laneRegion(page, 'Not Started').getByRole('img', { name: 'Queue' })).toBeVisible()
+  await expect(laneRegion(page, 'Done').getByRole('img', { name: 'Queue' })).toHaveCount(0)
+
   await editBoard(page)
   await laneRegion(page, 'Not Started')
     .getByRole('button', { name: /Name, WIP limit and policy/ })
     .click()
-
-  // The kind starts Active — the default needs no mark — and Queue is the other choice.
   const settings = page.locator('[data-lane-settings]')
-  await expect(settings.getByLabel('Kind')).toHaveValue('active')
-  await settings.getByLabel('Kind').selectOption('queue')
+  await expect(settings.getByLabel('Kind')).toHaveValue('queue')
+  await settings.getByLabel('Kind').selectOption('active')
   await page.keyboard.press('Escape')
   await saveBoard(page)
 
-  // Saved, the queue mark is on the lane's header on the working board too.
-  await expect(laneRegion(page, 'Not Started').getByRole('img', { name: 'Queue' })).toBeVisible()
+  await expect(laneRegion(page, 'Not Started').getByRole('img', { name: 'Queue' })).toHaveCount(0)
 })
 
 test('a split In Progress column does not starve Backlog, and narrow chips truncate instead of overlapping', async ({ page }) => {
@@ -523,10 +526,13 @@ test('the fold and policy controls have usable hit targets', async ({ page }) =>
   }
 
   // A 16px chevron is a decoration, not a target: a column's fold, a workflow's fold and the
-  // lane-policy info all clear a 24px square.
+  // lane-info control all clear a 24px square, and its glyph carries the larger info mark.
   expect(await size(page.getByTitle('Collapse column'))).toBeGreaterThanOrEqual(24)
   expect(await size(page.getByRole('button', { name: /^Collapse Cards/ }))).toBeGreaterThanOrEqual(24)
-  expect(await size(page.getByRole('button', { name: 'Lane policy' }))).toBeGreaterThanOrEqual(24)
+  const laneInfo = page.getByRole('button', { name: 'Lane info' }).first()
+  expect(await size(laneInfo)).toBeGreaterThanOrEqual(24)
+  const glyph = (await laneInfo.locator('svg').boundingBox())!
+  expect(Math.min(glyph.width, glyph.height)).toBeGreaterThanOrEqual(15)
 
   // The folded rail's expand control is the only way back, so it is a real target too.
   await page.getByTitle('Collapse column').first().click()

@@ -906,7 +906,7 @@ describe('a move is the domain’s move', () => {
     expect(kinds.map((row) => row.kind).sort()).toEqual(['limit', 'moved'])
   })
 
-  it('refuses a card leaving a cell with unticked exit criteria, before any WIP reason', async () => {
+  it('refuses a card moving forward out of a cell with unticked exit criteria, before any WIP reason', async () => {
     const { signIn, token, db } = await world()
     const person = await signIn('editor@example.com', 'editor')
     const writer = await token(person, ['items:write'], 'writer')
@@ -934,6 +934,21 @@ describe('a move is the domain’s move', () => {
     })
     expect(landed.status).toBe(200)
     expect(await db.get('SELECT lane_id FROM placements WHERE item_id = ?1', ['i-1'])).toEqual({ lane_id: 'l-done' })
+  })
+
+  it('allows a backward move while exit criteria are unticked', async () => {
+    const { signIn, token, db } = await world()
+    const person = await signIn('editor@example.com', 'editor')
+    const writer = await token(person, ['items:write'], 'writer')
+    await db.run(`UPDATE lanes SET exit_criteria = '[{"id":"k-ready","text":"Ready"}]' WHERE id = 'l-done'`)
+    await db.run("UPDATE placements SET lane_id = 'l-done' WHERE item_id = 'i-3'")
+
+    const moved = await writer.call('/boards/b-1/items/i-3/move', {
+      method: 'POST',
+      body: body({ laneId: 'l-backlog' }),
+    })
+    expect(moved.status).toBe(200)
+    expect(await db.get('SELECT lane_id FROM placements WHERE item_id = ?1', ['i-3'])).toEqual({ lane_id: 'l-backlog' })
   })
 
   it('places a card at the index it was given', async () => {

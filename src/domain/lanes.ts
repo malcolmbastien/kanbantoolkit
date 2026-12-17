@@ -242,17 +242,26 @@ export function isTopLevel(lanes: Lane[], laneId: string): boolean {
   return Boolean(lane && lane.parentId && lanes.find((l) => l.id === lane.parentId)?.parentId === null)
 }
 
-/** A lane's own mark, with the default made explicit: unmarked is Active. */
+/**
+ * What a lane's stage means before anyone has marked it: work waits in Backlog and Not Started,
+ * and is done in In Progress and Done.
+ */
+export function defaultLaneKindForStage(stage: Stage | undefined): LaneKind {
+  return stage === 'backlog' || stage === 'notStarted' ? 'queue' : 'active'
+}
+
+/** A lane's own mark, or its stage's default when it has none. */
 export function laneKindOf(lane: Lane | undefined): LaneKind {
-  return lane?.kind ?? 'active'
+  return lane?.kind ?? defaultLaneKindForStage(lane?.stage)
 }
 
 /**
- * Effective lane kind: its own mark, else the nearest marked ancestor's, else Active — the
- * same inheritance shape as stage, with a default instead of an absence, because there are
- * only ever the two marks and every lane is one of them.
+ * Effective lane kind: its own mark, else the nearest marked ancestor's, else the stage default —
+ * Queue for Backlog and Not Started, Active for In Progress and Done. The same inheritance shape
+ * as stage, with a default instead of an absence, because there are only ever the two marks and
+ * every lane is one of them.
  */
-export function effectiveLaneKind(lanes: Lane[], laneId: string): LaneKind {
+export function effectiveLaneKind(lanes: readonly Lane[], laneId: string): LaneKind {
   let cur = lanes.find((l) => l.id === laneId)
   let hops = 0
   while (cur && hops < 20) {
@@ -260,11 +269,11 @@ export function effectiveLaneKind(lanes: Lane[], laneId: string): LaneKind {
     cur = cur.parentId ? lanes.find((l) => l.id === cur!.parentId) : undefined
     hops += 1
   }
-  return 'active'
+  return defaultLaneKindForStage(effectiveStage(lanes, laneId))
 }
 
 /** Effective stage of a lane: its own, else the nearest ancestor's. */
-export function effectiveStage(lanes: Lane[], laneId: string): Stage | undefined {
+export function effectiveStage(lanes: readonly Lane[], laneId: string): Stage | undefined {
   let cur = lanes.find((l) => l.id === laneId)
   let hops = 0
   while (cur && hops < 20) {
@@ -273,6 +282,19 @@ export function effectiveStage(lanes: Lane[], laneId: string): Stage | undefined
     hops += 1
   }
   return undefined
+}
+
+/**
+ * Whether moving from one cell to another goes back to an earlier stage. A move within the same
+ * stage — a split's cells, or another flow's matching column — is not backward, and neither is a
+ * move whose endpoint has no stage to compare.
+ */
+export function movesBackward(lanes: readonly Lane[], fromLaneId: string | undefined, toLaneId: string): boolean {
+  if (!fromLaneId || fromLaneId === toLaneId) return false
+  const from = effectiveStage(lanes, fromLaneId)
+  const to = effectiveStage(lanes, toLaneId)
+  if (!from || !to) return false
+  return STAGES.indexOf(to) < STAGES.indexOf(from)
 }
 
 export function childrenOf(lanes: Lane[], parentId: string): Lane[] {

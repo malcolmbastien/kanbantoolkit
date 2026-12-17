@@ -49,6 +49,18 @@ test('a dark device gets a dark app with nothing chosen, and a light one a light
   await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
 })
 
+test('the appearance button sits to the right of Board settings in the top bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await openBoard(page)
+
+  const settings = page.getByRole('button', { name: 'Board settings', exact: true })
+  await expect(settings).toBeVisible()
+  const settingsBox = (await settings.boundingBox())!
+  const appearanceBox = (await toggle(page).boundingBox())!
+  expect(appearanceBox.x).toBeGreaterThan(settingsBox.x + settingsBox.width)
+})
+
 test('the control steps System, Light, Dark and says what the next press does', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ colorScheme: 'light' })

@@ -123,7 +123,8 @@ task-master list            # terminal 2
   (`src/domain/touchLift.ts`, `src/lib/useCardLift.ts`). A lifted card held at a flow's edge pages to the
   next column and at the board's top or bottom scrolls it (`src/lib/edgeScroll.ts`). Every route — drag,
   lift, the card menu's **Move to**, the panel's **Column** — ends in `moveCard`, so a limit, the reason
-  dialog and the exit criteria of the cell being left hold for all of them.
+  dialog and the exit criteria of a forward move hold for all of them; moving backwards to an earlier
+  stage is allowed.
 - **Hierarchy is generic and structural.** A card has at most one parent (`setParent`
   enforces it). `depth` is derived — never add a `level` field.
 - **An item's identity is its `id`, and that is the app's own business.** Edges, placements, the
@@ -140,15 +141,18 @@ task-master list            # terminal 2
   initiatives flow** and **one or more cards flows**; a lane belongs to exactly one of them. A
   leaf lane is a cell; a container arranges children in columns or rows; any cell can be split.
   Board-design actions (`splitLane`, `addLane`, `removeLane`) mutate one tree and are surfaced
-  only in **edit mode**. **A cards-flow lane may be marked Queue or Active** (`Lane.kind`; absent
-  reads Active) in its lane settings — a label only: splits inherit it (the nearest marked
-  ancestor's mark, as stage inherits — no copy is stamped on split children), the initiatives flow
-  offers none, template lanes carry the same mark through the same popover, and a move stamps the
-  kind it landed in (`toLaneKind`, beside the stage) so re-marking a lane never rewrites the flow
-  history the metrics are read from. **A cards lane is removed only when nothing sits in it**, and removing one
-  moves no card: a split whose survivor holds cards is left as a split of one rather than folded
-  over them. The initiatives flow keeps its own rule — a cell retires with its initiatives moved
-  beside it, recorded — because an initiative is *arranged*, not worked. Flows are independent and a subtree never mixes them, so every walk
+  only in **edit mode**. **A cards-flow lane may be marked Queue or Active** (`Lane.kind`) in its
+  lane settings — a label only: an unmarked lane takes its stage default (Queue in Backlog and Not
+  Started, Active in In Progress and Done), splits inherit the nearest marked ancestor's mark as
+  stage inherits — no copy is stamped on split children — the initiatives flow offers none, template
+  lanes carry the same mark through the same popover, and a move stamps the kind it landed in
+  (`toLaneKind`, beside the stage) so re-marking a lane never rewrites the flow history the metrics
+  are read from. **Removing an empty cards lane or initiatives cell in Edit layout takes effect at
+  once, with no confirmation dialog** (template removal is immediate too). **A cards lane is removed
+  only when nothing sits in it**, and removing one moves no card: a split whose survivor holds cards
+  is left as a split of one rather than folded over them. The initiatives flow keeps its own rule —
+  a cell retires with its initiatives moved beside it, recorded — because an initiative is
+  *arranged*, not worked. Flows are independent and a subtree never mixes them, so every walk
   stays inside its own flow — which is why `rootLane`, `topLevelLanes` and `leafLanes` take a
   **flow id** as a required argument, never a kind and never a default (the compiler finds the
   sites that would otherwise silently reach one flow and hide another).
@@ -265,24 +269,32 @@ task-master list            # terminal 2
   count is the initiatives whose rollup put them in that section, and a card move is never held or
   refused by it. Counts read the **column**, not the view: narrowing what you *see* (search,
   filters) never changes the load a column carries.
-- **Exit criteria gate leaving a cell.** A cell may list **exit criteria** (`Lane.exitCriteria`, at
-  most 50, each an id and at most 2,000 characters) — the steps a card must complete before it
-  moves forward. Lane settings offer them; the card drawer shows the current cell's criteria with
-  ticks per card (`Item.criteriaChecks`, at most 500, one per criterion, time, optional person and
-  note). A card cannot move out of a cell while any of its criteria is unticked: the domain rule in
-  `moveCard` refuses with `exit_criteria_open` before the WIP policy, names the cell and the
-  remaining count, and the store announces it as it does a blocked WIP move; a WIP reason does not
-  waive it. Repositioning within the cell is position only and passes, entering a cell is not
-  checked, and a tick stays on the card after it leaves. While a card or group with open criteria
-  is dragged over a destination outside the source cell, `exitCriteriaMoveBlock` previews the same
-  refusal: the gap becomes a rose **Exit criteria open** hint, the target lane carries
-  `data-drop-refusal` and a no-drop cursor, and the source cell still allows repositioning. The card face shows the gate at every
+- **Exit criteria gate moving forward out of a cell.** A cell may list **exit criteria**
+  (`Lane.exitCriteria`, at most 50, each an id and at most 2,000 characters) — the steps a card must
+  complete before it moves forward. Lane settings offer them; the card drawer shows the current
+  cell's criteria with ticks per card (`Item.criteriaChecks`, at most 500, one per criterion, time,
+  optional person and note). `criteriaOf(lanes, laneId)` reads a lane's own criteria plus every
+  ancestor's, root first, so a child cell inherits the parent's list without a copy; settings edit
+  only the lane's own list. A card cannot move forward out of a cell (to a later or same stage
+  other than backwards) while any of its criteria is unticked: `movesBackward` exempts only a move
+  to an earlier stage, and the domain rule in `moveCard` refuses the rest with `exit_criteria_open`
+  before the WIP policy, names the cell and the remaining count, and the store announces it as it
+  does a blocked WIP move; a WIP reason does not waive it. Moving backwards to an earlier stage,
+  repositioning within the cell (position only), entering a cell, and a fully ticked card all pass;
+  a tick stays on the card after it leaves. While a card or group with open criteria is dragged over
+  a forward destination outside the source cell, `exitCriteriaMoveBlock` previews the same refusal:
+  the gap turns rose and a hint on `DragLayer`, in front of the dragged card, reads **Exit criteria
+  open** with the cell and remaining count; the target lane carries `data-drop-refusal` and a
+  no-drop cursor, and a backward or same-cell destination keeps the ordinary gap. A cell's
+  `LaneInfo` tooltip asks for the control whenever it has a policy, exit criteria or both, showing
+  the policy then an **Exit criteria** section below it; its glyph is 15px (full white on an
+  over-limit header) so it stays easy to spot. The card face shows the gate at every
   detail level: at Full the checklist sits in its own section below the card footer, each row
   ticking (or unticking) the criterion without opening or dragging the card and disabling when the
   card is locked or read-only; Summary and Compact show an amber-to-emerald chip with ticked/total
   counts (Compact drops its label but keeps it in the accessible name); Mini carries no marker but
   keeps the counts in its accessible name and hover reading; a cell with no criteria shows nothing.
-  A refused move raises a visible
+  A refused forward move raises a visible
   `MoveBlocked` notice (`MoveBlockedNotice`, view-only in the store) above the board's foot — above
   the bulk bar while selecting — naming the card or count, the cell and the unticked criteria and
   dismissing itself after a short timer; Dismiss or the X ends it sooner, as do ticking a criterion,

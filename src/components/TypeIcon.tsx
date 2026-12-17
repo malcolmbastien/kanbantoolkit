@@ -243,6 +243,7 @@ export function TypeIconSelect({
         <div
           ref={panelRef}
           id={panelId}
+          data-picker-panel
           role="group"
           aria-label={`${label} icon`}
           style={{ left: at.left, top: at.top, width: WIDTH }}

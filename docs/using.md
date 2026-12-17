@@ -25,9 +25,9 @@ would be refused is not offered. The search field beside it searches every board
 description and comment, and shows the line that matched.
 
 The app is drawn **light or dark**. It follows your device until you say otherwise: the appearance
-button in the top bar steps through **System**, **Light** and **Dark**, its icon shows the answer in
-force, and the command palette takes each by name ("Appearance: Dark"). On a narrow window the same
-choice is in **More**. The choice is this browser's — it survives a reload, and it is not part of
+button in the top bar, to the right of **Board settings**, steps through **System**, **Light** and
+**Dark**, its icon shows the answer in force, and the command palette takes each by name
+("Appearance: Dark"). On a narrow window the same choice is in **More**. The choice is this browser's — it survives a reload, and it is not part of
 the workspace, so an export does not carry it and resetting the demo does not change it.
 
 The top-bar field is a **jump**. **Search** in the board's view switcher is the **reading**: the same
@@ -94,10 +94,12 @@ stage belongs to the column, so a card's status is never a word somebody chose; 
 stage is the team's. **Edit layout** splits a column into cells, renames them, adds a lane, or removes
 one. **Save** stays disabled until the design actually differs from the board it was drafted from —
 changing a name back disables it again — so **Cancel** is the only way out of an untouched edit. A lane is removed only while it is **empty**: deleting a column never moves a card, and a split
-whose remaining cell holds cards is left as it is rather than folded over them. A lane's settings also
-mark it **Queue** (work waits there) or **Active** (work is done there) — unmarked lanes are Active;
-flow efficiency counts Active time since a card leaves Backlog, so marking the waiting columns is what
-makes that figure mean something. Any column folds to
+whose remaining cell holds cards is left as it is rather than folded over them. Removing an empty
+lane or cell in **Edit layout** happens immediately, without a confirmation dialog. A lane's settings
+mark it **Queue** (work waits there) or **Active** (work is done there); **Backlog** and **Not
+Started** default to Queue and the later stages to Active, and a marked lane passes its mark to its
+sub-lanes. Flow efficiency counts Active time since a card leaves Backlog, so marking the waiting
+columns is what makes that figure mean something. Any column folds to
 a narrow rail, including the subcolumns of a split — Dev and Test under In Progress can be folded
 independently, and expanding one gives its cards back.
 
@@ -159,18 +161,22 @@ every cards flow on the board. An initiatives **section** can carry a WIP limit 
 warns: its **N/limit** counts the initiatives whose rollup put them there, and no move is held by it.
 
 A cell can also list **exit criteria** — the steps an item must complete before it moves forward. In
-**Edit layout**, open the cell's settings and add, rename or remove criteria. A card in that cell
-shows them under **Exit criteria** in its drawer; tick each one as it is done. A card cannot leave
-the cell while any criterion is unticked: the move is refused with a message naming the cell and how
-many criteria remain, like a blocked WIP move, and a reason for a full destination does not waive
-it. While a card (or a selection containing one) is dragged out of such a cell, the would-be gap
-turns into a rose **Exit criteria open** hint naming the cell and remaining count, and the target
-lane shows a no-drop cursor; releasing still raises the warning. At Full a card in that cell shows the checklist below its footer; press a row there to tick it
+**Edit layout**, open the cell's settings and add, rename or remove criteria. The cell's info icon
+shows its policy and, below it, a new **Exit criteria** section listing them. A card in that cell
+shows them under **Exit criteria** in its drawer; tick each one as it is done. A parent lane's
+criteria are inherited by every cell beneath it, listed after the cell's own. A card cannot move
+forward out of the cell (to a later stage) while any criterion is unticked: a forward move is refused
+with a message naming the cell and how many criteria remain, like a blocked WIP move, and a reason
+for a full destination does not waive it. Moving the card backwards to an earlier stage is allowed.
+While a card (or a selection containing one) is dragged forward out of such a cell, the would-be gap
+turns red, a hint in front of the dragged card reads **Exit criteria open** with the cell and
+remaining count, and the target lane shows a no-drop cursor; releasing still raises the warning. At Full a card in that cell shows the checklist below its footer; press a row there to tick it
 without opening the card. Summary and Compact show an exit-criteria chip with the ticked/total
 counts — amber while any remain and emerald once all are done. Mini carries no exit-criteria
 marker, though its hover and focus reading and accessible name still give the counts. Moving the
-card within its cell, or into a cell that lists criteria, still works, and a tick stays on the card
-when it leaves. A refused move raises a visible notice above the board's foot naming the card, the
+card within its cell, backwards to an earlier stage, or into a cell that lists criteria, still works,
+and a tick stays on the card when it leaves. A refused forward move raises a visible notice above
+the board's foot naming the card, the
 cell and the unticked criteria; it dismisses itself after a short timer, or sooner when Dismiss is
 pressed, a criterion is ticked or the card is opened. Ticking or unticking a criterion adds an
 entry to the card's **Flow & History** naming the criterion, with who and when. Templates carry no
@@ -341,7 +347,8 @@ card panel has a **Column** control beside **Status** on every device. A mouse s
 pixels, as on a wide screen.
 
 All of these go through the same rule as a drag with a mouse: a column's WIP limit, the reason
-dialog and the exit criteria of the cell a card is leaving apply, and a move that is refused says why.
+dialog and the exit criteria of the cell a card is moving forward from apply, and a move that is
+refused says why. Moving a card backwards to an earlier stage is not blocked by exit criteria.
 
 **Select** in the card's menu starts a selection. While one exists, a tap adds or removes a card, and the
 bar at the bottom shows how many are chosen, **Actions** and **Done**.

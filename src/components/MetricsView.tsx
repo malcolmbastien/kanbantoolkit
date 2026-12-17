@@ -373,20 +373,50 @@ export function MetricsView({ boardId }: { boardId: string }) {
           </div>
 
           {/* Backlog health, apart from the delivery figures above: how much waits, and how
-              old the waiting has grown. It never enters lead, cycle, throughput or efficiency. */}
+              old the waiting has grown. Its three readings share one row and one baseline so a
+              long card title stays in its own column instead of pushing the ages around. It never
+              enters lead, cycle, throughput or efficiency. */}
           {summary.backlog.n > 0 && (
-            <p data-backlog-health className="mt-2 truncate text-meta text-slate-600">
-              <span className="font-semibold text-slate-800">Backlog health</span>
-              {' — '}
-              {summary.backlog.n} card{summary.backlog.n === 1 ? '' : 's'} waiting · median age{' '}
-              {days(summary.backlog.medianDays)}
-              {summary.backlog.oldest && (
-                <>
-                  {' · oldest '}
-                  {days(summary.backlog.oldest.days)} ({summary.backlog.oldest.title})
-                </>
-              )}
-            </p>
+            <section
+              data-backlog-health
+              aria-label="Backlog health"
+              className="mx-4 mt-3 flex flex-col gap-x-6 gap-y-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2.5 sm:flex-row sm:items-center"
+            >
+              <div className="shrink-0 text-micro font-bold uppercase tracking-wide text-amber-800 sm:w-32">
+                Backlog health
+              </div>
+              <dl className="grid min-w-0 flex-1 grid-cols-3 gap-x-5">
+                <div data-backlog-metric="waiting" className="min-w-0">
+                  <dt className="text-micro uppercase tracking-wide text-amber-800">Waiting</dt>
+                  <dd className="text-title font-semibold leading-tight tabular-nums text-slate-900">
+                    {summary.backlog.n}
+                  </dd>
+                  <dd className="text-micro leading-tight text-slate-600">
+                    {summary.backlog.n === 1 ? 'card' : 'cards'}
+                  </dd>
+                </div>
+                <div data-backlog-metric="median-age" className="min-w-0">
+                  <dt className="text-micro uppercase tracking-wide text-amber-800">Median age</dt>
+                  <dd className="text-title font-semibold leading-tight tabular-nums text-slate-900">
+                    {days(summary.backlog.medianDays)}
+                  </dd>
+                </div>
+                <div data-backlog-metric="oldest" className="min-w-0">
+                  <dt className="text-micro uppercase tracking-wide text-amber-800">Oldest</dt>
+                  <dd className="text-title font-semibold leading-tight tabular-nums text-slate-900">
+                    {days(summary.backlog.oldest?.days)}
+                  </dd>
+                  {summary.backlog.oldest && (
+                    <dd
+                      className="truncate text-micro leading-tight text-slate-600"
+                      title={summary.backlog.oldest.title}
+                    >
+                      {summary.backlog.oldest.title}
+                    </dd>
+                  )}
+                </div>
+              </dl>
+            </section>
           )}
 
           {/* The reading is part of the place: both controls write the URL, so a quarter of one

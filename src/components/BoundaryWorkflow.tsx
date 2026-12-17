@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Link2, Rows3 } from 'lucide-react'
+import { ArrowLeftRight, ArrowUpRight, Link2, Rows3 } from 'lucide-react'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { boundaryInStage, boundaryEntries, type BoundaryEntry } from '@/domain/boundary'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
-import { softChipColors, STAGE_COLUMN, STAGE_DOT, tintOn } from '@/lib/colors'
+import { softChipColors, STAGE_COLUMN, STAGE_DOT, tintOn, BOUNDARY_WORKFLOW_HEADER } from '@/lib/colors'
 import { detailFor, type BoardDetail } from '@/domain/boardDetail'
 import { activeFilterCount } from '@/domain/filters'
 import { announce } from '@/lib/announce'
@@ -33,6 +33,34 @@ import type { IssueType, Item } from '@/domain/types'
  */
 
 const SCROLL = { block: 'nearest', behavior: 'smooth' } as const
+
+/**
+ * The boundary workflow's fixed mark: linked work from other boards, never a customizable flow mark.
+ */
+function BoundaryMark() {
+  return (
+    <span
+      data-flow-mark=""
+      data-boundary-mark=""
+      aria-hidden
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-amber-800"
+    >
+      <Link2 size={13} strokeWidth={2.25} />
+    </span>
+  )
+}
+
+/** A selected dependency's state, using the same connector mark as an initiative card's connections badge. */
+function LinkedBadge() {
+  return (
+    <span
+      data-boundary-linked
+      className="flex shrink-0 items-center gap-0.5 rounded bg-solid-slate-900 px-1.5 py-px text-micro font-semibold text-white"
+    >
+      <ArrowLeftRight size={10} className="shrink-0" aria-hidden /> linked
+    </span>
+  )
+}
 
 /** Bring an element into view if it is on screen; a no-op in a test or before paint. */
 function reveal(selector: string) {
@@ -138,9 +166,10 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
         name="Dependencies from other boards"
         collapsed={collapsed}
         onToggle={toggleWorkflow}
-        color="#f59e0b"
+        mark={<BoundaryMark />}
         title="Dependencies from other boards"
         titleId="boundary-workflow-title"
+        surface={BOUNDARY_WORKFLOW_HEADER}
         right={cardFiltersActive ? <NotFilteredBadge /> : undefined}
       />
 
@@ -452,11 +481,7 @@ function BoundaryCard({
               {identity.name}
             </span>
           )}
-          {selected && (
-            <span className="flex shrink-0 items-center gap-0.5 rounded bg-solid-slate-900 px-1.5 py-px text-micro font-semibold text-white">
-              <Link2 size={10} /> linked
-            </span>
-          )}
+          {selected && <LinkedBadge />}
           <button
             onClick={(event) => {
               event.stopPropagation()
@@ -532,11 +557,7 @@ function BoundaryCard({
             {identity.name}
           </span>
         )}
-        {selected && (
-          <span className="flex shrink-0 items-center gap-0.5 rounded bg-solid-slate-900 px-1.5 py-px text-micro font-semibold text-white">
-            <Link2 size={10} /> linked
-          </span>
-        )}
+        {selected && <LinkedBadge />}
         <button
           onClick={(event) => {
             event.stopPropagation()

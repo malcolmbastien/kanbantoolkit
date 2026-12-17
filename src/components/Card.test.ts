@@ -221,7 +221,7 @@ describe('card face — exit criteria indicator', () => {
     expect(open).toContain('aria-pressed="true"')
     expect(open).toContain('aria-pressed="false"')
     expect(open).toContain('data-criterion-done=""')
-    expect(open).toContain('1 remaining before this card can leave its cell')
+    expect(open).toContain('1 remaining before this card can move forward')
     // Read-only draw (no toggle callback): the checklist is visible but not offered as a control.
     expect(open).toContain('disabled=""')
 

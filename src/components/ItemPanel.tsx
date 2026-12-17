@@ -689,10 +689,10 @@ export function ItemPanel({ itemId }: Props) {
   // A card's sub-tasks are lines of the card rather than items: they have no placement, no WIP and
   // no status beyond ticked, so there is nothing for a type or a board to say about them.
   const checklist = checklistItems(item)
-  // The criteria of the cell this card sits in on the board that is open, and which are still open.
-  const cardCell = lanes.find((lane) => lane.id === boardPlacement?.laneId)
-  const exitCriteria = criteriaOf(cardCell)
-  const openExitCriteria = openCriteria(item, cardCell)
+  // The criteria of the cell this card sits in on the board that is open — its own and its
+  // ancestors' — and which are still open.
+  const exitCriteria = criteriaOf(lanes, boardPlacement?.laneId)
+  const openExitCriteria = openCriteria(item, lanes, boardPlacement?.laneId)
   // An open sub-task past its day reads as the late words in the warning colour, not the bare
   // date: the same reading the card's warning carries, at the row it is about.
   const lateDueWords = new Map<string, { label: string; why: string }>()

@@ -1,3 +1,4 @@
+import { movesBackward } from './lanes'
 import type { ExitCriterion, Item, Lane, Placement } from './types'
 
 /** The ceilings the store and the server both keep. */
@@ -15,18 +16,40 @@ export function withFreshCriterionIds<T extends { exitCriteria?: ExitCriterion[]
   return { ...lane, exitCriteria: lane.exitCriteria.map((criterion) => ({ ...criterion, id: uid() })) }
 }
 
-/** What a cell asks of a card before it leaves: the cell's own list, empty when it has none. */
-export function criteriaOf(lane: Lane | undefined): ExitCriterion[] {
-  return lane?.exitCriteria ?? []
+/**
+ * The criteria a cell asks of a card before it leaves: the cell's own list plus every ancestor's,
+ * root first, with duplicate ids read once. A parent lane's criteria therefore reach each child
+ * cell without being copied into it. A lane with no ancestors or criteria is empty.
+ */
+export function criteriaOf(lanes: readonly Lane[], laneId: string | undefined): ExitCriterion[] {
+  if (!laneId) return []
+  const chain: Lane[] = []
+  let cur = lanes.find((lane) => lane.id === laneId)
+  let hops = 0
+  while (cur && hops < 20) {
+    chain.unshift(cur)
+    cur = cur.parentId ? lanes.find((lane) => lane.id === cur!.parentId) : undefined
+    hops += 1
+  }
+  const seen = new Set<string>()
+  const out: ExitCriterion[] = []
+  for (const lane of chain) {
+    for (const criterion of lane.exitCriteria ?? []) {
+      if (seen.has(criterion.id)) continue
+      seen.add(criterion.id)
+      out.push(criterion)
+    }
+  }
+  return out
 }
 
 /**
  * The criteria of this cell the card has not ticked yet. A tick belongs to the card and stays when
  * it leaves, so a tick for a criterion of another cell is simply not asked about here.
  */
-export function openCriteria(item: Item, lane: Lane | undefined): ExitCriterion[] {
+export function openCriteria(item: Item, lanes: readonly Lane[], laneId: string | undefined): ExitCriterion[] {
   const ticked = new Set((item.criteriaChecks ?? []).map((check) => check.criterionId))
-  return criteriaOf(lane).filter((criterion) => !ticked.has(criterion.id))
+  return criteriaOf(lanes, laneId).filter((criterion) => !ticked.has(criterion.id))
 }
 
 /** One criterion of the cell as a card currently reads it: its words and whether it is ticked. */
@@ -36,10 +59,10 @@ export interface CriterionState {
   done: boolean
 }
 
-/** A cell's criteria in order, each with this card's tick state. */
-export function criteriaStates(item: Item, lane: Lane | undefined): CriterionState[] {
+/** A cell's effective criteria in order, each with this card's tick state. */
+export function criteriaStates(item: Item, lanes: readonly Lane[], laneId: string | undefined): CriterionState[] {
   const ticked = new Set((item.criteriaChecks ?? []).map((check) => check.criterionId))
-  return criteriaOf(lane).map((criterion) => ({ ...criterion, done: ticked.has(criterion.id) }))
+  return criteriaOf(lanes, laneId).map((criterion) => ({ ...criterion, done: ticked.has(criterion.id) }))
 }
 
 /** How many of a cell's criteria the card has ticked, out of how many the cell lists. */
@@ -48,9 +71,9 @@ export interface CriteriaProgress {
   total: number
 }
 
-/** A card's progress through the exit criteria of the cell it sits in. A cell with none is 0/0. */
-export function criteriaProgress(item: Item, lane: Lane | undefined): CriteriaProgress {
-  const states = criteriaStates(item, lane)
+/** A card's progress through the effective exit criteria of the cell it sits in. None is 0/0. */
+export function criteriaProgress(item: Item, lanes: readonly Lane[], laneId: string | undefined): CriteriaProgress {
+  const states = criteriaStates(item, lanes, laneId)
   return { done: states.filter((criterion) => criterion.done).length, total: states.length }
 }
 
@@ -63,7 +86,7 @@ export function criterionTextOf(lanes: readonly Lane[], criterionId: string): st
   return undefined
 }
 
-/** Why a card may not leave a cell yet: the cell, how many criteria are unticked, and the sentence. */
+/** Why a card may not move forward out of a cell yet: the cell, the unticked count, and the sentence. */
 export interface ExitCriteriaBlock {
   laneId: string
   laneName: string
@@ -72,12 +95,18 @@ export interface ExitCriteriaBlock {
 }
 
 /**
- * The gate a card meets on its way out of a cell: its current cell's criteria, every one ticked.
- * A cell with no criteria, a card with all of them ticked, and a card with no cell all pass.
+ * The gate a card meets on its way forward out of a cell: its current cell's criteria, every one
+ * ticked. A cell with no criteria, a card with all of them ticked, and a card with no cell all pass.
  */
-export function exitCriteriaBlock(item: Item, lane: Lane | undefined): ExitCriteriaBlock | undefined {
+export function exitCriteriaBlock(
+  item: Item,
+  lanes: readonly Lane[],
+  laneId: string | undefined,
+): ExitCriteriaBlock | undefined {
+  if (!laneId) return undefined
+  const lane = lanes.find((entry) => entry.id === laneId)
   if (!lane) return undefined
-  const open = openCriteria(item, lane)
+  const open = openCriteria(item, lanes, laneId)
   if (open.length === 0) return undefined
   const laneName = lane.name || 'that cell'
   return {
@@ -90,8 +119,9 @@ export function exitCriteriaBlock(item: Item, lane: Lane | undefined): ExitCrite
 
 /**
  * The drag-time reading of the same gate `moveCard` applies: the first carried card that would
- * leave its cell while a criterion is unticked. Repositioning a card within its own cell is no
- * refusal, and a group is judged whole — one blocked card blocks the drop.
+ * move forward out of its cell while a criterion is unticked. Repositioning a card within its own
+ * cell and moving it backwards are no refusal, and a group is judged whole — one blocked card
+ * blocks the drop.
  */
 export function exitCriteriaMoveBlock(
   items: readonly Item[],
@@ -104,9 +134,10 @@ export function exitCriteriaMoveBlock(
   for (const id of itemIds) {
     const placement = placements.find((p) => p.itemId === id && p.boardId === boardId)
     if (!placement || placement.laneId === targetLaneId) continue
+    if (movesBackward(lanes, placement.laneId, targetLaneId)) continue
     const item = items.find((i) => i.id === id)
     if (!item) continue
-    const blocked = exitCriteriaBlock(item, lanes.find((l) => l.id === placement.laneId))
+    const blocked = exitCriteriaBlock(item, lanes, placement.laneId)
     if (blocked) return blocked
   }
   return undefined

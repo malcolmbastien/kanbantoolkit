@@ -35,6 +35,11 @@ test('a breach wears the alarm; a full column only says so quietly', async ({ pa
     'the tape is a repeating pattern, not a flat colour',
   ).toContain('repeating-linear-gradient')
   await expect(over.locator('[data-wip-label="over"]')).toHaveText('Over WIP limit')
+  // The info mark on the solid rose header is full white and larger, so it is easy to spot.
+  const info = over.getByRole('button', { name: 'Lane info' })
+  await expect(info.locator('svg')).toHaveCSS('color', 'rgb(255, 255, 255)')
+  const glyph = (await info.locator('svg').boundingBox())!
+  expect(Math.min(glyph.width, glyph.height)).toBeGreaterThanOrEqual(15)
 
   // A column with no limit is untouched.
   await expect(cell('In Progress')).not.toHaveClass(/border-(rose|amber)-(400|500)/)

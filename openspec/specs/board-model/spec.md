@@ -263,9 +263,37 @@ An open sub-task past its due day SHALL raise a warning on its card — *N late 
 - **WHEN** a sub-task carries no due day
 - **THEN** nothing about it is raised, however old the card is
 
+### Requirement: Removing a lane or cell happens immediately in Edit layout
+
+
+In Edit layout, pressing **Remove lane** on a removable cards lane or initiatives cell SHALL remove
+it at once without a confirmation dialog. A cards lane holding cards SHALL keep its disabled
+control; the saved or cancelled design SHALL otherwise behave as before.
+
+#### Scenario: An empty cards cell is removed
+
+- **WHEN** a person presses **Remove lane** on an empty cards cell in Edit layout
+- **THEN** the cell disappears at once and no confirmation dialog opens
+
+#### Scenario: An occupied cards cell is refused
+
+- **WHEN** a person opens settings on a cards cell holding cards
+- **THEN** **Remove lane** is disabled and says the cell holds cards
+
+#### Scenario: An initiatives cell is removed
+
+- **WHEN** a person presses **Remove lane** on an initiatives cell in Edit layout
+- **THEN** the cell is removed at once, its initiatives moving beside it, with no confirmation dialog
+
+
 ### Requirement: A cards-flow lane may be Queue or Active
 
-A cards-flow lane SHALL be **Queue** or **Active**; no kind set SHALL read as Active. The kind is set in lane settings, inherited dynamically from the nearest marked ancestor, and recorded on each move into the lane; it is a label only (no move held, no status, rollup, WIP or filter affected). Template lanes carry the same mark (cards flows only), onto boards made from them and back on save.
+
+A cards-flow lane SHALL be **Queue** or **Active**. With no mark on it or any ancestor it SHALL
+take its stage default: **Queue** in Backlog and Not Started, **Active** in In Progress and Done.
+The kind is set in lane settings, inherited from the nearest marked ancestor, and recorded on each
+move; it is a label only (no move held, status, rollup, WIP or filter affected). Template lanes
+carry the same mark onto boards made from them and back on save.
 
 #### Scenario: A queue, marked
 
@@ -273,10 +301,15 @@ A cards-flow lane SHALL be **Queue** or **Active**; no kind set SHALL read as Ac
 - **THEN** the lane header shows the queue mark
 - **AND** cards moved into it are recorded as landing in a queue lane
 
+#### Scenario: Backlog and Not Started default Queue
+
+- **WHEN** a cards lane in Backlog or Not Started carries no kind of its own or from an ancestor
+- **THEN** it reads Queue and its header shows the queue mark
+
 #### Scenario: Unmarked reads Active
 
-- **WHEN** a lane carries no kind
-- **THEN** it reads as Active everywhere the kind is read
+- **WHEN** an unmarked cards lane sits in In Progress or Done
+- **THEN** it reads Active
 
 #### Scenario: A split inherits
 
@@ -299,6 +332,7 @@ A cards-flow lane SHALL be **Queue** or **Active**; no kind set SHALL read as Ac
 
 - **WHEN** a person opens the lane settings of an initiatives-flow lane
 - **THEN** no kind option is offered there
+
 
 ### Requirement: A cell may list exit criteria
 
@@ -345,18 +379,62 @@ when that cell lists none. A tick SHALL NOT affect status, rollup, WIP or warnin
 - **WHEN** a card is asked to tick a criterion no cell lists
 - **THEN** nothing is written
 
-### Requirement: A card cannot leave a cell with an unticked exit criterion
+### Requirement: Policy comes before Exit criteria in a cell's settings
 
-A card SHALL NOT move out of a cell while any of that cell's exit criteria is unticked. Moving the
-card within the same cell SHALL remain allowed. A cell with no exit criteria, and a card with all of
-them ticked, SHALL NOT refuse the move. A refusal SHALL name the cell and the unticked count and
-carry code `exit_criteria_open` with details `{ laneId, laneName, remaining }`.
+A cell's settings popover SHALL place **Policy** before **Exit criteria**. Its Kind helper SHALL NOT
+mention the default Queue stages, and its Policy field SHALL NOT carry an info-icon hint. The fields,
+values, actions and save/cancel behavior SHALL remain unchanged.
+
+#### Scenario: Reading a cell's settings
+
+- **WHEN** a person opens a cell's settings in Edit layout
+- **THEN** Policy appears above Exit criteria
+- **AND** neither the default-queue helper nor the info-icon hint is shown
+
+### Requirement: Exit criteria are inherited by child cells
+
+
+A lane's effective exit criteria SHALL be its own plus every ancestor's, root first with duplicate
+ids read once. Child cells SHALL show, tick and enforce inherited criteria on cards, in drawers,
+in lane info and in the drag preview; a parent's edit SHALL update its descendants without copying.
+Settings SHALL edit only that lane's own list, and a tick SHALL stay on the card.
+
+#### Scenario: A parent lane reaches its child cells
+
+- **WHEN** In Progress lists exit criteria and its child cells Dev and Test list none
+- **THEN** cards in Dev and Test show those criteria and their lane info names them
+- **AND** a forward move from Dev is refused until the inherited criteria are ticked
+
+#### Scenario: Child and parent criteria combine
+
+- **WHEN** a child cell adds its own criterion beneath a parent lane's list
+- **THEN** the card shows the parent's criteria first and the child's after them
+- **AND** the gate requires both to be ticked
+
+#### Scenario: Editing the parent updates children
+
+- **WHEN** a criterion on a parent lane is changed or removed
+- **THEN** its child cells read the change without copying criteria into the children
+
+### Requirement: A card cannot move forward out of a cell with an unticked exit criterion
+
+
+A card SHALL NOT leave a cell with unticked exit criteria unless the move goes backwards to an
+earlier stage. Moving within the same cell or to an earlier stage SHALL remain allowed. A cell with
+no criteria, and a card with all of them ticked, SHALL NOT refuse the move. A refusal SHALL name the
+cell and the unticked count and carry code `exit_criteria_open` with details
+`{ laneId, laneName, remaining }`.
 
 #### Scenario: An unticked criterion stops the move
 
-- **WHEN** a card in a cell with two criteria has one ticked and is dragged to another cell
+- **WHEN** a card in a cell with two criteria has one ticked and is dragged to a later-stage cell
 - **THEN** the card stays in its cell at its place
 - **AND** the refusal says the cell has 1 unticked exit criterion
+
+#### Scenario: Moving backwards still works
+
+- **WHEN** a card in a cell with unticked criteria is moved to an earlier-stage cell
+- **THEN** the card moves and no exit-criteria refusal is raised
 
 #### Scenario: Repositioning inside the cell still works
 
@@ -371,19 +449,25 @@ carry code `exit_criteria_open` with details `{ laneId, laneName, remaining }`.
 #### Scenario: Entering a cell that lists criteria
 
 - **WHEN** a card in a cell with no criteria is moved into a cell that lists criteria
-- **THEN** the card moves; only the cell being left is checked
+- **THEN** the card moves; only the cell being moved forward out of is checked
 
 ### Requirement: Exit-criteria refusals are uniform and cannot be waived
 
-Every move path — drag, the card menu, the panel's Column control, bulk move, command palette,
-`/api/v1` and MCP — SHALL refuse in the same words, before the WIP policy. A WIP reason SHALL NOT
-waive the gate. The app SHALL announce the refusal as it does a blocked WIP move, and a tick SHALL
-stay on the card after it leaves.
+
+Every forward move path — drag, the card menu, the panel's Column control, bulk move, command
+palette, `/api/v1` and MCP — SHALL refuse in the same words, before the WIP policy. A backward move
+to an earlier stage SHALL pass. A WIP reason SHALL NOT waive the gate. The app SHALL announce the
+refusal as it does a blocked WIP move, and a tick SHALL stay on the card after it leaves.
 
 #### Scenario: The API refuses in the domain's words
 
-- **WHEN** a token moves a card whose current cell has an unticked criterion
+- **WHEN** a token moves a card whose current cell has an unticked criterion to a later stage
 - **THEN** the answer is `422` with error code `exit_criteria_open` and details naming the cell and `remaining`
+
+#### Scenario: The API allows a backward move
+
+- **WHEN** a token moves that card to an earlier stage
+- **THEN** the answer is `200` and the card moves
 
 #### Scenario: A WIP reason does not waive it
 
@@ -392,7 +476,7 @@ stay on the card after it leaves.
 
 #### Scenario: A bulk move is refused whole
 
-- **WHEN** a group includes a card whose cell has an unticked criterion
+- **WHEN** a forward group move includes a card whose cell has an unticked criterion
 - **THEN** no card in the group moves and the refusal says why
 
 ### Requirement: A card face shows its cell's exit criteria progress
@@ -429,17 +513,40 @@ draw no indicator.
 - **WHEN** a card sits in a cell that lists no exit criteria
 - **THEN** no exit-criteria indicator is drawn at any detail level
 
+### Requirement: A cell's info tooltip lists its exit criteria below its policy
+
+A cell header SHALL offer its info control when the cell has a policy, exit criteria, or both. The
+tooltip SHALL show **Policy** when a policy exists and a new **Exit criteria** section below it
+listing the cell's criteria in order when it lists any; a criteria-only cell SHALL show that
+section alone. It SHALL NOT change any card, count, placement, rollup or WIP.
+
+#### Scenario: Policy and exit criteria
+
+- **WHEN** a person opens the info tooltip of a cell with a policy and exit criteria
+- **THEN** the policy reads first and the exit criteria appear in a new section below it
+
+#### Scenario: Exit criteria without a policy
+
+- **WHEN** a cell lists exit criteria but has no policy
+- **THEN** its info control is offered and the tooltip shows the exit criteria section alone
+
+#### Scenario: Neither policy nor criteria
+
+- **WHEN** a cell has neither a policy nor exit criteria
+- **THEN** no info control is drawn in its header
+
 ### Requirement: A refused exit-criteria move shows a visible notice
 
-When a move is refused because the card's cell has unticked exit criteria, the app SHALL show a
-visible notice naming the card (or the count for a bulk move) and the cell's remaining count,
-listing the unticked criteria when one card was refused. The notice SHALL dismiss itself after a timer and MAY be dismissed manually sooner. It SHALL also close when the card is opened, its
-criterion is ticked, a move succeeds, or the board or view changes. It SHALL NOT block the board
-or change any work.
+
+When a forward move is refused because the card's cell has unticked exit criteria, the app SHALL show
+a visible notice naming the card (or bulk count) and the cell's remaining count, listing the unticked
+criteria for one card. It SHALL dismiss itself after a timer and MAY be dismissed manually sooner.
+It SHALL also close when the card is opened, its criterion is ticked, a move succeeds, or the board
+or view changes. It SHALL NOT block the board or change any work.
 
 #### Scenario: A single card is refused
 
-- **WHEN** a person drags a card out of a cell whose exit criteria are unticked
+- **WHEN** a person drags a card forward out of a cell whose exit criteria are unticked
 - **THEN** the card stays in its cell and a visible amber notice names the card and the cell
 - **AND** the notice lists the unticked criteria and offers manual dismissal
 - **AND** the screen-reader announcement carries the same refusal
@@ -457,35 +564,71 @@ or change any work.
 
 #### Scenario: A bulk refusal
 
-- **WHEN** a group move or board handoff is refused because one card's cell has unticked criteria
+- **WHEN** a forward group move or board handoff is refused because one card's cell has unticked criteria
 - **THEN** the notice says how many cards were not moved and names the cell and remaining count
 - **AND** it does not offer a single card's drawer
 
 ### Requirement: An exit-criteria move previews its refusal while dragging
 
-While a card or group is dragged over a destination that would leave a cell with unticked exit
-criteria, the drag preview SHALL refuse: the would-be gap SHALL show **Exit criteria open** with
-the cell and remaining count, the target lane SHALL carry `data-drop-refusal` and a no-drop cursor,
-and no card SHALL change. Repositioning in the same cell or a fully ticked cell SHALL keep the
-ordinary gap; releasing over the refusal SHALL still raise the move-blocked notice.
+
+While a card or group is dragged forward over a destination leaving a cell with unticked exit
+criteria, the preview SHALL refuse: the gap turns rose and a hint in front of the dragged card reads
+**Exit criteria open** with the cell and remaining count. The target lane carries `data-drop-refusal`
+and a no-drop cursor, and no card changes. Repositioning, a backward move or a fully ticked cell
+SHALL keep the ordinary gap; releasing SHALL raise the move-blocked notice.
 
 #### Scenario: Dragging over another cell with a criterion open
 
 - **WHEN** a person drags a card in Backlog with one unticked exit criterion over Done
-- **THEN** Done's would-be gap reads `Exit criteria open` and `Backlog has 1 unticked exit criterion.`
+- **THEN** Done's would-be gap turns rose but carries no text hidden under the card
+- **AND** a hint in front of the card reads `Exit criteria open` and `Backlog has 1 unticked exit criterion.`
 - **AND** Done carries `data-drop-refusal` and a no-drop cursor while it is hovered
 - **AND** releasing leaves the card in Backlog and raises the existing move-blocked notice
 
 #### Scenario: Repositioning stays allowed
 
-- **WHEN** the same card is dragged within Backlog, or its last criterion is ticked before dragging
-- **THEN** Backlog or Done shows the ordinary gap with no refusal marker or blocked hint
+- **WHEN** the same card is dragged within Backlog, backwards to an earlier stage, or its last criterion is ticked before dragging
+- **THEN** the destination shows the ordinary gap with no refusal marker or blocked hint
 
 #### Scenario: A group carries a blocked card
 
-- **WHEN** a selection contains a card whose cell has an unticked criterion and the destination
-  would leave that cell
-- **THEN** the whole group's drop preview is refused
+- **WHEN** a selection contains a card whose cell has an unticked criterion and the destination would leave that cell forward
+- **THEN** the whole group's drop preview is refused with the hint in front of the card
+
+### Requirement: The lane info glyph is easy to spot
+
+Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke while keeping at least a
+24px hit target. On an over-limit header the glyph SHALL be full white against the solid rose
+ground. It SHALL SHOW the lane policy and exit criteria tooltip and SHALL NOT change any count,
+status, rollup or WIP behavior.
+
+#### Scenario: An over-limit lane
+
+- **WHEN** a lane is over its WIP limit and carries a policy or exit criteria
+- **THEN** its info glyph is 15px and full white on the rose header
+- **AND** its hit target is still at least 24px square
+
+#### Scenario: An ordinary lane
+
+- **WHEN** any lane header shows its info control
+- **THEN** the glyph is 15px with the same 2.25 stroke
+
+### Requirement: A selected external dependency card wears the connector mark
+
+When an external dependency card is selected, its **linked** badge SHALL use the same connector
+icon as an initiative card's connections badge rather than a separate link glyph. Deselecting SHALL
+remove the badge; selection, connector strings and dependent highlighting SHALL stay unchanged.
+
+#### Scenario: Selecting an external dependency card
+
+- **WHEN** a person selects an external dependency card to show its connections
+- **THEN** its **linked** badge shows the shared connector icon
+- **AND** the badge shows no other glyph
+
+#### Scenario: Clearing the selection
+
+- **WHEN** the person clears that selection
+- **THEN** the **linked** badge is gone and the connector string is cleared
 
 ### Requirement: A card's priority mark is legible at a glance
 
@@ -588,6 +731,46 @@ draw that glyph in its colour instead. Unknown values SHALL fall back to the def
 
 - **WHEN** a workflow carries no icon
 - **THEN** its header draws a coloured dot in its mark colour
+
+### Requirement: The external-dependencies workflow wears a distinct header
+
+The **Dependencies from other boards** workflow header SHALL wear its own warm amber background
+and border, distinct from every board flow header's neutral shelf, in both themes. It SHALL keep
+its heading, fold control, sticky shelf and **Not filtered** badge. The surface SHALL change no
+placement, count, filter, rollup or metric.
+
+#### Scenario: The boundary header reads apart
+
+- **WHEN** a board renders its cards flow and the **Dependencies from other boards** workflow
+- **THEN** the boundary header's background is amber and differs from the cards flow header's
+  background
+- **AND** its heading and fold control still work
+
+#### Scenario: The workflow is still a lens
+
+- **WHEN** the boundary header is drawn in the dark theme
+- **THEN** it keeps a warm, distinct ground and readable heading
+- **AND** the external workflow remains read-only and changes no board counts
+
+### Requirement: The external-dependencies workflow carries a fixed dependency mark
+
+The **Dependencies from other boards** workflow header SHALL show a fixed chain-link mark in amber
+instead of the coloured dot used by customizable board flows. The mark SHALL NOT be customizable:
+no colour or icon picker SHALL be offered for this workflow, in or out of **Edit layout**, and its
+mark SHALL NOT be read from a workspace flow. It SHALL change no placement, count, filter, rollup or
+metric.
+
+#### Scenario: A fixed dependency mark
+
+- **WHEN** a board renders the **Dependencies from other boards** workflow
+- **THEN** its header shows a chain-link glyph rather than a dot
+- **AND** the glyph carries no board-flow colour or curated icon setting
+
+#### Scenario: Not customizable in Edit layout
+
+- **WHEN** a person enters **Edit layout**
+- **THEN** board flow headers offer colour and icon pickers
+- **AND** the boundary header offers no colour or icon picker and keeps its fixed mark
 
 ### Requirement: Templates preserve a workflow's mark
 

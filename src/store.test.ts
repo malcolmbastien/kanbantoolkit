@@ -391,9 +391,16 @@ describe('store actions', () => {
     expect(s().placements.find((p) => p.itemId === 'st-gateway-contract' && p.boardId === 'b-nova')?.laneId).toBe(done.id)
   })
 
-  it('a lane kind marks queue or active, inherits on split, and is refused on the initiatives flow', () => {
+  it('defaults Backlog and Not Started to queue, marks either kind, inherits on split, and refuses initiatives lanes', () => {
     const ns = laneByName('b-atlas', 'Not Started')
-    expect(effectiveLaneKind(s().lanes, ns.id)).toBe('active') // unmarked reads Active
+    const backlog = laneByName('b-atlas', 'Backlog')
+    const done = laneByName('b-atlas', 'Done')
+    expect(effectiveLaneKind(s().lanes, backlog.id)).toBe('queue')
+    expect(effectiveLaneKind(s().lanes, ns.id)).toBe('queue') // Backlog and Not Started default to Queue
+    expect(effectiveLaneKind(s().lanes, done.id)).toBe('active')
+    s().setLaneKind(ns.id, 'active')
+    expect(s().lanes.find((l) => l.id === ns.id)?.kind).toBe('active')
+    expect(effectiveLaneKind(s().lanes, ns.id)).toBe('active')
     s().setLaneKind(ns.id, 'queue')
     expect(s().lanes.find((l) => l.id === ns.id)?.kind).toBe('queue')
     expect(effectiveLaneKind(s().lanes, ns.id)).toBe('queue')
@@ -3058,7 +3065,7 @@ describe('store actions', () => {
     expect(typeof checks()?.[0].at).toBe('number')
     expect(log().at(-1)).toMatchObject({ kind: 'edited', note: 'Ticked exit criterion “Reviewed”' })
 
-    // One of the two is still unticked, so the card cannot leave its cell.
+    // One of the two is still unticked, so the card cannot move forward out of its cell.
     const placement = s().placements.find((p) => p.itemId === 'st-email' && p.boardId === 'b-atlas')!
     expect(s().moveCard('st-email', 'b-atlas', ip.id)).toBe(false)
     expect(s().placements.find((p) => p.id === placement.id)?.laneId).toBe(ns.id)
@@ -3085,6 +3092,15 @@ describe('store actions', () => {
     s().toggleCriterionCheck('st-sso', 'k3')
     expect(s().items.find((i) => i.id === 'st-sso')?.criteriaChecks).toBeUndefined()
     expect(s().items.find((i) => i.id === 'st-sso')!.log?.length ?? 0).toBe(archivedLog)
+  })
+
+  it('lets a card move backwards out of a cell with open exit criteria without a notice', () => {
+    const ns = laneByName('b-atlas', 'Not Started')
+    const backlog = laneByName('b-atlas', 'Backlog')
+    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }])
+    expect(s().moveCard('st-email', 'b-atlas', backlog.id)).toBe(true)
+    expect(s().moveBlocked).toBeNull()
+    expect(s().placements.find((p) => p.itemId === 'st-email' && p.boardId === 'b-atlas')?.laneId).toBe(backlog.id)
   })
 
   it('a bulk move out of a cell with open exit criteria refuses the whole selection', () => {

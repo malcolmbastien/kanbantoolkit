@@ -45,7 +45,7 @@ import { rollupOf } from './derive'
 import { childrenOf, placementsInOrder, rootLane, topLevelLanes } from './lanes'
 import { BUILT_IN_TEMPLATES } from './demo'
 import { createFixture } from './fixture'
-import type { BoardFlow, Lane, TemplateLane } from './types'
+import type { BoardFlow, BoardTemplate, Lane, TemplateLane } from './types'
 
 const names = (groups: ReturnType<typeof boardsByBand>) => groups.flatMap((g) => g.boards.map((b) => b.name))
 /** The fixture's flow id for one of a board's trees. */
@@ -590,6 +590,7 @@ describe('retyping an item', () => {
 
 describe('editing a template’s design', () => {
   const scrum = () => createFixture().boardTemplates.find((t) => t.id === 'tpl-scrum')!
+  const initiativesKeyOf = (t: BoardTemplate) => t.flows.find((f) => f.kind === 'initiatives')!.key
   /** Fresh keys, as the editor mints them. */
   const keys = () => {
     let n = 0
@@ -635,22 +636,28 @@ describe('editing a template’s design', () => {
     expect(templateSetOrientation(t, 'k4', 'rows').find((l) => l.key === 'k4')?.orientation).toBe('rows')
   })
 
-  it('marks a lane Queue or Active, inherits it down the tree, and refuses initiatives lanes', () => {
+  it('defaults Backlog and Not Started to Queue, marks either kind, inherits down the tree, and refuses initiatives lanes', () => {
     const t = scrum()
-    // k1 ('Ready to Start') is a container; its children carry no mark of their own.
-    const kids = templateChildren(t, 'k1').map((l) => l.key)
+    const cardsFlow = t.flows.find((f) => f.kind === 'cards')!
+    const top = templateChildren(t, null, cardsFlow.key)
+    expect(top.map((l) => effectiveTemplateLaneKind(t, l.key))).toEqual(['queue', 'queue', 'active', 'active'])
+    const backlog = templateChildren(t, null, initiativesKeyOf(t))
+    expect(backlog.map((l) => effectiveTemplateLaneKind(t, l.key))).toEqual(['active', 'active', 'active', 'active'])
+
+    // k4 ('In Progress') is a container; its children carry no mark of their own and default Active.
+    const kids = templateChildren(t, 'k4').map((l) => l.key)
     expect(kids.length).toBeGreaterThan(0)
-    expect(effectiveTemplateLaneKind(t, kids[0])).toBe('active') // unmarked reads Active
+    expect(effectiveTemplateLaneKind(t, kids[0])).toBe('active')
 
     // Marking the parent queues every unmarked descendant; one child marking itself Active
     // exempts only itself, and re-marking the parent re-reads on the rest.
-    let marked = { ...t, lanes: templateSetLaneKind(t, 'k1', 'queue') }
-    expect(marked.lanes.find((l) => l.key === 'k1')?.kind).toBe('queue')
+    let marked = { ...t, lanes: templateSetLaneKind(t, 'k4', 'queue') }
+    expect(marked.lanes.find((l) => l.key === 'k4')?.kind).toBe('queue')
     expect(kids.map((k) => effectiveTemplateLaneKind(marked, k))).toEqual(kids.map(() => 'queue'))
     marked = { ...marked, lanes: templateSetLaneKind(marked, kids[0], 'active') }
     expect(effectiveTemplateLaneKind(marked, kids[0])).toBe('active')
     expect(effectiveTemplateLaneKind(marked, kids[1])).toBe('queue')
-    marked = { ...marked, lanes: templateSetLaneKind(marked, 'k1', 'active') }
+    marked = { ...marked, lanes: templateSetLaneKind(marked, 'k4', 'active') }
     expect(effectiveTemplateLaneKind(marked, kids[1])).toBe('active')
     expect(effectiveTemplateLaneKind(marked, kids[0])).toBe('active')
 

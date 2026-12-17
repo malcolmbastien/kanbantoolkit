@@ -9,10 +9,9 @@
 
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Hourglass, Plus } from 'lucide-react'
-import type { ConfirmRequest } from '@/store'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
-import { criteriaStates } from '@/domain/exitCriteria'
+import { criteriaOf, criteriaStates } from '@/domain/exitCriteria'
 import { tagsOf } from '@/domain/board'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import type { BoardDetail } from '@/domain/boardDetail'
@@ -29,7 +28,7 @@ import { Card, type CardParent } from '../Card'
 import { LaneEditControls } from '../LaneCtl'
 import { InlineEdit } from '../InlineEdit'
 import { DropColumn } from '../DropColumn'
-import { LanePolicy, LaneSettings } from '../LaneSettings'
+import { LaneInfo, LaneSettings } from '../LaneSettings'
 
 /** The lane header row: the name truly centred, with the edge controls pinned left and right. */
 export const HEAD_ROW = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1'
@@ -220,7 +219,6 @@ export interface Ctx {
   toggleCriterionCheck: (itemId: string, criterionId: string) => void
   /** How much of a card this board draws: the dial's choice, or Full while designing. */
   detail: BoardDetail
-  askConfirm: (request: ConfirmRequest) => void
   selectedItemId: string | null
   /** Cards to render. */
   boardItems: Item[]
@@ -246,7 +244,7 @@ export interface Ctx {
     itemId: string | null
     laneId: string | null
     index: number | null
-    /** Why this lane would refuse the card in the air, when exit criteria block leaving its cell. */
+    /** Why this lane would refuse the card in the air, when exit criteria block moving forward out of its cell. */
     refusal: string | null
     /** The lifted card's height, so the gap it leaves is the card's own shape. Its width is the
       lane's: a card fills the lane it lands in. */
@@ -523,20 +521,6 @@ export function LaneBox({
   // said on the control, not discovered after the confirmation.
   const holdsCards = laneHoldsCards(lanes, graph.placements, lane.id)
   const canRemove = !holdsCards
-  // Confirm before removing a lane that carries sub-lanes; a lane with cards is not offered.
-  const removeWithConfirm = () => {
-    if (!canRemove) return
-    const parts: string[] = []
-    if (kids.length > 0) parts.push(`${kids.length} sub-lane${kids.length === 1 ? '' : 's'} removed`)
-    ctx.askConfirm({
-      title: `Remove "${lane.name || 'lane'}"?`,
-      body: parts.length ? `${parts.join('; ')}.` : undefined,
-      confirmLabel: 'Remove lane',
-      danger: true,
-      onConfirm: () => ctx.removeLane(lane.id),
-    })
-  }
-
   const header = (isLeafCell: boolean) => {
     // One header, at every depth — a shelf, not a card. A white plate with an edge and a shadow
     // made every column repeat the card's own treatment and compete with the work it named; a
@@ -681,9 +665,9 @@ export function LaneBox({
                 <Hourglass size={12} />
               </span>
             )}
-            {lane.description && (
+            {(lane.description || criteriaOf(lanes, lane.id).length > 0) && (
               <span className={cn('contents', roomy)}>
-                <LanePolicy policy={lane.description} onDark={darkHeader} />
+                <LaneInfo policy={lane.description} criteria={criteriaOf(lanes, lane.id)} onDark={darkHeader} />
               </span>
             )}
             {editMode && !isRoot && (
@@ -718,11 +702,12 @@ export function LaneBox({
             rename={(name) => ctx.renameLane(lane.id, name)}
             setWip={(w) => ctx.setLaneWip(lane.id, w)}
             setKind={(k) => ctx.setLaneKind(lane.id, k)}
+            effectiveKind={effectiveLaneKind(lanes, lane.id)}
             setPolicy={(text) => ctx.setLaneDescription(lane.id, text)}
             setCriteria={(criteria) => ctx.setLaneExitCriteria(lane.id, criteria)}
             remove={() => {
               setSettingsOpen(false)
-              removeWithConfirm()
+              ctx.removeLane(lane.id)
             }}
             canRemove={canRemove}
             removeReason="This lane holds cards. Move them out first"
@@ -988,7 +973,7 @@ export function LaneBox({
           // emphasis changes. Hide mode has already removed it above.
           const filteredOut = ctx.filterDisplay === 'dim' && !matches(c)
           const stage = ctx.effectiveLane.get(c.id) ? effectiveStage(lanes, ctx.effectiveLane.get(c.id)!) : undefined
-          const criteria = criteriaStates(c, lane)
+          const criteria = criteriaStates(c, lanes, lane.id)
           const exitCriteria =
             criteria.length > 0
               ? { done: criteria.filter((criterion) => criterion.done).length, total: criteria.length, items: criteria }

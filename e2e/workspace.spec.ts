@@ -328,25 +328,25 @@ test('a template lane marked Queue arrives on the board made from it', async ({ 
   const dialog = page.locator('[data-template-editor]')
   await dialog.getByRole('textbox', { name: 'Template name' }).fill('Queue lanes')
 
-  // The cards flow is drawn after the initiatives flow. Its first lane's settings carry the
-  // Kind option, defaulting to Active; marking it Queue shows the mark in the editor header.
+  // The cards flow is drawn after the initiatives flow. Its In Progress lane defaults to Active;
+  // marking it Queue shows the mark in the editor header, and a board made from it keeps it.
   const cardsFlow = dialog.locator('[data-template-flow]').nth(1)
-  await cardsFlow.getByRole('button', { name: /Name, WIP limit and policy/ }).first().click()
+  await cardsFlow.getByRole('button', { name: /Name, WIP limit and policy/ }).nth(2).click()
   const settings = page.locator('[data-lane-settings]')
   await expect(settings.getByLabel('Kind')).toHaveValue('active')
   await settings.getByLabel('Kind').selectOption('queue')
   await settings.getByRole('button', { name: 'Done' }).click()
-  await expect(cardsFlow.getByRole('img', { name: 'Queue' }).first()).toBeVisible()
+  await expect(cardsFlow.getByRole('img', { name: 'Queue' })).toHaveCount(2 + 1)
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
 
-  // Use the template: the new board's first cards lane wears the queue mark it inherited.
+  // Use the template: the new board's In Progress lane wears the queue mark it inherited.
   await page.getByRole('button', { name: /Queue lanes/ }).click()
   await page.getByRole('dialog', { name: /Template: Queue lanes/ }).getByRole('button', { name: 'Use template' }).click()
   const creator = page.getByRole('dialog', { name: 'New board from template' })
   await creator.getByLabel('New board name').fill('Queue board')
   await creator.getByRole('button', { name: 'Create board' }).click()
   await expect(page.locator('[data-flow-band]').first()).toBeVisible()
-  await expect(page.getByRole('img', { name: 'Queue' }).first()).toBeVisible()
+  await expect(laneRegion(page, 'In Progress').getByRole('img', { name: 'Queue' })).toBeVisible()
 })
 
 test('the All board filter counts the whole list, not the selected band', async ({ page }) => {

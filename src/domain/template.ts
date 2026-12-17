@@ -26,11 +26,12 @@ import {
   removeLaneNodes,
   setLaneOrientationNode,
   splitLaneNodes,
+  defaultLaneKindForStage,
   STAGE_LABELS,
   STAGES,
   type LaneNode,
 } from './lanes'
-import type { BoardTemplate, LaneKind, SplitOrientation, TemplateFlow, TemplateLane } from './types'
+import type { BoardTemplate, LaneKind, SplitOrientation, Stage, TemplateFlow, TemplateLane } from './types'
 
 /**
  * A template's lanes under a parent, in order. `null` is the top-level columns of `flowKey` —
@@ -201,19 +202,33 @@ export function templateSetLaneKind(template: BoardTemplate, key: string, kind: 
   return withLane(template, key, { kind })
 }
 
+function effectiveTemplateStage(template: BoardTemplate, key: string): Stage | undefined {
+  let cur = template.lanes.find((l) => l.key === key)
+  let hops = 0
+  while (cur && hops < 20) {
+    if (cur.stage) return cur.stage
+    cur = cur.parentKey ? template.lanes.find((l) => l.key === cur!.parentKey) : undefined
+    hops += 1
+  }
+  return undefined
+}
+
 /**
  * A template lane's effective kind: its own mark, else the nearest marked ancestor's by
- * `parentKey`, else Active — the same walk a board lane makes (`effectiveLaneKind`).
+ * `parentKey`, else the stage default — the same walk a board lane makes (`effectiveLaneKind`).
+ * Initiatives lanes carry no delivery mark at all.
  */
 export function effectiveTemplateLaneKind(template: BoardTemplate, key: string): LaneKind {
-  let cur = template.lanes.find((l) => l.key === key)
+  const lane = template.lanes.find((l) => l.key === key)
+  if (!lane || templateFlowKind(template, lane.flowKey) !== 'cards') return 'active'
+  let cur: TemplateLane | undefined = lane
   let hops = 0
   while (cur && hops < 20) {
     if (cur.kind) return cur.kind
     cur = cur.parentKey ? template.lanes.find((l) => l.key === cur!.parentKey) : undefined
     hops += 1
   }
-  return 'active'
+  return defaultLaneKindForStage(effectiveTemplateStage(template, key))
 }
 
 /** Flip columns ↔ rows — typed columns included: fixed in stage, not in shape. */

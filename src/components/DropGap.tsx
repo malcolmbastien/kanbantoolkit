@@ -50,17 +50,11 @@ export function DropGap({
         data-drop-placeholder
         data-drop-blocked
         title={refusal}
-        className="flex w-full shrink-0 items-center overflow-hidden rounded-md border-2 border-dashed border-rose-400 bg-rose-50 text-rose-800 shadow-[inset_0_2px_6px_rgba(244,63,94,0.10)]"
+        aria-label={`Move blocked: ${refusal}`}
+        role="img"
+        className="w-full shrink-0 rounded-md border-2 border-dashed border-rose-400 bg-rose-50 shadow-[inset_0_2px_6px_rgba(244,63,94,0.10)]"
         style={height === undefined ? { minHeight: 48 } : { height }}
-      >
-        <div className="flex min-w-0 items-center gap-1.5 px-2">
-          <Ban size={15} strokeWidth={2.5} className="shrink-0 text-rose-600" aria-hidden />
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-meta font-semibold leading-snug">Exit criteria open</span>
-            <span className="truncate text-micro font-medium leading-snug text-rose-700">{refusal}</span>
-          </span>
-        </div>
-      </div>
+      />
     )
   }
   return (

@@ -9,10 +9,19 @@ import { cn, uid } from '@/lib/utils'
 const PANEL_W = 288
 
 /**
- * A lane's policy, revealed by hovering (or focusing) the info icon in the lane
- * header. Positioned `fixed` so the lane's rounded clipping can't cut it off.
+ * A lane's info, revealed by hovering (or focusing) the info icon in the lane header: its policy
+ * and, below it, the exit criteria the cell lists. Positioned `fixed` so the lane's rounded
+ * clipping can't cut it off.
  */
-export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?: boolean }) {
+export function LaneInfo({
+  policy,
+  criteria = [],
+  onDark = false,
+}: {
+  policy?: string
+  criteria?: ExitCriterion[]
+  onDark?: boolean
+}) {
   const ref = useRef<HTMLButtonElement>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
 
@@ -47,22 +56,38 @@ export function LanePolicy({ policy, onDark = false }: { policy: string; onDark?
         className={cn(
           'tap grid h-6 w-6 shrink-0 place-items-center rounded-md transition',
           onDark
-            ? 'text-white/80 hover:bg-white/15 hover:text-white'
-            : 'text-slate-600 hover:bg-slate-200 hover:text-slate-700',
+            ? 'text-white hover:bg-white/20'
+            : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800',
         )}
-        title="Lane policy"
-        aria-label="Lane policy"
+        title="Lane info"
+        aria-label="Lane info"
       >
-        <Info size={12} />
+        <Info size={15} strokeWidth={2.25} />
       </button>
       {pos && (
         <div
           role="tooltip"
           style={{ top: pos.top, right: pos.right }}
-          className="fixed z-50 w-64 rounded-md border border-slate-200 bg-surface px-2.5 py-2 text-meta leading-relaxed text-slate-700 shadow-xl"
+          className="fixed z-50 max-h-[min(24rem,calc(100vh-4rem))] w-64 overflow-y-auto rounded-md border border-slate-200 bg-surface px-2.5 py-2 text-meta leading-relaxed text-slate-700 shadow-xl"
         >
-          <div className="mb-0.5 text-micro font-bold uppercase tracking-wide text-slate-600">Policy</div>
-          <p className="whitespace-pre-wrap">{policy}</p>
+          {policy && (
+            <div data-lane-info-section="policy">
+              <div className="mb-0.5 text-micro font-bold uppercase tracking-wide text-slate-600">Policy</div>
+              <p className="whitespace-pre-wrap">{policy}</p>
+            </div>
+          )}
+          {criteria.length > 0 && (
+            <div data-lane-info-section="exit-criteria" className={cn(policy && 'mt-2 border-t border-slate-200 pt-2')}>
+              <div className="mb-0.5 text-micro font-bold uppercase tracking-wide text-slate-600">Exit criteria</div>
+              <ul className="list-disc space-y-0.5 pl-4">
+                {criteria.map((criterion) => (
+                  <li key={criterion.id} className="whitespace-pre-wrap break-words">
+                    {criterion.text}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </>
@@ -87,6 +112,8 @@ interface LaneSettingsProps {
    * the initiatives flow and the template editor do not offer it.
    */
   setKind?: (kind: LaneKind) => void
+  /** The lane's current kind after inheritance and the stage default. */
+  effectiveKind?: LaneKind
   /** Exit criteria. Offered, like kind, only where the caller gives it (board cells, not templates). */
   setCriteria?: (criteria: ExitCriterion[]) => void
   setPolicy: (text: string | undefined) => void
@@ -102,7 +129,7 @@ interface LaneSettingsProps {
 }
 
 /**
- * The lane settings popover: name, WIP limit, policy (description) and remove.
+ * The lane settings popover: name, WIP limit, kind, policy, exit criteria and remove.
  * Fields commit on blur / Enter; it closes on Escape, a click away, or Done.
  */
 export function LaneSettings({
@@ -113,6 +140,7 @@ export function LaneSettings({
   rename,
   setWip,
   setKind,
+  effectiveKind,
   setCriteria,
   setPolicy,
   remove,
@@ -244,16 +272,33 @@ export function LaneSettings({
           </label>
           <select
             id="lane-kind"
-            value={lane.kind ?? 'active'}
+            value={effectiveKind ?? lane.kind ?? 'active'}
             onChange={(e) => setKind(e.target.value as LaneKind)}
             className={field}
           >
             <option value="active">Active — work is done here</option>
             <option value="queue">Queue — work waits here</option>
           </select>
-          <p className={hint}>Flow efficiency counts time since commitment spent in Active lanes.</p>
         </div>
       )}
+
+      <div>
+        <label className={label} htmlFor="lane-policy">
+          Policy
+        </label>
+        <textarea
+          id="lane-policy"
+          value={policy}
+          onChange={(e) => {
+            const v = e.target.value
+            setPolicyDraft(v)
+            setPolicy(v.trim() ? v : undefined)
+          }}
+          rows={3}
+          placeholder="Rules of play: entry and exit criteria…"
+          className={`${field} resize-y leading-relaxed`}
+        />
+      </div>
 
       {setCriteria && (
         <div>
@@ -319,25 +364,6 @@ export function LaneSettings({
           <p className={hint}>Items must complete these steps before moving forward.</p>
         </div>
       )}
-
-      <div>
-        <label className={label} htmlFor="lane-policy">
-          Policy
-        </label>
-        <textarea
-          id="lane-policy"
-          value={policy}
-          onChange={(e) => {
-            const v = e.target.value
-            setPolicyDraft(v)
-            setPolicy(v.trim() ? v : undefined)
-          }}
-          rows={3}
-          placeholder="Rules of play: entry and exit criteria…"
-          className={`${field} resize-y leading-relaxed`}
-        />
-        <p className={hint}>Shown to the board via the lane's info icon.</p>
-      </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2">
         {top ? (

@@ -130,12 +130,16 @@ export interface Lane {
    */
   description?: string
   /**
-   * Queue or Active (see `LaneKind`). Cards-flow lanes only; absent reads as Active.
-   * Inherited by splits and additions; a move records the kind it landed in, so re-marking
-   * a lane never rewrites the history the flow readings are computed from.
+   * Queue or Active (see `LaneKind`). Cards-flow lanes only; absent takes the stage default —
+   * Queue in Backlog and Not Started, Active in In Progress and Done — unless an ancestor is
+   * marked. Inherited by splits and additions; a move records the kind it landed in, so
+   * re-marking a lane never rewrites the history the flow readings are computed from.
    */
   kind?: LaneKind
-  /** What a card meets before it leaves this cell: at most 50. Shown, never enforced. */
+  /**
+   * What a card meets before moving forward out of this cell: at most 50, and enforced by
+   * `moveCard`. Child lanes inherit every ancestor's criteria dynamically.
+   */
   exitCriteria?: ExitCriterion[]
 }
 
@@ -295,7 +299,7 @@ export interface TemplateLane {
   stage?: Stage
   wipLimit?: number
   description?: string
-  /** Queue or Active, as on a board lane: a board made from this template carries it onto its lanes. */
+  /** Queue or Active, as on a board lane; unmarked follows the stage default. A board made from this template carries it onto its lanes. */
   kind?: LaneKind
 }
 

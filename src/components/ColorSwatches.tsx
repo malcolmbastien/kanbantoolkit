@@ -114,6 +114,7 @@ export function ColorSwatches({
         <div
           ref={panelRef}
           id={panelId}
+          data-picker-panel
           role="group"
           aria-label={`${label} presets`}
           style={{ left: at.left, top: at.top, width: WIDTH }}

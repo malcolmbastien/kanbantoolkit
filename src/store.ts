@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
+import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, movesBackward, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
 import { criterionTextOf, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
@@ -138,7 +138,7 @@ export interface WipPrompt {
   index?: number
 }
 
-/** A visible refusal when a card cannot leave a cell with unticked exit criteria. */
+/** A visible refusal when a card cannot move forward out of a cell with unticked exit criteria. */
 export interface MoveBlocked {
   /** Fresh per refusal, so a repeated attempt restarts the notice. */
   id: string
@@ -1221,21 +1221,31 @@ export const useStore = create<Store>()(
         if (targetBoardId === state.boardId) return
         const lane = defaultDropLane(state.boards.find((b) => b.id === targetBoardId), state.flows, state.lanes, targetBoardId)
         if (!lane) return
-        // Handing cards to another board still takes them out of the cell they are in on this one:
-        // the same exit criteria hold, and the whole selection is judged before anything moves.
+        // Handing cards to another board asks for exit criteria only when it moves them forward;
+        // landing in an earlier stage is a backward move, which criteria do not gate. The whole
+        // selection is judged before anything moves.
         const blocked = state.items
           .filter((item) => ids.has(item.id))
           .map((item) => {
             const placement = state.placements.find((p) => p.itemId === item.id && p.boardId === state.boardId)
             const source = placement ? state.lanes.find((l) => l.id === placement.laneId) : undefined
-            return { item, source, refusal: exitCriteriaBlock(item, source) }
+            return {
+              item,
+              source,
+              refusal: movesBackward(state.lanes, placement?.laneId, lane.id)
+                ? undefined
+                : exitCriteriaBlock(item, state.lanes, placement?.laneId),
+            }
           })
           .find((entry) => entry.refusal)
         if (blocked?.refusal) {
           const count = ids.size
           const headline = `${count} card${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} not moved`
           announce(`${headline}: ${blocked.refusal.message}`)
-          const open = count === 1 && blocked.source ? openCriteria(blocked.item, blocked.source).map((criterion) => criterion.text) : []
+          const open =
+            count === 1
+              ? openCriteria(blocked.item, state.lanes, blocked.refusal.laneId).map((criterion) => criterion.text)
+              : []
           set({
             moveBlocked: {
               id: uid(),
@@ -1313,8 +1323,10 @@ export const useStore = create<Store>()(
             announce(`${headline}: ${refusal.message}`)
             if (refusal.code === 'exit_criteria_open') {
               const item = state.items.find((entry) => entry.id === id)
-              const source = state.lanes.find((lane) => lane.id === refusal.details.laneId)
-              const open = count === 1 && item && source ? openCriteria(item, source).map((criterion) => criterion.text) : []
+              const open =
+                count === 1 && item
+                  ? openCriteria(item, state.lanes, refusal.details.laneId).map((criterion) => criterion.text)
+                  : []
               set({
                 moveBlocked: {
                   id: uid(),
@@ -2654,8 +2666,7 @@ export const useStore = create<Store>()(
             announce(`${title} was not moved: ${refusal.message}`)
           }
           if (refusal.code === 'exit_criteria_open') {
-            const source = state.lanes.find((lane) => lane.id === refusal.details.laneId)
-            const open = item && source ? openCriteria(item, source).map((criterion) => criterion.text) : []
+            const open = item ? openCriteria(item, state.lanes, refusal.details.laneId).map((criterion) => criterion.text) : []
             set({
               moveBlocked: {
                 id: uid(),

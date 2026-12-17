@@ -60,7 +60,6 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
   const toggleBoundary = useStore((s) => s.toggleBoundary)
   const multiSelect = useStore((s) => s.multiSelect)
   const toggleMultiSelect = useStore((s) => s.toggleMultiSelect)
-  const askConfirm = useStore((s) => s.askConfirm)
   const selectedItemId = useStore((s) => s.selectedItemId)
   const connectionScopeId = useStore((s) => s.connectionScopeId)
   const boardDetail = useStore((s) => s.boardDetail)
@@ -290,7 +289,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
     return map
   }, [placements, boardId])
   const ctx: Ctx = {
-    lanes, items, issueTypes, graph, users, boards, editMode, detail, filters, filterDisplay, boundaryId, boardId, multiSelect, connectionScopeId, toggleMultiSelect, toggleCriterionCheck, askConfirm, selectedItemId, boardItems, effectiveLane,
+    lanes, items, issueTypes, graph, users, boards, editMode, detail, filters, filterDisplay, boundaryId, boardId, multiSelect, connectionScopeId, toggleMultiSelect, toggleCriterionCheck, selectedItemId, boardItems, effectiveLane,
     model,
     ageOf: (itemId) => ageDays(boardPlacement.get(itemId)),
     initiativeScope: initiativeScope(filters, graph),
@@ -462,6 +461,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
           width={lift.width}
           height={lift.height}
           count={ctx.drag.groupIds.length}
+          refusal={dragPreview?.refusal}
         />
       )}
     </>

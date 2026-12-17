@@ -17,20 +17,21 @@ const item = (id: string, extra: Partial<Item> = {}): Item => ({ id, title: id, 
 
 describe('exit criteria', () => {
   it('reads no criteria from a cell that has none, or from no cell', () => {
-    expect(criteriaOf(cell())).toEqual([])
-    expect(criteriaOf(undefined)).toEqual([])
+    expect(criteriaOf([cell()], 'c1')).toEqual([])
+    expect(criteriaOf([], undefined)).toEqual([])
+    expect(criteriaOf([cell()], 'missing')).toEqual([])
   })
 
   it('lists what is still open for the cell a card sits in', () => {
     const lane = cell({ exitCriteria: [{ id: 'k1', text: 'Rechnung verschickt' }, { id: 'k2', text: 'Zahlung da' }] })
     const card = item('a', { criteriaChecks: [{ criterionId: 'k1', at: 5 }] })
-    expect(openCriteria(card, lane).map((c) => c.id)).toEqual(['k2'])
+    expect(openCriteria(card, [lane], lane.id).map((c) => c.id)).toEqual(['k2'])
   })
 
   it('ignores a tick that belongs to another cell', () => {
     const lane = cell({ exitCriteria: [{ id: 'k2', text: 'Zahlung da' }] })
     const card = item('a', { criteriaChecks: [{ criterionId: 'elsewhere', at: 5 }] })
-    expect(openCriteria(card, lane).map((c) => c.id)).toEqual(['k2'])
+    expect(openCriteria(card, [lane], lane.id).map((c) => c.id)).toEqual(['k2'])
   })
 
   it('ticks and unticks one criterion', () => {
@@ -47,32 +48,54 @@ describe('exit criteria', () => {
 
   it('names the cell and counts the criteria still open on the way out', () => {
     const lane = cell({ name: 'Review', exitCriteria: [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }] })
-    const two = exitCriteriaBlock(item('a'), lane)
+    const lanes = [lane]
+    const two = exitCriteriaBlock(item('a'), lanes, lane.id)
     expect(two).toMatchObject({ laneId: 'c1', laneName: 'Review', remaining: 2, message: 'Review has 2 unticked exit criteria.' })
-    const one = exitCriteriaBlock(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }] }), lane)
+    const one = exitCriteriaBlock(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }] }), lanes, lane.id)
     expect(one).toMatchObject({ remaining: 1, message: 'Review has 1 unticked exit criterion.' })
     // Ticking every criterion, or having no cell or no criteria, is no block at all.
-    expect(exitCriteriaBlock(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }] }), lane)).toBeUndefined()
-    expect(exitCriteriaBlock(item('a'), cell())).toBeUndefined()
-    expect(exitCriteriaBlock(item('a'), undefined)).toBeUndefined()
+    expect(exitCriteriaBlock(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }] }), lanes, lane.id)).toBeUndefined()
+    expect(exitCriteriaBlock(item('a'), [cell()], 'c1')).toBeUndefined()
+    expect(exitCriteriaBlock(item('a'), [], undefined)).toBeUndefined()
   })
 
   it('lists the cell’s criteria with the card’s own ticks', () => {
     const lane = cell({ exitCriteria: [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }] })
-    expect(criteriaStates(item('a', { criteriaChecks: [{ criterionId: 'k2', at: 2 }] }), lane)).toEqual([
+    expect(criteriaStates(item('a', { criteriaChecks: [{ criterionId: 'k2', at: 2 }] }), [lane], lane.id)).toEqual([
       { id: 'k1', text: 'Reviewed', done: false },
       { id: 'k2', text: 'Paid', done: true },
     ])
-    expect(criteriaStates(item('a'), undefined)).toEqual([])
+    expect(criteriaStates(item('a'), [], undefined)).toEqual([])
   })
 
   it('reads how many of the cell’s criteria the card has ticked', () => {
     const lane = cell({ exitCriteria: [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }] })
-    expect(criteriaProgress(item('a'), lane)).toEqual({ done: 0, total: 2 })
-    expect(criteriaProgress(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }] }), lane)).toEqual({ done: 1, total: 2 })
-    expect(criteriaProgress(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }] }), lane)).toEqual({ done: 2, total: 2 })
-    expect(criteriaProgress(item('a'), cell())).toEqual({ done: 0, total: 0 })
-    expect(criteriaProgress(item('a'), undefined)).toEqual({ done: 0, total: 0 })
+    const lanes = [lane]
+    expect(criteriaProgress(item('a'), lanes, lane.id)).toEqual({ done: 0, total: 2 })
+    expect(criteriaProgress(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }] }), lanes, lane.id)).toEqual({ done: 1, total: 2 })
+    expect(criteriaProgress(item('a', { criteriaChecks: [{ criterionId: 'k1', at: 1 }, { criterionId: 'k2', at: 2 }] }), lanes, lane.id)).toEqual({ done: 2, total: 2 })
+    expect(criteriaProgress(item('a'), [cell()], 'c1')).toEqual({ done: 0, total: 0 })
+    expect(criteriaProgress(item('a'), [], undefined)).toEqual({ done: 0, total: 0 })
+  })
+
+  it('inherits an ancestor’s criteria into a child cell, after the child’s own', () => {
+    const parent = cell({ id: 'parent', name: 'In Progress', parentId: null, exitCriteria: [{ id: 'kp', text: 'Parent gate' }] })
+    const child = cell({ id: 'child', name: 'Dev', parentId: 'parent', exitCriteria: [{ id: 'kc', text: 'Child gate' }] })
+    const lanes = [parent, child]
+    expect(criteriaOf(lanes, child.id)).toEqual([
+      { id: 'kp', text: 'Parent gate' },
+      { id: 'kc', text: 'Child gate' },
+    ])
+    expect(criteriaOf(lanes, parent.id)).toEqual([{ id: 'kp', text: 'Parent gate' }])
+    const card = item('a', { criteriaChecks: [{ criterionId: 'kp', at: 1 }] })
+    expect(openCriteria(card, lanes, child.id).map((c) => c.id)).toEqual(['kc'])
+    expect(criteriaProgress(card, lanes, child.id)).toEqual({ done: 1, total: 2 })
+    expect(exitCriteriaBlock(item('a'), lanes, child.id)).toMatchObject({
+      laneId: 'child',
+      laneName: 'Dev',
+      remaining: 2,
+      message: 'Dev has 2 unticked exit criteria.',
+    })
   })
 
   it('finds a criterion’s words in any lane that still lists it', () => {
@@ -83,8 +106,9 @@ describe('exit criteria', () => {
 
   it('predicts the same gate for a single drag or a group, while staying inside the cell passes', () => {
     const lanes = [
-      cell({ id: 'c1', name: 'Backlog', exitCriteria: [{ id: 'k1', text: 'Reviewed' }] }),
-      cell({ id: 'c2', name: 'Done' }),
+      cell({ id: 'c1', name: 'In Progress', stage: 'inProgress', exitCriteria: [{ id: 'k1', text: 'Reviewed' }] }),
+      cell({ id: 'c2', name: 'Done', stage: 'done' }),
+      cell({ id: 'c0', name: 'Backlog', stage: 'backlog' }),
     ]
     const card = item('a')
     const other = item('b')
@@ -95,10 +119,12 @@ describe('exit criteria', () => {
     expect(exitCriteriaMoveBlock([card, other], placements, lanes, 'b', ['a'], 'c1')).toBeUndefined()
     expect(exitCriteriaMoveBlock([card, other], placements, lanes, 'b', ['a'], 'c2')).toMatchObject({
       laneId: 'c1',
-      laneName: 'Backlog',
+      laneName: 'In Progress',
       remaining: 1,
-      message: 'Backlog has 1 unticked exit criterion.',
+      message: 'In Progress has 1 unticked exit criterion.',
     })
+    // Moving back to an earlier stage is allowed, so the preview stays ordinary.
+    expect(exitCriteriaMoveBlock([card, other], placements, lanes, 'b', ['a'], 'c0')).toBeUndefined()
     // A selection is judged whole: the second card outside the criteria cell still cannot land.
     expect(exitCriteriaMoveBlock([card, other], placements, lanes, 'b', ['b', 'a'], 'c2')).toMatchObject({ laneId: 'c1' })
     // Ticking the last criterion releases the drag preview as it does the store's move.

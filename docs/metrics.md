@@ -91,7 +91,7 @@ not predictive.
 
 **What this plan takes from that.** The additions that pay first are the distribution (scatter and
 histogram) and aging work. Forecasting comes next. Flow efficiency is read off the lane marking:
-lanes are marked Queue or Active (unmarked is Active), the mark is stamped on each move, and
+lanes are marked Queue or Active (unmarked Backlog and Not Started default to Queue; later stages to Active), the mark is stamped on each move, and
 efficiency is the unblocked Active share of the time since commitment (blocked time counts as
 waiting), median across the delivered sample.
 
@@ -282,10 +282,11 @@ Taken:
   Backlog before commitment is read as backlog health, never charged to the team's lead time.
 - **Lead is committed → done; cycle is first entering In Progress → done.** One definition each,
   everywhere. A card delivered without entering In Progress has a lead time and no cycle time.
-- **Flow efficiency is the unblocked Active share since commitment.** Lanes are marked Queue or Active
-  (unmarked is Active); the mark is stamped on moves, so the reading holds for history recorded
-  since lanes could be marked, and earlier moves read as Active, the default. Template lanes
-  carry the same mark, so a board made from a template starts with its queues marked.
+- **Flow efficiency is the unblocked Active share since commitment.** Lanes are marked Queue or Active;
+  unmarked Backlog and Not Started default to Queue and In Progress and Done to Active. The mark is
+  stamped on moves, so the reading holds for history recorded since lanes could be marked, and
+  earlier moves read as Active, the old default. Template lanes carry the same mark, so a board made
+  from a template starts with its queues marked.
 - **The service level is read both ways.** A confidence gives a duration; a duration gives the
   share of the same sample. The chosen percentile replaces the fixed p85 line on the cycle-time
   charts, with the median kept as context. A lead-time reading does not draw a line on the cycle

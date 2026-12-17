@@ -43,7 +43,7 @@ export function DropColumn({
   draggingHeight?: number | null
   /** The gap currently shown in this lane, if any. */
   at?: number | null
-  /** The card in the air would land here, but leaving its cell is blocked by unticked criteria. */
+  /** The card in the air would land here, but moving forward out of its cell is blocked by unticked criteria. */
   refusal?: string | null
   footer?: React.ReactNode
   /** Mini detail: the cards are tiles, arranged in a wrapping grid rather than a column. */

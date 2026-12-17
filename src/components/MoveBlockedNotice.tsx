@@ -4,7 +4,7 @@ import { useStore } from '@/store'
 import { cn } from '@/lib/utils'
 
 /**
- * Why a card did not move when its cell's exit criteria are still open.
+ * Why a card did not move forward when its cell's exit criteria are still open.
  *
  * A drop that springs back with no visible sentence looks like a broken board. This notice sits
  * above the board's lower edge — above the bulk bar when a selection is active — names the card

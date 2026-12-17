@@ -20,11 +20,26 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await backlog.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
   const settings = page.locator('[data-lane-settings]')
   await expect(settings.getByText('Items must complete these steps before moving forward.')).toBeVisible()
+  // The cell menu keeps Policy before Exit criteria, without the removed helper lines.
+  await expect(settings.getByText(/Backlog and Not Started default to Queue/)).toHaveCount(0)
+  await expect(settings.getByText(/Flow efficiency counts/)).toHaveCount(0)
+  await expect(settings.getByText(/Shown to the board via the lane's info icon/)).toHaveCount(0)
+  const policyBox = (await settings.locator('label[for="lane-policy"]').boundingBox())!
+  const exitBox = (await settings.getByText('Exit criteria', { exact: true }).boundingBox())!
+  expect(policyBox.y).toBeLessThan(exitBox.y)
   await settings.getByLabel('New exit criterion').fill('Ready for review')
   await settings.getByRole('button', { name: 'Add exit criterion' }).click()
   await expect(settings.getByRole('textbox', { name: 'Exit criterion 1', exact: true })).toHaveValue('Ready for review')
   await settings.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
+
+  // The cell's info tooltip carries the criteria too, even when it has no policy of its own.
+  await backlog.getByRole('button', { name: 'Lane info' }).hover()
+  const infoTip = page.getByRole('tooltip')
+  await expect(infoTip).toBeVisible()
+  await expect(infoTip).toContainText('Exit criteria')
+  await expect(infoTip).toContainText('Ready for review')
+  await page.mouse.move(0, 0)
 
   // The Full card wears the checklist below its footer: the criterion is visible and unticked.
   const checklist = card.locator('[data-card-exit-criteria-list]')
@@ -32,11 +47,11 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(checklist).toBeVisible()
   await expect(checklist).toContainText('Exit criteria')
   await expect(checklist).toContainText('0/1')
-  await expect(checklist).toHaveAttribute('title', /0 of 1 ticked.*1 remaining before this card can leave its cell/)
+  await expect(checklist).toHaveAttribute('title', /0 of 1 ticked.*1 remaining before this card can move forward/)
   const criterion = checklist.getByRole('button', { name: 'Ready for review' })
   await expect(criterion).toHaveAttribute('aria-pressed', 'false')
 
-  // With the criterion still open the card cannot leave Backlog. While it is dragged over
+  // With the criterion still open the card cannot move forward out of Backlog. While it is dragged over
   // Done the drop preview itself refuses — amber/rose blocked gap, no-drop lane and cursor —
   // and the drop springs back with the visible warning.
   const title = (await card.getAttribute('aria-label'))!
@@ -49,8 +64,12 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(doneLane).toHaveAttribute('data-drop-refusal', '')
   const blockedGap = doneLane.locator('[data-drop-placeholder][data-drop-blocked]')
   await expect(blockedGap).toBeVisible()
-  await expect(blockedGap).toContainText('Exit criteria open')
-  await expect(blockedGap).toContainText('Backlog has 1 unticked exit criterion.')
+  await expect(blockedGap).not.toContainText('Exit criteria open')
+  // The explanation is on the drag layer, in front of the dragged card rather than under it.
+  const refusalHint = page.locator('[data-drag-layer] [data-drag-refusal]')
+  await expect(refusalHint).toBeVisible()
+  await expect(refusalHint).toContainText('Exit criteria open')
+  await expect(refusalHint).toContainText('Backlog has 1 unticked exit criterion.')
   await expect(page.locator('[data-workflow="cards"]').first()).toHaveAttribute('data-drop-refusal', '')
   await expect(doneLane).toHaveCSS('cursor', 'not-allowed')
   await page.mouse.up()
@@ -124,11 +143,89 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(moved.locator('[data-card-exit-criteria-list]')).toBeVisible()
   await expect(moved.locator('[data-card-exit-criteria-list]')).toContainText('1/1')
 
-  // All criteria are ticked, so the card is free to leave the cell.
+  // All criteria are ticked, so the card is free to move forward out of the cell.
   await dropAtEnd(page, cardId, 'Done')
   await expect.poll(() => cardsIn(page, 'Done')).toContain(cardId)
   await expect.poll(() => cardsIn(page, 'Backlog')).not.toContain(cardId)
   // Done lists no criteria for that cell, so the moved card wears no such indicator there.
   expect(await page.locator(`[data-card-id="${cardId}"]`).getAttribute('data-card-exit-criteria')).toBeNull()
   await expect(page.locator(`[data-card-id="${cardId}"] [data-card-exit-criteria-list]`)).toHaveCount(0)
+})
+
+test("a cell's info tooltip shows its exit criteria below its policy", async ({ page }) => {
+  await openBoard(page)
+  const notStarted = laneRegion(page, 'Not Started')
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await notStarted.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
+  const settings = page.locator('[data-lane-settings]')
+  await settings.getByLabel('New exit criterion').fill('Owner confirmed')
+  await settings.getByRole('button', { name: 'Add exit criterion' }).click()
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  await notStarted.getByRole('button', { name: 'Lane info' }).hover()
+  const tooltip = page.getByRole('tooltip')
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip.locator('[data-lane-info-section="policy"]')).toContainText('Pull one card at a time.')
+  const criteria = tooltip.locator('[data-lane-info-section="exit-criteria"]')
+  await expect(criteria).toContainText('Exit criteria')
+  await expect(criteria).toContainText('Owner confirmed')
+  const order = await tooltip.evaluate((el) => {
+    const policy = el.querySelector('[data-lane-info-section="policy"]')!.getBoundingClientRect()
+    const exit = el.querySelector('[data-lane-info-section="exit-criteria"]')!.getBoundingClientRect()
+    return { policyBottom: policy.bottom, exitTop: exit.top }
+  })
+  expect(order.exitTop).toBeGreaterThanOrEqual(order.policyBottom)
+})
+
+test("a parent lane's exit criteria are inherited by its child cells", async ({ page }) => {
+  await openBoard(page)
+  const cards = page.locator('[data-workflow="cards"]').first()
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  const parentHeader = cards.locator('[data-lane-header]').filter({ hasText: 'In Progress' }).first()
+  await parentHeader.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
+  const settings = page.locator('[data-lane-settings]')
+  await settings.getByLabel('New exit criterion').fill('Parent gate')
+  await settings.getByRole('button', { name: 'Add exit criterion' }).click()
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  for (const [cellName, cardTitle] of [
+    ['Dev', 'Rebuild the signup form'],
+    ['Test', 'Signup validation on retry'],
+  ] as const) {
+    const card = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: cardTitle }).first()
+    await expect(card).toHaveAttribute('data-card-exit-criteria', 'open')
+    await expect(card.locator('[data-card-exit-criteria-list]')).toContainText('Parent gate')
+    await laneRegion(page, cellName).getByRole('button', { name: 'Lane info' }).hover()
+    await expect(page.getByRole('tooltip')).toContainText('Parent gate')
+    await page.mouse.move(0, 0)
+  }
+})
+
+test('unticked exit criteria do not block moving a card backwards', async ({ page }) => {
+  await openBoard(page)
+  const notStarted = laneRegion(page, 'Not Started')
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await notStarted.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
+  const settings = page.locator('[data-lane-settings]')
+  await settings.getByLabel('New exit criterion').fill('Ready to advance')
+  await settings.getByRole('button', { name: 'Add exit criterion' }).click()
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  const [cardId] = await cardsIn(page, 'Not Started')
+  const card = page.locator(`[data-card-id="${cardId}"]`)
+  const cardBox = (await card.boundingBox())!
+  const backlogBox = (await lane(page, 'Backlog').boundingBox())!
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(backlogBox.x + backlogBox.width / 2, backlogBox.y + backlogBox.height - 10, { steps: 12 })
+  // The backwards destination offers the ordinary gap and no refusal hint.
+  await expect(lane(page, 'Backlog')).not.toHaveAttribute('data-drop-refusal')
+  await expect(lane(page, 'Backlog').locator('[data-drop-blocked]')).toHaveCount(0)
+  await expect(page.locator('[data-drag-refusal]')).toHaveCount(0)
+  await page.mouse.up()
+  await expect.poll(() => cardsIn(page, 'Backlog')).toContain(cardId)
+  await expect(page.locator('[data-move-blocked]')).toHaveCount(0)
 })

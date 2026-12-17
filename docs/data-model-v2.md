@@ -38,19 +38,24 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
   - Any **cell can be split** into a container of either orientation (its cards move into
     the first sub-lane); containers can gain **added** sub-lanes. Splits are local, so the grid
     is **non-uniform** — exactly LeanKit.
-  - A cards-flow lane may be marked **Queue** or **Active** (`kind?`; absent reads Active) in its
-    lane settings: work waits in a queue and is done in an active lane. Splits inherit the mark;
-    the initiatives flow offers none. A move stamps the kind it landed in, so flow readings keep
-    the marking the card actually sat in.
+  - A cards-flow lane may be marked **Queue** or **Active** (`kind?`) in its lane settings: work
+    waits in a queue and is done in an active lane. An unmarked lane takes its stage default —
+    Queue in Backlog and Not Started, Active in In Progress and Done — and splits inherit the
+    nearest marked ancestor's mark; the initiatives flow offers none. A move stamps the kind it
+    landed in, so flow readings keep the marking the card actually sat in.
   - A cell may list **exit criteria** (`exitCriteria?`: at most 50, each an id and a line of at most
-    2,000 characters), what a card meets before it leaves. A card carries its ticks on them
-    (`criteriaChecks?`: at most 500, one per criterion, time, optional person and note); a tick
-    stays on the card when it leaves the cell. A card cannot leave its cell while any criterion is
-    unticked — the move rule refuses it (`exit_criteria_open`), names the cell and the count, and a
-    WIP reason does not waive it; repositioning within the cell still works, and entering a cell is
-    not checked. Dragging a card or group over another cell previews that same refusal — a rose
-    blocked hint names the cell and remaining count, with a no-drop ring and cursor — while the
-    drop still raises the notice. The card face shows the checklist itself at Full, below the footer, with a tickable
+    2,000 characters), what a card meets before moving forward out of the cell. A card carries its
+    ticks on them (`criteriaChecks?`: at most 500, one per criterion, time, optional person and
+    note); a tick stays on the card when it leaves the cell. A card cannot move forward out of its
+    cell (to a later stage) while any criterion is unticked — the move rule refuses it
+    (`exit_criteria_open`), names the cell and the count, and a WIP reason does not waive it; moving
+    backwards to an earlier stage or repositioning within the cell still works, and entering a cell
+    is not checked. A child cell inherits every ancestor's criteria, root first and then its own,
+    without copying them; editing the parent updates its descendants. Dragging a card or group
+    forward over a later cell previews that same refusal —
+    the gap turns rose and a hint in front of the dragged card names the cell and remaining count,
+    with a no-drop ring and cursor — while the drop still raises the notice. The cell's info tooltip
+    lists its policy and its exit criteria in a section below it. The card face shows the checklist itself at Full, below the footer, with a tickable
     row per criterion, and a chip with ticked/total counts at Summary and Compact while Mini keeps
     the counts only in its accessible name and hover reading; amber while any remain, emerald once
     all are done. Ticking or unticking appends an `edited` history entry naming the criterion. A
@@ -72,8 +77,8 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
 - **Placement is explicit but many-to-many.** One placement record per board.
 - **Templates describe cards flows.** `TemplateFlow { key, kind, name, order }` and
   `TemplateLane.flowKey`; the initiatives flow a board starts with is the standard one and is never
-  captured. A template lane carries the same Queue/Active `kind?` as a board lane, and a board made
-  from the template inherits its marks.
+  captured. A template lane carries the same Queue/Active `kind?` as a board lane — unmarked lanes
+  follow the stage default — and a board made from the template inherits its marks.
 - **WIP limits** are per-lane `wipLimit`s, and a board's `wipEnforcement` decides what they do:
   `visualize` tints a lane at or over its limit and lets moves through, `justify` holds a move
   until a reason is given, `block` refuses it. The rule lives in `moveCard`, which answers

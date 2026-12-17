@@ -223,10 +223,10 @@ describe('what a WIP limit does to a move', () => {
   })
 })
 
-describe('exit criteria on the cell a card leaves', () => {
+describe('exit criteria on the cell a card moves forward from', () => {
   const criteria = [{ id: 'k1', text: 'Reviewed' }, { id: 'k2', text: 'Paid' }]
 
-  /** A card in `backlog`, which asks for both criteria before it may leave. */
+  /** A card in `backlog`, which asks for both criteria before it may move forward. */
   const gated = (extra: Partial<MoveSlice> = {}) =>
     slice({
       placements: [place('i-1', 'backlog')],
@@ -277,7 +277,36 @@ describe('exit criteria on the cell a card leaves', () => {
     expect(outcome.positionOnly).toBe(true)
   })
 
-  it('only gates the cell being left, not the cell being entered', () => {
+  it('lets a card move backwards to an earlier stage while criteria are open', () => {
+    const state = slice({
+      placements: [place('i-1', 'done')],
+      lanes: [
+        lane('backlog', { stage: 'backlog' }),
+        lane('done', { stage: 'done', exitCriteria: criteria }),
+      ],
+    })
+    const outcome = moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'backlog' }, context)
+    expect(outcome.kind).toBe('moved')
+    if (outcome.kind !== 'moved') return
+    expect(outcome.placement.laneId).toBe('backlog')
+  })
+
+  it('counts a parent lane’s criteria on the way forward out of a child cell', () => {
+    const state = slice({
+      placements: [place('i-1', 'dev')],
+      lanes: [
+        lane('progress', { stage: 'inProgress', orientation: 'columns', exitCriteria: criteria }),
+        lane('dev', { parentId: 'progress' }),
+        lane('done', { stage: 'done' }),
+      ],
+    })
+    expect(moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'done' }, context)).toMatchObject({
+      kind: 'refused',
+      refusal: { code: 'exit_criteria_open', message: 'dev has 2 unticked exit criteria.' },
+    })
+  })
+
+  it('only gates moving forward out of the cell, not the cell being entered', () => {
     const state = slice({
       placements: [place('i-1', 'doing')],
       lanes: [
