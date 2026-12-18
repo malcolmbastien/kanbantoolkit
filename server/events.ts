@@ -18,6 +18,7 @@ import { referencedUserIds } from '../src/domain/references'
 import { initiativeHealth, type InitiativeHealth } from '../src/domain/health'
 import { buildBoardModel } from '../src/domain/boardModel'
 import type { Item, IssueType } from '../src/domain/types'
+import type { InboxTargetKind } from '../src/domain/inbox'
 import type { WebhookEventType } from '../src/domain/webhooks'
 import type { Database, Statement } from './db'
 import { readWorkspace } from './workspace/read'
@@ -33,6 +34,12 @@ export interface EventEnvelope {
   workspaceId: string
   actorId?: string
   data: Record<string, unknown>
+}
+
+/** A person an event is addressed to directly, and why. */
+export interface EventTarget {
+  userId: string
+  kind: InboxTargetKind
 }
 
 /** Whether an endpoint's stored filter wants this type. An empty list means everything. */
@@ -60,6 +67,7 @@ export async function emitEvent(
   type: WebhookEventType,
   data: Record<string, unknown>,
   actorId?: string,
+  targets?: EventTarget[],
 ): Promise<void> {
   const occurredAt = Date.now()
   const id = newId()
@@ -102,6 +110,17 @@ export async function emitEvent(
               (id, endpoint_id, event_id, status, attempts, next_attempt_at, created_at, updated_at)
             VALUES (?1, ?2, ?3, 'pending', 0, ?4, ?4, ?4)`,
       params: [newId(), endpoint.id, id, occurredAt],
+    })
+  }
+  // A target is a person the event names directly (a mention or an assignment change), so the
+  // inbox can show it without a watch. The select skips ids the workspace no longer has.
+  const addressed = new Map<string, EventTarget>()
+  for (const target of targets ?? []) addressed.set(`${target.userId}:${target.kind}`, target)
+  for (const target of addressed.values()) {
+    statements.push({
+      sql: `INSERT OR IGNORE INTO inbox_targets (workspace_id, event_id, user_id, kind)
+            SELECT ?1, ?2, id, ?3 FROM users WHERE id = ?4`,
+      params: [workspaceId, id, target.kind, target.userId],
     })
   }
   await db.batch(statements)
@@ -239,12 +258,14 @@ export async function emitItemChange(
       : undefined
 
     if (!before && after) {
+      const assignedTargets = (after.assignees ?? []).map((userId) => ({ userId, kind: 'assigned' as const }))
       await emitEvent(
         db,
         workspaceId,
         'item.created',
         { itemId: after.id, title: after.title, typeId: after.typeId, ...(boardId ? { boardId } : {}) },
         actorId,
+        assignedTargets,
       )
       const mentions = referencedUserIds(after.description ?? '')
       if (mentions.length) {
@@ -254,6 +275,7 @@ export async function emitItemChange(
           'item.mentioned',
           { itemId: after.id, title: after.title, mentions, ...(boardId ? { boardId } : {}) },
           actorId,
+          mentions.map((userId) => ({ userId, kind: 'mentioned' as const })),
         )
       }
     }
@@ -268,6 +290,7 @@ export async function emitItemChange(
           'item.mentioned',
           { itemId: after.id, title: after.title, mentions: mentioned, ...(boardId ? { boardId } : {}) },
           actorId,
+          mentioned.map((userId) => ({ userId, kind: 'mentioned' as const })),
         )
       }
 
@@ -321,20 +344,33 @@ export async function emitItemChange(
               ...(entry.mentions?.length ? { mentions: entry.mentions } : {}),
             },
             by,
+            (entry.mentions ?? []).map((userId) => ({ userId, kind: 'mentioned' as const })),
           )
         }
       }
 
       // An edit is what is left once the acts with their own events are taken out: the field names
-      // travel, never the card's body.
+      // travel, never the card's body. An assignment change also addresses the people added and
+      // removed, so they hear it without watching the card.
       const fields = changedFields(before, after)
       if (fields.length) {
+        const wasAssigned = new Set(before.assignees ?? [])
+        const nowAssigned = new Set(after.assignees ?? [])
+        const assignmentTargets: EventTarget[] = [
+          ...(after.assignees ?? [])
+            .filter((userId) => !wasAssigned.has(userId))
+            .map((userId) => ({ userId, kind: 'assigned' as const })),
+          ...(before.assignees ?? [])
+            .filter((userId) => !nowAssigned.has(userId))
+            .map((userId) => ({ userId, kind: 'removed' as const })),
+        ]
         await emitEvent(
           db,
           workspaceId,
           'item.updated',
           { itemId: after.id, fields, ...(boardId ? { boardId } : {}) },
           actorId,
+          assignmentTargets,
         )
       }
     }

@@ -14,6 +14,7 @@ import { issueSession } from './auth/session'
 import type { Database } from './db'
 import { emitEvent } from './events'
 import { fromSqlite } from './sqlite'
+import { inboxSentence, type InboxRow } from '../src/domain/inbox'
 import { readItem } from './workspace/read'
 import type { Workspace } from './workspace/types'
 import { writeWorkspace } from './workspace/write'
@@ -80,11 +81,11 @@ function workspace(): Workspace {
 async function world() {
   const db = database()
   await writeWorkspace(db, workspace(), 'workspace')
-  for (const [id, role] of [
-    ['u-ada', 'admin'],
-    ['u-grace', 'editor'],
+  for (const [id, name, role] of [
+    ['u-ada', 'Ada', 'admin'],
+    ['u-grace', 'Grace', 'editor'],
   ] as const) {
-    await db.run('INSERT OR IGNORE INTO users (id, name, email) VALUES (?1, ?2, ?3)', [id, id, `${id}@example.com`])
+    await db.run('INSERT OR IGNORE INTO users (id, name, email) VALUES (?1, ?2, ?3)', [id, name, `${id}@example.com`])
     await db.run('INSERT OR IGNORE INTO instance_members (user_id, role) VALUES (?1, ?2)', [id, 'member'])
     await db.run('INSERT OR IGNORE INTO workspace_members (workspace_id, user_id, role) VALUES (?1, ?2, ?3)', [
       'workspace',
@@ -316,5 +317,144 @@ describe('the inbox', () => {
       cursor: 0,
     })
     expect(await json<{ itemIds: string[] }>(await mine('/api/workspace/watches'))).toEqual({ itemIds: [] })
+  })
+})
+
+describe('notifications addressed to a person', () => {
+  it('delivers a description tag and a comment mention without a watch', async () => {
+    const { db, as, ada, grace } = await world()
+    const mine = as(ada)
+    const theirs = as(grace)
+
+    const current = (await readItem(db, 'i-1', 'workspace'))!
+    const tagged = await patch(mine, 'i-1', {
+      baseRev: current.rev ?? 0,
+      item: { ...current, description: 'Ask [Grace](user:u-grace) to review.' },
+    })
+    expect(tagged.status).toBe(200)
+    // A mention is not a subscription: Grace gets the notice, not a watch.
+    expect(
+      await db.get("SELECT 1 AS seen FROM item_watch WHERE workspace_id = 'workspace' AND user_id = 'u-grace' AND item_id = 'i-1'"),
+    ).toBeUndefined()
+
+    let page = await json<{ rows: InboxRow[]; unread: number }>(await theirs('/api/workspace/inbox'))
+    expect(page.rows).toHaveLength(1)
+    expect(page.rows[0]).toMatchObject({
+      type: 'item.mentioned',
+      direct: 'mentioned',
+      actor: 'Ada',
+      itemTitle: 'Rebuild the signup form',
+    })
+    expect(inboxSentence(page.rows[0])).toBe('Ada mentioned you in the description of Rebuild the signup form')
+    expect(page.unread).toBe(1)
+    // Nobody else's inbox receives the notice.
+    expect(await json<{ rows: unknown[] }>(await mine('/api/workspace/inbox'))).toMatchObject({ rows: [] })
+
+    // A comment mention reaches the named person through the same outbox event as the watchers.
+    const taggedItem = (await readItem(db, 'i-1', 'workspace'))!
+    const noted = await patch(mine, 'i-1', {
+      baseRev: taggedItem.rev ?? 0,
+      item: {
+        ...taggedItem,
+        log: [
+          ...(taggedItem.log ?? []),
+          {
+            id: 'n-mention',
+            at: Date.now(),
+            kind: 'noted',
+            note: 'Please check this, @Grace',
+            by: 'u-ada',
+            mentions: ['u-grace'],
+          },
+        ],
+      },
+    })
+    expect(noted.status).toBe(200)
+    page = await json<typeof page>(await theirs('/api/workspace/inbox'))
+    expect(page.rows.find((row) => row.type === 'item.noted')).toMatchObject({
+      direct: 'mentioned',
+      actor: 'Ada',
+      itemTitle: 'Rebuild the signup form',
+    })
+    expect(inboxSentence(page.rows.find((row) => row.type === 'item.noted')!)).toBe(
+      'Ada mentioned you in a comment on Rebuild the signup form',
+    )
+    expect(page.unread).toBe(2)
+
+    // The note's author watches the card, so Ada sees the same note as a watched row, not as a
+    // targeted mention notice.
+    const adas = await json<{ rows: Array<{ type: string; direct?: string }> }>(await mine('/api/workspace/inbox'))
+    expect(adas.rows.find((row) => row.type === 'item.noted')).toMatchObject({ type: 'item.noted' })
+    expect(adas.rows.find((row) => row.type === 'item.noted')?.direct).toBeUndefined()
+  })
+
+  it('notifies a person when they are assigned or removed without a watch', async () => {
+    const { db, as, ada, grace } = await world()
+    const mine = as(ada)
+    const theirs = as(grace)
+
+    const current = (await readItem(db, 'i-1', 'workspace'))!
+    const assigned = await patch(mine, 'i-1', {
+      baseRev: current.rev ?? 0,
+      item: { ...current, assignees: ['u-grace'] },
+    })
+    expect(assigned.status).toBe(200)
+
+    // Drop the automatic watch so only the targeted notification can carry the row.
+    await db.run("DELETE FROM item_watch WHERE workspace_id = 'workspace' AND item_id = 'i-1'")
+    let page = await json<{ rows: InboxRow[]; unread: number }>(await theirs('/api/workspace/inbox'))
+    expect(page.rows).toHaveLength(1)
+    expect(page.rows[0]).toMatchObject({
+      type: 'item.updated',
+      direct: 'assigned',
+      actor: 'Ada',
+      fields: ['assignees'],
+    })
+    expect(inboxSentence(page.rows[0])).toBe('Ada assigned you to Rebuild the signup form')
+    expect(page.unread).toBe(1)
+
+    // Marking read advances the cursor over targeted events too.
+    await theirs('/api/workspace/inbox/read', { method: 'POST' })
+    expect((await json<{ unread: number }>(await theirs('/api/workspace/inbox'))).unread).toBe(0)
+
+    const wasAssigned = (await readItem(db, 'i-1', 'workspace'))!
+    const removed = await patch(mine, 'i-1', {
+      baseRev: wasAssigned.rev ?? 0,
+      item: { ...wasAssigned, assignees: [] },
+    })
+    expect(removed.status).toBe(200)
+    page = await json<typeof page>(await theirs('/api/workspace/inbox'))
+    expect(page.rows[0]).toMatchObject({ type: 'item.updated', direct: 'removed', actor: 'Ada', fields: ['assignees'] })
+    expect(inboxSentence(page.rows[0])).toBe('Ada removed you from Rebuild the signup form')
+    // The earlier assignment is read; the removal after the cursor is the one new unread row.
+    expect(page.unread).toBe(1)
+
+    // Ada was not named by either change and does not watch the card.
+    expect(await json<{ rows: unknown[] }>(await mine('/api/workspace/inbox'))).toMatchObject({ rows: [] })
+  })
+
+  it('notifies a person assigned on a new card, with the target row distinct from a watcher’s', async () => {
+    const { as, ada, grace } = await world()
+    const mine = as(ada)
+    const theirs = as(grace)
+    const created = await patch(mine, 'i-new', {
+      baseRev: 0,
+      item: {
+        id: 'i-new',
+        title: 'A new card',
+        typeId: 't-card',
+        createdAt: Date.now(),
+        assignees: ['u-grace'],
+      },
+    })
+    expect(created.status).toBe(200)
+    const page = await json<{ rows: InboxRow[] }>(await theirs('/api/workspace/inbox'))
+    expect(page.rows.find((row) => row.type === 'item.created')).toMatchObject({
+      direct: 'assigned',
+      itemTitle: 'A new card',
+    })
+    expect(inboxSentence(page.rows.find((row) => row.type === 'item.created')!)).toBe(
+      'Ada assigned you to A new card',
+    )
   })
 })

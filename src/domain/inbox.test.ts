@@ -95,6 +95,57 @@ describe('the inbox', () => {
         actor: undefined,
       }),
     ).toBe('Somebody mapped Rebuild the signup form to an objective')
+
+    // A targeted notice says "you" where a watched row states the neutral third person.
+    expect(
+      inboxSentence({
+        id: 'e7',
+        type: 'item.updated',
+        at: 1,
+        read: false,
+        actor: 'Maya',
+        itemId: 'i-signup',
+        itemTitle: 'Rebuild the signup form',
+        fields: ['assignees'],
+        direct: 'assigned',
+      }),
+    ).toBe('Maya assigned you to Rebuild the signup form')
+    expect(
+      inboxSentence({
+        id: 'e8',
+        type: 'item.updated',
+        at: 1,
+        read: false,
+        actor: 'Maya',
+        itemId: 'i-signup',
+        itemTitle: 'Rebuild the signup form',
+        direct: 'removed',
+      }),
+    ).toBe('Maya removed you from Rebuild the signup form')
+    expect(
+      inboxSentence({
+        id: 'e9',
+        type: 'item.noted',
+        at: 1,
+        read: false,
+        actor: 'Maya',
+        itemId: 'i-signup',
+        itemTitle: 'Rebuild the signup form',
+        direct: 'mentioned',
+      }),
+    ).toBe('Maya mentioned you in a comment on Rebuild the signup form')
+    expect(
+      inboxSentence({
+        id: 'e10',
+        type: 'item.mentioned',
+        at: 1,
+        read: false,
+        actor: 'Maya',
+        itemId: 'i-signup',
+        itemTitle: 'Rebuild the signup form',
+        direct: 'mentioned',
+      }),
+    ).toBe('Maya mentioned you in the description of Rebuild the signup form')
   })
 
   it('puts the board and the cell beside the sentence', () => {
@@ -167,5 +218,97 @@ describe('the inbox', () => {
     // At or before the cursor is read; everything newer is unread.
     expect(rows[2].read).toBe(true)
     expect(inboxSentence(rows[0])).toBe('Maya moved Rebuild the signup form from In progress to Done')
+  })
+
+  it('delivers comment and description mentions and assignment changes to the named person, not only watchers', () => {
+    const item = card({
+      description: 'Ask [Maya](user:u-maya) to check.',
+      log: [
+        { id: 'l1', at: 10, kind: 'created', by: 'u-noah' },
+        {
+          id: 'l2',
+          at: 20,
+          kind: 'noted',
+          note: 'Please look, @Maya',
+          by: 'u-noah',
+          mentions: ['u-maya'],
+        },
+        {
+          id: 'l3',
+          at: 30,
+          kind: 'edited',
+          note: 'description edited',
+          by: 'u-noah',
+          mentionsAdded: ['u-maya'],
+        },
+        {
+          id: 'l4',
+          at: 40,
+          kind: 'edited',
+          note: 'assignees: nobody → Maya',
+          by: 'u-noah',
+          assigneesAdded: ['u-maya'],
+        },
+        {
+          id: 'l5',
+          at: 50,
+          kind: 'edited',
+          note: 'assignees: Maya → nobody',
+          by: 'u-noah',
+          assigneesRemoved: ['u-maya'],
+        },
+      ],
+    })
+    const base = {
+      users,
+      boards: [{ id: 'b-atlas', name: 'Team Atlas', band: 'team' as const, description: '' }],
+      lanes: [],
+      watchedItemIds: [],
+      readAt: 0,
+      items: [item],
+      userId: 'u-maya',
+    }
+    const rows = demoInboxRows(base)
+    expect(rows.map((row) => `${row.type}:${row.direct}`)).toEqual([
+      'item.updated:removed',
+      'item.updated:assigned',
+      'item.mentioned:mentioned',
+      'item.noted:mentioned',
+    ])
+    expect(rows[0]).toMatchObject({ direct: 'removed', actor: 'Noah' })
+    expect(inboxSentence(rows[0])).toBe('Noah removed you from Rebuild the signup form')
+    expect(inboxSentence(rows[1])).toBe('Noah assigned you to Rebuild the signup form')
+    expect(inboxSentence(rows[2])).toBe('Noah mentioned you in the description of Rebuild the signup form')
+    // Another person receives none of these, because nobody watches the card.
+    expect(demoInboxRows({ ...base, userId: 'u-noah' })).toEqual([])
+    // A watcher who was not named still sees the card's edits in neutral words.
+    const watched = demoInboxRows({
+      ...base,
+      userId: 'u-noah',
+      watchedItemIds: ['i-signup'],
+      watchStartedAt: { 'i-signup': 0 },
+    })
+    expect(watched.length).toBeGreaterThan(0)
+    expect(watched.every((row) => row.direct === undefined)).toBe(true)
+  })
+
+  it('reads a description tag seeded without an edit event and keeps the assignment history once read', () => {
+    const base = {
+      users,
+      boards: [{ id: 'b-atlas', name: 'Team Atlas', band: 'team' as const, description: '' }],
+      lanes: [],
+      watchedItemIds: [],
+      readAt: 100,
+      userId: 'u-maya',
+      items: [
+        card({
+          description: 'Ask [Maya](user:u-maya) to check.',
+          log: [{ id: 'l1', at: 10, kind: 'created', by: 'u-noah' }],
+        }),
+      ],
+    }
+    const rows = demoInboxRows(base)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ type: 'item.mentioned', direct: 'mentioned', read: true, actor: 'Noah' })
   })
 })

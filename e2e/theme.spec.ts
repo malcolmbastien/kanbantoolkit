@@ -153,6 +153,35 @@ test('dark is composed: a card above its ground, readable, and a veil that darke
   expect(surface).toBeGreaterThan(ground)
   expect((title + 0.05) / (surface + 0.05)).toBeGreaterThanOrEqual(4.5)
 
+  // The column the card sits in is visibly darker than the card, even through its tinted wash.
+  const scene = await card.evaluate((el) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d')!
+    const lum = (node: Element): number => {
+      const stack: string[] = []
+      for (let current: Element | null = node; current; current = current.parentElement) {
+        const bg = getComputedStyle(current).backgroundColor
+        if (bg !== 'rgba(0, 0, 0, 0)') stack.unshift(bg)
+      }
+      ctx.clearRect(0, 0, 1, 1)
+      for (const color of stack) {
+        ctx.fillStyle = color
+        ctx.fillRect(0, 0, 1, 1)
+      }
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((value) => {
+        const c = value / 255
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    let column: Element | null = el.parentElement
+    while (column && getComputedStyle(column).backgroundColor === 'rgba(0, 0, 0, 0)') column = column.parentElement
+    return { card: lum(el), column: column ? lum(column) : 0 }
+  })
+  expect(scene.card).toBeGreaterThan(scene.column)
+  expect((scene.card + 0.05) / (scene.column + 0.05)).toBeGreaterThanOrEqual(1.2)
+
   // A dialog's veil is darker than the page it covers: slate-900 would be ink here, and light.
   await page.keyboard.press('?')
   const sheet = page.locator('[data-shortcuts-sheet]')

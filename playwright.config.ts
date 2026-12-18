@@ -194,6 +194,17 @@ export default defineConfig({
     },
     {
       /**
+       * An instance with a local file store, for the read-only Files view and card attachments.
+       * Files live on disk under node_modules/.tmp and are served by the app's signed route.
+       */
+      command:
+        'mkdir -p node_modules/.tmp/e2e-files && rm -rf node_modules/.tmp/e2e-files/* node_modules/.tmp/e2e-files.db && AUTH_DEV=1 WORKSPACE_NAME="Team Atlas" FILE_STORE_DIR=node_modules/.tmp/e2e-files BLOB_SIGNING_SECRET=e2e-files-secret PORT=4184 DB_PATH=node_modules/.tmp/e2e-files.db STATIC_DIR=dist npm run --silent server',
+      url: 'http://localhost:4184/api/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
+      /**
        * A deployment with a mail relay — the console one, writing to a file the test can read
        * (task 154.7). The magic-link door only exists where mail does, so proving it in a browser
        * needs an instance that has one; and a test that parsed a real mailbox would not be a test.

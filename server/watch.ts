@@ -8,13 +8,14 @@
  *
  * The inbox is a **cursor over `outbound_events`**, not a second history. The workspace already
  * writes that record for webhooks, so an inbox row and a receiver's event cannot disagree; the
- * server reads the events whose item this person watches and marks them read by position. That is
- * why the outbox gained `seq` and `item_id` (migration 44): a UUID is a contract with a receiver,
- * and a reader needs an order.
+ * server reads the events on the items this person watches (after the watch began) and the events
+ * addressed to them directly — a mention or an assignment change (`inbox_targets`, migration 61)
+ * — and marks them read by position. That is why the outbox gained `seq` and `item_id`
+ * (migration 44): a UUID is a contract with a receiver, and a reader needs an order.
  *
  * Nothing here is a permission. The route asks only for `board.read`, which is what a Viewer has,
- * and every event is filtered to a watched item the person could already read. The inbox is always
- * the caller's own: no route takes a person id from a request.
+ * and every event is filtered to a watched item or an event addressed to the caller. The inbox is
+ * always the caller's own: no route takes a person id from a request.
  */
 
 import { Hono } from 'hono'
@@ -199,13 +200,21 @@ export async function readInbox(
 
   const events = await db.all<Row>(
     `SELECT e.id AS id, e.seq AS seq, e.type AS type, e.payload AS payload,
-            e.occurred_at AS occurred_at, e.actor_id AS actor_id, e.item_id AS item_id
+            e.occurred_at AS occurred_at, e.actor_id AS actor_id, e.item_id AS item_id,
+            t.kind AS target_kind
        FROM outbound_events e
-       JOIN item_watch w
-         ON w.workspace_id = e.workspace_id AND w.item_id = e.item_id AND w.user_id = ?2
-        AND e.seq > w.since_seq
        JOIN items i ON i.id = e.item_id AND i.workspace_id = e.workspace_id
+       LEFT JOIN inbox_targets t
+         ON t.workspace_id = e.workspace_id AND t.event_id = e.id AND t.user_id = ?2
       WHERE e.workspace_id = ?1
+        AND (
+          t.user_id IS NOT NULL
+          OR EXISTS (
+            SELECT 1 FROM item_watch w
+             WHERE w.workspace_id = e.workspace_id AND w.item_id = e.item_id
+               AND w.user_id = ?2 AND e.seq > w.since_seq
+          )
+        )
       ORDER BY e.seq DESC
       LIMIT ?3`,
     [workspaceId, userId, limit],
@@ -213,11 +222,19 @@ export async function readInbox(
 
   const unreadRow = await db.get<Row>(
     `SELECT COUNT(*) AS n FROM outbound_events e
-       JOIN item_watch w
-         ON w.workspace_id = e.workspace_id AND w.item_id = e.item_id AND w.user_id = ?2
-        AND e.seq > w.since_seq
        JOIN items i ON i.id = e.item_id AND i.workspace_id = e.workspace_id
-      WHERE e.workspace_id = ?1 AND e.seq > ?3`,
+      WHERE e.workspace_id = ?1 AND e.seq > ?3
+        AND (
+          EXISTS (
+            SELECT 1 FROM inbox_targets t
+             WHERE t.workspace_id = e.workspace_id AND t.event_id = e.id AND t.user_id = ?2
+          )
+          OR EXISTS (
+            SELECT 1 FROM item_watch w
+             WHERE w.workspace_id = e.workspace_id AND w.item_id = e.item_id
+               AND w.user_id = ?2 AND e.seq > w.since_seq
+          )
+        )`,
     [workspaceId, userId, cursor],
   )
   const unread = unreadRow ? number(unreadRow.n) : 0
@@ -298,6 +315,7 @@ function inboxRowOf(event: Row, item: Item, lookup: InboxLookup, cursor: number)
   const fromStage = maybeText(data.fromStage) as Stage | undefined
   const toStage = maybeText(data.toStage) as Stage | undefined
 
+  const targetKind = maybeText(event.target_kind)
   const row: InboxRow = {
     id: text(event.id),
     type: text(event.type) as WebhookEventType,
@@ -319,6 +337,9 @@ function inboxRowOf(event: Row, item: Item, lookup: InboxLookup, cursor: number)
     ...(maybeText(data.entryId) ? { entryId: maybeText(data.entryId) } : {}),
     ...(Array.isArray(data.mentions)
       ? { mentions: data.mentions.filter((mention): mention is string => typeof mention === 'string') }
+      : {}),
+    ...(targetKind === 'mentioned' || targetKind === 'assigned' || targetKind === 'removed'
+      ? { direct: targetKind }
       : {}),
   }
   if (maybeText(event.type) === 'initiative.health_changed') {

@@ -32,6 +32,8 @@ import { HANDHELD_QUERY, matches, useHandheld, usePhone } from './lib/viewport'
  * connection shows a gap that is about to fill rather than a page that jumps when it does.
  */
 const BoardWorkspace = lazy(() => import('./components/BoardWorkspace').then((m) => ({ default: m.BoardWorkspace })))
+const TodayView = lazy(() => import('./components/TodayView').then((m) => ({ default: m.TodayView })))
+const FilesView = lazy(() => import('./components/FilesView').then((m) => ({ default: m.FilesView })))
 const ArchiveView = lazy(() => import('./components/ArchiveView').then((m) => ({ default: m.ArchiveView })))
 const MyWorkView = lazy(() => import('./components/MyWorkView').then((m) => ({ default: m.MyWorkView })))
 const ManagementDashboard = lazy(() => import('./components/ManagementDashboard').then((m) => ({ default: m.ManagementDashboard })))
@@ -72,6 +74,8 @@ export default function App() {
   const showSearch = useStore((s) => s.showSearch)
   const showTimeline = useStore((s) => s.showTimeline)
   const showBoards = useStore((s) => s.showBoards)
+  const showToday = useStore((s) => s.showToday)
+  const showFiles = useStore((s) => s.showFiles)
   const showAdmin = useStore((s) => s.showAdmin)
   const showMyWork = useStore((s) => s.showMyWork)
   const multiSelect = useStore((s) => s.multiSelect)
@@ -240,6 +244,8 @@ export default function App() {
     showSearch,
     showMetrics,
     showBoards,
+    showToday,
+    showFiles,
     showAdmin,
     onShowBoard: () => setView('board'),
     onShowDashboard: () => setView('dashboard'),
@@ -249,7 +255,7 @@ export default function App() {
     onShowSearch: () => setView('search'),
   })
   // Home and Admin belong to the organisation, not to a board, so they have no board's views.
-  const viewBar = phone && !showBoards && !showAdmin ? viewBarSplit(views).bar : []
+  const viewBar = phone && !showBoards && !showToday && !showFiles && !showAdmin ? viewBarSplit(views).bar : []
 
   /**
    * The seam a board's WIP policy intercepts. The place a drop offered travels with it, because
@@ -301,14 +307,14 @@ export default function App() {
   }
 
   /**
-   * The workspace home is a way out of the board, and an open board design is an unsaved draft.
-   * Going home while it is open must say that, and the confirmation is the only thing that ends
-   * the draft: cancelling the dialog leaves the reader exactly where they were.
+   * The workspace places are ways out of the board, and an open board design is an unsaved draft.
+   * Leaving while it is open must say that, and the confirmation is the only thing that ends the
+   * draft: cancelling the dialog leaves the reader exactly where they were.
    */
-  const goToBoards = () => {
+  const goToWorkspace = (view: 'boards' | 'today' | 'files') => {
     const state = useStore.getState()
     if (!state.editMode) {
-      setView('boards')
+      setView(view)
       return
     }
     state.askConfirm({
@@ -319,10 +325,11 @@ export default function App() {
       onConfirm: () => {
         const after = useStore.getState()
         after.cancelEdit()
-        after.setView('boards')
+        after.setView(view)
       },
     })
   }
+  const goToBoards = () => goToWorkspace('boards')
 
 
   return (
@@ -356,6 +363,8 @@ export default function App() {
         showSearch={showSearch}
         showMetrics={showMetrics}
         showBoards={showBoards}
+        showToday={showToday}
+        showFiles={showFiles}
         showAdmin={showAdmin}
         onSelectBoard={selectBoard}
         views={views}
@@ -383,14 +392,18 @@ export default function App() {
         )}
       >
         <main aria-label={heading} inert={covered} className="min-w-0 flex-1">
-          {view !== 'boards' && view !== 'admin' && (
+          {view !== 'boards' && view !== 'today' && view !== 'files' && view !== 'admin' && (
             <h1 className="sr-only">
               {heading}
             </h1>
           )}
           <ErrorBoundary key={view} label={heading}>
             <Suspense fallback={<ViewLoading />}>
-              {showBoards ? (
+              {showToday ? (
+                <TodayView />
+              ) : showFiles ? (
+                <FilesView />
+              ) : showBoards ? (
                 <BoardWorkspace />
               ) : showArchive ? (
                 <ArchiveView />

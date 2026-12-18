@@ -10,10 +10,32 @@ makes one. **Import board…** brings a Trello export or a Jira CSV in as one ne
 mapping step for lists, people and types — [Importing a board](import.md) explains the files and
 what is created.
 
-The rows above the band filter are **yours**: a star on a board card keeps it under **Favourites**,
-and the boards you opened most recently sit under **Recent boards**, newest first, without repeating
-a favourite. Both are this browser's — they survive a reload and follow no one to another device —
-and both step aside while you search the full list or read the templates.
+**Workspace Home** opens **Today** and **Files** (`view=today` and `view=files`) from their own
+**Workspace views** section below the header, apart from the board actions; they are not in the
+top bar, the command palette or the phone's **More** sheet. **Today**
+is the daily reading of the current person's assigned and watched work. **My work** uses the board Dashboard's
+**Needs attention** pattern with only the four signals Today needs: **Open cards**, **Due this
+week**, **Overdue** and **Blocked** as count tiles over an **Items to review** table (item,
+priority, column, planned start, due, signals and Open), led by an **All issues** tile for every
+open assigned issue. The table lists all open assigned work, ordered by planned start with undated
+work last, and each row shows its planned start date. Choosing a signal tile narrows the table and
+shows **Clear filter**; choosing it again, pressing **Clear filter**, or choosing **All issues**
+restores the full open-work list. A plain **Watched cards** table lets you see and manage the watch list with **Stop watching**;
+**Watched updates** is an activity feed for currently watched items; and the boards opened most
+recently in this browser lead the view at the top, above **My work**, for quick access. It does not list workspace-wide deadlines or boards
+needing attention, and Watched updates carries no inbox unread controls. Under **My work** on a
+signed-out demo, pick whose work to show; on a signed-in instance it is the account's person.
+**Files** lists
+every attachment uploaded to a card in the workspace, newest first, with search by file, card or
+board. It is read-only: a file opens through the same signed download address, its card and board
+buttons go to the work, and **Copy link** copies the absolute attachment link. Uploading and
+deleting files stays on the card's **Files** section, and the view explains when the instance has no
+file storage.
+
+The rows above the band filter on Workspace Home are **yours**: a star on a board card keeps it
+under **Favourites**, and a favourite steps aside while you search the full list or read the
+templates. **Recent boards** live on **Today**, not here; they and Favourites are this browser's —
+they survive a reload and follow no one to another device.
 
 On a browser-only build, the browser holds the whole workspace and nothing is sent anywhere. On an
 instance, the boards are shared, and signing in adds your account to the workspace's people.
@@ -253,10 +275,12 @@ without changing the comment.
 
 A teammate tagged with `@` in a card description also appears under **Mentions** in **My work**,
 marked **Description**; clicking it opens the card on **Overview**. Dismissing it hides that row
-for you in this browser without changing the description. A newly tagged teammate also reaches the
-card’s watchers through the inbox, the email digest and webhooks (`item.mentioned`); re-saving the
-same description does not notify twice. Card references and teammate tags are context only: they
-never affect status, rollup, dependencies, WIP or flow.
+for you in this browser without changing the description. A newly tagged teammate also reaches
+their own inbox directly — no watch needed — and the card’s watchers, the email digest and webhooks
+(`item.mentioned`); re-saving the same description does not notify twice. A comment mention reaches
+the named teammate’s inbox the same way, saying who mentioned them in a comment on which card.
+Card references and teammate tags are context only: they never affect status, rollup,
+dependencies, WIP or flow.
 
 <img src="img/guide/mention-comments.webp" alt="Comments in the card drawer showing a comment with a mention of Riley Kim marked as a pill in the sentence" width="420">
 
@@ -272,18 +296,26 @@ the two ends, so it clears when the blocker reaches Done.
 A blocked item shows its state once in a **Blocked** callout under the title, with the reason and
 **Unblock**; any other findings stay under the warning summary, which leaves the blocker out.
 
+A card's **Files** section lists files attached to it, uploads or removes them when the person may
+write to the card, and opens each file through the signed download address. Files need an instance
+with a bucket or `FILE_STORE_DIR`; the demo and an instance without storage say so without
+offering an upload, and the workspace **Files** view is the read-only index of everything stored.
+
 The bell in **Overview** watches the card. A watch is one person's interest in one piece of work —
 the creator, each person assigned and whoever writes a comment join without asking. A watch starts
 when you make it: the card's earlier record stays in **Flow & History**, not in the inbox; only what happens
 next is news. Watching is not a permission: a Viewer can watch
-too. The **bell in the top bar** opens the inbox, newest first: what changed on the work you watch,
-with the board and column, and a row opens the card where it lives. **Mark all read** moves the
-cursor. An instance keeps the watch
-list and the cursor with the account; a static build keeps both in this browser. Notifications are only ever about cards and initiatives you watch — there is no board or filter
-subscription. A person may also turn email on in **Your profile → Email delivery**, choosing *as it
-happens*, *daily* or *weekly*; one plain-text message per period carries the changes, assignments,
-mentions, due work and watched initiatives at risk, with a link that stops it. Email is only offered
-when the operator configured a relay.
+too. The **bell in the top bar** opens the inbox, newest first: what changed on the work you watch
+and notices addressed to you directly — a comment or description mention, being assigned to a card,
+or being removed from it — with the board and column, and a row opens the card where it lives.
+A direct notice needs no watch, is not repeated when you already watch the card, and is read by the
+same cursor: **Mark all read** moves it. An instance keeps the watch list and the cursor with the
+account; a static build keeps both in this browser. Notifications are about cards and initiatives
+you watch or notices that name you — there is no board or filter subscription. A person may also
+turn email on in **Your profile → Email delivery**, choosing *as it happens*, *daily* or *weekly*;
+one plain-text message per period carries the changes, assignments, mentions, due work and watched
+initiatives at risk, with a link that stops it. Email is only offered when the operator configured
+a relay.
 
 Every badge a card, initiative or objective can carry is catalogued in [Warnings and signals](warnings.md),
 with what raises it and what clears it.

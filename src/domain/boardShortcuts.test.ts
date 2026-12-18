@@ -57,7 +57,7 @@ describe('the home’s shortcuts', () => {
     expect(favouriteBoardList(boards, [])).toEqual([])
   })
 
-  it('lists recents in visit order without repeating a favourite or a dead board', () => {
+  it('lists recents in visit order, keeping favourites and skipping dead boards', () => {
     const visits: BoardVisit[] = [
       { boardId: 'b-nova', at: 4 },
       { boardId: 'b-atlas', at: 3 },
@@ -65,9 +65,9 @@ describe('the home’s shortcuts', () => {
       { boardId: 'b-gone', at: 1 },
       { boardId: 'b-lob', at: 0 },
     ]
-    expect(recentBoardList(boards, visits, ['b-atlas']).map((b) => b.id)).toEqual(['b-nova', 'b-lob'])
+    expect(recentBoardList(boards, visits).map((b) => b.id)).toEqual(['b-nova', 'b-atlas', 'b-lob'])
     // A repeated id in stored state is still one row.
-    expect(recentBoardList(boards, [...visits, { boardId: 'b-nova', at: 9 }], []).map((b) => b.id)).toEqual([
+    expect(recentBoardList(boards, [...visits, { boardId: 'b-nova', at: 9 }]).map((b) => b.id)).toEqual([
       'b-nova',
       'b-atlas',
       'b-lob',

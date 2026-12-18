@@ -103,6 +103,15 @@ export async function listAttachments(caller: AttachmentCaller, itemId: string):
   return ok({ data: rows.map(attachmentFrom) })
 }
 
+/** Every file in the caller's workspace, newest first, for the workspace Files view. */
+export async function listWorkspaceAttachments(caller: AttachmentCaller): Promise<Op<{ data: Attachment[] }>> {
+  const rows = await caller.db.all<Row>(
+    'SELECT * FROM attachments WHERE workspace_id = ?1 ORDER BY created_at DESC, id',
+    [caller.workspaceId],
+  )
+  return ok({ data: rows.map(attachmentFrom) })
+}
+
 /**
  * Keep a file on a card.
  *

@@ -58,7 +58,7 @@ describe('legibility', () => {
     // A tint over white is the wrong colour on a dark card, so a style carries both and the
     // theme's switch picks one.
     const tint = tintOn('#0ea5e9', 0.1)
-    expect(tint).toBe(themed('#e7f6fd', tintOnHex('#0ea5e9', 0.125, '#1b222c')))
+    expect(tint).toBe(themed('#e7f6fd', tintOnHex('#0ea5e9', 0.125, DARK_SURFACE)))
     expect(tint).not.toMatch(/rgba?\(/)
   })
 
@@ -98,6 +98,40 @@ describe('legibility', () => {
     const srgb = linear.map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)))
     const script = [1, 3, 5].map((at) => parseInt(DARK_SURFACE.slice(at, at + 2), 16))
     srgb.forEach((channel, at) => expect(Math.abs(channel - script[at]), `${srgb} against ${script}`).toBeLessThanOrEqual(1))
+  })
+
+  it('keeps the dark card surface clearly above its ground and column washes', () => {
+    const token = (name: string): string => {
+      const match = new RegExp(`--color-${name}:\\s*oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\);`).exec(darkCss)
+      expect(match, `dark.css defines --color-${name}`).not.toBeNull()
+      const [l, c, h] = match!.slice(1).map(Number)
+      const a = c * Math.cos((h * Math.PI) / 180)
+      const b = c * Math.sin((h * Math.PI) / 180)
+      const lms = [l + 0.3963377774 * a + 0.2158037573 * b, l - 0.1055613458 * a - 0.0638541728 * b, l - 0.0894841775 * a - 1.291485548 * b].map((v) => v ** 3)
+      const rgb = [4.0767416621 * lms[0] - 3.3077115913 * lms[1] + 0.2309699292 * lms[2], -1.2684380046 * lms[0] + 2.6097574011 * lms[1] - 0.3413193965 * lms[2], -0.0041960863 * lms[0] - 0.7034186147 * lms[1] + 1.707614701 * lms[2]].map((v) =>
+        Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)),
+      )
+      return '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('')
+    }
+    const blend = (front: string, back: string, alpha: number): string => {
+      const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16)
+      const out = [1, 3, 5].map((at) => Math.round(channel(front, at) * alpha + channel(back, at) * (1 - alpha)))
+      return '#' + out.map((v) => v.toString(16).padStart(2, '0')).join('')
+    }
+    const surface = token('surface')
+    const ground = token('ground')
+    // The dark theme's column surfaces, in the same classes the board draws: Schedule uses
+    // slate-100/60, Not Started blue-50/50, In Progress violet-50/40 and Done emerald-50/40.
+    const columns = [
+      ['Backlog', blend(token('slate-100'), ground, 0.6)],
+      ['Not Started', blend(token('blue-50'), ground, 0.5)],
+      ['In Progress', blend(token('violet-50'), ground, 0.4)],
+      ['Done', blend(token('emerald-50'), ground, 0.4)],
+    ] as const
+    expect(contrastRatio(surface, ground), 'card over the dark ground').toBeGreaterThanOrEqual(1.3)
+    for (const [stage, column] of columns) {
+      expect(contrastRatio(surface, column), `card over the ${stage} column`).toBeGreaterThanOrEqual(1.2)
+    }
   })
 
   it('keeps a scale size when a colour is merged alongside it', () => {

@@ -1,0 +1,176 @@
+import { expect, test } from '@playwright/test'
+import { dropAtEnd, openBoard } from './support'
+
+/**
+ * Today: the workspace's daily reading. It is derived from the demo's cards, watches and local
+ * recent-board history; it stores no new dashboard fields.
+ */
+test('Today shows the personal pulse, my work, watched updates and recent boards', async ({ page }) => {
+  await page.goto('/app?view=today')
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page).toHaveURL(/view=today/)
+  await expect(page.locator('[data-today-stat="open"]')).toContainText(/\d+/)
+  await expect(page.locator('[data-today-stat="overdue"]')).toBeVisible()
+  await expect(page.locator('[data-today-stat="blocked"]')).toBeVisible()
+
+  // Today is personal: only My work, watched updates and recent boards. The broad workspace
+  // Deadlines and Boards needing attention panels are gone.
+  await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Deadlines' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Boards needing attention' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Watched updates' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Recent boards' })).toBeVisible()
+  // Recent boards leads the view, so busier sections never push it off the bottom.
+  const recentHeading = (await page.getByRole('heading', { name: 'Recent boards' }).boundingBox())!
+  const myWorkHeading = (await page.getByRole('heading', { name: 'My work' }).boundingBox())!
+  expect(recentHeading.y).toBeLessThan(myWorkHeading.y)
+
+  // The demo picker sets whose work is shown; there is no Upcoming/Overdue/Completed tab row.
+  await page.getByLabel('Whose work to show').selectOption({ label: 'Maya Blake' })
+  await expect(page.locator('[data-today-my-tab]')).toHaveCount(0)
+  await expect(page.getByRole('tablist', { name: 'My work groups' })).toHaveCount(0)
+  await expect(page.locator('[data-today-item]')).not.toHaveCount(0)
+  const openCount = await page.locator('[data-today-item]').count()
+  const allIssues = page.locator('[data-today-stat="all"]')
+  await expect(allIssues).toBeVisible()
+  await expect(allIssues).toContainText('All issues')
+  await expect(allIssues.locator('[data-today-stat-value]')).toHaveText(String(openCount))
+  await expect(allIssues).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-attention-summary]')).toContainText(`All issues · ${openCount} item`)
+  // Rows show when work is planned to start, ordered by that start date with undated work last.
+  const firstRow = page.locator('[data-today-item]').first()
+  await expect(firstRow.locator('[data-today-start]')).toBeVisible()
+  await expect(firstRow.locator('[data-today-start]')).toContainText(/Starts|No start date/)
+  const starts = await page
+    .locator('[data-today-item] [data-today-start]')
+    .evaluateAll((elements) =>
+      elements.map((el) => el.getAttribute('data-today-start') || '9999-12-31'),
+    )
+  expect([...starts].sort()).toEqual(starts)
+
+  // A pulse card narrows the My work table; the count and list agree, and All issues or Clear
+  // filter restores the full open-work list.
+  const overdue = page.locator('[data-today-stat="overdue"]')
+  const overdueCount = Number(await overdue.locator('[data-today-stat-value]').innerText())
+  await overdue.click()
+  await expect(overdue).toHaveAttribute('aria-pressed', 'true')
+  await expect(allIssues).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-today-my-filter="overdue"]')).toBeVisible()
+  await expect(page.locator('[data-today-my-filter]')).toContainText('Overdue')
+  await expect(page.locator('[data-today-item]')).toHaveCount(overdueCount)
+  await allIssues.click()
+  await expect(allIssues).toHaveAttribute('aria-pressed', 'true')
+  await expect(overdue).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-today-my-filter]')).toHaveCount(0)
+  await expect(page.locator('[data-today-item]')).toHaveCount(openCount)
+  await overdue.click()
+  await page.getByRole('button', { name: 'Clear filter' }).click()
+  await expect(overdue).toHaveAttribute('aria-pressed', 'false')
+  await expect(allIssues).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-today-my-filter]')).toHaveCount(0)
+  await expect(page.locator('[data-today-item]')).toHaveCount(openCount)
+  await expect(page.locator('[data-attention-summary]')).toContainText('All issues')
+
+  // Today is not a top-bar workspace view; the logo still returns to Workspace Home.
+  await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Workspace views' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
+  await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
+})
+
+test('Today and Files are reachable from the workspace dashboard, not the top bar or palette', async ({ page }) => {
+  await openBoard(page)
+  await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
+
+  // A board's Dashboard is not the door: Workspace Home is.
+  await page.getByRole('button', { name: 'Dashboard' }).click()
+  await expect(page.locator('[data-dashboard-view]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
+  await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
+  const views = page.locator('[data-workspace-views]')
+  await expect(views.getByRole('heading', { name: 'Workspace views' })).toBeVisible()
+  await expect(page.locator('[data-home-actions] [data-workspace-view]')).toHaveCount(0)
+  const todayLink = views.locator('[data-workspace-view="today"]')
+  const filesLink = views.locator('[data-workspace-view="files"]')
+  await expect(todayLink).toBeVisible()
+  await expect(filesLink).toBeVisible()
+  await expect(filesLink).toContainText('Every attachment uploaded to a card')
+  await todayLink.click()
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
+  await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
+  await filesLink.click()
+  await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible()
+  await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
+
+  // The command palette no longer offers either workspace view.
+  await page.keyboard.press('Control+k')
+  const query = page.getByLabel('Command palette query')
+  await query.fill('Today')
+  await expect(page.getByRole('button', { name: /^Today/ })).toHaveCount(0)
+  await query.fill('Files')
+  await expect(page.getByRole('button', { name: /^Files/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+})
+
+test('a watched card is managed in the watched table, and its activity feed row opens the card', async ({ page }) => {
+  await page.goto('/app?view=today')
+  await expect(page.getByRole('heading', { name: 'Watched cards', exact: true })).toBeVisible()
+  await expect(page.getByText(/Watch a card from its Overview panel/)).toBeVisible()
+  await expect(page.locator('[data-today-watch-table]')).toHaveCount(0)
+
+  await openBoard(page)
+  const card = page.locator('[data-workflow="cards"] [data-card-id]').first()
+  const id = (await card.getAttribute('data-card-id')) ?? ''
+  expect(id).not.toBe('')
+  await card.click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Watch this item' }).click()
+  const title = (await panel.getAttribute('aria-label'))?.replace(/^Card details:\s*/, '') ?? ''
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  await dropAtEnd(page, id, 'Done')
+  await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
+  await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
+  await page.locator('[data-workspace-view="today"]').click()
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+
+  // The watched cards table lists the card plainly so the list can be seen and managed.
+  const watchedTable = page.locator('[data-today-watch-table]')
+  await expect(watchedTable).toBeVisible()
+  const watchedRow = watchedTable.locator(`[data-today-watched-card="${id}"]`)
+  await expect(watchedRow).toContainText(title)
+  await expect(watchedRow).toContainText('Team Atlas')
+  await expect(watchedRow).toContainText('Done')
+
+  // Watched updates read as an activity feed row — no inbox unread dots or Mark all read.
+  const update = page.locator('[data-today-watch-row="item.moved"]').first()
+  await expect(update).toContainText(`moved ${title}`)
+  await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
+  await update.click()
+  await expect(page.locator('[data-item-panel]')).toHaveAttribute('aria-label', `Card details: ${title}`)
+
+  // Managing the list: Stop watching removes the card and its updates from Today.
+  await page.locator('[data-item-panel]').getByRole('button', { name: 'Close' }).click()
+  await page.goto('/app?view=today')
+  await page.locator(`[data-today-unwatch="${id}"]`).click()
+  await expect(page.locator(`[data-today-watched-card="${id}"]`)).toHaveCount(0)
+  await expect(page.locator('[data-today-watch-row="item.moved"]')).toHaveCount(0)
+})
+
+test('recent boards open from Today and are absent from Workspace Home', async ({ page }) => {
+  await openBoard(page)
+  await page.goto('/app?view=boards')
+  await expect(page.locator('[data-recent-boards]')).toHaveCount(0)
+  await page.goto('/app?view=today')
+  const recent = page.locator('[data-today-recent-board="b-atlas"]')
+  await expect(recent).toBeVisible()
+  const recentBox = (await recent.boundingBox())!
+  const myWorkBox = (await page.locator('#today-my-work-title').boundingBox())!
+  expect(recentBox.y).toBeLessThan(myWorkBox.y)
+  await recent.click()
+  await expect(page.locator('[data-workflow="cards"]').first()).toBeVisible()
+})

@@ -382,6 +382,16 @@ export interface ItemLogEntry {
    */
   mentions?: string[]
   /**
+   * For an edited entry that changed assignment: the people newly on the card and the people
+   * taken off it. The demo's inbox reads these to address a notice to that person, the same way
+   * an instance addresses its outbox event through `inbox_targets`. Optional, so a history
+   * written before these existed still reads.
+   */
+  assigneesAdded?: string[]
+  assigneesRemoved?: string[]
+  /** For an edited entry that changed a description: the teammates newly tagged in it. */
+  mentionsAdded?: string[]
+  /**
    * For a move: the cell it came from and the one it went to. Linkage, not display — the note
    * is what a person reads, and it stays true after a lane is renamed or removed, which is why
    * neither the note nor the panel ever looks a lane up. Optional, so an entry written before

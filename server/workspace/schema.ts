@@ -158,5 +158,10 @@ export const WORKSPACE_SCHEMA = 1
  * 60 adds `lanes.exit_criteria` and `items.criteria_checks`: what a cell asks of a card before it
  * leaves, and what has been ticked. A database without them would drop both on every design or
  * card write while answering as if it had kept them, so it is refused rather than served.
+ *
+ * 61 adds `inbox_targets`: the people an event is addressed to directly, for a mention or an
+ * assignment change. A database without it cannot deliver a notification to someone who does not
+ * watch the card, and an event write naming a target would fail — refused at the door like every
+ * shape before it.
  */
-export const REQUIRED_SCHEMA = 60
+export const REQUIRED_SCHEMA = 61

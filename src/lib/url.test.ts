@@ -9,6 +9,8 @@ const flags = (over: Partial<ViewFlags> = {}): ViewFlags => ({
   showTimeline: false,
   showSearch: false,
   showAdmin: false,
+  showToday: false,
+  showFiles: false,
   ...over,
 })
 
@@ -23,10 +25,14 @@ describe('the view a place is in', () => {
     expect(viewOf(flags({ showArchive: true }))).toBe('archive')
     expect(viewOf(flags({ showSearch: true }))).toBe('search')
     expect(viewOf(flags({ showBoards: true }))).toBe('boards')
+    expect(viewOf(flags({ showToday: true }))).toBe('today')
+    expect(viewOf(flags({ showFiles: true }))).toBe('files')
   })
 
   it('resolves a state holding two flags to the view App would actually render', () => {
-    // App's order: workspace, archive, dashboard, flow, timeline, board.
+    // App's order: Today, Files, workspace, archive, dashboard, flow, timeline, board.
+    expect(viewOf(flags({ showToday: true, showBoards: true }))).toBe('today')
+    expect(viewOf(flags({ showFiles: true, showBoards: true }))).toBe('files')
     expect(viewOf(flags({ showBoards: true, showDashboard: true }))).toBe('boards')
     expect(viewOf(flags({ showArchive: true, showTimeline: true }))).toBe('archive')
     expect(viewOf(flags({ showDashboard: true, showTimeline: true }))).toBe('dashboard')
@@ -211,7 +217,7 @@ describe('the place a query names', () => {
   })
 
   it('reads every view the app has', () => {
-    for (const name of ['dashboard', 'timeline', 'flow', 'archive', 'search', 'boards']) {
+    for (const name of ['dashboard', 'timeline', 'flow', 'archive', 'search', 'boards', 'today', 'files']) {
       expect(placeFromQuery(`?view=${name}`).view).toBe(name)
     }
   })

@@ -36,7 +36,7 @@ const icon = (Icon: typeof Search) => <Icon size={20} aria-hidden className="tex
  * only where they are drawn differs.
  */
 export function PhoneTopBar(props: TopBarProps) {
-  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
+  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
   const may = useMay()
   const mayWrite = may('item.write')
   const mayDesign = may('board.design')
@@ -57,8 +57,8 @@ export function PhoneTopBar(props: TopBarProps) {
   }, [boardId])
 
   const board = boards.find((b) => b.id === boardId)
-  const onBoard = !showBoards && !showAdmin
-  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showMetrics, showSearch, showAdmin })
+  const onBoard = !showBoards && !showToday && !showFiles && !showAdmin
+  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showSearch, showAdmin })
   const mayDesignThisBoard = mayDesign && canDesignBoard(board)
   const inEditMode = editMode && mayDesign
   const moreViews = onBoard ? viewBarSplit(views).more : []
@@ -98,7 +98,7 @@ export function PhoneTopBar(props: TopBarProps) {
           onClick={onGoToBoards}
           aria-label="Kanban Toolkit"
           title="Workspace home"
-          className={cn(ICON_BUTTON, (showBoards || showAdmin) && 'bg-surface ring-1 ring-indigo-300')}
+          className={cn(ICON_BUTTON, (showBoards || showToday || showFiles || showAdmin) && 'bg-surface ring-1 ring-indigo-300')}
         >
           <span className="grid h-7 w-7 place-items-center rounded-md bg-solid-indigo-500 text-white shadow-sm">
             <LayoutGrid size={16} />
@@ -191,6 +191,7 @@ export function PhoneTopBar(props: TopBarProps) {
       >
         <SheetItem icon={icon(Search)} label="Search the workspace" onSelect={() => then(() => setSearching(true))} />
         <SheetItem icon={icon(Command)} label="Commands" onSelect={() => then(openCommandPalette)} />
+        <SheetItem icon={icon(LayoutGrid)} label="Workspace home" hint={showBoards ? 'The view you are on' : undefined} onSelect={() => then(onGoToBoards)} />
         {moreViews.map((view) => (
           <SheetItem
             key={view.id}

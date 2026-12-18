@@ -29,6 +29,8 @@ export interface BoardViewsInput {
   showSearch: boolean
   showMetrics: boolean
   showBoards: boolean
+  showToday: boolean
+  showFiles: boolean
   showAdmin: boolean
   onShowBoard: () => void
   onShowDashboard: () => void

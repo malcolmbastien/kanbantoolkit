@@ -46,6 +46,14 @@ export async function fetchAttachments(itemId: string): Promise<Attachment[]> {
   return body.data as Attachment[]
 }
 
+/** Every file in the workspace, newest first, for the read-only Files view. */
+export async function fetchWorkspaceAttachments(): Promise<Attachment[]> {
+  if (!attachmentsHosted()) throw unavailable()
+  const body = await apiFetch<{ data?: unknown }>(`${base}/attachments`)
+  if (!body || !Array.isArray(body.data)) throw unavailable()
+  return body.data as Attachment[]
+}
+
 export async function uploadAttachment(itemId: string, file: File): Promise<Attachment> {
   if (!attachmentsHosted()) throw unavailable()
   if (file.size > MAX_ATTACHMENT_BYTES) throw new ApiError(413, 'a file may be at most 25 MB')

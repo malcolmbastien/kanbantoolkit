@@ -27,7 +27,7 @@ export const initialView: ViewState = {
   // The store's fallback is the board. The app's home is the workspace home, applied from the URL
   // before the first paint (`useUrl`), so a link that names a board still opens that board without
   // loading the home screen first.
-  showBoards: false, homeTab: 'boards', showAdmin: false,
+  showBoards: false, homeTab: 'boards', showToday: false, showFiles: false, showAdmin: false,
   showMyWork: false,
   showMetrics: false,
   flowWindow: DEFAULT_FLOW_WINDOW,
@@ -74,12 +74,17 @@ export const initialInbox: InboxState = {
  * shares; it lived in the store's body and now sits beside the state it reads.
  */
 export const isBoardSurface = (
-  s: Pick<ViewState, 'showDashboard' | 'showTimeline' | 'showArchive' | 'showBoards' | 'showMetrics' | 'showSearch' | 'showAdmin'>,
+  s: Pick<
+    ViewState,
+    'showDashboard' | 'showTimeline' | 'showArchive' | 'showBoards' | 'showToday' | 'showFiles' | 'showMetrics' | 'showSearch' | 'showAdmin'
+  >,
 ): boolean =>
   !s.showDashboard &&
   !s.showTimeline &&
   !s.showArchive &&
   !s.showBoards &&
+  !s.showToday &&
+  !s.showFiles &&
   !s.showMetrics &&
   !s.showSearch &&
   !s.showAdmin

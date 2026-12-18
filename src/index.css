@@ -252,7 +252,7 @@ body {
  */
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) body {
-    background: oklch(0.17 0.02 258);
+    background: oklch(0.185 0.02 258);
   }
 }
 

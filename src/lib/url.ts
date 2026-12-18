@@ -36,7 +36,7 @@ import {
 } from '@/domain/timelineZoom'
 
 /** Every view the app can be in. `board` is the board's own flow — the Board tab. */
-export type ViewName = 'board' | 'dashboard' | 'timeline' | 'flow' | 'archive' | 'search' | 'boards' | 'admin'
+export type ViewName = 'board' | 'dashboard' | 'timeline' | 'flow' | 'archive' | 'search' | 'boards' | 'today' | 'files' | 'admin'
 
 /** The Flow view's service-level defaults, left out of the URL so an ordinary link stays short. */
 export const DEFAULT_SERVICE_BASIS: ServiceBasis = 'cycle'
@@ -53,6 +53,10 @@ export interface ViewFlags {
   showSearch: boolean
   /** The workspace's own administration: the copies this browser keeps, and its storage. */
   showAdmin: boolean
+  /** The workspace's daily reading. */
+  showToday: boolean
+  /** The workspace's read-only file listing. */
+  showFiles: boolean
 }
 
 /** Where the app is. */
@@ -92,6 +96,8 @@ export interface Place {
  * one door, and the round trip through it is tested.
  */
 export function viewOf(flags: ViewFlags): ViewName {
+  if (flags.showToday) return 'today'
+  if (flags.showFiles) return 'files'
   if (flags.showBoards) return 'boards'
   if (flags.showArchive) return 'archive'
   if (flags.showDashboard) return 'dashboard'
@@ -152,6 +158,8 @@ const VIEW_NAMES: Record<string, ViewName> = {
   archive: 'archive',
   search: 'search',
   boards: 'boards',
+  today: 'today',
+  files: 'files',
   admin: 'admin',
 }
 

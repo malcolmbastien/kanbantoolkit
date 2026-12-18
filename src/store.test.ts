@@ -2481,7 +2481,7 @@ describe('store actions', () => {
   })
 
   it('the board is the surface only when no view sits over it', () => {
-    const base = { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showMetrics: false, showSearch: false, showAdmin: false }
+    const base = { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showMetrics: false, showSearch: false, showAdmin: false }
     expect(isBoardSurface(base)).toBe(true)
     // Every view counts, including the ones added later — a flag this list forgets would put the
     // board's own controls in front of a view that reports on work.
@@ -2542,7 +2542,7 @@ describe('store actions', () => {
     // The URL says which view the app is in, and `setView` is the door it comes through. A name
     // that mapped to the wrong flag — or a view with no name — would make a link land somewhere
     // else, so the two directions are checked against each other rather than each on its own.
-    const names: ViewName[] = ['board', 'dashboard', 'timeline', 'flow', 'archive', 'search', 'boards', 'admin']
+    const names: ViewName[] = ['board', 'dashboard', 'timeline', 'flow', 'archive', 'search', 'boards', 'today', 'files', 'admin']
     for (const name of names) {
       // Flow only opens on a team board; the loop visits the board it needs.
       if (name === 'flow') s().selectBoard('b-atlas')
@@ -2550,7 +2550,7 @@ describe('store actions', () => {
       expect(viewOf(s()), name).toBe(name)
       // And exactly one view at a time: two flags set would make `viewOf`'s precedence — and so
       // the URL — disagree with what is on screen.
-      const flags = [s().showDashboard, s().showTimeline, s().showMetrics, s().showArchive, s().showSearch, s().showBoards, s().showAdmin]
+      const flags = [s().showDashboard, s().showTimeline, s().showMetrics, s().showArchive, s().showSearch, s().showBoards, s().showToday, s().showFiles, s().showAdmin]
       expect(flags.filter(Boolean), name).toHaveLength(name === 'board' ? 0 : 1)
     }
     // The workspace is organisation-level: a board's side panel has no place in it.
@@ -4790,6 +4790,60 @@ describe('watching, and the demo inbox', () => {
   it('keeps the list this browser watches, and replaces it with an account’s answer', () => {
     s().replaceWatches(['st-email', 'st-email', 3 as unknown as string])
     expect(s().watchedItemIds).toEqual(['st-email'])
+  })
+
+  it('addresses demo mention and assignment notices to the named person without a watch', () => {
+    s().selectBoard('b-atlas')
+
+    // Comment mention.
+    s().addLogNote('st-email', 'Please review, @Riley Kim', ['u-rk'])
+    s().replaceWatches([])
+    s().setUser('u-rk')
+    s().recomputeInbox()
+    expect(s().inboxRows.find((row) => row.type === 'item.noted')).toMatchObject({
+      itemId: 'st-email',
+      direct: 'mentioned',
+    })
+
+    // Assignment and removal.
+    s().setUser('u-mb')
+    s().addAssignee('st-email', 'u-rk')
+    expect(s().items.find((item) => item.id === 'st-email')?.log?.at(-1)).toMatchObject({
+      kind: 'edited',
+      assigneesAdded: ['u-rk'],
+    })
+    s().setUser('u-rk')
+    s().recomputeInbox()
+    expect(s().inboxRows.find((row) => row.direct === 'assigned')).toMatchObject({
+      type: 'item.updated',
+      itemId: 'st-email',
+    })
+
+    s().setUser('u-mb')
+    s().setItemFields('st-email', { assignees: [] })
+    expect(s().items.find((item) => item.id === 'st-email')?.log?.at(-1)).toMatchObject({
+      assigneesRemoved: ['u-rk'],
+    })
+    s().setUser('u-rk')
+    s().recomputeInbox()
+    expect(s().inboxRows.find((row) => row.direct === 'removed')).toMatchObject({
+      type: 'item.updated',
+      itemId: 'st-email',
+    })
+
+    // Description tag: logged once when the field is left, and read as a description mention.
+    s().setUser('u-mb')
+    s().setItemFields('st-email', { description: 'Ask [Riley Kim](user:u-rk) to check.' })
+    s().logTextEdit('st-email', 'description', '')
+    expect(s().items.find((item) => item.id === 'st-email')?.log?.at(-1)).toMatchObject({
+      kind: 'edited',
+      mentionsAdded: ['u-rk'],
+    })
+    s().setUser('u-rk')
+    s().recomputeInbox()
+    expect(s().inboxRows.find((row) => row.type === 'item.mentioned' && row.direct === 'mentioned')).toMatchObject({
+      itemId: 'st-email',
+    })
   })
 })
 

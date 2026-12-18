@@ -51,3 +51,65 @@ test('the demo says where its watch list lives', async ({ page }) => {
   await page.locator('[data-inbox-trigger]').click()
   await expect(page.getByText('On the demo, the watch list and the inbox live in this browser.')).toBeVisible()
 })
+
+async function bePerson(page: Page, name: string): Promise<void> {
+  await page.goto('/app?view=mywork')
+  const myWork = page.locator('[data-my-work]')
+  await expect(myWork).toBeVisible()
+  await myWork.getByLabel('Whose work to show').selectOption({ label: name })
+  await myWork.getByRole('button', { name: 'Close My work' }).click()
+}
+
+test('a comment mention reaches the mentioned person’s inbox without a watch', async ({ page }) => {
+  await bePerson(page, 'Maya Blake')
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Comments', exact: true }).click()
+  const note = panel.getByLabel('Write a comment')
+  await note.fill('@Ri')
+  const picker = panel.locator('[data-mention-picker]')
+  await expect(picker).toBeVisible()
+  await picker.getByRole('option', { name: /Riley Kim/ }).click()
+  await note.pressSequentially('please review')
+  await note.press('Enter')
+  await closeDrawer(page)
+
+  await bePerson(page, 'Riley Kim')
+  await page.locator('[data-inbox-trigger]').click()
+  const row = page.locator('[data-inbox-row="item.noted"]')
+  await expect(row).toContainText('Maya Blake mentioned you in a comment on Rebuild the signup form')
+})
+
+test('assignment and removal reach the named person’s inbox', async ({ page }) => {
+  await bePerson(page, 'Maya Blake')
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-validation"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  const pick = panel.getByLabel('Add a person')
+  await pick.click()
+  await pick.fill('Riley')
+  await panel.getByRole('option', { name: /Riley Kim/ }).click()
+  await expect(panel.getByRole('button', { name: 'Remove Riley Kim' })).toBeVisible()
+  await closeDrawer(page)
+
+  await bePerson(page, 'Riley Kim')
+  await page.locator('[data-inbox-trigger]').click()
+  await expect(page.locator('[data-inbox-row="item.updated"]')).toContainText(
+    'Maya Blake assigned you to Signup validation on retry',
+  )
+
+  await bePerson(page, 'Maya Blake')
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-validation"]').click()
+  await page.locator('[data-item-panel]').getByRole('button', { name: 'Remove Riley Kim' }).click()
+  await closeDrawer(page)
+
+  await bePerson(page, 'Riley Kim')
+  await page.locator('[data-inbox-trigger]').click()
+  await expect(page.locator('[data-inbox-row="item.updated"]').filter({ hasText: 'removed you' })).toContainText(
+    'Maya Blake removed you from Signup validation on retry',
+  )
+})

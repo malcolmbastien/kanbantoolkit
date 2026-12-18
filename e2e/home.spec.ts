@@ -38,6 +38,7 @@ test('a board is kept on the home, survives a reload, and makes way for a search
 
   await page.reload()
   await expect(page.locator('[data-favourites]')).toContainText('Team Atlas')
+  await expect(page.locator('[data-recent-boards]')).toHaveCount(0)
 
   // A search asks about the whole list, and the Templates tab is a different list: the shortcuts
   // stand aside for both.
@@ -55,7 +56,7 @@ test('a board is kept on the home, survives a reload, and makes way for a search
   await expect(page.locator('[data-favourites]')).toHaveCount(0)
 })
 
-test('a board opened is recent, newest first, and a favourite is not repeated', async ({ page }) => {
+test('a board opened is recent on Today, while Workspace Home keeps favourites only', async ({ page }) => {
   await page.goto(HOME)
 
   await page.getByRole('button', { name: 'Team Nova', exact: true }).click()
@@ -65,28 +66,30 @@ test('a board opened is recent, newest first, and a favourite is not repeated', 
   await opened(page)
   await page.goto(HOME)
 
-  const recent = page.locator('[data-recent-boards]')
-  await expect(recent).toBeVisible()
-  const order = await recent
-    .locator('[data-board-shortcut]')
-    .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-board-shortcut')))
-  expect(order.slice(0, 2)).toEqual(['b-atlas', 'b-nova'])
-
-  // The newest board joins the favourites, and the recent row does not say it twice.
+  // Workspace Home keeps the starred board but has handed recent boards to Today.
   await page.getByRole('button', { name: 'Add Team Atlas to favourites' }).click()
   await expect(page.locator('[data-favourites]')).toContainText('Team Atlas')
-  await expect(page.locator('[data-recent-boards]')).not.toContainText('Team Atlas')
-  await expect(page.locator('[data-recent-boards]')).toContainText('Team Nova')
+  await expect(page.locator('[data-recent-boards]')).toHaveCount(0)
+
+  await page.goto('/app?view=today')
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  const order = await page
+    .locator('[data-today-recent-board]')
+    .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-today-recent-board')))
+  expect(order.slice(0, 2)).toEqual(['b-atlas', 'b-nova'])
+  // A favourite is still a recent board on Today.
+  await page.locator('[data-today-recent-board="b-nova"]').click()
+  await opened(page)
 })
 
-test('the home with both rows and the stars has no barrier a machine can find', async ({ page }) => {
+test('the home with favourites has no barrier a machine can find', async ({ page }) => {
   await page.goto(HOME)
   await page.getByRole('button', { name: 'Add Team Atlas to favourites' }).click()
   await page.getByRole('button', { name: 'Team Nova', exact: true }).click()
   await opened(page)
   await page.goto(HOME)
   await expect(page.locator('[data-favourites]')).toBeVisible()
-  await expect(page.locator('[data-recent-boards]')).toBeVisible()
+  await expect(page.locator('[data-recent-boards]')).toHaveCount(0)
   await page.getByRole('button', { name: 'More for Team Atlas' }).click()
   await expect(page.getByText('Duplicate', { exact: true })).toBeVisible()
 

@@ -18,13 +18,15 @@ const VIEW_LABEL: Record<ViewName, string | null> = {
   archive: 'Archive',
   search: 'Search',
   boards: 'Workspace Home',
+  today: 'Today',
+  files: 'Files',
   admin: 'Admin',
 }
 
 export function headingFor(place: { view: ViewName; board?: string }): string {
   // The workspace home and Admin belong to the organisation, not to the board a person came from,
   // so that board does not lead their name.
-  const organisation = place.view === 'boards' || place.view === 'admin'
+  const organisation = place.view === 'boards' || place.view === 'today' || place.view === 'files' || place.view === 'admin'
   const parts = [organisation ? undefined : place.board, VIEW_LABEL[place.view]].filter(
     (part): part is string => Boolean(part),
   )

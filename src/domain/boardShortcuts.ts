@@ -54,23 +54,18 @@ export function favouriteBoardList(boards: readonly Board[], ids: readonly strin
 }
 
 /**
- * The boards opened lately, newest first, without the starred ones.
+ * The boards opened lately, newest first.
  *
- * A board already shown under Favourites is not repeated under Recent: two rows with the same name
- * on one screen is noise, and the favourite is the one the person chose. A board that no longer
- * exists (or is archived) is skipped rather than rendered as a dead row.
+ * The recent list lives on Today, while Favourites live on Workspace Home, so a starred board is
+ * still a recent board when it was opened lately. A board that no longer exists (or is archived)
+ * is skipped rather than rendered as a dead row.
  */
-export function recentBoardList(
-  boards: readonly Board[],
-  visits: readonly BoardVisit[],
-  favouriteIds: readonly string[],
-): Board[] {
+export function recentBoardList(boards: readonly Board[], visits: readonly BoardVisit[]): Board[] {
   const byId = new Map(boards.map((board) => [board.id, board]))
-  const starred = new Set(favouriteIds)
   const seen = new Set<string>()
   const out: Board[] = []
   for (const visit of visits) {
-    if (seen.has(visit.boardId) || starred.has(visit.boardId)) continue
+    if (seen.has(visit.boardId)) continue
     seen.add(visit.boardId)
     const board = byId.get(visit.boardId)
     if (board && !board.archived) out.push(board)

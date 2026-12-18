@@ -40,6 +40,7 @@ import {
   clip,
   createdItem,
   creator,
+  descriptionEditEntry,
   fieldEditEntries,
   fileAway,
   logEntry,
@@ -225,6 +226,10 @@ export interface ViewState {
   showBoards: boolean
   /** Which list the workspace home is showing. View state, named in the URL. */
   homeTab: 'boards' | 'templates'
+  /** Show Today — the workspace's daily reading. */
+  showToday: boolean
+  /** Show Files — the workspace's read-only attachment list. */
+  showFiles: boolean
   showAdmin: boolean
   /** The My work drawer open — a left-side panel over whatever surface is in front. */
   showMyWork: boolean
@@ -424,6 +429,10 @@ export interface Actions {
   toggleBoards: () => void
   setBoards: (v: boolean) => void
   setHomeTab: (tab: 'boards' | 'templates') => void
+  /** Show or hide Today — the workspace's daily reading. */
+  setToday: (v: boolean) => void
+  /** Show or hide Files — the workspace's read-only attachment list. */
+  setFiles: (v: boolean) => void
   /** The workspace's own administration: copies and storage. Not a board surface. */
   setAdmin: (v: boolean) => void
   /** Toggle the filters side panel (closes the item panel when opening). */
@@ -917,6 +926,7 @@ export const useStore = create<Store>()(
           watchedItemIds: state.watchedItemIds,
           watchStartedAt: state.watchStartedAt,
           readAt: state.inboxReadAt,
+          ...(state.meUserId ? { userId: state.meUserId } : {}),
         })
         set({ inboxRows: rows, inboxUnread: rows.filter((row) => !row.read).length })
       },
@@ -945,6 +955,8 @@ export const useStore = create<Store>()(
           showTimeline: false,
           showArchive: false,
           showBoards: false,
+          showToday: false,
+          showFiles: false,
           showAdmin: false,
           showMetrics: false,
           showBoardActivity: false,
@@ -1070,6 +1082,8 @@ export const useStore = create<Store>()(
           showTimeline: false,
           showArchive: false,
           showBoards: false,
+          showToday: false,
+          showFiles: false,
           showAdmin: false,
           showMetrics: false,
           showBoardActivity: false,
@@ -1418,9 +1432,11 @@ export const useStore = create<Store>()(
         // An item does not mint people: the id has to be somebody this workspace already has.
         if (!state.users.some((user) => user.id === userId)) return
         set({
-          items: writeItems(state, (i) =>
-            i.id === itemId && !(i.assignees ?? []).includes(userId) ? { ...i, assignees: [...(i.assignees ?? []), userId] } : i,
-          ),
+          items: writeItems(state, (i) => {
+            if (i.id !== itemId || (i.assignees ?? []).includes(userId)) return i
+            const next: Item = { ...i, assignees: [...(i.assignees ?? []), userId] }
+            return { ...next, log: [...(next.log ?? []), ...fieldEditEntries(i, next, state)] }
+          }),
         })
         // Being put on a piece of work is the moment a person starts caring what happens to it —
         // and in this browser only one person is "me", so another assignee is not my subscription.
@@ -1432,23 +1448,35 @@ export const useStore = create<Store>()(
         if (!state.users.some((user) => user.id === userId)) return
         const ids = new Set(itemIds)
         set({
-          items: writeItems(state, (i) =>
-            ids.has(i.id) && !(i.assignees ?? []).includes(userId) ? { ...i, assignees: [...(i.assignees ?? []), userId] } : i,
-          ),
+          items: writeItems(state, (i) => {
+            if (!ids.has(i.id) || (i.assignees ?? []).includes(userId)) return i
+            const next: Item = { ...i, assignees: [...(i.assignees ?? []), userId] }
+            return { ...next, log: [...(next.log ?? []), ...fieldEditEntries(i, next, state)] }
+          }),
         })
         if (userId === get().meUserId) for (const id of itemIds) get().setWatching(id, true)
       },
       clearItemsAssignees: (itemIds) => {
-        const ids = new Set(itemIds)
-        set({ items: writeItems(get(), (i) => (ids.has(i.id) ? { ...i, assignees: undefined } : i)) })
-      },
-      removeItemsAssignee: (itemIds, userId) => {
+        const state = get()
         const ids = new Set(itemIds)
         set({
-          items: writeItems(get(), (i) => {
+          items: writeItems(state, (i) => {
             if (!ids.has(i.id)) return i
+            const next: Item = { ...i, assignees: undefined }
+            const entries = fieldEditEntries(i, next, state)
+            return entries.length ? { ...next, log: [...(next.log ?? []), ...entries] } : next
+          }),
+        })
+      },
+      removeItemsAssignee: (itemIds, userId) => {
+        const state = get()
+        const ids = new Set(itemIds)
+        set({
+          items: writeItems(state, (i) => {
+            if (!ids.has(i.id) || !(i.assignees ?? []).includes(userId)) return i
             const next = (i.assignees ?? []).filter((a) => a !== userId)
-            return { ...i, assignees: next.length > 0 ? next : undefined }
+            const changed: Item = { ...i, assignees: next.length > 0 ? next : undefined }
+            return { ...changed, log: [...(changed.log ?? []), ...fieldEditEntries(i, changed, state)] }
           }),
         })
       },
@@ -1597,7 +1625,7 @@ export const useStore = create<Store>()(
       setUser: (id: string | undefined) => set({ meUserId: id }),
       // The nav is tabs, not toggles: a tab selects its view and never switches off, and the
       // Board tab is the board itself — every view flag clears, the workspace with it.
-      setBoard: () => set({ showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showAdmin: false, showMetrics: false, showSearch: false }),
+      setBoard: () => set({ showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showSearch: false }),
       /**
        * Go to a view by name — what a URL says, and the one door for all seven.
        *
@@ -1614,13 +1642,15 @@ export const useStore = create<Store>()(
         else if (view === 'flow') s.setMetrics(true)
         else if (view === 'archive') s.setArchive(true)
         else if (view === 'boards') s.setBoards(true)
+        else if (view === 'today') s.setToday(true)
+        else if (view === 'files') s.setFiles(true)
         else if (view === 'admin') s.setAdmin(true)
         else if (view === 'search') s.openBoardSearch(get().boardSearch)
         else s.setBoard()
       },
-      setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showAdmin: false, showMetrics: false, showSearch: false } : {}) }),
-      setTimeline: (v) => set({ showTimeline: v, ...(v ? { showDashboard: false, showArchive: false, showBoards: false, showAdmin: false, showMetrics: false, showSearch: false } : {}) }),
-      setArchive: (v) => set({ showArchive: v, ...(v ? { showDashboard: false, showTimeline: false, showBoards: false, showAdmin: false, showMetrics: false, showSearch: false } : {}) }),
+      setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showSearch: false } : {}) }),
+      setTimeline: (v) => set({ showTimeline: v, ...(v ? { showDashboard: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showSearch: false } : {}) }),
+      setArchive: (v) => set({ showArchive: v, ...(v ? { showDashboard: false, showTimeline: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showSearch: false } : {}) }),
       // Flow is a board's own view: derived from its cards, so it sits with the board tabs and
       // clears them like every other view does.
       setMetrics: (v) => {
@@ -1630,7 +1660,7 @@ export const useStore = create<Store>()(
         if (v && isAggregating(get().boards.find((board) => board.id === get().boardId))) return
         set({
           showMetrics: v,
-          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showAdmin: false, showSearch: false } : {}),
+          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showSearch: false } : {}),
         })
       },
       setFlowWindow: (flowWindow) => set({ flowWindow }),
@@ -1664,6 +1694,8 @@ export const useStore = create<Store>()(
         const on = !get().showBoards
         set({
           showBoards: on,
+          showToday: false,
+          showFiles: false,
           showDashboard: false,
           showTimeline: false,
           showArchive: false,
@@ -1676,7 +1708,21 @@ export const useStore = create<Store>()(
         set({
           showBoards: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showAdmin: false, showFilters: false, selectedItemId: null, showSearch: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showFilters: false, selectedItemId: null, showSearch: false }
+            : {}),
+        }),
+      setToday: (v) =>
+        set({
+          showToday: v,
+          ...(v
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showFiles: false, showAdmin: false, showMetrics: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
+            : {}),
+        }),
+      setFiles: (v) =>
+        set({
+          showFiles: v,
+          ...(v
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showAdmin: false, showMetrics: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
             : {}),
         }),
 
@@ -1685,7 +1731,7 @@ export const useStore = create<Store>()(
         set({
           showAdmin: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showMetrics: false, showFilters: false, selectedItemId: null, showSearch: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showMetrics: false, showFilters: false, selectedItemId: null, showSearch: false }
             : {}),
         }),
 
@@ -1862,6 +1908,8 @@ export const useStore = create<Store>()(
           showArchive: s.showArchive,
           // An empty workspace has nothing else to show, so it says so on the board list.
           showBoards: boards.length === 0 ? true : s.showBoards,
+          showToday: boards.length === 0 ? false : s.showToday,
+          showFiles: boards.length === 0 ? false : s.showFiles,
           showMyWork: s.showMyWork,
         }
         set({ ...view, ...data, boardId } as Partial<Store>)
@@ -2626,7 +2674,7 @@ export const useStore = create<Store>()(
           showDashboard: false,
           showTimeline: false,
           showArchive: false,
-          showBoards: false, homeTab: 'boards', showAdmin: false,
+          showBoards: false, homeTab: 'boards', showToday: false, showFiles: false, showAdmin: false,
           showMetrics: false,
         })
       },
@@ -3363,8 +3411,9 @@ export const useStore = create<Store>()(
         const now = field === 'title' ? item.title : item.description ?? ''
         if (now.trim() === before.trim()) return
         const note = field === 'title' ? `title: "${clip(before.trim())}" → "${clip(now.trim())}"` : 'description edited'
+        const entry = field === 'description' ? descriptionEditEntry(before, now, note) : logEntry('edited', note)
         set({
-          items: writeItems(state, (i) => (i.id === itemId ? { ...i, log: [...(i.log ?? []), logEntry('edited', note)] } : i)),
+          items: writeItems(state, (i) => (i.id === itemId ? { ...i, log: [...(i.log ?? []), entry] } : i)),
         })
       },
 

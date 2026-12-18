@@ -32,8 +32,10 @@ function useSearchAllBoards(onDone: () => void) {
   const openBoardSearch = useStore((s) => s.openBoardSearch)
   const boardId = useStore((s) => s.boardId)
   const showBoards = useStore((s) => s.showBoards)
+  const showToday = useStore((s) => s.showToday)
+  const showFiles = useStore((s) => s.showFiles)
   const showAdmin = useStore((s) => s.showAdmin)
-  const onBoard = !showBoards && !showAdmin
+  const onBoard = !showBoards && !showToday && !showFiles && !showAdmin
 
   const [active, setActive] = useState(0)
   // Notes the server holds that this browser's cards may not: the workspace document no longer
@@ -261,7 +263,7 @@ export function GlobalSearch() {
         aria-label="Search the workspace"
         title="Search boards and cards across the workspace. Ctrl+K opens the command palette."
         className={cn(
-          'pointer-coarse:min-h-11 w-32 min-w-0 rounded-md border border-slate-200 bg-surface py-1 pl-7 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-44 md:w-56 lg:w-64',
+          'pointer-coarse:min-h-11 w-32 min-w-0 rounded-md border border-slate-200 bg-surface py-1 pl-7 text-meta text-slate-800 placeholder:text-slate-600 outline-none focus:ring-2 focus:ring-indigo-400 sm:w-44 md:w-56 lg:w-56',
           search ? 'pr-2' : 'pr-2 md:pr-12',
         )}
       />

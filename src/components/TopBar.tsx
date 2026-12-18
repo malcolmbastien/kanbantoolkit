@@ -31,6 +31,8 @@ export interface TopBarProps {
   /** Flow metrics are the board's own view — derived from its cards' history. */
   showMetrics: boolean
   showBoards: boolean
+  showToday: boolean
+  showFiles: boolean
   /** The workspace's own administration: copies and storage. */
   showAdmin: boolean
   onSelectBoard: (id: string) => void
@@ -145,7 +147,7 @@ function WideTopBar(props: TopBarProps) {
   const mayWrite = may('item.write')
   const mayDesign = may('board.design')
   const maySettings = may('board.settings')
-  const { boards, boardId, editMode, editChanged, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
+  const { boards, boardId, editMode, editChanged, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
 
   // The flow the main button adds to. Choosing a flow from the arrow both remembers it for the
   // next press and makes the card now, so a second flow is one gesture, not a setting to hunt for.
@@ -190,7 +192,7 @@ function WideTopBar(props: TopBarProps) {
   // The Board tab is the board itself, so it is lit when no view sits over it — and not while
   // the organisation workspace is open, because that is not a board either. One definition of
   // "the board is the surface", shared with the panels that read it.
-  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showMetrics, showSearch, showAdmin })
+  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showSearch, showAdmin })
   // A card belongs to a board that renders a cards workflow. A coordination board — a programme or
   // a portfolio — shows bands or objective-grouped flows and no cards workflow at all, so a card
   // made here would be one nobody could see on the board that made it. An initiative is different:
@@ -240,7 +242,7 @@ function WideTopBar(props: TopBarProps) {
         aria-label="Kanban Toolkit"
         className={cn(
           'tap flex shrink-0 items-center justify-center gap-2 rounded-md px-1.5 py-0.5 transition',
-          showBoards || showAdmin ? 'bg-surface ring-1 ring-indigo-300' : 'hover:bg-surface',
+          showBoards ? 'bg-surface ring-1 ring-indigo-300' : 'hover:bg-surface',
         )}
         title="Workspace home"
       >
@@ -251,12 +253,12 @@ function WideTopBar(props: TopBarProps) {
       </button>
 
       {/* The navigation is always here on a board: where you can go does not depend on where you
-          are. The workspace home and Admin are organisation-level places rather than surfaces of a
-          board, so neither shows a board's navigation. What does depend on the place is further
-          right — a control that acts on the board shows only when the board is the surface,
-          because a view that *reports* on work (dashboard, timeline, flow, archive, objectives) is
-          not the place to make it. */}
-      {!showBoards && !showAdmin && (
+          are. The workspace places are organisation-level rather than surfaces of a board, so
+          they do not show a board's navigation. What does depend on the place is further right — a
+          control that acts on the board shows only when the board is the surface, because a view
+          that *reports* on work (dashboard, timeline, flow, archive, objectives) is not the place
+          to make it. */}
+      {!showBoards && !showToday && !showFiles && !showAdmin && (
         <nav
           ref={navRef}
           aria-label="Board navigation"

@@ -12,6 +12,10 @@
 
 import type { Board, Item, ItemLogEntry, Lane, Stage, User } from './types'
 import type { WebhookEventType } from './webhooks'
+import { referencedUserIds } from './references'
+
+/** Why an outbox event names a person directly. */
+export type InboxTargetKind = 'mentioned' | 'assigned' | 'removed'
 
 /** The stages, in the words a board prints. */
 const STAGE_NAMES: Record<Stage, string> = {
@@ -61,6 +65,12 @@ export interface InboxRow {
   entryId?: string
   mentions?: string[]
   /**
+   * Why this row is addressed to its reader directly rather than only shown because they watch
+   * the item: a teammate tag, an assignment or a removal. The inbox still holds watched rows,
+   * whose sentence is the neutral third-person one.
+   */
+  direct?: InboxTargetKind
+  /**
    * A line the source itself wrote, for a demo row built from a history entry whose kind has no
    * event of its own (an edit's "title: … → …"). An instance leaves it out: the outbox carries
    * the field names instead.
@@ -84,6 +94,7 @@ export function inboxSentence(row: InboxRow): string {
   const who = inboxActor(row)
   switch (row.type) {
     case 'item.created':
+      if (row.direct === 'assigned') return `${who} assigned you to ${row.itemTitle}`
       return `${who} created ${row.itemTitle}`
     case 'item.moved': {
       const to = row.laneName ?? (row.toStage ? STAGE_NAMES[row.toStage] : undefined) ?? 'another column'
@@ -95,12 +106,16 @@ export function inboxSentence(row: InboxRow): string {
     case 'item.unblocked':
       return `${who} unblocked ${row.itemTitle}`
     case 'item.noted':
+      if (row.direct === 'mentioned') return `${who} mentioned you in a comment on ${row.itemTitle}`
       return `${who} noted on ${row.itemTitle}`
     case 'item.mentioned': {
+      if (row.direct === 'mentioned') return `${who} mentioned you in the description of ${row.itemTitle}`
       const count = row.mentions?.length ?? 0
       return `${who} mentioned ${count === 1 ? 'a teammate' : 'teammates'} in ${row.itemTitle}`
     }
     case 'item.updated': {
+      if (row.direct === 'assigned') return `${who} assigned you to ${row.itemTitle}`
+      if (row.direct === 'removed') return `${who} removed you from ${row.itemTitle}`
       const fields = row.fields?.length ? ` (${row.fields.join(', ')})` : row.detail ? ` (${row.detail})` : ''
       return `${who} edited ${row.itemTitle}${fields}`
     }
@@ -138,6 +153,8 @@ export interface DemoInboxInput {
   watchStartedAt?: Record<string, number>
   /** Entries at or before this moment are read. The demo's cursor, held in this browser. */
   readAt: number
+  /** The demo's person, who receives direct mention and assignment notices. */
+  userId?: string
   /** A bound on how much history a bell should read; newest first after the sort. */
   limit?: number
 }
@@ -151,23 +168,89 @@ export interface DemoInboxInput {
  */
 export function demoInboxRows(input: DemoInboxInput): InboxRow[] {
   const watched = new Set(input.watchedItemIds)
+  const userId = input.userId
   const userById = new Map(input.users.map((user) => [user.id, user]))
   const boardById = new Map(input.boards.map((board) => [board.id, board]))
   const laneById = new Map(input.lanes.map((lane) => [lane.id, lane]))
-  const rows: InboxRow[] = []
+  const rows = new Map<string, InboxRow>()
+  const add = (row: InboxRow | undefined) => {
+    if (row && !rows.has(row.id)) rows.set(row.id, row)
+  }
 
   for (const item of input.items) {
-    if (!watched.has(item.id)) continue
+    const entryAt = (entry: ItemLogEntry) => demoRowOf(item, entry, userById, boardById, laneById, input.readAt)
+    const watchedItem = watched.has(item.id)
     const beganAt = input.watchStartedAt?.[item.id] ?? 0
+    let taggedInHistory = false
     for (const entry of item.log ?? []) {
-      if (entry.at < beganAt) continue
-      const row = demoRowOf(item, entry, userById, boardById, laneById, input.readAt)
-      if (row) rows.push(row)
+      const direct = userId ? directTargetOf(entry, userId) : undefined
+      const descriptionTag = direct?.kind === 'mentioned' && entry.kind === 'edited' && Boolean(entry.mentionsAdded?.length)
+      const watchedNews = watchedItem && entry.at >= beganAt
+      // An assignment or a comment mention is the watched event itself, addressed to the person
+      // when it names them. A description tag is a second event beside the description edit.
+      if (watchedNews || (direct && !descriptionTag)) {
+        const row = entryAt(entry)
+        if (row) add({ ...row, ...(direct ? { direct: direct.kind } : {}) })
+      }
+      if (descriptionTag) {
+        taggedInHistory = true
+        const row = demoRowOf(
+          item,
+          entry,
+          userById,
+          boardById,
+          laneById,
+          input.readAt,
+          'item.mentioned',
+          'mentioned',
+        )
+        if (row) add({ ...row, id: `${entry.id}:mentioned`, mentions: entry.mentionsAdded })
+      }
+    }
+
+    // A card imported or seeded with a tag has no edit event carrying the new ids; its current
+    // description is still the record a demo can read. A real edit history already named them.
+    if (userId && !taggedInHistory && referencedUserIds(item.description ?? '').includes(userId)) {
+      const edited = [...(item.log ?? [])].reverse().find((entry) => entry.kind === 'edited' && entry.note === 'description edited')
+      const creator = [...(item.log ?? [])].reverse().find((entry) => entry.kind === 'created')
+      const by = edited?.by ?? creator?.by
+      const entry: ItemLogEntry = {
+        id: `${item.id}:description-mention`,
+        at: edited?.at ?? item.createdAt,
+        kind: 'edited',
+        ...(by ? { by } : {}),
+      }
+      const row = demoRowOf(
+        item,
+        entry,
+        userById,
+        boardById,
+        laneById,
+        input.readAt,
+        'item.mentioned',
+        'mentioned',
+      )
+      add(row ? { ...row, mentions: [userId] } : undefined)
     }
   }
 
-  rows.sort((left, right) => right.at - left.at || right.id.localeCompare(left.id))
-  return typeof input.limit === 'number' ? rows.slice(0, input.limit) : rows
+  const sorted = [...rows.values()]
+  sorted.sort((left, right) => right.at - left.at || right.id.localeCompare(left.id))
+  return typeof input.limit === 'number' ? sorted.slice(0, input.limit) : sorted
+}
+
+/** Why this history entry names a person directly, when it does. */
+function directTargetOf(
+  entry: ItemLogEntry,
+  userId: string,
+): { kind: InboxTargetKind; descriptionTag?: boolean } | undefined {
+  if (entry.kind === 'noted' && entry.mentions?.includes(userId)) return { kind: 'mentioned' }
+  if (entry.assigneesAdded?.includes(userId)) return { kind: 'assigned' }
+  if (entry.assigneesRemoved?.includes(userId)) return { kind: 'removed' }
+  if (entry.kind === 'edited' && entry.mentionsAdded?.includes(userId)) {
+    return { kind: 'mentioned', descriptionTag: true }
+  }
+  return undefined
 }
 
 function demoRowOf(
@@ -177,8 +260,10 @@ function demoRowOf(
   boardById: Map<string, Board>,
   laneById: Map<string, Lane>,
   readAt: number,
+  typeOverride?: WebhookEventType,
+  direct?: InboxTargetKind,
 ): InboxRow | undefined {
-  const type = demoTypeOf(entry.kind)
+  const type = typeOverride ?? demoTypeOf(entry.kind)
   if (!type) return undefined
   const board = entry.boardId ? boardById.get(entry.boardId) : undefined
   const lane = entry.toLaneId ? laneById.get(entry.toLaneId) : undefined
@@ -199,6 +284,7 @@ function demoRowOf(
     ...(entry.kind === 'noted' ? { entryId: entry.id } : {}),
     ...(entry.mentions?.length ? { mentions: entry.mentions } : {}),
     ...(entry.kind === 'edited' && entry.note ? { detail: entry.note } : {}),
+    ...(direct ? { direct } : {}),
   }
 }
 

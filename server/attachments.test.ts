@@ -304,6 +304,53 @@ describe('attachments through the app', () => {
     const listed = await editor.call('/api/workspace/items/i-1/attachments')
     expect(listed.status).toBe(503)
     expect(await listed.json()).toEqual({ error: 'attachments are not configured' })
+
+    const workspaceList = await editor.call('/api/workspace/attachments')
+    expect(workspaceList.status).toBe(503)
+    expect(await workspaceList.json()).toEqual({ error: 'attachments are not configured' })
+  })
+
+  it('lists every file in the workspace read-only, newest first', async () => {
+    const { db, request, signIn } = await world()
+    await db.run(
+      "INSERT INTO items (id, title, type_id, created_at, rev, workspace_id) VALUES ('i-2', 'Another card', 't-card', 0, 1, 'workspace')",
+    )
+    const editor = await signIn('editor@example.com')
+    const viewer = await signIn('viewer@example.com', 'viewer')
+    const first = (await (
+      await editor.call('/api/workspace/items/i-1/attachments', {
+        method: 'POST',
+        body: upload('one', 'one.txt', 'text/plain'),
+      })
+    ).json()) as Attachment
+    const second = (await (
+      await editor.call('/api/workspace/items/i-2/attachments', {
+        method: 'POST',
+        body: upload('two', 'two.pdf', 'application/pdf'),
+      })
+    ).json()) as Attachment
+
+    // A file in another workspace is not part of this workspace's list.
+    await db.run("INSERT INTO workspaces (id, name) VALUES ('other', 'Another')")
+    await db.run(
+      "INSERT INTO items (id, title, type_id, created_at, rev, workspace_id) VALUES ('i-other', 'Theirs', 't-card', 0, 1, 'other')",
+    )
+    await db.run(
+      `INSERT INTO attachments (id, workspace_id, item_id, file_name, content_type, size, created_at)
+       VALUES ('a-other', 'other', 'i-other', 'secret.pdf', 'application/pdf', 3, 0)`,
+    )
+
+    const listed = await viewer.call('/api/workspace/attachments')
+    expect(listed.status).toBe(200)
+    const { data } = (await listed.json()) as { data: Attachment[] }
+    expect(data.map((file) => file.id).sort()).toEqual([first.id, second.id].sort())
+    expect(data.some((file) => file.id === 'a-other')).toBe(false)
+    expect(data.map((file) => file.itemId).sort()).toEqual(['i-1', 'i-2'])
+    expect(data.every((file, index) => index === 0 || data[index - 1].createdAt >= file.createdAt)).toBe(true)
+
+    // An unauthenticated caller is refused.
+    const anonymous = await request('/api/workspace/attachments')
+    expect([401, 403]).toContain(anonymous.status)
   })
 
   it('does not let a viewer upload or delete', async () => {

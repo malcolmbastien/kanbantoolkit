@@ -15,7 +15,9 @@ to.
 | [`initiative-wip`](../openspec/specs/initiative-wip/spec.md) | An initiatives section's derived load and its warning-only WIP state. |
 | [`wip-policy`](../openspec/specs/wip-policy/spec.md) | Cards-flow WIP counting, at/over states and the board's visualize/justify/block policy. |
 | [`dependencies`](../openspec/specs/dependencies/spec.md) | Dependency links, derived state, external boundary work and the Connections reading. |
-| [`board-home`](../openspec/specs/board-home/spec.md) | The flat board list, per-board readings, descriptions, search and the home tab. |
+| [`board-home`](../openspec/specs/board-home/spec.md) | The flat board list, per-board readings, descriptions, search and the home tab; Favourites stay here and recent boards live on Today. |
+| [`workspace-today`](../openspec/specs/workspace-today/spec.md) | The Today view: Needs-attention-style My work tiles and review table, planned starts, watched-cards table, watched activity updates and recent boards. |
+| [`inbox`](../openspec/specs/inbox/spec.md) | Watched work, direct mention and assignment/removal notices, the read cursor and inbox row wording. |
 | [`appearance`](../openspec/specs/appearance/spec.md) | The light and dark themes: who chooses, where the choice is kept, and what dark keeps readable. |
 | [`dashboard-health`](../openspec/specs/dashboard-health/spec.md) | Dashboard status, attention signals and the separation of health level from warning reasons. |
 | [`card-alerts`](../openspec/specs/card-alerts/spec.md) | Where a card shows blocked and warning state at each detail level. |
@@ -27,7 +29,7 @@ to.
 | [`http-hardening`](../openspec/specs/http-hardening/spec.md) | Browser security headers and cache rules on both runtimes. |
 | [`operations`](../openspec/specs/operations/spec.md) | Structured logs, recorded job runs and the admin health reading. |
 | [`backup`](../openspec/specs/backup/spec.md) | Which restore files are accepted, how they are staged, and what applying one keeps. |
-| [`attachments`](../openspec/specs/attachments/spec.md) | Files on cards: the record in the database, the bytes in a private bucket, signed downloads. |
+| [`attachments`](../openspec/specs/attachments/spec.md) | Files on cards and the read-only workspace Files view: records, private storage, signed downloads and Copy link. |
 
 | [`sync`](../openspec/specs/sync/spec.md) | The browser cache, leases, queued writes and the live nudge. |
 | [`import-export`](../openspec/specs/import-export/spec.md) | Importing another tool's board, and exporting a workspace faithfully. |

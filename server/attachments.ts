@@ -12,7 +12,7 @@ import type { Context } from 'hono'
 import { requireWorkspace } from './access'
 import type { Runtime } from './runtime'
 import { blobKey, contentDisposition, verifyDownloadSignature } from './blobs/store'
-import { addAttachment, attachmentUrl, listAttachments, removeAttachment, type ApiFailure } from './operations'
+import { addAttachment, attachmentUrl, listAttachments, listWorkspaceAttachments, removeAttachment, type ApiFailure } from './operations'
 
 type Ctx = Context<{ Bindings: object }>
 
@@ -21,6 +21,15 @@ const refused = (c: Ctx, failure: ApiFailure) => c.json({ error: failure.message
 
 export function attachmentRoutes(runtime: Runtime) {
   const routes = new Hono<{ Bindings: object }>()
+
+  routes.get('/attachments', async (c) => {
+    const allowed = await requireWorkspace(c, runtime, 'board.read')
+    if (allowed instanceof Response) return allowed
+    if (!runtime.blobs) return notConfigured(c)
+
+    const result = await listWorkspaceAttachments(allowed)
+    return result.ok ? c.json(result.value) : refused(c, result.error)
+  })
 
   routes.get('/items/:id/attachments', async (c) => {
     const allowed = await requireWorkspace(c, runtime, 'board.read')

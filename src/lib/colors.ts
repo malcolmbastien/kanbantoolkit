@@ -32,10 +32,10 @@ export function tintOnHex(hex: string, alpha: number, base = '#ffffff'): string 
 
 /**
  * The card surface of the dark theme, as the hex `--color-surface` resolves to in `dark.css`
- * (`oklch(0.25 0.022 258)`). A tint is composited in script, so the script has to know what it
+ * (`oklch(0.30 0.022 258)`). A tint is composited in script, so the script has to know what it
  * is compositing onto; the two are kept in step by `legibility.test.ts`.
  */
-export const DARK_SURFACE = '#1b222c'
+export const DARK_SURFACE = '#272e39'
 
 /**
  * A value for a `style`, with a light answer and a dark one.

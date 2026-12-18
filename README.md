@@ -61,7 +61,10 @@ your browser. No account, nothing collected.
   - A **Connections** lens: every hierarchy and dependency edge between the items a board renders,
     including boundary dependencies to the bottom band, drawn as red strings over the board. Off by
     default and remembered per browser.
-  - Workspace Home lists every board by band, with a filter and a search.
+  - Workspace Home lists every board by band, with a filter and a search; **Today** gathers a
+    Needs-attention-style My work review table over four signal tiles, a watched-cards table,
+    watched activity updates and recent boards, while **Files** lists every uploaded attachment
+    read-only with search, card/board links and Copy link.
 - **Cards**
   - Title, Markdown description, type, priority, assignees, tags, target dates and a due date.
   - A link to where the work lives elsewhere — a ticket, a design, a page — kept as a reference: the
@@ -89,7 +92,8 @@ your browser. No account, nothing collected.
     across every board, and a command palette.
   - A watch starts when you make it: the earlier record stays on the card, and the inbox shows only
     what happens next — moved, blocked, edited, commented, filed, a due-date change or an initiative's
-    health. Mark all read; a deleted item drops out rather than leaving a dead link.
+    health. Mentions, assignments and removals also reach the named person's inbox without a watch.
+    Mark all read; a deleted item drops out rather than leaving a dead link.
   - The palette also acts on the open card: assign to me, move to Done, block with a reason, watch,
     set the due date or open the panel, through the same rules the board enforces.
   - Filters for text, type, assignee or unassigned, priority, tags, blocked, overdue, due soon and

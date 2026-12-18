@@ -120,7 +120,10 @@ people to read it writes that part.
 
 The product's own readers are the **inbox** and the **email digest**, and both read the same
 `outbound_events` rather than keeping a second history; a `@` tag in a description reaches them as
-`item.mentioned`, the same way a comment mention reaches them as `item.noted`. The inbox is a per-watch cursor
-(`item_watch.since_seq`) over the events on the cards a person watches; the digest is a per-person
-cursor over the same outbox, computed when it sends. So a row in the bell and a delivery to a receiver cannot disagree about what happened. A chat integration is a receiver, not another event
+`item.mentioned`, the same way a comment mention reaches them as `item.noted`. The inbox carries a
+per-watch cursor (`item_watch.since_seq`) over the events on the cards a person watches, plus
+events addressed to that person directly through `inbox_targets` — mentions, assignments and
+removals — so a notice reaches somebody who does not watch the card. The digest is a per-person
+cursor over the same outbox, computed when it sends. So a row in the bell and a delivery to a
+receiver cannot disagree about what happened. A chat integration is a receiver, not another event
 layer.

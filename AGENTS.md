@@ -127,6 +127,15 @@ task-master list            # terminal 2
   stage is allowed.
 - **Hierarchy is generic and structural.** A card has at most one parent (`setParent`
   enforces it). `depth` is derived — never add a `level` field.
+- **The inbox is watched work plus notices addressed to the reader.** A watch is a subscription to an
+  item after a position (`item_watch.since_seq`); a mention in a comment or description, an
+  assignment and a removal are addressed to the named person directly, through
+  `inbox_targets` on the same `outbound_events` row webhooks and the digest read. A direct notice
+  needs no watch, is never duplicated when the reader also watches, and moves the same read cursor
+  (`inbox_cursor`). Those rows say "you" — mentioned you in a comment/description, assigned you to
+  the card, removed you from it — while a watcher's row keeps the neutral sentence. The demo derives
+  the same rows from the item's history (`ItemLogEntry.assigneesAdded`, `assigneesRemoved`,
+  `mentionsAdded`); no second notification history is stored.
 - **An item's identity is its `id`, and that is the app's own business.** Edges, placements, the
   log and the URL all point at it; no surface prints it. There is no derived *display reference*:
   a `USER6` numbered from an item's position changes when a card is added or a type changes, so it

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowRight, ChartNoAxesGantt, CopyPlus, Database, History, Info, LayoutDashboard, LayoutTemplate, MoreVertical, Plus, Ruler, Search, Star, Trash2, Users } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowRight, CalendarCheck, ChartNoAxesGantt, CopyPlus, Database, Info, LayoutDashboard, LayoutTemplate, MoreVertical, Paperclip, Plus, Ruler, Search, Star, Trash2, Users } from 'lucide-react'
 import { BAND_STYLES, BOARD_BANDS } from './BandBadge'
 import { NewBoardDialog } from './NewBoardDialog'
 import { TemplateEditor } from './TemplateEditor'
 import { ImportBoardButton } from './ImportBoardButton'
 import { boardsByBand, isPortfolio } from '@/domain/board'
 import { boardAttention } from '@/domain/attention'
-import { favouriteBoardList, recentBoardList } from '@/domain/boardShortcuts'
+import { favouriteBoardList } from '@/domain/boardShortcuts'
 import { useMay } from '@/lib/permissions'
 import { useAuth } from '@/lib/auth'
 import { DemoResetButton } from './DemoResetButton'
@@ -36,7 +36,6 @@ export function BoardWorkspace() {
   const issueTypes = useStore((s) => s.issueTypes)
   const selectBoard = useStore((s) => s.selectBoard)
   const favouriteBoardIds = useStore((s) => s.favouriteBoardIds)
-  const recentBoards = useStore((s) => s.recentBoards)
   const toggleFavouriteBoard = useStore((s) => s.toggleFavouriteBoard)
   const removeBoard = useStore((s) => s.removeBoard)
   const addBoard = useStore((s) => s.addBoard)
@@ -76,14 +75,13 @@ export function BoardWorkspace() {
   const setHomeTab = useStore((s) => s.setHomeTab)
   const activeTab = homeTab === 'templates' && canTemplates ? 'templates' : 'boards'
 
-  // This browser's two shortcuts. They are the first row of the boards tab, above the band filter,
-  // so the boards a person actually uses are reachable before the full list.
+  // Favourites are the first row of the boards tab, above the band filter, so the boards a person
+  // actually uses are reachable before the full list. Recent boards now live on Today.
   const favourites = favouriteBoardList(boards, favouriteBoardIds)
-  const recents = recentBoardList(boards, recentBoards, favouriteBoardIds)
   const favouriteSet = new Set(favouriteBoardIds)
   // A search is a question about the whole list, not about a person's history: the shortcuts make
   // way for it. The Templates tab is a different list entirely, so they are not there either.
-  const showShortcuts = activeTab === 'boards' && q.trim() === '' && (favourites.length > 0 || recents.length > 0)
+  const showShortcuts = activeTab === 'boards' && q.trim() === '' && favourites.length > 0
 
   const allGroups = boardsByBand(boards, q, showArchived)
   const groups = bandFilter === 'all' ? allGroups : allGroups.filter((g) => g.band === bandFilter)
@@ -303,6 +301,47 @@ export function BoardWorkspace() {
           </nav>
         </div>
 
+        {/* Workspace-level views sit in their own section, apart from the board actions above. */}
+        <section aria-labelledby="workspace-views-heading" data-workspace-views className="mb-3">
+          <h2 id="workspace-views-heading" className="mb-1.5 px-1 text-micro font-bold uppercase tracking-wide text-slate-600">
+            Workspace views
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              data-workspace-view="today"
+              onClick={() => setView('today')}
+              title="Today — what needs attention across the workspace"
+              className="tap group flex items-center gap-3 rounded-xl border border-slate-300 bg-surface px-4 py-3 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md"
+            >
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200">
+                <CalendarCheck size={17} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold text-slate-800 transition group-hover:text-indigo-700">Today</span>
+                <span className="block truncate text-meta text-slate-600">Your assigned and watched work across boards</span>
+              </span>
+              <ArrowRight size={14} aria-hidden className="shrink-0 text-slate-400 transition group-hover:text-indigo-600" />
+            </button>
+            <button
+              type="button"
+              data-workspace-view="files"
+              onClick={() => setView('files')}
+              title="Files — every attachment in the workspace"
+              className="tap group flex items-center gap-3 rounded-xl border border-slate-300 bg-surface px-4 py-3 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md"
+            >
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-700 ring-1 ring-sky-200">
+                <Paperclip size={17} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold text-slate-800 transition group-hover:text-indigo-700">Files</span>
+                <span className="block truncate text-meta text-slate-600">Every attachment uploaded to a card, read-only</span>
+              </span>
+              <ArrowRight size={14} aria-hidden className="shrink-0 text-slate-400 transition group-hover:text-indigo-600" />
+            </button>
+          </div>
+        </section>
+
         {activeTab === 'boards' && (
           <div id="home-panel-boards" role="tabpanel" aria-labelledby="home-tab-boards">
         {boards.length > 0 && (
@@ -310,11 +349,7 @@ export function BoardWorkspace() {
             {showShortcuts && (
               <div className="mb-2 rounded-xl border border-slate-300 bg-surface p-3">
                 {favourites.length > 0 && (
-                  <section
-                    data-favourites
-                    aria-labelledby="home-favourites"
-                    className={cn(recents.length > 0 && 'mb-2 border-b border-slate-100 pb-2')}
-                  >
+                  <section data-favourites aria-labelledby="home-favourites">
                     <h2 id="home-favourites" className="flex items-center gap-1.5 text-micro font-bold uppercase tracking-wide text-slate-600">
                       <Star size={11} className="fill-current text-amber-500" />
                       Favourites
@@ -328,20 +363,6 @@ export function BoardWorkspace() {
                           onOpen={() => selectBoard(board.id)}
                           onRemove={() => toggleFavouriteBoard(board.id)}
                         />
-                      ))}
-                    </div>
-                  </section>
-                )}
-                {recents.length > 0 && (
-                  <section data-recent-boards aria-labelledby="home-recent">
-                    <h2 id="home-recent" className="flex items-center gap-1.5 text-micro font-bold uppercase tracking-wide text-slate-600">
-                      <History size={11} className="text-slate-500" />
-                      Recent boards
-                      <span className="tabular-nums text-slate-500">{recents.length}</span>
-                    </h2>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {recents.map((board) => (
-                        <BoardShortcutChip key={board.id} board={board} onOpen={() => selectBoard(board.id)} />
                       ))}
                     </div>
                   </section>

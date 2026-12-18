@@ -143,6 +143,11 @@ A provider that is not configured does not appear in `/providers` and its start 
 | `GET /api/workspace/movements?boardId=<id>` | `board.read` | one board's moves — the stages and timestamps its flow reading charts |
 | `GET /api/workspace/notes?q=<text>` | `board.read` | notes matching a query, or with `mention=me`, the notes that name the caller |
 | `GET /api/workspace/changes?since=<id>` | `board.read` | the change feed after a cursor, and the leases held |
+| `GET /api/workspace/attachments` | `board.read` | every attachment in this workspace, newest first — `{ data }` of attachment records; `503` without a blob store |
+| `GET /api/workspace/items/:id/attachments` | `board.read` | one card's attachments, oldest first; `503` without a blob store |
+| `POST /api/workspace/items/:id/attachments` | `item.write` | put a file on a card (`multipart/form-data` field `file`) |
+| `GET /api/workspace/attachments/:id` | `board.read` | redirect to a signed short-lived download address |
+| `DELETE /api/workspace/attachments/:id` | `item.write` | remove one file from a card |
 | `POST /api/workspace/items/:id/lock` | `item.write` | take the editing lease |
 | `POST /api/workspace/items/:id/heartbeat` | `item.write` | renew it |
 | `DELETE /api/workspace/items/:id/lock` | `item.write` | release it |

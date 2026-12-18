@@ -11,6 +11,7 @@
 import { effectiveStage, nextRank, placementsInOrder } from '@/domain/lanes'
 import { movedEntry } from '@/domain/move'
 import { decompositionParent, descendants, isComplete } from '@/domain/derive'
+import { referencedUserIds } from '@/domain/references'
 import type { BoardActivityEvent, FlowState, Item, ItemLogEntry, Lane, Placement } from '@/domain/types'
 import { uid as makeUid } from '@/lib/utils'
 import type { Store } from '../store'
@@ -292,9 +293,30 @@ export function fieldEditEntries(before: Item, after: Item, state: Store): ItemL
       if (key === 'typeId') return state.issueTypes.find((t) => t.id === value)?.name ?? String(value)
       return String(value)
     }
-    entries.push(logEntry('edited', `${label}: ${name(from)} → ${name(to)}`))
+    const entry = logEntry('edited', `${label}: ${name(from)} → ${name(to)}`)
+    // The people behind an assignment edit: the demo's inbox addresses a notice to each of them,
+    // the way an instance's targeted outbox event does. A history read on the server leaves the
+    // fields off; the server already knows the change from the item before and after.
+    if (key === 'assignees') {
+      const beforeIds = ((from as string[] | undefined) ?? [])
+      const afterIds = ((to as string[] | undefined) ?? [])
+      const added = afterIds.filter((id) => !beforeIds.includes(id))
+      const removed = beforeIds.filter((id) => !afterIds.includes(id))
+      if (added.length) entry.assigneesAdded = added
+      if (removed.length) entry.assigneesRemoved = removed
+    }
+    entries.push(entry)
   }
   return entries
+}
+
+/** The history entries for a description edit: one entry, plus the teammates newly tagged in it. */
+export function descriptionEditEntry(before: string, after: string, note: string): ItemLogEntry {
+  const already = new Set(referencedUserIds(before))
+  const mentioned = referencedUserIds(after).filter((id) => !already.has(id))
+  const entry = logEntry('edited', note)
+  if (mentioned.length) entry.mentionsAdded = mentioned
+  return entry
 }
 
 /**
