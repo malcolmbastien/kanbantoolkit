@@ -41,11 +41,15 @@ Every board is a **team**, **program** or **portfolio** board; [Board types](boa
 what each level is for and when to choose it. The level is fixed when the board is made: **Board settings**
 shows it but does not offer to change it.
 
-**Board settings** is a tabbed dialog. **General** holds the board’s name and description, its WIP
-enforcement, the template a board design can be saved as and the board’s CSV export; **Cards** its card types and its
-initiative kinds, with the type new cards default to; **Tags** its tags; and **Boards** the
-boards a program or portfolio reads beneath it. A type, kind or tag takes its colour from a named
-set of presets — Sky, Violet, Rose, Emerald and so on — rather than a colour wheel. Creating a type,
+**Board settings** is a tabbed dialog whose width and height stay put as you switch tabs, so the
+window never jumps; a long tab scrolls inside it. **General** holds the board’s name and
+description, its WIP enforcement and the template a board design can be saved as; **Cards** its
+card types and the type new cards default to; **Initiatives** this board’s own initiative kinds;
+**Tags** its tags; **Boards** the boards a program or portfolio reads beneath it; and **Export**,
+its own rarely used tab on a team board, writes the board’s cards as a CSV table. A type, kind or tag takes its colour from a named
+set of eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
+Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — rather than a colour wheel; a workflow header
+offers the same swatches in **Edit layout**. Creating a type,
 a kind or a tag waits behind its **New card type**, **New initiative kind** or **New tag** button, so
 the tabs open on the lists themselves. A card type can
 also carry an icon, picked from a popover beside its colour and cleared to none; it stands beside
@@ -60,7 +64,8 @@ you edit.
 The **Detail** dial in the board’s secondary bar — beside **Archive done** and **Filters** — chooses
 how much of a card the board draws — **Mini**, **Compact**, **Summary** or **Full**. Compact is
 one line per card (title, colour edge, due day and first person), for reading a long column at a
-glance; hover or focus a Mini tile or a Compact row to read the card it stands for. It is one person's reading,
+glance; Mini is a colour tile whose single top-right dot is orange-amber for a warning and red when
+blocked. Hover or focus a Mini tile or a Compact row to read the card it stands for. It is one person's reading,
 remembered in this browser per board. It changes only the drawing. **Edit layout** always shows
 Full and disables the dial.
 
@@ -209,6 +214,8 @@ palette — for the full sheet, grouped by where each key works.
 
 On the card face priority is a bold chevron mark in the top-right corner: double up for **Urgent**,
 one up for **High**, a dash for **Medium**, one down for **Low**, in stronger tones at each step.
+The Mini tile draws no priority mark; hovering or focusing it shows the priority in the reading
+layer.
 
 Choose a card to open its panel. **Overview** holds the title, the description (a rich editor with a
 formatting toolbar), status, priority, type, people, tags, target dates, the day the work is due and
@@ -219,8 +226,11 @@ are recognised as they close. Typing `@` in the description offers a teammate to
 opens the searchable card picker at once, offering active cards only and filtering by title as you
 type; Escape closes the picker without closing the card, and `# ` at the start of a line still
 makes a heading. Each choice is an inline chip that keeps the target’s stable id and follows its
-current name or title after a rename; clicking a card chip opens that card, including from another
-board, and a card archived later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
+current name or title after a rename. A card chip also wears a small card mark and a live badge for
+the target’s current stage — Backlog, Not Started, In Progress or Done — updating as the card moves
+(or as its work rolls up on an initiative); clicking a card chip opens that card, including from
+another board, a deleted target keeps its saved label without a status badge, and a card archived
+later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
 the bottom of that tab; **Relationships** shows the parent, the work below, dependencies and
 **Card mentions** — the cards this description references and the cards whose descriptions
 reference this one, with the matching sentence as context; **Flow & History** is the
@@ -259,6 +269,8 @@ calendar icon opens the date picker — and ticking it records when it was done.
 open past its due day warns on the card, the way the card's own missed due date does. A card can wait on another: the waiting state is read from
 the two ends, so it clears when the blocker reaches Done.
 **Mark blocked** records a reason when the work is stopped for something that is not another card.
+A blocked item shows its state once in a **Blocked** callout under the title, with the reason and
+**Unblock**; any other findings stay under the warning summary, which leaves the blocker out.
 
 The bell in **Overview** watches the card. A watch is one person's interest in one piece of work —
 the creator, each person assigned and whoever writes a comment join without asking. A watch starts
@@ -397,7 +409,7 @@ tab — **Use template** on its card, or the same button in its preview — so t
 asks only for a name and a board type.
 
 **Admin → Workspace data → Export** downloads the whole workspace as JSON; **Import…** replaces it with a file, after
-a confirmation. **Board settings → General → Export CSV** writes a board’s cards as a table. On an instance the server holds
+a confirmation. **Board settings → Export → Export CSV** writes a board’s cards as a table. On an instance the server holds
 the same workspace, and [backup](backup.md) is the operator's copy of it.
 
 ## What the server keeps, and what it does not

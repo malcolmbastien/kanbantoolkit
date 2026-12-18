@@ -94,7 +94,10 @@ test('a description references a card with #, follows a rename, and derives ment
   await expect(picker.getByRole('option', { name: /Rebuild the signup form/ })).toHaveCount(0)
   await picker.getByRole('option', { name: /Payment retries on soft decline/ }).click()
   const chip = editor.locator('[data-card-ref]')
-  await expect(chip).toHaveText('#Payment retries on soft decline')
+  await expect(chip.locator('[data-card-ref-icon]')).toBeVisible()
+  await expect(chip.locator('[data-card-ref-title]')).toHaveText('Payment retries on soft decline')
+  await expect(chip.locator('[data-card-ref-status]')).toHaveText('In Progress')
+  await expect(chip.locator('[data-card-ref-status]')).toHaveAttribute('data-card-ref-status', 'inProgress')
 
   // The chip is a way into the referenced card.
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
@@ -110,9 +113,9 @@ test('a description references a card with #, follows a rename, and derives ment
   await panel.getByLabel('Title').fill('Payment retries on hard decline')
   await panel.getByRole('button', { name: 'Close' }).click()
   await openCard(page, 'st-signup-rebuild')
-  await expect(panel.getByRole('textbox', { name: 'Description' }).locator('[data-card-ref]')).toHaveText(
-    '#Payment retries on hard decline',
-  )
+  const renamedChip = panel.getByRole('textbox', { name: 'Description' }).locator('[data-card-ref]')
+  await expect(renamedChip.locator('[data-card-ref-title]')).toHaveText('Payment retries on hard decline')
+  await expect(renamedChip.locator('[data-card-ref-status]')).toHaveText('In Progress')
   await panel.getByRole('button', { name: 'Close' }).click()
 
   // The target's Relationships face lists the card whose description mentions it, with the
@@ -125,4 +128,43 @@ test('a description references a card with #, follows a rename, and derives ment
   await expect(backlinks.locator('[data-reference-context]')).toContainText('Blocks #Payment retries on hard decline')
   await backlinks.getByRole('button', { name: /Rebuild the signup form/ }).click()
   await expect(panel).toHaveAttribute('aria-label', 'Card details: Rebuild the signup form')
+})
+
+test('a card mention chip shows its card mark and follows the target’s current status', async ({ page }) => {
+  await openBoard(page)
+  await openCard(page, 'st-signup-rebuild')
+  const panel = page.locator('[data-item-panel]')
+  const editor = panel.getByRole('textbox', { name: 'Description' })
+
+  await replaceDescription(page, panel, 'Follow #Pay')
+  const picker = page.locator('[data-reference-picker][data-reference-kind="card"]')
+  await picker.getByRole('option', { name: /Payment retries on soft decline/ }).click()
+  await page.keyboard.type('#Migrate')
+  await picker.getByRole('option', { name: /Migrate invoice numbering/ }).click()
+
+  const chips = editor.locator('[data-card-ref]')
+  await expect(chips).toHaveCount(2)
+  for (const chip of [chips.nth(0), chips.nth(1)]) {
+    await expect(chip.locator('[data-card-ref-icon]')).toBeVisible()
+    await expect(chip.locator('[data-card-ref-status]')).toBeVisible()
+  }
+  await expect(chips.nth(0).locator('[data-card-ref-title]')).toHaveText('Payment retries on soft decline')
+  await expect(chips.nth(0).locator('[data-card-ref-status]')).toHaveText('In Progress')
+  await expect(chips.nth(0).locator('[data-card-ref-status]')).toHaveClass(/bg-violet-100/)
+  await expect(chips.nth(1).locator('[data-card-ref-title]')).toHaveText('Migrate invoice numbering')
+  await expect(chips.nth(1).locator('[data-card-ref-status]')).toHaveText('Not Started')
+  await expect(chips.nth(1).locator('[data-card-ref-status]')).toHaveClass(/bg-blue-100/)
+
+  // Moving the referenced card updates the status badge the next time the source is read.
+  await chips.nth(0).click()
+  await expect(panel).toHaveAttribute('aria-label', 'Card details: Payment retries on soft decline')
+  await panel.getByRole('button', { name: /^Column:/ }).click()
+  await panel.getByRole('option', { name: 'Done', exact: true }).click()
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  await openCard(page, 'st-signup-rebuild')
+  const moved = panel.getByRole('textbox', { name: 'Description' }).locator('[data-card-ref]').nth(0)
+  await expect(moved.locator('[data-card-ref-title]')).toHaveText('Payment retries on soft decline')
+  await expect(moved.locator('[data-card-ref-status]')).toHaveText('Done')
+  await expect(moved.locator('[data-card-ref-status]')).toHaveClass(/bg-emerald-100/)
 })

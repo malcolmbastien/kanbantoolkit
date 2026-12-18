@@ -23,6 +23,7 @@ import {
   openDependenciesOf,
   rollupOf,
   statusOf,
+  statusStageOf,
   withChecklistEntry,
   withChecklistEntryAssignee,
   withChecklistEntryDue,
@@ -415,6 +416,17 @@ describe('an objective is as far along as the work that serves it', () => {
 describe('rollup — a parent status is determined by the lowest-level work', () => {
   const s = createFixture()
   const g = graphOf(s)
+
+  it('reads a reference status from a card column or an initiative rollup, none when unplaced', () => {
+    // A leaf card reads its placed column, an initiative the derived bucket of the work below.
+    expect(statusStageOf('st-email', g)).toBe('notStarted')
+    expect(statusStageOf('init-signup', g)).toBe(rollupOf('init-signup', g).bucket)
+    expect(statusStageOf('init-platform', g)).toBe('backlog')
+    // An unplaced or unknown item has no guessed status.
+    expect(statusStageOf('missing', g)).toBeUndefined()
+    const unplaced = { ...g, placements: g.placements.filter((p) => p.itemId !== 'st-email') }
+    expect(statusStageOf('st-email', unplaced)).toBeUndefined()
+  })
 
   it('all committed, some started → inProgress; all uncommitted → backlog', () => {
     expect(rollupOf('init-signup', g).bucket).toBe('inProgress')

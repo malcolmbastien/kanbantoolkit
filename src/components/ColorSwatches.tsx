@@ -4,8 +4,10 @@ import { VOCABULARY_SWATCHES } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 
 /** The panel's own size, so it can be kept inside the window it opens in. */
-const WIDTH = 190
-const HEIGHT = 88
+const COLUMNS = 6
+const ROWS = Math.ceil(VOCABULARY_SWATCHES.length / COLUMNS)
+const WIDTH = 2 + 16 + COLUMNS * 24 + (COLUMNS - 1) * 6
+const HEIGHT = 2 + 16 + ROWS * 24 + (ROWS - 1) * 6
 
 /**
  * A vocabulary colour, chosen from the presets.
@@ -120,7 +122,7 @@ export function ColorSwatches({
           style={{ left: at.left, top: at.top, width: WIDTH }}
           className="fixed z-[60] rounded-lg border border-slate-200 bg-surface p-2 shadow-xl"
         >
-          {/* A palette is a dense grid by nature: six 24 px swatches side by side, the floor for a dense zone. */}
+          {/* A palette is a dense grid by nature: six 24 px swatches side by side, one row per six presets. */}
           <div data-dense className="grid grid-cols-6 gap-1.5">
             {VOCABULARY_SWATCHES.map((swatch) => {
               const chosen = swatch.value.toLowerCase() === value.toLowerCase()

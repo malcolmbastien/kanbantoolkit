@@ -23,7 +23,8 @@ test('a board draws, and a card opens with its warnings', async ({ page }) => {
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Add SSO for enterprise tenants')
-  await expect(panel.locator('[data-card-warnings]')).toContainText('Waiting on the identity contract')
+  await expect(panel.locator('[data-blocked-callout]')).toContainText('Waiting on the identity contract')
+  await expect(panel.locator('[data-card-warnings]')).toContainText('Waiting on')
 
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)

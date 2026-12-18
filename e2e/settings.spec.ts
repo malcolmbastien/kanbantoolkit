@@ -12,7 +12,10 @@ test('a board exports its cards from Board settings, not the working toolbar', a
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByText('Export', { exact: true })).toBeVisible()
+  await dialog.getByRole('tab', { name: 'Export', exact: true }).click()
+  const exportPanel = dialog.locator('#board-settings-panel-export')
+  await expect(exportPanel.getByText('Export', { exact: true })).toBeVisible()
+  await expect(exportPanel.getByRole('button', { name: 'Export CSV' })).toBeVisible()
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -59,10 +62,10 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   // Tags panel carries its own seeded tag glyphs in the same dialog.
   const cardsPanel = dialog.locator('#board-settings-panel-cards')
   await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(5)
-  await expect(dialog.getByRole('button', { name: 'New card type' })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'New initiative kind' })).toBeVisible()
+  await expect(cardsPanel.getByRole('button', { name: 'New card type' })).toBeVisible()
+  await expect(cardsPanel.getByText('Initiative kinds', { exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'New initiative kind' })).toHaveCount(0)
   await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
-  await expect(dialog.getByPlaceholder('Define a new initiative kind…')).toHaveCount(0)
 
   // Editing Bug and clearing its icon takes the glyph out of the list. The icon sits in a
   // popover like the colour swatches: the trigger states the choice, Escape closes only the

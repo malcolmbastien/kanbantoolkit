@@ -26,12 +26,18 @@ test('opening a Mini or Summary card explains its warnings', async ({ page }) =>
     await page.locator('[data-card-id="st-enterprise-sso"]').click()
 
     const panel = page.locator('[data-item-panel]')
+    const callout = panel.locator('[data-blocked-callout]')
     const warnings = panel.locator('[data-card-warnings]')
     await expect(panel).toBeVisible()
+    // The face kept only a marker; opening it lifts the blocked state and its reason once,
+    // while the warning summary counts only the remaining findings.
+    await expect(callout).toBeVisible()
+    await expect(callout).toContainText('Blocked')
+    await expect(callout).toContainText('Waiting on the identity contract')
     await expect(warnings).toBeVisible()
-    // The face kept only a marker; opening it names the rule and its reason.
-    await expect(warnings).toContainText('blocked', { ignoreCase: true })
-    await expect(warnings).toContainText('Waiting on the identity contract')
+    await expect(warnings).toContainText('1 warning')
+    await expect(warnings).toContainText('Waiting on')
+    await expect(warnings).not.toContainText('Blocked')
 
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
@@ -154,6 +160,8 @@ test('a blocked card shows only Blocked, at every detail level', async ({ page }
   await choose(page, 'Mini')
   await expect(card.locator('[data-card-marker="blocked"]')).toBeVisible()
   await expect(card.locator('[data-card-marker="warning"]')).toHaveCount(0)
+  await expect(card.locator('[data-card-marker]')).toHaveCount(1)
+  await expect(card.locator('[data-card-marker]')).toHaveClass(/bg-solid-rose-600/)
   await expect(card).not.toHaveAttribute('data-card-warning', '')
 })
 
@@ -224,13 +232,37 @@ test('Mini is a colour tile per item, with blocked and warning markers and an ac
   // The type is the colour: two types do not wear the same tile.
   expect(await story.getAttribute('style')).not.toBe(await spike.getAttribute('style'))
 
-  // Priority keeps the tile's top-right corner: the rebuilt card is High, and its mark shows.
-  await expect(page.locator('[data-card-id="st-signup-rebuild"] [aria-label^="Priority"]')).toBeVisible()
-  // Blocked and warning are two channels, not only the type colour.
-  await expect(page.locator('[data-card-id="st-enterprise-sso"] [data-card-marker="blocked"]')).toBeVisible()
-  await expect(page.locator('[data-card-id="st-signup-validation"] [data-card-marker="warning"]')).toBeVisible()
-  await expect(page.locator('[data-card-id="st-enterprise-sso"]')).toHaveAttribute('data-card-blocked', '')
-  await expect(page.locator('[data-card-id="st-signup-validation"]')).toHaveAttribute('data-card-warning', '')
+  // The Mini tile carries no priority mark: the rebuilt card is High, and its tile stays bare;
+  // the hover reading carries the priority instead.
+  const high = page.locator('[data-card-id="st-signup-rebuild"]')
+  await expect(high).toHaveAttribute('data-card-detail', 'mini')
+  await expect(high.locator('[aria-label^="Priority"]')).toHaveCount(0)
+  // Blocked and warning are one dot in the same top-right corner, not two channels or corners.
+  const blockedTile = page.locator('[data-card-id="st-enterprise-sso"]')
+  const warnedTile = page.locator('[data-card-id="st-signup-validation"]')
+  const blockedMarker = blockedTile.locator('[data-card-marker]')
+  const warningMarker = warnedTile.locator('[data-card-marker]')
+  await expect(blockedMarker).toHaveCount(1)
+  await expect(blockedMarker).toHaveAttribute('data-card-marker', 'blocked')
+  await expect(blockedMarker).toHaveClass(/bg-solid-rose-600/)
+  await expect(warningMarker).toHaveCount(1)
+  await expect(warningMarker).toHaveAttribute('data-card-marker', 'warning')
+  await expect(warningMarker).toHaveClass(/bg-solid-amber-500/)
+  const cornerOf = async (tile: typeof blockedTile) => {
+    const tileBox = (await tile.boundingBox())!
+    const markerBox = (await tile.locator('[data-card-marker]').boundingBox())!
+    return {
+      right: Math.round(tileBox.x + tileBox.width - (markerBox.x + markerBox.width)),
+      top: Math.round(markerBox.y - tileBox.y),
+    }
+  }
+  const blockedCorner = await cornerOf(blockedTile)
+  const warningCorner = await cornerOf(warnedTile)
+  expect(blockedCorner.right).toBeLessThan(0)
+  expect(blockedCorner.top).toBeLessThan(0)
+  expect(warningCorner).toEqual(blockedCorner)
+  await expect(blockedTile).toHaveAttribute('data-card-blocked', '')
+  await expect(warnedTile).toHaveAttribute('data-card-warning', '')
 
   // The same set of cards, in the same order, only smaller.
   expect(await cardsIn(page, 'Backlog')).toEqual(backlog)
@@ -265,6 +297,10 @@ test('a Mini tile explains itself on hover, including why it is marked', async (
   // The layer is a reading, not a control: it takes no pointer and adds no second accessible name.
   await expect(hover).toHaveAttribute('aria-hidden', 'true')
   await expect(hover).toHaveCSS('pointer-events', 'none')
+
+  // Priority is still read on hover, even though the tile no longer draws it.
+  await page.locator('[data-card-id="st-signup-rebuild"]').hover()
+  await expect(hover.locator('[aria-label^="Priority"]')).toBeVisible()
 
   // A warning tile says *why* the amber marker is there, in the same place.
   const warned = page.locator('[data-card-id="st-signup-validation"]')

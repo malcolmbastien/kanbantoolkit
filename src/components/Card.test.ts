@@ -201,6 +201,43 @@ describe('card face — Compact', () => {
 })
 
 
+describe('card face — Mini status dot', () => {
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(createElement(Card, props({ detail: 'mini', ...patch })))
+  const markers = (html: string) => html.match(/data-card-marker=/g) ?? []
+
+  it('draws one top-right dot: amber for a warning, rose for a blocker', () => {
+    const warned = draw({ lateStart: '12 Mar' })
+    expect(markers(warned)).toHaveLength(1)
+    expect(warned).toContain('data-card-marker="warning"')
+    expect(warned).toContain('bg-solid-amber-500')
+    expect(warned).toContain('absolute -right-1 -top-1')
+    expect(warned).not.toContain('-bottom-1')
+    expect(warned).not.toContain('data-card-marker="blocked"')
+
+    const blocked = draw({ item: item({ blocked: true }) })
+    expect(markers(blocked)).toHaveLength(1)
+    expect(blocked).toContain('data-card-marker="blocked"')
+    expect(blocked).toContain('bg-solid-rose-600')
+    expect(blocked).toContain('absolute -right-1 -top-1')
+    expect(blocked).not.toContain('-bottom-1')
+
+    expect(markers(draw({}))).toHaveLength(0)
+  })
+
+  it('supersedes the warning dot when a warned card is blocked', () => {
+    const html = draw({ item: item({ blocked: true }), lateStart: '12 Mar' })
+    expect(markers(html)).toHaveLength(1)
+    expect(html).toContain('data-card-marker="blocked"')
+    expect(html).toContain('bg-solid-rose-600')
+    expect(html).not.toContain('data-card-marker="warning"')
+    expect(html).not.toContain('bg-solid-amber-500')
+    // Suppression is visual only: the accessible reading still names both reasons.
+    expect(html).toContain('Blocked')
+    expect(html).toContain('Its planned start (12 Mar) passed and it has not started')
+  })
+})
+
 describe('card face — exit criteria indicator', () => {
   const draw = (patch: Partial<CardProps> = {}) => renderToStaticMarkup(createElement(Card, props(patch)))
   const withCriteria = (progress?: Criteria) => ({

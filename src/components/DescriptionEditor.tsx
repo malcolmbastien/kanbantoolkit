@@ -9,9 +9,12 @@ import {
   type ReactNodeViewProps,
 } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { AtSign, Bold, Code, Hash, Heading2, Italic, Link2, List, ListOrdered, X } from 'lucide-react'
+import { AtSign, Bold, Code, Hash, Heading2, Italic, Link2, List, ListOrdered, StickyNote, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { renderMarkdown } from '@/lib/markdown'
+import { STAGE_PILL } from '@/lib/colors'
+import { STAGE_LABELS } from '@/domain/lanes'
+import { statusStageOf } from '@/domain/derive'
 import { htmlToMarkdown, safeMarkdownUrl } from '@/lib/richText'
 import {
   referenceQueryAt,
@@ -28,13 +31,27 @@ import { useStore } from '@/store'
 
 const attributeText = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-/** A card chip in the editor: resolves its current title from the workspace, falling back to the stored label. */
+/**
+ * A card chip in the editor: the card mark, the target's current title and a badge for its
+ * current derived status. The title and status follow the workspace live, falling back to the
+ * stored label when the target is gone.
+ */
 function CardRefView({ node }: ReactNodeViewProps) {
   const id = attributeText(node.attrs.id)
   const fallback = attributeText(node.attrs.label)
   const item = useStore((s) => s.items.find((candidate) => candidate.id === id))
+  const stage = useStore((s) =>
+    statusStageOf(id, {
+      items: s.items,
+      edges: s.edges,
+      links: s.links,
+      placements: s.placements,
+      lanes: s.lanes,
+    }),
+  )
   const missing = !item
   const title = item?.title ?? fallback
+  const status = stage ? STAGE_LABELS[stage] : undefined
   return (
     <NodeViewWrapper
       as="span"
@@ -42,7 +59,11 @@ function CardRefView({ node }: ReactNodeViewProps) {
       data-card-ref-view
       data-card-missing={missing ? '' : undefined}
       contentEditable={false}
-      title={missing ? `Referenced card unavailable: ${fallback || 'unknown'}` : `Open ${title}`}
+      title={
+        missing
+          ? `Referenced card unavailable: ${fallback || 'unknown'}`
+          : `Open ${title}${status ? ` · ${status}` : ''}`
+      }
       className={cn(
         CARD_REFERENCE_PILL,
         'cursor-pointer',
@@ -50,7 +71,22 @@ function CardRefView({ node }: ReactNodeViewProps) {
         item?.archived && 'opacity-75',
       )}
     >
-      #{title || 'Card'}
+      <StickyNote data-card-ref-icon size={11} className="shrink-0 text-slate-500" aria-hidden />
+      <span data-card-ref-title className="min-w-0 break-words">
+        {title || 'Card'}
+      </span>
+      {stage && (
+        <span
+          data-card-ref-status={stage}
+          title={`Current status: ${STAGE_LABELS[stage]}`}
+          className={cn(
+            'shrink-0 whitespace-nowrap rounded px-1 py-px text-micro font-semibold leading-none',
+            STAGE_PILL[stage],
+          )}
+        >
+          {STAGE_LABELS[stage]}
+        </span>
+      )}
     </NodeViewWrapper>
   )
 }

@@ -61,6 +61,10 @@ test('a workflow’s colour and icon are chosen in edit mode and persist', async
   await colourTrigger.click()
   const colourPanel = page.getByRole('group', { name: 'Cards colour presets' })
   await expect(colourPanel).toBeVisible()
+  await expect(colourPanel.getByRole('button')).toHaveCount(18)
+  for (const name of ['Red', 'Yellow', 'Green', 'Blue', 'Purple', 'Fuchsia']) {
+    await expect(colourPanel.getByRole('button', { name })).toBeVisible()
+  }
   // The open header is raised above the other sticky workflow headers while its picker shows.
   await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '30')
   await expect(page.locator('[data-workflow="boundary"] [data-flow-header]')).toHaveCSS('z-index', '20')

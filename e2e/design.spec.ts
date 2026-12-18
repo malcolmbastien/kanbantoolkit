@@ -289,15 +289,48 @@ test('the design controls are not on the working board', async ({ page }) => {
   await expect(split).toHaveCount(0)
 })
 
+test('Board settings keeps one size across tabs and keeps Cards and Initiatives apart', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  const dialog = page.locator('[data-board-settings]')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('tab')).toHaveText(['General', 'Cards', 'Initiatives', 'Tags', 'Export'])
+
+  const bounds = async () => {
+    const box = (await dialog.boundingBox())!
+    return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) }
+  }
+  const initial = await bounds()
+  expect(initial.width).toBeGreaterThan(0)
+  expect(initial.height).toBeGreaterThan(0)
+  for (const name of ['Cards', 'Initiatives', 'Tags', 'Export', 'General']) {
+    await dialog.getByRole('tab', { name, exact: true }).click()
+    expect(await bounds(), `${name} keeps the dialog’s size and position`).toEqual(initial)
+  }
+
+  await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
+  const cardsPanel = dialog.locator('#board-settings-panel-cards')
+  await expect(cardsPanel.getByText('Card types', { exact: true })).toBeVisible()
+  await expect(cardsPanel.getByRole('button', { name: 'New card type' })).toBeVisible()
+  await expect(cardsPanel.getByText('Initiative kinds', { exact: true })).toHaveCount(0)
+
+  await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
+  const initiativesPanel = dialog.locator('#board-settings-panel-initiatives')
+  await expect(initiativesPanel.getByText('Initiative kinds', { exact: true })).toBeVisible()
+  await expect(initiativesPanel.getByRole('button', { name: 'New initiative kind' })).toBeVisible()
+  await expect(initiativesPanel.getByRole('button', { name: 'New card type' })).toHaveCount(0)
+})
+
 test('board settings is a tabbed modal, and its tabs work from the keyboard', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
 
-  // A team board has its identity and its policies on General, its card vocabulary on Cards, and
-  // its tags on their own tab — one tab per kind of question, and the board's type is not one.
-  await expect(dialog.getByRole('tab')).toHaveText(['General', 'Cards', 'Tags'])
+  // A team board has its identity and its policies on General, its card vocabulary on Cards,
+  // initiative kinds on Initiatives, its tags on their own tab and the rare CSV download on
+  // Export — one tab per kind of question, and the board's type is not one.
+  await expect(dialog.getByRole('tab')).toHaveText(['General', 'Cards', 'Initiatives', 'Tags', 'Export'])
   await expect(dialog.getByLabel('Title')).toBeVisible()
   // How the board treats a full column is General's, and so is turning it into a template.
   await expect(dialog.getByLabel('WIP limit enforcement')).toBeVisible()
@@ -311,23 +344,38 @@ test('board settings is a tabbed modal, and its tabs work from the keyboard', as
   await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'New card type' }).click()
   await expect(dialog.getByPlaceholder('Define a new card type…')).toBeVisible()
-  // The initiative kinds live with the types; the tags have a tab of their own, so the cards
-  // panel says nothing about them (the panel is in the DOM either way, hidden).
+  // Each vocabulary lives on its own tab; the cards panel says nothing about kinds or tags.
   const cardsPanel = dialog.locator('#board-settings-panel-cards')
-  await expect(cardsPanel.getByText('Initiative kinds', { exact: true })).toBeVisible()
+  await expect(cardsPanel.getByText('Initiative kinds', { exact: true })).toHaveCount(0)
   await expect(cardsPanel.getByText('Tags', { exact: true })).toHaveCount(0)
   // Cancelling puts the form away again; the tab key walk resumes from the tab itself.
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
   await dialog.getByRole('tab', { name: 'Cards' }).focus()
 
-  // End goes to the last tab, which is the tags' own list.
-  await page.keyboard.press('End')
+  // The next arrow reaches Initiatives, where the kinds and their button live.
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByRole('tab', { name: 'Initiatives' })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByRole('button', { name: 'New initiative kind' })).toBeVisible()
+  await expect(
+    dialog.locator('#board-settings-panel-initiatives').getByText('Initiative kinds', { exact: true }),
+  ).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'New card type' })).toHaveCount(0)
+  await dialog.getByRole('tab', { name: 'Initiatives' }).focus()
+
+  // The next arrow reaches Tags, where its list and button live.
+  await page.keyboard.press('ArrowRight')
   await expect(dialog.getByRole('tab', { name: 'Tags' })).toHaveAttribute('aria-selected', 'true')
   await expect(dialog.getByRole('button', { name: 'New tag' })).toBeVisible()
   await expect(dialog.locator('#board-settings-panel-tags').getByPlaceholder('Define a new tag…')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'New tag' }).click()
   await expect(dialog.locator('#board-settings-panel-tags').getByPlaceholder('Define a new tag…')).toBeVisible()
+
+  // End lands on Export, the rarely used tab at the far end.
+  await dialog.getByRole('tab', { name: 'Tags' }).focus()
+  await page.keyboard.press('End')
+  await expect(dialog.getByRole('tab', { name: 'Export' })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByRole('button', { name: 'Export CSV' })).toBeVisible()
 
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(dialog).toHaveCount(0)
@@ -374,7 +422,7 @@ test('a new type and kind start from colours the vocabulary is not using', async
   await page.goto('/app?board=b-portfolio')
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const kinds = page.locator('[data-board-settings]')
-  await kinds.getByRole('tab', { name: 'Cards', exact: true }).click()
+  await kinds.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   await kinds.getByRole('button', { name: 'New initiative kind' }).click()
   expect(palette.kinds).not.toContain(await kinds.getByTitle('New kind colour').getAttribute('data-color'))
 })
@@ -389,19 +437,32 @@ test('a vocabulary colour is a preset, named for the reader', async ({ page }) =
   const trigger = dialog.getByTitle('New type colour')
   await trigger.click()
   const presets = dialog.getByRole('group', { name: 'New type colour presets' })
-  await expect(presets.getByRole('button')).toHaveCount(12)
+  await expect(presets.getByRole('button')).toHaveCount(18)
   // A swatch has a name a person can hear, not only a colour a person can see.
-  for (const name of ['Sky', 'Violet', 'Rose', 'Emerald']) {
+  for (const name of ['Sky', 'Violet', 'Rose', 'Emerald', 'Red', 'Yellow', 'Green', 'Blue', 'Purple', 'Fuchsia']) {
     await expect(presets.getByRole('button', { name })).toBeVisible()
   }
-  await presets.getByRole('button', { name: 'Rose' }).click()
-  await expect(trigger).toHaveAttribute('data-color', '#f43f5e')
+  await presets.getByRole('button', { name: 'Purple' }).click()
+  await expect(trigger).toHaveAttribute('data-color', '#a855f7')
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   // Escape closes the picker, not the settings dialog it sits in.
   await trigger.click()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeVisible()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+  // Initiative kinds and tags offer the same presets from their own pickers.
+  await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
+  await dialog.getByRole('button', { name: 'New initiative kind' }).click()
+  await dialog.getByTitle('New kind colour').click()
+  await expect(dialog.getByRole('group', { name: 'New kind colour presets' }).getByRole('button')).toHaveCount(18)
+  await page.keyboard.press('Escape')
+
+  await dialog.getByRole('tab', { name: 'Tags', exact: true }).click()
+  await dialog.getByRole('button', { name: 'New tag' }).click()
+  await dialog.getByTitle('New tag colour').click()
+  await expect(dialog.getByRole('group', { name: 'New tag colour presets' }).getByRole('button')).toHaveCount(18)
+  await page.keyboard.press('Escape')
 })
 
 test('a workflow can carry an optional sub-header, written in edit mode', async ({ page }) => {

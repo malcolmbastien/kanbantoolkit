@@ -1162,6 +1162,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   }
 
   if (detail === 'mini') {
+    // One status dot in the top-right corner: a blocker supersedes any warning on the tile.
     const warned = !blocked && miniAttention.some((warning) => warning.label !== 'Blocked')
     // The tile's accessible name is the same reading the hover layer gives a pointer: what it is,
     // what it rolls up to, who has it, and why it is marked.
@@ -1228,23 +1229,13 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         )}
         style={{ backgroundColor: tintOn(type.color, 0.28), borderColor: type.color }}
       >
-        {/* Priority keeps the top-right corner at Mini too, inside the tile where the blocked
-            marker's outside dot cannot cover it entirely. */}
-        {item.priority && (
-          <span className="pointer-events-none absolute right-[1px] top-[1px]">
-            <PriorityBadge priority={item.priority} size={14} />
-          </span>
-        )}
-        {blocked && (
+        {(blocked || warned) && (
           <span
-            data-card-marker="blocked"
-            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-solid-rose-600 ring-2 ring-surface"
-          />
-        )}
-        {warned && (
-          <span
-            data-card-marker="warning"
-            className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-solid-amber-500 ring-2 ring-surface"
+            data-card-marker={blocked ? 'blocked' : 'warning'}
+            className={cn(
+              'absolute -right-1 -top-1 h-2 w-2 rounded-full ring-2 ring-surface',
+              blocked ? 'bg-solid-rose-600' : 'bg-solid-amber-500',
+            )}
           />
         )}
         {multi && <span className="pointer-events-none absolute inset-0 rounded-[4px] bg-indigo-500/20" aria-hidden />}

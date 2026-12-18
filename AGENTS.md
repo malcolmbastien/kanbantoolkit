@@ -135,7 +135,10 @@ task-master list            # terminal 2
 - **Inline references in descriptions are context, not edges.** A card description may store `@`
   teammate tags and `#` card references as private markdown links whose target is `user:<id>` or
   `card:<id>` and whose label is the fallback name or title. Chips resolve the current name or
-  title; **Card mentions** (`Mentions` / `Mentioned by` in Relationships) and description tags in
+  title; a card chip draws a small card mark, the title and a status badge from the target's
+  current derived stage (`statusStageOf`: the card's column, or an initiative's rollup), read live
+  and never stored on the reference, with no badge when the target is gone; **Card mentions**
+  (`Mentions` / `Mentioned by` in Relationships) and description tags in
   **My work** are derived from the descriptions — never a copied link table — and neither affects
   status, rollup, dependencies, WIP, blocking or flow metrics. Comments keep `@Name` plus their
   `mentions` ids. The description `#` picker opens on the symbol, suggests active cards other than
@@ -146,6 +149,11 @@ task-master list            # terminal 2
   (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour; absent or unknown draws
   nothing, and it affects nothing derived. Columns come from a board's lane tree, never from
   the type. Never add a lifecycle to `IssueType`.
+- **Vocabulary colours come from one named palette.** `VOCABULARY_SWATCHES` is the shared set of
+  eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
+  Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — offered for workflow marks, card types,
+  initiative kinds and tags; `nextUnusedColor` walks it. A colour is a value only and never derives
+  status, rollup or metrics.
 - **A board's lanes are recursive trees, one per flow.** A flow is a record (`BoardFlow`) — id,
   board, kind, name, order — and a lane names its flow (`flowId`). A board has **exactly one
   initiatives flow** and **one or more cards flows**; a lane belongs to exactly one of them. A
@@ -208,6 +216,16 @@ task-master list            # terminal 2
   the field is refused for one the way a kind is refused for a card — a card keeps its estimate.
   The health rules that read an initiative's own numbers therefore lose their input: the size
   warning is gone, the date warning (`outlasted`) stays.
+- **Board settings is one stable-size tabbed dialog.** Its width and height stay fixed across tabs
+  (content scrolls inside), so switching tabs never moves the window. Team and program boards show
+  **General**, **Cards**, **Initiatives**, **Tags**; team boards add a rarely used **Export** tab,
+  aggregating boards add **Boards**, and a portfolio shows only **General** and **Boards**. Card
+  types live on Cards and initiative kinds on Initiatives.
+- **A blocked item states itself once in the drawer.** A rose `data-blocked-callout` under the
+  title carries **Blocked**, the blocker reason when recorded, and **Unblock** while editable,
+  staying above the tabs on every tab; the warning summary counts and lists only the remaining
+  findings, never a duplicate **Blocked** row. Without a reason there is no empty line; archived
+  items draw neither callout nor warnings.
 - **A due date is one day and a promise; the target dates are the plan.** `Item.dueDate` is the
   single day a reader holds the work to, and the one "overdue" speaks about (the filters, the
   card chip, My work, the dashboard). `targetStartDate`/`targetEndDate` stay the window a management

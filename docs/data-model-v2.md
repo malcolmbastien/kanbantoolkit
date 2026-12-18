@@ -26,7 +26,8 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
 - **Inline references live in the description, not as edges.** A description may store an `@`
   teammate tag and a `#` card reference as private markdown links whose target is `user:<id>` or
   `card:<id>` and whose label is the fallback name or title. Renderers resolve the
-  current name or title; card **Mentions** and **Mentioned by** are derived by reading the
+  current name or title, and a card chip also shows a live badge for the target's derived status;
+  card **Mentions** and **Mentioned by** are derived by reading the
   descriptions, with no link record to drift. Neither affects status, rollup, dependencies, WIP,
   flow metrics or exports of the graph. Comments keep `@Name` text with their `mentions` user ids.
 - **A dependency runs across the decomposition, never along it.** A link may not join an item to

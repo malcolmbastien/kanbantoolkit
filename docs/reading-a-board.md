@@ -48,14 +48,15 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
   warnings at the top of the drawer, whichever detail level drew it. The description, tags, checklist,
   links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
   its **Blocked** badge, with no warning triangle beside it.
-- **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour, a red marker
-  when the card is blocked, and an amber marker when it has a warning. A blocked card shows only
-  the red warning marker; Mini carries no marker for exit criteria. Hovering or focusing a tile
-  opens a reading card with the title and type, what it rolls up to, who is assigned (or
-  **Unassigned**), the exit-criteria counts when its cell lists them, and the reason behind each
-  red or amber marker — the same words the tile's accessible name carries. The layer is visual only: it takes no click, and it closes on a press,
-  a scroll or when focus leaves. An **external dependency** tile opens the same way, with its state,
-  home board and the cards here that wait on it.
+- **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour and one
+  status dot in the top-right corner — orange-amber for a warning, rose-red when the card is
+  blocked. A blocked card shows only the red dot even when it also has warnings; Mini carries no
+  marker for exit criteria and no priority mark. Hovering or focusing a tile opens a reading card
+  with the title and type, its priority when set, what it rolls up to, who is assigned (or
+  **Unassigned**), the exit-criteria counts when its cell lists them, and the reason behind the
+  dot — the same words the tile's accessible name carries. The layer is visual only: it takes no
+  click, and it closes on a press, a scroll or when focus leaves. An **external dependency** tile
+  opens the same way, with its state, home board and the cards here that wait on it.
 
 Changing the Detail dial redraws the cards; it does not close the open card drawer or clear an
 active card selection.
@@ -214,11 +215,16 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   `#` opens the card picker at once — active cards only, excluding the card itself and filtering
   by title as you type; Escape closes just the picker, and `# ` at the start of a line still starts
   a heading. Each choice is an inline chip showing the target’s current name or title, surviving a
-  rename, and a card chip opens the referenced card on any board. A deleted target keeps its saved
-  label and a card archived later stays readable. The target dates are the plan a management surface reads; the
+  rename. A card chip draws a small card mark, its title and a status badge for the card’s current
+  derived stage — Backlog, Not Started, In Progress or Done — following moves and, for an
+  initiative, its rollup; no status is stored on the reference. Clicking a card chip opens the
+  referenced card on any board. A deleted target keeps its saved label and draws no status badge,
+  and a card archived later stays readable. The target dates are the plan a management surface reads; the
   due date is the one day the work is promised for, and it is the date the **Overdue** and **Due soon**
   filters and every late badge speak about. A passed due date is never a block: it is a chip, and it
-  clears when the day is moved or the work is done.
+  clears when the day is moved or the work is done. A blocked item leads with one **Blocked**
+  callout under its title, carrying the blocker reason and **Unblock**; the warning summary below
+  counts only the other findings, so the blocker is not repeated.
 - **Relationships** shows the parent, the work below, and dependencies. For an initiative it opens with a
   reading of the work below — progress, the four stages, the risks the health and attention rules
   find, and the planned and actual dates — before the direct children. A flag chip narrows the child

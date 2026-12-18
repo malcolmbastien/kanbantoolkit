@@ -14,14 +14,16 @@ import { VocabularySaveError } from './VocabularySaveError'
 import { ColorSwatches } from './ColorSwatches'
 import { TypeIcon, TypeIconSelect } from './TypeIcon'
 
-type SettingsTab = 'general' | 'cards' | 'tags' | 'boards'
+type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'export'
 
 /**
  * Board settings, in the order a person reads it: **General** holds who the board is — its title
  * and description — beside how it treats work (its WIP enforcement) and what it can become (a
- * template). **Cards** holds the vocabulary a card is chosen from: the workspace's card types and
- * this board's own initiative kinds, with the type new cards default to. **Tags** is the
- * board's other set of labels. **Boards** is the boards a coordination board reads beneath it.
+ * template). **Cards** holds the workspace's card types and the type new cards default to;
+ * **Initiatives** holds this board's own initiative kinds; **Tags** is the board's other set of
+ * labels; **Boards** is the boards a coordination board reads beneath it; **Export** is the rarely
+ * used CSV download. The dialog keeps one fixed size across its tabs so switching sections never
+ * moves the window or the controls in it.
  *
  * The board's **type** is not here. It is fixed when the board is made — it decides which surfaces
  * exist and where the work rolls up, so changing it would hide work rather than move it — and the
@@ -215,14 +217,16 @@ export function BoardSettings() {
   // portfolio has no card-shaped settings and hides those tabs rather than showing empty ones.
   const tabs: Array<{ id: SettingsTab; label: string }> = [{ id: 'general', label: 'General' }]
   if (!portfolio) {
-    // The word-shaped settings, and the tags beside them: a type and a kind are one choice about
-    // what the work is, and a tag is another — a set, read on its own list.
+    // Each vocabulary has its own tab: cards, initiatives and the tags that are a set rather
+    // than a choice, so each list stays short.
     tabs.push(
       { id: 'cards', label: 'Cards' },
+      { id: 'initiatives', label: 'Initiatives' },
       { id: 'tags', label: 'Tags' },
     )
   }
   if (isAggregatingBoard) tabs.push({ id: 'boards', label: 'Boards' })
+  if (!isAggregatingBoard) tabs.push({ id: 'export', label: 'Export' })
   const activeTab = tabs.some((entry) => entry.id === tab) ? tab : 'general'
 
   /** Arrow keys move between tabs, as a tablist is expected to; focus follows the selection. */
@@ -241,7 +245,7 @@ export function BoardSettings() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4" onClick={close}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/50 p-4" onClick={close}>
       <div
         ref={dialogRef}
         data-board-settings
@@ -249,7 +253,7 @@ export function BoardSettings() {
         aria-modal="true"
         aria-label="Board settings"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-xl"
+        className="flex h-[40rem] max-h-[90vh] min-w-0 w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-xl"
       >
         <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-5">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -388,23 +392,6 @@ export function BoardSettings() {
           </div>
           )}
 
-          {/* Export is a read of this board, not a setting: it lives here with the board's other
-              identity actions, and leaves the board's working toolbar for reading the board. */}
-          {!isAggregatingBoard && (
-            <div>
-              <div className={label}>Export</div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-board-export
-                  onClick={exportCsv}
-                  className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
-                >
-                  <Download size={15} /> Export CSV
-                </button>
-              </div>
-            </div>
-          )}
           </div>
 
           {/* Card types — the workspace's vocabulary, not this board's: every board offers all
@@ -572,7 +559,19 @@ export function BoardSettings() {
               Initiative is reserved for the initiatives workflow. None is built in: always available, never
               edited or removed.
             </p>
+          </div>
+          )}
 
+          {/* Initiative kinds — this board's own labels for its initiatives, on a tab of their
+              own so the Cards tab stays about cards and each section stays short. */}
+          {!portfolio && (
+          <div
+            role="tabpanel"
+            id="board-settings-panel-initiatives"
+            aria-labelledby="board-settings-tab-initiatives"
+            hidden={activeTab !== 'initiatives'}
+            className="space-y-5"
+          >
             <div>
               <div className={label}>Initiative kinds</div>
               <p className="mb-1.5 text-meta text-slate-600">
@@ -668,7 +667,6 @@ export function BoardSettings() {
                 </div>
               )}
             </div>
-
           </div>
           )}
 
@@ -867,6 +865,35 @@ export function BoardSettings() {
                   A portfolio shows no bands. Its surface is its objectives and the initiatives that serve them.
                 </p>
               )}
+            </div>
+          )}
+
+          {/* Export is a read of this board, not a setting: it gets its own tab because it is
+              rarely used, and leaves the board's working toolbar for reading the board. */}
+          {!isAggregatingBoard && (
+            <div
+              role="tabpanel"
+              id="board-settings-panel-export"
+              aria-labelledby="board-settings-tab-export"
+              hidden={activeTab !== 'export'}
+              className="space-y-5"
+            >
+              <div>
+                <div className={label}>Export</div>
+                <p className="mb-2 text-meta text-slate-600">
+                  Download this board’s cards as a CSV table.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-board-export
+                    onClick={exportCsv}
+                    className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                  >
+                    <Download size={15} /> Export CSV
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>

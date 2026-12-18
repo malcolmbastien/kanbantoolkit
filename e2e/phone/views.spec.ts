@@ -412,7 +412,7 @@ const SCREENS: Screen[] = [
       await expect(page.getByRole('dialog')).toBeVisible()
     },
   },
-  ...['General', 'Cards', 'Tags', 'Boards'].map((tab) => ({
+  ...['General', 'Cards', 'Initiatives', 'Tags', 'Boards', 'Export'].map((tab) => ({
     name: `board settings ${tab}`,
     open: async (page: Page) => {
       await page.goto(board())

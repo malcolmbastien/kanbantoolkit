@@ -99,23 +99,54 @@ The board bar SHALL offer **Edit layout** before **Board settings**, in the bar 
 
 ### Requirement: Card types and initiative kinds are created from behind their buttons
 
-Board settings' Cards tab SHALL NOT show the new-card-type or new-initiative-kind form until its **New card type** or **New initiative kind** button is pressed, and the Tags tab SHALL NOT show the new-tag form until its **New tag** button is pressed. Opening a form SHALL focus its name field. Creating the type, kind or tag, or cancelling, SHALL close the form again. Enter in the name field SHALL create; Escape SHALL cancel.
+Board settings' **Cards** tab SHALL NOT show the new-card-type form until **New card type** is pressed, its **Initiatives** tab SHALL NOT show the new-initiative-kind form until **New initiative kind** is pressed, and its **Tags** tab SHALL NOT show the new-tag form until **New tag** is pressed. Opening a form SHALL focus its name field. Creating the type, kind or tag, or cancelling, SHALL close the form again. Enter in the name field SHALL create; Escape SHALL cancel.
 
 #### Scenario: The tab at rest
 
-- **WHEN** a person opens Board settings on the Cards tab
-- **THEN** the existing types and kinds are listed
-- **AND** neither creation form is shown, only the two buttons that open them
+- **WHEN** a person opens Board settings on the Cards or Initiatives tab
+- **THEN** Cards lists the card types and Initiatives lists the kinds
+- **AND** neither creation form is shown, only its button
 
 #### Scenario: Creating a type
 
 - **WHEN** a person presses **New card type**, names the type and confirms
 - **THEN** the type exists, the form closes, and the new type stands in the list
 
+#### Scenario: Creating a kind
+
+- **WHEN** a person presses **New initiative kind**, names the kind and confirms
+- **THEN** the kind exists, the form closes, and the new kind stands in the list
+
 #### Scenario: Creating a tag
 
 - **WHEN** a person presses **New tag**, names the tag and confirms
 - **THEN** the tag exists, the form closes, and the new tag stands in the list
+
+### Requirement: Board settings keeps one size and separates Cards from Initiatives
+
+The Board settings dialog SHALL keep the same width and height on every tab, capped by the viewport, with content scrolling inside. Team boards SHALL offer **General**, **Cards**, **Initiatives**, **Tags** and **Export**; program boards add **Boards** and omit Export; a portfolio offers only **General** and **Boards**. **Cards** holds card types and the default; **Initiatives** holds kinds and their creation form; **Export** holds the CSV download.
+
+#### Scenario: Switching tabs keeps the window still
+
+- **WHEN** a person switches Board settings between General, Cards, Initiatives, Tags and Export
+- **THEN** the dialog’s width, height and position are unchanged
+
+#### Scenario: Cards and Initiatives are separate sections
+
+- **WHEN** a person opens the Cards tab
+- **THEN** it lists card types and the default card type only
+- **AND** the initiative kinds and **New initiative kind** are on the Initiatives tab
+
+#### Scenario: Export has its own tab
+
+- **WHEN** a person opens Board settings on a team board
+- **THEN** **Export** is its own tab holding **Export CSV**
+- **AND** the General tab holds the board’s identity, policy and template without export
+
+#### Scenario: A portfolio keeps its two tabs
+
+- **WHEN** a person opens Board settings on a portfolio
+- **THEN** only General and Boards are offered
 
 ### Requirement: A type's icon is picked from a popover, like its colour
 
@@ -265,7 +296,6 @@ An open sub-task past its due day SHALL raise a warning on its card — *N late 
 
 ### Requirement: Removing a lane or cell happens immediately in Edit layout
 
-
 In Edit layout, pressing **Remove lane** on a removable cards lane or initiatives cell SHALL remove
 it at once without a confirmation dialog. A cards lane holding cards SHALL keep its disabled
 control; the saved or cancelled design SHALL otherwise behave as before.
@@ -285,9 +315,7 @@ control; the saved or cancelled design SHALL otherwise behave as before.
 - **WHEN** a person presses **Remove lane** on an initiatives cell in Edit layout
 - **THEN** the cell is removed at once, its initiatives moving beside it, with no confirmation dialog
 
-
 ### Requirement: A cards-flow lane may be Queue or Active
-
 
 A cards-flow lane SHALL be **Queue** or **Active**. With no mark on it or any ancestor it SHALL
 take its stage default: **Queue** in Backlog and Not Started, **Active** in In Progress and Done.
@@ -332,7 +360,6 @@ carry the same mark onto boards made from them and back on save.
 
 - **WHEN** a person opens the lane settings of an initiatives-flow lane
 - **THEN** no kind option is offered there
-
 
 ### Requirement: A cell may list exit criteria
 
@@ -393,7 +420,6 @@ values, actions and save/cancel behavior SHALL remain unchanged.
 
 ### Requirement: Exit criteria are inherited by child cells
 
-
 A lane's effective exit criteria SHALL be its own plus every ancestor's, root first with duplicate
 ids read once. Child cells SHALL show, tick and enforce inherited criteria on cards, in drawers,
 in lane info and in the drag preview; a parent's edit SHALL update its descendants without copying.
@@ -417,7 +443,6 @@ Settings SHALL edit only that lane's own list, and a tick SHALL stay on the card
 - **THEN** its child cells read the change without copying criteria into the children
 
 ### Requirement: A card cannot move forward out of a cell with an unticked exit criterion
-
 
 A card SHALL NOT leave a cell with unticked exit criteria unless the move goes backwards to an
 earlier stage. Moving within the same cell or to an earlier stage SHALL remain allowed. A cell with
@@ -452,7 +477,6 @@ cell and the unticked count and carry code `exit_criteria_open` with details
 - **THEN** the card moves; only the cell being moved forward out of is checked
 
 ### Requirement: Exit-criteria refusals are uniform and cannot be waived
-
 
 Every forward move path — drag, the card menu, the panel's Column control, bulk move, command
 palette, `/api/v1` and MCP — SHALL refuse in the same words, before the WIP policy. A backward move
@@ -537,7 +561,6 @@ section alone. It SHALL NOT change any card, count, placement, rollup or WIP.
 
 ### Requirement: A refused exit-criteria move shows a visible notice
 
-
 When a forward move is refused because the card's cell has unticked exit criteria, the app SHALL show
 a visible notice naming the card (or bulk count) and the cell's remaining count, listing the unticked
 criteria for one card. It SHALL dismiss itself after a timer and MAY be dismissed manually sooner.
@@ -569,7 +592,6 @@ or view changes. It SHALL NOT block the board or change any work.
 - **AND** it does not offer a single card's drawer
 
 ### Requirement: An exit-criteria move previews its refusal while dragging
-
 
 While a card or group is dragged forward over a destination leaving a cell with unticked exit
 criteria, the preview SHALL refuse: the gap turns rose and a hint in front of the dragged card reads
@@ -634,9 +656,9 @@ remove the badge; selection, connector strings and dependent highlighting SHALL 
 
 A card's priority SHALL be drawn as a bold chevron mark with a strong tone: Urgent rose, High
 amber, Medium sky and Low slate, each at the seventh step of its hue. At Full, Summary, the Mini
-hover layer and pip previews the icon SHALL be 16px at stroke width 2.75; on the Mini tile it
-SHALL be 14px at the same stroke width. The mark SHALL keep its accessible name and title and
-SHALL NOT change the card's fields, status, rollup, WIP or filters.
+hover layer and pip previews the icon SHALL be 16px at stroke width 2.75. The Mini tile SHALL NOT
+draw a priority mark. The mark SHALL keep its accessible name and title and SHALL NOT change the
+card's fields, status, rollup, WIP or filters.
 
 #### Scenario: A High card at Full or Summary
 
@@ -647,7 +669,8 @@ SHALL NOT change the card's fields, status, rollup, WIP or filters.
 #### Scenario: A priority card at Mini
 
 - **WHEN** a priority card is drawn at Mini detail
-- **THEN** its priority icon is 14px with a 2.75 stroke
+- **THEN** its tile draws no priority mark
+- **AND** its hover reading shows the 16px priority mark
 
 #### Scenario: Every priority has a stronger tone
 
@@ -783,12 +806,34 @@ mark.
   board from it
 - **THEN** the new board's workflow carries the same colour and icon
 
+### Requirement: Vocabulary colours choose from the named preset palette
+
+Workflow marks, card types, initiative kinds and tags SHALL choose their colour from one shared
+picker of eighteen named presets: Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink,
+Lime, Orange, Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia. Each swatch SHALL carry its
+name for assistive technology. A new entry SHALL start from the first preset the vocabulary is not
+using. Choosing a preset SHALL change only that mark or label colour.
+
+#### Scenario: A workflow header picks a new preset
+
+- **WHEN** a person opens the colour picker for a workflow header in Edit layout
+- **THEN** the picker offers all eighteen named swatches, including Red, Blue and Purple
+- **AND** choosing Blue updates the workflow mark and saves with the design
+
+#### Scenario: Card types, kinds and tags share the picker
+
+- **WHEN** a person opens a colour picker for a card type, an initiative kind or a tag
+- **THEN** the same eighteen named swatches are offered
+- **AND** the chosen colour applies where that vocabulary entry is read
+
+#### Scenario: A new entry starts from an unused preset
+
+- **WHEN** the vocabulary uses some presets and a new type or kind is started
+- **THEN** its opening colour is the first unused preset, or a fresh hue once all eighteen are used
+
 ### Requirement: Descriptions tag teammates and reference cards inline
 
-A card description SHALL let a person tag a teammate from an `@` picker and reference another
-card from a `#` picker. Each choice SHALL insert an inline chip backed by the target’s stable id
-and show the target’s current name or title after a rename. A card chip SHALL open its card; a
-deleted target SHALL show its saved label, and an archived target SHALL stay readable.
+A description SHALL tag a teammate from an `@` picker and reference a card from a `#` picker. Each choice SHALL insert an inline chip backed by the target's stable id, showing its current name or title. A card chip SHALL draw a small card mark, the title and a badge for the target's current derived status, never storing status on the reference. It SHALL open its card; a deleted target keeps its saved label without a badge, and an archived target stays readable.
 
 #### Scenario: Tagging a teammate in a description
 
@@ -799,14 +844,20 @@ deleted target SHALL show its saved label, and an archived target SHALL stay rea
 #### Scenario: Referencing a card from a description
 
 - **WHEN** a person types `#` in a card description and chooses another card
-- **THEN** an inline chip shows that card’s title with a `#`
+- **THEN** an inline chip shows a small card mark, that card’s title and a status badge for its current derived status
 - **AND** clicking the chip opens the referenced card, including from another board
 
 #### Scenario: Renaming or deleting the target
 
 - **WHEN** a referenced card is renamed
-- **THEN** the chip shows its new title without editing the description
-- **AND** when the target is deleted the chip falls back to the saved label
+- **THEN** the chip shows its new title and current status badge without editing the description
+- **AND** when the target is deleted the chip falls back to the saved label and draws no status badge
+
+#### Scenario: Status follows the referenced card
+
+- **WHEN** the referenced card moves to another stage or its initiative rollup changes
+- **THEN** the chip’s status badge shows the new current status
+- **AND** no status is written into the description markdown
 
 #### Scenario: The heading shortcut still works
 

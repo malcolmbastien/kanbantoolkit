@@ -420,7 +420,7 @@ function WideTopBar(props: TopBarProps) {
           <button
             onClick={onOpenBoardSettings}
             className="tap hidden shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
-            title={isPortfolio(board) ? 'Board settings — title, board type, linked boards' : 'Board settings — title, card types, tags, WIP'}
+            title={isPortfolio(board) ? 'Board settings — title, board type, linked boards' : 'Board settings — title, card types, initiative kinds, tags, WIP'}
           >
             <Settings size={13} /> <BarLabel>Board settings</BarLabel>
           </button>

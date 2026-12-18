@@ -577,6 +577,50 @@ test('an initiative given a parent stays on the board, and its parent is not a c
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 })
 
+test('a blocker is stated once in the drawer, with its reason, and left out of the warnings count', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const callout = panel.locator('[data-blocked-callout]')
+  const warnings = panel.locator('[data-card-warnings]')
+
+  await expect(callout).toBeVisible()
+  await expect(callout).toContainText('Blocked')
+  await expect(callout.locator('[data-blocked-reason]')).toHaveText('Waiting on the identity contract')
+  await expect(callout.getByRole('button', { name: 'Unblock' })).toBeVisible()
+  // The state is under the title, not repeated above it or as a warning row.
+  const titleBox = (await panel.getByLabel('Title').boundingBox())!
+  const calloutBox = (await callout.boundingBox())!
+  expect(calloutBox.y).toBeGreaterThan(titleBox.y)
+  await expect(panel.locator('[data-blocked-callout]')).toHaveCount(1)
+  await expect(panel.locator('[data-card-warning="blocked"]')).toHaveCount(0)
+  await expect(warnings).toContainText('1 warning')
+  await expect(warnings).toContainText('Waiting on')
+  await expect(warnings).not.toContainText('Blocked')
+
+  // The callout stays in the header on every tab.
+  await panel.getByRole('button', { name: 'Comments', exact: true }).click()
+  await expect(callout).toBeVisible()
+  await panel.getByRole('button', { name: 'Overview', exact: true }).click()
+
+  // Unblocking collapses it and brings Mark blocked back; the blocker leaves the warning count.
+  await callout.getByRole('button', { name: 'Unblock' }).click()
+  await expect(callout).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Mark blocked' })).toBeVisible()
+  await expect(warnings).toContainText('1 warning')
+  await expect(warnings).toContainText('Waiting on')
+
+  // Marking it again shows a single callout with the new reason.
+  await panel.getByRole('button', { name: 'Mark blocked' }).click()
+  const reason = panel.getByPlaceholder('Why is it blocked? (optional)')
+  await reason.fill('Waiting for legal')
+  await reason.press('Enter')
+  await expect(callout).toContainText('Blocked')
+  await expect(callout.locator('[data-blocked-reason]')).toHaveText('Waiting for legal')
+  await expect(panel.getByRole('button', { name: 'Mark blocked' })).toHaveCount(0)
+  await expect(warnings).toContainText('1 warning')
+})
+
 test('the drawer warns when a card’s promise falls before its planned finish', async ({ page }) => {
   await openBoard(page)
 

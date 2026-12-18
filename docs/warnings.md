@@ -21,9 +21,10 @@ A **warning** is a state the card is in: it wears a rounded amber or rose badge 
 triangle. The shape and the mark say which is which before the words are read, so `tech-debt` and
 **Unowned** cannot be mistaken for the same kind of thing. On a Full team card the badges sit in the
 top-right corner, in the slot **Blocked** uses; a blocked card shows **Blocked** alone there, at
-every detail level, with the reason still in its title and drawer. A Full initiative card draws no
-aggregate warning badges: its child pips carry each child's blocked or warning marker, and their
-previews name the reasons.
+every detail level, with the reason still in its title and drawer. At Mini detail the tile carries
+one top-right status dot — orange-amber for a warning, rose-red for a blocker — and a blocked card's
+red dot supersedes its warning dot. A Full initiative card draws no aggregate warning badges: its
+child pips carry each child's blocked or warning marker, and their previews name the reasons.
 
 ## On a card
 
@@ -73,7 +74,10 @@ The flags themselves:
 | **N backlog** | watch | The initiative is committed, but N of the items below are in Backlog. | Those cards leave Backlog, or the initiative returns to Backlog. |
 | **N ending later** | watch | N cards below are planned to end after the initiative's target end date. About the plan's window, not the due date: two promises on different days is not an inconsistency. | The target dates are brought into line, or the cards finish. |
 
-In the item panel, warnings are gathered under one **N warnings** heading. On a team card it lists each
+In the item panel a blocked item says so once: a rose **Blocked** callout under the title carries
+the blocker reason (when one was recorded) and **Unblock** while the panel is editable, staying in
+the header on every tab. The remaining findings are gathered under one **N warnings** heading, so
+the blocker is never repeated as a warning row. On a team card it lists each
 rule and its reason; on an initiative card the aggregate flags live there and on the dashboard, while
 the face relies on the child pips. An initiative's
 chips open the particular cards a rule found. One warning is the panel's own: **Due before target**,

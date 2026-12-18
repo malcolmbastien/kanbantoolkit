@@ -43,15 +43,59 @@ When a card itself is blocked, it SHALL show the **Blocked** badge or marker alo
 - **THEN** it shows the blocked badge or marker
 - **AND** it shows no warning triangle or warning marker
 
+### Requirement: Mini carries one status dot
+
+A Mini tile SHALL draw at most one status dot, in the tile's top-right corner: orange-amber for a warning and rose-red when the card itself is blocked. When both are true, the blocked dot SHALL be the only one drawn; no warning marker SHALL appear beside it or in another corner. Hover, focus and accessible readings SHALL keep the reasons for either tone. The dot SHALL NOT change which facts warn.
+
+#### Scenario: A Mini tile with a warning only
+
+- **WHEN** a card that is not blocked carries one or more warnings at Mini detail
+- **THEN** its tile shows one orange-amber status dot in the top-right corner
+- **AND** its hover and accessible readings give the reasons
+
+#### Scenario: A blocked Mini tile with warnings
+
+- **WHEN** a card is blocked and also carries a warning at Mini detail
+- **THEN** its tile shows one rose-red blocker dot in the top-right corner
+- **AND** no warning marker is drawn beside it or in another corner
+- **AND** its hover and accessible readings still give the blocked and warning reasons
+
 ### Requirement: A warning's reasons stay reachable
 
-Moving or removing a warning badge SHALL NOT remove its reason. Each badge keeps its title, child pip previews name their warnings, Mini, Compact and Summary readings keep their reasons in hover and accessible names, and the drawer keeps the full warning list.
+Moving or removing a warning badge SHALL NOT remove its reason. Each badge keeps its title, child pip previews name their warnings, Mini, Compact and Summary readings keep their reasons in hover and accessible names, and the drawer keeps every reason: a blocked item in its **Blocked** callout and the remaining findings in the warning section.
 
 #### Scenario: Reading the reason
 
 - **WHEN** a reader hovers or focuses a moved warning badge
 - **THEN** its reason is given in the same words as before
 
+### Requirement: A blocked item states itself once in the item panel
+
+An active blocked card or initiative SHALL show its state once, in a **Blocked** callout under the title: ban mark, **Blocked**, the recorded reason when present, and **Unblock** when the panel is editable. The callout SHALL stay in the header on every tab. The warning summary SHALL count and list only the remaining findings, never a duplicate **Blocked** row. Without a reason SHALL draw no empty line; archived items SHALL show neither callout nor warnings.
+
+#### Scenario: A blocked card with a reason and another warning
+
+- **WHEN** a blocked card has a blocker reason and one other warning
+- **THEN** the drawer shows one **Blocked** callout under the title with the reason and **Unblock**
+- **AND** the warning summary reads **1 warning** and lists the other finding alone
+
+#### Scenario: A block with no reason
+
+- **WHEN** a card is marked blocked without a reason
+- **THEN** the callout shows **Blocked** and **Unblock**
+- **AND** no empty reason line is drawn
+
+#### Scenario: Unblocking from the callout
+
+- **WHEN** a person presses **Unblock** in the callout
+- **THEN** the callout disappears and **Mark blocked** is offered again
+- **AND** the remaining warnings keep their count and rows
+
+#### Scenario: Blocking from the header
+
+- **WHEN** a person marks an unblocked item blocked with a reason
+- **THEN** one callout appears under the title with that reason
+- **AND** the blocker is not added to the warning summary
 ### Requirement: The drawer warns when a promise undercuts its plan
 
 When an item's due date falls before its target end — or before its only target date when there is no end — its side drawer SHALL list a **Due before target** warning naming both dates, for cards and initiatives alike. A due date on or after that target date, an item with no target date, and finished or archived work carry no such warning. It SHALL NOT change any date, status, rollup or section, or block a move.

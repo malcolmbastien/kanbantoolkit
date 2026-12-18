@@ -484,6 +484,17 @@ export function rollupOf(id: string, graph: Graph): Rollup {
 }
 
 /**
+ * The stage an item's current status reads at: a card's placed column, or an initiative's
+ * derived section from the work below. An unplaced item has no status rather than a guessed
+ * Backlog. The same reading a mention badge shows, never stored on the mention itself.
+ */
+export function statusStageOf(itemId: string, graph: Graph): Stage | undefined {
+  if (!graph.items.some((item) => item.id === itemId)) return undefined
+  const hasChildren = graph.edges.some((edge) => edge.kind === 'decomposition' && edge.from === itemId)
+  return hasChildren ? rollupOf(itemId, graph).bucket : stageOf(itemId, graph)
+}
+
+/**
  * The arithmetic of a rollup, over a set of leaves.
  *
  * `rollupOf` is this over the leaves below one item; `objectiveRollup` is this over the leaves
