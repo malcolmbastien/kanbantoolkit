@@ -8,8 +8,13 @@ task numbers are its own.
 An instance is a Node process (or a Cloudflare Worker) with one SQLite file or
 a D1 database, and a browser holds a cache of the workspace:
 
-- **The board.** Boards with several cards flows, the initiatives flow, rollups, the archive, templates,
-  filters, the timeline, flow metrics and the strategy map (177 and earlier).
+- **The board.** Boards with several cards flows, the initiatives flow, rollups, exit criteria,
+  attachments, the archive, templates, filters, the timeline, flow metrics and the strategy map
+  (177 and earlier). **Workspace Home** adds **Today** and **Files**; card history, activity and the
+  outbox carry mentions, watches, direct inbox notices and agent attribution.
+- **The interface.** Light, dark or system appearance; Mini, Compact, Summary and Full card detail;
+  a phone layout for looking up work and small changes; a tabbed board-settings dialog with shared
+  vocabulary colours and icons.
 - **The server.** One Hono app shared by both runtimes, with a `Database` interface over D1 and a SQLite
   file (129, 118).
 - **Sign-in.** An operator's OIDC issuer, a password, or a magic link, with invitations and roles (154).
@@ -26,7 +31,7 @@ a D1 database, and a browser holds a cache of the workspace:
   you run yourself.
 - **Read-only board sharing** (123). Cancelled before it was built.
 - **Board-level history** (127). A card can sit on several boards, so its history belongs to the card.
-- **The home-page rewrite and the help pages** (152, 158).
+- **The help pages** (158).
 
 ## Deferred
 

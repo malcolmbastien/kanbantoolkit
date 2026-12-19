@@ -94,28 +94,30 @@ One screen must answer three questions: what is this, why is it different, and w
 1. **Nav** — Features · Install · Docs · GitHub, then **Open the demo** (`/app`) and the primary
    action **Install**, which points at the install documentation on GitHub rather than a summary
    page on this site. One line, no mega-menu.
-2. **Hero** — an H1 in the product's own words, not a category label: *the truth is derived, not
-   typed* is the claim the whole app is built to keep. One sentence under it naming the two audiences
-   (the team's flow, management's read of it) and the one promise they share: nothing is entered
-   twice. Two actions: **Open the demo — no account**, because the seeded board is the product's best
+2. **Hero** — an H1 in the product's own words: *The open-source Kanban board from team work to
+   OKRs*. One sentence under it names the three audiences — teams, program managers and leaders —
+   and the promise they share: daily work connects to initiatives, and statuses and blockers roll
+   up automatically. Two actions: **Open the demo**, because the seeded board is the product's best
    argument and it needs no server at all, and **GitHub**.
 3. **The product, shown** — a tabbed showcase of real screenshots captured from the built app and
-   never a mock-up: the board, the team's cards flow, the initiatives lane, the team dashboard and
-   the Flow view. The dashboard is where the warnings and the roll-up read together.
+   never a mock-up: the board, flows and criteria, the initiatives view, the team dashboard and the
+   Flow view. The dashboard is where the warnings and the roll-up read together.
 4. **The strip under the hero** — four short, checkable facts, each a link into `/product/`: one
    shared board, one card in every view, progress counted from the cards, and open source.
 5. **The whole team** — one board read two ways, one panel each. The **cards flow** is the team's own
-   kanban: columns, splits, WIP limits, and a second flow for a different kind of work. The
-   **initiatives lane** above it reads the same cards as the summary leaders and stakeholders see,
-   so nothing is entered twice.
-6. **Warnings and roll-ups** — the five signals a card carries (late start, overdue, stale, blocked,
-   waiting on a dependency), then the same counts read one level up: an initiative's blocked,
-   waiting, stale and unowned work, derived from the cards below. Nothing is flagged by hand.
+   kanban: fixed stages, split cells, WIP limits, Queue/Active marks, exit criteria, colours and
+   icons, and a second flow for a different class of service. The **initiatives flow** above it
+   reads the same cards as the summary leaders and stakeholders see, so nothing is entered twice.
+6. **Warnings and signals** — the five example signals a card carries (late start, overdue, stale,
+   blocked, waiting on a dependency), then the same counts read one level up: an initiative's
+   blocked, waiting, stale and unowned work, derived from the cards below. Nothing is flagged by
+   hand.
 7. **Every level of work** — team, program and portfolio boards side by side: the day-to-day work,
    how teams coordinate to deliver, and how initiatives align to organisational goals and strategy.
    A portfolio screenshot shows objectives, coverage and the initiatives mapped to them.
 8. **Private by default** — the work stays on your own server, with no ads, analytics or third-party
-   scripts; running it yourself is one process and one file.
+   scripts; running it yourself is one process and one file; the light or dark appearance is a
+   browser choice and never workspace data.
 9. **The promises that are unusual** — completely free, with no plans, seats or paid tier; no
    trackers; your export always works; it runs on your own machine, from one process and one file.
    Each links to the page that proves it.
@@ -134,12 +136,16 @@ something to point at. A claim with no proof does not ship.
 ### `/product/` — features
 
 The page the home page's claims link to, for the reader who has decided to care. Sections, each one
-short paragraph plus one screenshot, in this order: one card on many boards; flows and the four
-stages; the three levels of detail; connections and boundary dependencies; a block that says why and
-clears itself; initiatives computed from the work below; objectives and the strategy map; flow
-measured from the moves; the same model read at every altitude; the inbox; and what is deliberately
-not automatable (no generated cards, no AI guesses — the app never writes what nobody wrote). Ends
-with the demo link and the install page, and nothing about accounts or plans.
+short paragraph plus one screenshot, in this order: automatic roll-ups; flows shaped around the team
+(four stages, split cells, WIP policies, Queue/Active, exit criteria and flow appearance); the four
+levels of detail and light/dark appearance; connections and external dependencies; the drawer
+(inline mentions and card references, comments, relationships, Files, blocked call-out and history);
+initiatives computed from the work below; objectives, the strategy map and Portfolio at a glance; flow
+measured from the moves, including flow efficiency; the same model read at every altitude and board
+import; Today, Files and the workspace; the inbox, including direct mention and assignment/removal
+notices and email; and what is deliberately not automated (no generated cards, no guesses — the app
+never writes what nobody wrote). Ends with the demo link and the install page, and nothing about
+accounts or plans.
 
 ### `/install/` — running it
 
@@ -158,8 +164,8 @@ this". It is the short path, not the manual:
   is one process, and no hosted backups or support. There is no reduced edition and nothing to unlock.
 - **Keeping it up**: upgrade and restore in three lines each, ending at the docs' drill.
 - **The licence**, named and what it asks (task 165).
-- **Where to go next**: install, container, configure, TLS, upgrade and backup, by name — six links to
-  the documentation, plus the help page and the demo (task 167).
+- **Where to go next**: install, container, configure, TLS, upgrade, backup, MCP and identity by name —
+  links to the documentation, plus the demo (task 167).
 
 It replaces `/self-host/`, which is deleted: two pages about running it would be two pages that can
 disagree, and the install page is the one a visitor needs. The *argument* for running it yourself is
@@ -222,12 +228,11 @@ the rest are open.
 3. **No sign-in page on this site** — *settled*. A person signs in at their own instance, through the
    app's own door. A page here could only be about somebody else's deployment.
 4. **Where the app lives** — *settled*. `/app`, with `/` as the home page.
-5. **The licence** — **open, and the one that blocks the repository going public.** AGPL-3.0 if a
-   competing host should share its changes back; Apache-2.0 if adoption matters more. It is named in
-   `LICENSE`, `package.json`, the README, the site footer and `/install/` (task 165).
-6. **Where the project lives** — **open**. The repository's URL, and therefore the Docs link, the
-   source link and the place a security report goes. Everything here assumes GitHub; the value is one
-   constant in the build (`REPO_URL`), not a page.
+5. **The licence** — *settled*: AGPL-3.0-or-later. It is named in `LICENSE`, `package.json`, the
+   README, the site footer and `/install/` (task 165).
+6. **Where the project lives** — *settled*: GitHub. The repository's URL, and therefore the Docs
+   link, the source link and the place a security report goes, is one constant in the build
+   (`REPO_URL`), not a page.
 6b. **Who operates this site, and the law that applies to it** — **open**. The terms have no
    governing-law clause and no legal entity, unlike the sites this shape was taken from, because there
    is no company yet. When there is one, the entity, its address and the jurisdiction go in `/terms`

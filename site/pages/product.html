@@ -1,19 +1,23 @@
 <!--
 title: Features — the board, the work and the flow
-description: One card on many boards, flows you shape, three levels of detail, connections and external dependencies, initiatives and objectives, flow metrics, and an inbox that starts empty.
+description: One board from team cards to OKRs: flexible flows, exit criteria, four detail levels, mentions, Today and Files, direct inbox notices, flow metrics, portfolio objectives and agent access.
 path: /product/
 -->
 <h1>Features</h1>
 <p class="lede">
-    Kanban Toolkit is packed full of features enabling teams to manage simple tasks, or advanced kanban workflows.
+  Kanban Toolkit connects a team's day-to-day cards to the initiatives and objectives leadership
+  reads — without a second tracker.
 </p>
 
-<h2 id="many-boards">Automatic Roll-ups</h2>
+<h2 id="many-boards">Automatic roll-ups</h2>
 <p>
-  Work is captured as cards, pieces of work teams directly deliver, and initiatives, which can represent larger pieces of work like features or epics. Team boards connect these two kinds of work together in distinct workflows.
+  Work is captured as cards, pieces of work teams directly deliver, and initiatives, which represent
+  larger commitments like features, projects or epics. Team boards connect these two kinds of work in
+  distinct workflows: the team's cards flows below and the initiatives flow above.
 </p>
 <p>
-  Two flows enables teams create detailed context-specific workflows for their work, while keeping initiative tracking conistent and simple for stakeholders.
+  Every card, move and edit is already the record the wider view reads. Progress, dates, health and
+  blockers roll up from the cards below, so the report and the board cannot disagree.
 </p>
 <figure class="shot">
   <img src="/img/board.webp" width="1440" height="1200" alt="The team board: the initiatives flow above the team's cards flow, with split columns, a WIP limit, blocked reasons, open-dependency counts, due dates and people on the cards." />
@@ -21,68 +25,95 @@ path: /product/
 
 <h2 id="flows">Flows shaped around your team</h2>
 <p>
-Each board is designed around four universal statuses: Backlog, Not Started, In Progress and Done. Not started enables teams to capture work that is committed, but not started.
+  Every flow is built on four fixed stages — Backlog, Not Started, In Progress and Done — so status
+  stays comparable while the shape inside a stage is yours. Split a column into cells in columns or
+  rows, each with its own name, WIP limit and policy. A cards lane can be marked <strong>Queue</strong>
+  or <strong>Active</strong>, and each flow can carry its own description, colour and optional icon.
 </p>
 <p>
-Each flow gives teams full control over board design. Split columns into sub-columns and swimlanes, each with its own WIP limits and policies.
+  A cell can also list <strong>exit criteria</strong>: the steps a card must tick before it moves
+  forward. Criteria inherit from a parent lane, show on the card face and in the drawer, and gate
+  forward moves with a visible refusal and drag preview. Card history records each tick.
 </p>
 <figure class="shot">
-  <img src="/img/lanes.webp" width="1408" height="656" alt="A split In Progress column with Dev and Test cells, cards in each, and a WIP limit that has turned the Not Started column red at two cards against one." />
+  <img src="/img/lanes.webp" width="1424" height="513" alt="A split In Progress column with Dev and Test cells, cards in each, and a WIP limit that has turned the Not Started column red at two cards against one." />
 </figure>
 
-<h2 id="detail">Three levels of detail, one board</h2>
+<h2 id="detail">Four levels of detail, one board</h2>
 <p>
   The <strong>Detail</strong> dial chooses how much of a card the board draws, per board and remembered
   in this browser. <strong>Full</strong> is every field. <strong>Summary</strong> keeps the title, type,
-  people, due date and dependency count, with no warning badges: warnings are Full's to spell out and
-  Mini's to mark. <strong>Mini</strong> is a colour tile that opens a reading card on hover or focus.
-  It is a reading choice, not a permission, and design mode always shows Full.
+  people, due date, progress and exit-criteria counts. <strong>Compact</strong> is one line per card
+  with a type-coloured edge, title, marks and first person. <strong>Mini</strong> is a colour tile
+  with one status dot and a reading card on hover or focus. It is a reading choice, not a permission,
+  and design mode always shows Full.
+</p>
+<p>
+  The interface is drawn <strong>light or dark</strong>, following the device until you choose
+  System, Light or Dark. The choice belongs to this browser, survives a reload, and is never written
+  into the workspace.
 </p>
 <figure class="shot">
-  <img src="/img/summary.webp" width="1440" height="1200" alt="The board at Summary: compact cards showing type, title, people, and the due date and dependency count at the foot, with no warning badges." />
+  <img src="/img/summary.webp" width="1440" height="1200" alt="The board at Summary: cards showing type, title, people, due date and dependency count, with progress and exit-criteria marks where relevant." />
 </figure>
 
 <h2 id="connections">See how work is connected</h2>
 <p>
-  The <strong>Connections</strong> lens draws displays the parent-child and dependency relationship between work.
-  The <strong>External Dependencies</strong> lane at the bottom of the board is a special lane that is rendered whenever a card on one board depends one work from another board.
+  The <strong>Connections</strong> lens draws the parent-child and dependency relationships between
+  work. Blue strings show hierarchy; red strings show what waits on what. The
+  <strong>External dependencies</strong> band at the bottom of the board is a lens over work that
+  lives on another board: it shows the item in the stage its own rollup gives it, names its home
+  board, and lists the cards here that wait on it. The dependency is never moved or copied.
 </p>
 <figure class="shot">
   <img src="/img/connections.webp" width="1440" height="1200" alt="The board with Connections on: blue hierarchy strings and red dependency strings running between cards, with one red arrow reaching down to the External dependencies band." />
 </figure>
 
-<h2 id="blocked">The sidebar gives you the details</h2>
+<h2 id="blocked">The drawer gives you the details</h2>
 <p>
-  The sidebar lets users work withcards without interfering with their view of the board. Edit details, add comments, and see detailed cards stats without losing context.
-  Warnings and dependencies are always displayed at the top of the sidebar, giving you a clear indication of what needs attention.
+  The side drawer lets you work with a card without losing sight of the board. <strong>Overview</strong>
+  holds the fields, a rich Markdown description, and a rich editor with inline <code>@</code> teammate
+  tags and <code>#</code> card references: chips follow renames, card chips wear the target’s live
+  status, and clicking one opens the target card. <strong>Comments</strong> keeps the conversation and
+  records who an <code>@</code> mention names. <strong>Relationships</strong> shows the parent, children,
+  dependencies and <strong>Card mentions</strong> in both directions.
+</p>
+<p>
+  <strong>Flow &amp; History</strong> reads the card’s own time and records every move, edit,
+  exit-criteria tick, block and link, with who and when. An agent’s change also names its token and a
+  small provider mark. A blocked item states its reason once in a call-out under the title; a card can
+  also carry sub-tasks with people and due days, and a <strong>Files</strong> section for attachments.
 </p>
 <p>
   When the other end lives on another board, the <strong>External dependencies</strong> band below the
-  cards places it in the stage its own rollup gives it, names its home board, and lists the cards here
-  that wait on it. The dependency is never moved or copied onto this board.
+  cards places it in its derived stage, names its home board, and lists the cards here that wait on it.
 </p>
 <figure class="shot shot-portrait">
-  <img src="/img/blocked.webp" width="460" height="565" alt="A blocked card open in its panel: the red reason at the top beside Unblock, then the card's title, status, priority, people, tags and target dates." />
+  <img src="/img/blocked.webp" width="460" height="565" alt="A blocked card open in its panel: the blocked call-out under the title with the reason and Unblock, then the card's fields and tabs." />
 </figure>
 
 <h2 id="initiatives">Initiatives, computed from the work below</h2>
 <p>
-  An initiative has no status field and no estimates of its own. Its status is the rollup of the work below it, and its completion progress is calculated by work done. This keeps the work flowing without forcing people to remember to update connected cards.
+  An initiative has no status field and no estimate of its own. Its status is the rollup of the work
+  below it, and its completion is calculated from the work that is done. A portfolio’s objectives read
+  the same work, so the wider view follows the cards without asking anyone to maintain a second set of
+  tickets.
 </p>
 <figure class="shot">
-  <img src="/img/initiatives.webp" width="1408" height="507" alt="The initiatives flow: four initiatives under their stage headings, each with its progress bar, people and badges for warnings and rollups." />
+  <img src="/img/initiatives.webp" width="1424" height="303" alt="The initiatives flow: four initiatives under their stage headings, each with its progress bar, people and badges for warnings and rollups." />
 </figure>
 
 <h2 id="objectives">Objectives over the work</h2>
 <p>
-  A portfolio board leads with a strategy map. Each objective heads the board's own initiatives flow,
-  narrowed to the initiatives attributed to it — from any board — and the two coverage gaps are said
-  where they occur: an objective with no initiative behind it, and an initiative that serves no
-  objective.
+  A portfolio board leads with a strategy map. Each objective heads its own initiatives flow, narrowed
+  to the initiatives attributed to it — from any board — and both coverage gaps are said where they
+  occur: an objective with no initiative behind it, and an initiative that serves no objective.
 </p>
 <p>
-  Progress comes from the work below, and a period says when it is due. Key results are statements,
-  not typed scores, so an objective cannot claim progress the work does not show.
+  Progress comes from the work below, and a period with a start and end says when an objective is
+  due. Key results are statements, not typed scores, so an objective cannot claim progress the work
+  does not show. <strong>Portfolio at a glance</strong> gathers objectives by period, coverage,
+  completeness and health in one reading.
 </p>
 <figure class="shot">
   <img src="/img/portfolio.webp" width="1440" height="1200" alt="A portfolio's strategy map: objectives in a table with period, coverage, progress and health, then each objective heading its own four-column initiatives flow." />
@@ -92,10 +123,10 @@ Each flow gives teams full control over board design. Split columns into sub-col
 <p>
   Every move is already in the card's history, so lead and cycle time, their distributions,
   throughput and a forecast are read from the log rather than compiled by hand. The Flow view shows
-  the delivery scatter and its weekly range, the cycle-time distribution, aging work, WIP by age,
-  net flow and a service level you can read from either end — choose a confidence for the days, or a
-  duration for the share. Range, flow and card-type filters make it one team's reading, and the
-  address carries it. Done means the card reached Done.
+  the delivery scatter and its weekly range, the cycle-time distribution, aging work, WIP by age, net
+  flow, flow efficiency and a service level you can read from either end — choose a confidence for the
+  days, or a duration for the share. Queue and Active marks decide what counts as waiting and working,
+  and range, flow and card-type filters make it one team's reading. Done means the card reached Done.
 </p>
 <figure class="shot">
   <img src="/img/flow.webp" width="1440" height="1200" alt="The Flow view: in-flight and delivered counts, lead and cycle time with a chosen service level, a cycle-time scatter and weekly range, and the cycle-time distribution beneath." />
@@ -105,19 +136,45 @@ Each flow gives teams full control over board design. Split columns into sub-col
 <p>
   A team board is one view. Program and portfolio boards aggregate the boards beneath them; the
   dashboard surfaces what needs attention; the timeline places initiatives against their target dates,
-  names each row's window, and points to bars outside the visible slice; the Flow view measures the
-  same cards. The numbers at the top are the numbers at the bottom.
+  names each row's window, expands child work and points to bars outside the visible slice; the Flow
+  view measures the same cards. The numbers at the top are the numbers at the bottom.
+</p>
+<p>
+  A board can arrive from an existing tool: <strong>Import board…</strong> reads a Trello JSON export, a Jira CSV
+  or a plain CSV, maps lists, people and types, stages cards and shows a preview before anything is
+  written.
 </p>
 <figure class="shot">
   <img src="/img/flights.webp" width="1440" height="1200" alt="The program dashboard: Team Atlas and Team Nova rolled up into Product Delivery, with its initiatives, their health and the work that needs attention." />
 </figure>
 
+<h2 id="today">Today, Files and the workspace</h2>
+<p>
+  <strong>Workspace Home</strong> is every board grouped by type, with search, favourites and board
+  readings. Its <strong>Workspace views</strong> open <strong>Today</strong> — recent boards, an
+  assigned-work pulse led by <strong>All issues</strong> over four signal filters, the review table
+  ordered by planned start, the cards you watch and their activity — and <strong>Files</strong>, a
+  read-only index of every attachment in the workspace with search, card and board links, and Copy link.
+  The board’s <strong>Activity</strong> drawer and <strong>My work</strong> sidebar carry their own
+  readings beside the work.
+</p>
+<figure class="shot">
+  <img src="/img/today.webp" width="1440" height="1200" alt="The Today view: Recent boards above My work with the All issues, Open cards, Due this week, Overdue and Blocked tiles, the review table, watched cards and watched updates." />
+</figure>
+
 <h2 id="inbox">What comes back to you</h2>
 <p>
   Watch a card or an initiative and the inbox collects what happens next: a move, a block, an edit, a
-  comment, a due-date change, an initiative's health. A watch starts when you make it; the card's
-  earlier record stays in its History. The creator, each
-  assignee and a comment's author watch without asking; a mention does not subscribe anybody.
+  comment, a due-date change, an initiative’s health. A watch starts when you make it; the card’s
+  earlier record stays in its history. The creator, each assignee and a comment’s author watch without
+  asking.
+</p>
+<p>
+  Mentions in a comment or a card description, being assigned to a card and being removed from it
+  reach the named person’s inbox directly, without a watch and without repeating when they already
+  watch the card. The row says what happened to you — mentioned in a comment or description, assigned
+  or removed — while a watcher keeps the neutral sentence. Watched updates and direct notices share
+  one read cursor, and a deleted item leaves no dead link.
 </p>
 <p>
   If the instance has a mail relay, a person can also turn on email in their profile — immediate, daily
@@ -128,9 +185,9 @@ Each flow gives teams full control over board design. Split columns into sub-col
   profile says why.
 </p>
 
-<h2 id="no-trackers">What is deliberately not automated</h2>
+<h2 id="not-trackers">What is not automated</h2>
 <p class="note">
-  The app writes nothing nobody wrote. No generated cards, no summarised history, no AI guesses about
+  The app writes nothing nobody wrote. No generated cards, no summarised history, no guesses about
   what a card means. A model that fills a board with plausible sentences makes the board a second
   author of the team's work, and then nobody can tell which parts are true.
 </p>

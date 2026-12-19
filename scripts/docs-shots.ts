@@ -206,10 +206,60 @@ async function main(): Promise<void> {
     await page.waitForTimeout(300)
     await save(page, 'import-mapping', dialog, 1000)
 
-    // 13–14. The two administration surfaces need an account, so they are captured on a second,
+    // 13. Today: the workspace daily reading, with a person picked so the review table has data.
+    await page.goto(`${ORIGIN}/app?view=today`)
+    await waitForApp(page, false)
+    await page.getByLabel('Whose work to show').selectOption('u-mb')
+    await page.waitForTimeout(350)
+    await save(page, 'today-view')
+
+    // 14. Board settings: the fixed-size dialog on its Cards tab, with type icons and swatches.
+    await page.goto(`${ORIGIN}/app?board=b-atlas`)
+    await waitForApp(page, true)
+    await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+    const boardSettings = page.locator('[data-board-settings]')
+    await boardSettings.waitFor()
+    await boardSettings.getByRole('tab', { name: 'Cards', exact: true }).click()
+    await page.waitForTimeout(300)
+    await save(page, 'board-settings', boardSettings, 1000)
+    await boardSettings.getByRole('button', { name: 'Close board settings' }).click()
+
+    // 15. The same board in the dark appearance chosen for this browser.
+    await page.goto(`${ORIGIN}/app?board=b-atlas`)
+    await waitForApp(page, true)
+    const appearance = page.locator('[data-theme-toggle]:visible')
+    await appearance.click()
+    await appearance.click()
+    await page.waitForTimeout(350)
+    await save(page, 'board-dark')
+    await appearance.click()
+
+    // 16. Exit criteria on a Full card: add one to the Backlog cell and read its checklist.
+    await page.goto(`${ORIGIN}/app?board=b-atlas`)
+    await waitForApp(page, true)
+    const backlog = page
+      .locator('[data-workflow="cards"] [data-lane-cell]')
+      .filter({ hasText: 'Backlog' })
+      .last()
+    await page.getByRole('button', { name: 'Edit layout' }).click()
+    await backlog.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
+    const laneSettings = page.locator('[data-lane-settings]')
+    await laneSettings.getByLabel('New exit criterion').fill('Ready for review')
+    await laneSettings.getByRole('button', { name: 'Add exit criterion' }).click()
+    await laneSettings.getByRole('button', { name: 'Done' }).click()
+    await page.getByRole('button', { name: 'Save' }).click()
+    const criteriaCard = backlog.locator('[data-card-id]').first()
+    await criteriaCard.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(350)
+    await save(page, 'exit-criteria', criteriaCard, 760)
+
+    // 17–19. The two administration surfaces need an account, so they are captured on a second,
     // throwaway instance with the development door open. The endpoint and copy are real to this
-    // process and disappear with its temporary database.
+    // process and disappear with its temporary database. The Files view is captured there too,
+    // with one uploaded file, because the static demo has no storage.
     const accountDir = mkdtempSync(join(tmpdir(), 'kanbantoolkit-docs-'))
+    const fileStore = join(accountDir, 'files')
+    mkdirSync(fileStore, { recursive: true })
     const instancePort = Number(process.env.DOCS_ADMIN_PORT ?? 4196)
     const instance = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server/index.node.ts'], {
       env: {
@@ -217,6 +267,7 @@ async function main(): Promise<void> {
         PORT: String(instancePort),
         DB_PATH: join(accountDir, 'docs.db'),
         BACKUP_DIR: join(accountDir, 'backups'),
+        FILE_STORE_DIR: fileStore,
         STATIC_DIR: 'dist',
         AUTH_DEV: '1',
         LIVE: '0',
@@ -246,6 +297,41 @@ async function main(): Promise<void> {
       await admin.getByRole('button', { name: 'Sign in as this address' }).click()
       await admin.getByRole('button', { name: /Docs Admin/ }).waitFor()
       await admin.goto(`${accountOrigin}/app?view=boards`)
+
+      // A board, a card and one file, so the workspace Files view has something to list.
+      await admin.getByRole('button', { name: 'New board' }).first().click()
+      await admin.getByLabel('New board name').fill('Team Atlas')
+      await admin.getByRole('button', { name: 'Create board' }).click()
+      await admin.locator('[data-workflow="cards"]').first().waitFor()
+      await admin.getByRole('button', { name: 'Add card to Backlog' }).click()
+      const newCardPanel = admin.locator('[data-item-panel]')
+      await newCardPanel.waitFor()
+      await newCardPanel.getByRole('button', { name: 'Close' }).click()
+      const workspaceAnswer = (await (await admin.request.get(`${accountOrigin}/api/workspace`)).json()) as {
+        items: Array<{ id: string }>
+      }
+      const fileCard = workspaceAnswer.items[0]
+      if (!fileCard) throw new Error('the docs instance did not create a card for the Files shot')
+      const uploaded = await admin.request.post(
+        `${accountOrigin}/api/workspace/items/${encodeURIComponent(fileCard.id)}/attachments`,
+        {
+          multipart: {
+            file: {
+              name: 'launch-notes.pdf',
+              mimeType: 'application/pdf',
+              buffer: Buffer.from('%PDF-1.4 launch notes'),
+            },
+          },
+        },
+      )
+      if (!uploaded.ok()) throw new Error(`the docs instance refused the Files upload: ${uploaded.status()}`)
+      await admin.goto(`${accountOrigin}/app?view=files`)
+      await admin.locator('[data-files-view]').waitFor()
+      await admin.locator('[data-file-row]').waitFor()
+      await admin.waitForTimeout(300)
+      await save(admin, 'files-view')
+
+      await admin.goto(`${accountOrigin}/app?view=boards`)
       await admin.getByRole('button', { name: /^Admin/ }).click()
       await admin.getByRole('tab', { name: 'Webhooks' }).click()
       const webhooks = admin.locator('[data-webhooks-panel]')
@@ -274,7 +360,7 @@ async function main(): Promise<void> {
     server.kill()
   }
 
-  console.log(`docs shots: 16 written to docs/img/guide/`)
+  console.log(`docs shots: 21 written to docs/img/guide/`)
 }
 
 void main()

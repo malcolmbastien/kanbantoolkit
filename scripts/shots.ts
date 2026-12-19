@@ -100,6 +100,16 @@ const SHOTS: Shot[] = [
   { name: 'flights', path: '/app?board=b-delivery&view=dashboard' },
   // The team's own dashboard: its cards flows, initiatives and the signals worth a look.
   { name: 'dashboard', path: '/app?board=b-atlas&view=dashboard' },
+  // The workspace's daily reading: recent boards, My work and the watched work beneath it.
+  {
+    name: 'today',
+    path: '/app?view=today',
+    prepare: async (page) => {
+      const picker = page.getByLabel('Whose work to show')
+      if ((await picker.count()) > 0) await picker.selectOption('u-mb')
+      await page.waitForTimeout(400)
+    },
+  },
 ]
 
 /**

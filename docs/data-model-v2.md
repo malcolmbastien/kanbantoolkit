@@ -7,16 +7,22 @@
 ## Entities
 
 ```
-IssueType  { id, name, color }                              # custom, editable in-app
-Board      { id, name }
-BoardFlow  { id, boardId, kind: cards|initiatives, name, order }  # one lane tree each
+IssueType  { id, name, color, icon? }                       # custom card types, editable in-app
+Tag        { id, name, color, icon? }                       # board vocabulary, optional icon
+Board      { id, name, band: team|program|portfolio, description,
+             linkedBoardIds?, initiativeTypes?, tags?, ... }
+BoardFlow  { id, boardId, kind: cards|initiatives, name, order,
+             description?, color?, icon? }                  # one lane tree each
 Lane       { id, boardId, flowId, parentId, order, name,     # recursive tree, inside one flow
-             orientation?, stage?, wipLimit?, kind?,        # stage lives on top-level columns
+             orientation?, stage?, wipLimit?, description?, kind?,  # Queue/Active is kind
              exitCriteria? }                                # criteria a card meets before leaving
-Item       { id, title, typeId, createdById?, assignee?, ... }   # no board/state/level field
-             criteriaChecks? }                              # ticks on exit criteria, stay with card
+Item       { id, title, description?, typeId, createdById?, initiativeTypeId?,
+             tagIds?, assignees?, priority?, targetStartDate?, targetEndDate?,
+             dueDate?, externalLabel?, externalUrl?, blocked?, blockedReason?,
+             archived?, discarded?, checklist?, criteriaChecks?, log? }  # no board/state/level field
 Edge       { decomposition | dependency | attribution }
 Placement  { id, boardId, itemId, laneId }                  # the card's board + cell
+Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, createdById? }
 ```
 
 ## Rules
@@ -71,6 +77,17 @@ Placement  { id, boardId, itemId, laneId }                  # the card's board +
     status, rollup, WIP or warning reads them.
     Templates carry none of this; copied cells and boards give their criteria fresh ids.
   - **All design actions live behind edit mode.**
+- **Files belong to cards.** An `Attachment` is a record of bytes kept by the server's storage — an
+  S3-compatible bucket or a local filesystem store — reached through a short-lived signed address,
+  never part of the workspace document. The workspace's read-only Files view indexes those records.
+- **Watching and notifications read one outbox.** `ItemWatch { userId, itemId, sinceSeq }` is a
+  person's interest in one item from a position; `InboxTarget { eventId, userId, kind }` addresses a
+  mention or an assignment/removal event to a person without requiring a watch. Both sit beside the
+  outbox (`outbound_events`) rather than forming a second history; the email digest reads the same
+  events. The inbox cursor (`inbox_cursor`) marks everything up to a position read.
+- **The demo keeps no second record.** A static browser derives Today, watches, the inbox and direct
+  notices from the workspace and item history; only the watch list, when watches began and the read
+  cursor are this browser's local state.
 - **A checklist point may name a person, a day and a time.** `ChecklistEntry { id, text, done,
   assigneeId?, dueDate?, doneAt? }`: the person is a `users` id, the day is `YYYY-MM-DD`, and
   `doneAt` (milliseconds) is stamped when the point is ticked and cleared when it is unticked. A

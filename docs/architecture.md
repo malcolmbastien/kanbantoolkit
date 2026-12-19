@@ -27,9 +27,10 @@ Two consequences:
 ## The boundary
 
 One deployment is one workspace. The workspace is the tenant, and every row of work names it:
-`boards`, `lanes`, `items`, `placements`, `edges`, `links`, `periods`, `objectives`, `key_results`,
-`board_templates`, `people`, `issue_types`, `item_log`. A trigger refuses an insert or an update that
-leaves `workspace_id` empty.
+`boards`, `board_flows`, `lanes`, `items`, `placements`, `edges`, `links`, `periods`, `objectives`,
+`key_results`, `board_templates`, `people`, `issue_types`, `item_log`, `attachments`,
+`board_activity`, `outbound_events`. A trigger refuses an insert or an update that leaves
+`workspace_id` empty.
 
 **Which workspace a request is about is decided by the session, never by the request.** `access.ts`
 resolves it from the caller's memberships; a workspace named in a path is honoured only when the
@@ -83,7 +84,7 @@ same client code reads the same feed. `LIVE=0` forces the poll, which is how CI 
 
 | | |
 | --- | --- |
-| **The database** | everything the server holds — accounts, sessions, boards, cards, history, the audit trail |
+| **The database** | everything the server holds — accounts, sessions, boards, cards, history, watches and inbox notices, attachments' records, the outbox and audit trail |
 | **The browser** | a copy of the workspace, a queue of edits not yet sent, snapshots of recent states, and the last account it saw |
 | **The environment** | provider credentials, the database path, the salt — never in the database, never in `dist/` |
 

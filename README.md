@@ -50,30 +50,50 @@ your browser. No account, nothing collected.
 ## Features
 
 - **Boards**
-  - One or more cards flows per board, stacked as bands, each with its own columns and limits.
-  - Drag a card between cells, or between the board's flows.
-  - Per-column WIP limits; a limit can tint the column, ask for a reason, or refuse the move.
-  - A default card type for new cards, and settings for name, description, band, linked
-    boards, card types, tags and initiative types.
-  - Edit mode for the board's structure, read mode for using it. Archive and unarchive.
-  - A **Detail** dial per board: Mini (colour tiles), Summary (the key facts) or Full (the whole
-    card), remembered in this browser and not a permission.
+  - One or more cards flows per board, stacked as bands, each with its own columns, limits,
+    description, name and order. Each flow may carry an optional colour and icon, and a team board
+    can rename its initiatives flow while its four typed sections stay fixed.
+  - Four fixed stages — Backlog, Not Started, In Progress and Done — that can be split into named
+    cells in columns or rows. Cells carry WIP limits and policies; cards-flow lanes can be marked
+    **Queue** or **Active** so flow efficiency counts working time rather than waiting.
+  - **Exit criteria** on a cell: the steps a card must tick before it moves forward. Criteria inherit
+    from parent lanes, show on the card face at every detail level, gate moves with a clear refusal
+    and drag preview, and record their ticks and unticking in the card history.
+  - A **Detail** dial per board: **Mini** (single status dot and hover reading), **Compact** (one
+    line per card), **Summary** (key facts) or **Full** (the whole card), remembered in this browser
+    and not a permission.
   - A **Connections** lens: every hierarchy and dependency edge between the items a board renders,
-    including boundary dependencies to the bottom band, drawn as red strings over the board. Off by
+    including boundary dependencies to the bottom band, drawn as strings over the board. Off by
     default and remembered per browser.
-  - Workspace Home lists every board by band, with a filter and a search; **Today** gathers a
-    Needs-attention-style My work review table over four signal tiles, a watched-cards table,
-    watched activity updates and recent boards, while **Files** lists every uploaded attachment
-    read-only with search, card/board links and Copy link.
+  - **Board settings** is a fixed-size tabbed dialog: **General**, **Cards**, **Initiatives**,
+    **Tags**, plus **Boards** for coordination boards and **Export** on team boards. Card types and
+    initiative kinds live on their own tabs, tags on Tags, and every vocabulary colour comes from
+    the shared set of eighteen named swatches; types, kinds, tags and flows may also carry a curated
+    icon.
+  - **Light, dark or system appearance**, remembered in this browser and never part of the
+    workspace.
+  - A **Board activity** stream of card created/updated/deleted events and design changes, with
+    agent-token attribution where a change came through the API.
+  - Workspace Home lists every board by band, with a filter and a search; **Today** shows recent
+    boards, the assigned-work pulse with **All issues** and four signal filters, the review table
+    ordered by planned start, watched cards, and watched activity; **Files** lists every uploaded
+    attachment read-only with search, card/board links and Copy link.
 - **Cards**
-  - Title, Markdown description, type, priority, assignees, tags, target dates and a due date.
-  - A link to where the work lives elsewhere — a ticket, a design, a page — kept as a reference: the
-    app never fetches it, and only `http`/`https` is stored.
-  - Sub-task checklists, comments on the card, and dependencies that clear when the other item
-    reaches Done.
-  - Mark a card blocked with a reason; give it a parent and children by dropping it on an initiative.
-  - The creator is recorded and cannot be changed afterwards.
-  - Bulk move, retype, assign, reparent, archive, discard or delete a selection.
+  - Title, rich Markdown description, type, priority, assignees, tags, target dates, due date, an
+    external link and a creation record that cannot be edited later.
+  - Inline `@` teammate tags and `#` card references in descriptions. Chips follow renames, card chips
+    show the target’s live derived status, and **Card mentions** / **Mentioned by** derive both
+    directions from the descriptions without stored links.
+  - Sub-task checklists with an optional person and due day; flat comments with `@` mentions;
+    dependencies that clear when the waiting item reaches Done; and a blocked callout that states the
+    reason once.
+  - A **Files** section for attachments, stored in an S3-compatible bucket or a local filesystem
+    depending on the deployment, with signed download links and a workspace-wide read-only index.
+  - Bulk selection with actions grouped into **Move**, **Triage**, **Organize** and **File**: move
+    to a lane or board, set type, priority, tags, due date and target dates, roll up to an
+    initiative, assign, clear assignees, archive/discard or delete.
+  - A card can be converted to an initiative while keeping its identity, links, history and
+    placement stage; promotions, moves and field edits all record history with who acted.
 - **Initiatives**
   - Status and percentage computed from the cards below, with no estimate or status of their own.
   - The section is derived from the rollup; the cell inside it is arranged by hand.
@@ -81,23 +101,26 @@ your browser. No account, nothing collected.
     initiative.
   - Health flags for blocked, waiting, stale, unowned, unplanned work below, and past target date.
 - **Views**
-  - Dashboard and timeline of a board's initiatives.
+  - Dashboard and timeline of a board's initiatives, including program swimlanes, child windows,
+    due-date diamonds and expandable child work.
   - Flow metrics on team boards: lead and cycle time, throughput, distributions, weekly ranges,
-    aging and WIP by age, net flow, a two-way service level and a forecast.
-  - Strategy map on portfolio boards: objectives, key results, the initiatives that serve them, and
-    coverage gaps. An objective's completeness comes from the work below it.
+    aging and WIP by age, net flow, flow efficiency, a two-way service level and a forecast.
+  - Strategy map on portfolio boards: objectives, key results, the initiatives that serve them,
+    coverage gaps and the **Portfolio at a glance** coverage/risk table. An objective's completeness
+    comes from the work below it.
   - Archive of completed and discarded work, with restore; finished cards are filed a week after
     they are done.
-  - My work for the signed-in person, an inbox for the cards and initiatives you watch, search
-    across every board, and a command palette.
-  - A watch starts when you make it: the earlier record stays on the card, and the inbox shows only
-    what happens next — moved, blocked, edited, commented, filed, a due-date change or an initiative's
-    health. Mentions, assignments and removals also reach the named person's inbox without a watch.
-    Mark all read; a deleted item drops out rather than leaving a dead link.
+  - **My work** for the signed-in person, including **Mentions** from comments and description tags;
+    search across every board; a command palette; and saved filters kept per device.
+  - An **inbox** for the cards and initiatives you watch: the earlier record stays on the card, and
+    the inbox shows what happens next — moved, blocked, edited, commented, filed, a due-date change
+    or an initiative's health. Mentions in comments or descriptions, assignments and removals also
+    reach the named person's inbox without a watch. **Mark all read** moves the cursor; a deleted
+    item drops out rather than leaving a dead link.
   - The palette also acts on the open card: assign to me, move to Done, block with a reason, watch,
     set the due date or open the panel, through the same rules the board enforces.
-  - Filters for text, type, assignee or unassigned, priority, tags, blocked, overdue, due soon and
-    initiative. Saved filters and collapsed columns, kept per device.
+  - Filters for text, type, assignee or unassigned, priority, tags, blocked, overdue, due soon, late
+    start, unowned, age and initiative; with Dim or Hide modes and saved sets.
   - The address bar names the board, the view and the open card, so a link can be shared.
 - **Accounts and collaboration** (instance)
   - Viewer, editor and administrator roles, checked on every request.
@@ -110,10 +133,15 @@ your browser. No account, nothing collected.
     mentions, due work and watched initiatives at risk, with a tokenized unsubscribe link and a
     preferences link. One message per period, computed at send time, and only when the operator
     configured a relay — no third-party mail service and no tracking pixel.
+  - Agent attribution across card history, board activity and profile: a change made through a token
+    names the token and provider beside the person whose account acted.
 - **Data**
-  - Export the workspace as JSON and import it back; export a board's cards as CSV.
-  - Back up and restore the SQLite file from the command line.
-  - Templates of a board's flows, columns and limits.
+  - Import a board from a Trello JSON export, Jira CSV or plain CSV through a mapping and preview
+    step, without uploading the file to the server; export the whole workspace as JSON and import it
+    back; export a board's cards as CSV.
+  - Back up and restore the SQLite file from the command line or from Admin, including a guarded
+    upload path for a restore on the next boot.
+  - Templates of a board's flows, columns, limits and Queue/Active marks.
   - Browser snapshots, a warning when storage is full, and quarantine of saved data a build cannot
     read.
 - **Running it and machine access**

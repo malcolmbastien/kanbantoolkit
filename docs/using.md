@@ -6,9 +6,9 @@ This page covers the application from the outside: the workspace, a board, a car
 
 The **Kanban Toolkit** button at the top left returns to **Workspace Home**: every board in the organisation,
 grouped by type (team, program, portfolio), with a type filter and a search. **New board**
-makes one. **Import board…** brings a Trello export or a Jira CSV in as one new board, with a
-mapping step for lists, people and types — [Importing a board](import.md) explains the files and
-what is created.
+makes one. **Import board…** brings a Trello export, a Jira CSV or a plain CSV in as one new board,
+with a mapping and preview step for lists, people and types — [Importing a board](import.md)
+explains the files and what is created.
 
 **Workspace Home** opens **Today** and **Files** (`view=today` and `view=files`) from their own
 **Workspace views** section below the header, apart from the board actions; they are not in the
@@ -32,6 +32,14 @@ buttons go to the work, and **Copy link** copies the absolute attachment link. U
 deleting files stays on the card's **Files** section, and the view explains when the instance has no
 file storage.
 
+<img src="img/guide/today-view.webp" alt="The Today view: Recent boards above My work with the All issues, Open cards, Due this week, Overdue and Blocked tiles, the review table, watched cards and watched updates" width="1100">
+
+*Today reads the current person’s week in one place: what is planned, what is late or blocked, and the cards they watch.*
+
+<img src="img/guide/files-view.webp" alt="The workspace Files view: a search field and a file row for launch-notes.pdf showing its type, card and board with Open card, Copy link and board controls" width="1000">
+
+*Files is a read-only index of attachments across the workspace; opening a file goes through its signed download address.*
+
 The rows above the band filter on Workspace Home are **yours**: a star on a board card keeps it
 under **Favourites**, and a favourite steps aside while you search the full list or read the
 templates. **Recent boards** live on **Today**, not here; they and Favourites are this browser's —
@@ -51,6 +59,10 @@ button in the top bar, to the right of **Board settings**, steps through **Syste
 **Dark**, its icon shows the answer in force, and the command palette takes each by name
 ("Appearance: Dark"). On a narrow window the same choice is in **More**. The choice is this browser's — it survives a reload, and it is not part of
 the workspace, so an export does not carry it and resetting the demo does not change it.
+
+<img src="img/guide/board-dark.webp" alt="The Team Atlas board in the dark appearance: light text on dark surfaces, with the same column colours, cards and top bar controls" width="1100">
+
+*The dark appearance keeps each colour’s role and shortens the light; the board reads the same.*
 
 The top-bar field is a **jump**. **Search** in the board's view switcher is the **reading**: the same
 words, but scoped to this board's live work. A row opens the card and leaves the results behind it. The
@@ -82,6 +94,10 @@ swaps in one row for colour, icon and name, committed together on **Save** — a
 cards still wear warns that it will be removed from all of them, then does exactly that.
 Only the tabs a board can act on are shown, and changes are saved as
 you edit.
+
+<img src="img/guide/board-settings.webp" alt="Board settings on its Cards tab: the stable-size dialog with tabs for General, Cards, Initiatives, Tags and Export, card types with their colours and icons, and the New card type control" width="1000">
+
+*Board settings keeps one window size across tabs; card types, initiative kinds and tags live on their own lists.*
 
 The **Detail** dial in the board’s secondary bar — beside **Archive done** and **Filters** — chooses
 how much of a card the board draws — **Mini**, **Compact**, **Summary** or **Full**. Compact is
@@ -210,6 +226,10 @@ cell and the unticked criteria; it dismisses itself after a short timer, or soon
 pressed, a criterion is ticked or the card is opened. Ticking or unticking a criterion adds an
 entry to the card's **Flow & History** naming the criterion, with who and when. Templates carry no
 exit criteria.
+
+<img src="img/guide/exit-criteria.webp" alt="A Full card in Backlog with its Exit criteria section below the footer, showing 0/1 and a tickable Ready for review row" width="680">
+
+*At Full detail the cell’s exit criteria sit below the card footer; a row ticks in place and the counts turn emerald when complete.*
 
 <kbd>Shift</kbd>-click cards to select several. Dragging any card in the selection moves the whole
 group to the cell it is dropped in, with the grabbed card at the drop point and the rest following
