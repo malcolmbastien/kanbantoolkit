@@ -1281,13 +1281,6 @@ describe('store actions', () => {
     expect(s().items.find((i) => i.id === 'st-email')?.resolvedAt ?? null).toBeNull()
   })
 
-  it('Archive done archives the board\'s resolved cards', () => {
-    s().archiveDoneOnBoard('b-atlas')
-    expect(s().items.find((i) => i.id === 'st-signup-design')?.archived).toBe(true)
-    // a card that is not Done is untouched
-    expect(s().items.find((i) => i.id === 'st-email')?.archived ?? false).toBe(false)
-  })
-
   it('auto-archive files Done items once they have been finished a week', () => {
     const done = laneByName('b-atlas', 'Done')
     // One past the week, one inside it: the boundary is the rule, so both are asserted.
@@ -1916,6 +1909,24 @@ describe('store actions', () => {
     expect(s().connectionScopeId).toBe(null)
     s().openItem('st-email')
     expect(s().panelTab).toBe('overview')
+  })
+
+  it('an initiative’s hierarchy badge scopes the lens and keeps its drawer closed', () => {
+    s().selectBoard('b-atlas')
+    s().openItemDependencies('init-signup')
+    expect(s().selectedItemId).toBe(null)
+    expect(s().connectionScopeId).toBe('init-signup')
+
+    // Pressing it again clears the scoped lens; no drawer was ever opened.
+    s().openItemDependencies('init-signup')
+    expect(s().selectedItemId).toBe(null)
+    expect(s().connectionScopeId).toBe(null)
+
+    // A card drawer open beside it is closed so the board's hierarchy stays visible.
+    s().openItem('st-email')
+    s().openItemDependencies('init-signup')
+    expect(s().selectedItemId).toBe(null)
+    expect(s().connectionScopeId).toBe('init-signup')
   })
 
   it('the same connections badge closes its drawer and scoped reading', () => {
@@ -3978,24 +3989,25 @@ describe('the flows of a board', () => {
     expect(archiveOutcome(open, graph())).toBe('discarded')
   })
 
-  it('archive-done and auto-archive span every flow on the board', () => {
+  it('auto-archive spans every flow on the board', () => {
     const support = s().addCardsFlow('Support')!
     const supportDone = leafLanes(s().lanes, support).find((l) => l.stage === 'done')!
     const cardsDone = leafLanes(s().lanes, flow('b-atlas')).find((l) => l.stage === 'done')!
 
-    // One done card in each flow: the board's "Archive done" is the board's, not a flow's.
+    // One done card in each flow, both past the week: a finished card files itself wherever it sat.
     s().moveCard('st-signup-form', 'b-atlas', supportDone.id)
     s().moveCard('st-email', 'b-atlas', cardsDone.id)
-    s().archiveDoneOnBoard('b-atlas')
-    expect(s().items.find((i) => i.id === 'st-signup-form')?.archived).toBe(true)
-    expect(s().items.find((i) => i.id === 'st-email')?.archived).toBe(true)
-
-    // Auto-archive reads the same stage: a card finished in the second flow is eligible too.
     s().moveCard('st-sso', 'b-atlas', supportDone.id)
     useStore.setState({
-      items: s().items.map((i) => (i.id === 'st-sso' ? { ...i, resolvedAt: Date.now() - 8 * 86_400_000 } : i)),
+      items: s().items.map((i) =>
+        ['st-signup-form', 'st-email', 'st-sso'].includes(i.id)
+          ? { ...i, resolvedAt: Date.now() - 8 * 86_400_000 }
+          : i,
+      ),
     })
     s().runAutoArchive()
+    expect(s().items.find((i) => i.id === 'st-signup-form')?.archived).toBe(true)
+    expect(s().items.find((i) => i.id === 'st-email')?.archived).toBe(true)
     expect(s().items.find((i) => i.id === 'st-sso')?.archived).toBe(true)
   })
 
@@ -4725,7 +4737,14 @@ describe('the home’s shortcuts', () => {
 describe('watching, and the demo inbox', () => {
   beforeEach(() => {
     resetToFixture()
-    useStore.setState({ meUserId: 'u-mb' })
+    useStore.setState({
+      meUserId: 'u-mb',
+      watchedItemIds: [],
+      watchStartedAt: {},
+      inboxReadAt: 0,
+      inboxRows: [],
+      inboxUnread: 0,
+    })
   })
 
   it('subscribes the creator, and nobody else by default', () => {
@@ -4761,7 +4780,9 @@ describe('watching, and the demo inbox', () => {
     expect(s().inboxRows.filter((row) => row.itemId === 'st-email')).toEqual([])
     expect(s().watchStartedAt['st-email']).toBeGreaterThan(0)
 
+    s().setUser('u-rk')
     s().addLogNote('st-email', 'A note written after the watch.')
+    s().setUser('u-mb')
     s().recomputeInbox()
     const rows = s().inboxRows.filter((row) => row.itemId === 'st-email')
     expect(rows.map((row) => row.type)).toEqual(['item.noted'])
@@ -4769,7 +4790,9 @@ describe('watching, and the demo inbox', () => {
 
   it('reads the watched items’ histories as an inbox, and mark-all-read moves the cursor', () => {
     s().setWatching('st-email', true)
+    s().setUser('u-rk')
     s().addLogNote('st-email', 'A note worth seeing.')
+    s().setUser('u-mb')
     s().recomputeInbox()
 
     const row = s().inboxRows.find((entry) => entry.type === 'item.noted')
@@ -4790,6 +4813,26 @@ describe('watching, and the demo inbox', () => {
   it('keeps the list this browser watches, and replaces it with an account’s answer', () => {
     s().replaceWatches(['st-email', 'st-email', 3 as unknown as string])
     expect(s().watchedItemIds).toEqual(['st-email'])
+  })
+
+  it('keeps the demo person’s own updates and direct notices out of their inbox', () => {
+    s().selectBoard('b-atlas')
+    s().setWatching('st-email', true)
+    s().addLogNote('st-email', 'A note I wrote to myself, @Maya Blake', ['u-mb'])
+    s().addAssignee('st-email', 'u-mb')
+    s().setItemFields('st-email', { assignees: [] })
+    s().recomputeInbox()
+    expect(s().inboxRows).toEqual([])
+    expect(s().inboxUnread).toBe(0)
+
+    // Somebody else's note is news, and mentions of this person are still addressed directly.
+    s().setUser('u-rk')
+    s().addLogNote('st-email', 'Please review, @Maya Blake', ['u-mb'])
+    s().setUser('u-mb')
+    s().recomputeInbox()
+    expect(s().inboxRows.find((row) => row.type === 'item.noted')).toMatchObject({
+      direct: 'mentioned',
+    })
   })
 
   it('addresses demo mention and assignment notices to the named person without a watch', () => {

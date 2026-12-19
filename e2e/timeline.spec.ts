@@ -296,6 +296,52 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   await expect(page.locator('[data-item-panel]')).toBeVisible()
 })
 
+test('an empty timeline paints its message above the weekend columns', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+
+  // Remove every date so the board keeps its initiatives but lays none on the axis.
+  const changed = await page.evaluate(() => {
+    const raw = localStorage.getItem('kanbantoolkit-state-v3')
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as { state?: { items?: Array<Record<string, unknown>> } }
+    const items = parsed.state?.items
+    if (!Array.isArray(items)) return false
+    for (const item of items) {
+      delete item.targetStartDate
+      delete item.targetEndDate
+      delete item.dueDate
+    }
+    localStorage.setItem('kanbantoolkit-state-v3', JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+
+  await page.goto('/app?board=b-atlas&view=timeline')
+  const empty = page.locator('[data-timeline-empty]')
+  await expect(empty).toBeVisible()
+  await expect(empty).toContainText('Nothing is dated yet')
+
+  // Where a weekend column runs behind the message, the message is still the top element there.
+  const painted = await page.evaluate(() => {
+    const message = document.querySelector<HTMLElement>('[data-timeline-empty]')
+    const text = message?.querySelector('p')
+    if (!message || !text) return { tested: false, above: false }
+    const box = text.getBoundingClientRect()
+    const weekend = [...document.querySelectorAll<HTMLElement>('[data-timeline-body] > .bg-slate-50')].find((column) => {
+      const rect = column.getBoundingClientRect()
+      return rect.right > box.left && rect.left < box.right
+    })
+    if (!weekend) return { tested: false, above: false }
+    const rect = weekend.getBoundingClientRect()
+    weekend.style.pointerEvents = 'auto'
+    const top = document.elementFromPoint(Math.max(rect.left, box.left) + 4, box.top + box.height / 2)
+    return { tested: true, above: Boolean(top && message.contains(top)) }
+  })
+  expect(painted.tested).toBe(true)
+  expect(painted.above).toBe(true)
+})
+
 test('the axis begins and ends on the work, and the last milestone labels inward', async ({ page }) => {
   await page.goto('/app?board=b-delivery&view=timeline&zoom=wide')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()

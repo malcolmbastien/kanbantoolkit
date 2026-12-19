@@ -938,7 +938,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   })}
 
                   {layout.rowCount === 0 && (
-                    <div className="flex h-full items-center justify-center px-4">
+                    <div data-timeline-empty className="relative z-10 flex h-full items-center justify-center px-4">
                       <p className="text-meta text-slate-600">
                         Nothing is dated yet — every initiative here is in the tray below.
                       </p>

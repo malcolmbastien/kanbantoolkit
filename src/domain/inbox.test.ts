@@ -281,15 +281,66 @@ describe('the inbox', () => {
     expect(inboxSentence(rows[2])).toBe('Noah mentioned you in the description of Rebuild the signup form')
     // Another person receives none of these, because nobody watches the card.
     expect(demoInboxRows({ ...base, userId: 'u-noah' })).toEqual([])
-    // A watcher who was not named still sees the card's edits in neutral words.
-    const watched = demoInboxRows({
-      ...base,
-      userId: 'u-noah',
+    // The author of every entry still gets nothing for her own acts, even while watching.
+    expect(
+      demoInboxRows({
+        ...base,
+        userId: 'u-noah',
+        watchedItemIds: ['i-signup'],
+        watchStartedAt: { 'i-signup': 0 },
+      }),
+    ).toEqual([])
+  })
+
+  it('keeps a demo person’s own watched changes and direct notices out of their inbox', () => {
+    const item = card({
+      description: 'Ask [Maya](user:u-maya) to check.',
+      log: [
+        { id: 'l1', at: 10, kind: 'created', by: 'u-maya' },
+        { id: 'l2', at: 20, kind: 'moved', by: 'u-maya', boardId: 'b-atlas', toStage: 'done' },
+        { id: 'l3', at: 30, kind: 'noted', note: 'My own note, @Maya', by: 'u-maya', mentions: ['u-maya'] },
+        {
+          id: 'l4',
+          at: 40,
+          kind: 'edited',
+          note: 'description edited',
+          by: 'u-maya',
+          mentionsAdded: ['u-maya'],
+        },
+        { id: 'l5', at: 50, kind: 'noted', note: 'Noah says hello', by: 'u-noah' },
+        { id: 'l6', at: 60, kind: 'noted', note: 'Mentions Maya', by: 'u-noah', mentions: ['u-maya'] },
+        {
+          id: 'l7',
+          at: 70,
+          kind: 'edited',
+          note: 'assignees: nobody → Maya',
+          by: 'u-maya',
+          assigneesAdded: ['u-maya'],
+        },
+        {
+          id: 'l8',
+          at: 80,
+          kind: 'edited',
+          note: 'assignees: Maya → nobody',
+          by: 'u-maya',
+          assigneesRemoved: ['u-maya'],
+        },
+      ],
+    })
+    const rows = demoInboxRows({
+      users,
+      boards: [{ id: 'b-atlas', name: 'Team Atlas', band: 'team', description: '' }],
+      lanes: [],
       watchedItemIds: ['i-signup'],
       watchStartedAt: { 'i-signup': 0 },
+      readAt: 0,
+      userId: 'u-maya',
+      items: [item],
     })
-    expect(watched.length).toBeGreaterThan(0)
-    expect(watched.every((row) => row.direct === undefined)).toBe(true)
+    expect(rows.map((row) => row.id)).toEqual(['l6', 'l5'])
+    expect(rows[0]).toMatchObject({ type: 'item.noted', actor: 'Noah', direct: 'mentioned' })
+    expect(rows[1]).toMatchObject({ type: 'item.noted', actor: 'Noah' })
+    expect(rows[1].direct).toBeUndefined()
   })
 
   it('reads a description tag seeded without an edit event and keeps the assignment history once read', () => {

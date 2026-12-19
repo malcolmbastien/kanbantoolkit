@@ -14,8 +14,10 @@
  * (migration 44): a UUID is a contract with a receiver, and a reader needs an order.
  *
  * Nothing here is a permission. The route asks only for `board.read`, which is what a Viewer has,
- * and every event is filtered to a watched item or an event addressed to the caller. The inbox is
- * always the caller's own: no route takes a person id from a request.
+ * and every event is filtered to a watched item or an event addressed to the caller. Events the
+ * caller made themselves are never addressed back to them — a person knows what they just did,
+ * and the unread count is about what happened to their work. The inbox is always the caller's own:
+ * no route takes a person id from a request.
  */
 
 import { Hono } from 'hono'
@@ -61,8 +63,8 @@ function pageSize(asked: unknown): number {
  * write, so callers keep the same "a receiver's problem is not the card's" rule the events use.
  *
  * The watch starts at the outbox as it is **before** the event this write is about to emit, so the
- * change that caused the watch (the create, the assignment, the note) is the first thing the person
- * sees — and the card's earlier history is not.
+ * card's earlier history is not news — only later changes are. The causing event is the reader's
+ * own act and is filtered from their inbox like any other change they made.
  */
 /** The last position written in a workspace. A watch made now begins after it. */
 async function currentSeq(db: Database, workspaceId: string): Promise<number> {
@@ -207,6 +209,7 @@ export async function readInbox(
        LEFT JOIN inbox_targets t
          ON t.workspace_id = e.workspace_id AND t.event_id = e.id AND t.user_id = ?2
       WHERE e.workspace_id = ?1
+        AND (e.actor_id IS NULL OR e.actor_id <> ?2)
         AND (
           t.user_id IS NOT NULL
           OR EXISTS (
@@ -224,6 +227,7 @@ export async function readInbox(
     `SELECT COUNT(*) AS n FROM outbound_events e
        JOIN items i ON i.id = e.item_id AND i.workspace_id = e.workspace_id
       WHERE e.workspace_id = ?1 AND e.seq > ?3
+        AND (e.actor_id IS NULL OR e.actor_id <> ?2)
         AND (
           EXISTS (
             SELECT 1 FROM inbox_targets t

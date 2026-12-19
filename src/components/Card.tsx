@@ -985,11 +985,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
 
         {summaryStages && (
           <div className="px-card-pad pt-0.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-micro leading-4 text-slate-500">
-                {summaryStages.total} {summaryStages.total === 1 ? 'item' : 'items'} below
-              </span>
-              {summaryPercent !== undefined && (
+            {summaryPercent !== undefined && (
+              <div className="flex items-center justify-end gap-2">
                 <span
                   className="text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
                   data-percent-tone={summaryPercent >= 100 ? 'done' : summaryPercent > 0 ? 'moving' : 'none'}
@@ -997,8 +994,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 >
                   {summaryPercent}%
                 </span>
-              )}
-            </div>
+              </div>
+            )}
             <StageProgressBar counts={summaryStages} className="mt-0.5" />
           </div>
         )}

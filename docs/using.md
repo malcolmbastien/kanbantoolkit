@@ -55,7 +55,7 @@ would be refused is not offered. The search field beside it searches every board
 description and comment, and shows the line that matched.
 
 The app is drawn **light or dark**. It follows your device until you say otherwise: the appearance
-button in the top bar, to the right of **Board settings**, steps through **System**, **Light** and
+button in the top bar, to the right of **Keyboard shortcuts**, steps through **System**, **Light** and
 **Dark**, its icon shows the answer in force, and the command palette takes each by name
 ("Appearance: Dark"). On a narrow window the same choice is in **More**. The choice is this browser's — it survives a reload, and it is not part of
 the workspace, so an export does not carry it and resetting the demo does not change it.
@@ -89,7 +89,10 @@ the tabs open on the lists themselves. A card type can
 also carry an icon, picked from a popover beside its colour and cleared to none; it stands beside
 the type's name on every card that carries the type, and a type with none reads exactly as before.
 A tag may carry one too, from the same popover on the **Tags** tab, standing beside the tag's name
-on the card, in the drawer and in the tag picker. A tag is edited like a card type — its pencil
+on the card, in the drawer and in the tag picker. Wherever a card type, initiative kind or tag is
+listed or chosen with an icon, that icon is drawn in the entry’s colour in place of the colour dot —
+one mark, never both the dot and the icon. An entry with no icon keeps its colour dot. A tag is
+edited like a card type — its pencil
 swaps in one row for colour, icon and name, committed together on **Save** — and deleting a tag
 cards still wear warns that it will be removed from all of them, then does exactly that.
 Only the tabs a board can act on are shown, and changes are saved as
@@ -99,8 +102,8 @@ you edit.
 
 *Board settings keeps one window size across tabs; card types, initiative kinds and tags live on their own lists.*
 
-The **Detail** dial in the board’s secondary bar — beside **Archive done** and **Filters** — chooses
-how much of a card the board draws — **Mini**, **Compact**, **Summary** or **Full**. Compact is
+The **Detail** control in the board’s secondary bar chooses how much of a card the board draws —
+**Mini**, **Compact**, **Summary** or **Full**. Compact is
 one line per card (title, colour edge, due day and first person), for reading a long column at a
 glance; Mini is a colour tile whose single top-right dot is orange-amber for a warning and red when
 blocked. Hover or focus a Mini tile or a Compact row to read the card it stands for. It is one person's reading,
@@ -131,7 +134,9 @@ never named. [Reading a board](reading-a-board.md#board-activity) has the readin
 The same secondary bar has a **Connections** toggle. It
 is a reading aid: off whenever a board is loaded, and it does not change the work or intercept a
 click. A card's drawer adds a **Connections** button that narrows the same lens
-to that item's own strings until the drawer closes or the board changes.
+to that item's own strings until the drawer closes or the board changes. An initiative card's
+hierarchy and connections badge scopes the same lens to that initiative without opening the side
+drawer, so its hierarchy stays in view; pressing it again clears the scope.
 
 Every board has four fixed stages: **Backlog**, **Not Started**, **In Progress** and **Done**. The
 stage belongs to the column, so a card's status is never a word somebody chose; the shape inside a
@@ -159,13 +164,23 @@ serve them; its navigation is **Board** alone, because the dashboard, timeline a
 work a portfolio does not hold itself.
 
 The top bar is **one line at every window width**, so the board never loses height to its own
-navigation. It measures its own row: the views keep their
-**names** for as long as the row has room for them, the action labels are the first to go, and
-only when the names themselves no longer fit does each control fall back to its icon — with the
-same words in its tooltip and its accessible name. The three secondary actions (**Keyboard
-shortcuts**, **Edit layout**, **Board settings**) step into a **More actions** menu on a narrow window.
-Where the views still cannot fit, that part of the bar scrolls sideways rather than wrapping, and
-it keeps the board switcher at its head.
+navigation. It carries the board switcher, the views, the inbox and search, and the appearance and
+account controls. It measures its own row: the views keep their **names** for as long as the row
+has room for them, and only when the names themselves no longer fit does each fall back to its
+icon — with the same words in its tooltip and its accessible name. **Keyboard shortcuts** and
+appearance step into a **More actions** menu on a narrow window. Where the views still cannot fit,
+that part of the bar scrolls sideways rather than wrapping, and it keeps the board switcher at its
+head.
+
+The board's own actions live just below, in its **secondary bar**: **New card** (with its workflow
+chooser when the board has more than one cards flow), **New initiative**, **Edit layout** and
+**Board settings** sit beside **Detail**, **Connections**, **Activity** and **Filters**. In
+**Edit layout**, **Save** and **Cancel** replace them there. The create buttons keep their words
+instead of shrinking to icons. The bar never wraps, even when a side drawer takes part of the
+width: the **Detail** dial steps down to its named button, and the reading and design controls
+fall back to their icons while keeping their tooltips and accessible names. On a wide window that
+**Detail** button opens a small anchored menu of the four levels; on a phone it opens the detail
+sheet.
 
 A board carries **flows**, each a set of those four columns. It has exactly one **initiatives** flow and **one or more cards flows**: the team's own. Two columns named Backlog can mean different things on different flows, so each
 band names its flow, and a card belongs to exactly one of them.
@@ -231,7 +246,8 @@ exit criteria.
 
 *At Full detail the cell’s exit criteria sit below the card footer; a row ticks in place and the counts turn emerald when complete.*
 
-<kbd>Shift</kbd>-click cards to select several. Dragging any card in the selection moves the whole
+<kbd>Shift</kbd>-click cards to select several; the wide card menu does not repeat **Select**.
+Dragging any card in the selection moves the whole
 group to the cell it is dropped in, with the grabbed card at the drop point and the rest following
 it; the selection stays active. A group move goes through the same WIP policy as one card, and a
 group the lane cannot take is refused whole rather than half-moved. The bulk bar groups its actions into **Move** (lane and board), **Triage** (type, priority, tags
@@ -328,8 +344,10 @@ next is news. Watching is not a permission: a Viewer can watch
 too. The **bell in the top bar** opens the inbox, newest first: what changed on the work you watch
 and notices addressed to you directly — a comment or description mention, being assigned to a card,
 or being removed from it — with the board and column, and a row opens the card where it lives.
-A direct notice needs no watch, is not repeated when you already watch the card, and is read by the
-same cursor: **Mark all read** moves it. An instance keeps the watch list and the cursor with the
+Your own changes never arrive in your inbox or raise its unread count, even when you watch the card
+or name yourself; the inbox is about what happened to your work. A direct notice needs no watch, is
+not repeated when you already watch the card, and is read by the same cursor: **Mark all read**
+moves it. An instance keeps the watch list and the cursor with the
 account; a static build keeps both in this browser. Notifications are about cards and initiatives
 you watch or notices that name you — there is no board or filter subscription. A person may also
 turn email on in **Your profile → Email delivery**, choosing *as it happens*, *daily* or *weekly*;
@@ -348,7 +366,10 @@ done.
 
 Its **section** — Backlog, Not Started, In Progress, Done — is derived from that rollup; the **cell**
 inside the section is where a person arranged it. Dragging an initiative moves it within its section.
-Its parent is set from **Change parent** in the panel or **Set parent…** in the card menu.
+Its parent is set from **Change parent** in the panel or **Set parent…** in the card menu. **Set
+parent…** accepts any visible initiative the hierarchy rule allows, including a linked band's
+initiative on a programme board. While a parent or child pick is running, the card menu stays closed
+until the pick finishes, Escape cancels it, or its Cancel button ends it.
 
 ## The views
 
@@ -368,9 +389,10 @@ Its parent is set from **Change parent** in the panel or **Set parent…** in th
   The grid is one line per day with the weeks and months a shade stronger. The axis begins on the
   earliest dated work and ends on the latest, so it does not open on blank days before the plan; the
   first and last month headers cover only the days inside that span, and a milestone on the final day
-  labels itself to the left so its name stays in the grid. The zoom switch shows
-  **Compact**, **Normal** and **Wide** at once; **Today** scrolls back to today, and a board opens
-  centered on today when today is inside its dates. On a **Program** board the timeline goes below
+  labels itself to the left so its name stays in the grid. When no initiative has a date yet, the
+  current-month axis still draws and its empty message sits above the weekend shading rather than
+  behind it. The zoom switch shows **Compact**, **Normal** and **Wide** at once; **Today** scrolls
+  back to today, and a board opens centered on today when today is inside its dates. On a **Program** board the timeline goes below
   the board's top-level initiatives: each heads a collapsible swimlane, guides in the frozen column
   tie every child to its parent, and every dated descendant — a nested initiative or a team card —
   sits on an indented row beneath it, naming the board that carries it. An initiative with work
@@ -393,7 +415,8 @@ Its parent is set from **Change parent** in the panel or **Set parent…** in th
   asks first. The archive keeps that one fact, not the column the work sat in, and either item can
   be restored. A child cannot be restored while its parent is still filed away; restore the parent
   first. Finished work is filed automatically a week after it is done — one rule for every board,
-  and not a setting.
+  and not a setting. There is no board-wide **Archive done** button: a card is archived or
+  discarded from its own menu, or finished work files itself automatically.
 
 **My work** sits under your name in the top right and opens as a second right-hand sidebar beside the
 board. Clicking a card opens its item panel

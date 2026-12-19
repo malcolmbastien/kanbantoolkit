@@ -118,6 +118,11 @@ task-master list            # terminal 2
   write (`setParents`): the same rule is judged for every item *before* anything is written, so a
   selection that would cycle refuses as a whole rather than half-applying, and it offers only the
   candidates it would accept — a target that is listed is a target the operation takes.
+  The card menu's **Set parent…** is the same rule with a click: every visible initiative `canSetParent`
+  accepts lights up, including a linked band's initiative on a programme board, and a pick that is
+  running suppresses the card menu (`openCardMenu` refuses while `parentPickId` or `childPickId` is set)
+  until a target, Escape or Cancel ends it. The wide context menu has no **Select** command — Shift-click
+  starts a multi-selection — while the touch sheet keeps **Select** because a finger has no Shift.
   The gesture is decided by `PointerEvent.pointerType`, never by the screen: a mouse drags after 5 px, a
   finger scrolls until it has pressed and held 350 ms within 10 px, which lifts the card
   (`src/domain/touchLift.ts`, `src/lib/useCardLift.ts`). A lifted card held at a flow's edge pages to the
@@ -135,7 +140,9 @@ task-master list            # terminal 2
   (`inbox_cursor`). Those rows say "you" — mentioned you in a comment/description, assigned you to
   the card, removed you from it — while a watcher's row keeps the neutral sentence. The demo derives
   the same rows from the item's history (`ItemLogEntry.assigneesAdded`, `assigneesRemoved`,
-  `mentionsAdded`); no second notification history is stored.
+  `mentionsAdded`); no second notification history is stored. A person's own changes never appear
+  in their inbox or unread count, whether watched or addressed to them directly — the server filters
+  by `actor_id`, and the demo checks the history entry's `by`; events with no actor remain news.
 - **An item's identity is its `id`, and that is the app's own business.** Edges, placements, the
   log and the URL all point at it; no surface prints it. There is no derived *display reference*:
   a `USER6` numbered from an item's position changes when a card is added or a type changes, so it
@@ -157,7 +164,9 @@ task-master list            # terminal 2
 - **Issue types are labels + colour + an optional icon.** The icon is a key into the curated set
   (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour; absent or unknown draws
   nothing, and it affects nothing derived. Columns come from a board's lane tree, never from
-  the type. Never add a lifecycle to `IssueType`.
+  the type. Never add a lifecycle to `IssueType`. A vocabulary mark with an icon draws the icon in
+  its colour in place of the colour dot — card types, initiative kinds and tags never show both
+  the dot and the icon (`VocabularyMark`), and a missing or unknown icon falls back to the dot.
 - **Vocabulary colours come from one named palette.** `VOCABULARY_SWATCHES` is the shared set of
   eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
   Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — offered for workflow marks, card types,
@@ -243,6 +252,19 @@ task-master list            # terminal 2
   about size, not deadlines. A due date affects nothing derived — not status, rollup, WIP or a
   dependency — so it is stored, and the overdue/soon reading is derived on every render
   (`src/domain/due.ts`, `DUE_SOON_DAYS`) and never written down.
+- **Board actions live in the board's secondary bar.** On wide windows, **New card**, **New
+  initiative**, **Edit layout**, **Board settings**, and **Save**/**Cancel** during Edit layout
+  sit in the board's secondary bar (`BoardActions.tsx`, inside `BoardView`), keeping their visible
+  words. The top bar holds the board switcher, view tabs and global tools — inbox, workspace
+  search, shortcuts, appearance and account — so `useBarWords` sheds only view labels when the row
+  is tight. A short-wide window keeps the same board actions in its one-row secondary bar; the
+  phone top bar keeps **New** and **More**, including Board settings and Edit board. Appearance
+  stays in the top bar among its right-hand actions, after Keyboard shortcuts where shown. The
+  secondary bar never wraps: when a side drawer narrows the board, Detail becomes a button and the
+  reading/design controls fall back to icons with their tooltips and names, while the create
+  buttons keep their words. That compact Detail button opens an anchored popover menu on a wide
+  window and the existing sheet on a phone. There is no bulk Archive done control on any board or
+  sheet: finished work files automatically or an item is archived/discarded from its own menu.
 - **Placement is explicit**: a card's board + cell is a `Placement` record (one per board).
 - **Boards show initiatives**: a board's flow renders items of the **Initiative** issue type,
   placed by rollup (card children are drill-in). **Only a board that renders cards flows makes
@@ -281,7 +303,12 @@ task-master list            # terminal 2
   is a choice and not a set: mapping one that already serves another *moves* it, the same shape as
   `setParent` and a board's kind, and `setAttribution` is the one door that keeps it.
   `okrCoverage` surfaces the two gaps: a root initiative in the portfolio's remit with no objective,
-  and an objective with no initiative.
+  and an objective with no initiative. In a card's **Relationships → Rolls up to**, an objective
+  row links to the portfolio board that reads objectives — the current portfolio, else the first
+  active one (`portfolioBoardFor`) — and scrolls to that objective; with no portfolio it stays
+  disabled. An initiative card's hierarchy/connections badge scopes the Connections lens without
+  opening the drawer; a card's dependency badge still opens Relationships. At **Summary**, an
+  initiative's progress bar and percentage show without an item-count line.
 - **A key result is a statement, not a measurement.** It is an id, an objective and a line of
   text — what the objective means, in the words of the people who set it — and nothing else. A
   number entered by hand cannot be connected to the work, so it can disagree with the work and no

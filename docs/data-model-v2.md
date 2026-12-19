@@ -84,7 +84,8 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
   person's interest in one item from a position; `InboxTarget { eventId, userId, kind }` addresses a
   mention or an assignment/removal event to a person without requiring a watch. Both sit beside the
   outbox (`outbound_events`) rather than forming a second history; the email digest reads the same
-  events. The inbox cursor (`inbox_cursor`) marks everything up to a position read.
+  events. The inbox omits events whose actor is the reader. The inbox cursor (`inbox_cursor`)
+  marks everything up to a position read.
 - **The demo keeps no second record.** A static browser derives Today, watches, the inbox and direct
   notices from the workspace and item history; only the watch list, when watches began and the read
   cursor are this browser's local state.

@@ -58,6 +58,46 @@ test('the board search reads the work, its metadata and the filters', async ({ p
   expect(page.url()).toContain('q=signup')
 })
 
+test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const filters = page.locator('#board-search-filters')
+  await expect(filters).toBeVisible()
+  await expect(filters.getByRole('heading', { name: 'Filters' })).toBeVisible()
+  await expect(filters).toContainText('No filters')
+
+  // The six fields share one equal-width row on a wide window.
+  const selects = filters.locator('select[aria-label^="Filter by"]')
+  await expect(selects).toHaveCount(6)
+  const boxes = await selects.evaluateAll((elements) =>
+    elements.map((element) => {
+      const rect = element.getBoundingClientRect()
+      return { y: Math.round(rect.y), width: Math.round(rect.width) }
+    }),
+  )
+  expect(new Set(boxes.map((box) => box.y)).size).toBe(1)
+  expect(Math.max(...boxes.map((box) => box.width)) - Math.min(...boxes.map((box) => box.width))).toBeLessThanOrEqual(1)
+
+  // Stage and signals are their own labelled rows below the fields, not squeezed beside them.
+  const stage = filters.getByRole('group', { name: 'Stage' })
+  const signals = filters.getByRole('group', { name: 'Signals' })
+  await expect(stage).toBeVisible()
+  await expect(signals).toBeVisible()
+  const selectBottom = await selects.first().evaluate((element) => element.getBoundingClientRect().bottom)
+  const [stageBox, signalsBox] = await Promise.all([stage.boundingBox(), signals.boundingBox()])
+  expect(stageBox!.y).toBeGreaterThan(selectBottom)
+  expect(signalsBox!.y).toBeGreaterThan(stageBox!.y)
+
+  // Clear filters sits with the active count in the filter header.
+  await page.getByLabel('Filter by type').selectOption({ label: 'Bug' })
+  await expect(filters).toContainText('1 filter')
+  const clear = filters.getByRole('button', { name: 'Clear filters' })
+  await expect(clear).toBeVisible()
+  await clear.click()
+  await expect(filters).toContainText('No filters')
+  await expect(clear).toHaveCount(0)
+})
+
 test('the global finder hands its words to the board search, and history restores them', async ({ page }) => {
   await openBoard(page)
   const global = page.getByLabel('Search the workspace')

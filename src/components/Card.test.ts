@@ -238,6 +238,23 @@ describe('card face — Mini status dot', () => {
   })
 })
 
+describe('card face — Summary progress', () => {
+  const stages = { total: 2, backlog: 0, notStarted: 0, inProgress: 1, done: 1 }
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(
+      createElement(Card, props({ detail: 'summary', wide: true, summary: { ...summary, checklist: undefined, rollupStages: stages, rollupPercent: 50 }, ...patch })),
+    )
+
+  it('draws an initiative’s bar and percentage without the items-below line', () => {
+    const html = draw()
+    expect(html).toContain('data-card-detail="summary"')
+    expect(html).toContain('data-stage-progress')
+    expect(html).toContain('50%')
+    expect(html).not.toContain('items below')
+    expect(html).not.toContain('item below')
+  })
+})
+
 describe('card face — exit criteria indicator', () => {
   const draw = (patch: Partial<CardProps> = {}) => renderToStaticMarkup(createElement(Card, props(patch)))
   const withCriteria = (progress?: Criteria) => ({

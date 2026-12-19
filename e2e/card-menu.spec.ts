@@ -69,8 +69,11 @@ test('the type list carries each type’s icon beside its name', async ({ page }
 
   const flyout = page.locator('[data-card-flyout]')
   await expect(flyout).toBeVisible()
-  await expect(flyout.getByRole('button', { name: /Bug/ }).locator('[data-type-icon]')).toBeVisible()
-  // Every seeded type carries a glyph; the None row holds its slot empty so the names align.
+  const bug = flyout.getByRole('button', { name: /Bug/ }).locator('[data-type-icon]')
+  await expect(bug).toBeVisible()
+  await expect(bug).toHaveCSS('color', 'rgb(244, 63, 94)')
+  // Every seeded type carries a glyph; it takes the dot's place, so no row shows both.
   await expect(flyout.locator('[data-type-icon]')).toHaveCount(5)
-  await expect(flyout.locator('[data-type-icon-slot]')).toHaveCount(1)
+  await expect(flyout.locator('[data-type-swatch]')).toHaveCount(0)
+  await expect(flyout.locator('[data-type-icon-slot]')).toHaveCount(0)
 })

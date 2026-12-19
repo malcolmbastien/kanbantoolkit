@@ -74,9 +74,12 @@ test('bulk triage sets priority, tags and target dates for the whole selection',
   await tagTrigger.click()
   const tagMenu = page.getByRole('listbox', { name: 'Add a tag to selected cards' })
   const security = tagMenu.getByRole('option', { name: 'security' })
-  await expect(security.locator('[data-tag-swatch]')).toBeVisible()
+  await expect(security.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
+  await expect(security.locator('[data-tag-swatch]')).toHaveCount(0)
   await security.click()
   await expect(tagTrigger).toContainText('security')
+  await expect(tagTrigger.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
+  await expect(tagTrigger.locator('[data-tag-swatch]')).toHaveCount(0)
 
   await bulk.getByLabel('Target start for selected cards').fill('2026-11-02')
   await bulk.getByLabel('Target end for selected cards').fill('2026-11-27')
@@ -138,4 +141,18 @@ test('a card group leaves the other cards selectable, and the assignee list open
   expect(menu).not.toBeNull()
   expect(menu!.y + menu!.height).toBeLessThanOrEqual(field!.y)
   expect(menu!.y).toBeGreaterThanOrEqual(0)
+})
+
+test('the wide card menu does not offer Select; Shift-click starts a selection', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  await card.click({ button: 'right' })
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  await expect(menu).toBeVisible()
+  await expect(menu.getByText('Select', { exact: true })).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await card.click({ modifiers: ['Shift'] })
+  await expect(page.locator('[data-bulk-actions]')).toContainText('1 selected')
 })

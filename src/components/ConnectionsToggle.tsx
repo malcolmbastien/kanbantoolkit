@@ -79,13 +79,22 @@ export function ConnectionsSheetItem({ boardId, then, disabled = false }: { boar
   )
 }
 
-export function ConnectionsToggle({ boardId, disabled = false }: { boardId: string; disabled?: boolean }) {
+export function ConnectionsToggle({
+  boardId,
+  disabled = false,
+  showLabel = true,
+}: {
+  boardId: string
+  disabled?: boolean
+  showLabel?: boolean
+}) {
   const { active, toggle } = useConnections(boardId)
 
   return (
     <button
       type="button"
       data-connections-toggle
+      aria-label="Connections"
       aria-pressed={active}
       disabled={disabled}
       onClick={toggle}
@@ -97,7 +106,7 @@ export function ConnectionsToggle({ boardId, disabled = false }: { boardId: stri
           : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
       )}
     >
-      <ArrowLeftRight size={11} aria-hidden /> Connections
+      <ArrowLeftRight size={11} aria-hidden /> {showLabel && <span>Connections</span>}
     </button>
   )
 }

@@ -323,7 +323,7 @@ test('a new initiative is offered only in the Backlog column of the initiatives 
   await expect(card).toBeVisible()
 })
 
-test('an initiative card opens its hierarchy and dependencies, and counts only open dependencies', async ({ page }) => {
+test('an initiative card scopes its hierarchy and dependencies without opening the drawer, and counts only open dependencies', async ({ page }) => {
   await openBoard(page)
   const initiative = page.locator('[data-workflow="initiatives"] [data-card-id="init-billing"]')
   await expect(initiative).toBeVisible()
@@ -334,18 +334,16 @@ test('an initiative card opens its hierarchy and dependencies, and counts only o
   await expect(door).not.toHaveAttribute('data-open-dependencies')
   await door.click()
   const panel = page.locator('[data-item-panel]')
-  await expect(panel).toHaveAttribute('aria-label', 'Card details: Billing migration')
-  await expect(panel.getByRole('button', { name: 'Relationships', exact: true })).toHaveClass(/text-indigo-600/)
-  await expect(panel.getByTitle(/Hide this item.s connections/)).toBeVisible()
+  // The drawer stays closed: the hierarchy is read as a lens over the cards, not covered by the card.
+  await expect(panel).toHaveCount(0)
   await expect(page.locator('[data-connection-link]').first()).toBeVisible()
   await expect(door).toHaveAttribute('aria-pressed', 'true')
 
-  // Pressing the same door again dismisses the drawer and cancels the scoped connections.
+  // Pressing the same door again ends the scoped connections.
   await door.click()
   await expect(panel).toHaveCount(0)
   await expect(door).toHaveAttribute('aria-pressed', 'false')
-  await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
+  await expect(page.locator('[data-connection-link]')).toHaveCount(0)
 
   // Give the initiative a dependency that is not on its own branch: the signup rebuild lives in
   // another initiative, so the link is allowed.
@@ -361,15 +359,17 @@ test('an initiative card opens its hierarchy and dependencies, and counts only o
   await expect(panel).toHaveCount(0)
 
   // The new dependency is the only thing counted: the children are already pips, and archived or
-  // done children are not live waits.
+  // done children are not live waits. Its door still scopes the lens without opening the drawer.
   const badge = initiative.locator('[data-open-dependencies]')
   await expect(badge).toHaveAttribute('data-open-dependencies', '1')
   await expect(badge).toHaveAttribute('aria-label', /^Waiting on 1/)
   await badge.click()
-  await expect(panel).toHaveAttribute('aria-label', 'Card details: Billing migration')
-  await expect(panel.getByRole('button', { name: 'Relationships', exact: true })).toHaveClass(/text-indigo-600/)
-  await expect(panel.getByTitle(/Hide this item.s connections/)).toBeVisible()
+  await expect(panel).toHaveCount(0)
+  await expect(badge).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-connection-link]').first()).toBeVisible()
+  await badge.click()
+  await expect(badge).toHaveAttribute('aria-pressed', 'false')
+  await expect(panel).toHaveCount(0)
 })
 
 test('a mapped initiative says why it stays top-level, and clearing the objective opens the parent picker', async ({ page }) => {

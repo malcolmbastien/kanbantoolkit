@@ -184,6 +184,7 @@ export default function App() {
         target?.closest('[data-board-activity-toggle]') ||
         target?.closest('[data-board-search]') ||
         target?.closest('[data-detail-dial]') ||
+        target?.closest('[data-detail-menu]') ||
         target?.closest('[data-connections-toggle]') ||
         target?.closest('[data-board-actions]') ||
         target?.closest('[data-timeline-controls]') ||
@@ -418,7 +419,17 @@ export default function App() {
               ) : showAdmin ? (
                 <AdminView />
               ) : (
-                <BoardView requestMove={requestMove} />
+                <BoardView
+                  requestMove={requestMove}
+                  cardFlows={cardFlows.map(({ id, name }) => ({ id, name }))}
+                  onAddCard={quickAdd}
+                  onAddInitiative={quickAddInitiative}
+                  editChanged={editChanged}
+                  onEditBoard={beginEdit}
+                  onSaveEdit={saveEdit}
+                  onCancelEdit={cancelEdit}
+                  onOpenBoardSettings={toggleBoardSettings}
+                />
               )}
             </Suspense>
           </ErrorBoundary>

@@ -350,6 +350,19 @@ export function isPortfolio(board: Board | undefined): boolean {
 }
 
 /**
+ * The portfolio board a reader should open to read an objective.
+ *
+ * Objectives are workspace-wide, so every portfolio board's strategy map reads them. A reader
+ * already on a portfolio stays there; from another board the first active portfolio is the way
+ * in. When only a retired portfolio remains, it is still named rather than leaving the link dead.
+ */
+export function portfolioBoardFor(boards: Board[], currentBoardId?: string): Board | undefined {
+  const current = boards.find((board) => board.id === currentBoardId)
+  if (isPortfolio(current)) return current
+  return boards.find((board) => isPortfolio(board) && !board.archived) ?? boards.find((board) => isPortfolio(board))
+}
+
+/**
  * The board types a template can describe.
  *
  * A **team** draws its cards flows and the initiatives flow above them; a **program** arranges its

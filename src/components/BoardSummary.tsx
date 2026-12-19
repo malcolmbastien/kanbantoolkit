@@ -371,16 +371,6 @@ export function BoardSummary({
   // it already sits in — so those are the only cells worth highlighting.
 
   /**
-   * Is this initiative on the board being viewed?
-   *
-   * Checked against the placement rather than `initiativeCellOf`, which falls back to a
-   * section's first cell when it finds no placement — so it answers "yes" for an item that is on
-   * a completely different board, which is exactly the case this has to refuse.
-   */
-  const onViewedBoard = (id: string) =>
-    graph.placements.some((p) => p.itemId === id && p.boardId === (viewedBoardId ?? boardId))
-
-  /**
    * The card in the air has left its cell — the lift draws it, not the cell — so the lane shows
    * the result of the drop before it happens rather than after, the same as a card does.
    */
@@ -410,7 +400,8 @@ export function BoardSummary({
       : undefined
     // The pick's root — the card the edge is being formed for — stays lit and ringed. Everything
     // else that is not a choice recedes: choosing a card for an initiative happens on the cards
-    // workflow, and a parent must be an initiative on the board being viewed. A card's **current**
+    // workflow, while a parent pick accepts every visible initiative the write would accept,
+    // including a linked band's initiative on a Program board. A card's or initiative's **current**
     // parent is not a choice either — naming it again changes nothing — so it recedes too.
     const pickRoot = c.id === childPickId || c.id === parentPickId
     const currentParent = parentPickId ? model.parentOf.get(parentPickId) : undefined
@@ -422,7 +413,6 @@ export function BoardSummary({
       (childPickId !== null ||
         (parentPickId !== null &&
           (parentLock !== undefined ||
-            !onViewedBoard(c.id) ||
             c.id === currentParent ||
             !canSetParent(parentPickId, c.id, graph, issueTypes))))
     // The direct children, including filed-away ones: the hierarchy is history, and the drawer
@@ -508,12 +498,9 @@ export function BoardSummary({
           // an open. Every card on this surface is an initiative, which is why the pick is
           // answered here and not on the cards workflow.
           if (parentPick) {
-            // Only the initiatives on the board being viewed are choices. On a Program board
-            // that is what keeps a band from parenting another band: the act is a team
-            // initiative rolling up to a management one, and this is what makes it that.
-            if (!onViewedBoard(id)) return
-            // The preview has already receded this target; the guard keeps a stray click from
-            // announcing a refusal for a card the person was never offered.
+            // Every visible initiative is a possible parent — a Program board's own flow and its
+            // linked bands alike. The preview has already receded this target; the guard keeps a
+            // stray click from announcing a refusal for a card the person was never offered.
             if (!canSetParent(parentPick, id, graph, issueTypes)) return
             setParent(parentPick, id)
             cancelParentPick()

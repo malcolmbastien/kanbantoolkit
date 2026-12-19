@@ -268,7 +268,25 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           aria-label="Search filters"
           className="rounded-lg border border-slate-300 bg-surface px-3 py-2 shadow-sm"
         >
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2">
+            <h2 className="flex items-center gap-1.5 text-meta font-semibold text-slate-800">
+              <SlidersHorizontal size={13} aria-hidden className="text-slate-500" />
+              Filters
+            </h2>
+            <span className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}>
+              {filtersOn ? `${filterCount} filter${filterCount === 1 ? '' : 's'}` : 'No filters'}
+            </span>
+            {filtersOn && (
+              <button
+                type="button"
+                onClick={clearEverything}
+                className="tap ml-auto inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
+              >
+                <X size={11} /> Clear filters
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-6">
             <FilterSelect
               label="Type"
               value={filters.typeIds.length > 1 ? '__many__' : filters.typeIds[0] ?? ''}
@@ -339,45 +357,39 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 { value: '30', label: '30+ days' },
               ]}
             />
-            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Stage">
-              <span className="mr-1 text-micro font-semibold uppercase tracking-wide text-slate-500">Stage</span>
-              {(['all', ...STAGES] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={stage === value}
-                  onClick={() => setStage(value)}
-                  className={cn(
-                    'tap rounded-full border px-2 py-0.5 text-micro font-medium transition',
-                    stage === value
-                      ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300',
-                  )}
-                >
-                  {value === 'all' ? 'All' : STAGE_LABELS[value]}
-                </button>
-              ))}
-            </div>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <StatusToggle label="Blocked" checked={filters.blocked} onChange={(blocked) => setFilters({ blocked })} />
-            <StatusToggle label="Overdue" checked={filters.overdue} onChange={(overdue) => setFilters({ overdue })} />
-            <StatusToggle label="Due soon" checked={filters.dueSoon} onChange={(dueSoon) => setFilters({ dueSoon })} />
-            <StatusToggle label="Late start" checked={filters.lateStart} onChange={(lateStart) => setFilters({ lateStart })} />
-            <StatusToggle label="Unowned" checked={filters.unowned} onChange={(unowned) => setFilters({ unowned })} />
-            <span className="ml-auto flex items-center gap-1.5 text-micro text-slate-500 phone:hidden">
-              <SlidersHorizontal size={12} />
-              {filtersOn ? 'Filters narrow the results' : 'No filters'}
-            </span>
-            {filtersOn && (
-              <button
-                type="button"
-                onClick={clearEverything}
-                className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
-              >
-                <X size={11} /> Clear filters
-              </button>
-            )}
+          <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-16 shrink-0 text-micro font-semibold uppercase tracking-wide text-slate-500">Stage</span>
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Stage">
+                {(['all', ...STAGES] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={stage === value}
+                    onClick={() => setStage(value)}
+                    className={cn(
+                      'tap rounded-full border px-2 py-0.5 text-micro font-medium transition',
+                      stage === value
+                        ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                        : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300',
+                    )}
+                  >
+                    {value === 'all' ? 'All' : STAGE_LABELS[value]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-16 shrink-0 text-micro font-semibold uppercase tracking-wide text-slate-500">Signals</span>
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Signals">
+                <StatusToggle label="Blocked" checked={filters.blocked} onChange={(blocked) => setFilters({ blocked })} />
+                <StatusToggle label="Overdue" checked={filters.overdue} onChange={(overdue) => setFilters({ overdue })} />
+                <StatusToggle label="Due soon" checked={filters.dueSoon} onChange={(dueSoon) => setFilters({ dueSoon })} />
+                <StatusToggle label="Late start" checked={filters.lateStart} onChange={(lateStart) => setFilters({ lateStart })} />
+                <StatusToggle label="Unowned" checked={filters.unowned} onChange={(unowned) => setFilters({ unowned })} />
+              </div>
+            </div>
           </div>
         </section>
         )}
@@ -634,13 +646,13 @@ function FilterSelect({
   options: Array<{ value: string; label: string }>
 }) {
   return (
-    <label className="flex flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500">
+    <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500">
       {label}
       <select
         aria-label={`Filter by ${label.toLowerCase()}`}
         value={value}
         onChange={(event) => onValue(event.target.value)}
-        className="tap min-w-[110px] rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
+        className="tap w-full min-w-0 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -724,9 +736,10 @@ function TagChips({ tags }: { tags: Tag[] }) {
           <span
             key={tag.id}
             title={tag.name}
-            className="max-w-[120px] truncate rounded-md px-1 py-px text-micro font-semibold"
+            className="inline-flex max-w-[120px] items-center gap-1 truncate rounded-md px-1 py-px text-micro font-semibold"
             style={{ backgroundColor: colors.background, color: colors.color }}
           >
+            <TypeIcon icon={tag.icon} size={10} />
             {tag.name}
           </span>
         )

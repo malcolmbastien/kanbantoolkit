@@ -20,7 +20,10 @@ The redirect URI to register is `https://<your instance>/api/auth/callback`. Kan
 `openid email profile`, and it refuses an identity whose address the provider has not verified.
 
 A password and a magic link sit beside the provider: a deployment with no provider, and a person whose
-provider is down, are not locked out. Neither method is required.
+provider is down, are not locked out. Neither method is required. A one-time link signs a person in or
+asks them to choose a new password; once it has been spent or refused, its query is removed from the
+address bar and the ordinary password/provider door remains beneath it, so signing out later is a
+normal sign-in page rather than a replay of the dead link.
 
 ## Provisioning (SCIM 2.0)
 

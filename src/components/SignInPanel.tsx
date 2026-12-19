@@ -4,6 +4,8 @@ import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import {
   acceptInvite,
   changePassword,
+  clearInviteToken,
+  clearLinkToken,
   consumeLink,
   devSignIn,
   inviteToken,
@@ -110,20 +112,28 @@ export function SignInPanel({ onSignedIn }: { onSignedIn: (user: AuthUser | null
   const [busy, setBusy] = useState(false)
   // An invitation link is the way in for a deployment with no identity provider and no mail: the
   // link is the proof, and the person chooses the password the account will have (task 154.5).
-  const token = inviteToken()
+  // The component keeps the token it mounted with while the address bar is cleaned, so a reset
+  // form stays visible until the password is saved and a sign-out later is a normal sign-in.
+  const [token] = useState<string | undefined>(() => inviteToken())
   const [invite, setInvite] = useState<{ email: string; role: string } | 'unavailable' | null>(null)
   const [inviteName, setInviteName] = useState('')
   const [inviteError, setInviteError] = useState<string | undefined>()
   // A link in the address bar: it signs the person in, or asks for the password they came to reset.
-  const link = linkToken()
-  const [linkState, setLinkState] = useState<'signing' | 'reset' | 'unavailable' | null>(link ? 'signing' : null)
+  const [link] = useState<string | undefined>(() => linkToken())
+  const [linkState, setLinkState] = useState<'signing' | 'reset' | 'unavailable' | null>(() =>
+    linkToken() ? 'signing' : null,
+  )
   const [resetError, setResetError] = useState<string | undefined>()
   const [asked, setAsked] = useState(false)
+  // A spent or refused link no longer owns the surface: the ordinary door stays underneath it.
+  const activeInvite = Boolean(token && invite && invite !== 'unavailable')
+  const activeLink = Boolean(link && linkState !== 'unavailable')
 
   useEffect(() => {
     if (!token) return
     let live = true
     void readInvite(token).then((answer) => {
+      if (!answer) clearInviteToken()
       if (live) setInvite(answer ?? 'unavailable')
     })
     return () => {
@@ -135,6 +145,8 @@ export function SignInPanel({ onSignedIn }: { onSignedIn: (user: AuthUser | null
     if (!link) return
     let live = true
     void consumeLink(link).then((answer) => {
+      // The token is spent or refused on the server; stop replaying the query on the next sign-out.
+      clearLinkToken()
       if (!live) return
       if (!answer) return setLinkState('unavailable')
       if (answer.reset) return setLinkState('reset')
@@ -184,9 +196,12 @@ export function SignInPanel({ onSignedIn }: { onSignedIn: (user: AuthUser | null
     setBusy(false)
     setPassword('')
     if (next.user) {
+      clearInviteToken()
       onSignedIn(next.user)
       return
     }
+    clearInviteToken()
+    setInvite(null)
     setInviteError('The account was made, but this browser could not read the session. Sign in with the password you chose.')
   }
   // A sign-in that did not finish lands on `?auth=denied`, and a closed account leaves no panel to
@@ -250,7 +265,7 @@ export function SignInPanel({ onSignedIn }: { onSignedIn: (user: AuthUser | null
   }
 
   const rememberBox =
-    !(token && invite) && !link && !auth.setup ? (
+    !activeInvite && !activeLink && !auth.setup ? (
       <label className="flex cursor-pointer items-start gap-2.5 rounded-lg bg-slate-50 p-3 text-meta text-slate-700 ring-1 ring-slate-200">
         <input
           type="checkbox"
@@ -354,7 +369,7 @@ export function SignInPanel({ onSignedIn }: { onSignedIn: (user: AuthUser | null
         </div>
       )}
 
-      {auth.setup && !(token && invite) && (
+      {auth.setup && !activeInvite && !activeLink && (
         <form onSubmit={onSetup} className="space-y-3 px-1.5 pb-2">
           <p className="text-micro font-semibold uppercase tracking-wide text-slate-400">First run</p>
           <p className="text-micro text-slate-600">
@@ -402,7 +417,7 @@ export function SignInPanel({ onSignedIn }: { onSignedIn: (user: AuthUser | null
         </form>
       )}
 
-      {auth.password && !auth.setup && !(token && invite) && !link && (
+      {auth.password && !auth.setup && !activeInvite && !activeLink && (
         <form onSubmit={onPassword} className="space-y-3 px-1.5 pb-2">
           <Field id="signin-email" label="Email address">
             <input
@@ -464,7 +479,7 @@ export function SignInPanel({ onSignedIn }: { onSignedIn: (user: AuthUser | null
         </form>
       )}
 
-      {auth.providers.length > 0 && !auth.setup && !(token && invite) && (
+      {auth.providers.length > 0 && !auth.setup && !activeInvite && !activeLink && (
         <div className="px-1.5 pb-2">
           {!auth.password && rememberBox}
           {auth.password ? (

@@ -4,9 +4,9 @@ import { cardsIn, dropAtEnd, openBoard } from './support'
 /**
  * The bell, from the card to the inbox.
  *
- * A watch is one person's interest in one piece of work, so the test does what a person does: watch
- * the card, read what was already there, then move it and see exactly one new row — one that opens
- * the card where it lives.
+ * A watch is one person's interest in one piece of work, so the test does what a person does:
+ * watch the card, leave its earlier history out, move it themselves and see nothing, then see a
+ * teammate's move as exactly one new row — one that opens the card where it lives.
  */
 
 async function openFirstBacklogCard(page: Page): Promise<{ id: string; title: string }> {
@@ -20,7 +20,8 @@ async function openFirstBacklogCard(page: Page): Promise<{ id: string; title: st
 
 const closeDrawer = (page: Page) => page.getByRole('button', { name: 'Close' }).click()
 
-test('a watched card’s move is one inbox row, and that row opens the card', async ({ page }) => {
+test('a teammate’s watched move is one inbox row, but the reader’s own move is not', async ({ page }) => {
+  await bePerson(page, 'Maya Blake')
   await openBoard(page)
   const { id, title } = await openFirstBacklogCard(page)
 
@@ -32,14 +33,23 @@ test('a watched card’s move is one inbox row, and that row opens the card', as
   // A watch starts now: the card's history is not the news this person asked for.
   await expect(page.locator('[data-inbox-unread]')).toHaveCount(0)
 
+  // Maya moves the card herself: the inbox is about what happened to her work, not what she did.
   await dropAtEnd(page, id, 'Done')
+  await expect(page.locator('[data-inbox-unread]')).toHaveCount(0)
+  await page.locator('[data-inbox-trigger]').click()
+  await expect(page.locator('[data-inbox-row="item.moved"]')).toHaveCount(0)
+  await page.locator('[data-inbox-trigger]').click()
 
-  // One move is one row.
+  // Riley moving the same watched card is news for Maya: one row that opens the card.
+  await bePerson(page, 'Riley Kim')
+  await openBoard(page)
+  await dropAtEnd(page, id, 'Dev')
+  await bePerson(page, 'Maya Blake')
   await expect(page.locator('[data-inbox-unread]')).toHaveText('1')
   await page.locator('[data-inbox-trigger]').click()
   const row = page.locator('[data-inbox-row="item.moved"]').first()
-  await expect(row).toContainText(`moved ${title}`)
-  await expect(row).toContainText('Done')
+  await expect(row).toContainText(`Riley Kim moved ${title}`)
+  await expect(row).toContainText('to Dev')
 
   // The row is a way into the work, not only a notice about it.
   await row.click()

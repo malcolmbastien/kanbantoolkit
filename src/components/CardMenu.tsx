@@ -32,7 +32,7 @@ import { useMay } from '@/lib/permissions'
 import { announce } from '@/lib/announce'
 import { cardsFlows } from '@/domain/flows'
 import { canPromoteToInitiative } from '@/domain/promote'
-import { TypeIcon } from './TypeIcon'
+import { VocabularyMark } from './TypeIcon'
 import { moveTargets } from '@/domain/columnStrip'
 import { useCoarsePointer, usePhone } from '@/lib/viewport'
 import { closeThen, Sheet, SheetGroup, SheetItem } from './Sheet'
@@ -165,8 +165,8 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
     if (single && only) moveCard(only.id, boardId, laneId)
     else moveCardsToLane(itemIds, laneId)
   }
-  // Selecting starts with this card, the way Shift+click does. A card already in the selection has
-  // nothing to start.
+  // The touch sheet starts a selection with this card, the way Shift+click does on a wide window:
+  // a finger has no Shift. A card already in the selection has nothing to start.
   const canSelect = single && Boolean(only) && !multiSelect.includes(only!.id)
   const anyBlocked = targets.some((t) => t.blocked)
   const allBlocked = count > 0 && targets.every((t) => t.blocked)
@@ -461,9 +461,8 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
             {t.id === NONE_TYPE_ID ? (
               <Minus size={13} className="shrink-0 text-slate-400" />
             ) : (
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
+              <VocabularyMark icon={t.icon} color={t.color} size={13} swatch="type" />
             )}
-            <TypeIcon icon={t.icon} size={13} reserve style={{ color: t.color }} />
             <span className="flex-1">{t.name}</span>
           </button>
         )),
@@ -609,7 +608,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
                 t.id === NONE_TYPE_ID ? (
                   <Minus size={16} className="text-slate-400" />
                 ) : (
-                  <span className="h-3 w-3 rounded-full" style={{ backgroundColor: t.color }} />
+                  <VocabularyMark icon={t.icon} color={t.color} size={15} dotClassName="h-3 w-3" swatch="type" />
                 )
               }
               label={t.name}
@@ -924,15 +923,6 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
               <ShieldCheck size={13} />
             </span>
             <span className="flex-1">Unblock</span>
-          </button>
-        )}
-
-        {canSelect && (
-          <button className={ITEM} onClick={() => runMove(() => toggleMultiSelect(only!.id))}>
-            <span className="shrink-0 text-slate-600">
-              <CheckSquare size={13} />
-            </span>
-            <span className="flex-1">Select</span>
           </button>
         )}
 

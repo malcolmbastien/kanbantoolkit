@@ -28,8 +28,12 @@ stage of the column it came from. The top-level columns themselves are not added
 
 ## Level of detail
 
-Every board has a **Detail** dial in its secondary bar, beside **Archive done** and **Filters**:
-**Mini → Compact → Summary → Full**.
+Every board has a **Detail** dial in its secondary bar, beside **New card**, **New initiative**,
+**Edit layout**, **Board settings**, **Activity** and **Filters**: **Mini**, **Compact**,
+**Summary** and **Full**. The bar stays on one row when a side drawer narrows the board: the dial
+becomes a button naming the current level, and the reading and design controls fall back to their
+icons with the same tooltip and accessible name; the create buttons keep their words. On a wide
+window the compact button opens a small anchored menu of the four levels, not a full-width sheet.
 
 - **Full** is the card described on this page — every field, badge and control. When its cell lists
   exit criteria — its own or a parent lane's — the checklist sits in a new section below the card
@@ -43,7 +47,7 @@ Every board has a **Detail** dial in its secondary bar, beside **Archive done** 
   opens, drags and takes the menu like any other.
 - **Summary** keeps the title, type, exit-criteria chip when its cell lists any, due date and
   people, with the chip, due date and people in the same footer band Full uses. An initiative also
-  keeps its **progress bar** and percentage. It carries no **warning words**: a small red or amber triangle
+  keeps its **progress bar** and percentage, without the item-count line. It carries no **warning words**: a small red or amber triangle
   marks that warnings exist, with their sentences in its title — and opening the card gathers those
   warnings at the top of the drawer, whichever detail level drew it. The description, tags, checklist,
   links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
@@ -104,9 +108,11 @@ top-bar finder uses. A comment the browser does not hold is asked of the server,
 board's work; a static deployment searches what it has. Archived work stays in the Archive, which has
 its own search — this view reads live work only.
 
-The board's filters narrow the result set: type, person (including **Unassigned**), priority, tag,
-initiative, age and the blocked/overdue/due-soon conditions, plus a **Stage** switch for the four
-columns. The table shows the title with a marked excerpt when the hit came from the description, link
+The board's filters narrow the result set in their own labelled block: a header naming the active
+count and **Clear filters** when anything is on, six aligned fields for type, person (including
+**Unassigned**), priority, tag, initiative and age, then separate **Stage** and **Signals** rows.
+**Signals** are blocked, overdue, due soon, late start and unowned. On a phone the whole block
+stays folded behind **Filters** until it is asked for. The table shows the title with a marked excerpt when the hit came from the description, link
 or comment, then type, status, people, priority, due, created and tags. **Relevance**, **Title** and
 **Newest** sort it; a page holds 50 rows. A row is a way in: the title opens the card in the side
 drawer, and the search stays behind it.
@@ -170,8 +176,8 @@ A board has exactly **one initiatives flow** and **one or more cards flows**.
   flow can also be renamed in place; its typed sections stay fixed, and a coordination board keeps
   the standard heading.
 - The board's **WIP enforcement** is board-wide, so a card moved from elsewhere follows the policy
-  of the column it lands in. A new card is made from a workflow's own Backlog, or from the toolbar
-  with its workflow chosen. The Flow view can be narrowed to one cards flow, and to one card type
+  of the column it lands in. A new card is made from a workflow's own Backlog, or from the board's
+  secondary bar with its workflow chosen. The Flow view can be narrowed to one cards flow, and to one card type
   within it.
 - An initiatives section can wear the same amber count and rose warning when the initiatives rolled
   into it reach its WIP limit. Unlike a cards column it never holds a move: the limit warns about
@@ -234,7 +240,8 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   its own parent or on anything below it. A link that would close a loop is refused rather than
   corrected. The picker is a searchable list that offers only the items the link would be accepted
   for: active work. An archived or discarded item is not offered as a dependency, and an archived item
-  cannot be given one. The parent picker follows the same rule — only active initiatives are parents.
+  cannot be given one. The parent picker follows the same rule — only active initiatives are parents,
+  and on a board the menu's picker may also choose from the boards its bands show.
   A dependency is a plan, not a block. It never stops a move, and it clears itself when the item it
   waits on reaches Done. **Card mentions** are derived from the descriptions: **Mentions** lists
   the cards this description references, and **Mentioned by** lists cards whose descriptions
@@ -333,9 +340,10 @@ Started** (blue), then **Backlog** (grey).
   when the pointer leaves; the initiative's own panel remains the keyboard path to every child.
 - Pips are direct children, not every descendant. The work beneath a child is behind that child's
   own card.
-- The card's **Connections** door opens the initiative's Relationships tab with the hierarchy and
-  connection lens. It counts **open dependencies only** — the children are already the pips, and a
-  done or archived child is not a live wait.
+- The card's **Connections** door scopes the Connections lens to that initiative's hierarchy and
+  dependencies without opening the side drawer, so the board's cards stay in view; pressing it
+  again clears the scope. It counts **open dependencies only** — the children are already the pips,
+  and a done or archived child is not a live wait.
 - A blocked child's pip **becomes** a rose alert box with a centred ban mark; a child with a
   warning — overdue, due soon, late to start, stale, unowned in progress, or an initiative flag —
   becomes an amber box with a warning triangle. Risk supersedes the stage colour on that pip: the
@@ -359,8 +367,12 @@ counts once — however many levels of decomposition sit above it — and an arc
 completed still counts, so filing away finished work does not lower a parent's progress.
 **Discarded** items are not in the counts at all — thrown away, not a plan that remains unfinished
 — so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
-count. The same bar, in the same order and the board's stage colours, is drawn on the card face, at
-**Summary**, and under the drawer's **Relationships** tab.
+count. The same bar, in the same order and the shared stage palette, is drawn on the card face, at
+**Summary**, and under the drawer's **Relationships** tab: emerald for Done, violet for In Progress,
+blue for Not Started and slate for Backlog — the root columns' own hues, and the same four colours
+as the **Cumulative Flow** diagram in the Flow view. The child pips beside it keep the board's
+stage accents. At **Summary** the bar and percentage stand without an item-count line; the count
+stays in the bar's accessible name and in the drawer's reading.
 
 The due date, external link, **Done** stamp and people sit in the footer band, as they do on a card.
 
@@ -414,7 +426,10 @@ section rather than in the wrong column.
 
 A parent is a hierarchy edit, not a way off the board: an initiative that is given a parent on the
 same board keeps its own card and the cell it was arranged in, and the parent's pips count it among
-their children.
+their children. **Set parent…** in the card menu forms the same edge by pointing: every visible
+initiative the rule accepts lights up, including a linked band's initiative on a programme board.
+While a parent or child pick is active, the card menu does not open; choosing a target, Escape or
+Cancel ends the mode and gives the menu back.
 
 ## Dependencies from other boards — linked work
 

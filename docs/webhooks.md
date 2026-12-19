@@ -123,7 +123,9 @@ The product's own readers are the **inbox** and the **email digest**, and both r
 `item.mentioned`, the same way a comment mention reaches them as `item.noted`. The inbox carries a
 per-watch cursor (`item_watch.since_seq`) over the events on the cards a person watches, plus
 events addressed to that person directly through `inbox_targets` — mentions, assignments and
-removals — so a notice reaches somebody who does not watch the card. The digest is a per-person
-cursor over the same outbox, computed when it sends. So a row in the bell and a delivery to a
+removals — so a notice reaches somebody who does not watch the card. A reader's own events are
+omitted from their inbox and unread count, whether watched or addressed to them directly; events
+with no actor remain news. The digest is a per-person cursor over the same outbox, computed when it
+sends. So a row in the bell and a delivery to a
 receiver cannot disagree about what happened. A chat integration is a receiver, not another event
 layer.

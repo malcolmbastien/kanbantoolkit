@@ -65,3 +65,21 @@ test('a programme board links a board from the foot of the board, in edit mode',
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('Digital line of business', { exact: true })).toBeVisible()
 })
+
+test('Set parent on a programme board can choose an initiative in a linked band', async ({ page }) => {
+  await page.goto('/app?board=b-delivery')
+  const own = page.locator('[data-workflow="initiatives"]').first().locator('[data-card-id="init-checkout"]')
+  const band = page.locator('[data-linked-board="b-atlas"] [data-card-id="init-signup-redesign"]')
+  await own.click({ button: 'right' })
+  await page.locator('[data-card-menu][role="menu"]').first().getByText('Set parent…').click()
+  await expect(page.locator('[data-parent-pick]')).toBeVisible()
+
+  // A linked band's initiative is a valid parent candidate, not dimmed because it lives elsewhere.
+  await expect(band).not.toHaveClass(/opacity-40/)
+  await band.click()
+
+  // The click forms the link, closes the pick, and opens no drawer.
+  await expect(page.locator('[data-parent-pick]')).toHaveCount(0)
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await expect(own).toContainText('Signup redesign')
+})

@@ -284,16 +284,17 @@ export const FLAG_BADGE: Record<'risk' | 'watch', string> = {
  * its count, its dot, a card's pips, a chip on a row — and four maps each picking their own shade
  * is four chances for the board to disagree with itself about what "in progress" looks like.
  *
- * The meaning is the ramp's: an unstarted pair that are greys and blues (nothing has happened
- * yet), a violet for work under way, and a green for work delivered. Backlog and Not Started are
- * deliberately *not* two shades of one grey: a lane's tint is how the app says which stage the
- * lane is, so two lanes a shade apart would stop being tellable apart at a glance.
+ * The hues are the root columns' own: Slate for Backlog, Blue for Not Started, Violet for In
+ * Progress and Emerald for Done. The 400 step keeps that colour coding on a stacked bar or a
+ * chart band without the ink weight of the older column accents; the root columns' tinted header
+ * is the lighter step of the same hue. The progress bars and the Cumulative Flow diagram share
+ * this palette exactly.
  */
 export const STAGE_COLOR: Record<Stage, string> = {
-  backlog: '#64748b',
-  notStarted: '#3b82f6',
-  inProgress: '#7c3aed',
-  done: '#059669',
+  backlog: '#94a3b8',
+  notStarted: '#60a5fa',
+  inProgress: '#a78bfa',
+  done: '#34d399',
 }
 
 /** Solid-ish chip styling for a stage (used on rows and stage chips). */
@@ -360,18 +361,12 @@ export const STAGE_COLUMN: Record<Stage, { surface: string; header: string; coun
 }
 
 /**
- * The stage colours for a *stacked* chart, where four bands sit against one another rather than
- * beside a label. The board's own accents are chosen for a column header and a dot; in a stack the
- * blue and violet are too close and the thin bands disappear. These use the Okabe-Ito qualitative
- * hues — grey, sky, amber and bluish green — which stay apart for the common colour-vision types.
- * This palette is chart-only: a stage's column, pill and dot keep `STAGE_COLOR`.
+ * The stage colours for a *stacked* display, where four bands sit against one another rather than
+ * beside a label: the Cumulative Flow diagram, initiative progress bars and the drawer's Flow
+ * split. They are the same four root-column hues as `STAGE_COLOR` — no separate chart palette —
+ * so a stage reads the same on the board, on a progress bar and in the Flow view.
  */
-export const STAGE_STACK: Record<Stage, string> = {
-  backlog: '#64748b',
-  notStarted: '#56b4e9',
-  inProgress: '#e69f00',
-  done: '#009e73',
-}
+export const STAGE_STACK: Record<Stage, string> = STAGE_COLOR
 
 /**
  * A lane body, tinted by the stage it belongs to. The stage is then legible from the

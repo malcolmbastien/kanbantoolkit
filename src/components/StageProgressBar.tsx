@@ -1,4 +1,4 @@
-import { STAGE_COLOR } from '@/lib/colors'
+import { STAGE_STACK } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { STAGE_LABELS } from '@/domain/lanes'
 import type { Stage } from '@/domain/types'
@@ -44,13 +44,14 @@ export function stageCountsOf(roll: {
 /**
  * Done first, then the work under way, then what has not begun. Backlog is the quiet tail rather
  * than another strong colour, so the eye reads how much is finished before it reads how much is
- * planned.
+ * planned. The four colours are the stacked-chart palette the Cumulative Flow diagram uses, so a
+ * stage reads the same in a progress bar and in the Flow view.
  */
 const SEGMENTS: Array<{ stage: Stage; color: string }> = [
-  { stage: 'done', color: STAGE_COLOR.done },
-  { stage: 'inProgress', color: STAGE_COLOR.inProgress },
-  { stage: 'notStarted', color: STAGE_COLOR.notStarted },
-  { stage: 'backlog', color: 'var(--color-slate-300)' },
+  { stage: 'done', color: STAGE_STACK.done },
+  { stage: 'inProgress', color: STAGE_STACK.inProgress },
+  { stage: 'notStarted', color: STAGE_STACK.notStarted },
+  { stage: 'backlog', color: STAGE_STACK.backlog },
 ]
 
 /** The order the bar and the initiative pips read in: delivered, under way, not begun, backlog. */

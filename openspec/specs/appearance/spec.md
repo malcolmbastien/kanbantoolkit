@@ -62,25 +62,6 @@ palette SHALL offer each of the three answers by name.
 - **WHEN** a person types "dark" in the command palette and runs "Appearance: Dark"
 - **THEN** the app is drawn dark
 
-### Requirement: The wide top bar's appearance control sits after Board settings
-
-On a wide top bar, the appearance button SHALL sit immediately to the right of **Board settings**
-when that control is offered. Where **Board settings** is not offered, the appearance button SHALL
-keep its place among the bar's right-hand actions. Moving it SHALL NOT change the control's
-accessible name, cycling order, remembered choice or narrow-bar **More** menu.
-
-#### Scenario: A board's wide top bar
-
-- **WHEN** a person opens a board on a wide screen
-- **THEN** the appearance button sits to the right of **Board settings**
-- **AND** pressing it still steps through System, Light and Dark
-
-#### Scenario: No Board settings control
-
-- **WHEN** the wide top bar does not offer **Board settings**, such as in **Edit layout** or on
-  workspace home
-- **THEN** the appearance button is still offered at the right-hand actions
-
 ### Requirement: The appearance is remembered in this browser
 
 The chosen answer SHALL be remembered in the browser it was chosen in and SHALL still be in force
@@ -175,3 +156,21 @@ remain distinguishable, and text and signal colours SHALL keep the existing cont
 
 - **WHEN** the dark card surface is used by script-computed tint colours
 - **THEN** its value matches the dark theme's `--color-surface` token
+
+### Requirement: The wide top bar's appearance control sits with the top-bar actions
+
+On a wide top bar, the appearance button SHALL sit among the right-hand actions, immediately to
+the right of **Keyboard shortcuts** where that control is shown, and SHALL NOT move into the
+board's secondary bar. Moving it SHALL NOT change the control's accessible name, cycling order,
+remembered choice or narrow-bar **More** menu.
+
+#### Scenario: A board's wide top bar
+
+- **WHEN** a person opens a board on a wide screen
+- **THEN** the appearance button sits immediately to the right of **Keyboard shortcuts**
+- **AND** pressing it still steps through System, Light and Dark
+
+#### Scenario: No Keyboard shortcuts control
+
+- **WHEN** the wide top bar does not offer **Keyboard shortcuts**
+- **THEN** the appearance button is still offered in the top bar's right-hand actions

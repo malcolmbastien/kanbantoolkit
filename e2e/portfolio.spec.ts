@@ -59,6 +59,26 @@ test('an initiative on a team board links to a portfolio objective', async ({ pa
   await expect(group.getByRole('button', { name: 'New initiative' })).toBeVisible()
 })
 
+test('an objective on a program initiative’s lineage opens its portfolio board', async ({ page }) => {
+  await page.goto('/app?board=b-lob')
+  const card = page.locator('[data-workflow="initiatives"] [data-card-id="init-revenue"]')
+  await expect(card).toBeVisible()
+  await card.click()
+  const panel = page.locator('[data-item-panel]')
+  await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
+
+  // The row names where it goes and is a way in from a board that does not hold objectives.
+  const objective = panel.locator('[data-lineage-objective="obj-activation"]')
+  await expect(objective).toBeEnabled()
+  await expect(objective).toContainText('Grow activation')
+  await expect(objective).toContainText('Company Strategy')
+  await objective.click()
+
+  await expect(page).toHaveURL(/board=b-strategy/)
+  await expect(panel).toHaveCount(0)
+  await expect(page.locator('#objective-obj-activation')).toBeInViewport()
+})
+
 test('a portfolio does not put connections doors on its cards', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   await expect(page.locator('[data-card-id]').first()).toBeVisible()

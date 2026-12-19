@@ -47,3 +47,68 @@ An initiative with a parent SHALL inherit that parent's objective through the de
 - **WHEN** a person reads the Strategic impact section of a nested initiative
 - **THEN** it says the parent carries the objective
 - **AND** it offers no objective picker
+
+### Requirement: An objective on a card's chain opens its portfolio board
+
+When a card or initiative in the hierarchy serves an objective, its objective row under
+**Relationships → Rolls up to** SHALL open a portfolio board at that objective. The target SHALL be
+the current portfolio board when the reader is on one, else the first active portfolio board in the
+workspace. The side drawer SHALL close and the objective SHALL be brought into view. With no
+portfolio board in the workspace the row SHALL remain non-actionable and say objectives live on a
+portfolio board.
+
+#### Scenario: From a team or program board
+
+- **WHEN** a person opens a mapped initiative or a card beneath it and chooses its objective row
+- **THEN** the portfolio board loads and its strategy map brings that objective into view
+- **AND** the side drawer is closed
+
+#### Scenario: Already on a portfolio board
+
+- **WHEN** the reader is already on a portfolio board and chooses the objective row
+- **THEN** the board stays in place and scrolls to that objective
+
+#### Scenario: No portfolio board exists
+
+- **WHEN** the workspace has no portfolio board
+- **THEN** the objective row is not actionable and says objectives live on a portfolio board
+
+### Requirement: A parent pick chooses among every visible initiative it can attach to
+
+While a parent pick is active, every visible active initiative that `canSetParent` accepts SHALL
+be a choice, whether it sits in the viewed board's own initiatives flow or in a linked band on a
+programme board. The current parent and any initiative the rule refuses SHALL stay receded, and
+clicking one SHALL leave the mode open. Clicking a valid initiative SHALL form the edge, close the
+pick and open no drawer.
+
+#### Scenario: A programme board's own initiative chooses a linked band's initiative
+
+- **WHEN** a person starts Set parent on a programme board's own initiative and clicks an
+  initiative in a linked band that the rule accepts
+- **THEN** the band's initiative is lit, the click sets the parent, and the pick closes
+- **AND** the source card says what it rolls up to and no drawer opens
+
+#### Scenario: A band's initiative chooses another band's initiative
+
+- **WHEN** a person starts Set parent on a band's initiative on a programme board and clicks an
+  initiative in another linked band that the rule accepts
+- **THEN** that initiative is a usable parent and clicking it sets the parent
+
+### Requirement: Pick modes suppress the card context menu
+
+While a parent pick or a child pick is active, activating the card context menu SHALL NOT open it,
+including from a valid candidate for the pick. The mode SHALL remain active and no drawer SHALL
+open. Once the pick ends by choosing a target, pressing Escape or pressing Cancel, the card
+context menu SHALL open normally again.
+
+#### Scenario: Right-clicking during Set parent
+
+- **WHEN** a parent pick is active and a person right-clicks a lit candidate initiative or card
+- **THEN** no card menu opens and the pick stays active
+- **AND** after choosing the parent, right-clicking opens the menu again
+
+#### Scenario: Right-clicking during Connect a card
+
+- **WHEN** a child pick is active and a person right-clicks a lit candidate card
+- **THEN** no card menu opens and the pick stays active
+- **AND** Escape ends the pick and right-clicking opens the menu again

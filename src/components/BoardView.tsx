@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Activity, Archive, ChevronDown, ChevronUp, CopyPlus, MoreHorizontal, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { Activity, ChevronDown, ChevronUp, CopyPlus, MoreHorizontal, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BoardCanvas } from './BoardCanvas'
 import { DetailButton, DetailDial } from './DetailDial'
@@ -22,7 +22,6 @@ import { FlowAppearancePicker } from './FlowAppearance'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
 import { activeFilterCount } from '@/domain/filters'
 import { canRemoveFlow, canRenameFlow, cardsFlows, FLOW_DEFAULT_COLORS, FLOW_DESCRIPTION_LIMIT, flowColor, flowTitle, initiativesFlow } from '@/domain/flows'
-import { effectiveStage } from '@/domain/lanes'
 import { stillScrolling, useStillScroll } from '@/lib/useStillScroll'
 import { useRevealSelection } from '@/lib/useRevealSelection'
 import { cn } from '@/lib/utils'
@@ -30,7 +29,9 @@ import { useStore } from '@/store'
 import { usePanScroll } from '@/lib/usePanScroll'
 import { useMay } from '@/lib/permissions'
 import { useAuth } from '@/lib/auth'
-import { useHandheld } from '@/lib/viewport'
+import { useHandheld, usePhone } from '@/lib/viewport'
+import { useBoardBarMode } from '@/lib/useBoardBarMode'
+import { BoardCreateActions, BoardDesignActions } from './BoardActions'
 import type { BoardFlow, Item } from '@/domain/types'
 
 interface Props {
@@ -39,9 +40,28 @@ interface Props {
    * policy refused or held the move — and takes the place a drop offered, which a held move keeps.
    */
   requestMove: (itemId: string, boardId: string, laneId: string, index?: number) => boolean
+  /** The cards workflows a new card can be made in, in board order. */
+  cardFlows: Array<{ id: string; name: string }>
+  onAddCard: (flowId?: string) => void
+  onAddInitiative: () => void
+  editChanged: boolean
+  onEditBoard: () => void
+  onSaveEdit: () => void
+  onCancelEdit: () => void
+  onOpenBoardSettings: () => void
 }
 
-export function BoardView({ requestMove }: Props) {
+export function BoardView({
+  requestMove,
+  cardFlows,
+  onAddCard,
+  onAddInitiative,
+  editChanged,
+  onEditBoard,
+  onSaveEdit,
+  onCancelEdit,
+  onOpenBoardSettings,
+}: Props) {
   const items = useStore((s) => s.items)
   const placements = useStore((s) => s.placements)
   const lanes = useStore((s) => s.lanes)
@@ -54,7 +74,6 @@ export function BoardView({ requestMove }: Props) {
   const moveFlow = useStore((s) => s.moveFlow)
   const copyCardsFlow = useStore((s) => s.copyCardsFlow)
   const removeFlow = useStore((s) => s.removeFlow)
-  const archiveDoneOnBoard = useStore((s) => s.archiveDoneOnBoard)
   const askConfirm = useStore((s) => s.askConfirm)
   const showFilters = useStore((s) => s.showFilters)
   const showBoardActivity = useStore((s) => s.showBoardActivity)
@@ -67,6 +86,12 @@ export function BoardView({ requestMove }: Props) {
   // A handheld screen keeps the toolbar to one row: the detail level as a named button, the filters,
   // and the rest under one Board actions sheet.
   const handheld = useHandheld()
+  // On a phone the top bar carries New and the More menu carries the board's design actions, so
+  // the one-row secondary bar stays for the reading controls. A short, wide window has the wide
+  // top bar and no phone More menu, so the board actions sit here with the rest of the board's.
+  const phone = usePhone()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const barMode = useBoardBarMode(rootRef, boardId)
   const [actionsOpen, setActionsOpen] = useState(false)
 
   const board = boards.find((b) => b.id === boardId)
@@ -108,17 +133,23 @@ export function BoardView({ requestMove }: Props) {
   if (isAggregating(board)) {
     return (
       <Suspense fallback={<div className="min-h-[24rem]" aria-busy="true" />}>
-        <ManagementBoard boardId={boardId} />
+        <ManagementBoard
+          boardId={boardId}
+          cardFlows={cardFlows}
+          onAddCard={onAddCard}
+          onAddInitiative={onAddInitiative}
+          editChanged={editChanged}
+          onEditBoard={onEditBoard}
+          onSaveEdit={onSaveEdit}
+          onCancelEdit={onCancelEdit}
+          onOpenBoardSettings={onOpenBoardSettings}
+        />
       </Suspense>
     )
   }
 
   const initiativesKey = `initiatives:${boardId}`
   const initiativesCollapsed = collapsedWorkflows[initiativesKey] === true
-
-  const doneCount = placements.filter(
-    (p) => p.boardId === boardId && effectiveStage(lanes, p.laneId) === 'done' && !items.find((i) => i.id === p.itemId)?.archived,
-  ).length
 
   // The two workflows, as two populations: an initiative is what the board is read for, and a
   // card is how it gets done. Saying each surface's size in its own band is the cheapest way to
@@ -136,14 +167,6 @@ export function BoardView({ requestMove }: Props) {
   const initiativesBand = initiativesFlow(flows, boardId)
 
   const filterCount = activeFilterCount(filters)
-  const mayArchiveDone = doneCount > 0 && !editMode && may('item.delete')
-  const archiveDone = () =>
-    askConfirm({
-      title: `Archive ${doneCount} done item${doneCount === 1 ? '' : 's'}?`,
-      body: 'They leave the board and stay in the Archive.',
-      confirmLabel: 'Archive',
-      onConfirm: () => archiveDoneOnBoard(boardId),
-    })
   /** Close the sheet, then act: the caret goes back to Board actions before a panel takes it. */
   const then = (action: () => void) => {
     setActionsOpen(false)
@@ -174,7 +197,7 @@ export function BoardView({ requestMove }: Props) {
   // the board's state; Filters sits at the far right, in the corner where its panel opens —
   // a control belongs against the surface it commands.
   return (
-    <div className="flex h-full min-h-0 flex-col bg-board-ground">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-board-ground">
       {handheld ? (
         // One row on a handheld screen: the state takes what is left and ends in an ellipsis, so
         // the three controls are always on screen. A solid ground and no blur: a blurring bar is a
@@ -182,9 +205,27 @@ export function BoardView({ requestMove }: Props) {
         // foot, not from the bar.
         <div
           data-board-toolbar
-          className="flex min-h-8 items-center gap-1 border-b border-slate-200/80 bg-surface pl-2 pr-1 text-meta text-slate-600"
+          className="relative z-40 flex min-h-8 items-center gap-1 border-b border-slate-200/80 bg-surface pl-2 pr-1 text-meta text-slate-600"
         >
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden [&>*]:min-w-0 [&>*]:truncate">{chips}</div>
+          {!phone && (
+            <>
+              <BoardCreateActions
+                cardFlows={cardFlows}
+                onAddCard={onAddCard}
+                onAddInitiative={onAddInitiative}
+                editMode={editMode}
+              />
+              <BoardDesignActions
+                editMode={editMode}
+                editChanged={editChanged}
+                onEditBoard={onEditBoard}
+                onSaveEdit={onSaveEdit}
+                onCancelEdit={onCancelEdit}
+                onOpenBoardSettings={onOpenBoardSettings}
+              />
+            </>
+          )}
           <DetailButton boardId={boardId} editMode={editMode} />
           <button
             type="button"
@@ -223,14 +264,6 @@ export function BoardView({ requestMove }: Props) {
           </button>
           <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="Board actions" menu>
             <ConnectionsSheetItem boardId={boardId} then={then} disabled={editMode} />
-            {mayArchiveDone && (
-              <SheetItem
-                icon={<Archive size={20} aria-hidden className="text-slate-600" />}
-                label={`Archive done (${doneCount})`}
-                hint="Every Done card leaves the board for the Archive"
-                onSelect={() => then(archiveDone)}
-              />
-            )}
             <SheetItem
               icon={<Activity size={20} aria-hidden className="text-slate-600" />}
               label="Activity"
@@ -251,50 +284,55 @@ export function BoardView({ requestMove }: Props) {
       ) : (
       /* 32px: every control on it is a 24px target, and the bar is no taller than it takes to
           hold them. It still wraps on a narrow window rather than hiding a control. */
-      <div data-board-toolbar className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200/80 bg-surface/90 px-3 py-0.5 text-meta text-slate-600 backdrop-blur-sm">
+      <div data-board-toolbar className="relative z-40 flex min-h-8 flex-nowrap items-center gap-x-2 border-b border-slate-200/80 bg-surface/90 px-3 py-0.5 text-meta text-slate-600 backdrop-blur-sm">
         {chips}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+        <BoardCreateActions
+          cardFlows={cardFlows}
+          onAddCard={onAddCard}
+          onAddInitiative={onAddInitiative}
+          editMode={editMode}
+        />
+        <div className="ml-auto flex min-w-0 flex-nowrap items-center justify-end gap-x-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* The board's own reading: how much of a card it draws. It lives here with the other
               controls that command the surface beneath it, not in the global bar. */}
-          <ConnectionsLegend boardId={boardId} />
-          <DetailDial boardId={boardId} editMode={editMode} />
-          <ConnectionsToggle boardId={boardId} disabled={editMode} />
-          <span aria-hidden className="h-4 w-px bg-slate-200" />
-          {mayArchiveDone && (
-            <button
-              onClick={archiveDone}
-              className="tap flex h-6 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
-              title="Archive every Done card on this board"
-            >
-              <Archive size={11} /> Archive done ({doneCount})
-            </button>
+          {barMode === 'full' && <ConnectionsLegend boardId={boardId} />}
+          {barMode === 'full' ? (
+            <DetailDial boardId={boardId} editMode={editMode} />
+          ) : (
+            <span className="inline-flex shrink-0">
+              <DetailButton boardId={boardId} editMode={editMode} labelClassName={barMode === 'icons' ? 'hidden' : undefined} />
+            </span>
           )}
+          <ConnectionsToggle boardId={boardId} disabled={editMode} showLabel={barMode !== 'icons'} />
+          <span aria-hidden className="h-4 w-px bg-slate-200" />
           <button
             type="button"
             onClick={toggleBoardActivity}
             data-board-activity-toggle
+            aria-label="Activity"
             disabled={editMode}
             aria-pressed={showBoardActivity}
             className={cn(
-              'tap flex h-6 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
+              'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
               showBoardActivity ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
             )}
             title="Read what has changed on this board"
           >
-            <Activity size={12} /> Activity
+            <Activity size={12} aria-hidden /> {barMode !== 'icons' && <span>Activity</span>}
           </button>
           <button
             onClick={toggleFilters}
             data-filters-toggle
+            aria-label={filterCount > 0 ? `Filters, ${filterCount} active` : 'Filters'}
             disabled={editMode}
             className={cn(
-              'tap flex h-6 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
+              'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
               showFilters ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
             )}
             title="Narrow the cards on this board"
           >
-            <SlidersHorizontal size={12} /> Filters
-            {filterCount > 0 && (
+            <SlidersHorizontal size={12} aria-hidden /> {barMode !== 'icons' && <span>Filters</span>}
+            {filterCount > 0 && barMode !== 'icons' && (
               <span className="grid h-4 min-w-4 place-items-center rounded-full bg-solid-indigo-500 px-1 text-micro font-bold text-white">
                 {filterCount}
               </span>
@@ -304,12 +342,22 @@ export function BoardView({ requestMove }: Props) {
             <button
               onClick={clearFilters}
               data-filter-clear
-              className="tap flex h-6 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+              aria-label="Clear filters"
+              className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
               title="Clear every active filter"
             >
-              <X size={11} /> Clear filters
+              <X size={11} aria-hidden /> {barMode !== 'icons' && <span>Clear filters</span>}
             </button>
           )}
+          <BoardDesignActions
+            editMode={editMode}
+            editChanged={editChanged}
+            onEditBoard={onEditBoard}
+            onSaveEdit={onSaveEdit}
+            onCancelEdit={onCancelEdit}
+            onOpenBoardSettings={onOpenBoardSettings}
+            showLabels={barMode !== 'icons'}
+          />
         </div>
       </div>
       )}

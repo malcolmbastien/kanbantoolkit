@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { chipColors } from '@/lib/colors'
 import type { Tag } from '@/domain/types'
-import { TypeIcon } from './TypeIcon'
+import { VocabularyMark } from './TypeIcon'
 
 /**
  * Add a tag by typing.
@@ -173,8 +173,13 @@ export function TagInput({
               >
                 {option.kind === 'tag' ? (
                   <>
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: chipColors(option.tag.color).background }} />
-                    <TypeIcon icon={option.tag.icon} size={12} reserve style={{ color: option.tag.color }} />
+                    <VocabularyMark
+                      icon={option.tag.icon}
+                      color={option.tag.color}
+                      size={12}
+                      dotColor={chipColors(option.tag.color).background}
+                      swatch="tag"
+                    />
                     <span className="min-w-0 flex-1 truncate">{option.tag.name}</span>
                   </>
                 ) : (

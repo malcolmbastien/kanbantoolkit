@@ -29,8 +29,8 @@ test('an initiative reads its progress, risks and dates above its children', asy
   await expect(panel.locator('[data-hierarchy-stage="inProgress"]')).toContainText('2')
   await expect(panel.locator('[data-hierarchy-stage="done"]')).toContainText('0')
 
-  // The bar is the card face's bar: done → in progress → not started → backlog, in the board's
-  // stage colours. The old chart stack drew it the other way round in a second palette.
+  // The bar is the card face's bar: done → in progress → not started → backlog, in the same
+  // stacked-stage palette the Cumulative Flow diagram uses.
   const bar = progress.locator('[data-stage-progress]')
   await expect(bar).toBeVisible()
   expect(
@@ -38,11 +38,11 @@ test('an initiative reads its progress, risks and dates above its children', asy
       elements.map((element) => element.getAttribute('data-stage-segment')),
     ),
   ).toEqual(['inProgress', 'notStarted', 'backlog'])
-  // The stages keep their colour in both themes; the backlog tail is a quiet grey, which is the
-  // theme's to choose — slate-300 on a white card, its dark counterpart on a dark one.
+  // The stages keep the root columns' hues in both themes; the same palette is shared with the
+  // Flow view's Cumulative Flow diagram.
   expect(
     await bar.locator('[data-stage-segment]').evaluateAll((elements) => elements.map((element) => (element as HTMLElement).style.backgroundColor)),
-  ).toEqual(['rgb(124, 58, 237)', 'rgb(59, 130, 246)', 'var(--color-slate-300)'])
+  ).toEqual(['rgb(167, 139, 250)', 'rgb(96, 165, 250)', 'rgb(148, 163, 184)'])
 
   // The flags are the work below, with the rules' own words and the count in the text.
   for (const flag of ['blocked', 'unowned', 'overdue', 'dueSoon', 'lateStart', 'uncommitted']) {

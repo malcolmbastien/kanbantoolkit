@@ -233,7 +233,7 @@ Rules that need writing down and testing:
 
 - **One toolbar** above the panels: range, flow, and the definition of the four headline numbers.
 - Panels in the current visual language: white card, uppercase title, one line of explanation.
-  Charts use the existing stage colours; no new palette.
+  Charts use the shared stage palette (`STAGE_STACK`), the root columns' Slate, Blue, Violet and Emerald hues and the same four colours as initiative progress bars; no new palette.
 - Every dot and every aging row opens the card panel.
 - The empty and thin states are sentences, not blank axes: what is missing, and what would make it
   appear.

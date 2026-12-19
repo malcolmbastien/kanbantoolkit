@@ -1099,3 +1099,229 @@ strings. Dimming for an active card pick SHALL remain unchanged.
 - **WHEN** the person clears the selection
 - **THEN** the highlight and connector strings are removed
 - **AND** no cards are left dimmed
+
+### Requirement: Progress bars and the Cumulative Flow diagram share the root stage palette
+
+An initiative’s stacked stage progress bar and the Flow view’s **Cumulative Flow** diagram SHALL
+use the same four colours as the root-level columns’ stage hues: Slate for Backlog, Blue for Not
+Started, Violet for In Progress and Emerald for Done, at the lighter stacked-display step. The bar
+SHALL keep its Done → In Progress → Not Started → Backlog segment order, counts, labels and
+accessible text. Child pips, column tints, stage labels and status chips SHALL keep the same hue
+coding.
+
+#### Scenario: Progress bar segments match the cumulative flow legend
+
+- **WHEN** an initiative has leaves in all four stages and its progress bar is drawn
+- **THEN** each segment’s colour equals the same stage’s band in the Cumulative Flow diagram
+- **AND** each segment uses the root column’s Slate, Blue, Violet or Emerald hue
+- **AND** the bar’s segment order and accessible counts are unchanged
+
+#### Scenario: Other stage marks keep their hue coding
+
+- **WHEN** a person reads the initiative card’s pips, the root columns or the stage chip beside the
+  progress bar
+- **THEN** those marks keep the same four stage hue families rather than introducing another
+  palette
+
+### Requirement: An initiative's connections badge leaves the drawer closed
+
+An initiative card's hierarchy and connections badge SHALL scope the Connections lens to that
+initiative without opening the side drawer. Pressing the same badge again SHALL clear that scope
+and still leave the drawer closed. A regular card's waiting-on dependency badge SHALL keep opening
+the drawer on **Relationships** with the same scoped lens.
+
+#### Scenario: Pressing an initiative's hierarchy badge
+
+- **WHEN** a person presses the hierarchy and connections badge on an initiative card
+- **THEN** the Connections lens shows only that initiative's hierarchy and dependency strings
+- **AND** the badge is pressed and the side drawer stays closed
+
+#### Scenario: Pressing it again
+
+- **WHEN** the person presses that initiative's badge again
+- **THEN** the scoped strings disappear and the badge is no longer pressed
+- **AND** the side drawer stays closed
+
+#### Scenario: A card that waits on work
+
+- **WHEN** a person presses the waiting-on badge on a non-initiative card
+- **THEN** the card drawer opens on Relationships with its scoped connections
+
+### Requirement: Summary initiative cards omit the item-count line
+
+At **Summary** detail an initiative card SHALL show its progress bar and percentage and SHALL NOT
+show a text line counting the items below it. The progress bar SHALL keep its accessible counts, and
+the drawer's hierarchy reading SHALL keep its item count.
+
+#### Scenario: An initiative card at Summary
+
+- **WHEN** a person switches the board to Summary
+- **THEN** the initiative shows its progress bar and percentage without an “N items below” line
+- **AND** the progress bar's accessible label still names how many items are done of the total
+
+#### Scenario: The drawer's hierarchy reading
+
+- **WHEN** the person opens that initiative's Relationships tab
+- **THEN** the hierarchy reading still states the count of items below it
+
+### Requirement: Board actions live in the board's secondary bar
+
+On a wide window, **New card**, **New initiative**, **Edit layout** and **Board settings** SHALL
+sit in the board's secondary bar, not the top bar; **Save** and **Cancel** replace the design
+actions there during **Edit layout**. Create buttons SHALL keep visible words, with permissions and
+disabled states unchanged. A short-wide window SHALL keep the actions in its one-row secondary
+bar; a phone SHALL keep its top-bar **New** and **More**.
+
+#### Scenario: A board on a wide window
+
+- **WHEN** a person opens a team board on a wide window
+- **THEN** the top bar has no **Card**, **Initiative**, **Edit layout** or **Board settings** button
+- **AND** the secondary bar shows those actions with their words
+- **AND** **Edit layout** stands before **Board settings**
+
+#### Scenario: Editing a layout
+
+- **WHEN** the person enters **Edit layout**
+- **THEN** **Save** and **Cancel** appear in the secondary bar and **Save** starts disabled
+- **AND** the top bar carries no **Save** or **Cancel** button
+
+#### Scenario: Boards that make only some work
+
+- **WHEN** a person opens a portfolio or a program board
+- **THEN** the secondary bar offers only the actions that board permits
+- **AND** a Viewer sees no create or design actions
+
+#### Scenario: A short-wide window
+
+- **WHEN** the window is wide but too short for the ordinary desktop row
+- **THEN** the one-row secondary bar still carries the board actions
+
+#### Scenario: A phone
+
+- **WHEN** a person opens the board on a phone
+- **THEN** the top bar keeps **New** and **More**
+- **AND** **More** keeps **Board settings** and **Edit board**
+
+### Requirement: The board secondary bar never wraps
+
+The board's secondary bar SHALL stay on one row when a side drawer or a narrow board reduces its
+width. When the full controls do not fit, the **Detail** dial SHALL become the compact named
+button, and reading and design controls SHALL fall back to icons while keeping their tooltips and
+accessible names. The create buttons SHALL keep their visible words, and every action SHALL remain
+in the bar and reachable. Program, portfolio and short-wide secondary bars SHALL follow the same
+one-row rule.
+
+#### Scenario: Opening the card drawer
+
+- **WHEN** a person opens a card on a wide board and the drawer narrows the board
+- **THEN** the secondary bar keeps the same single-row height
+- **AND** its controls stay on one line without wrapping
+
+#### Scenario: A narrower board
+
+- **WHEN** the board is too narrow for the full labelled controls
+- **THEN** Detail becomes its compact button and the reading and design controls show icons
+- **AND** each icon keeps the tooltip and accessible name of its action
+- **AND** New card and New initiative still show their words
+
+#### Scenario: A program or portfolio bar
+
+- **WHEN** a drawer narrows a program or portfolio board
+- **THEN** its secondary bar also stays on one row with the actions that board permits
+
+### Requirement: The compact Detail button opens an anchored menu on wide windows
+
+When the secondary bar shows the compact **Detail** button on a wide window, pressing it SHALL open
+a small menu anchored to the button with the four levels, their hints and a tick on the current
+level. It SHALL NOT render as a full-width phone sheet. Choosing a level SHALL change the reading
+and close the menu. On a phone the **Detail** button SHALL keep opening the detail sheet.
+
+#### Scenario: Opening Detail on a wide board
+
+- **WHEN** a person presses the compact **Detail** button on a wide window
+- **THEN** a small anchored menu opens beside the button, not a full-width sheet
+- **AND** it lists Mini, Compact, Summary and Full with the current one ticked
+
+#### Scenario: Choosing a level from the menu
+
+- **WHEN** the person chooses Summary from that menu
+- **THEN** the board is drawn at Summary and the button names Summary
+- **AND** the menu closes
+
+#### Scenario: A phone
+
+- **WHEN** the person opens Detail on a phone
+- **THEN** the detail sheet opens as before
+
+### Requirement: There is no bulk Archive done action
+
+A board SHALL NOT offer an **Archive done** button in its secondary bar or in its handheld Board
+actions sheet. Finished work SHALL continue to file automatically after a week, and an item SHALL
+still be archivable or discardable from its own menu.
+
+#### Scenario: A wide board's secondary bar
+
+- **WHEN** a person reads a board's secondary bar
+- **THEN** there is no **Archive done** button
+
+#### Scenario: A handheld Board actions sheet
+
+- **WHEN** a person opens Board actions on a handheld screen
+- **THEN** the sheet offers no Archive done row
+
+#### Scenario: Finished work files automatically
+
+- **WHEN** finished work is older than a week
+- **THEN** it files automatically
+
+#### Scenario: An item can still be filed from its menu
+
+- **WHEN** a person archives or discards one item from its own menu
+- **THEN** the item leaves the board
+
+### Requirement: The wide card menu has no Select command
+
+On a wide window the card context menu SHALL NOT offer **Select**. Shift-click SHALL remain the
+gesture that starts a card multi-selection, and the touch menu sheet SHALL keep **Select** because
+a finger has no Shift. The menu SHALL otherwise keep its actions unchanged, and the bulk actions
+for an active selection SHALL stay the same.
+
+#### Scenario: Opening the wide card menu
+
+- **WHEN** a person opens a card's context menu on a wide window
+- **THEN** the menu does not list Select
+- **AND** Shift-clicking the card starts a selection and shows the bulk bar
+
+#### Scenario: The touch menu sheet keeps Select
+
+- **WHEN** a person opens a card's menu sheet on a phone
+- **THEN** the sheet offers Select and choosing it starts a selection with that card
+
+### Requirement: A vocabulary mark draws its icon in colour or its dot, never both
+
+A card type, initiative kind or tag shown with a colour mark beside its name SHALL draw its icon
+in the entry's colour when a valid icon is set, and a colour dot in that colour otherwise — never
+both. This holds wherever the entry is listed or chosen: settings, menus, pickers, filters and
+summaries. An absent or unknown icon falls back to the dot; **None** remains a dash where it means
+no type.
+
+#### Scenario: A card type with an icon
+
+- **WHEN** the Bug card type carries its bug icon and rose colour
+- **THEN** Board settings and the type menus show the rose bug icon with no colour dot beside it
+
+#### Scenario: A tag with an icon
+
+- **WHEN** the security tag carries its shield icon and rose colour
+- **THEN** the tag picker, filter list and bulk tag menu show the rose shield with no colour dot
+  beside it
+
+#### Scenario: An entry without an icon
+
+- **WHEN** a card type's or tag's icon is cleared or unknown
+- **THEN** its list row and pickers show its colour dot alone with no icon
+
+#### Scenario: An initiative kind without an icon
+
+- **WHEN** an initiative kind carries a colour and no icon
+- **THEN** its menu row shows its colour dot alone with no icon

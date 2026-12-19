@@ -126,6 +126,11 @@ if the work belongs elsewhere.
 all, because there is no work to read. An objective's completeness is the union of the work below
 its initiatives — each item once.
 
+**Follow the link both ways.** A card or initiative whose chain serves an objective shows that
+objective under **Relationships → Rolls up to**. Its row names the portfolio board and opens it at
+that objective, from a team or program board as well as from another portfolio; on the portfolio
+itself it scrolls straight to the objective's card.
+
 **Read the risk.** Above the flows, **Portfolio at a glance** is one row per objective, grouped by
 period: the period's window, how many initiatives are mapped to it, its completeness and the health
 of those initiatives. The four readings — **No coverage**, **At risk**, **Watch** and **On track** —

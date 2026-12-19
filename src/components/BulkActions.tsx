@@ -11,7 +11,7 @@ import { chipColors } from '@/lib/colors'
 import { PRIORITY_META, PRIORITY_ORDER, type Priority } from './PriorityBadge'
 import { PersonPicker } from './PersonPicker'
 import { closeThen, Sheet } from './Sheet'
-import { TypeIcon } from './TypeIcon'
+import { VocabularyMark } from './TypeIcon'
 import { cn } from '@/lib/utils'
 import { useHandheld } from '@/lib/viewport'
 
@@ -521,9 +521,8 @@ export function BulkActions() {
                       <span className="h-0.5 w-1.5 rounded-full bg-slate-400" />
                     </span>
                   ) : (
-                    <span data-type-swatch className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: sharedType.color }} />
+                    <VocabularyMark icon={sharedType.icon} color={sharedType.color} size={12} swatch="type" />
                   )}
-                  <TypeIcon icon={sharedType.icon} size={12} reserve style={{ color: sharedType.color }} />
                   <span className="truncate">{sharedType.name}</span>
                 </span>
               ) : (
@@ -542,9 +541,15 @@ export function BulkActions() {
                         <span className="h-0.5 w-1.5 rounded-full bg-slate-400" />
                       </span>
                     ) : (
-                      <span data-type-swatch className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tint.background, boxShadow: `inset 0 0 0 1px ${tint.color}` }} />
+                      <VocabularyMark
+                        icon={type.icon}
+                        color={type.color}
+                        size={12}
+                        dotColor={tint.background}
+                        dotStyle={{ boxShadow: `inset 0 0 0 1px ${tint.color}` }}
+                        swatch="type"
+                      />
                     )}
-                    <TypeIcon icon={type.icon} size={12} reserve style={{ color: type.color }} />
                   </span>
                 ),
                 checked: sharedTypeId === type.id,
@@ -625,11 +630,14 @@ export function BulkActions() {
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="flex shrink-0 items-center gap-0.5">
                   {commonTags.slice(0, 2).map((tag) => (
-                    <span
+                    <VocabularyMark
                       key={tag.id}
-                      data-tag-swatch
-                      className="h-2.5 w-2.5 rounded-full ring-1 ring-surface"
-                      style={{ backgroundColor: chipColors(tag.color).color }}
+                      icon={tag.icon}
+                      color={tag.color}
+                      size={11}
+                      dotClassName="h-2.5 w-2.5 ring-1 ring-surface"
+                      dotColor={chipColors(tag.color).color}
+                      swatch="tag"
                     />
                   ))}
                 </span>
@@ -648,8 +656,14 @@ export function BulkActions() {
                 label: tag.name,
                 leading: (
                   <span className="flex items-center gap-1">
-                    <span data-tag-swatch className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tint.background, boxShadow: `inset 0 0 0 1px ${tint.color}` }} />
-                    <TypeIcon icon={tag.icon} size={12} reserve style={{ color: tag.color }} />
+                    <VocabularyMark
+                      icon={tag.icon}
+                      color={tag.color}
+                      size={12}
+                      dotColor={tint.background}
+                      dotStyle={{ boxShadow: `inset 0 0 0 1px ${tint.color}` }}
+                      swatch="tag"
+                    />
                   </span>
                 ),
                 checked: onAll,

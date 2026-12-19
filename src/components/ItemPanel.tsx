@@ -16,7 +16,7 @@ import {
   lineageOf,
   type Graph,
 } from '@/domain/derive'
-import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiativeTypeById, isPortfolio, NONE_TYPE_ID, placementOn, tagsOf } from '@/domain/board'
+import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiativeTypeById, NONE_TYPE_ID, placementOn, portfolioBoardFor, tagsOf } from '@/domain/board'
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
 import { dueDay, dueLabel, dueState, dueWhy } from '@/domain/due'
@@ -38,7 +38,7 @@ const DescriptionEditor = lazy(() =>
 )
 import { PRIORITY_META, PRIORITY_ORDER } from './PriorityBadge'
 import { DueChip } from './DueChip'
-import { TypeIcon } from './TypeIcon'
+import { TypeIcon, VocabularyMark } from './TypeIcon'
 import { FORMER_MEMBER, initialsOf, nameOfUser } from '@/domain/users'
 import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -186,7 +186,8 @@ export function ItemPanel({ itemId }: Props) {
   const flowWindow = useStore((s) => s.flowWindow)
   const metricsFlowId = useStore((s) => s.metricsFlowId)
   const metricsTypeId = useStore((s) => s.metricsTypeId)
-  const onPortfolioBoard = useStore((s) => isPortfolio(s.boards.find((b) => b.id === s.boardId)))
+  const portfolioBoard = useStore((s) => portfolioBoardFor(s.boards, s.boardId))
+  const onPortfolioBoard = Boolean(portfolioBoard && portfolioBoard.id === boardId)
   const selectBoard = useStore((s) => s.selectBoard)
   const connectionScopeId = useStore((s) => s.connectionScopeId)
   const setConnectionScope = useStore((s) => s.setConnectionScope)
@@ -774,6 +775,23 @@ export function ItemPanel({ itemId }: Props) {
     const there = boardOf(id)
     if (there && there.id !== boardId) goTo(id)
     else close(id)
+  }
+
+  /**
+   * Take the reader to an objective on a portfolio board's strategy map, wherever the card lives.
+   * On the current portfolio that is a scroll; from another board the drawer closes, the portfolio
+   * board loads and the objective is brought into view once its map has painted.
+   */
+  const showObjective = (objectiveId: string) => {
+    if (!portfolioBoard) return
+    const target = portfolioBoard.id
+    close(null)
+    if (target !== boardId) selectBoard(target)
+    setView('board')
+    const reveal = () =>
+      document.getElementById(`objective-${objectiveId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (target === boardId) requestAnimationFrame(reveal)
+    else requestAnimationFrame(() => requestAnimationFrame(reveal))
   }
 
   /**
@@ -2014,13 +2032,8 @@ export function ItemPanel({ itemId }: Props) {
                             <Minus size={12} />
                           </span>
                         ) : (
-                          <span
-                            data-type-swatch
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: type.color }}
-                          />
+                          <VocabularyMark icon={type.icon} color={type.color} size={13} swatch="type" />
                         )}
-                        <TypeIcon icon={type.icon} size={13} reserve style={{ color: type.color }} />
                         <span className="min-w-0 truncate">{type.name}</span>
                         <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', typeOpen && 'rotate-180')} />
                       </button>
@@ -2046,13 +2059,8 @@ export function ItemPanel({ itemId }: Props) {
                                   <Minus size={12} />
                                 </span>
                               ) : (
-                                <span
-                                  data-type-swatch
-                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                  style={{ backgroundColor: t.color }}
-                                />
+                                <VocabularyMark icon={t.icon} color={t.color} size={13} swatch="type" />
                               )}
-                              <TypeIcon icon={t.icon} size={13} reserve style={{ color: t.color }} />
                               <span className="flex-1 truncate">{t.name}</span>
                               {item.typeId === t.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
                             </button>
@@ -2637,37 +2645,35 @@ export function ItemPanel({ itemId }: Props) {
             <Section label="Rolls up to">
               <div className="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200">
                   {/* The objectives this work serves, at the top of the chain — they are the
-                      "why" above the "what". An objective is not on a board, so its row names the
-                      surface it opens instead. */}
+                      "why" above the "what". A portfolio board reads them, so its row opens that
+                      board at the objective; on the portfolio itself it scrolls to the card. */}
                   {lineageObjectives.map((o) => (
                     <button
                       key={`okr-${o.id}`}
-                      onClick={
-                        onPortfolioBoard
-                          ? () => {
-                              close(null)
-                              requestAnimationFrame(() =>
-                                document.getElementById(`objective-${o.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-                              )
-                            }
-                          : undefined
-                      }
-                      disabled={!onPortfolioBoard}
+                      type="button"
+                      data-lineage-objective={o.id}
+                      onClick={() => showObjective(o.id)}
+                      disabled={!portfolioBoard}
                       title={
-                        onPortfolioBoard
-                          ? 'Show this objective on the board'
+                        portfolioBoard
+                          ? onPortfolioBoard
+                            ? 'Show this objective on the board'
+                            : `Open ${portfolioBoard.name} at this objective`
                           : 'Objectives live on a portfolio board'
                       }
                       className={cn(
                         'flex w-full items-center gap-2 bg-indigo-50/60 px-2.5 py-2 text-left transition pointer-coarse:min-h-11',
-                        onPortfolioBoard ? 'hover:bg-indigo-50' : 'cursor-default',
+                        portfolioBoard ? 'hover:bg-indigo-50' : 'cursor-default',
                       )}
                     >
                       <Target size={12} className="shrink-0 text-indigo-500" />
                       <span className="min-w-0 flex-1 truncate text-meta font-medium text-indigo-700">{o.title}</span>
-                      {onPortfolioBoard && (
-                        <span className="shrink-0 text-micro font-semibold uppercase tracking-wide text-indigo-500">Objectives</span>
-                      )}
+                      {portfolioBoard &&
+                        (onPortfolioBoard ? (
+                          <span className="shrink-0 text-micro font-semibold uppercase tracking-wide text-indigo-500">Objectives</span>
+                        ) : (
+                          <BoardTarget name={portfolioBoard.name} away />
+                        ))}
                     </button>
                   ))}
                   {lineage.map((node) => {

@@ -57,7 +57,7 @@ test('board actions', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: 'Board actions' })
   await expect(sheet).toBeVisible()
   await expect(sheet.getByRole('menuitem', { name: /^Connections/ })).toContainText(/Off|On/)
-  await expect(sheet.getByRole('menuitem', { name: /^Archive done \(\d+\)/ })).toBeVisible()
+  await expect(sheet.getByRole('menuitem', { name: /^Archive done/ })).toHaveCount(0)
   await expect(sheet.getByRole('menuitem', { name: /^Activity/ })).toBeVisible()
   await expect(sheet.getByRole('menuitem', { name: /^Clear filters/ })).toHaveCount(0)
 

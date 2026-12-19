@@ -866,8 +866,6 @@ export interface Actions {
   /** File an item away (cascades to its whole subtree); stays searchable and in links. */
   archiveItem: (itemId: string, note?: string) => void
   unarchiveItem: (itemId: string) => void
-  /** Archive every resolved (Done) item on a board. */
-  archiveDoneOnBoard: (boardId: string) => void
   /**
    * File finished work that has sat long enough: a week after it was done, always. The age is the
    * product's constant (`AUTO_ARCHIVE_DAYS`), not a workspace setting, so there is nothing to pass.
@@ -1059,10 +1057,22 @@ export const useStore = create<Store>()(
       setPanelTab: (panelTab) => set({ panelTab }),
       focusComment: (commentFocusId) => set({ commentFocusId }),
       openItemDependencies: (itemId) => {
+        const state = get()
+        // An initiative's hierarchy and connections are a lens over the cards around it. Its badge
+        // scopes that lens and leaves the drawer closed so the reader can see the hierarchy; the
+        // same press again clears the scope.
+        if (isInitiativeItem(state.items.find((item) => item.id === itemId), state.issueTypes)) {
+          if (state.connectionScopeId === itemId) {
+            set({ connectionScopeId: null })
+            return
+          }
+          if (state.selectedItemId !== null) get().openItem(null)
+          set({ connectionScopeId: itemId, boundaryId: null })
+          return
+        }
         // The badge is a toggle: the same card, already open on its scoped connections, closes
         // both the reading and the drawer. That is the second press a reader expects from a door
         // that is also a lens, and it leaves the board's own lens alone.
-        const state = get()
         if (state.selectedItemId === itemId && state.connectionScopeId === itemId) {
           get().openItem(null)
           return
@@ -1232,7 +1242,14 @@ export const useStore = create<Store>()(
       },
       cancelWipPrompt: () => set({ wipPrompt: null }),
       dismissMoveBlocked: () => set({ moveBlocked: null }),
-      openCardMenu: (itemId, x, y) => set({ cardMenu: { itemId, x, y } }),
+      openCardMenu: (itemId, x, y) => {
+        const state = get()
+        // A pick mode owns the next click: the board is asking for a parent or a child, so a
+        // context menu would cover the choice and compete with the task. It stays closed until
+        // the mode ends by picking, Escape or Cancel.
+        if (state.parentPickId || state.childPickId) return
+        set({ cardMenu: { itemId, x, y } })
+      },
       closeCardMenu: () => set({ cardMenu: null }),
 
       moveCardsToBoard: (itemIds, targetBoardId) => {
@@ -3455,25 +3472,6 @@ export const useStore = create<Store>()(
               : i,
           ),
         })
-      },
-
-      archiveDoneOnBoard: (boardId) => {
-        const state = get()
-        // Items placed in a Done lane on this board (via one of their placements).
-        const doneIds = [
-          ...new Set(
-            state.placements
-              .filter((p) => p.boardId === boardId && effectiveStage(state.lanes, p.laneId) === 'done')
-              .map((p) => p.itemId)
-              .filter((id) => {
-                const it = state.items.find((i) => i.id === id)
-                return it && !it.archived
-              }),
-          ),
-        ]
-        const ids = subtreeRoots(doneIds, state)
-        if (ids.size === 0) return
-        set({ items: fileAway(state, ids, Date.now()) })
       },
 
       runAutoArchive: () => {

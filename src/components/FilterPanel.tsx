@@ -13,7 +13,7 @@ import { announce } from '@/lib/announce'
 import { useStore } from '@/store'
 import { useRef, useState } from 'react'
 import type { Item, Tag } from '@/domain/types'
-import { TypeIcon } from './TypeIcon'
+import { VocabularyMark } from './TypeIcon'
 
 /**
  * The board filter panel — a right-side panel (like the item panel) with a few
@@ -257,7 +257,7 @@ export function FilterPanel() {
                   {t.id === NONE_TYPE_ID ? (
                     <Minus size={13} className="shrink-0 text-slate-400" />
                   ) : (
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
+                    <VocabularyMark icon={t.icon} color={t.color} size={12} swatch="type" />
                   )}
                   <span className="flex-1 text-slate-700">{t.name}</span>
                 </label>
@@ -382,8 +382,13 @@ export function FilterPanel() {
                         setFilters({ tagIds: on ? filters.tagIds.filter((x) => x !== t.id) : [...filters.tagIds, t.id] })
                       }
                     />
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: chipColors(t.color).background }} />
-                    <TypeIcon icon={t.icon} size={12} reserve style={{ color: t.color }} />
+                    <VocabularyMark
+                      icon={t.icon}
+                      color={t.color}
+                      size={12}
+                      dotColor={chipColors(t.color).background}
+                      swatch="tag"
+                    />
                     <span className="flex-1 text-slate-700">{t.name}</span>
                   </label>
                 )

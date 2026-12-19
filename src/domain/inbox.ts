@@ -183,6 +183,8 @@ export function demoInboxRows(input: DemoInboxInput): InboxRow[] {
     const beganAt = input.watchStartedAt?.[item.id] ?? 0
     let taggedInHistory = false
     for (const entry of item.log ?? []) {
+      // A person's own acts are not news to them, whether watched or named.
+      if (userId && entry.by === userId) continue
       const direct = userId ? directTargetOf(entry, userId) : undefined
       const descriptionTag = direct?.kind === 'mentioned' && entry.kind === 'edited' && Boolean(entry.mentionsAdded?.length)
       const watchedNews = watchedItem && entry.at >= beganAt
@@ -214,6 +216,7 @@ export function demoInboxRows(input: DemoInboxInput): InboxRow[] {
       const edited = [...(item.log ?? [])].reverse().find((entry) => entry.kind === 'edited' && entry.note === 'description edited')
       const creator = [...(item.log ?? [])].reverse().find((entry) => entry.kind === 'created')
       const by = edited?.by ?? creator?.by
+      if (userId && by === userId) continue
       const entry: ItemLogEntry = {
         id: `${item.id}:description-mention`,
         at: edited?.at ?? item.createdAt,

@@ -137,15 +137,22 @@ export async function loadAuth(): Promise<AuthState> {
 /**
  * The invitation this page was opened with, if it was opened with one.
  *
- * Read once, at load, because the address bar is rewritten to the current view a moment after the
- * app starts — and a link that works only until the URL settles is a link that fails for the person
- * who clicked it.
+ * Read once at load because the app is about to rewrite the URL to its place; the password-reset
+ * link's token stays in the address bar until it is spent, so a reload before setting the password
+ * still works. Once it is spent or refused the query is removed, so signing out later lands on
+ * the ordinary sign-in door rather than replaying a dead link.
  */
-const INVITE =
+let INVITE =
   typeof window === 'undefined' ? undefined : (new URLSearchParams(window.location.search).get('invite') ?? undefined)
 
 export function inviteToken(): string | undefined {
   return INVITE
+}
+
+/** Forget the invitation token and remove it from the address bar. */
+export function clearInviteToken(): void {
+  INVITE = undefined
+  removeQueryParam('invite')
 }
 
 /** The sign-in or reset link this page was opened with, if it was opened with one. */
@@ -153,7 +160,21 @@ export function linkToken(): string | undefined {
   return LINK
 }
 
-const LINK = typeof window === 'undefined' ? undefined : (new URLSearchParams(window.location.search).get('link') ?? undefined)
+/** Forget the one-time link and remove it from the address bar. */
+export function clearLinkToken(): void {
+  LINK = undefined
+  removeQueryParam('link')
+}
+
+let LINK = typeof window === 'undefined' ? undefined : (new URLSearchParams(window.location.search).get('link') ?? undefined)
+
+function removeQueryParam(name: string): void {
+  if (typeof window === 'undefined') return
+  const url = new URL(window.location.href)
+  if (!url.searchParams.has(name)) return
+  url.searchParams.delete(name)
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+}
 
 /**
  * Ask for a sign-in link.

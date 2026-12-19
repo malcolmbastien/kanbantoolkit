@@ -49,16 +49,23 @@ test('a dark device gets a dark app with nothing chosen, and a light one a light
   await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
 })
 
-test('the appearance button sits to the right of Board settings in the top bar', async ({ page }) => {
+test('the appearance button sits with the top bar actions, not the board secondary bar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ colorScheme: 'light' })
   await openBoard(page)
 
-  const settings = page.getByRole('button', { name: 'Board settings', exact: true })
-  await expect(settings).toBeVisible()
-  const settingsBox = (await settings.boundingBox())!
+  const bar = page.locator('[data-top-bar]')
+  const shortcuts = bar.getByRole('button', { name: 'Keyboard shortcuts' })
+  await expect(shortcuts).toBeVisible()
+  await expect(bar.locator('[data-theme-toggle]:visible')).toBeVisible()
+  const shortcutBox = (await shortcuts.boundingBox())!
   const appearanceBox = (await toggle(page).boundingBox())!
-  expect(appearanceBox.x).toBeGreaterThan(settingsBox.x + settingsBox.width)
+  expect(appearanceBox.x).toBeGreaterThan(shortcutBox.x + shortcutBox.width)
+
+  // Board settings moved to the board's secondary bar, so the top bar no longer carries it.
+  await expect(bar.getByRole('button', { name: 'Board settings', exact: true })).toHaveCount(0)
+  const settings = page.locator('[data-board-toolbar]').getByRole('button', { name: 'Board settings', exact: true })
+  await expect(settings).toBeVisible()
 })
 
 test('the control steps System, Light, Dark and says what the next press does', async ({ page }) => {

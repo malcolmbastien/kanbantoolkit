@@ -36,6 +36,7 @@ import { useDialogFocus } from '@/lib/useDialogFocus'
 import type { BoardTemplate, InitiativeType, TemplateLane } from '@/domain/types'
 import { VocabularySaveError } from './VocabularySaveError'
 import { ColorSwatches } from './ColorSwatches'
+import { VocabularyMark } from './TypeIcon'
 
 /**
  * A template, read-only or editable.
@@ -491,7 +492,7 @@ export function TemplateEditor({
                       {t.id === NONE_TYPE_ID ? (
                         <Minus size={13} className="shrink-0 text-slate-400" />
                       ) : (
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
+                        <VocabularyMark icon={t.icon} color={t.color} size={12} swatch="type" />
                       )}
                       <span className="min-w-0 flex-1 truncate text-meta text-slate-700">{t.name}</span>
                       {t.id === NONE_TYPE_ID ? (
@@ -541,7 +542,7 @@ export function TemplateEditor({
                         key={t.id}
                         className="inline-flex items-center gap-1 rounded border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                       >
-                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
+                        <VocabularyMark icon={t.icon} color={t.color} size={12} dotClassName="h-2 w-2" swatch="type" />
                         {t.name}
                       </span>
                     ))}

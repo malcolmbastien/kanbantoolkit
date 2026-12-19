@@ -19,7 +19,9 @@ import { useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
 import { usePanScroll } from '@/lib/usePanScroll'
 import { useRevealSelection } from '@/lib/useRevealSelection'
-import { useHandheld } from '@/lib/viewport'
+import { useHandheld, usePhone } from '@/lib/viewport'
+import { useBoardBarMode } from '@/lib/useBoardBarMode'
+import { BoardCreateActions, BoardDesignActions } from './BoardActions'
 
 // A board is linked only in Edit layout, so the picker is not part of the first download.
 const LinkBoardDialog = lazy(() =>
@@ -33,7 +35,27 @@ const LinkBoardDialog = lazy(() =>
  *  - "Linked boards": the summary flow of every board it aggregates — teams or
  *    other coordination boards, at any depth.
  */
-export function ManagementBoard({ boardId }: { boardId: string }) {
+export function ManagementBoard({
+  boardId,
+  cardFlows,
+  onAddCard,
+  onAddInitiative,
+  editChanged,
+  onEditBoard,
+  onSaveEdit,
+  onCancelEdit,
+  onOpenBoardSettings,
+}: {
+  boardId: string
+  cardFlows: Array<{ id: string; name: string }>
+  onAddCard: (flowId?: string) => void
+  onAddInitiative: () => void
+  editChanged: boolean
+  onEditBoard: () => void
+  onSaveEdit: () => void
+  onCancelEdit: () => void
+  onOpenBoardSettings: () => void
+}) {
   const boards = useStore((s) => s.boards)
   const flows = useStore((s) => s.flows)
   const addLinkedBoard = useStore((s) => s.addLinkedBoard)
@@ -46,6 +68,9 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
   const [editingObjectives, setEditingObjectives] = useState(false)
   // A handheld screen keeps the bar to one row, as a team board's does.
   const handheld = useHandheld()
+  const phone = usePhone()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const barMode = useBoardBarMode(rootRef, boardId)
   const [actionsOpen, setActionsOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   // Editing OKRs belongs to the board in front of the reader; switching boards puts the reading
@@ -115,17 +140,17 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
     // The same ground a team board uses. `slate-200` was the same colour an unsplit Backlog
     // column is tinted with, so on a program board that column disappeared into the page and the
     // columns stopped reading as objects — the one thing the ground exists to carry.
-    <div className="flex h-full min-h-0 flex-col bg-board-ground">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-board-ground">
       {/* A coordination board has the same secondary bar as a team board: its state on the left,
           and the reading controls on the right. A retired board says so here too — it has no other
           strip to carry the chip. */}
       <div
         data-board-toolbar
         className={cn(
-          'flex items-center border-b border-slate-200 bg-surface text-meta text-slate-600',
+          'relative z-40 flex items-center border-b border-slate-200 bg-surface text-meta text-slate-600',
           handheld
             ? 'min-h-8 gap-1 pl-2 pr-1'
-            : 'flex-wrap gap-2 px-3 py-1.5',
+            : 'flex-nowrap gap-2 overflow-hidden px-3 py-1.5',
         )}
       >
         {handheld ? (
@@ -135,7 +160,15 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
         ) : (
           board.archived && <ArchivedBoardChip />
         )}
-        <div className={cn('flex items-center', handheld ? 'shrink-0 gap-1' : 'ml-auto gap-2')}>
+        {!phone && (
+          <BoardCreateActions
+            cardFlows={cardFlows}
+            onAddCard={onAddCard}
+            onAddInitiative={onAddInitiative}
+            editMode={editMode}
+          />
+        )}
+        <div className={cn('flex items-center', handheld ? 'shrink-0 gap-1' : 'ml-auto min-w-0 flex-nowrap gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}>
           {portfolio && may('objective.write') && (
             <button
               type="button"
@@ -156,6 +189,17 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
                 {editingObjectives ? 'Done' : 'Edit objectives'}
               </span>
             </button>
+          )}
+          {!phone && (
+            <BoardDesignActions
+              editMode={editMode}
+              editChanged={editChanged}
+              onEditBoard={onEditBoard}
+              onSaveEdit={onSaveEdit}
+              onCancelEdit={onCancelEdit}
+              onOpenBoardSettings={onOpenBoardSettings}
+              showLabels={handheld || barMode !== 'icons'}
+            />
           )}
           {handheld ? (
             <>
@@ -184,9 +228,15 @@ export function ManagementBoard({ boardId }: { boardId: string }) {
             </>
           ) : (
             <>
-              <ConnectionsLegend boardId={board.id} />
-              <DetailDial boardId={board.id} editMode={editMode} />
-              <ConnectionsToggle boardId={board.id} />
+              {barMode === 'full' && <ConnectionsLegend boardId={board.id} />}
+              {barMode === 'full' ? (
+                <DetailDial boardId={board.id} editMode={editMode} />
+              ) : (
+                <span className="inline-flex shrink-0">
+                  <DetailButton boardId={board.id} editMode={editMode} labelClassName={barMode === 'icons' ? 'hidden' : undefined} />
+                </span>
+              )}
+              <ConnectionsToggle boardId={board.id} showLabel={barMode !== 'icons'} />
             </>
           )}
         </div>

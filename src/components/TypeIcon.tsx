@@ -44,7 +44,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { TYPE_ICON_OPTIONS } from '@/domain/typeIcons'
+import { isTypeIconKey, TYPE_ICON_OPTIONS } from '@/domain/typeIcons'
 import { cn } from '@/lib/utils'
 
 /** The curated keys (`domain/typeIcons.ts`) as the glyphs the client draws. */
@@ -127,6 +127,48 @@ export function TypeIcon({
     <span data-type-icon aria-hidden className={cn('inline-flex shrink-0 items-center', className)} style={style}>
       <Glyph size={size} />
     </span>
+  )
+}
+
+/**
+ * The one mark a vocabulary label wears: its icon in its colour when it has one, otherwise its
+ * colour as a dot. Never both — the two are alternative drawings of the same identity, not a
+ * glyph and its decoration.
+ */
+export function VocabularyMark({
+  icon,
+  color,
+  size = 12,
+  className,
+  dotClassName = 'h-2.5 w-2.5',
+  dotColor,
+  dotStyle,
+  swatch,
+}: {
+  icon: string | undefined
+  /** The vocabulary entry's own colour: the icon ink, or the dot's fill. */
+  color: string
+  size?: number
+  className?: string
+  /** The fallback dot's size/shape classes when there is no icon. */
+  dotClassName?: string
+  /** A separate dot fill, for a soft-tinted list swatch. */
+  dotColor?: string
+  dotStyle?: CSSProperties
+  /** Keeps the legacy swatch marker on the fallback dot for tests and styling hooks. */
+  swatch?: 'type' | 'tag'
+}) {
+  if (isTypeIconKey(icon)) {
+    return <TypeIcon icon={icon} size={size} className={className} style={{ color }} />
+  }
+  return (
+    <span
+      aria-hidden
+      data-type-swatch={swatch === 'type' ? '' : undefined}
+      data-tag-swatch={swatch === 'tag' ? '' : undefined}
+      className={cn('inline-block shrink-0 rounded-full', dotClassName, className)}
+      style={{ backgroundColor: dotColor ?? color, ...dotStyle }}
+    />
   )
 }
 

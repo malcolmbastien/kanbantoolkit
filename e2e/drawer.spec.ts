@@ -267,29 +267,34 @@ test('a link set in the drawer is on the card, and opens in a new tab', async ({
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 })
 
-test('the type menu shows a colour for each type, and a dash for None', async ({ page }) => {
+test('the type menu colours each type’s icon, and shows a dash for None', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-usage-billing"]').click()
   const panel = page.locator('[data-item-panel]')
   const type = panel.getByRole('button', { name: /^Type:/ })
 
-  // The chosen type's colour is on the control itself, so it reads before the menu is opened.
-  await expect(type.locator('[data-type-swatch]')).toBeVisible()
+  // A type with an icon wears the icon in its own colour, not a dot beside it.
+  await expect(type.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(14, 165, 233)')
+  await expect(type.locator('[data-type-swatch]')).toHaveCount(0)
   await type.click()
 
   const menu = panel.getByRole('listbox', { name: 'Type' })
   await expect(menu).toBeVisible()
   const story = menu.getByRole('option', { name: 'User Story' })
-  await expect(story.locator('[data-type-swatch]')).toHaveAttribute('style', /background-color/)
+  await expect(story.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(14, 165, 233)')
+  await expect(story.locator('[data-type-swatch]')).toHaveCount(0)
   // None is the absence of a type, so it is a dash rather than a colour.
-  await expect(menu.getByRole('option', { name: 'None' }).locator('[data-type-swatch]')).toHaveCount(0)
-  await expect(menu.getByRole('option', { name: 'None' }).locator('[data-type-none]')).toBeVisible()
+  const none = menu.getByRole('option', { name: 'None' })
+  await expect(none.locator('[data-type-swatch]')).toHaveCount(0)
+  await expect(none.locator('[data-type-icon]')).toHaveCount(0)
+  await expect(none.locator('[data-type-none]')).toBeVisible()
 
-  // Choosing it puts the dash on the control and takes the colour away.
-  await menu.getByRole('option', { name: 'None' }).click()
+  // Choosing it puts the dash on the control and takes the colour and glyph away.
+  await none.click()
   await expect(type).toHaveAttribute('data-type-id', 't-none')
   await expect(type.locator('[data-type-none]')).toBeVisible()
   await expect(type.locator('[data-type-swatch]')).toHaveCount(0)
+  await expect(type.locator('[data-type-icon]')).toHaveCount(0)
 })
 
 test('a person added in the drawer is on the card', async ({ page }) => {
@@ -488,6 +493,48 @@ test('Set parent from the card menu links on a click, and does not open the draw
   // …and the card now rolls up to it.
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toContainText('Billing migration')
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).not.toHaveAttribute('data-pick-root')
+})
+
+test('a parent pick blocks the card menu until the mode ends', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  await card.click({ button: 'right' })
+  await menu.getByText('Set parent…').click()
+  await expect(page.locator('[data-parent-pick]')).toBeVisible()
+
+  // A right-click on a lit candidate opens nothing and leaves the pick waiting.
+  const target = page.locator('[data-card-id="init-billing"]')
+  await target.click({ button: 'right' })
+  await expect(page.locator('[data-card-menu]')).toHaveCount(0)
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await expect(page.locator('[data-parent-pick]')).toBeVisible()
+
+  // Finishing the pick releases the menu again.
+  await target.click()
+  await expect(page.locator('[data-parent-pick]')).toHaveCount(0)
+  await card.click({ button: 'right' })
+  await expect(page.locator('[data-card-menu][role="menu"]')).toHaveCount(1)
+})
+
+test('a child pick blocks the card menu until Escape ends it', async ({ page }) => {
+  await openBoard(page)
+  const initiative = page.locator('[data-workflow="initiatives"] [data-card-id="init-billing"]')
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  await initiative.first().click({ button: 'right' })
+  await menu.getByText('Connect a card…').click()
+  await expect(page.locator('[data-child-pick]')).toBeVisible()
+
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  await card.click({ button: 'right' })
+  await expect(page.locator('[data-card-menu]')).toHaveCount(0)
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await expect(page.locator('[data-child-pick]')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-child-pick]')).toHaveCount(0)
+  await card.click({ button: 'right' })
+  await expect(page.locator('[data-card-menu][role="menu"]')).toHaveCount(1)
 })
 
 test('Connect a card dims the cards the initiative already holds, and links on a click', async ({ page }) => {

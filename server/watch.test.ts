@@ -232,9 +232,9 @@ describe('the inbox', () => {
       laneId: 'l-done',
       fromStage: 'backlog',
       toStage: 'done',
-    }, 'u-ada')
+    }, 'u-grace')
     await emitEvent(db, 'workspace', 'item.noted', { itemId: 'i-1', entryId: 'n-1' }, 'u-grace')
-    await emitEvent(db, 'workspace', 'item.updated', { itemId: 'i-2', fields: ['due date'] }, 'u-ada')
+    await emitEvent(db, 'workspace', 'item.updated', { itemId: 'i-2', fields: ['due date'] }, 'u-grace')
     await emitEvent(db, 'workspace', 'item.created', { itemId: 'i-unwatched' }, 'u-grace')
 
     const page = await json<{
@@ -284,7 +284,7 @@ describe('the inbox', () => {
       'workspace',
       'initiative.health_changed',
       { initiativeId: 'i-1', before: { level: 'healthy', flags: [] }, after: { level: 'atRisk', flags: ['blocked'] } },
-      'u-ada',
+      'u-grace',
     )
 
     const page = await json<{ rows: Array<{ type: string; health?: { before: string; after: string } }> }>(
@@ -301,7 +301,7 @@ describe('the inbox', () => {
     const mine = as(ada)
     const theirs = as(grace)
     await mine('/api/workspace/items/i-1/watch', { method: 'POST' })
-    await emitEvent(db, 'workspace', 'item.noted', { itemId: 'i-1', entryId: 'n-1' }, 'u-ada')
+    await emitEvent(db, 'workspace', 'item.noted', { itemId: 'i-1', entryId: 'n-1' }, 'u-grace')
 
     expect(await json<{ rows: unknown[]; unread: number }>(await theirs('/api/workspace/inbox'))).toEqual({
       rows: [],
@@ -317,6 +317,81 @@ describe('the inbox', () => {
       cursor: 0,
     })
     expect(await json<{ itemIds: string[] }>(await mine('/api/workspace/watches'))).toEqual({ itemIds: [] })
+  })
+  it('omits the reader’s own changes from rows and the unread count', async () => {
+    const { db, as, ada, grace } = await world()
+    const mine = as(ada)
+    const theirs = as(grace)
+
+    await mine('/api/workspace/items/i-1/watch', { method: 'POST' })
+    await theirs('/api/workspace/items/i-1/watch', { method: 'POST' })
+
+    // A watched card's move by the reader is their own act, not news to them.
+    await emitEvent(db, 'workspace', 'item.moved', {
+      itemId: 'i-1',
+      title: 'Rebuild the signup form',
+      boardId: 'b-1',
+      laneId: 'l-done',
+      fromStage: 'backlog',
+      toStage: 'done',
+    }, 'u-ada')
+    expect(await json<{ rows: unknown[]; unread: number }>(await mine('/api/workspace/inbox'))).toMatchObject({
+      rows: [],
+      unread: 0,
+    })
+
+    // The same change by somebody else is a row and an unread notice.
+    await emitEvent(db, 'workspace', 'item.blocked', { itemId: 'i-1', reason: 'Waiting on legal' }, 'u-grace')
+    let page = await json<{ rows: InboxRow[]; unread: number }>(await mine('/api/workspace/inbox'))
+    expect(page.rows).toHaveLength(1)
+    expect(page.rows[0]).toMatchObject({ type: 'item.blocked', actor: 'Grace' })
+    expect(page.unread).toBe(1)
+
+    // Even a direct notice is omitted when the reader is the actor: mentioning or assigning
+    // oneself does not notify oneself.
+    const current = (await readItem(db, 'i-1', 'workspace'))!
+    await patch(mine, 'i-1', {
+      baseRev: current.rev ?? 0,
+      item: {
+        ...current,
+        assignees: ['u-ada'],
+        log: [
+          ...(current.log ?? []),
+          {
+            id: 'self-note',
+            at: Date.now(),
+            kind: 'noted',
+            note: 'Note to self, @Ada',
+            by: 'u-ada',
+            mentions: ['u-ada'],
+          },
+        ],
+      },
+    })
+    page = await json<typeof page>(await mine('/api/workspace/inbox'))
+    expect(page.rows.map((row) => row.type)).toEqual(['item.blocked'])
+    expect(page.unread).toBe(1)
+
+    // A system event with no actor is still news.
+    await emitEvent(db, 'workspace', 'initiative.health_changed', {
+      initiativeId: 'i-1',
+      before: { level: 'healthy', flags: [] },
+      after: { level: 'atRisk', flags: ['blocked'] },
+    })
+    page = await json<typeof page>(await mine('/api/workspace/inbox'))
+    expect(page.rows.map((row) => row.type)).toEqual(['initiative.health_changed', 'item.blocked'])
+    expect(page.unread).toBe(2)
+
+    // Another watcher sees Ada's changes but not their own: Grace's block is missing from Grace's
+    // inbox, while Ada's move, note and assignment arrive as watched rows for Grace.
+    const graces = await json<{ rows: InboxRow[]; unread: number }>(await theirs('/api/workspace/inbox'))
+    expect(graces.rows.map((row) => row.type)).toEqual([
+      'initiative.health_changed',
+      'item.updated',
+      'item.noted',
+      'item.moved',
+    ])
+    expect(graces.unread).toBe(4)
   })
 })
 
@@ -381,11 +456,12 @@ describe('notifications addressed to a person', () => {
     )
     expect(page.unread).toBe(2)
 
-    // The note's author watches the card, so Ada sees the same note as a watched row, not as a
-    // targeted mention notice.
-    const adas = await json<{ rows: Array<{ type: string; direct?: string }> }>(await mine('/api/workspace/inbox'))
-    expect(adas.rows.find((row) => row.type === 'item.noted')).toMatchObject({ type: 'item.noted' })
-    expect(adas.rows.find((row) => row.type === 'item.noted')?.direct).toBeUndefined()
+    // Ada made both the tag and the comment, so neither comes back to her inbox — even though
+    // writing the note subscribed her to the card.
+    const adas = await json<{ rows: Array<{ type: string; direct?: string }>; unread: number }>(
+      await mine('/api/workspace/inbox'),
+    )
+    expect(adas).toMatchObject({ rows: [], unread: 0 })
   })
 
   it('notifies a person when they are assigned or removed without a watch', async () => {

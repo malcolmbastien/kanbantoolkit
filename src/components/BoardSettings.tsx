@@ -12,7 +12,7 @@ import { boardCsv, csvFilename } from '@/domain/csv'
 import { downloadText } from '@/lib/download'
 import { VocabularySaveError } from './VocabularySaveError'
 import { ColorSwatches } from './ColorSwatches'
-import { TypeIcon, TypeIconSelect } from './TypeIcon'
+import { TypeIconSelect, VocabularyMark } from './TypeIcon'
 
 type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'export'
 
@@ -452,9 +452,8 @@ export function BoardSettings() {
                       {t.id === NONE_TYPE_ID ? (
                         <Minus size={15} className="shrink-0 text-slate-400" />
                       ) : (
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
+                        <VocabularyMark icon={t.icon} color={t.color} size={14} swatch="type" />
                       )}
-                      <TypeIcon icon={t.icon} size={14} reserve style={{ color: t.color }} />
                       <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       {board.defaultCardTypeId === t.id && (
                         <span className="shrink-0 rounded bg-solid-slate-800 px-1 py-px text-meta font-semibold uppercase tracking-wide text-white">default</span>
@@ -735,8 +734,7 @@ export function BoardSettings() {
                   ) : (
                     <div key={t.id} className={cn(row, 'group gap-1.5')}>
                       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
-                        <TypeIcon icon={t.icon} size={14} reserve style={{ color: t.color }} />
+                        <VocabularyMark icon={t.icon} color={t.color} size={14} swatch="tag" />
                         <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       </span>
                       {itemsCarryingTag(items, t.id) > 0 && (

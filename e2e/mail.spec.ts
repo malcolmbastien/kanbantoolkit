@@ -51,6 +51,23 @@ test('a link sent to an address signs that person in, once', async ({ page, requ
   const token = new URL(link).searchParams.get('link')
   const again = await request.post(`${ORIGIN}/api/auth/link/${token}`)
   expect(again.status()).toBe(410)
+
+  // Signing out afterwards is the ordinary sign-in page, not the spent link again: the link was
+  // removed from the address bar when it was spent.
+  await page.getByRole('button', { name: /Ada Lovelace/ }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByLabel('Email address')).toBeVisible()
+  await expect(page.getByLabel('Password')).toBeVisible()
+  await expect(page.getByText(/That link is not available/)).toHaveCount(0)
+  await expect(page).not.toHaveURL(/[?&]link=/)
+})
+
+test('an expired or unknown link still shows the ordinary sign-in page', async ({ page }) => {
+  await page.goto(`${ORIGIN}/app?link=not-a-real-token`)
+  await expect(page.getByText(/That link is not available/)).toBeVisible()
+  await expect(page.getByLabel('Email address')).toBeVisible()
+  await expect(page.getByLabel('Password')).toBeVisible()
+  await expect(page).not.toHaveURL(/[?&]link=/)
 })
 
 test('an address with no account is told nothing, and sent nothing', async ({ request }) => {

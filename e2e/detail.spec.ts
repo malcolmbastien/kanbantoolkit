@@ -14,8 +14,19 @@ const ATLAS = '/app?board=b-atlas'
 const NOVA = '/app?board=b-nova'
 
 async function choose(page: Page, level: 'Mini' | 'Compact' | 'Summary' | 'Full'): Promise<void> {
-  await page.getByRole('radio', { name: level }).click()
-  await expect(page.getByRole('radio', { name: level })).toHaveAttribute('aria-checked', 'true')
+  const dial = page.getByRole('radiogroup', { name: 'Level of detail' })
+  if (await dial.isVisible().catch(() => false)) {
+    await dial.getByRole('radio', { name: level }).click()
+    await expect(dial.getByRole('radio', { name: level })).toHaveAttribute('aria-checked', 'true')
+    return
+  }
+  // With the drawer open the board is narrower, so the dial is its compact button and menu.
+  await page.getByRole('button', { name: /^Detail: / }).click()
+  await page
+    .getByRole('listbox', { name: 'Level of detail' })
+    .getByRole('option', { name: new RegExp(`^${level}`) })
+    .click()
+  await expect(page.getByRole('button', { name: `Detail: ${level}` })).toBeVisible()
 }
 
 test('opening a Mini or Summary card explains its warnings', async ({ page }) => {
@@ -116,6 +127,7 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   await expect(bar).toBeVisible()
   await expect(bar).toHaveAttribute('aria-label', /0 of 5 items done/)
   await expect(initiative).toContainText('0%')
+  await expect(initiative).not.toContainText('items below')
   // init-billing wears no kind: no Initiative badge and no accent stripe for an absence.
   // (An initiative that does wear a kind draws the kind band here instead, as at Full —
   // the program board's Kind band assertions cover that rendering.)

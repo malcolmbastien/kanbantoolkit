@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Check, ChevronDown, Keyboard, LayoutGrid, Lightbulb, MoreHorizontal, Pencil, Plus, Settings, X } from 'lucide-react'
+import { Keyboard, LayoutGrid, MoreHorizontal } from 'lucide-react'
 import { GlobalSearch } from './GlobalSearch'
 import { InboxBell } from './InboxBell'
 import { AccountMenu } from './AccountMenu'
@@ -8,9 +8,7 @@ import { ImportNotice } from './ImportNotice'
 import { BoardPicker } from './BoardPicker'
 import { ThemeToggle } from './ThemeToggle'
 import { cn } from '@/lib/utils'
-import { useMay } from '@/lib/permissions'
 import { openShortcuts } from '@/lib/shortcutDialog'
-import { canAddInitiative, canDesignBoard, isAggregating, isPortfolio } from '@/domain/board'
 import { isBoardSurface } from '@/store'
 import { usePhone } from '@/lib/viewport'
 import { PhoneTopBar } from './PhoneTopBar'
@@ -143,69 +141,32 @@ export function TopBar(props: TopBarProps) {
 function WideTopBar(props: TopBarProps) {
   // A Viewer reads and comments; the controls that write are not offered, because the server would
   // refuse them and a button that answers 403 is a lie about what the product does.
-  const may = useMay()
-  const mayWrite = may('item.write')
-  const mayDesign = may('board.design')
-  const maySettings = may('board.settings')
-  const { boards, boardId, editMode, editChanged, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
+  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards } = props
 
-  // The flow the main button adds to. Choosing a flow from the arrow both remembers it for the
-  // next press and makes the card now, so a second flow is one gesture, not a setting to hunt for.
-  const [targetFlowId, setTargetFlowId] = useState<string | null>(null)
-  const [flowMenuOpen, setFlowMenuOpen] = useState(false)
-  const flowMenuRef = useRef<HTMLDivElement>(null)
-  // The bar's secondary actions are a menu of their own on a tight window, so the views keep their
-  // room. They are the same actions with the same rules, not a reduced set.
+  // The appearance and shortcuts live under More on a narrow bar, so the views keep their room.
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
-  const targetFlow = cardFlows.find((flow) => flow.id === targetFlowId) ?? cardFlows[0]
 
   useEffect(() => {
-    // A flow belongs to one board; moving boards starts the choice again.
-    setTargetFlowId(null)
-    setFlowMenuOpen(false)
-  }, [boardId])
-
-  useEffect(() => {
-    if (!flowMenuOpen && !moreOpen) return
+    if (!moreOpen) return
     const onDown = (event: MouseEvent) => {
-      if (flowMenuRef.current && !flowMenuRef.current.contains(event.target as Node)) setFlowMenuOpen(false)
       if (moreRef.current && !moreRef.current.contains(event.target as Node)) setMoreOpen(false)
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
-  }, [flowMenuOpen, moreOpen])
+  }, [moreOpen])
 
   useEffect(() => {
     // A menu belongs to one board's controls; moving boards closes it.
     setMoreOpen(false)
   }, [boardId])
 
-  const addCardTo = (flowId: string) => {
-    setTargetFlowId(flowId)
-    setFlowMenuOpen(false)
-    onAddCard(flowId)
-  }
-
   // The Board tab is the board itself, so it is lit when no view sits over it — and not while
   // the organisation workspace is open, because that is not a board either. One definition of
   // "the board is the surface", shared with the panels that read it.
   const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showSearch, showAdmin })
-  // A card belongs to a board that renders a cards workflow. A coordination board — a programme or
-  // a portfolio — shows bands or objective-grouped flows and no cards workflow at all, so a card
-  // made here would be one nobody could see on the board that made it. An initiative is different:
-  // a team or programme board makes its own, while a portfolio *connects* ones that already exist,
-  // so it has no Initiative button either. Flow is the same rule as cards: it reads a cards flow's
-  // history, so a board with no cards flow has none.
-  const board = boards.find((b) => b.id === boardId)
-  const makesCards = !isAggregating(board)
-  // Edit layout is a team's and a programme's act: a portfolio's shape is its objectives, made in the
-  // strategy map, so there is no lane tree there for it to open. A mode already open is finished or
-  // cancelled wherever the reader is — it can only have been started on another board.
-  const mayDesignThisBoard = mayDesign && canDesignBoard(board)
-  const inEditMode = editMode && mayDesign
   const words = useBarWords(barRef, navRef)
 
   // When the views scroll, the view that is lit is the one to show: on a very narrow bar the
@@ -293,91 +254,14 @@ function WideTopBar(props: TopBarProps) {
       )}
 
       <div data-bar-actions className="ml-auto flex shrink-0 items-center gap-1.5">
-        {/* Making work is the board's business, so these show on the board and nowhere else. */}
-        {boardActive && (
-          <>
-            {makesCards && mayWrite && (
-              <div
-                ref={flowMenuRef}
-                className="relative flex items-stretch"
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') setFlowMenuOpen(false)
-                }}
-              >
-                <button
-                  onClick={() => onAddCard(targetFlow?.id)}
-                  disabled={editMode}
-                  title={targetFlow ? `Add a card to ${targetFlow.name}` : 'Add a card'}
-                  className={cn(
-                    'tap flex shrink-0 items-center justify-center gap-1 bg-solid-indigo-600 px-2.5 py-1 text-meta font-medium text-white hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40',
-                    cardFlows.length > 1 ? 'rounded-l-md' : 'rounded-md',
-                  )}
-                >
-                  <Plus size={13} /> <BarLabel>Card</BarLabel>
-                </button>
-                {cardFlows.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setFlowMenuOpen((open) => !open)}
-                    disabled={editMode}
-                    aria-haspopup="menu"
-                    aria-expanded={flowMenuOpen}
-                    aria-label="Choose a workflow for the new card"
-                    title="Choose a workflow for the new card"
-                    className="tap flex shrink-0 items-center justify-center rounded-r-md border-l border-indigo-400/60 bg-solid-indigo-600 px-1.5 text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
-                  >
-                    <ChevronDown size={13} className={cn('transition', flowMenuOpen && 'rotate-180')} />
-                  </button>
-                )}
-                {flowMenuOpen && (
-                  <div
-                    role="menu"
-                    aria-label="Add a card to"
-                    className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-slate-200 bg-surface py-1 text-slate-800 shadow-xl"
-                  >
-                    <p className="px-2.5 py-1 text-micro font-semibold uppercase tracking-wide text-slate-500">
-                      Add a card to
-                    </p>
-                    {cardFlows.map((flow) => (
-                      <button
-                        key={flow.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => addCardTo(flow.id)}
-                        className="tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-100"
-                      >
-                        <span className="min-w-0 flex-1 truncate">{flow.name}</span>
-                        {flow.id === targetFlow?.id && <Check size={12} className="shrink-0 text-indigo-600" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            {mayWrite && canAddInitiative(board) && (
-              <button
-                onClick={onAddInitiative}
-                disabled={editMode}
-                title="Initiative — a new initiative on this board"
-                className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2.5 py-1 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
-              >
-                {/* A lightbulb, not a second plus: the bar sheds its words on a busy window, and
-                    two bare "+" buttons beside each other would not say which makes a card and
-                    which an initiative. */}
-                <Lightbulb size={13} /> <BarLabel>Initiative</BarLabel>
-              </button>
-            )}
-          </>
-        )}
-
         <InboxBell />
 
         <GlobalSearch />
 
         {/* The keyboard's page, for anyone who would rather click than learn a key. It sits with
             the search because that is where a person looks for "how do I…" in this app. Below `lg`
-            these three step into one menu, so the views keep their room rather than the bar
-            scrolling them out of sight. Same actions, same permissions. */}
+            it and the appearance step into the More menu, so the views keep their room. The
+            board's own actions live in the secondary bar beneath this one. */}
         <button
           type="button"
           onClick={openShortcuts}
@@ -390,43 +274,6 @@ function WideTopBar(props: TopBarProps) {
           <Keyboard size={14} />
         </button>
 
-        {boardActive && (inEditMode || mayDesignThisBoard) &&
-          (inEditMode ? (
-            <>
-              <button
-                onClick={onSaveEdit}
-                disabled={!editChanged}
-                className="tap flex shrink-0 items-center gap-1 rounded-md bg-solid-emerald-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-solid-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-solid-emerald-600"
-                title={editChanged ? 'Save the layout' : 'No changes to save'}
-              >
-                <Check size={13} /> <BarLabel>Save</BarLabel>
-              </button>
-              <button
-                onClick={onCancelEdit}
-                className="tap flex shrink-0 items-center gap-1 rounded-md bg-solid-rose-600 px-2 py-1 text-meta font-semibold text-white transition hover:bg-solid-rose-500"
-                title="Discard the changes"
-              >
-                <X size={13} /> <BarLabel>Cancel</BarLabel>
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={onEditBoard}
-              className="tap hidden shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
-              title="Edit layout — split, add and rename lanes"
-            >
-              <Pencil size={13} /> <BarLabel>Edit layout</BarLabel>
-            </button>
-          ))}
-        {boardActive && !editMode && maySettings && (
-          <button
-            onClick={onOpenBoardSettings}
-            className="tap hidden shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 hover:text-slate-900 lg:flex"
-            title={isPortfolio(board) ? 'Board settings — title, board type, linked boards' : 'Board settings — title, card types, initiative kinds, tags, WIP'}
-          >
-            <Settings size={13} /> <BarLabel>Board settings</BarLabel>
-          </button>
-        )}
         <ThemeToggle className="hidden lg:flex" />
 
         <div
@@ -464,33 +311,7 @@ function WideTopBar(props: TopBarProps) {
               >
                 <Keyboard size={13} className="shrink-0 text-slate-500" /> Keyboard shortcuts
               </button>
-              {boardActive && mayDesignThisBoard && !inEditMode && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreOpen(false)
-                    onEditBoard()
-                  }}
-                  className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-100"
-                >
-                  <Pencil size={13} className="shrink-0 text-slate-500" /> Edit layout
-                </button>
-              )}
               <ThemeToggle variant="menu" />
-              {boardActive && !editMode && maySettings && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreOpen(false)
-                    onOpenBoardSettings()
-                  }}
-                  className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-100"
-                >
-                  <Settings size={13} className="shrink-0 text-slate-500" /> Board settings
-                </button>
-              )}
             </div>
           )}
         </div>

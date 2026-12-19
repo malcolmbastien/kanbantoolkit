@@ -10,6 +10,7 @@ import {
   parentRefusal,
   duplicateBoard,
   isPortfolio,
+  portfolioBoardFor,
   lanesFromTemplate,
   objectiveInitiatives,
   portfolioInitiatives,
@@ -107,6 +108,18 @@ describe('board workspace — grouping, ordering and the name filter', () => {
 describe('what a portfolio board reads', () => {
   const s = createFixture()
   const graph = { items: s.items, edges: s.edges, links: s.links, placements: s.placements, lanes: s.lanes }
+
+  it('offers the current portfolio, or the first active portfolio from another board', () => {
+    expect(portfolioBoardFor(s.boards, 'b-strategy')?.id).toBe('b-strategy')
+    expect(portfolioBoardFor(s.boards, 'b-atlas')?.id).toBe('b-strategy')
+    const retired = s.boards.map((b) => (b.id === 'b-strategy' ? { ...b, archived: true } : b))
+    expect(portfolioBoardFor(retired, 'b-atlas')?.id).toBe('b-strategy')
+    const second = [...s.boards, { ...s.boards.find((b) => b.id === 'b-strategy')!, id: 'b-strategy-2', name: 'Second strategy' }]
+    expect(portfolioBoardFor(second, 'b-atlas')?.id).toBe('b-strategy')
+    expect(portfolioBoardFor(second, 'b-strategy-2')?.id).toBe('b-strategy-2')
+    const none = s.boards.map((b) => (b.id === 'b-strategy' ? { ...b, band: 'team' as const } : b))
+    expect(portfolioBoardFor(none, 'b-atlas')).toBeUndefined()
+  })
 
   it('holds no initiatives of its own, and reads the mapped outcomes plus the roots in its remit', () => {
     // A portfolio is a lens: nothing is placed in its own initiatives flow.

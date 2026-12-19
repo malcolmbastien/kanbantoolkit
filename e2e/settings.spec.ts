@@ -67,6 +67,11 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   await expect(dialog.getByRole('button', { name: 'New initiative kind' })).toHaveCount(0)
   await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
 
+  // The icon takes the colour dot's place in the list: the bug glyph is rose, with no circle.
+  const bugRow = dialog.getByTitle('Edit Bug').locator('..')
+  await expect(bugRow.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
+  await expect(bugRow.locator('[data-type-swatch]')).toHaveCount(0)
+
   // Editing Bug and clearing its icon takes the glyph out of the list. The icon sits in a
   // popover like the colour swatches: the trigger states the choice, Escape closes only the
   // panel, and the dialog stays open with the trigger focused.
@@ -84,6 +89,10 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   await bugIcons.getByRole('button', { name: 'No icon' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(4)
+  // With the glyph gone, the list falls back to the type's colour dot.
+  const dotRow = dialog.getByTitle('Edit Bug').locator('..')
+  await expect(dotRow.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(244, 63, 94)')
+  await expect(dotRow.locator('[data-type-icon]')).toHaveCount(0)
   // With the glyph gone, the card face shows the name alone — no empty slot where it sat.
   await expect(page.locator('[data-card-id="st-signup-validation"] [data-type-icon-slot]')).toHaveCount(0)
   await expect(page.locator('[data-card-id="st-signup-validation"]')).toContainText('Bug')
@@ -107,11 +116,14 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   await expect(securityChip.locator('[data-type-icon]')).toBeVisible()
   await expect(securityChip).toContainText('security')
 
-  // …and beside its name in the drawer's tag picker, on a card that does not wear it yet.
+  // …and beside its name in the drawer's tag picker, on a card that does not wear it yet, in
+  // its rose colour with no colour dot beside it.
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
   await panel.getByRole('combobox', { name: 'Add a tag' }).click()
-  await expect(panel.getByRole('option', { name: /security/ }).locator('[data-type-icon]')).toBeVisible()
+  const securityOption = panel.getByRole('option', { name: /security/ })
+  await expect(securityOption.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
+  await expect(securityOption.locator('[data-tag-swatch]')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
 
@@ -120,6 +132,10 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Tags' }).click()
+  // The read row already shows the shield in the tag's rose, with no colour dot.
+  const tagRow = dialog.getByTitle('Edit security').locator('..')
+  await expect(tagRow.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
+  await expect(tagRow.locator('[data-tag-swatch]')).toHaveCount(0)
   await dialog.getByTitle('Edit security').click()
   await dialog.getByLabel('security name').fill('renamed security')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -132,6 +148,10 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   await trigger.click()
   await dialog.getByRole('group', { name: 'security tag icon' }).getByRole('button', { name: 'No icon' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  // The list row falls back to the tag's rose dot when its glyph is cleared.
+  const dotRow = dialog.getByTitle('Edit security').locator('..')
+  await expect(dotRow.locator('[data-tag-swatch]')).toHaveCSS('background-color', 'rgb(244, 63, 94)')
+  await expect(dotRow.locator('[data-type-icon]')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
   await expect(securityChip.locator('[data-type-icon]')).toHaveCount(0)
   await expect(securityChip).toContainText('security')
