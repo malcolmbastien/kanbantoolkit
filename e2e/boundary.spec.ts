@@ -29,6 +29,10 @@ test('boundary work is a workflow below the cards, in the four typed stages', as
   // The band says what it is: linked work from other boards.
   await expect(workflow.getByRole('heading', { name: 'Dependencies from other boards' })).toBeVisible()
 
+  // An empty stage stays empty: no placeholder sentence fills the space under its header.
+  await expect(workflow).not.toContainText('Nothing waiting here')
+  await expect(page.locator('[data-boundary-stage="backlog"]')).not.toContainText('Nothing waiting here')
+
   // Its header wears its own warm ground, distinct from the neutral shelf of the board's flows,
   // and a fixed chain-link mark in place of the orange dot.
   const boundaryHeader = workflow.locator('[data-flow-header]')

@@ -28,6 +28,7 @@ export function DropColumn({
   footer,
   dense = false,
   tight = false,
+  contained = false,
 }: {
   laneId: string
   /** The cards in this lane, in order. */
@@ -50,6 +51,11 @@ export function DropColumn({
   dense?: boolean
   /** Compact detail: one-line cards stacked closer together, with a lower empty floor. */
   tight?: boolean
+  /**
+   * At Mini on a wide window the column's width comes from its header, not its tiles: size
+   * containment keeps the wrapped grid of tiles from pushing the column wider.
+   */
+  contained?: boolean
 }) {
   // The lifted card has left the lane — it is drawn in the air by DragLayer — so the gap is
   // counted among the cards that are left, which is the list a drop lands in. A group drag takes
@@ -67,6 +73,7 @@ export function DropColumn({
     <div
       data-lane-id={laneId}
       data-drop-refusal={refused ? '' : undefined}
+      style={contained ? { contain: 'inline-size' } : undefined}
       className={cn(
         dense
           ? 'flex min-h-cell-floor-mini flex-1 flex-row flex-wrap content-start gap-1 p-1 transition'

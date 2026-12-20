@@ -6,6 +6,8 @@ import { cardsIn, dropAtEnd, lane, laneRegion, openBoard } from './support'
  * each test saves before it asserts — the claim is about the board, not about the draft.
  */
 
+const STORE_KEY = 'kanbantoolkit-state-v3'
+
 const editBoard = (page: Page) => page.getByRole('button', { name: 'Edit layout' }).click()
 const saveBoard = (page: Page) => page.getByRole('button', { name: 'Save' }).click()
 const splitIntoColumns = (page: Page, name: string) =>
@@ -223,7 +225,7 @@ test('a split In Progress column does not starve Backlog, and narrow chips trunc
   expect(inProgress / backlog, 'but not three Backlogs worth').toBeLessThan(2.3)
 
   // At a narrow width the board scrolls instead of squishing: every leaf column keeps its
-  // 280px floor (Backlog alone; In Progress as two of them plus the gap).
+  // Full 280px floor (Backlog alone; In Progress as two of them plus the gap).
   await page.setViewportSize({ width: 1000, height: 800 })
   const narrow = await page.locator('[data-lane-grid]').evaluateAll((grids) => {
     const grid = grids.find((g) => {
@@ -243,6 +245,235 @@ test('a split In Progress column does not starve Backlog, and narrow chips trunc
     return chip.getBoundingClientRect().right - cluster.getBoundingClientRect().left
   })
   expect(overlap, 'the type chip does not overprint the badges').toBeLessThanOrEqual(2)
+})
+
+test('a column split into rows counts its widest row, and the flow keeps to 100% of the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 })
+  await openBoard(page)
+  await page.evaluate((key) => {
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    const state = stored.state as {
+      flows: Array<{ id: string; boardId: string; name: string }>
+      lanes: Array<{
+        id: string
+        boardId: string
+        parentId: string | null
+        order: number
+        name: string
+        flowId: string
+        stage?: string
+        orientation?: string
+      }>
+      placements: Array<{ itemId: string; boardId: string; laneId: string }>
+      boardDetail: Record<string, string>
+    }
+    state.boardDetail = { ...state.boardDetail, 'b-atlas': 'compact' }
+    const flow = state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!
+    const doing = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'inProgress')!
+    const oldKids = state.lanes.filter((l) => l.parentId === doing.id).map((l) => l.id)
+    state.lanes = state.lanes.filter((l) => !oldKids.includes(l.id))
+    doing.orientation = 'rows'
+    const add = (id: string, parentId: string, order: number, name: string, orientation?: string) =>
+      state.lanes.push({
+        id,
+        boardId: 'b-atlas',
+        parentId,
+        order,
+        name,
+        flowId: flow.id,
+        ...(orientation ? { orientation } : {}),
+      })
+    // Dev sits over three columns and Test over two: the widest row is three leaf columns wide.
+    add('rx-dev', doing.id, 0, 'Dev', 'columns')
+    add('rx-test', doing.id, 1, 'Test', 'columns')
+    for (let i = 0; i < 3; i++) add(`rx-dev-${i}`, 'rx-dev', i, `Column ${i + 1}`)
+    for (let i = 0; i < 2; i++) add(`rx-test-${i}`, 'rx-test', i, `Column ${i + 1}`)
+    let moved = 0
+    for (const p of state.placements) {
+      if (p.boardId !== 'b-atlas' || !oldKids.includes(p.laneId)) continue
+      p.laneId = moved % 2 === 0 ? `rx-dev-${moved % 3}` : `rx-test-${moved % 2}`
+      moved += 1
+    }
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, STORE_KEY)
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+  await expect(page.locator('[data-card-detail="compact"]').first()).toBeVisible()
+
+  const measured = await page.evaluate(() => {
+    const scroller = document.querySelector('section[data-flow-name="Cards"] [data-flow-scroll]') as HTMLElement
+    const grid = [...document.querySelectorAll<HTMLElement>('[data-lane-grid]')].find((g) => {
+      const text = g.textContent?.toUpperCase() ?? ''
+      return text.includes('DEV') && text.includes('TEST') && text.includes('COLUMN 3')
+    })
+    if (!grid) return null
+    return {
+      client: scroller.clientWidth,
+      scroll: scroller.scrollWidth,
+      grid: grid.getBoundingClientRect().width,
+      widths: [...grid.querySelectorAll<HTMLElement>(':scope > [data-lane-col]')].map((el) =>
+        Math.round(el.getBoundingClientRect().width),
+      ),
+    }
+  })
+  expect(measured, 'the nested split column is on the board').not.toBeNull()
+  expect(measured!.scroll, 'the flow stays inside the window instead of scrolling sideways').toBeLessThanOrEqual(
+    measured!.client + 1,
+  )
+  expect(Math.abs(measured!.grid - measured!.client), 'the columns fill the window').toBeLessThanOrEqual(2)
+  expect(measured!.widths).toHaveLength(4)
+  const [backlog, , inProgress] = measured!.widths
+  // Backlog, Not Started and Done are one leaf wide; In Progress is its widest row, three leaves —
+  // not the five cells its two rows hold between them.
+  expect(backlog).toBeGreaterThanOrEqual(196)
+  expect(inProgress / backlog, 'In Progress is its widest row wide').toBeGreaterThan(2.7)
+  expect(inProgress / backlog, 'not every leaf in both rows added together').toBeLessThan(3.3)
+})
+
+test('a nested split weights its parent cell and never clips the child columns', async ({ page }) => {
+  await openBoard(page)
+  await page.evaluate((key) => {
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    const state = stored.state as {
+      flows: Array<{ id: string; boardId: string; name: string }>
+      lanes: Array<{
+        id: string
+        boardId: string
+        parentId: string | null
+        order: number
+        name: string
+        flowId: string
+        stage?: string
+        orientation?: string
+      }>
+      placements: Array<{ itemId: string; boardId: string; laneId: string }>
+    }
+    const flow = state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!
+    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'notStarted')!
+    const oldKids = state.lanes.filter((l) => l.parentId === notStarted.id).map((l) => l.id)
+    state.lanes = state.lanes.filter((l) => !oldKids.includes(l.id))
+    notStarted.orientation = 'columns'
+    const add = (id: string, parentId: string, order: number, name: string, orientation?: string) =>
+      state.lanes.push({
+        id,
+        boardId: 'b-atlas',
+        parentId,
+        order,
+        name,
+        flowId: flow.id,
+        ...(orientation ? { orientation } : {}),
+      })
+    // Not Started is split into a simple Column 1 and a Column 2 that is itself split in two.
+    add('ns-left', notStarted.id, 0, 'Column 1')
+    add('ns-right', notStarted.id, 1, 'Column 2', 'columns')
+    add('ns-right-a', 'ns-right', 0, 'Column 1')
+    add('ns-right-b', 'ns-right', 1, 'Column 2')
+    for (const p of state.placements) if (p.boardId === 'b-atlas' && oldKids.includes(p.laneId)) p.laneId = 'ns-left'
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, STORE_KEY)
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+
+  const boxes = await page.evaluate(() => {
+    const rootGrid = [...document.querySelectorAll<HTMLElement>('[data-lane-grid]')].find((grid) => {
+      const text = grid.textContent?.toUpperCase() ?? ''
+      return text.includes('BACKLOG') && text.includes('NOT STARTED') && grid.querySelector(':scope > [data-lane-col]')
+    })
+    if (!rootGrid) return null
+    const column = [...rootGrid.querySelectorAll<HTMLElement>(':scope > [data-lane-col]')].find((el) =>
+      el.textContent?.toUpperCase().includes('NOT STARTED'),
+    )
+    if (!column) return null
+    const parent = column.getBoundingClientRect()
+    const cells = [...column.querySelectorAll<HTMLElement>('[data-lane-cell]')].map((el) => {
+      const box = el.getBoundingClientRect()
+      return { left: box.left, right: box.right, width: box.width }
+    })
+    return { parent: { left: parent.left, right: parent.right }, cells }
+  })
+  expect(boxes, 'Not Started and its nested cells are on the board').not.toBeNull()
+  expect(boxes!.cells.length).toBeGreaterThanOrEqual(3)
+  for (const cell of boxes!.cells) {
+    expect(cell.left, 'the cell starts inside its parent column').toBeGreaterThanOrEqual(boxes!.parent.left - 0.5)
+    expect(cell.right, 'the cell is not clipped by its parent column').toBeLessThanOrEqual(boxes!.parent.right + 0.5)
+  }
+  const widths = boxes!.cells.map((c) => c.width)
+  expect(Math.max(...widths) - Math.min(...widths), 'the nested leaves share one leaf width').toBeLessThanOrEqual(3)
+})
+
+test('Mini fills the window with equal stage columns even with a nested split', async ({ page }) => {
+  await openBoard(page)
+  await page.evaluate((key) => {
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    const state = stored.state as {
+      flows: Array<{ id: string; boardId: string; name: string }>
+      lanes: Array<{
+        id: string
+        boardId: string
+        parentId: string | null
+        order: number
+        name: string
+        flowId: string
+        stage?: string
+        orientation?: string
+      }>
+      placements: Array<{ itemId: string; boardId: string; laneId: string }>
+      boardDetail: Record<string, string>
+    }
+    state.boardDetail = { ...state.boardDetail, 'b-atlas': 'mini' }
+    const flow = state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!
+    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'notStarted')!
+    const oldKids = state.lanes.filter((l) => l.parentId === notStarted.id).map((l) => l.id)
+    state.lanes = state.lanes.filter((l) => !oldKids.includes(l.id))
+    notStarted.orientation = 'columns'
+    const add = (id: string, parentId: string, order: number, name: string, orientation?: string) =>
+      state.lanes.push({
+        id,
+        boardId: 'b-atlas',
+        parentId,
+        order,
+        name,
+        flowId: flow.id,
+        ...(orientation ? { orientation } : {}),
+      })
+    add('mini-left', notStarted.id, 0, 'Column 1')
+    add('mini-right', notStarted.id, 1, 'Column 2', 'columns')
+    add('mini-right-a', 'mini-right', 0, 'Column 1')
+    add('mini-right-b', 'mini-right', 1, 'Column 2')
+    for (const p of state.placements) if (p.boardId === 'b-atlas' && oldKids.includes(p.laneId)) p.laneId = 'mini-left'
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, STORE_KEY)
+  await page.setViewportSize({ width: 1520, height: 860 })
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+  await expect(page.locator('[data-card-detail="mini"]').first()).toBeVisible()
+
+  const measured = await page.evaluate(() => {
+    const scroller = document.querySelector<HTMLElement>('section[data-flow-name="Cards"] [data-flow-scroll]')
+    const rootGrid = [...document.querySelectorAll<HTMLElement>('[data-lane-grid]')].find((grid) => {
+      const text = grid.textContent?.toUpperCase() ?? ''
+      return text.includes('BACKLOG') && text.includes('NOT STARTED') && grid.querySelector(':scope > [data-lane-col]')
+    })
+    if (!scroller || !rootGrid) return null
+    const widths = [...rootGrid.querySelectorAll<HTMLElement>(':scope > [data-lane-col]')].map(
+      (el) => el.getBoundingClientRect().width,
+    )
+    const names = [...rootGrid.querySelectorAll<HTMLElement>('[data-lane-name]')].map((el) => ({
+      text: el.textContent ?? '',
+      wide: el.scrollWidth - el.clientWidth,
+      tall: el.scrollHeight - el.clientHeight,
+    }))
+    return { widths, names, scroll: scroller.scrollWidth, client: scroller.clientWidth }
+  })
+  expect(measured, 'the Cards flow and its root grid are drawn').not.toBeNull()
+  expect(measured!.widths).toHaveLength(4)
+  expect(Math.max(...measured!.widths) - Math.min(...measured!.widths), 'the four stages share one width').toBeLessThanOrEqual(1.5)
+  expect(measured!.scroll, 'the nested split does not push the flow past the window').toBeLessThanOrEqual(measured!.client + 1)
+  for (const name of measured!.names) {
+    expect(name.wide, `${name.text} fits its width`).toBeLessThanOrEqual(0)
+    expect(name.tall, `${name.text} fits its height`).toBeLessThanOrEqual(0)
+  }
 })
 
 test('both workflows put the column editor controls on the header row', async ({ page }) => {
@@ -549,6 +780,112 @@ test('a folded column at any depth is a strip, and its outline is not clipped', 
   expect(inside!.left).toBeGreaterThanOrEqual(5)
   expect(inside!.right).toBeGreaterThanOrEqual(5)
   await expect(laneRegion(page, 'Dev')).toHaveCount(0)
+})
+
+test('a folded row is an inset rounded strip with its count on the right', async ({ page }) => {
+  await openBoard(page)
+  await page.evaluate((key) => {
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    const state = stored.state as {
+      flows: Array<{ id: string; boardId: string; name: string }>
+      lanes: Array<{
+        id: string
+        boardId: string
+        parentId: string | null
+        order: number
+        name: string
+        flowId: string
+        stage?: string
+        orientation?: string
+      }>
+      placements: Array<{ itemId: string; boardId: string; laneId: string }>
+    }
+    const flow = state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!
+    const doing = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'inProgress')!
+    const oldKids = state.lanes.filter((l) => l.parentId === doing.id).map((l) => l.id)
+    state.lanes = state.lanes.filter((l) => !oldKids.includes(l.id))
+    doing.orientation = 'rows'
+    state.lanes.push({
+      id: 'row-one',
+      boardId: 'b-atlas',
+      parentId: doing.id,
+      order: 0,
+      name: 'Row One',
+      flowId: flow.id,
+    })
+    state.lanes.push({
+      id: 'row-two',
+      boardId: 'b-atlas',
+      parentId: doing.id,
+      order: 1,
+      name: 'Row Two',
+      flowId: flow.id,
+    })
+    let moved = 0
+    for (const p of state.placements) {
+      if (p.boardId !== 'b-atlas' || !oldKids.includes(p.laneId)) continue
+      p.laneId = moved % 2 === 0 ? 'row-one' : 'row-two'
+      moved += 1
+    }
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, STORE_KEY)
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+  await expect(page.locator('[data-card-id]').first()).toBeVisible()
+
+  // Fold the last row: the earlier row takes the remaining height, so the strip sits flush at
+  // the bottom of its column instead of leaving a gap beneath it.
+  await page.getByTitle('Collapse row').last().click()
+  const strip = page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: 'Row Two' })
+  await expect(strip).toBeVisible()
+  const look = await strip.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const wrapper = el.parentElement!.getBoundingClientRect()
+    const column = el.closest('[role="treeitem"][aria-expanded="true"]')!.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    return {
+      width: box.width,
+      height: box.height,
+      radius: style.borderRadius,
+      background: style.backgroundColor,
+      top: style.borderTopColor,
+      bottom: style.borderBottomColor,
+      leftBorder: parseFloat(style.borderLeftWidth),
+      rightBorder: parseFloat(style.borderRightWidth),
+      topLeftRadius: parseFloat(style.borderTopLeftRadius),
+      bottomLeftRadius: parseFloat(style.borderBottomLeftRadius),
+      topRightRadius: parseFloat(style.borderTopRightRadius),
+      bottomRightRadius: parseFloat(style.borderBottomRightRadius),
+      leftGap: box.left - wrapper.left,
+      rightGap: wrapper.right - box.right,
+      bottomGap: column.bottom - box.bottom,
+    }
+  })
+  expect(look.width, 'a folded row is a horizontal strip, not a 36px vertical rail').toBeGreaterThan(200)
+  expect(look.height, 'the strip is one compact line').toBeLessThan(64)
+  expect(look.leftBorder, 'the side borders stay visible').toBeGreaterThanOrEqual(1)
+  expect(look.rightBorder, 'the side borders stay visible').toBeGreaterThanOrEqual(1)
+  for (const radius of [look.topLeftRadius, look.topRightRadius, look.bottomLeftRadius, look.bottomRightRadius]) {
+    expect(radius, 'like a folded column, the strip has rounded corners on every side').toBeGreaterThan(0)
+  }
+  expect(look.leftGap, 'the strip keeps space from the left side of the column').toBeGreaterThanOrEqual(4)
+  expect(look.rightGap, 'the strip keeps space from the right side of the column').toBeGreaterThanOrEqual(4)
+  expect(look.bottomGap, 'the strip keeps space from the bottom like a folded column').toBeGreaterThanOrEqual(4)
+  expect(look.background, 'it wears the stage accent tint').not.toBe('rgba(0, 0, 0, 0)')
+  expect(look.top).toBe(look.bottom)
+
+  // The pattern puts the count on the right of the name.
+  const name = (await strip.getByText('Row Two', { exact: true }).boundingBox())!
+  const count = (await strip.locator('[data-lane-count]').boundingBox())!
+  expect(count.x, 'the count sits to the right of the name').toBeGreaterThanOrEqual(name.x + name.width)
+  await expect(strip.locator('[data-lane-count]')).toHaveAttribute('title', /^\d+ cards?/)
+  await expect(strip.getByTitle('Expand').first()).toBeVisible()
+  await expect(strip.locator('[data-card-id]')).toHaveCount(0)
+
+  await strip.getByTitle('Expand').first().click()
+  const rowTwo = page.locator('[data-lane-cell]').filter({ hasText: 'Row Two' })
+  await expect(rowTwo).toBeVisible()
+  await expect(rowTwo.locator('[data-card-id]').first()).toBeVisible()
 })
 
 test('a folded column keeps its stage header when it expands again', async ({ page }) => {

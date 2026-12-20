@@ -8,13 +8,13 @@
  */
 
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Hourglass, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDown, ChevronsRight, Hourglass, Plus } from 'lucide-react'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
 import { criteriaOf, criteriaStates } from '@/domain/exitCriteria'
 import { tagsOf } from '@/domain/board'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
-import type { BoardDetail } from '@/domain/boardDetail'
+import { leafMinWidth, type BoardDetail } from '@/domain/boardDetail'
 import { lateStartDay } from '@/domain/due'
 import { childrenOf, effectiveLaneKind, effectiveStage, isTopLevel, laneDepth, laneHoldsCards, subtreeIds, wipState } from '@/domain/lanes'
 import { matchesFilters, type CardFilters, type FilterDisplay } from '@/domain/filters'
@@ -166,33 +166,70 @@ export function WipBand({ wip, className }: { wip: 'at' | 'over'; className?: st
   )
 }
 
-/**
- * The narrowest a leaf column may be drawn. Root tracks are sized per leaf (below), so five
- * leaf columns never go under this each — the board scrolls sideways instead of squishing
- * cards under it. Wide enough for a card's foot row to breathe, narrow enough that a typical
- * five-leaf board fits a laptop screen in one row.
- */
-const MIN_LEAF_COLUMN_WIDTH = 280
 /** `--spacing-board-gap`: the gap between root columns, kept in step with that token. */
 const BOARD_GAP_PX = 8
+/** `gap-1` between the cells of one split. */
+const SPLIT_GAP_PX = 4
+/** A top-level column's 1px border on each side, inside its grid track. */
+const TOP_COLUMN_BORDER_PX = 2
 
-/** How many leaf cells a lane holds, itself included when it is one. */
-function leafCountUnder(lanes: Lane[], laneId: string): number {
+/**
+ * The least width a lane needs to draw every side-by-side leaf at this level's floor, including
+ * the gaps between split cells. Recursive so a nested split asks for the room its own gap needs
+ * rather than overflowing (and being clipped by) its parent column.
+ */
+function minWidthUnder(lanes: Lane[], laneId: string, minLeaf: number): number {
   const kids = childrenOf(lanes, laneId)
-  return kids.length === 0 ? 1 : kids.reduce((sum, k) => sum + leafCountUnder(lanes, k.id), 0)
+  if (kids.length === 0) return minLeaf
+  const sizes = kids.map((k) => minWidthUnder(lanes, k.id, minLeaf))
+  const lane = lanes.find((l) => l.id === laneId)
+  if ((lane?.orientation ?? 'columns') === 'rows') return Math.max(...sizes)
+  return sizes.reduce((sum, n) => sum + n, 0) + SPLIT_GAP_PX * (kids.length - 1)
 }
 
 /**
- * One top-level column's root track: its share of the row is its leaf count in fr, with a
- * floor of that many minimum leaf widths — every leaf column equally sized, split or not.
- * `min` is the same floor in px, for the grid's own minimum width (the scroll floor).
+ * How many leaf columns sit side by side in a lane — the width it needs in leaf units.
+ *
+ * A split into columns sums its parts: those cells stand beside one another. A split into rows
+ * takes the widest row, not the sum of the rows below it: Dev and Test stacked under In Progress
+ * share the same horizontal room, and counting every cell in both rows once made one column five
+ * leaf widths wide when it only ever shows three at a time.
  */
-function rootTrack(lanes: Lane[], lane: Lane, held: number | undefined, collapsed: boolean): { track: string; min: number } {
+function widthUnitsUnder(lanes: Lane[], laneId: string): number {
+  const kids = childrenOf(lanes, laneId)
+  if (kids.length === 0) return 1
+  const units = kids.map((k) => widthUnitsUnder(lanes, k.id))
+  const lane = lanes.find((l) => l.id === laneId)
+  return (lane?.orientation ?? 'columns') === 'rows'
+    ? Math.max(...units)
+    : units.reduce((sum, n) => sum + n, 0)
+}
+
+/**
+ * One top-level column's root track: its share of the row is its side-by-side width in leaf
+ * units (`widthUnitsUnder`), with a floor of that many minimum leaf widths — every leaf column
+ * equally sized, split or not, and stacked rows counting once. `min` is the same floor in px,
+ * for the grid's own minimum width (the scroll floor).
+ *
+ * At Mini on a wide window the four top-level columns share the board equally (`1fr`), so the
+ * stages line up across every flow band. Each keeps at least its own header (`max-content`) and
+ * the Mini leaf floor; tiles wrap inside, and the flow scrolls sideways only when headers together
+ * need more room than the window has.
+ */
+function rootTrack(
+  lanes: Lane[],
+  lane: Lane,
+  held: number | undefined,
+  collapsed: boolean,
+  miniLayout: boolean,
+  minLeaf: number,
+): { track: string; min: number } {
   if (held != null) return { track: `${held}px`, min: held }
   if (collapsed) return { track: '36px', min: 36 }
-  const leaves = leafCountUnder(lanes, lane.id)
-  const min = leaves * MIN_LEAF_COLUMN_WIDTH
-  return { track: `minmax(${min}px, ${leaves}fr)`, min }
+  const min = minWidthUnder(lanes, lane.id, minLeaf) + TOP_COLUMN_BORDER_PX
+  if (miniLayout) return { track: 'minmax(max-content, 1fr)', min }
+  const units = widthUnitsUnder(lanes, lane.id)
+  return { track: `minmax(${min}px, ${units}fr)`, min }
 }
 
 export interface Ctx {
@@ -307,6 +344,8 @@ function SwimlaneBoard({
   // element that snaps. A swimlane grid inside a page is part of that page, and scrolls within it.
   const isPage = (col: Lane) => stripRole(lanes, col.id, ctx.collapsedLanes) === 'column'
   const handheld = useHandheld()
+  const miniLayout = ctx.detail === 'mini' && !handheld
+  const minLeaf = leafMinWidth(ctx.detail)
   const inside = stripRole(lanes, lane.id, ctx.collapsedLanes) === 'inside'
 
   return (
@@ -355,16 +394,20 @@ function SwimlaneBoard({
               // started with, and below the summed leaf floors the board scrolls.
               const held = holdWidths?.[c.id]
               if (held != null) return `${held}px`
-              return handheld ? 'minmax(min-content, 1fr)' : rootTrack(lanes, c, undefined, false).track
+              return handheld
+                ? 'minmax(min-content, 1fr)'
+                : rootTrack(lanes, c, undefined, false, miniLayout, minLeaf).track
             })
             .join(' ')}`,
-          ...(isRoot && !handheld
-            ? {
-                minWidth:
-                  160 +
-                  columns.reduce((sum, c) => sum + rootTrack(lanes, c, holdWidths?.[c.id], false).min, 0),
-              }
-            : {}),
+          ...(miniLayout
+            ? { width: '100%' }
+            : isRoot && !handheld
+              ? {
+                  minWidth:
+                    160 +
+                    columns.reduce((sum, c) => sum + rootTrack(lanes, c, holdWidths?.[c.id], false, miniLayout, minLeaf).min, 0),
+                }
+              : {}),
           ...(isRoot && holdHeight != null ? { minHeight: holdHeight } : {}),
         }}
       >
@@ -493,7 +536,14 @@ export function LaneBox({
   // At Mini on a handheld screen a column is a few tiles wide: its header says the name and the
   // count, and the controls that would leave the name no room wait for a wider reading.
   const mini = ctx.detail === 'mini'
+  // At Mini on a wide window a column is as wide as its own header; on a handheld screen the
+  // columns still share the board's width one page-sized strip at a time (see `columnPage`).
+  const miniLayout = mini && !handheld
+  const minLeaf = leafMinWidth(ctx.detail)
   const roomy = mini ? 'handheld:hidden' : undefined
+  // A nested split cell at Mini is narrower than a stage column: keep its fold control and
+  // name, and let the secondary queue/info controls wait so the name stays whole.
+  const denseControls = miniLayout && !top ? 'hidden' : undefined
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
   const typeOf = (typeId: string): IssueType => typeIndex.get(typeId) ?? unknownIssueType(typeId)
 
@@ -657,7 +707,12 @@ export function LaneBox({
             </span>
             {effectiveLaneKind(lanes, lane.id) === 'queue' && (
               <span
-                className={cn('grid h-6 w-4 shrink-0 place-items-center', darkHeader ? 'text-white/80' : 'text-slate-600', roomy)}
+                className={cn(
+                  'grid h-6 w-4 shrink-0 place-items-center',
+                  darkHeader ? 'text-white/80' : 'text-slate-600',
+                  roomy,
+                  denseControls,
+                )}
                 title="Queue: work waits here"
                 role="img"
                 aria-label="Queue"
@@ -666,7 +721,7 @@ export function LaneBox({
               </span>
             )}
             {(lane.description || criteriaOf(lanes, lane.id).length > 0) && (
-              <span className={cn('contents', roomy)}>
+              <span className={cn('contents', roomy, denseControls)}>
                 <LaneInfo policy={lane.description} criteria={criteriaOf(lanes, lane.id)} onDark={darkHeader} />
               </span>
             )}
@@ -717,70 +772,96 @@ export function LaneBox({
     )
   }
 
-  // A folded column becomes a strip, because it has to fit in a row of columns and a strip is
-  // what a column looks like when it has no width. It wears the column's own accent, so a folded
-  // column is identifiable from across the board without being read — the point of folding it
-  // rather than deleting it: it is still there, and still this column. This holds at every depth:
-  // Dev and Test under In Progress fold to their own strips just as the top-level columns do.
-  //
-  // A folded *row* is a different thing and gets a different answer: it already has a
-  // horizontal header, so folding it means hiding what is under that header. Drawing a strip
-  // instead would give one row a header that looks nothing like the rows beside it.
-  if (collapsed && parentOrientation === 'columns') {
+  // A folded column becomes a vertical strip, because it has to fit in a row of columns and a
+  // strip is what a column looks like when it has no width. A folded row becomes the same strip
+  // laid horizontally: it keeps the same inset from its parent, rounded accent border, expand
+  // control, count and name, and hides the cards or cells below it. The strip wears the lane's own
+  // accent, so a folded lane is identifiable from across the board without being read — the point
+  // of folding it rather than deleting it: it is still there, and still this lane.
+  if (collapsed) {
     const accent = wip === 'over' ? '#e11d48' : stage ? STAGE_ACCENT[stage] : undefined
     const count = countInLane(lane.id)
+    const accentStyle = accent
+      ? {
+          backgroundColor: tintOn(accent, 0.18),
+          // Longhands, not the `borderColor` shorthand: mixing a shorthand here with the
+          // column's longhand top accent makes React drop the colour when the rail expands.
+          borderTopColor: accent,
+          borderRightColor: accent,
+          borderBottomColor: accent,
+          borderLeftColor: accent,
+        }
+      : undefined
+    const stripButton = cn(
+      'tap grid h-7 w-7 shrink-0 place-items-center rounded-md transition',
+      wip === 'over' ? 'text-rose-700 hover:bg-rose-100' : 'text-slate-700 hover:bg-surface/70',
+    )
+    const countPill = cn(
+      'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-micro font-bold tabular-nums',
+      wip === 'over' ? WIP_PILL.over : wip === 'at' ? WIP_PILL.at : 'bg-surface/80 text-slate-700 ring-1 ring-slate-300/70',
+    )
+    const countTitle = `${count} card${count === 1 ? '' : 's'}${
+      wip === 'over'
+        ? ', over its limit'
+        : wip === 'at'
+          ? `, at its limit of ${lane.wipLimit}; the next card would exceed it`
+          : ''
+    }`
+    if (parentOrientation === 'columns') {
+      return (
+        <div
+          role="treeitem"
+          aria-level={level}
+          aria-expanded={false}
+          // A folded column is listed in the strip — it is how a reader gets back to it — but it is not
+          // a page: it keeps its rail's width and nothing snaps to it.
+          data-column-id={isColumn ? lane.id : undefined}
+          className="flex h-full min-h-0 w-full flex-col items-center gap-2 overflow-hidden rounded-lg border border-slate-300 py-2"
+          style={accentStyle}
+        >
+          <button onClick={() => ctx.toggleCollapse(lane.id)} className={stripButton} title="Expand">
+            <ChevronsRight size={13} />
+          </button>
+          <span data-lane-count className={countPill} title={countTitle}>
+            {count}
+          </span>
+          <button onClick={() => ctx.toggleCollapse(lane.id)} className="tap flex min-h-0 flex-1 items-center justify-center" title="Expand">
+            <span
+              className={cn(
+                'rotate-180 whitespace-nowrap text-meta font-semibold uppercase tracking-wide [writing-mode:vertical-rl]',
+                wip === 'over' ? 'text-rose-800' : 'text-slate-600',
+              )}
+            >
+              {lane.name}
+            </span>
+          </button>
+        </div>
+      )
+    }
     return (
       <div
         role="treeitem"
         aria-level={level}
         aria-expanded={false}
-        // A folded column is listed in the strip — it is how a reader gets back to it — but it is not
-        // a page: it keeps its rail's width and nothing snaps to it.
-        data-column-id={isColumn ? lane.id : undefined}
-        className="flex h-full min-h-0 w-full flex-col items-center gap-2 overflow-hidden rounded-lg border border-slate-300 py-2"
-        style={
-          accent
-            ? {
-                backgroundColor: tintOn(accent, 0.18),
-                // Longhands, not the `borderColor` shorthand: mixing a shorthand here with the
-                // column's longhand top accent makes React drop the colour when the rail expands.
-                borderTopColor: accent,
-                borderRightColor: accent,
-                borderBottomColor: accent,
-                borderLeftColor: accent,
-              }
-            : undefined
-        }
+        className="m-1.5 flex min-h-lane-head items-center gap-2 overflow-hidden rounded-lg border border-slate-300 px-2 py-1"
+        style={accentStyle}
       >
-        <button
-          onClick={() => ctx.toggleCollapse(lane.id)}
-          className={cn(
-            'tap grid h-7 w-7 shrink-0 place-items-center rounded-md transition',
-            wip === 'over' ? 'text-rose-700 hover:bg-rose-100' : 'text-slate-700 hover:bg-surface/70',
-          )}
-          title="Expand"
-        >
-          <ChevronsRight size={13} />
+        <button onClick={() => ctx.toggleCollapse(lane.id)} className={stripButton} title="Expand">
+          <ChevronsDown size={13} />
         </button>
-        <span
-          className={cn(
-            'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-micro font-bold tabular-nums',
-            wip === 'over' ? WIP_PILL.over : wip === 'at' ? WIP_PILL.at : 'bg-surface/80 text-slate-700 ring-1 ring-slate-300/70',
-          )}
-          title={`${count} card${count === 1 ? '' : 's'}${wip === 'over' ? ', over its limit' : wip === 'at' ? `, at its limit of ${lane.wipLimit}; the next card would exceed it` : ''}`}
-        >
-          {count}
-        </span>
-        <button onClick={() => ctx.toggleCollapse(lane.id)} className="tap flex min-h-0 flex-1 items-center justify-center" title="Expand">
+        <button onClick={() => ctx.toggleCollapse(lane.id)} className="tap flex min-h-0 min-w-0 flex-1 items-center justify-start" title="Expand">
           <span
             className={cn(
-              'rotate-180 whitespace-nowrap text-meta font-semibold uppercase tracking-wide [writing-mode:vertical-rl]',
+              'truncate text-meta font-semibold uppercase tracking-wide',
               wip === 'over' ? 'text-rose-800' : 'text-slate-600',
             )}
           >
             {lane.name}
           </span>
         </button>
+        <span data-lane-count className={countPill} title={countTitle}>
+          {count}
+        </span>
       </div>
     )
   }
@@ -788,6 +869,11 @@ export function LaneBox({
   if (kids.length > 0) {
     const orientation = lane.orientation ?? 'columns'
     const stacked = orientation === 'rows'
+    // The last row that is still open takes the remaining height; when the last row folds away,
+    // the row above it grows so the folded strip sits flush at the bottom of the column.
+    const lastOpenRow = stacked
+      ? kids.reduce((last, k, i) => (ctx.collapsedLanes[k.id] ? last : i), -1)
+      : -1
 
     // Columns-of-rows (leanKit swimlanes): render one shared grid so lanes span the
     // columns and every cell in a lane stretches to the lane's height.
@@ -852,6 +938,7 @@ export function LaneBox({
                   ),
             )}
             style={{
+              ...(miniLayout ? { contain: 'inline-size' } : {}),
               ...(orientation === 'columns'
                 ? {
                     // Freeze the tracks the gesture started with, so taking a card out does not
@@ -863,25 +950,41 @@ export function LaneBox({
                         if (ctx.collapsedLanes[k.id]) return isRoot ? 'var(--rail-track, 36px)' : 'var(--rail-track-nested, 48px)'
                         // Root columns share the row per leaf cell (see `rootTrack`): every
                         // leaf column equally sized, with the per-leaf floor below.
-                        if (isRoot) return handheld ? 'minmax(min-content, 1fr)' : rootTrack(lanes, k, undefined, false).track
-                        // A split is a set of equal cells: a longer card in one must not widen
-                        // its column at its sibling's expense, so the floor is the leaf's own
-                        // minimum and narrow cells shed card detail by container instead.
-                        return 'minmax(var(--split-floor, 196px), 1fr)'
+                        if (isRoot) {
+                          if (handheld) return 'minmax(min-content, 1fr)'
+                          return rootTrack(lanes, k, undefined, false, miniLayout, minLeaf).track
+                        }
+                        if (handheld) return 'minmax(var(--split-floor, 196px), 1fr)'
+                        // A split's cells share in proportion to the side-by-side leaves
+                        // inside them: a simple cell takes one share and a cell that is itself
+                        // split into columns takes as many shares as it shows at once. Every
+                        // leaf keeps the level's own floor, gaps included, so a nested split can
+                        // never be squeezed under its cards and clipped by the parent column.
+                        const units = widthUnitsUnder(lanes, k.id)
+                        return `minmax(${minWidthUnder(lanes, k.id, minLeaf)}px, ${units}fr)`
                       })
                       .join(' '),
                     // Below the summed floors the board scrolls sideways rather than
                     // squishing leaf columns under their minimum.
-                    ...(isRoot && !handheld
-                      ? {
-                          minWidth:
-                            kids.reduce(
-                              (sum, k) => sum + rootTrack(lanes, k, holdWidths?.[k.id], Boolean(ctx.collapsedLanes[k.id])).min,
-                              0,
-                            ) +
-                            BOARD_GAP_PX * Math.max(0, kids.length - 1),
-                        }
-                      : {}),
+                    ...(miniLayout ? { width: '100%' } : isRoot && !handheld
+                        ? {
+                            minWidth:
+                              kids.reduce(
+                                (sum, k) =>
+                                  sum +
+                                  rootTrack(
+                                    lanes,
+                                    k,
+                                    holdWidths?.[k.id],
+                                    Boolean(ctx.collapsedLanes[k.id]),
+                                    miniLayout,
+                                    minLeaf,
+                                  ).min,
+                                0,
+                              ) +
+                              BOARD_GAP_PX * Math.max(0, kids.length - 1),
+                          }
+                        : {}),
                   }
                 : {}),
               // A lift takes its card out of the column, and the tallest column is what sets the
@@ -896,6 +999,11 @@ export function LaneBox({
               <div
                 key={k.id}
                 data-lane-col={k.id}
+                style={
+                  miniLayout && !ctx.collapsedLanes[k.id]
+                    ? { minWidth: minWidthUnder(lanes, k.id, minLeaf) }
+                    : undefined
+                }
                 className={cn(
                   'flex min-h-0 min-w-0 flex-col',
                   // Rows size to their content (+ buffer); only the last row stretches
@@ -905,7 +1013,7 @@ export function LaneBox({
                     // margin of its own either: the header already carries the spacing that
                     // separates it from the rows beside it, and adding to that is what made it
                     // stand out as different.
-                    ? cn('w-full', ctx.collapsedLanes[k.id] ? 'shrink-0' : i === kids.length - 1 && 'grow')
+                    ? cn('w-full', ctx.collapsedLanes[k.id] ? 'shrink-0' : i === lastOpenRow && 'grow')
                     : cn(
                         'flex-1',
                         isRoot && !ctx.collapsedLanes[k.id] && cn('overflow-hidden rounded-xl', FRAME_CLIP),
@@ -943,8 +1051,10 @@ export function LaneBox({
       data-column-id={isColumn ? lane.id : undefined}
       aria-level={level}
       className={cn(
-        'relative flex h-full min-h-0 w-full min-w-[196px] flex-1 flex-col',
-        // A row of a split shares its column's width; at Mini it may be as narrow as the column.
+        'relative flex h-full min-h-0 w-full flex-1 flex-col',
+        // A Mini column may be as narrow as its header asks for; the other levels keep a
+        // card's minimum reading width. A row of a split shares its column's width.
+        mini ? 'min-w-0' : 'min-w-[196px]',
         page ?? (mini && MINI_COLUMN),
         // A top-level column is the object: a light ground, one thin stage edge, and a dark
         // header in the stage colour. A nested cell sits on its section's tint and needs none of
@@ -959,6 +1069,7 @@ export function LaneBox({
         laneId={lane.id}
         dense={ctx.detail === 'mini'}
         tight={ctx.detail === 'compact'}
+        contained={miniLayout}
         draggingId={ctx.drag.itemId}
         draggingIds={ctx.drag.groupIds}
         draggingHeight={ctx.drag.height}

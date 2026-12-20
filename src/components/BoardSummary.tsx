@@ -18,7 +18,7 @@ import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { buildBoardModel } from '@/domain/boardModel'
 import { initiativeHealth, isOwnHealthFlag, type HealthFlagInfo } from '@/domain/health'
 import { boardInitiatives, canAddInitiative, canSetParent, initiativeCellOf, initiativeRanks, initiativeTypeById, initiativeTypeId, isInitiativeItem, parentRefusal, tagsOf } from '@/domain/board'
-import { detailFor, type BoardDetail } from '@/domain/boardDetail'
+import { detailFor, leafMinWidth, type BoardDetail } from '@/domain/boardDetail'
 import { childrenOf, isLeaf, lanePath, leavesUnder, topLevelLanes, wipState } from '@/domain/lanes'
 import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -40,6 +40,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '@/store'
 import { useDrag } from '@/lib/drag'
+import { useHandheld } from '@/lib/viewport'
 import type { IssueType, Item, Lane, Stage } from '@/domain/types'
 import { initiativesFlow } from '@/domain/flows'
 import { childSymbols } from './childSymbols'
@@ -236,6 +237,8 @@ export function BoardSummary({
   // A band is read on the board in front of the reader, so the dial of that board decides how
   // much of the band's initiatives to draw. A team board's own flow uses its own choice.
   const detail: BoardDetail = editMode ? 'full' : detailFor(boardDetail, viewedBoardId ?? boardId)
+  const handheld = useHandheld()
+  const miniLayout = detail === 'mini' && !handheld
   const collapsedLanes = useStore((s) => s.collapsedLanes)
   const flowRef = useRef<HTMLDivElement>(null)
   // The initiatives flow's height when the gesture began. Taking a card out of a cell can make
@@ -551,8 +554,10 @@ export function BoardSummary({
       data-flow-scroll={initiativesFlowOf?.id}
       data-drop-refusal={previewRefusal ? '' : undefined}
       className={cn(
-        'relative flex gap-board-gap px-2 py-1 handheld:overflow-x-auto',
-        paging ? PAGED_SCROLL : 'handheld:-mx-2',
+        'relative flex gap-board-gap py-1',
+        miniLayout
+          ? 'overflow-x-auto overscroll-x-contain px-0'
+          : cn('px-2', paging ? PAGED_SCROLL : 'handheld:-mx-2'),
         previewRefusal && 'cursor-not-allowed',
       )}
       style={lift && dragStartHeight.current !== null ? { minHeight: dragStartHeight.current } : undefined}
@@ -581,22 +586,27 @@ export function BoardSummary({
             interactive={interactive}
             editMode={editMode}
             detail={detail}
+            miniLayout={miniLayout}
+            holdsCells={split}
             onAddInitiative={interactive && addsInitiatives ? addInitiativeTo : undefined}
             refused={previewRefusal?.sectionId === section.id}
             // A folded section gives its width back rather than its share of it. A stacked
             // one claims a single share — its cells are its own full width already — while
             // a split column shares itself out, so either way every cell holds one share
-            // of the board and splitting never squeezes the cells it made.
+            // of the board and splitting never squeezes the cells it made. At Mini on a wide
+            // window there is no share to take: the column is as wide as its own header asks.
             style={folded ? undefined : ({ '--section-grow': sideBySide ? cells.length : 1 } as React.CSSProperties)}
             className={cn(
               'flex min-w-0 flex-col overflow-hidden rounded-xl border', FRAME_CLIP,
               folded
                 ? 'shrink-0 grow-0 basis-9 handheld:basis-auto'
-                : cn(
-                    'shrink grow-(--section-grow) basis-0',
-                    // A page of its own, or the row of its cells' pages.
-                    paging ? cn('handheld:flex-none handheld:basis-auto', !sideBySide && page) : !sideBySide && page,
-                  ),
+                : miniLayout
+                  ? 'min-w-max flex-1 basis-0'
+                  : cn(
+                      'shrink grow-(--section-grow) basis-0',
+                      // A page of its own, or the row of its cells' pages.
+                      paging ? cn('handheld:flex-none handheld:basis-auto', !sideBySide && page) : !sideBySide && page,
+                    ),
               wip === 'over' ? WIP_SURFACE.over.lane : STAGE_COLUMN[stage].surface,
             )}
           >
@@ -617,13 +627,16 @@ export function BoardSummary({
                       interactive={interactive}
                       editMode={editMode}
                       detail={detail}
+                      miniLayout={miniLayout}
                       onAddInitiative={interactive && addsInitiatives ? addInitiativeTo : undefined}
                       // Stacked cells size to their content with the last one filling what
                       // is left of the section, the same as a stacked lane in the canvas.
                       className={
                         rows
                           ? cn('flex min-h-0 w-full flex-col', i === cells.length - 1 && 'grow')
-                          : cn('flex min-w-0 flex-1 basis-0 flex-col', page)
+                          : miniLayout
+                            ? 'flex min-w-max flex-1 basis-0 flex-col'
+                            : cn('flex min-w-0 flex-1 basis-0 flex-col', page)
                       }
                     >
                       {withGap(inCell(cards).map(initiativeCard), gapAt(cell.id))}
@@ -661,6 +674,8 @@ function Cell({
   interactive,
   editMode,
   detail,
+  miniLayout = false,
+  holdsCells = false,
   onAddInitiative,
   refused = false,
   className,
@@ -680,6 +695,10 @@ function Cell({
   interactive: boolean
   editMode: boolean
   detail: BoardDetail
+  /** Mini on a wide window: the column takes its width from its header, not its tiles. */
+  miniLayout?: boolean
+  /** The content is a row of split cells rather than cards, so its cells size the section. */
+  holdsCells?: boolean
   /** Make a new initiative in this cell — offered only by the Backlog section. */
   onAddInitiative?: (laneId: string) => void
   /** The initiative in the air is over this section, and it will not take it. */
@@ -819,7 +838,13 @@ function Cell({
       data-section-id={sectionId}
       data-column-id={columnId}
     >
-      <div ref={headStack.ref} className={head} data-lane-header data-stack={headStack.stack}>
+      <div
+        ref={headStack.ref}
+        className={head}
+        data-lane-header
+        data-stack={headStack.stack}
+        style={miniLayout ? { minWidth: leafMinWidth(detail) } : undefined}
+      >
         {/* The limit's band belongs to the header's top edge, as on the cards flow. */}
         {wip && <WipBand wip={wip} className={mini ? 'handheld:hidden' : undefined} />}
         {/* The same three slots the cards workflow uses: the fold control left, the name
@@ -945,6 +970,7 @@ function Cell({
         data-section-id={sectionId}
         role="region"
         aria-label={`${lanePath(lanes, lane.id).join(' / ') || lane.name || 'Cell'} — ${count} initiative${count === 1 ? '' : 's'}`}
+        style={miniLayout && !holdsCells ? { contain: 'inline-size' } : undefined}
         className={cn(
           'flex min-w-0 flex-1 p-1',
           cellFloor(detail),

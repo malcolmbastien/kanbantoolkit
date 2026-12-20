@@ -12,6 +12,7 @@ import { cardsIn, dropAtEnd, lane, openBoard } from './support'
 
 const ATLAS = '/app?board=b-atlas'
 const NOVA = '/app?board=b-nova'
+const STORE_KEY = 'kanbantoolkit-state-v3'
 
 async function choose(page: Page, level: 'Mini' | 'Compact' | 'Summary' | 'Full'): Promise<void> {
   const dial = page.getByRole('radiogroup', { name: 'Level of detail' })
@@ -303,6 +304,113 @@ test('Mini is a colour tile per item, with blocked and warning markers and an ac
     'aria-label',
     'Card details: Add usage-based billing events',
   )
+})
+
+test('Mini columns share the window width and line up across workflows', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Mini')
+
+  // Mini's four top-level stages fill the window equally — in every flow band — so their
+  // columns align down the board rather than ending at different content edges.
+  const stageColumns = async (locator: ReturnType<Page['locator']>) =>
+    locator.evaluateAll((els) =>
+      els.map((el) => {
+        const box = el.getBoundingClientRect()
+        return { left: box.left, width: box.width, right: box.right }
+      }),
+    )
+  const cards = await stageColumns(
+    page.locator('section[data-flow-name="Cards"] [data-lane-grid]').first().locator(':scope > [data-lane-col]'),
+  )
+  const initiatives = await stageColumns(page.locator('[data-workflow="initiatives"] [data-column-id]'))
+  const boundary = await stageColumns(page.locator('[data-workflow="boundary"] [data-column-id]'))
+  expect(cards).toHaveLength(4)
+  expect(initiatives).toHaveLength(4)
+  expect(boundary).toHaveLength(4)
+  const all = [...cards, ...initiatives, ...boundary]
+  for (const column of all) {
+    expect(column.width, 'the stage columns share one width').toBeGreaterThan(200)
+    expect(Math.abs(column.width - all[0].width), 'the stage columns line up in width').toBeLessThanOrEqual(1.5)
+  }
+  for (let i = 0; i < 4; i++) {
+    expect(Math.abs(cards[i].left - initiatives[i].left), 'initiatives line up with cards').toBeLessThanOrEqual(1.5)
+    expect(Math.abs(cards[i].left - boundary[i].left), 'boundaries line up with cards').toBeLessThanOrEqual(1.5)
+  }
+  const port = await page.locator('[data-workflow="cards"]').first().evaluate((el) => el.getBoundingClientRect().width)
+  expect(cards[3].right - cards[0].left, 'the stages fill the flow width').toBeGreaterThan(port - 24)
+
+  // A header is read in full, never clipped.
+  for (const workflow of ['cards', 'initiatives'] as const) {
+    const names = await page.locator(`[data-workflow="${workflow}"] [data-lane-name]`).evaluateAll((els) =>
+      els.map((el) => ({
+        name: el.textContent ?? '',
+        wide: el.scrollWidth - el.clientWidth,
+        tall: el.scrollHeight - el.clientHeight,
+      })),
+    )
+    expect(names.length, `${workflow} names columns`).toBeGreaterThan(0)
+    for (const n of names) {
+      expect(n.wide, `${n.name} fits its width`).toBeLessThanOrEqual(0)
+      expect(n.tall, `${n.name} fits its height`).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
+test('every detail level keeps its own minimum leaf column width', async ({ page }) => {
+  await openBoard(page)
+  await page.setViewportSize({ width: 1000, height: 900 })
+  const cards = page.locator('section[data-flow-name="Cards"]')
+  const root = cards.locator('[data-lane-grid]').first()
+
+  // The narrower window makes each level's floor bind, so the first leaf column reads that floor.
+  for (const [level, floor] of [['Full', 280], ['Summary', 240], ['Compact', 200]] as const) {
+    await choose(page, level)
+    const width = await root.locator(':scope > [data-lane-col]').first().evaluate((el) => el.getBoundingClientRect().width)
+    expect(width, `${level} keeps its leaf minimum`).toBeGreaterThanOrEqual(floor - 0.5)
+  }
+
+  // Mini keeps its compact header-sized columns, but no column shrinks below the tile reading's floor.
+  await choose(page, 'Mini')
+  const mini = await cards.locator('[data-column-id]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+  expect(mini.length).toBeGreaterThan(0)
+  expect(Math.min(...mini), 'Mini keeps its compact leaf minimum').toBeGreaterThanOrEqual(112 - 0.5)
+})
+
+test('a long Mini column name gets its full width and the flow scrolls sideways', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Mini')
+  const name = 'Waiting for the customer to sign the form'
+  await page.evaluate(
+    ({ key, name }) => {
+      const stored = JSON.parse(localStorage.getItem(key)!)
+      const state = stored.state
+      const flow = state.flows.find((f: { boardId: string; name: string }) => f.boardId === 'b-atlas' && f.name === 'Cards')
+      const backlog = state.lanes.find((l: { flowId: string; stage?: string }) => l.flowId === flow.id && l.stage === 'backlog')
+      backlog.name = name
+      localStorage.setItem(key, JSON.stringify(stored))
+    },
+    { key: STORE_KEY, name },
+  )
+  await page.setViewportSize({ width: 800, height: 900 })
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+  await expect(page.locator('[data-card-detail="mini"]').first()).toBeVisible()
+
+  const label = page.locator('section[data-flow-name="Cards"] [data-lane-name]').filter({ hasText: name }).first()
+  const reading = await label.evaluate((el) => ({
+    width: el.getBoundingClientRect().width,
+    wide: el.scrollWidth - el.clientWidth,
+    tall: el.scrollHeight - el.clientHeight,
+  }))
+  expect(reading.width, 'the column gave the long name its full width').toBeGreaterThan(250)
+  expect(reading.wide, 'nothing is clipped').toBeLessThanOrEqual(0)
+  expect(reading.tall, 'the name is not wrapped or clamped').toBeLessThanOrEqual(0)
+
+  // The columns together now need more room than the window, so the cards flow scrolls.
+  const scroller = page.locator('section[data-flow-name="Cards"] [data-flow-scroll]')
+  expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0)
+  await scroller.evaluate((el) => { el.scrollLeft = 120 })
+  expect(await scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
 })
 
 test('a Mini tile explains itself on hover, including why it is marked', async ({ page }) => {

@@ -26,6 +26,14 @@ stages are the sections of the initiatives flow.
 A column can be **split** into named cells, arranged in columns or rows. Every cell stays in the
 stage of the column it came from. The top-level columns themselves are not added, removed or reordered.
 
+A column's share of the row follows how many leaf columns sit **side by side** in it: a split into
+columns adds its cells together, while a split into rows takes its widest row, because the rows
+stack in the same horizontal room. A nested split takes shares for its own cells and keeps its
+child columns inside its parent. Every leaf column keeps the detail level's minimum width — 112 px
+at Mini, 200 px at Compact, 240 px at Summary and 280 px at Full — so a card is never squeezed
+below its reading; the columns fill 100% of the board when those floors fit the window, and the
+flow scrolls sideways only when they cannot.
+
 ## Level of detail
 
 Every board has a **Detail** dial in its secondary bar, beside **New card**, **New initiative**,
@@ -58,7 +66,10 @@ window the compact button opens a small anchored menu of the four levels, not a 
   its **Blocked** badge, with no warning triangle beside it.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour and one
   status dot in the top-right corner — orange-amber for a warning, rose-red when the card is
-  blocked. A blocked card shows only the red dot even when it also has warnings; Mini carries no
+  blocked. On a wide window the four top-level columns of every flow share the board width equally,
+  so the stage columns line up down the board; each keeps its header name shown in full, and the
+  tiles wrap inside it. A long column name widens its column and a flow wider than the window
+  scrolls sideways rather than clipping or squishing a column. A blocked card shows only the red dot even when it also has warnings; Mini carries no
   marker for exit criteria and no priority mark. Hovering or focusing a tile opens a reading card
   with the title and type, its priority when set, what it rolls up to, who is assigned (or
   **Unassigned**), the exit-criteria counts when its cell lists them, and the reason behind the
@@ -202,9 +213,13 @@ stay, and the columns give their room to the workflow below. Opening it brings t
 and the columns back underneath. The initiatives, cards and
 external dependency bands each fold on their own, and the state is a view choice rather than an edit.
 
-Every column folds too, at any depth: a top-level column becomes a narrow rail, and a subcolumn such
-as Dev or Test under In Progress becomes its own rail. A folded rail keeps its name, count and stage
-accent, and expanding it gives the cards back.
+Every column and sub-lane folds too, at any depth: a top-level column or a subcolumn such as Dev
+or Test under In Progress becomes a narrow vertical rail, while a row sub-lane of a rows split
+becomes the same strip laid horizontally: inset from its column with all four accent borders and
+rounded corners, its count to the right of its name. Both wear the stage or WIP accent tint, expand
+chevron, count pill and name; the last open row above takes any remaining height so a folded last
+row sits at the bottom with the same inset as a folded column. Expanding one gives its cards or
+cells back.
 
 Each workflow can also carry an optional line under its name — what the workflow is for, in the
 board's own words — and its own colour and optional icon. In **Edit layout** the line is edited in

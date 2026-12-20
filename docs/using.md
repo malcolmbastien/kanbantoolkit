@@ -106,7 +106,9 @@ The **Detail** control in the board’s secondary bar chooses how much of a card
 **Mini**, **Compact**, **Summary** or **Full**. Compact is
 one line per card (title, colour edge, due day and first person), for reading a long column at a
 glance; Mini is a colour tile whose single top-right dot is orange-amber for a warning and red when
-blocked. Hover or focus a Mini tile or a Compact row to read the card it stands for. It is one person's reading,
+blocked. On a wide window a Mini column is only as wide as its header needs, keeping the column name
+whole and wrapping its tiles, and the flow scrolls sideways if the columns together outgrow the
+window. Hover or focus a Mini tile or a Compact row to read the card it stands for. It is one person's reading,
 remembered in this browser per board. It changes only the drawing. **Edit layout** always shows
 Full and disables the dial.
 
@@ -160,8 +162,10 @@ mark it **Queue** (work waits there) or **Active** (work is done there); **Backl
 Started** default to Queue and the later stages to Active, and a marked lane passes its mark to its
 sub-lanes. Flow efficiency counts Active time since a card leaves Backlog, so marking the waiting
 columns is what makes that figure mean something. Any column folds to
-a narrow rail, including the subcolumns of a split — Dev and Test under In Progress can be folded
-independently, and expanding one gives its cards back.
+a narrow vertical rail, including the subcolumns of a split — Dev and Test under In Progress can be
+folded independently; a row sub-lane of a rows split folds to the same inset rounded strip laid
+horizontally, with all four accent borders and its count at the right of its name. Expanding either
+gives its cards back.
 
 <img src="img/guide/board-overview.webp" alt="The Team Atlas demo board: the initiatives flow above the team's Cards flow, with Backlog, Not Started, In Progress and Done columns" width="1100">
 

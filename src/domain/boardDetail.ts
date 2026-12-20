@@ -16,6 +16,26 @@ export const BOARD_DETAIL_LEVELS = ['mini', 'compact', 'summary', 'full'] as con
 
 export type BoardDetail = (typeof BOARD_DETAIL_LEVELS)[number]
 
+/**
+ * The smallest a leaf column may be drawn at each level on a wide window.
+ *
+ * A column holds cards, and each level draws more of the card: a Mini tile needs only enough room
+ * for a short header and a row of tiles, a Compact line needs a title and its chips, and a Full
+ * card needs the width for its badges, blockers and footer to stay readable. The floor is per leaf
+ * cell, so a split inherits its leaf's minimum rather than squeezing the cards inside it.
+ */
+export const LEAF_MIN_WIDTH: Record<BoardDetail, number> = {
+  mini: 112,
+  compact: 200,
+  summary: 240,
+  full: 280,
+}
+
+/** The narrowest a leaf column may be at this detail level, in px. */
+export function leafMinWidth(detail: BoardDetail): number {
+  return LEAF_MIN_WIDTH[detail]
+}
+
 /** The word on the dial. */
 export const BOARD_DETAIL_LABEL: Record<BoardDetail, string> = {
   mini: 'Mini',

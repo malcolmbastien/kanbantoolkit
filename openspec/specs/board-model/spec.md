@@ -1446,3 +1446,98 @@ and existing wrapping and truncation rules SHALL stay unchanged.
 
 - **WHEN** the board is drawn at Summary or Compact detail
 - **THEN** the card title's font size is 13 px
+
+### Requirement: Columns share the row by side-by-side leaf width
+
+At Compact, Summary and Full detail, a top-level column's share SHALL count only leaf columns side
+by side in it: a columns split sums its parts and a rows split takes its widest row. Every leaf
+SHALL keep its level's floor — Compact 200 px, Summary 240 px, Full 280 px. A nested split SHALL
+share by its own side-by-side leaves, gaps and border included, without clipping. Columns SHALL
+fill 100% of the board when their floors fit; otherwise the flow scrolls sideways.
+
+#### Scenario: In Progress split into rows
+
+- **WHEN** In Progress holds a three-column Dev row above a two-column Test row on a wide window
+- **THEN** In Progress takes three leaf shares of the row, not five
+- **AND** the columns fill the window instead of overflowing it
+- **AND** In Progress is about three Backlog widths, not five
+
+#### Scenario: Full cards keep their reading width
+
+- **WHEN** a board is drawn at Full on a window too narrow for every leaf's floor
+- **THEN** every leaf column keeps at least its 280 px Full floor
+- **AND** Compact and Summary keep their own smaller floors
+
+#### Scenario: A nested split inside a column
+
+- **WHEN** a top-level column is split into cells and one of those cells is itself split into two
+- **THEN** the parent cell takes the shares its child leaves need, gaps included
+- **AND** both child columns render fully inside the parent column instead of being clipped
+
+#### Scenario: A split into columns
+
+- **WHEN** In Progress is split directly into two side-by-side cells
+- **THEN** In Progress takes two leaf shares of the row
+
+#### Scenario: A narrow window below the floors
+
+- **WHEN** the window is narrower than the summed leaf floors
+- **THEN** every leaf column keeps its detail level's minimum
+- **AND** the flow scrolls sideways rather than squishing the columns
+
+### Requirement: Mini columns share the window width evenly
+
+At Mini detail on a wide window, the four top-level stage columns of every flow — cards flows,
+initiatives flow and dependency workflow — SHALL divide the board width equally, so their left
+edges line up across flows. Each SHALL keep its full header name, count and controls and at least
+the 112 px Mini leaf floor, with Mini tiles wrapping inside. A long header SHALL widen its column
+and the flow SHALL scroll sideways rather than clipping it.
+
+#### Scenario: A wide window at Mini
+
+- **WHEN** a person switches a board to Mini on a wide window
+- **THEN** the four stage columns in every workflow share equal widths and left edges
+- **AND** every column name is shown in full
+- **AND** the tiles wrap inside their column
+
+#### Scenario: A long column name at Mini
+
+- **WHEN** a column's name is longer than its equal share
+- **THEN** that column widens to show the whole name
+- **AND** the flow scrolls sideways instead of clipping the name
+
+#### Scenario: Mini on a handheld screen
+
+- **WHEN** a person switches to Mini on a handheld screen
+- **THEN** the flow's columns still show side by side at a shared overview width
+
+### Requirement: A collapsed lane is a strip in its orientation
+
+A collapsed column or subcolumn SHALL draw as a vertical strip inset from its parent with a rounded
+accent border. A collapsed row sub-lane SHALL draw the same strip horizontally: inset from its
+column, with all four borders, rounded corners and its count to the right of its name. Both wear
+the stage or WIP accent tint, expand control and name, hide contents until expanded, and the last
+open row absorbs leftover height so a folded last row keeps the same inset at the bottom.
+
+#### Scenario: Folding a row sub-lane
+
+- **WHEN** a person collapses a row sub-lane of a rows split
+- **THEN** it becomes a horizontal strip inset from its column with rounded corners and all four borders
+- **AND** its count sits to the right of its name
+- **AND** its expand control and name stay visible, and its cards are hidden until it is expanded
+
+#### Scenario: Folding the last row
+
+- **WHEN** the last row of a rows split is collapsed while a row above stays open
+- **THEN** the open row takes the remaining height
+- **AND** the folded strip sits at the bottom with the same inset as a folded column
+
+#### Scenario: Folding a column
+
+- **WHEN** a person collapses a top-level column or a subcolumn
+- **THEN** it becomes a vertical strip inset from its parent with the same rounded accent styling, count and name
+
+#### Scenario: Expanding a folded strip
+
+- **WHEN** the person expands a folded row or column
+- **THEN** its cards or child cells return

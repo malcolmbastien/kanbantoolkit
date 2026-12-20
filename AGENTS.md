@@ -188,7 +188,12 @@ task-master list            # terminal 2
   are read from. **Removing an empty cards lane or initiatives cell in Edit layout takes effect at
   once, with no confirmation dialog** (template removal is immediate too). **A cards lane is removed
   only when nothing sits in it**, and removing one moves no card: a split whose survivor holds cards
-  is left as a split of one rather than folded over them. The initiatives flow keeps its own rule —
+  is left as a split of one rather than folded over them. A folded lane wears the stage or WIP
+  accent: a column becomes a rounded vertical rail inset from its parent; a row sub-lane becomes the
+  same inset rounded strip laid horizontally, with all four borders and its count to the right of
+  its name. The last open row grows so a folded last row sits at the bottom with the same inset.
+  Both keep their expand control and hide what sits below.
+  The initiatives flow keeps its own rule —
   a cell retires with its initiatives moved beside it, recorded — because an initiative is
   *arranged*, not worked. Flows are independent and a subtree never mixes them, so every walk
   stays inside its own flow — which is why `rootLane`, `topLevelLanes` and `leafLanes` take a
@@ -214,6 +219,21 @@ task-master list            # terminal 2
   comes from its column's stage, which makes status roll up the hierarchy. A board that
   needs two *done* states (accepted vs released) splits Done into cells; it does not add a
   column.
+- **At Mini on a wide window the four top-level columns share the board width equally.** The cards
+  flows, initiatives flow and dependency workflow use `minmax(max-content, 1fr)` tracks at Mini, so
+  every flow's Backlog / Not Started / In Progress / Done columns line up down the board and tiles
+  wrap inside them. Each keeps its full header name, count and controls and at least the Mini leaf
+  floor; a long header widens its column and the flow scrolls sideways; a handheld screen keeps
+  Mini's side-by-side columns. A Mini container's body is `contain: inline-size`, so nested splits
+  divide the top-level column by their side-by-side leaf shares and can never widen it past its
+  stage share; their secondary queue/info controls wait so nested names stay whole. Every level keeps its own minimum leaf width (`LEAF_MIN_WIDTH` in
+  `src/domain/boardDetail.ts`: Mini 112, Compact 200, Summary 240, Full 280). At Compact, Summary
+  and Full root tracks count **side-by-side** leaf columns (`widthUnitsUnder`): a split into columns
+  sums its cells, a split into rows takes its widest row, and the columns fill 100% of the board
+  when their floors fit — stacked rows must never add up into a giant column or wrap the board past
+  the window. Nested splits share a parent cell by those width units and carry their own leaf
+  floors plus gaps (`minWidthUnder`), so a split inside a split never squeezes or clips its child
+  columns.
 - **The initiatives flow.** A typed column of the **initiatives** flow is a **section** of a
   board's initiatives flow and its leaves are its **cells**. An initiative's section is
   *derived* — `rollupOf` picks the section whose stage matches its bucket — while its cell is

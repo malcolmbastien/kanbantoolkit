@@ -60,3 +60,14 @@ The Connections reading SHALL be off whenever a board is loaded. Turning it on S
 - **WHEN** a person turns Connections on
 - **THEN** the board draws its hierarchy and dependency strings
 - **AND** the cards-flow work is otherwise unchanged
+
+### Requirement: Empty dependency stages draw no placeholder copy
+
+An external dependencies stage with nothing waiting in it SHALL stay visually empty below its
+header, without a placeholder sentence.
+
+#### Scenario: An empty external dependencies stage
+
+- **WHEN** a dependency stage holds no matching external work
+- **THEN** its column body draws no text
+- **AND** the column and its header count remain visible

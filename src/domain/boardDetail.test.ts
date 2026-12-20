@@ -4,6 +4,7 @@ import {
   BOARD_DETAIL_LABEL,
   detailFor,
   isBoardDetail,
+  LEAF_MIN_WIDTH,
   nextDetail,
 } from './boardDetail'
 
@@ -29,6 +30,17 @@ describe('the board level of detail', () => {
     expect(isBoardDetail(2)).toBe(false)
     // A stored value from a future build falls back rather than half-rendering.
     expect(detailFor({ 'b-atlas': 'tiny' as never }, 'b-atlas')).toBe('full')
+  })
+
+  it('gives every level its own minimum leaf width', () => {
+    expect(LEAF_MIN_WIDTH.mini).toBe(112)
+    expect(LEAF_MIN_WIDTH.compact).toBe(200)
+    expect(LEAF_MIN_WIDTH.summary).toBe(240)
+    expect(LEAF_MIN_WIDTH.full).toBe(280)
+    // More of the card means more room before a column may squeeze it.
+    expect(LEAF_MIN_WIDTH.mini).toBeLessThan(LEAF_MIN_WIDTH.compact)
+    expect(LEAF_MIN_WIDTH.compact).toBeLessThan(LEAF_MIN_WIDTH.summary)
+    expect(LEAF_MIN_WIDTH.summary).toBeLessThan(LEAF_MIN_WIDTH.full)
   })
 
   it('wraps the dial in both directions', () => {

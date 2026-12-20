@@ -4,10 +4,11 @@ import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { boundaryInStage, boundaryEntries, type BoundaryEntry } from '@/domain/boundary'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
 import { softChipColors, STAGE_COLUMN, STAGE_DOT, tintOn, BOUNDARY_WORKFLOW_HEADER } from '@/lib/colors'
-import { detailFor, type BoardDetail } from '@/domain/boardDetail'
+import { detailFor, leafMinWidth, type BoardDetail } from '@/domain/boardDetail'
 import { activeFilterCount } from '@/domain/filters'
 import { announce } from '@/lib/announce'
 import { stillScrolling } from '@/lib/useStillScroll'
+import { useHandheld } from '@/lib/viewport'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
@@ -98,7 +99,9 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
   const picking = parentPickId !== null || childPickId !== null
   // Boundary cards are cards on this board's edge, so they follow the same dial as the rest.
   const detail: BoardDetail = editMode ? 'full' : detailFor(boardDetail, boardId)
+  const handheld = useHandheld()
   const mini = detail === 'mini'
+  const miniLayout = mini && !handheld
   const [collapsed, setCollapsed] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
   const rowRef = useRef<HTMLDivElement>(null)
@@ -203,14 +206,21 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
               role="group"
               aria-label={`${STAGE_LABELS[stage]} — external dependencies`}
               className={cn(
-                'flex min-w-[196px] flex-1 flex-col overflow-hidden rounded-xl border shadow-sm',
+                'flex flex-col overflow-hidden rounded-xl border shadow-sm',
+                // At Mini on a wide window the column is only as wide as its header asks,
+                // like a column of the cards or initiatives flow.
+                miniLayout ? 'min-w-max flex-1 basis-0' : 'min-w-[196px] flex-1',
                 columnPage(detail),
                 STAGE_COLUMN[stage].surface,
               )}
             >
               {/* The column header the other workflows wear, at the same height and in the same
                   capitals: the edge of the board is read as a flow like the rest. */}
-              <div data-stack={mini ? 'mini' : undefined} className={cn(LANE_HEAD, mini && MINI_HEAD, STAGE_COLUMN[stage].header)}>
+              <div
+                data-stack={mini ? 'mini' : undefined}
+                className={cn(LANE_HEAD, mini && MINI_HEAD, STAGE_COLUMN[stage].header)}
+                style={miniLayout ? { minWidth: leafMinWidth(detail) } : undefined}
+              >
                 <div className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1', mini && MINI_ROW)}>
                   <span aria-hidden className={cn('h-1.5 w-1.5', mini && 'handheld:hidden')} />
                   <span className={cn(LANE_TITLE, laneName(detail))}>{STAGE_LABELS[stage]}</span>
@@ -220,6 +230,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
                 </div>
               </div>
               <div
+                style={miniLayout ? { contain: 'inline-size' } : undefined}
                 className={cn(
                   'flex p-1',
                   cellFloor(detail),
@@ -241,9 +252,6 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
                     dimmed={picking}
                   />
                 ))}
-                {inStage.length === 0 && (
-                  <p className="w-full px-1 py-1 text-center text-micro text-slate-600">Nothing waiting here.</p>
-                )}
               </div>
             </div>
           )
