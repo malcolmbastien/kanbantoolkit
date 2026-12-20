@@ -81,8 +81,8 @@ test('the views are at the bottom', async ({ page }) => {
     'Board',
     'Dashboard',
     'Timeline',
+    'Planning',
     'Flow',
-    'Search',
   ])
   await expect(nav.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-current', 'page')
 
@@ -127,6 +127,7 @@ test('more is a sheet', async ({ page }) => {
     'Commands',
     'Workspace home',
     'Archive',
+    'Search',
     'My work',
     'Appearance: System',
     'Board settings',
@@ -272,7 +273,7 @@ test('a wide window has no view bar', async ({ page }) => {
   await openAtlas(page)
   await expect(page.locator('[data-view-bar]')).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Board navigation' })
-  for (const name of ['Board', 'Dashboard', 'Timeline', 'Flow', 'Archive', 'Search']) {
+  for (const name of ['Board', 'Dashboard', 'Timeline', 'Planning', 'Flow', 'Archive', 'Search']) {
     await expect(nav.getByRole('button', { name, exact: true })).toBeVisible()
   }
   await expect(page.getByRole('textbox', { name: 'Search the workspace' })).toBeVisible()

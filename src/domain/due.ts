@@ -123,6 +123,13 @@ export interface DueBeforeTarget {
   finish: boolean
 }
 
+export interface DueBeforeTargetWarning {
+  key: 'dueBeforeTarget'
+  label: string
+  why: string
+  tone: 'watch'
+}
+
 /**
  * The target date a due date undercuts, or nothing.
  *
@@ -144,4 +151,22 @@ export function dueBeforeTarget(
   const target = dayOf(targetIso)
   if (!target || due.getTime() >= target.getTime()) return undefined
   return { target: dueDay(targetIso!), finish }
+}
+
+/** The drawer, health column and card rule for a promise that falls before its plan. */
+export function dueBeforeTargetWarning(item: {
+  dueDate?: string
+  targetStartDate?: string
+  targetEndDate?: string
+}): DueBeforeTargetWarning | undefined {
+  const early = dueBeforeTarget(item.dueDate, item.targetStartDate, item.targetEndDate)
+  if (!early || !item.dueDate) return undefined
+  return {
+    key: 'dueBeforeTarget',
+    label: 'Due before target',
+    why: early.finish
+      ? `Its due date (${dueDay(item.dueDate)}) falls before its planned finish (${early.target}) — the plan would finish after the promise`
+      : `Its due date (${dueDay(item.dueDate)}) falls before its planned start (${early.target})`,
+    tone: 'watch',
+  }
 }

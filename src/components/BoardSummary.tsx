@@ -16,7 +16,7 @@ import {
 } from '@/domain/derive'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { buildBoardModel } from '@/domain/boardModel'
-import { initiativeHealth, type HealthFlagInfo } from '@/domain/health'
+import { initiativeHealth, isOwnHealthFlag, type HealthFlagInfo } from '@/domain/health'
 import { boardInitiatives, canAddInitiative, canSetParent, initiativeCellOf, initiativeRanks, initiativeTypeById, initiativeTypeId, isInitiativeItem, parentRefusal, tagsOf } from '@/domain/board'
 import { detailFor, type BoardDetail } from '@/domain/boardDetail'
 import { childrenOf, isLeaf, lanePath, leavesUnder, topLevelLanes, wipState } from '@/domain/lanes'
@@ -451,7 +451,7 @@ export function BoardSummary({
         // The same health rules the dashboard's Health column reads, in the same words — except
         // that a discarded branch is filed history, not a card-face warning. The drawer still
         // names every discarded child; the card does not repeat the count.
-        flags={health.get(c.id)?.filter((flag) => flag.flag !== 'discarded')}
+        flags={health.get(c.id)?.filter((flag) => flag.flag !== 'discarded' && !isOwnHealthFlag(flag.flag))}
         // How far the reader is from the work decides the tone, not which surface this is: a team
         // board's own initiatives sit one level above its cards, so a blockage there is a fact
         // about this board. A coordination board is reading work several levels down and says so

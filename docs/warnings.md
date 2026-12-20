@@ -67,24 +67,37 @@ The flags themselves:
 | --- | --- | --- | --- |
 | **N blocked** | risk | N cards below are explicitly blocked and still open. | They are unblocked or finished. |
 | **N waiting** | risk | N cards below wait on work that is not done. | That work is done, or the links are removed. |
+| **Blocked** | risk | The initiative itself is explicitly blocked; its reason rides on the flag and in the drawer's blocked callout. | It is unblocked. |
+| **Overdue** | risk | The initiative's own due date has passed and it is not done. | It is done, or the due date moves. |
+| **Due soon** | watch | The initiative's own due date falls inside the next seven days. | It is done, or the due date moves out of the window. |
 | **N discarded** | watch | N items below were discarded. They remain in the hierarchy as history but no longer count toward progress. Reported in the drawer and the dashboard's health reading, not as a badge on the card face. | The items are restored, or the initiative is discarded or re-planned. |
 | **Stale Nd** | watch | The initiative is committed (Not Started or In Progress) and nothing below it has moved for at least 14 days. Where the last movement is unknown, the flag is not raised. | Something below moves. |
 | **N unowned** | watch | N cards in progress below have no assignee. | Each gets an owner, or leaves In Progress. |
+| **Late start** | watch | The initiative's own planned target start has passed while its derived section is Backlog or Not Started. Distinct from **N late start**, which counts cards below. | The initiative begins, or its target start moves. |
+| **Due before target** | watch | The initiative's own due date falls before its planned finish — or before its only target date when there is no end — so the plan would finish after the promise. | The due date or the target dates are brought into line. |
+| **N depends on it** | watch | N items depend on the initiative; if it slips, they are blocked. | Those dependencies finish or are removed. |
 | **N late start** | watch | N cards below are past their planned target start and have not begun. The rule is the same one a card's own **Late start** badge and the dashboard's attention list read, so a child cannot be late in one place and not another. | The work starts, or each target start moves. |
 | **N backlog** | watch | The initiative is committed, but N of the items below are in Backlog. | Those cards leave Backlog, or the initiative returns to Backlog. |
 | **N ending later** | watch | N cards below are planned to end after the initiative's target end date. About the plan's window, not the due date: two promises on different days is not an inconsistency. | The target dates are brought into line, or the cards finish. |
 
+The initiative's own flags and the findings about the work below it are **one list**, shared by
+the drawer's warning section and the dashboard's **Health** column: every warning the drawer shows
+also appears under Health with the same label, reason and tone, and its own warnings count toward
+the level. A no-work initiative therefore still says **Late start** if its own planned start has
+passed, while raising no rollup finding. A completed or archived initiative keeps no warnings.
+
 In the item panel a blocked item says so once: a rose **Blocked** callout under the title carries
 the blocker reason (when one was recorded) and **Unblock** while the panel is editable, staying in
-the header on every tab. The remaining findings are gathered under one **N warnings** heading, so
-the blocker is never repeated as a warning row. On a team card it lists each
-rule and its reason; on an initiative card the aggregate flags live there and on the dashboard, while
-the face relies on the child pips. An initiative's
-chips open the particular cards a rule found. One warning is the panel's own: **Due before target**,
-shown for a card and an initiative alike when its due date falls before its planned finish — or before
-its only target date when there is no end — so the plan would finish after the promise. The timeline
-rings the same reading; in the panel it is a watch beside Overdue and Late start, and it clears when
-the due date or the target dates are brought into line. It is shown, never enforced.
+the header on every tab. The health column names **Blocked** for that state, while the drawer does
+not repeat the blocker as a warning row; the remaining findings are gathered under one **N
+warnings** heading. On a team card it lists each rule and its reason; on an initiative card the
+flags live there and on the dashboard, while the face relies on the child pips. An initiative's
+chips open the particular cards a rule found. **Due before target** is shown for a card and an
+initiative alike when its due date falls before its planned finish — or before its only target
+date when there is no end — so the plan would finish after the promise. The timeline rings the same
+reading; in the panel and the dashboard's Health column it is a watch beside Overdue and Late
+start, and it clears when the due date or the target dates are brought into line. It is shown,
+never enforced.
 
 ## On the dashboard
 
@@ -112,8 +125,10 @@ board it opens with **All linked** — every linked initiative carrying a signal
 no tile is selected until you choose one; the table below starts with every initiative. The all tile
 is a way back from a filter rather than a signal of its own, the one tile with no tone.
 
-The dashboard's initiatives table also shows the **Health** column with each flag. Its **Dates**
-column reads the target window, with the initiative's due date — and its own overdue chip — under it.
+The dashboard's initiatives table also shows the **Health** column with each flag from that same
+list — the initiative's own blocker, overdue, due-soon, late-start, due-before-target and
+dependency warnings as well as the rules about the work below it. Its **Dates** column reads the
+target window, with the initiative's due date — and its own overdue chip — under it.
 The initiative cell names the initiative, its board's **Kind** where one is set, and when it has child
 initiatives, how many; the child card pips are not repeated there, because **Work progress** and
 **Health** already carry those readings.

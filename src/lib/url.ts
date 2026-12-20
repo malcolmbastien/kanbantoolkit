@@ -29,6 +29,12 @@
 import { DEFAULT_FLOW_WINDOW, flowWindowParam, isFlowWindow, type FlowWindow } from '@/domain/flowWindow'
 import type { ServiceBasis } from '@/domain/metrics'
 import {
+  DEFAULT_PLANNING_WINDOW,
+  isPlanningWindow,
+  planningWindowParam,
+  type PlanningWindow,
+} from '@/domain/planningWindow'
+import {
   DEFAULT_TIMELINE_ZOOM,
   isTimelineZoom,
   timelineZoomParam,
@@ -36,7 +42,7 @@ import {
 } from '@/domain/timelineZoom'
 
 /** Every view the app can be in. `board` is the board's own flow — the Board tab. */
-export type ViewName = 'board' | 'dashboard' | 'timeline' | 'flow' | 'archive' | 'search' | 'boards' | 'today' | 'files' | 'admin'
+export type ViewName = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'archive' | 'search' | 'boards' | 'today' | 'files' | 'admin'
 
 /** The Flow view's service-level defaults, left out of the URL so an ordinary link stays short. */
 export const DEFAULT_SERVICE_BASIS: ServiceBasis = 'cycle'
@@ -48,6 +54,7 @@ export interface ViewFlags {
   showArchive: boolean
   showDashboard: boolean
   showMetrics: boolean
+  showPlanning: boolean
   showTimeline: boolean
   /** The board's search view: a reviewable table of this board's live work. */
   showSearch: boolean
@@ -73,6 +80,10 @@ export interface Place {
   flowId?: string | null
   /** The Flow view's card type, when it is one rather than every type on the board. */
   typeId?: string | null
+  /** The Planning view's window, when it is not the default. */
+  planningWindow?: PlanningWindow
+  /** The initiative kind the Planning view reads, when it is one rather than every kind. */
+  planningKindId?: string | null
   /** The Flow view's service-level clock, when it is lead rather than cycle. */
   serviceBasis?: ServiceBasis
   /** The Flow view's service-level confidence, when it is not the default 85 percent. */
@@ -101,6 +112,7 @@ export function viewOf(flags: ViewFlags): ViewName {
   if (flags.showBoards) return 'boards'
   if (flags.showArchive) return 'archive'
   if (flags.showDashboard) return 'dashboard'
+  if (flags.showPlanning) return 'planning'
   if (flags.showMetrics) return 'flow'
   if (flags.showTimeline) return 'timeline'
   if (flags.showSearch) return 'search'
@@ -129,6 +141,13 @@ export function urlQuery(place: Place): string {
       params.set('sle-share', String(Math.round(place.serviceShare * 10) / 10))
     }
   }
+  // The Planning view's window and initiative kind are its reading, in four-week periods.
+  if (place.view === 'planning') {
+    if (place.planningWindow !== undefined && place.planningWindow !== DEFAULT_PLANNING_WINDOW) {
+      params.set('periods', planningWindowParam(place.planningWindow))
+    }
+    if (place.planningKindId) params.set('kind', place.planningKindId)
+  }
   // The same rule for the Timeline's width: the default is left out, so an ordinary link stays
   // the shortest true thing to say.
   if (place.view === 'timeline' && place.zoom !== undefined && place.zoom !== DEFAULT_TIMELINE_ZOOM) {
@@ -153,6 +172,7 @@ const VIEW_NAMES: Record<string, ViewName> = {
   board: 'board',
   dashboard: 'dashboard',
   timeline: 'timeline',
+  planning: 'planning',
   flow: 'flow',
   metrics: 'flow',
   archive: 'archive',
@@ -200,6 +220,13 @@ export function placeFromQuery(search: string): Partial<Place> {
   if (flow) place.flowId = flow
   const type = params.get('type')
   if (type) place.typeId = type
+  const periods = params.get('periods')
+  if (periods !== null) {
+    const window = periods === 'all' ? 'all' : Number(periods)
+    if (isPlanningWindow(window)) place.planningWindow = window
+  }
+  const kind = params.get('kind')
+  if (kind) place.planningKindId = kind
   const sle = params.get('sle')
   if (sle === 'cycle' || sle === 'lead') place.serviceBasis = sle
   const sleShare = params.get('sle-share')

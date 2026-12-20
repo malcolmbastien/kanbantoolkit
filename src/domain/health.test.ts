@@ -89,6 +89,84 @@ describe('initiative health', () => {
     expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
   })
 
+  it('raises the initiative’s own late start when its planned start passed before it began', () => {
+    const graph = healthy()
+    // Every leaf is Not Started, so the initiative itself has not begun.
+    graph.placements = graph.placements.map((p) => ({ ...p, laneId: 'ns' }))
+    graph.items[0] = { ...graph.items[0], targetStartDate: '2026-10-01' }
+    const late = initiativeHealth('init', graph, NOW)
+    expect(late.flags.map((f) => f.flag)).toEqual(['ownLateStart'])
+    expect(late.flags[0]).toMatchObject({ label: 'Late start', tone: 'watch' })
+    expect(late.flags[0].why).toContain('passed and it has not started')
+    expect(late.level).toBe('watch')
+
+    // Starting the work clears it even though the planned day has passed.
+    graph.placements = graph.placements.map((p) => (p.itemId === 'a' ? { ...p, laneId: 'ip' } : p))
+    expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
+
+    // A future start says nothing, and a finished initiative keeps no warnings.
+    graph.placements = graph.placements.map((p) => ({ ...p, laneId: 'ns' }))
+    graph.items[0] = { ...graph.items[0], targetStartDate: '2026-11-01' }
+    expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
+    graph.items[0] = { ...graph.items[0], targetStartDate: '2026-10-01' }
+    graph.placements = graph.placements.map((p) => ({ ...p, laneId: 'done' }))
+    expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
+  })
+
+  it('keeps the initiative’s own promises, blocker and dependents in health', () => {
+    const graph = healthy()
+    graph.placements = graph.placements.map((p) => ({ ...p, laneId: 'ns' }))
+    graph.items[0] = {
+      ...graph.items[0],
+      blocked: true,
+      blockedReason: 'Waiting for legal',
+      targetStartDate: '2026-10-01',
+      targetEndDate: '2026-10-30',
+      dueDate: '2026-10-10',
+    }
+    graph.items.push(card('dependent', { dueDate: '2026-12-01' }))
+    graph.links = [link('init', 'dependent')]
+    const flags = initiativeHealth('init', graph, NOW).flags
+    expect(flags.map((f) => f.flag)).toEqual([
+      'ownBlocked',
+      'ownOverdue',
+      'ownLateStart',
+      'ownDueBeforeTarget',
+      'ownDependents',
+    ])
+    expect(flags[0]).toMatchObject({ label: 'Blocked', why: 'Blocked — Waiting for legal', tone: 'risk' })
+    expect(flags[1]).toMatchObject({ label: 'Overdue', tone: 'risk' })
+    expect(flags[2]).toMatchObject({ label: 'Late start', tone: 'watch' })
+    expect(flags[3].label).toBe('Due before target')
+    expect(flags[3].why).toContain('falls before its planned finish')
+    expect(flags[4]).toMatchObject({ label: '1 depends on it', tone: 'watch', items: ['dependent'] })
+    expect(initiativeHealth('init', graph, NOW).level).toBe('atRisk')
+
+    // A promise inside the week is Due soon; once the target and promise line up, both clear.
+    graph.items[0] = {
+      ...graph.items[0],
+      blocked: false,
+      targetStartDate: '2026-10-01',
+      targetEndDate: '2026-10-15',
+      dueDate: '2026-10-20',
+    }
+    graph.links = []
+    const soon = initiativeHealth('init', graph, NOW).flags
+    expect(soon.map((f) => f.flag)).toEqual(['ownDueSoon', 'ownLateStart'])
+    expect(soon[0]).toMatchObject({ label: 'Due soon', tone: 'watch' })
+    expect(soon[0].why).toContain('in 3 days')
+
+    // A no-work initiative still carries its own late start; it just has no rollup findings.
+    const empty: Graph = {
+      items: [card('init', { typeId: 't-initiative', targetStartDate: '2026-10-01' })],
+      edges: [],
+      links: [],
+      placements: [at('init', 'backlog', NOW - DAY)],
+      lanes: [lane('backlog', 'backlog')],
+    }
+    expect(initiativeHealth('init', empty, NOW).flags.map((f) => f.flag)).toEqual(['ownLateStart'])
+  })
+
   it('does not count discarded work in a live parent, and says so', () => {
     const graph = healthy()
     graph.items[1] = { ...graph.items[1], archived: true, discarded: true }

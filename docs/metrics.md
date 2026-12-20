@@ -66,6 +66,41 @@ per-card table under the scatter went: the file is where those rows live now. A 
 in the phase tables is history, not scope. WIP by column and the per-card forecast
 remain unbuilt, in Phase 3.
 
+## Initiative planning
+
+The **Planning** view is the lighter, initiative-level companion to Flow. It lives on a team or
+program board and reads that board's own top-level initiatives, archived completed ones included,
+with each initiative's leaves followed across boards. It is not card Flow with another filter: an
+initiative's delivery is slower, so the grain is a **four-week period** and the windows are 6, 12
+or 24 periods, or all recorded history capped at two years. A board may also filter by its own
+initiative kinds.
+
+The clocks are derived from the same recorded moves and fixed stages:
+
+- **Committed** is the first time any leaf below the initiative leaves Backlog (or creation, when
+  created straight into a committed column). A no-work initiative reads its own placement and moves.
+- **Delivered** is when the last leaf reaches Done; an archived completed initiative stays in the
+  sample and its Done stamps supply the date. A discarded initiative is not a delivery.
+- **Delivery time** is committed → delivered in days. The view shows its median, p85 and p95 with
+  the sample count, a one-week distribution, delivered throughput per four-week period and both the
+  open and delivered initiative lists — every row opens the item panel.
+
+Two seeded Monte Carlo forecasts (5,000 trials) share the delivered-per-period sample. **When all
+open initiatives are done** draws periods with replacement until the open scope is consumed,
+reporting p50/p85/p95 dates. **How many can we deliver by a date** draws a period count for the time
+until a chosen date (a partial final period enters in proportion to its share) and reports the count
+deliverable at 50%, 85% and 95% confidence plus the chance of delivering at least a planned count.
+A shared scope control optionally adds Backlog initiatives to the open scope. Forecasts refuse below
+**4 periods and 3 delivered initiatives**, and a date not after today, naming what is missing.
+Each open row shows a likely-finish reference — commitment plus the window's p50/p85 delivery time —
+and says when a mark is already past rather than moving a date into the future.
+
+Nothing is stored or written: no initiative status, estimate, target or forecast snapshot. The
+instance reads workspace-wide moves through `GET /api/workspace/movements` so leaves on another
+board still carry their clocks; a static build and the demo use their local copies. The separate
+Planning view does not change Flow's cards-only contract, and the portfolio/program rollup ideas
+below remain separate future work.
+
 ## What the references agree on
 
 **Troy Magennis / Crisp — forecasting and coaching with data.** Percentiles and ranges, not single
@@ -183,9 +218,10 @@ These are real lean metrics, but each costs something the plan above avoids.
   a tag convention, which is data entry we are not adding yet.
 - **Breakdowns.** Cycle time by card type, assignee or tag; aging by owner. Useful once the base
   panels are trusted. Keep it to a grouping selector on the scatter.
-- **Portfolio rollups.** The program and portfolio boards already roll up initiatives. A flow
-  reading across linked boards is a different question (different teams, different throughput) and
-  belongs with the portfolio surfaces, not here.
+- **Portfolio rollups.** The program and portfolio boards already roll up initiatives, and the
+  separate **Planning** view reads a board's own initiative delivery history and forecasts. A
+  cross-board flow reading across linked teams is still a different question (different teams,
+  different throughput) and belongs with the portfolio surfaces, not here.
 
 ## Deliberately not planned
 

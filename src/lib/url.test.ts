@@ -6,6 +6,7 @@ const flags = (over: Partial<ViewFlags> = {}): ViewFlags => ({
   showArchive: false,
   showDashboard: false,
   showMetrics: false,
+  showPlanning: false,
   showTimeline: false,
   showSearch: false,
   showAdmin: false,
@@ -21,6 +22,7 @@ describe('the view a place is in', () => {
     expect(viewOf(flags())).toBe('board')
     expect(viewOf(flags({ showDashboard: true }))).toBe('dashboard')
     expect(viewOf(flags({ showTimeline: true }))).toBe('timeline')
+    expect(viewOf(flags({ showPlanning: true }))).toBe('planning')
     expect(viewOf(flags({ showMetrics: true }))).toBe('flow')
     expect(viewOf(flags({ showArchive: true }))).toBe('archive')
     expect(viewOf(flags({ showSearch: true }))).toBe('search')
@@ -36,6 +38,7 @@ describe('the view a place is in', () => {
     expect(viewOf(flags({ showBoards: true, showDashboard: true }))).toBe('boards')
     expect(viewOf(flags({ showArchive: true, showTimeline: true }))).toBe('archive')
     expect(viewOf(flags({ showDashboard: true, showTimeline: true }))).toBe('dashboard')
+    expect(viewOf(flags({ showPlanning: true, showMetrics: true }))).toBe('planning')
     expect(viewOf(flags({ showMetrics: true, showTimeline: true }))).toBe('flow')
     expect(viewOf(flags({ showSearch: true, showAdmin: true }))).toBe('search')
   })
@@ -94,6 +97,21 @@ describe('the query a place writes', () => {
     // A query means nothing on another view.
     expect(urlQuery(place({ q: 'gateway' }))).toBe('?board=b-atlas')
     expect(urlQuery(place({ view: 'dashboard', q: 'gateway' }))).toBe('?board=b-atlas&view=dashboard')
+  })
+
+  it('writes a Planning reading, but not the default window', () => {
+    expect(urlQuery(place({ view: 'planning' }))).toBe('?board=b-atlas&view=planning')
+    expect(urlQuery(place({ view: 'planning', planningWindow: 12 }))).toBe('?board=b-atlas&view=planning')
+    expect(urlQuery(place({ view: 'planning', planningWindow: 6 }))).toBe('?board=b-atlas&view=planning&periods=6')
+    expect(urlQuery(place({ view: 'planning', planningWindow: 'all' }))).toBe('?board=b-atlas&view=planning&periods=all')
+    expect(urlQuery(place({ view: 'planning', planningKindId: 'k-bet' }))).toBe(
+      '?board=b-atlas&view=planning&kind=k-bet',
+    )
+    expect(urlQuery(place({ view: 'planning', planningWindow: 24, planningKindId: 'k-bet' }))).toBe(
+      '?board=b-atlas&view=planning&periods=24&kind=k-bet',
+    )
+    // Planning's parts mean nothing on another view.
+    expect(urlQuery(place({ planningWindow: 6, planningKindId: 'k-bet' }))).toBe('?board=b-atlas')
   })
 
   it('says nothing at all for a place with no board', () => {
@@ -216,8 +234,21 @@ describe('the place a query names', () => {
     expect(placeFromQuery('?q=signup')).toEqual({ view: 'board' })
   })
 
+  it('reads a Planning window and initiative kind, dropping what it does not know', () => {
+    expect(placeFromQuery('?board=b-atlas&view=planning&periods=24&kind=k-bet')).toEqual({
+      boardId: 'b-atlas',
+      view: 'planning',
+      planningWindow: 24,
+      planningKindId: 'k-bet',
+    })
+    expect(placeFromQuery('?view=planning&periods=all').planningWindow).toBe('all')
+    expect(placeFromQuery('?view=planning&periods=4').planningWindow).toBeUndefined()
+    expect(placeFromQuery('?view=planning&periods=nonsense').planningWindow).toBeUndefined()
+    expect(placeFromQuery('?view=planning&kind=').planningKindId).toBeUndefined()
+  })
+
   it('reads every view the app has', () => {
-    for (const name of ['dashboard', 'timeline', 'flow', 'archive', 'search', 'boards', 'today', 'files']) {
+    for (const name of ['dashboard', 'timeline', 'planning', 'flow', 'archive', 'search', 'boards', 'today', 'files']) {
       expect(placeFromQuery(`?view=${name}`).view).toBe(name)
     }
   })

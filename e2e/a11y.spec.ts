@@ -90,6 +90,14 @@ test('the Flow view has no barrier a machine can find', async ({ page }) => {
   expect(await barriers(page)).toEqual([])
 })
 
+test('the Planning view has no barrier a machine can find', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=planning')
+  await expect(page.locator('[data-planning-view]')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Planning', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Planning', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  expect(await barriers(page)).toEqual([])
+})
+
 test('the Timeline view has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()

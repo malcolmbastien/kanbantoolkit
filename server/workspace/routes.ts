@@ -382,22 +382,26 @@ export function workspaceRoutes(runtime: Runtime) {
   })
 
   /**
-   * The moves of one board's cards, for the flow reading.
+   * The moves of one board's cards, or of every card in the workspace, for flow and planning.
    *
    * Only `moved` entries, only the stages they landed in: the chart is rebuilt from stages, and
-   * the time window it draws is the view's own choice. An unknown board is a 404 rather than an
-   * empty chart, because "no moves recorded" and "no such board" are different readings.
+   * the time window it draws is the view's own choice. A board scopes the reading to the cards
+   * placed on it; omitting `boardId` reads every move in the workspace, because initiative
+   * planning follows leaves wherever they live. An unknown board is a 404 rather than an empty
+   * chart, because "no moves recorded" and "no such board" are different readings.
    */
   routes.get('/movements', async (c) => {
     const allowed = await requireWorkspace(c, runtime, 'board.read')
     if (allowed instanceof Response) return allowed
 
-    const boardId = c.req.query('boardId') ?? ''
-    const board = await allowed.db.get<{ id: string }>(
-      'SELECT id FROM boards WHERE id = ?1 AND workspace_id = ?2',
-      [boardId, allowed.workspaceId],
-    )
-    if (!board) return c.json({ error: 'no such board' }, 404)
+    const boardId = c.req.query('boardId')
+    if (boardId !== undefined) {
+      const board = await allowed.db.get<{ id: string }>(
+        'SELECT id FROM boards WHERE id = ?1 AND workspace_id = ?2',
+        [boardId, allowed.workspaceId],
+      )
+      if (!board) return c.json({ error: 'no such board' }, 404)
+    }
 
     const answer = await readMovements(allowed.db, boardId, allowed.workspaceId, {
       since: c.req.query('since'),

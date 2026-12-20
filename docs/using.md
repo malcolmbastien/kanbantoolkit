@@ -111,17 +111,28 @@ remembered in this browser per board. It changes only the drawing. **Edit layout
 Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
-tag, age, blocked, overdue, due-soon, late start and unowned, plus saved sets. The filters narrow the
+tag, age, blocked, overdue, due-soon, late start and unowned, plus saved sets. The **Filters**
+control itself opens the drawer and carries no count badge; the drawer summary and the board notice
+say what is filtered. Saved filters are applied from their row; the row matching the current
+filters is highlighted with a check and an **Active** label. **Clear filters** beside the summary
+turns the filter off without deleting the saved set. Deleting a saved filter is a separate trash
+action behind confirmation and leaves the active filters alone. The filters narrow the
 cards workflow only; the initiatives and external-dependency workflows stay whole as context and say
 **Not filtered** in their headers while a filter is active. Choices with no active card on this board
 stay visible but dimmed; the assignee list is the exception and names only people already on this board’s work. At
 the top, **Filter mode** chooses what
-happens to the cards outside the filter. **Dim** is the default: they stay in their lanes, recede
-visually, and still open, drag and take the keyboard; counts and WIP continue to describe the whole
+happens to the cards outside the filter. **Dim** is the default: they stay in their lanes and recede
+visually as context only — they cannot be opened, dragged, selected, focused, right-clicked or
+ticked until the filter is cleared or they match; counts and WIP continue to describe the whole
 lane. **Hide** narrows the board to the matches. The choice is view state with the filters, so it
 resets on a reload; it is not written into the workspace or the URL.
 
-While a filter is active, **Clear filters** sits beside **Filters** in the secondary bar. Opening **Filters** over an open card
+While a filter is active, a floating **Filters active** notice sits over the board, showing
+**Showing X of Y cards** (plus how many are dimmed in Dim mode), and a
+**Clear filters** control. It appears only while the filter drawer is closed — with the drawer open,
+its summary already does that job — so the narrowed board explains itself without repeating the
+drawer. **Clear filters** also sits beside **Filters** in the secondary bar. Opening
+**Filters** over an open card
 replaces the card drawer with the filter drawer; the press does not dismiss the card and move the
 control first.
 
@@ -399,6 +410,20 @@ until the pick finishes, Escape cancels it, or its Cancel button ends it.
   below it also carries a dashed child range — the earliest start and latest end its descendants
   cover. When the initiative has no dates of its own, that range is its bar, dashed and marked
   **rolled up from children**; it is derived, never written onto the initiative. Undated descendants are counted on the heading rather than given a day. On a **Team** or **Portfolio** board every initiative with work below has an expand control as well: it starts folded, and expanding shows its dated child cards and nested initiatives on indented rows — opening one opens its panel, where its target and due dates can be adjusted.
+- **Planning** — on a team or program board, how the board's initiatives have actually been
+  delivered and when its open ones are likely to finish. Commitment is the first leaf leaving
+  Backlog and delivery is when the last leaf reaches Done; archived completed initiatives stay in
+  the sample and discarded ones do not. The header reads open, Backlog, delivered in the window,
+  delivery time (median, p85, p95 and sample) and oldest open age. The charts show delivered
+  initiatives per four-week period and delivery-time distribution, and the lists name the open and
+  delivered initiatives (a row opens its panel). Two Monte Carlo forecasts answer the quarter
+  questions: **When all open initiatives are done** (p50/p85/p95 dates) and **How many can we
+  deliver by a date** (counts at 50/85/95% confidence and the chance of delivering at least a
+  planned count), with an optional Backlog scope and a reference finish date on each open row.
+  The window (6, 12 or 24 four-week periods, or all history capped at two years) and the
+  initiative-kind filter are kept in the page's address. A portfolio has no own initiatives and no
+  Planning view. Planning is separate from Flow: Flow remains the cards-only reading, explained in
+  [Lean metrics](metrics.md).
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,
   throughput, aging work, WIP by age, net flow, a service level you can read from either end (a
@@ -437,9 +462,10 @@ a phone turned sideways. Nothing is stored differently, and a wide window with a
 behaves as before.
 
 The top bar is one row: the board's name, **New**, the inbox and **More**. The views — Board, Dashboard,
-Timeline and the rest — are a bar at the bottom of the screen, with the current one marked. **More**
-holds what the narrow bar leaves out: the search over the workspace, **Commands**, **Archive**, **My
-work**, **Board settings** and **Edit board**. Menus open as sheets from the bottom edge, with a
+Timeline, Planning and Flow on a team board — are a bar at the bottom of the screen, with the current
+one marked. **More** holds what the narrow bar leaves out: the search over the workspace,
+**Commands**, **Archive**, the board's **Search** view, **My work**, **Board settings** and **Edit
+board**. Menus open as sheets from the bottom edge, with a
 **Close**; a tap outside them, or Back, returns. The card panel, **Filters**, the activity list and
 **My work** cover the whole screen, and what is behind them waits until you close them.
 

@@ -70,7 +70,7 @@ test('board actions', async ({ page }) => {
   await expect(page.locator('[data-panel="activity"]')).toBeVisible()
 })
 
-test('the filter count', async ({ page }) => {
+test('the filter control and notice', async ({ page }) => {
   await openAtlas(page)
   const filters = page.locator('[data-filters-toggle]')
   await filters.tap()
@@ -79,12 +79,22 @@ test('the filter count', async ({ page }) => {
   await panel.getByRole('checkbox', { name: 'User Story' }).check()
   await panel.getByRole('button', { name: 'Close', exact: true }).tap()
   await expect(panel).toHaveCount(0)
-  await expect(filters).toContainText('1')
+  // The Filters control stays a control, with no count badge.
+  await expect(filters).toHaveText('Filters')
+
+  // The board carries the floating notice too, with a finger-sized Clear control.
+  const notice = page.locator('[data-filter-notice]')
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('Filters active')
+  await expect(notice).toContainText(/Showing \d+ of \d+ cards/)
+  await expect(page.locator('[data-filter-active-count]')).toHaveCount(0)
+  expect(await smallTargets(page, { within: '[data-filter-notice]' })).toEqual([])
 
   // With a filter on, the sheet offers to clear it.
   await page.getByRole('button', { name: 'Board actions' }).tap()
   await page.getByRole('menuitem', { name: /^Clear filters/ }).tap()
-  await expect(filters).not.toContainText('1')
+  await expect(filters).toHaveText('Filters')
+  await expect(notice).toHaveCount(0)
 })
 
 test('targets', async ({ page }) => {

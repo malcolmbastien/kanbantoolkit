@@ -53,6 +53,17 @@ describe('reading a card’s history', () => {
     expect(await fetchNoteHits('retry')).toBeUndefined()
   })
 
+  it('asks for workspace-wide moves when no board is named', async () => {
+    useAuth.setState({ providers: [], user: signedIn, dev: false, loaded: true })
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ moves: [], blocked: [], truncated: false }), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await fetchMovements()).toEqual({ moves: [], blocked: [], truncated: false })
+    expect(fetchMock).toHaveBeenCalledWith('/api/workspace/movements', expect.anything())
+  })
+
   it('merges what the browser knew with what the server said, once per entry', () => {
     const local = [entry('a', 1), entry('b', 3, { note: 'local' })]
     const remote = [entry('b', 3, { note: 'server' }), entry('c', 2)]

@@ -1,29 +1,45 @@
 import { progressLeaves, type Graph } from './derive'
 import { buildBoardModel, type BoardModel } from './boardModel'
 import type { Item } from './types'
-import { parseDay, STALE_AFTER_DAYS } from './filters'
-import { lateStartDay } from './due'
+import { isOverdue, parseDay, STALE_AFTER_DAYS } from './filters'
+import { dueBeforeTargetWarning, dueDay, dueState, lateStartDay } from './due'
 
 /**
  * Initiative health: the signals that say an initiative is in trouble, derived and never stored.
  *
  * Every rule reads state the model already keeps — the rollup, the blocked flags, the dependency
- * links, the arrival clock and the decomposition — so there is nothing to set, nothing to keep up
- * to date, and no way for the badge to disagree with the board it describes. A rule that cannot
- * be read from what the app knows says nothing rather than guessing: an initiative whose work
- * carries no arrival stamp is not called stale, because an unknown last movement is not the same
- * as no movement.
+ * links, the arrival clock, the target window and the decomposition — so there is nothing to set,
+ * nothing to keep up to date, and no way for the badge to disagree with the board it describes.
+ * A rule that cannot be read from what the app knows says nothing rather than guessing: an
+ * initiative whose work carries no arrival stamp is not called stale, because an unknown last
+ * movement is not the same as no movement.
  *
- * Two tones, because the difference matters to a reader: `risk` is a hard stop someone else can
- * see (blocked work, a dependency that is not done), `watch` is something to look at (nothing
- * moving, nobody on it, committed over uncommitted).
- *
- * **An initiative with nothing below it raises nothing.** Having no work yet is a state, not a
- * finding: the card already shows it by having no pips and no rollup, and a badge that says
- * "nothing below" is the interface telling a reader what the absence already told them.
+ * The flags below the initiative (`blocked`, `waiting`, `discarded`, `stale`, `unowned`,
+ * `lateStart`, `outlasted`, `uncommitted`) and the warnings about the initiative itself
+ * (`ownBlocked`, `ownOverdue`, `ownDueSoon`, `ownLateStart`, `ownDueBeforeTarget`,
+ * `ownDependents`) are one list, so the side drawer's warning section and the dashboard's Health
+ * column cannot tell two stories. A no-work initiative raises no rollup finding, but its own
+ * dates, blocker and promises still speak.
  */
 
-export type HealthFlag = 'blocked' | 'waiting' | 'discarded' | 'stale' | 'unowned' | 'lateStart' | 'uncommitted' | 'outlasted'
+export type HealthFlag =
+  | 'blocked'
+  | 'waiting'
+  | 'discarded'
+  | 'stale'
+  | 'unowned'
+  | 'lateStart'
+  | 'uncommitted'
+  | 'outlasted'
+  | 'ownBlocked'
+  | 'ownOverdue'
+  | 'ownDueSoon'
+  | 'ownLateStart'
+  | 'ownDueBeforeTarget'
+  | 'ownDependents'
+
+/** Whether a flag is a warning about the initiative itself rather than the work below it. */
+export const isOwnHealthFlag = (flag: HealthFlag): boolean => flag.startsWith('own')
 
 export interface HealthFlagInfo {
   flag: HealthFlag
@@ -102,6 +118,28 @@ export function initiativeHealth(
     })
   }
 
+  // The initiative's own state and promises: the drawer's top warning section and the dashboard's
+  // Health column both read these, not a second copy assembled by one of them.
+  const liveOwn = item !== undefined && !item.archived && roll.bucket !== 'done'
+  if (liveOwn) {
+    if (item.blocked) {
+      flags.push({
+        flag: 'ownBlocked',
+        label: 'Blocked',
+        why: item.blockedReason ? `Blocked — ${item.blockedReason}` : 'It is explicitly blocked',
+        tone: 'risk',
+      })
+    }
+    if (isOverdue(item, false, now)) {
+      flags.push({
+        flag: 'ownOverdue',
+        label: 'Overdue',
+        why: `Its due date (${item.dueDate}) has passed`,
+        tone: 'risk',
+      })
+    }
+  }
+
   // Work that was thrown away is still in the hierarchy as history, but it is no longer part of
   // this initiative's progress. Say so quietly: a discard is a decision, not a fault.
   const discarded = (model.discardedDescendantIds.get(id) ?? [])
@@ -142,6 +180,50 @@ export function initiativeHealth(
       tone: 'watch',
       items: unowned.map((i) => i.id),
     })
+  }
+
+  if (liveOwn) {
+    const due = dueState(item.dueDate, false, now)
+    if (due?.tone === 'soon') {
+      flags.push({
+        flag: 'ownDueSoon',
+        label: 'Due soon',
+        why:
+          due.days === 0
+            ? `Due today — ${dueDay(due.date)}`
+            : `Due ${dueDay(due.date)} — in ${due.days} day${due.days === 1 ? '' : 's'}`,
+        tone: 'watch',
+      })
+    }
+    const lateOwn = lateStartDay(item.targetStartDate, roll.bucket, now)
+    if (lateOwn) {
+      flags.push({
+        flag: 'ownLateStart',
+        label: 'Late start',
+        why: `Its planned start (${lateOwn}) passed and it has not started`,
+        tone: 'watch',
+      })
+    }
+    const early = dueBeforeTargetWarning({
+      ...(item.dueDate !== undefined ? { dueDate: item.dueDate } : {}),
+      ...(item.targetStartDate !== undefined ? { targetStartDate: item.targetStartDate } : {}),
+      ...(item.targetEndDate !== undefined ? { targetEndDate: item.targetEndDate } : {}),
+    })
+    if (early) {
+      flags.push({ flag: 'ownDueBeforeTarget', label: early.label, why: early.why, tone: early.tone })
+    }
+    const dependentIds = (model.dependentsOf.get(id) ?? []).filter((dependentId) =>
+      Boolean(model.itemsById.get(dependentId)),
+    )
+    if (dependentIds.length > 0) {
+      flags.push({
+        flag: 'ownDependents',
+        label: `${dependentIds.length} depend${dependentIds.length === 1 ? 's' : ''} on it`,
+        why: `${dependentIds.length} item${plural(dependentIds.length)} ${dependentIds.length === 1 ? 'depends' : 'depend'} on this — if it slips, they are blocked`,
+        tone: 'watch',
+        items: [...dependentIds],
+      })
+    }
   }
 
   // A plan that slipped before the work began: a leaf's target start passed while its derived

@@ -140,7 +140,7 @@ A provider that is not configured does not appear in `/providers` and its start 
 | `PATCH /api/workspace/items/:id` | `item.write` | one item, based on a revision — see below |
 | `GET /api/workspace/items/:id/log` | `board.read` | one card's history, one page at a time, newest first |
 | `POST /api/workspace/items/:id/log` | `item.write` | append history entries without taking a revision — a move is arrangement |
-| `GET /api/workspace/movements?boardId=<id>` | `board.read` | one board's moves — the stages and timestamps its flow reading charts |
+| `GET /api/workspace/movements?boardId=<id>` | `board.read` | one board's moves — the stages and timestamps its flow reading charts; omit `boardId` for the whole workspace's moves (initiative planning) |
 | `GET /api/workspace/notes?q=<text>` | `board.read` | notes matching a query, or with `mention=me`, the notes that name the caller |
 | `GET /api/workspace/changes?since=<id>` | `board.read` | the change feed after a cursor, and the leases held |
 | `GET /api/workspace/attachments` | `board.read` | every attachment in this workspace, newest first — `{ data }` of attachment records; `503` without a blob store |
@@ -243,10 +243,12 @@ GET /api/workspace/items/i-atlas-01/log?limit=50
 count. A page is `50` entries unless `limit` says otherwise, and never more than `200`. An id from another workspace is `404`, not
 an empty log.
 
-One board's moves, for the flow reading:
+One board's moves for the flow reading, or every move in the workspace when no `boardId` is named
+(initiative planning follows leaves across boards):
 
 ```http
 GET /api/workspace/movements?boardId=b-atlas&since=1751328000000
+GET /api/workspace/movements
 ```
 
 ```json

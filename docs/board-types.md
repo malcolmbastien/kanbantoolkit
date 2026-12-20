@@ -6,9 +6,10 @@ made; it is fixed from then on, and the board settings name it without offering 
 | | Team | Program | Portfolio |
 | --- | --- | --- | --- |
 | **What it holds** | Its team's cards, and the initiatives they roll up into | Its own initiatives, plus a band for each linked board | Objectives and the initiatives mapped to them, wherever those live |
-| **What it shows** | Cards flows, the initiatives flow, dashboard, timeline, flow metrics, archive | The initiatives flow and bands of linked boards; dashboard and timeline | A strategy map: objectives, key results, coverage gaps |
+| **What it shows** | Cards flows, the initiatives flow, dashboard, timeline, planning, flow metrics, archive | The initiatives flow and bands of linked boards; dashboard, timeline and planning | A strategy map: objectives, key results, coverage gaps |
 | **Cards** | Yes — a card belongs to a team board | No cards flow | No cards flow |
 | **Flow metrics** | Yes | Not offered | Not offered |
+| **Initiative planning** | Yes | Yes | Not offered |
 | **Used for** | Doing the work | Coordinating teams and rolling work up | Deciding and communicating what the work is for |
 
 A program can aggregate team boards, or other program boards; a
@@ -39,6 +40,9 @@ board when a row is chosen. In place of a cards-flow reading, **Linked work** su
 board: its initiatives by derived status, how many are open, and how many need attention. Choosing a
 card opens that board. An initiative row shows its board's **Kind** where one is set; the generic
 **Initiative** type is not repeated.
+
+On **Planning**, a program board reads the delivery history and forecasts of its own initiatives,
+with the leaves below them followed wherever those leaves live on linked teams.
 
 On the **Timeline**, a program board groups the board's own top-level initiatives into collapsible
 swimlanes. Each lane heads with the top-level initiative's own target window, then every dated
@@ -171,4 +175,4 @@ objective appear on the portfolio's strategy map, whether they live on a program
 
 - [Using the application](using.md) — the board, a card, an initiative and the views.
 - [Reading a board](reading-a-board.md) — the drawer, columns, pips, rollups, multiple flows and external dependencies.
-- [Lean metrics](metrics.md) — the Flow view, which is a team board's own reading.
+- [Lean metrics](metrics.md) — the Flow view for cards, and the Planning view for initiative delivery.

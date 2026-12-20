@@ -228,8 +228,9 @@ test('a due date set in the drawer is on the card, and says how late it is', asy
   const id = await openFirstBacklogCard(page)
 
   // A day that has passed: the drawer records the promise, and the card is where it is read.
-  // `exact` because the field also offers "Clear the due date" once it holds one.
   await page.getByLabel('Due date', { exact: true }).fill('2020-01-02')
+  // The field relies on the date picker's Clear date control rather than an X beside the input.
+  await expect(page.getByRole('button', { name: 'Clear the due date' })).toHaveCount(0)
   await closeDrawer(page)
 
   const chip = card(page, id).locator('[data-due="overdue"]')

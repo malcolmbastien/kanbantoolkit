@@ -457,6 +457,99 @@ export function createSeed(): FlowState {
   place('init-observability', 'b-nova', n.init.ip.id)
   place('init-data-quality', 'b-nova', n.init.backlog.id) // nothing below it, and that is all it says
 
+  /**
+   * A completed initiative's delivery, kept as history: an archived outcome and its finished
+   * leaves. The child cards carry real recorded journeys so Planning can read commitment and
+   * delivery from the same moves Flow uses; archived completed initiatives stay in that sample.
+   */
+  const deliveredInitiative = (
+    id: string,
+    title: string,
+    boardId: string,
+    laneId: string,
+    completedDaysAgo: number,
+    kindId: string | undefined,
+    assignees: string[],
+    leafBoardId: string,
+    leafLane: Lane,
+    leaves: Array<{
+      id: string
+      title: string
+      typeId: string
+      createdDaysAgo: number
+      doneDaysAgo: number
+      assignees?: string[]
+    }>,
+  ) => {
+    const longest = Math.max(...leaves.map((leaf) => leaf.createdDaysAgo - leaf.doneDaysAgo))
+    item(id, title, 't-initiative', {
+      createdAt: ago(completedDaysAgo + longest + 20),
+      assignees,
+      ...(kindId ? { initiativeTypeId: kindId } : {}),
+      archived: true,
+      archivedAt: ago(completedDaysAgo - 1),
+    })
+    place(id, boardId, laneId, ago(completedDaysAgo))
+    for (const leaf of leaves) {
+      card(leaf.id, leaf.title, leaf.typeId, leafBoardId, leafLane, 'done', leaf.createdDaysAgo, leaf.doneDaysAgo, {
+        assignees: leaf.assignees ?? ['u-rk'],
+        archived: true,
+        archivedAt: ago(leaf.doneDaysAgo - 1),
+      })
+    }
+    decompose(id, leaves.map((leaf) => leaf.id))
+  }
+
+  // Eight delivered Team Atlas initiatives over the last eight four-week periods, with varied
+  // delivery times so the Planning view's history and forecast read like a team's real cadence.
+  deliveredInitiative('init-hist-checkout', 'Self-serve checkout', 'b-atlas', a.init.done.id, 8, undefined, ['u-mb'], 'b-atlas', a.done, [
+    { id: 'st-hist-checkout-ui', title: 'Checkout summary screen', typeId: 't-story', createdDaysAgo: 74, doneDaysAgo: 8, assignees: ['u-rk'] },
+    { id: 'st-hist-checkout-tax', title: 'Tax calculation service', typeId: 't-task', createdDaysAgo: 62, doneDaysAgo: 12, assignees: ['u-ds'] },
+  ])
+  deliveredInitiative('init-hist-portal', 'Invoice billing portal', 'b-atlas', a.init.done.id, 36, undefined, ['u-ds'], 'b-atlas', a.done, [
+    { id: 'st-hist-portal-page', title: 'Billing portal page', typeId: 't-story', createdDaysAgo: 110, doneDaysAgo: 36 },
+  ])
+  deliveredInitiative('init-hist-metering', 'Usage metering', 'b-atlas', a.init.done.id, 64, undefined, ['u-lm'], 'b-atlas', a.done, [
+    { id: 'st-hist-metering-api', title: 'Usage metering API', typeId: 't-story', createdDaysAgo: 150, doneDaysAgo: 64, assignees: ['u-ds'] },
+  ])
+  deliveredInitiative('init-hist-trial', 'Trial onboarding', 'b-atlas', a.init.done.id, 92, undefined, ['u-lm'], 'b-atlas', a.done, [
+    { id: 'st-hist-trial-mail', title: 'Trial welcome emails', typeId: 't-story', createdDaysAgo: 150, doneDaysAgo: 92 },
+  ])
+  deliveredInitiative('init-hist-alerts', 'Alert routing', 'b-atlas', a.init.done.id, 120, undefined, ['u-rk'], 'b-atlas', a.done, [
+    { id: 'st-hist-alerts-routes', title: 'Route alerts to teams', typeId: 't-story', createdDaysAgo: 230, doneDaysAgo: 120 },
+  ])
+  deliveredInitiative('init-hist-export', 'Workspace export', 'b-atlas', a.init.done.id, 148, undefined, ['u-ds'], 'b-atlas', a.done, [
+    { id: 'st-hist-export-file', title: 'Download workspace file', typeId: 't-story', createdDaysAgo: 210, doneDaysAgo: 148 },
+  ])
+  deliveredInitiative('init-hist-pilot', 'SSO pilot', 'b-atlas', a.init.done.id, 176, undefined, ['u-jt'], 'b-atlas', a.done, [
+    { id: 'st-hist-pilot-tenant', title: 'Pilot tenant sign-in', typeId: 't-story', createdDaysAgo: 300, doneDaysAgo: 176 },
+  ])
+  deliveredInitiative('init-hist-retention', 'Data retention', 'b-atlas', a.init.done.id, 204, undefined, ['u-lm'], 'b-atlas', a.done, [
+    { id: 'st-hist-retention-policy', title: 'Retention policy controls', typeId: 't-task', createdDaysAgo: 290, doneDaysAgo: 204 },
+  ])
+
+  // Growth value stream delivery history: program-level outcomes, their completed work living
+  // on Team Nova so Planning reads leaves across boards. Kinds exercise the kind filter.
+  deliveredInitiative('init-hist-stream-identity', 'Identity onboarding', 'b-portfolio', p.init.done.id, 15, streamKinds.get('Workstream'), ['u-mb'], 'b-nova', n.done, [
+    { id: 'st-hist-stream-identity-flow', title: 'Guided identity setup', typeId: 't-story', createdDaysAgo: 95, doneDaysAgo: 15 },
+  ])
+  deliveredInitiative('init-hist-stream-audit', 'Audit exports', 'b-portfolio', p.init.done.id, 50, streamKinds.get('Enabler'), ['u-lm'], 'b-nova', n.done, [
+    { id: 'st-hist-stream-audit-export', title: 'Export audit events', typeId: 't-story', createdDaysAgo: 128, doneDaysAgo: 50 },
+  ])
+  deliveredInitiative('init-hist-stream-lake', 'Lakehouse foundations', 'b-portfolio', p.init.done.id, 85, streamKinds.get('Workstream'), ['u-ds'], 'b-nova', n.done, [
+    { id: 'st-hist-stream-lake-schema', title: 'Lakehouse schema', typeId: 't-task', createdDaysAgo: 201, doneDaysAgo: 85 },
+  ])
+  deliveredInitiative('init-hist-stream-alerts', 'Proactive alerting', 'b-portfolio', p.init.done.id, 120, streamKinds.get('Enabler'), ['u-rk'], 'b-nova', n.done, [
+    { id: 'st-hist-stream-alerts-rules', title: 'Alert rule evaluator', typeId: 't-story', createdDaysAgo: 216, doneDaysAgo: 120 },
+  ])
+  deliveredInitiative('init-hist-stream-access', 'Access reviews', 'b-portfolio', p.init.done.id, 155, streamKinds.get('Workstream'), ['u-jt'], 'b-nova', n.done, [
+    { id: 'st-hist-stream-access-queue', title: 'Access review queue', typeId: 't-story', createdDaysAgo: 255, doneDaysAgo: 155 },
+  ])
+  deliveredInitiative('init-hist-stream-backups', 'Backup drill', 'b-portfolio', p.init.done.id, 195, streamKinds.get('Enabler'), ['u-lm'], 'b-nova', n.done, [
+    { id: 'st-hist-stream-backups-run', title: 'Scheduled backup drill', typeId: 't-task', createdDaysAgo: 286, doneDaysAgo: 195 },
+  ])
+
+
   /* ---------------------------------------------------------------- *
    * What kind of initiative each one is. The kinds are the board's, so an
    * initiative is labelled where it is owned.

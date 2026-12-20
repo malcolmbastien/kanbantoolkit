@@ -1,4 +1,4 @@
-import { Archive, ChartNoAxesGantt, Kanban, LayoutDashboard, Search, TrendingUp, type LucideIcon } from 'lucide-react'
+import { Archive, CalendarRange, ChartNoAxesGantt, Kanban, LayoutDashboard, Search, TrendingUp, type LucideIcon } from 'lucide-react'
 import { isAggregating, isPortfolio } from '@/domain/board'
 import { isBoardSurface } from '@/store/view'
 import type { Board } from '@/domain/types'
@@ -11,7 +11,7 @@ import type { Board } from '@/domain/types'
  * cannot disagree about which views a board has, in which order, or which one is current.
  */
 
-export type BoardViewId = 'board' | 'dashboard' | 'timeline' | 'flow' | 'archive' | 'search'
+export type BoardViewId = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'archive' | 'search'
 
 export interface BoardViewEntry {
   id: BoardViewId
@@ -28,6 +28,7 @@ export interface BoardViewsInput {
   showArchive: boolean
   showSearch: boolean
   showMetrics: boolean
+  showPlanning: boolean
   showBoards: boolean
   showToday: boolean
   showFiles: boolean
@@ -35,6 +36,7 @@ export interface BoardViewsInput {
   onShowBoard: () => void
   onShowDashboard: () => void
   onShowTimeline: () => void
+  onShowPlanning: () => void
   onShowMetrics: () => void
   onShowArchive: () => void
   onShowSearch: () => void
@@ -43,9 +45,10 @@ export interface BoardViewsInput {
 /**
  * The views of one board, in the order the wide bar shows them.
  *
- * A portfolio is read through its strategy map, so it has no Board, Dashboard, Timeline or Archive
- * of its own. Flow reads a cards flow's history, so a board with no cards flow — a programme or a
- * portfolio — has none. Search reads the board's own live work, whatever kind of board it is.
+ * A portfolio is read through its strategy map, so it has no Board, Dashboard, Timeline, Planning
+ * or Archive of its own. Planning reads the board's own initiatives, so a programme has it; Flow
+ * reads a cards flow's history, so a board with no cards flow — a programme or a portfolio — has
+ * none. Search reads the board's own live work, whatever kind of board it is.
  */
 export function boardViews(input: BoardViewsInput): BoardViewEntry[] {
   const portfolio = isPortfolio(input.board)
@@ -59,6 +62,7 @@ export function boardViews(input: BoardViewsInput): BoardViewEntry[] {
       { id: 'board', label: 'Board', icon: Kanban, active: boardActive, onSelect: input.onShowBoard },
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, active: input.showDashboard, onSelect: input.onShowDashboard },
       { id: 'timeline', label: 'Timeline', icon: ChartNoAxesGantt, active: input.showTimeline, onSelect: input.onShowTimeline },
+      { id: 'planning', label: 'Planning', icon: CalendarRange, active: input.showPlanning, onSelect: input.onShowPlanning },
     )
   }
   if (makesCards) views.push({ id: 'flow', label: 'Flow', icon: TrendingUp, active: input.showMetrics, onSelect: input.onShowMetrics })

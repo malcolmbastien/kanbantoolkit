@@ -907,7 +907,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                           are the same width on both rows, although one holds a clock and the other
                           a dot, which is what previously pushed the Due value to the left. */}
                       <div
-                        className="grid grid-cols-[2.5rem_0.75rem_minmax(0,1fr)] items-start gap-x-1.5"
+                        className="grid grid-cols-[3.25rem_0.75rem_minmax(0,1fr)] items-start gap-x-1.5"
                         data-date="target"
                         title="The target window is the plan."
                       >
@@ -922,7 +922,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                         </span>
                       </div>
                       <div
-                        className="mt-1 grid grid-cols-[2.5rem_0.75rem_minmax(0,1fr)] items-start gap-x-1.5"
+                        className="mt-1 grid grid-cols-[3.25rem_0.75rem_minmax(0,1fr)] items-start gap-x-1.5"
                         data-date="due"
                         title={due ? dueWhy(due) : 'No due date is set.'}
                       >

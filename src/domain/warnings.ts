@@ -18,7 +18,7 @@ import type { Stage } from './types'
 import type { Item } from './types'
 import type { AttentionSignal } from './attention'
 import { attentionSignals } from './attention'
-import { initiativeHealth } from './health'
+import { initiativeHealth, isOwnHealthFlag } from './health'
 import { buildBoardModel, type BoardModel } from './boardModel'
 
 /** Where a warning was found: on the card, on an ancestor, or in the work below an initiative. */
@@ -66,14 +66,16 @@ export function belowWarningRows(
   now = Date.now(),
   model?: BoardModel,
 ): ProvenanceWarning[] {
-  return initiativeHealth(initiativeId, graph, now, model ?? buildBoardModel(graph)).flags.map((flag) => ({
-    key: flag.flag,
-    label: flag.label,
-    why: flag.why,
-    tone: flag.tone,
-    provenance: 'below' as const,
-    ...(flag.items ? { itemIds: flag.items } : {}),
-  }))
+  return initiativeHealth(initiativeId, graph, now, model ?? buildBoardModel(graph))
+    .flags.filter((flag) => !isOwnHealthFlag(flag.flag))
+    .map((flag) => ({
+      key: flag.flag,
+      label: flag.label,
+      why: flag.why,
+      tone: flag.tone,
+      provenance: 'below' as const,
+      ...(flag.items ? { itemIds: flag.items } : {}),
+    }))
 }
 
 /**
@@ -98,7 +100,7 @@ export function parentWarningRows(
   for (const ancestor of lineageOf(item.id, graph).slice(0, -1).reverse()) {
     if (ancestor.typeId !== initiativeTypeId) continue
     for (const flag of initiativeHealth(ancestor.id, graph, now, board).flags) {
-      if (!flag.items?.includes(item.id) || seen.has(flag.flag)) continue
+      if (isOwnHealthFlag(flag.flag) || !flag.items?.includes(item.id) || seen.has(flag.flag)) continue
       if (flag.flag === 'blocked' && ownKeys.has('blocked')) continue
       if (flag.flag === 'waiting' && ownKeys.has('waiting')) continue
       if (flag.flag === 'lateStart' && ownKeys.has('lateStart')) continue

@@ -258,6 +258,24 @@ describe('the moves one board charts', () => {
 
     expect((await request('/api/workspace/movements?boardId=nope', { headers: { cookie } })).status).toBe(404)
   })
+
+  it('reads every move in the workspace when no board is named', async () => {
+    const db = database()
+    await writeWorkspace(db, seeded(), 'workspace')
+    const { cookie } = await signedIn(db)
+    const request = instance(db)
+
+    // Initiative planning follows leaves across boards, so the unscoped read merges every move.
+    const all = await readMovements(db, undefined, 'workspace')
+    expect(all.moves.map((move) => move.itemId)).toEqual(['i-1', 'i-2', 'i-1'])
+    expect(all.truncated).toBe(false)
+
+    const response = await request('/api/workspace/movements', { headers: { cookie } })
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as { moves: Array<{ itemId: string }> }
+    expect(body.moves.map((move) => move.itemId)).toEqual(['i-1', 'i-2', 'i-1'])
+    expect((await request('/api/workspace/movements')).status).toBe(401)
+  })
 })
 
 describe('the notes search and mentions read', () => {

@@ -57,6 +57,20 @@ test('the roll-up sits under the title, and the foot keeps its measurements', as
   expect(shape.rollup!.bottom, 'the roll-up stays out of the foot row').toBeLessThanOrEqual(Math.min(...tops))
 })
 
+test('a card title is the largest text on the card face at every detail level', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  const title = () => card.getByText('Rebuild the signup form', { exact: true })
+  await expect(title()).toHaveCSS('font-size', '15px')
+  // The type chip and marks stay at the smaller label step.
+  await expect(card.getByText('User Story', { exact: true })).toHaveCSS('font-size', '11px')
+
+  await page.getByRole('radio', { name: 'Summary' }).click()
+  await expect(title()).toHaveCSS('font-size', '13px')
+  await page.getByRole('radio', { name: 'Compact' }).click()
+  await expect(title()).toHaveCSS('font-size', '13px')
+})
+
 test('sub-tasks are the first fact in the card footer', async ({ page }) => {
   await openBoard(page)
   const footer = page.locator('[data-card-id="st-payment-retries"] [data-card-footer]')

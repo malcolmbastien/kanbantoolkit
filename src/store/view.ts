@@ -7,6 +7,7 @@
 
 import { NO_FILTERS } from '@/domain/filters'
 import { DEFAULT_FLOW_WINDOW } from '@/domain/flowWindow'
+import { DEFAULT_PLANNING_WINDOW } from '@/domain/planningWindow'
 import { DEFAULT_TIMELINE_ZOOM } from '@/domain/timelineZoom'
 import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE } from '@/lib/url'
 import type { InboxState, ViewState } from '../store'
@@ -30,7 +31,10 @@ export const initialView: ViewState = {
   showBoards: false, homeTab: 'boards', showToday: false, showFiles: false, showAdmin: false,
   showMyWork: false,
   showMetrics: false,
+  showPlanning: false,
   flowWindow: DEFAULT_FLOW_WINDOW,
+  planningWindow: DEFAULT_PLANNING_WINDOW,
+  planningKindId: null,
   metricsFlowId: null,
   metricsTypeId: null,
   metricsServiceBasis: DEFAULT_SERVICE_BASIS,
@@ -76,7 +80,7 @@ export const initialInbox: InboxState = {
 export const isBoardSurface = (
   s: Pick<
     ViewState,
-    'showDashboard' | 'showTimeline' | 'showArchive' | 'showBoards' | 'showToday' | 'showFiles' | 'showMetrics' | 'showSearch' | 'showAdmin'
+    'showDashboard' | 'showTimeline' | 'showArchive' | 'showBoards' | 'showToday' | 'showFiles' | 'showMetrics' | 'showPlanning' | 'showSearch' | 'showAdmin'
   >,
 ): boolean =>
   !s.showDashboard &&
@@ -86,5 +90,6 @@ export const isBoardSurface = (
   !s.showToday &&
   !s.showFiles &&
   !s.showMetrics &&
+  !s.showPlanning &&
   !s.showSearch &&
   !s.showAdmin

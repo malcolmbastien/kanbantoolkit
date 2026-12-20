@@ -36,7 +36,7 @@ const icon = (Icon: typeof Search) => <Icon size={20} aria-hidden className="tex
  * only where they are drawn differs.
  */
 export function PhoneTopBar(props: TopBarProps) {
-  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
+  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showPlanning, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
   const may = useMay()
   const mayWrite = may('item.write')
   const mayDesign = may('board.design')
@@ -58,7 +58,7 @@ export function PhoneTopBar(props: TopBarProps) {
 
   const board = boards.find((b) => b.id === boardId)
   const onBoard = !showBoards && !showToday && !showFiles && !showAdmin
-  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showSearch, showAdmin })
+  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showPlanning, showSearch, showAdmin })
   const mayDesignThisBoard = mayDesign && canDesignBoard(board)
   const inEditMode = editMode && mayDesign
   const moreViews = onBoard ? viewBarSplit(views).more : []

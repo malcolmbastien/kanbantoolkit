@@ -131,8 +131,8 @@ visible Close of at least 44 px, and the board behind it SHALL NOT be reachable 
 ### Requirement: The board's toolbar is one row on a handheld screen
 
 On a handheld screen the board's toolbar SHALL be one row. It SHALL name the current detail level
-and let a person change it, offer the filters with the number that are active, and keep
-Connections and Activity under one control.
+and let a person change it, offer the filters without a count badge, and keep Connections and
+Activity under one control.
 
 #### Scenario: The toolbar on a phone
 

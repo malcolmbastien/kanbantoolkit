@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Activity, ChevronDown, ChevronUp, CopyPlus, MoreHorizontal, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BoardCanvas } from './BoardCanvas'
+import { ActiveFilterNotice } from './ActiveFilterNotice'
 import { DetailButton, DetailDial } from './DetailDial'
 import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
 import { Sheet, SheetItem } from './Sheet'
@@ -20,7 +21,7 @@ const ManagementBoard = lazy(() =>
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { FlowAppearancePicker } from './FlowAppearance'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
-import { activeFilterCount } from '@/domain/filters'
+import { hasActiveFilters } from '@/domain/filters'
 import { canRemoveFlow, canRenameFlow, cardsFlows, FLOW_DEFAULT_COLORS, FLOW_DESCRIPTION_LIMIT, flowColor, flowTitle, initiativesFlow } from '@/domain/flows'
 import { stillScrolling, useStillScroll } from '@/lib/useStillScroll'
 import { useRevealSelection } from '@/lib/useRevealSelection'
@@ -166,7 +167,7 @@ export function BoardView({
   const flowsOnBoard = cardsFlows(flows, boardId)
   const initiativesBand = initiativesFlow(flows, boardId)
 
-  const filterCount = activeFilterCount(filters)
+  const filtersActive = hasActiveFilters(filters)
   /** Close the sheet, then act: the caret goes back to Board actions before a panel takes it. */
   const then = (action: () => void) => {
     setActionsOpen(false)
@@ -239,15 +240,10 @@ export function BoardView({
             <span
               className={cn(
                 'flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition',
-                filterCount > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-700 group-hover:text-slate-900',
+                showFilters ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-700 group-hover:text-slate-900',
               )}
             >
               <SlidersHorizontal size={14} aria-hidden /> Filters
-              {filterCount > 0 && (
-                <span className="grid h-4 min-w-4 place-items-center rounded-full bg-solid-indigo-500 px-1 text-micro font-bold text-white">
-                  {filterCount}
-                </span>
-              )}
             </span>
           </button>
           <button
@@ -271,11 +267,10 @@ export function BoardView({
               disabled={editMode}
               onSelect={() => then(toggleBoardActivity)}
             />
-            {filterCount > 0 && !editMode && (
+            {filtersActive && !editMode && (
               <SheetItem
                 icon={<X size={20} aria-hidden className="text-slate-600" />}
                 label="Clear filters"
-                hint={`${filterCount} active`}
                 onSelect={() => then(clearFilters)}
               />
             )}
@@ -323,7 +318,7 @@ export function BoardView({
           <button
             onClick={toggleFilters}
             data-filters-toggle
-            aria-label={filterCount > 0 ? `Filters, ${filterCount} active` : 'Filters'}
+            aria-label="Filters"
             disabled={editMode}
             className={cn(
               'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
@@ -332,13 +327,8 @@ export function BoardView({
             title="Narrow the cards on this board"
           >
             <SlidersHorizontal size={12} aria-hidden /> {barMode !== 'icons' && <span>Filters</span>}
-            {filterCount > 0 && barMode !== 'icons' && (
-              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-solid-indigo-500 px-1 text-micro font-bold text-white">
-                {filterCount}
-              </span>
-            )}
           </button>
-          {filterCount > 0 && !editMode && (
+          {filtersActive && !editMode && (
             <button
               onClick={clearFilters}
               data-filter-clear
@@ -362,6 +352,7 @@ export function BoardView({
       </div>
       )}
 
+      <div className="relative flex min-h-0 flex-1">
       <div
         ref={pan.ref}
         {...pan.handlers}
@@ -371,7 +362,7 @@ export function BoardView({
         // browser, and testable.
         style={{ overflowAnchor: 'none' }}
         data-board-scroll
-        className={cn('min-h-0 flex-1 overflow-y-auto px-2 py-1.5', pan.panning ? 'cursor-grabbing select-none' : 'cursor-grab')}
+        className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto px-2 py-1.5', pan.panning ? 'cursor-grabbing select-none' : 'cursor-grab')}
       >
         <div ref={contentRef} className="relative space-y-board-gap">
         <ConnectionsLinks contentRef={contentRef} boardId={boardId} />
@@ -410,7 +401,7 @@ export function BoardView({
             description={initiativesBand ? <FlowDescription flow={initiativesBand} editable={editMode && editable} /> : undefined}
             right={
               <>
-                {activeFilterCount(filters) > 0 && <NotFilteredBadge />}
+                {filtersActive && <NotFilteredBadge />}
                 <span className="hidden shrink-0 text-micro font-semibold text-slate-600 sm:inline">
                   {initiativeCount} {initiativeCount === 1 ? 'initiative' : 'initiatives'}
                 </span>
@@ -560,6 +551,8 @@ export function BoardView({
             the same four stages, and read-only. It renders nothing when nothing crosses the edge. */}
         <BoundaryWorkflow key={boardId} boardId={boardId} />
         </div>
+      </div>
+      <ActiveFilterNotice />
       </div>
     </div>
   )

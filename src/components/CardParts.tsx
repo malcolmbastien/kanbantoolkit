@@ -324,10 +324,24 @@ export function ExitCriteriaChecklist({
  * The label is what a reader scans; the address is what the browser opens. A URL that is not http
  * or https never becomes a chip — `safeExternalUrl` is the same rule the server stored it under.
  */
-export function ExternalLinkChip({ item }: { item: Item }) {
+export function ExternalLinkChip({ item, disabled = false }: { item: Item; disabled?: boolean }) {
   const url = safeExternalUrl(item.externalUrl)
   const label = externalLabelOf(item)
   if (!url || !label) return null
+  if (disabled) {
+    return (
+      <span
+        title={label}
+        className={cn(
+          'flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1.5 text-micro font-semibold text-slate-500 ring-1 ring-slate-200',
+          FOOT_CHIP,
+        )}
+      >
+        <Link2 size={11} className="shrink-0" />
+        <span className="max-w-[9rem] truncate">{label}</span>
+      </span>
+    )
+  }
   return (
     <a
       href={url}

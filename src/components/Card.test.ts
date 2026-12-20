@@ -252,6 +252,8 @@ describe('card face — Summary progress', () => {
     expect(html).toContain('50%')
     expect(html).not.toContain('items below')
     expect(html).not.toContain('item below')
+    expect(html).toContain('data-summary-title-row')
+    expect(html).toContain('data-summary-progress')
   })
 })
 

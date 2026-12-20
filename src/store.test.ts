@@ -2492,7 +2492,7 @@ describe('store actions', () => {
   })
 
   it('the board is the surface only when no view sits over it', () => {
-    const base = { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showMetrics: false, showSearch: false, showAdmin: false }
+    const base = { showDashboard: false, showTimeline: false, showPlanning: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showMetrics: false, showSearch: false, showAdmin: false }
     expect(isBoardSurface(base)).toBe(true)
     // Every view counts, including the ones added later — a flag this list forgets would put the
     // board's own controls in front of a view that reports on work.
@@ -2553,15 +2553,15 @@ describe('store actions', () => {
     // The URL says which view the app is in, and `setView` is the door it comes through. A name
     // that mapped to the wrong flag — or a view with no name — would make a link land somewhere
     // else, so the two directions are checked against each other rather than each on its own.
-    const names: ViewName[] = ['board', 'dashboard', 'timeline', 'flow', 'archive', 'search', 'boards', 'today', 'files', 'admin']
+    const names: ViewName[] = ['board', 'dashboard', 'timeline', 'planning', 'flow', 'archive', 'search', 'boards', 'today', 'files', 'admin']
     for (const name of names) {
       // Flow only opens on a team board; the loop visits the board it needs.
-      if (name === 'flow') s().selectBoard('b-atlas')
+      if (name === 'flow' || name === 'planning') s().selectBoard('b-atlas')
       s().setView(name)
       expect(viewOf(s()), name).toBe(name)
       // And exactly one view at a time: two flags set would make `viewOf`'s precedence — and so
       // the URL — disagree with what is on screen.
-      const flags = [s().showDashboard, s().showTimeline, s().showMetrics, s().showArchive, s().showSearch, s().showBoards, s().showToday, s().showFiles, s().showAdmin]
+      const flags = [s().showDashboard, s().showTimeline, s().showPlanning, s().showMetrics, s().showArchive, s().showSearch, s().showBoards, s().showToday, s().showFiles, s().showAdmin]
       expect(flags.filter(Boolean), name).toHaveLength(name === 'board' ? 0 : 1)
     }
     // The workspace is organisation-level: a board's side panel has no place in it.
@@ -2608,6 +2608,28 @@ describe('store actions', () => {
       expect(s().showMetrics, boardId).toBe(false)
       expect(viewOf(s()), boardId).toBe('board')
     }
+  })
+
+  it('Planning reads a team or programme board’s initiatives, and is refused on a portfolio', () => {
+    s().selectBoard('b-atlas')
+    s().setPlanning(true)
+    expect(s().showPlanning).toBe(true)
+    expect(viewOf(s())).toBe('planning')
+
+    // A programme owns initiatives, so it plans them; a portfolio reads outcomes that live elsewhere.
+    s().selectBoard('b-delivery')
+    expect(s().showPlanning).toBe(false)
+    s().setPlanning(true)
+    expect(s().showPlanning).toBe(true)
+    s().setView('planning')
+    expect(viewOf(s())).toBe('planning')
+
+    s().selectBoard('b-strategy')
+    s().setPlanning(true)
+    expect(s().showPlanning).toBe(false)
+    s().setView('planning')
+    expect(s().showPlanning).toBe(false)
+    expect(viewOf(s())).toBe('board')
   })
 
   it('an initiative with nothing below it is its own leaf: it can be committed before it is broken down', () => {

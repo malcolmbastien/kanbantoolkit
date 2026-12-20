@@ -1,4 +1,4 @@
-import { Minus, Plus, X } from 'lucide-react'
+import { Check, Minus, Plus, Trash2 } from 'lucide-react'
 import { PANEL_LAYER, PanelClose, usePanelLayer } from './item-panel/parts'
 import { boardInitiatives, boardTags, cardTypes, initiativeTypeId, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import { lineageOf, statusOf, type Graph } from '@/domain/derive'
@@ -40,6 +40,7 @@ export function FilterPanel() {
   const saveFilter = useStore((s) => s.saveFilter)
   const applySavedFilter = useStore((s) => s.applySavedFilter)
   const removeSavedFilter = useStore((s) => s.removeSavedFilter)
+  const askConfirm = useStore((s) => s.askConfirm)
 
   const graph: Graph = { items, edges, links, placements, lanes }
   const types = cardTypes(issueTypes)
@@ -205,22 +206,45 @@ export function FilterPanel() {
         <div
           data-filter-summary
           className={cn(
-            'rounded-md px-2.5 py-1.5 text-meta',
+            'flex flex-wrap items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-meta',
             hasActiveFilters(filters) ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600',
           )}
         >
-          {hasActiveFilters(filters)
-            ? filterDisplay === 'dim'
-              ? `${matched} of ${boardCards.length} cards match · ${boardCards.length - matched} dimmed`
-              : `Showing ${matched} of ${boardCards.length} cards`
-            : `${boardCards.length} cards on this board${flowsHere.length > 1 ? `, across ${flowsHere.length} flows` : ''}`}
+          <span className="min-w-0">
+            {hasActiveFilters(filters)
+              ? filterDisplay === 'dim'
+                ? `${matched} of ${boardCards.length} cards match · ${boardCards.length - matched} dimmed`
+                : `Showing ${matched} of ${boardCards.length} cards`
+              : `${boardCards.length} cards on this board${flowsHere.length > 1 ? `, across ${flowsHere.length} flows` : ''}`}
+          </span>
+          {hasActiveFilters(filters) && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              data-filter-panel-clear
+              title="Clear every active filter"
+              className="tap shrink-0 rounded-md border border-indigo-200 bg-surface px-2 py-0.5 text-micro font-semibold text-indigo-700 transition hover:bg-indigo-50"
+            >
+              Clear filters
+            </button>
+          )}
         </div>
 
         <SavedSection
           saved={presets}
           activeId={presets.find((s) => sameFilters(s.filters, filters))?.id}
           onApply={applySavedFilter}
-          onRemove={removeSavedFilter}
+          onRemove={(id) => {
+            const saved = savedFilters.find((s) => s.id === id)
+            if (!saved) return
+            askConfirm({
+              title: `Delete the saved filter “${saved.name}”?`,
+              body: 'This removes the saved filter from this browser. The active filters stay as they are.',
+              confirmLabel: 'Delete saved filter',
+              danger: true,
+              onConfirm: () => removeSavedFilter(id),
+            })
+          }}
           name={saveName}
           onName={setSaveName}
           onSave={() => {
@@ -467,14 +491,6 @@ export function FilterPanel() {
           </div>
         </section>
 
-        {hasActiveFilters(filters) && (
-          <button
-            onClick={clearFilters}
-            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-meta font-medium text-slate-600 hover:bg-slate-100 pointer-coarse:min-h-11"
-          >
-            Clear all filters
-          </button>
-        )}
       </div>
     </aside>
   )
@@ -541,36 +557,61 @@ function SavedSection({
         <p className="text-micro text-slate-600">Nothing saved yet.</p>
       ) : (
         <div className="space-y-1">
-          {saved.map((s) => (
-            <div key={s.id} className="flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 pointer-coarse:py-0 pointer-coarse:pr-0">
-              <button
-                onClick={() => onApply(s.id)}
+          {saved.map((s) => {
+            const active = s.id === activeId
+            return (
+              <div
+                key={s.id}
+                data-saved-filter={s.id}
+                data-saved-filter-active={active ? '' : undefined}
                 className={cn(
-                  'min-w-0 flex-1 truncate text-left text-slate-700 pointer-coarse:min-h-11',
-                  s.id === activeId && 'font-semibold text-indigo-700',
+                  'flex items-center gap-1 rounded-md border px-2 py-1 pointer-coarse:py-0 pointer-coarse:pr-0',
+                  active ? 'border-indigo-300 bg-indigo-50 ring-1 ring-indigo-200/70' : 'border-slate-200 bg-surface',
                 )}
-                title={`Apply the ${s.name} filters`}
               >
-                {s.name}
-              </button>
-              {!s.boardId && (
-                <span
-                  className="shrink-0 rounded-md bg-slate-100 px-1 text-micro text-slate-600"
-                  title="Saved before presets were per board, so it shows on every board"
+                <button
+                  onClick={() => onApply(s.id)}
+                  className={cn(
+                    'flex min-w-0 flex-1 items-center gap-1.5 text-left pointer-coarse:min-h-11',
+                    active ? 'font-semibold text-indigo-800' : 'text-slate-700',
+                  )}
+                  title={`Apply the ${s.name} filters`}
                 >
-                  shared
-                </span>
-              )}
-              <button
-                onClick={() => onRemove(s.id)}
-                className="tap flex shrink-0 items-center justify-center text-slate-500 hover:text-slate-700"
-                title={`Forget ${s.name}`}
-                aria-label={`Forget ${s.name}`}
-              >
-                <X size={12} />
-              </button>
-            </div>
-          ))}
+                  {active && (
+                    <span aria-hidden className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-solid-indigo-600 text-white">
+                      <Check size={10} aria-hidden />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                </button>
+                {!s.boardId && (
+                  <span
+                    className="shrink-0 rounded-md bg-slate-100 px-1 text-micro text-slate-600"
+                    title="Saved before presets were per board, so it shows on every board"
+                  >
+                    shared
+                  </span>
+                )}
+                {active && (
+                  <span
+                    data-saved-filter-active-label
+                    className="shrink-0 rounded-full bg-indigo-100 px-1.5 py-px text-micro font-semibold text-indigo-800 ring-1 ring-indigo-200"
+                  >
+                    Active
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onRemove(s.id)}
+                  className="tap flex shrink-0 items-center justify-center rounded-md p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                  title={`Delete saved filter “${s.name}”`}
+                  aria-label={`Delete saved filter ${s.name}`}
+                >
+                  <Trash2 size={12} aria-hidden />
+                </button>
+              </div>
+            )
+          })}
         </div>
       )}
       <div className="mt-1.5 flex items-center gap-1">

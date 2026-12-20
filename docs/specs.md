@@ -34,6 +34,7 @@ to.
 | [`sync`](../openspec/specs/sync/spec.md) | The browser cache, leases, queued writes and the live nudge. |
 | [`import-export`](../openspec/specs/import-export/spec.md) | Importing another tool's board, and exporting a workspace faithfully. |
 | [`metrics`](../openspec/specs/metrics/spec.md) | Flow readings from recorded moves, and what the view will not invent. |
+| [`initiative-planning`](../openspec/specs/initiative-planning/spec.md) | The Planning view: initiative delivery history and Monte Carlo forecasts from the work below. |
 | [`search`](../openspec/specs/search/spec.md) | What a query finds on a card and how the match is explained. |
 | [`admin-access`](../openspec/specs/admin-access/spec.md) | Instance and workspace authority, tokens, SCIM and the audit trail. |
 

@@ -38,6 +38,7 @@ const ArchiveView = lazy(() => import('./components/ArchiveView').then((m) => ({
 const MyWorkView = lazy(() => import('./components/MyWorkView').then((m) => ({ default: m.MyWorkView })))
 const ManagementDashboard = lazy(() => import('./components/ManagementDashboard').then((m) => ({ default: m.ManagementDashboard })))
 const MetricsView = lazy(() => import('./components/MetricsView').then((m) => ({ default: m.MetricsView })))
+const PlanningView = lazy(() => import('./components/PlanningView').then((m) => ({ default: m.PlanningView })))
 const TimelineView = lazy(() => import('./components/TimelineView').then((m) => ({ default: m.TimelineView })))
 const AdminView = lazy(() => import('./components/AdminView').then((m) => ({ default: m.AdminView })))
 const ItemPanel = lazy(() => import('./components/ItemPanel').then((m) => ({ default: m.ItemPanel })))
@@ -69,6 +70,7 @@ export default function App() {
   const selectedItemId = useStore((s) => s.selectedItemId)
   const editMode = useStore((s) => s.editMode)
   const showMetrics = useStore((s) => s.showMetrics)
+  const showPlanning = useStore((s) => s.showPlanning)
   const showDashboard = useStore((s) => s.showDashboard)
   const showArchive = useStore((s) => s.showArchive)
   const showSearch = useStore((s) => s.showSearch)
@@ -181,6 +183,7 @@ export default function App() {
         target?.closest('[data-card-menu]') ||
         target?.closest('[data-filters-toggle]') ||
         target?.closest('[data-filter-clear]') ||
+        target?.closest('[data-filter-notice]') ||
         target?.closest('[data-board-activity-toggle]') ||
         target?.closest('[data-board-search]') ||
         target?.closest('[data-detail-dial]') ||
@@ -244,6 +247,7 @@ export default function App() {
     showArchive,
     showSearch,
     showMetrics,
+    showPlanning,
     showBoards,
     showToday,
     showFiles,
@@ -251,6 +255,7 @@ export default function App() {
     onShowBoard: () => setView('board'),
     onShowDashboard: () => setView('dashboard'),
     onShowTimeline: () => setView('timeline'),
+    onShowPlanning: () => setView('planning'),
     onShowMetrics: () => setView('flow'),
     onShowArchive: () => setView('archive'),
     onShowSearch: () => setView('search'),
@@ -363,6 +368,7 @@ export default function App() {
         showArchive={showArchive}
         showSearch={showSearch}
         showMetrics={showMetrics}
+        showPlanning={showPlanning}
         showBoards={showBoards}
         showToday={showToday}
         showFiles={showFiles}
@@ -410,6 +416,8 @@ export default function App() {
                 <ArchiveView />
               ) : showDashboard ? (
                 <ManagementDashboard boardId={boardId} />
+              ) : showPlanning ? (
+                <PlanningView boardId={boardId} />
               ) : showMetrics ? (
                 <MetricsView boardId={boardId} />
               ) : showTimeline ? (

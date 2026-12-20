@@ -35,9 +35,11 @@ becomes a button naming the current level, and the reading and design controls f
 icons with the same tooltip and accessible name; the create buttons keep their words. On a wide
 window the compact button opens a small anchored menu of the four levels, not a full-width sheet.
 
-- **Full** is the card described on this page — every field, badge and control. When its cell lists
-  exit criteria — its own or a parent lane's — the checklist sits in a new section below the card
-  footer; each row ticks its criterion directly without opening or dragging the card.
+- **Full** is the card described on this page — every field, badge and control. Its title is set at
+  the title step, the largest text on the face; Summary and Compact step it down to body scale.
+  When its cell lists exit criteria — its own or a parent lane's — the checklist sits in a new
+  section below the card footer; each row ticks its criterion directly without opening or dragging
+  the card.
 - **Compact** is one line per card: a type-coloured edge, the title, a blocked badge or warning
   triangle where needed, a compact exit-criteria chip (icon and ticked/total counts) when its cell
   lists any, an initiative's percentage, the due chip (its words show where the row is wide
@@ -47,7 +49,9 @@ window the compact button opens a small anchored menu of the four levels, not a 
   opens, drags and takes the menu like any other.
 - **Summary** keeps the title, type, exit-criteria chip when its cell lists any, due date and
   people, with the chip, due date and people in the same footer band Full uses. An initiative also
-  keeps its **progress bar** and percentage, without the item-count line. It carries no **warning words**: a small red or amber triangle
+  keeps its **progress bar** and percentage, without the item-count line; its title shares a row
+  with the top-right marks, and the percentage sits beside the bar, so the Summary stays close to
+  a card's own height instead of leaving blank rows. It carries no **warning words**: a small red or amber triangle
   marks that warnings exist, with their sentences in its title — and opening the card gathers those
   warnings at the top of the drawer, whichever detail level drew it. The description, tags, checklist,
   links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
@@ -235,7 +239,8 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   reading of the work below — progress, the four stages, the risks the health and attention rules
   find, and the planned and actual dates — before the direct children. A flag chip narrows the child
   list to the branches that carry it, with **All children** to reset. A card's Relationships shows its
-  own chain and dependencies as before. A dependency links two items and
+  own chain and dependencies, and no **Breaks down into** section: only an initiative can be a parent,
+  so a card never breaks down into anything. A dependency links two items and
   says one waits for the other. It runs **across** the hierarchy, never along it: a card cannot wait on
   its own parent or on anything below it. A link that would close a loop is refused rather than
   corrected. The picker is a searchable list that offers only the items the link would be accepted

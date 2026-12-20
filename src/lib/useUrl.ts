@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { filtersFromParam } from '@/domain/filters'
 import { useStore } from '@/store'
 import { DEFAULT_FLOW_WINDOW } from '@/domain/flowWindow'
+import { DEFAULT_PLANNING_WINDOW } from '@/domain/planningWindow'
 import { DEFAULT_TIMELINE_ZOOM } from '@/domain/timelineZoom'
 import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE, placeFromQuery, urlQuery, viewOf, type Place } from './url'
 import { titleFor } from './title'
@@ -38,6 +39,9 @@ export function useUrl() {
   const metricsTypeId = useStore((s) => s.metricsTypeId)
   const metricsServiceBasis = useStore((s) => s.metricsServiceBasis)
   const metricsServiceShare = useStore((s) => s.metricsServiceShare)
+  // The Planning view's reading: the four-week window and the initiative kind.
+  const planningWindow = useStore((s) => s.planningWindow)
+  const planningKindId = useStore((s) => s.planningKindId)
   // The Timeline's reading, subscribed for the same reason: a change to it changes the place.
   const timelineZoom = useStore((s) => s.timelineZoom)
   // The board search's query is part of the Search place: typing changes the URL, and a link
@@ -84,6 +88,20 @@ export function useUrl() {
   }, [])
 
   /**
+   * Apply the Planning view's window and kind from a place. A kind the board does not define is
+   * not a reading this link can give, so it falls back to every kind and the URL normalises.
+   */
+  const applyPlanningReading = useCallback((place: Partial<Place>) => {
+    if (place.view !== 'planning') return
+    const s = useStore.getState()
+    s.setPlanningWindow(place.planningWindow ?? DEFAULT_PLANNING_WINDOW)
+    const kindId = place.planningKindId
+    const board = s.boards.find((candidate) => candidate.id === s.boardId)
+    const known = Boolean(kindId) && Boolean(board?.initiativeTypes?.some((kind) => kind.id === kindId))
+    s.setPlanningKind(known ? kindId! : null)
+  }, [])
+
+  /**
    * Apply the Timeline's reading from a place: the width it asked for, or the default. A step this
    * build does not know never arrives here (the query reader drops it), and a place that is not the
    * Timeline keeps the step it had.
@@ -110,6 +128,7 @@ export function useUrl() {
     if (place.view) s().setView(place.view)
     if (place.view === 'boards') s().setHomeTab(place.tab ?? 'boards')
     applyFlowReading(place)
+    applyPlanningReading(place)
     applyTimelineReading(place)
     // My work is a drawer, not a view: a link that names it opens the drawer over the place it
     // would otherwise have landed on. (The first write normalises the URL back to that place.)
@@ -154,7 +173,7 @@ export function useUrl() {
     if (stress !== null) s().addStressBoard(Math.max(1, Math.min(2000, Number(stress) || 300)))
 
     ready.current = true
-  }, [applyFlowReading, applyTimelineReading])
+  }, [applyFlowReading, applyPlanningReading, applyTimelineReading])
 
   // ---- On the way out: the place, as a query ----
   useEffect(() => {
@@ -169,6 +188,7 @@ export function useUrl() {
       view: currentView,
       itemId: s.selectedItemId,
       ...(flow ? { range: s.flowWindow, flowId: s.metricsFlowId, typeId: s.metricsTypeId, serviceBasis: s.metricsServiceBasis, serviceShare: s.metricsServiceShare } : {}),
+      ...(currentView === 'planning' ? { planningWindow: s.planningWindow, planningKindId: s.planningKindId } : {}),
       ...(currentView === 'timeline' ? { zoom: s.timelineZoom } : {}),
       ...(currentView === 'search' ? { q: s.boardSearch } : {}),
       ...(currentView === 'boards' && s.homeTab === 'templates' ? { tab: 'templates' as const } : {}),
@@ -185,7 +205,7 @@ export function useUrl() {
     const samePlace = before !== null && before.boardId === place.boardId && before.view === place.view
     if (wasFirst || samePlace) window.history.replaceState(null, '', query)
     else window.history.pushState(null, '', query)
-  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, timelineZoom, boardSearch])
+  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningKindId, timelineZoom, boardSearch])
 
   // ---- And back: the places the app has been ----
   useEffect(() => {
@@ -199,6 +219,7 @@ export function useUrl() {
       if (place.view) s.setView(place.view)
       if (place.view === 'boards') s.setHomeTab(place.tab ?? 'boards')
       applyFlowReading(place)
+      applyPlanningReading(place)
       applyTimelineReading(place)
       if (place.view === 'search') s.setBoardSearch(place.q ?? '')
       // Whatever the URL says about the open card is the truth, including saying nothing.
@@ -208,5 +229,5 @@ export function useUrl() {
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [applyFlowReading, applyTimelineReading])
+  }, [applyFlowReading, applyPlanningReading, applyTimelineReading])
 }

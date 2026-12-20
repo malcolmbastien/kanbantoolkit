@@ -9,8 +9,8 @@ An instance is a Node process (or a Cloudflare Worker) with one SQLite file or
 a D1 database, and a browser holds a cache of the workspace:
 
 - **The board.** Boards with several cards flows, the initiatives flow, rollups, exit criteria,
-  attachments, the archive, templates, filters, the timeline, flow metrics and the strategy map
-  (177 and earlier). **Workspace Home** adds **Today** and **Files**; card history, activity and the
+  attachments, the archive, templates, filters, the timeline, flow metrics, initiative planning and
+  the strategy map (177 and earlier). **Workspace Home** adds **Today** and **Files**; card history, activity and the
   outbox carry mentions, watches, direct inbox notices and agent attribution.
 - **The interface.** Light, dark or system appearance; Mini, Compact, Summary and Full card detail;
   a phone layout for looking up work and small changes; a tabbed board-settings dialog with shared

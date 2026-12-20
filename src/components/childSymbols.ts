@@ -5,7 +5,7 @@ import { initiativeTypeById, isInitiativeItem, tagsOf } from '@/domain/board'
 import { dueLabel, dueState, dueWhy, lateStartDay } from '@/domain/due'
 import { ageDays, STALE_AFTER_DAYS } from '@/domain/filters'
 import { lanePath } from '@/domain/lanes'
-import type { HealthFlagInfo } from '@/domain/health'
+import { isOwnHealthFlag, type HealthFlagInfo } from '@/domain/health'
 import type { Board, BoardFlow, IssueType, Item, Lane, Placement } from '@/domain/types'
 import { PROGRESS_STAGE_ORDER } from './StageProgressBar'
 import type { CardSymbol } from './Card'
@@ -58,7 +58,9 @@ export function childSymbols(parentId: string, ctx: ChildSymbolContext): CardSym
       // The same compact warning set the Mini tile wears, read from the child rather than copied
       // from its face: a blockage, a promise that has passed, a start that is late, a lane that has
       // stopped moving, nobody owning in-progress work, and an initiative's own health flags.
-      const flags = initiative ? ctx.flagsOf(ci.id).filter((flag) => flag.flag !== 'discarded') : []
+      const flags = initiative
+        ? ctx.flagsOf(ci.id).filter((flag) => flag.flag !== 'discarded' && !isOwnHealthFlag(flag.flag))
+        : []
       const due = complete ? undefined : dueState(ci.dueDate, false)
       const late = complete ? undefined : lateStartDay(ci.targetStartDate, bucket)
       const age = complete ? undefined : ageDays(placement)

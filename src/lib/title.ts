@@ -14,6 +14,7 @@ const VIEW_LABEL: Record<ViewName, string | null> = {
   board: null,
   dashboard: 'Dashboard',
   timeline: 'Timeline',
+  planning: 'Planning',
   flow: 'Flow',
   archive: 'Archive',
   search: 'Search',

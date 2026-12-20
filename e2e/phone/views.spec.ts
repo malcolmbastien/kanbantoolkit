@@ -356,7 +356,7 @@ const more = async (page: Page, item: string) => {
 
 const SCREENS: Screen[] = [
   { name: 'b-atlas board', open: async (page) => { await page.goto(board()); await page.waitForLoadState('networkidle') } },
-  ...['dashboard', 'timeline', 'flow', 'archive', 'search'].flatMap((name) => view('b-atlas', name)),
+  ...['dashboard', 'timeline', 'planning', 'flow', 'archive', 'search'].flatMap((name) => view('b-atlas', name)),
   {
     name: 'b-atlas search results',
     open: (page) => searchFor(page, 'billing'),
@@ -379,7 +379,7 @@ const SCREENS: Screen[] = [
   { name: 'b-strategy board', open: async (page) => { await page.goto(board('b-strategy')); await page.waitForLoadState('networkidle') } },
   ...view('b-strategy', 'search'),
   { name: 'b-portfolio board', open: async (page) => { await page.goto(board('b-portfolio')); await page.waitForLoadState('networkidle') } },
-  ...['dashboard', 'timeline', 'archive', 'search'].flatMap((name) => view('b-portfolio', name)),
+  ...['dashboard', 'timeline', 'planning', 'archive', 'search'].flatMap((name) => view('b-portfolio', name)),
   { name: 'home', open: async (page) => { await page.goto('/app?view=boards'); await page.waitForLoadState('networkidle') } },
   {
     name: 'home templates',

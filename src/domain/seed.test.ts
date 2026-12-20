@@ -6,7 +6,18 @@ import { boardInitiatives, canServeObjective, initiativeTypeId, portfolioInitiat
 import { blockedBelow, canDepend, descendants, openDependenciesOf, rollupOf, type Graph } from './derive'
 import { initiativeHealth } from './health'
 import { childrenOf, effectiveStage, isLeaf, laneCardCount, placementsInOrder, topLevelLanes } from './lanes'
-import { bucketsFor, flowRecord, forecastWhen, throughput } from './metrics'
+import { bucketsFor, flowRecord, forecastWhen, throughput, type StageMove } from './metrics'
+import {
+  forecastInitiativeCapacity,
+  forecastInitiativesWhen,
+  planningBuckets,
+  planningDelivered,
+  planningDeliveryStats,
+  planningInitiatives,
+  planningRecords,
+  planningThroughput,
+  PLANNING_PERIOD_MS,
+} from './initiativePlanning'
 import type { Stage } from './types'
 
 /**
@@ -224,6 +235,44 @@ describe('the demo dataset', () => {
     // And the health of the whole programme is mixed, not uniformly green.
     const levels = initiatives.map((i) => blockedBelow(i.id, graph))
     expect(levels.some((n) => n > 0)).toBe(true)
+  })
+
+  it('gives team and programme boards the initiative delivery history Planning reads', () => {
+    const now = SEED_TODAY
+    const moves = new Map<string, StageMove[]>(
+      items.map((entry) => [
+        entry.id,
+        (entry.log ?? [])
+          .filter((line) => line.kind === 'moved' && line.toStage)
+          .map((line) => ({
+            at: line.at,
+            to: line.toStage!,
+            ...(line.fromStage ? { from: line.fromStage } : {}),
+            ...(line.toLaneKind ? { kind: line.toLaneKind } : {}),
+          })),
+      ]),
+    )
+    for (const boardId of ['b-atlas', 'b-portfolio']) {
+      const roots = planningInitiatives(graph, boardId, seed.issueTypes)
+      const records = planningRecords(roots, graph, boardId, moves)
+      const buckets = planningBuckets(12, records, now)
+      const delivered = planningThroughput(records, buckets)
+      expect(delivered.reduce((sum, n) => sum + n, 0), boardId).toBeGreaterThanOrEqual(6)
+      expect(delivered.filter((n) => n > 0).length, boardId).toBeGreaterThanOrEqual(4)
+      expect(planningDelivered(records, now - 12 * PLANNING_PERIOD_MS).length, boardId).toBeGreaterThanOrEqual(6)
+      expect(planningDeliveryStats(records).n, boardId).toBeGreaterThanOrEqual(6)
+      // Both forecast questions answer on a first visit rather than refusing a thin sample.
+      expect(forecastInitiativesWhen(2, delivered, now).ok, boardId).toBe(true)
+      expect(forecastInitiativeCapacity(delivered, now, now + 3 * PLANNING_PERIOD_MS, { planned: 2 }).ok, boardId).toBe(true)
+    }
+    // The growth value stream's history carries both kinds, so the kind filter has a reading.
+    const portfolio = planningRecords(
+      planningInitiatives(graph, 'b-portfolio', seed.issueTypes),
+      graph,
+      'b-portfolio',
+      moves,
+    )
+    expect(new Set(portfolio.filter((r) => r.delivered).map((r) => r.kindId)).size).toBe(2)
   })
 
   it('gives Team Atlas a weekly delivery history the forecast can read on first visit', () => {

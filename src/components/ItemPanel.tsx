@@ -834,7 +834,7 @@ export function ItemPanel({ itemId }: Props) {
   })
   // The blocked state owns one callout in the header, so the warning summary lists only the
   // remaining findings rather than counting the blocker twice.
-  const shownWarnings = warnings.filter((w) => w.key !== 'own-blocked')
+  const shownWarnings = warnings.filter((w) => w.key !== 'ownBlocked' && w.key !== 'own-blocked')
   const shownCardWarnings = cardWarnings.filter((w) => w.key !== 'blocked')
   const openWarningRow = shownWarnings.find((w) => w.key === openWarning)
 
@@ -2217,16 +2217,6 @@ export function ItemPanel({ itemId }: Props) {
                         aria-label="Due date"
                         className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                       />
-                      {item.dueDate && (
-                        <button
-                          onClick={() => setDueDate(item.id, undefined)}
-                          title="Clear the due date"
-                          aria-label="Clear the due date"
-                          className="tap -mr-2 flex shrink-0 items-center justify-center text-slate-500 transition hover:text-rose-600"
-                        >
-                          <X size={11} />
-                        </button>
-                      )}
                     </div>
                     <DueChip item={item} complete={complete} />
                   </div>
@@ -2821,47 +2811,49 @@ export function ItemPanel({ itemId }: Props) {
               </>
             )}
 
-            {/* Children — the items below this one. Real work, with its own status and its
-                own home on a board; a card's own sub-tasks are lines of the card, not children. */}
-            <Section
-              label="Breaks down into"
-              count={visibleChildren.length}
-              aside={
-                activeHierarchyFlag ? (
-                  <span className="text-micro text-slate-600">Showing {activeHierarchyFlag.label}</span>
+            {/* Children — the items below an initiative. Only an initiative can be a parent, so a
+                card never breaks down into anything; its own sub-tasks are lines of the card. */}
+            {isInitiative && (
+              <Section
+                label="Breaks down into"
+                count={visibleChildren.length}
+                aside={
+                  activeHierarchyFlag ? (
+                    <span className="text-micro text-slate-600">Showing {activeHierarchyFlag.label}</span>
+                  ) : (
+                    doneBelow && <span className="text-micro text-slate-600">{doneBelow}</span>
+                  )
+                }
+              >
+                {visibleChildren.length === 0 ? (
+                  <p className="text-meta text-slate-600">
+                    {activeHierarchyFlag
+                      ? 'No child carries that flag.'
+                      : <>Nothing under this yet. Add one with <span className="font-medium">+ Initiative</span> on the board.</>}
+                  </p>
                 ) : (
-                  doneBelow && <span className="text-micro text-slate-600">{doneBelow}</span>
-                )
-              }
-            >
-              {visibleChildren.length === 0 ? (
-                <p className="text-meta text-slate-600">
-                  {activeHierarchyFlag
-                    ? 'No child carries that flag.'
-                    : <>Nothing under this yet. Add one with <span className="font-medium">+ Initiative</span> on the board.</>}
-                </p>
-              ) : (
-                /* Grouped by stage, in the order a board reads them: the list and the board can be
-                   read against each other, and a reader looking for what has not started is not
-                   hunting through what is done. */
-                <div className="space-y-3">
-                  {STAGE_ORDER.map((stage) => {
-                    const group = visibleChildren.filter((c) => model.rollup.get(c.id)?.bucket === stage)
-                    if (group.length === 0) return null
-                    return (
-                      <div key={stage} className="space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[stage])} />
-                          <span className="text-micro font-semibold uppercase tracking-wide text-slate-600">{STAGE_LABELS[stage]}</span>
-                          <span className="text-micro tabular-nums text-slate-600">{group.length}</span>
+                  /* Grouped by stage, in the order a board reads them: the list and the board can be
+                     read against each other, and a reader looking for what has not started is not
+                     hunting through what is done. */
+                  <div className="space-y-3">
+                    {STAGE_ORDER.map((stage) => {
+                      const group = visibleChildren.filter((c) => model.rollup.get(c.id)?.bucket === stage)
+                      if (group.length === 0) return null
+                      return (
+                        <div key={stage} className="space-y-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[stage])} />
+                            <span className="text-micro font-semibold uppercase tracking-wide text-slate-600">{STAGE_LABELS[stage]}</span>
+                            <span className="text-micro tabular-nums text-slate-600">{group.length}</span>
+                          </div>
+                          {group.map((c) => itemRow(c, () => close(c.id)))}
                         </div>
-                        {group.map((c) => itemRow(c, () => close(c.id)))}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </Section>
+                      )
+                    })}
+                  </div>
+                )}
+              </Section>
+            )}
 
             {/* Dependencies — a link between two items, read both ways: what this card waits for,
                 and what waits for it. Drawn like the chain above — each row is one target, and a

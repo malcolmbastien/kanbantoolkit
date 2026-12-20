@@ -259,6 +259,15 @@ test('the target range shares the due value column and never breaks a date', asy
   const dueValue = due.locator(':scope > span').nth(2)
   const [targetBox, dueBox] = [await targetValue.boundingBox(), await dueValue.boundingBox()]
   expect(Math.round(targetBox!.x)).toBe(Math.round(dueBox!.x))
+
+  // The Target label keeps clear of its calendar mark instead of pressing against it.
+  const labelRight = await target.locator(':scope > span').nth(0).evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getBoundingClientRect().right
+  })
+  const iconBox = (await target.locator(':scope > span').nth(1).locator('svg').boundingBox())!
+  expect(iconBox.x - labelRight, 'Target has room before its calendar icon').toBeGreaterThanOrEqual(8)
 })
 
 test('an overdue due date keeps its promise and its note on one line', async ({ page }) => {
@@ -296,6 +305,80 @@ test('an overdue due date keeps its promise and its note on one line', async ({ 
   const value = due.locator(':scope > span').nth(2)
   const box = (await value.boundingBox())!
   expect(box.height, 'the date and its overdue note share one line').toBeLessThan(20)
+})
+
+test('an initiative’s own past planned start is a Late start in Health and the drawer', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=dashboard')
+  await expect(page.locator('[data-item-row="init-trial"]')).toBeVisible()
+
+  // Give Not Started Trial experience a past planned start, a passed promise before its planned
+  // finish, so its own warnings can be compared with the Health column.
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as { state?: { items?: Array<Record<string, unknown>> } }
+    const item = parsed.state?.items?.find((entry) => entry.id === 'init-trial')
+    if (!item) return false
+    const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+    item.targetStartDate = iso(-10)
+    item.targetEndDate = iso(30)
+    item.dueDate = iso(-2)
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const row = page.locator('[data-item-row="init-trial"]')
+  await expect(row.locator('[data-health-level]')).toHaveText(/At risk|Watch/i)
+  await expect(row.locator('[data-health-warning="ownLateStart"]')).toContainText('Late start')
+  await expect(row.locator('[data-health-warning="ownOverdue"]')).toContainText('Overdue')
+  await expect(row.locator('[data-health-warning="ownDueBeforeTarget"]')).toContainText('Due before target')
+
+  await row.locator('td').first().click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  const [healthLabels, drawerLabels] = await Promise.all([
+    row.locator('[data-health-warning]').evaluateAll((nodes) =>
+      nodes.map((node) => node.textContent?.trim() ?? '').sort(),
+    ),
+    panel.locator('[data-card-warnings] button[aria-expanded]').evaluateAll((buttons) =>
+      buttons.map((button) => button.textContent?.trim() ?? '').sort(),
+    ),
+  ])
+  expect(drawerLabels).toContain('Late start')
+  expect(drawerLabels).toEqual(healthLabels)
+})
+
+test('every warning in an initiative drawer is in the dashboard Health column', async ({ page }) => {
+  for (const boardId of ['b-atlas', 'b-lob', 'b-nova']) {
+    await page.goto(`/app?board=${boardId}&view=dashboard`)
+    const table = page
+      .locator('table')
+      .filter({ has: page.getByRole('columnheader', { name: 'Work progress' }) })
+      .first()
+    await expect(table).toBeVisible()
+    const rows = table.locator('tbody tr[data-item-row]')
+    await expect(rows.first()).toBeVisible()
+    const ids = await rows.evaluateAll((entries) => entries.map((entry) => entry.getAttribute('data-item-row') ?? ''))
+    expect(ids.length, boardId).toBeGreaterThan(0)
+    for (const id of ids) {
+      const row = page.locator(`[data-item-row="${id}"]`).filter({ has: page.locator('[data-health-level]') }).first()
+      const healthLabels = await row.locator('[data-health-warning]').evaluateAll((nodes) =>
+        nodes.map((node) => node.textContent?.trim() ?? '').sort(),
+      )
+      await row.locator('td').first().click()
+      const panel = page.locator('[data-item-panel]')
+      await expect(panel).toBeVisible()
+      const drawerLabels = await panel.locator('[data-card-warnings] button[aria-expanded]').evaluateAll((buttons) =>
+        buttons.map((button) => button.textContent?.trim() ?? '').sort(),
+      )
+      expect(drawerLabels, `${boardId}/${id}`).toEqual(healthLabels)
+      await page.keyboard.press('Escape')
+      await expect(panel).toHaveCount(0)
+    }
+  }
 })
 
 test('the status level and the health level start on the same line', async ({ page }) => {

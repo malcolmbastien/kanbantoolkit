@@ -133,6 +133,24 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   // the program board's Kind band assertions cover that rendering.)
   await expect(initiative.locator('[data-card-type-stripe]')).toHaveCount(0)
   await expect(initiative.getByText('Initiative', { exact: true })).toHaveCount(0)
+
+  // Summary spends its space on what the initiative says: the title shares its row with the
+  // connections door, and the percentage sits beside the bar instead of on a row of its own.
+  const titleRow = initiative.locator('[data-summary-title-row]')
+  await expect(titleRow).toContainText('Billing migration')
+  await expect(titleRow.locator('[data-open-connections]')).toBeVisible()
+  const progress = initiative.locator('[data-summary-progress]')
+  await expect(progress).toContainText('0%')
+  await expect(progress.locator('[data-stage-progress]')).toBeVisible()
+  const [progressBox, percentBox] = [
+    (await progress.boundingBox())!,
+    (await progress.getByText('0%', { exact: true }).boundingBox())!,
+  ]
+  const barBox = (await progress.locator('[data-stage-progress]').boundingBox())!
+  expect(progressBox.height, 'the progress reading is one compact line').toBeLessThanOrEqual(24)
+  expect(Math.abs(percentBox.y + percentBox.height / 2 - (barBox.y + barBox.height / 2))).toBeLessThanOrEqual(2)
+  const cardBox = (await initiative.boundingBox())!
+  expect(cardBox.height, 'an initiative Summary is close to a card Summary’s height').toBeLessThanOrEqual(80)
 })
 
 test('a blocked card with no reason keeps the badge, not an empty reason box', async ({ page }) => {

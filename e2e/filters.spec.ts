@@ -13,11 +13,49 @@ test('a filter is cleared from the sub-nav without losing the board', async ({ p
   await page.getByPlaceholder(/Title or description contains/).fill('Migrate')
   await page.getByTitle('Close filters').click()
 
-  await expect(page.getByRole('button', { name: 'Clear filters' })).toBeVisible()
+  const bar = page.locator('[data-board-toolbar]')
+  await expect(bar.getByRole('button', { name: 'Clear filters' })).toBeVisible()
   await expect(page.locator('[data-filter-dimmed]')).not.toHaveCount(0)
-  await page.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
+  await bar.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(bar.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
+  await expect(page.locator('[data-filter-notice]')).toHaveCount(0)
   await expect(page.locator('[data-filter-dimmed]')).toHaveCount(0)
+})
+
+test('an active filter floats a notice with the shown count and a clear control on the board', async ({ page }) => {
+  await openBoard(page)
+  const notice = page.locator('[data-filter-notice]')
+  const total = await page.locator('[data-workflow="cards"] [data-card-id]').count()
+  await expect(notice).toHaveCount(0)
+
+  await page.locator('[data-filters-toggle]').click()
+  await page.getByRole('checkbox', { name: /Late start/ }).check()
+  // With the filter drawer open, its own summary is the one place that speaks; no floating duplicate.
+  await expect(notice).toHaveCount(0)
+
+  // Closing the filter drawer puts the notice on the board, naming the narrow set.
+  await page.getByTitle('Close filters').click()
+  await expect(page.locator('[data-filters-panel]')).toHaveCount(0)
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('Filters active')
+  await expect(notice).toContainText(`Showing 1 of ${total} cards`)
+  await expect(notice).toContainText(`${total - 1} dimmed`)
+  await expect(notice.locator('[data-filter-count]')).toHaveText(`Showing 1 of ${total} cards · ${total - 1} dimmed`)
+  // The Filters control is a control only: no number of active filter categories.
+  await expect(page.locator('[data-filters-toggle]')).toHaveText('Filters')
+  await expect(page.locator('[data-filter-active-count]')).toHaveCount(0)
+
+  // Opening the drawer hides the notice again; Hide drops the dimmed suffix on the board.
+  await page.locator('[data-filters-toggle]').click()
+  await expect(notice).toHaveCount(0)
+  await page.getByRole('button', { name: 'Hide' }).click()
+  await expect(notice).toHaveCount(0)
+  await page.getByTitle('Close filters').click()
+  await expect(notice.locator('[data-filter-count]')).toHaveText(`Showing 1 of ${total} cards`)
+  await notice.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(page.locator('[data-filter-dimmed]')).toHaveCount(0)
+  await expect(page.locator('[data-filter-clear]')).toHaveCount(0)
 })
 
 test('status includes late start, and choices with no active card are dimmed', async ({ page }) => {
@@ -120,9 +158,58 @@ test('non-matching cards dim by default, and Hide narrows the board', async ({ p
   await expect(other).toBeVisible()
   await expect(other).toHaveAttribute('data-filter-dimmed', '')
 
-  // A dimmed card is still a card: close the filter panel, open it, and the drawer is the same.
+  // Dim cards are context only: they cannot open, select, take the menu or move until cleared.
+  await expect(other).toHaveAttribute('tabindex', '-1')
   await page.getByTitle('Close filters').click()
+  await other.click()
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await other.click({ modifiers: ['Shift'] })
+  await expect(page.locator('[data-bulk-actions]')).toHaveCount(0)
+  await other.click({ button: 'right' })
+  await expect(page.locator('[data-card-menu]')).toHaveCount(0)
+  // Clearing the filter makes it a card again.
+  const notice = page.locator('[data-filter-notice]')
+  await notice.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(other).not.toHaveAttribute('data-filter-dimmed', '')
+  await expect(other).toHaveAttribute('tabindex', '0')
   await other.click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
   await expect(page.getByLabel('Title')).toHaveValue('Add usage-based billing events')
+})
+
+test('an active saved filter is clearly marked and can be cleared without deleting it', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-filters-toggle]').click()
+  const panel = page.locator('[data-filters-panel]')
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  await panel.getByPlaceholder('Name these filters').fill('Late starters')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+
+  const row = panel.locator('[data-saved-filter]').filter({ hasText: 'Late starters' })
+  await expect(row).toHaveAttribute('data-saved-filter-active', '')
+  await expect(row.locator('[data-saved-filter-active-label]')).toHaveText('Active')
+  await expect(panel.locator('[data-filter-summary]').getByRole('button', { name: 'Clear filters' })).toBeVisible()
+
+  // The summary's Clear turns the filter off without deleting the saved entry.
+  await panel.locator('[data-filter-summary]').getByRole('button', { name: 'Clear filters' }).click()
+  await expect(row).not.toHaveAttribute('data-saved-filter-active', '')
+  await expect(row.locator('[data-saved-filter-active-label]')).toHaveCount(0)
+  await expect(row).toContainText('Late starters')
+  await expect(page.locator('[data-filter-notice]')).toHaveCount(0)
+  await expect(panel.locator('[data-filter-summary]')).toContainText('cards on this board')
+
+  // Applying it marks the row again; deleting is a separate trash action behind confirmation.
+  await row.getByRole('button', { name: 'Late starters', exact: true }).click()
+  await expect(row).toHaveAttribute('data-saved-filter-active', '')
+  await row.getByRole('button', { name: 'Delete saved filter Late starters' }).click()
+  const confirm = page.locator('[data-confirm-dialog]')
+  await expect(confirm.getByRole('dialog', { name: 'Delete the saved filter “Late starters”?' })).toBeVisible()
+  await confirm.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row).toHaveCount(1)
+
+  await row.getByRole('button', { name: 'Delete saved filter Late starters' }).click()
+  await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await expect(row).toHaveCount(0)
+  // Deleting the saved filter leaves the active filter alone.
+  await expect(panel.locator('[data-filter-summary]')).toContainText('of')
 })

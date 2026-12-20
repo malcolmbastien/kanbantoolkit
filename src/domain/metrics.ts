@@ -841,7 +841,7 @@ export interface Range {
 }
 
 /** Small, fast, seeded PRNG: the forecast must answer the same way twice for a test to trust it. */
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let state = seed >>> 0
   return () => {
     state = (state + 0x6d2b79f5) >>> 0

@@ -131,7 +131,9 @@ task-master list            # terminal 2
   dialog and the exit criteria of a forward move hold for all of them; moving backwards to an earlier
   stage is allowed.
 - **Hierarchy is generic and structural.** A card has at most one parent (`setParent`
-  enforces it). `depth` is derived — never add a `level` field.
+  enforces it). `depth` is derived — never add a `level` field. Because a parent is always an
+  initiative, only an initiative has a **Breaks down into** section in Relationships; a card never
+  breaks down into anything.
 - **The inbox is watched work plus notices addressed to the reader.** A watch is a subscription to an
   item after a position (`item_watch.since_seq`); a mention in a comment or description, an
   assignment and a removal are addressed to the named person directly, through
@@ -265,6 +267,17 @@ task-master list            # terminal 2
   buttons keep their words. That compact Detail button opens an anchored popover menu on a wide
   window and the existing sheet on a phone. There is no bulk Archive done control on any board or
   sheet: finished work files automatically or an item is archived/discarded from its own menu.
+  When a card filter is active on a team board and the filter drawer is closed, a floating notice
+  over the board reads **Filters active**, states how many cards are shown out of the board's live
+  cards (and how many are dimmed in Dim mode), and offers **Clear filters** — the same count as the
+  filter drawer's summary; it hides while that drawer is open so the count is said once. The
+  **Filters** control carries no count badge; the drawer summary and closed-drawer notice carry the
+  counts. In Dim mode non-matching cards stay in their lanes as context only: they cannot be
+  opened, dragged, selected, focused, right-clicked, hover-previewed or ticked until cleared. In the
+  filter drawer a saved filter matching the active filters is highlighted with a check and an
+  **Active** label; the summary's **Clear filters** deactivates the filter without deleting saved
+  entries, while deleting a saved entry is a trash action behind confirmation that never clears the
+  active filters.
 - **Placement is explicit**: a card's board + cell is a `Placement` record (one per board).
 - **Boards show initiatives**: a board's flow renders items of the **Initiative** issue type,
   placed by rollup (card children are drill-in). **Only a board that renders cards flows makes
@@ -308,7 +321,8 @@ task-master list            # terminal 2
   active one (`portfolioBoardFor`) — and scrolls to that objective; with no portfolio it stays
   disabled. An initiative card's hierarchy/connections badge scopes the Connections lens without
   opening the drawer; a card's dependency badge still opens Relationships. At **Summary**, an
-  initiative's progress bar and percentage show without an item-count line.
+  initiative's progress bar and percentage show without an item-count line; the title shares its
+  row with the top-right marks and the percentage sits beside the bar, keeping the face compact.
 - **A key result is a statement, not a measurement.** It is an id, an objective and a line of
   text — what the objective means, in the words of the people who set it — and nothing else. A
   number entered by hand cannot be connected to the work, so it can disagree with the work and no
@@ -368,6 +382,28 @@ task-master list            # terminal 2
   “<text>”`, or without the text when no lane lists it any more) with the actor and time; no-op
   refusals write none. Copied flows, duplicated lanes and duplicated boards give their criteria
   fresh ids; templates carry none, and neither status, rollup, WIP nor warnings read them.
+- **Initiative planning is a lighter reading, separate from Flow.** `PlanningView` is lazy and
+  served on team and program boards only; a portfolio stays on its strategy map. It reads the
+  board's top-level initiatives in its own initiatives flow — archived completed ones included,
+  roots within the board's population only, leaves across boards, discarded branches excluded.
+  Commitment is the first leaf leaving Backlog (creation if created committed); delivery is the
+  last leaf reaching Done; delivery time is the difference; none of it is stored, and archiving
+  is not the delivery timestamp. Its grain is four-week periods (`planningWindow.ts`, 6/12/24 or
+  all capped at 26); windows and the initiative-kind filter live in the URL. Forecasts are seeded
+  Monte Carlo over delivered-per-period counts (`initiativePlanning.ts`), refusing below 4
+  periods and 3 delivered initiatives; an open row's likely-finish reference is commitment plus
+  the window's p50/p85, never a stored date. An instance reads workspace-wide moves through
+  `GET /api/workspace/movements` without `boardId`; the board-scoped Flow route is unchanged.
+- **Initiative health is one list for the drawer and the dashboard's Health column.** `initiativeHealth`
+  carries both the findings about the work below (`blocked`, `waiting`, `discarded`, `stale`,
+  `unowned`, `lateStart`, `outlasted`, `uncommitted`) and the initiative's own warnings
+  (`ownBlocked`, `ownOverdue`, `ownDueSoon`, `ownLateStart`, `ownDueBeforeTarget`,
+  `ownDependents`). The side drawer renders that list and the dashboard Health column renders the
+  same list, with the same labels, reasons and tones; the own warnings count toward the level.
+  An own late start is **Late start** (the initiative's target start passed while its derived
+  section is Backlog or Not Started) and is distinct from the below-work **N late start** flag.
+  A completed or archived initiative raises no own warnings; card faces filter `own*` flags so the
+  compact face keeps its own due/late-start vocabulary.
 - **An error report is about the code, never the workspace.** `POST /api/errors` accepts a
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the

@@ -145,22 +145,38 @@ export interface MoveQuery {
 }
 
 /**
- * The moves of every card on one board, oldest first.
+ * The moves of every card on one board (or in the whole workspace), oldest first.
  *
  * Flow metrics rebuild each card's stages from its moves; the window the view draws is a choice
- * made there, not here, so this returns what the board recorded. The cap keeps one pathological
- * board from answering with an unbounded document: when it bites, the *oldest* moves go and the
- * reading is marked truncated, because a chart is read from the present backwards.
+ * made there, not here, so this returns what the board recorded. A board reads only moves of the
+ * cards it carries; without a board, initiative planning reads every move in the workspace so a
+ * leaf on another board still contributes its clocks. The cap keeps one pathological workspace
+ * from answering with an unbounded document: when it bites, the *oldest* moves go and the reading
+ * is marked truncated, because a chart is read from the present backwards.
  */
 export async function readMovements(
   db: Database,
-  boardId: string,
+  boardId: string | undefined,
   workspaceId: string = WORKSPACE_ROW,
   query: MoveQuery = {},
 ): Promise<{ moves: BoardMove[]; blocked: BoardBlockedEntry[]; truncated: boolean }> {
   const limit = pageSize(query.limit, MOVES_DEFAULT, MOVES_MAX)
   const since = Number(query.since)
   const after = Number.isFinite(since) && since > 0 ? Math.floor(since) : 0
+
+  // Two scopes, one shape: a board's cards are those with a placement on it, while the whole
+  // workspace is every item the workspace owns. The later clauses use the same numbered slots.
+  const scope = boardId !== undefined
+  const scopeClause = scope
+    ? `AND (log.board_id IS NULL OR log.board_id = ?2)
+           AND EXISTS (
+             SELECT 1 FROM placements place -- scoped by workspace_id in the WHERE below
+              WHERE place.item_id = log.item_id AND place.board_id = ?2 AND place.workspace_id = ?1
+           )`
+    : ''
+  const params = scope ? [workspaceId, boardId, limit + 1, after] : [workspaceId, limit + 1, after]
+  const limitParam = scope ? '?3' : '?2'
+  const sinceParam = scope ? '?4' : '?3'
 
   const rows = await db.all<Row>(
     // scoped by workspace_id: a move is read through the card and the placement it belongs to.
@@ -171,36 +187,28 @@ export async function readMovements(
           JOIN items item ON item.id = log.item_id AND item.workspace_id = ?1
          WHERE log.kind = 'moved'
            AND log.to_stage IS NOT NULL
-           AND log.at >= ?4
-           AND (log.board_id IS NULL OR log.board_id = ?2)
-           AND EXISTS (
-             SELECT 1 FROM placements place -- scoped by workspace_id in the WHERE below
-              WHERE place.item_id = log.item_id AND place.board_id = ?2 AND place.workspace_id = ?1
-           )
+           AND log.at >= ${sinceParam}
+           ${scopeClause}
          ORDER BY log.at DESC, log.id DESC
-         LIMIT ?3
+         LIMIT ${limitParam}
       ) ORDER BY at, item_id`,
-    [workspaceId, boardId, limit + 1, after],
+    params,
   )
 
-  // The blocks behind the same cards, on the same board scoping: flow efficiency counts
-  // blocked time in an Active lane as waiting, so the spans have to travel with the moves.
+  // The blocks behind the same cards, on the same scoping: flow efficiency counts blocked time
+  // in an Active lane as waiting, so the spans have to travel with the moves.
   const blockedRows = await db.all<Row>(
     `SELECT * FROM (
         SELECT log.id AS id, log.item_id AS item_id, log.at AS at, log.kind AS kind
           FROM item_log log -- scoped by workspace_id: the join below names it
           JOIN items item ON item.id = log.item_id AND item.workspace_id = ?1
          WHERE log.kind IN ('blocked', 'unblocked')
-           AND log.at >= ?4
-           AND (log.board_id IS NULL OR log.board_id = ?2)
-           AND EXISTS (
-             SELECT 1 FROM placements place -- scoped by workspace_id in the WHERE below
-              WHERE place.item_id = log.item_id AND place.board_id = ?2 AND place.workspace_id = ?1
-           )
+           AND log.at >= ${sinceParam}
+           ${scopeClause}
          ORDER BY log.at DESC, log.id DESC
-         LIMIT ?3
+         LIMIT ${limitParam}
       ) ORDER BY at, item_id`,
-    [workspaceId, boardId, limit + 1, after],
+    params,
   )
   const blocked: BoardBlockedEntry[] = blockedRows.slice(-limit).map((row) => ({
     id: String(row.id),

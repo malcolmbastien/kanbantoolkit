@@ -91,7 +91,7 @@ test('a flag narrows the child list, and All children restores it', async ({ pag
   await expect(reopened.getByLabel('Title')).toHaveValue('Retire the legacy coupon service')
 })
 
-test('an initiative with nothing below it says so, and a card’s Relationships is unchanged', async ({ page }) => {
+test('an initiative with nothing below it says so, and a card has no breaks-down-into section', async ({ page }) => {
   const empty = await hierarchyOf(page, '/app?board=b-nova&item=init-data-quality')
   await expect(empty.locator('[data-hierarchy-empty]')).toContainText('Nothing below it yet')
   await expect(empty.locator('[data-hierarchy-progress]')).toHaveCount(0)
@@ -101,5 +101,7 @@ test('an initiative with nothing below it says so, and a card’s Relationships 
   await expect(card.locator('[data-hierarchy-progress]')).toHaveCount(0)
   await expect(card.locator('[data-hierarchy-plan]')).toHaveCount(0)
   await expect(card.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
-  await expect(card.getByRole('heading', { name: 'Breaks down into' })).toBeVisible()
+  // Only an initiative can be a parent, so a card never breaks down into anything.
+  await expect(card.getByRole('heading', { name: 'Breaks down into' })).toHaveCount(0)
+  await expect(card.getByRole('heading', { name: 'Dependencies' })).toBeVisible()
 })

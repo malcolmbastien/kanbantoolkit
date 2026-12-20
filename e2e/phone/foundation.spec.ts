@@ -12,6 +12,7 @@ const VIEWS = [
   board(),
   `${board()}&view=dashboard`,
   `${board()}&view=timeline`,
+  `${board()}&view=planning`,
   `${board()}&view=flow`,
   `${board()}&view=archive`,
   `${board()}&view=search`,

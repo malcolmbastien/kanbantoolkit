@@ -150,12 +150,16 @@ export async function fetchWholeItemLog(itemId: string): Promise<LogPage | undef
   return { entries, nextCursor: cursor, total }
 }
 
-/** One board's moves and blocks, for the flow reading. */
+/**
+ * Moves and blocks for a flow reading: one board's by default, or every card in the workspace
+ * when no board is named (initiative planning follows an initiative's leaves across boards).
+ */
 export async function fetchMovements(
-  boardId: string,
+  boardId?: string,
 ): Promise<{ moves: BoardMove[]; blocked?: BoardBlockedEntry[]; truncated: boolean } | undefined> {
+  const query = boardId === undefined ? '' : `?boardId=${encodeURIComponent(boardId)}`
   return getJson<{ moves: BoardMove[]; blocked?: BoardBlockedEntry[]; truncated: boolean }>(
-    `/api/workspace/movements?boardId=${encodeURIComponent(boardId)}`,
+    `/api/workspace/movements${query}`,
   )
 }
 
