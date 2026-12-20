@@ -10,6 +10,7 @@ import type { ReactNode, RefObject } from 'react'
 import { FORMER_MEMBER } from '@/domain/users'
 import { renderCommentMarkdown } from '@/lib/mentionMarkup'
 import type { LogPage } from '@/lib/history'
+import type { ReferenceResolvers } from '@/domain/references'
 import type { ItemLogEntry, User } from '@/domain/types'
 import { cn } from '@/lib/utils'
 import { PersonAvatar } from '../PersonAvatar'
@@ -28,6 +29,8 @@ export function CommentsTab({
   historyPage,
   loadEarlier,
   historyBusy,
+  resolveReferences,
+  onOpenCard,
 }: {
   comments: ItemLogEntry[]
   historyLoading: boolean
@@ -39,6 +42,10 @@ export function CommentsTab({
   historyPage?: LogPage | null
   loadEarlier: () => void
   historyBusy: boolean
+  /** Current workspace labels for reference links written into a comment. */
+  resolveReferences?: ReferenceResolvers
+  /** Open a card referenced with `#` in a comment. */
+  onOpenCard?: (itemId: string) => void
 }) {
   return (
     <Section label="Comments" count={comments.length} aside={<span className="text-micro text-slate-600">Oldest first</span>}>
@@ -77,8 +84,17 @@ export function CommentsTab({
                 </div>
                 <div
                   className="mt-1 text-meta leading-relaxed text-slate-700"
+                  onClick={(event) => {
+                    if (!onOpenCard) return
+                    const ref = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-card-ref]')
+                    const id = ref?.getAttribute('data-card-ref')
+                    if (!id) return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    onOpenCard(id)
+                  }}
                   dangerouslySetInnerHTML={{
-                    __html: renderCommentMarkdown(entry.note ?? '', entry.mentions ?? [], users),
+                    __html: renderCommentMarkdown(entry.note ?? '', entry.mentions ?? [], users, resolveReferences),
                   }}
                 />
               </article>

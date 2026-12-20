@@ -32,7 +32,10 @@ stack in the same horizontal room. A nested split takes shares for its own cells
 child columns inside its parent. Every leaf column keeps the detail level's minimum width — 112 px
 at Mini, 200 px at Compact, 240 px at Summary and 280 px at Full — so a card is never squeezed
 below its reading; the columns fill 100% of the board when those floors fit the window, and the
-flow scrolls sideways only when they cannot.
+flow scrolls sideways only when they cannot. A folded sub-column counts as its narrow rail rather
+than a leaf column, so folding it narrows its parent column and gives the freed width to the other
+columns; a folded row no longer sets its parent's width, the widest open row does. Expanding
+restores the share. At Mini the four top-level stage columns keep their equal shares.
 
 ## Level of detail
 
@@ -218,8 +221,9 @@ or Test under In Progress becomes a narrow vertical rail, while a row sub-lane o
 becomes the same strip laid horizontally: inset from its column with all four accent borders and
 rounded corners, its count to the right of its name. Both wear the stage or WIP accent tint, expand
 chevron, count pill and name; the last open row above takes any remaining height so a folded last
-row sits at the bottom with the same inset as a folded column. Expanding one gives its cards or
-cells back.
+row sits at the bottom with the same inset as a folded column. Folding a sub-column also gives
+its width back to the columns beside it, and folding a row leaves the width to the rows still
+open. Expanding one gives its cards, cells and share back.
 
 Each workflow can also carry an optional line under its name — what the workflow is for, in the
 board's own words — and its own colour and optional icon. In **Edit layout** the line is edited in
@@ -237,9 +241,11 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   Markdown shortcuts), status, priority, type, people, tags, target dates, due date, an external
   link and the checklist. The description formats in place and still stores Markdown; typing `# `,
   `- `, `1. `, `**bold**` or `` `code` `` formats as it is typed. Typing `@` tags a teammate and
-  `#` opens the card picker at once — active cards only, excluding the card itself and filtering
-  by title as you type; Escape closes just the picker, and `# ` at the start of a line still starts
-  a heading. Each choice is an inline chip showing the target’s current name or title, surviving a
+  `#` opens the card picker at once — with no query it lists the active cards on the board in view,
+  excluding the card itself, and typing searches every matching active card across the workspace;
+  archived cards are never offered. Escape closes just the picker, and `# ` at the start of a line
+  still starts a heading. Each choice is an inline chip showing the target’s current name or title,
+  surviving a
   rename. A card chip draws a small card mark, its title and a status badge for the card’s current
   derived stage — Backlog, Not Started, In Progress or Done — following moves and, for an
   initiative, its rollup; no status is stored on the reference. Clicking a card chip opens the
@@ -395,6 +401,8 @@ stage accents. At **Summary** the bar and percentage stand without an item-count
 stays in the bar's accessible name and in the drawer's reading.
 
 The due date, external link, **Done** stamp and people sit in the footer band, as they do on a card.
+On an initiative the people sit below the progress bar at **Summary** and **Full** alike; a foot
+band is drawn when the people are the only thing in it.
 
 The denominator is all the items below, including those still in Backlog. A Backlog item does not drag the initiative's *status*
 backwards, but it does count in the percentage. An initiative with nothing below it has no

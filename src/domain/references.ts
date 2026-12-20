@@ -1,4 +1,4 @@
-import type { Item } from './types'
+import type { Item, Placement } from './types'
 
 /**
  * Inline references in a card description: a teammate tagged with `@` and another card tagged
@@ -139,6 +139,24 @@ export function referenceQueryAt(text: string, caret: number): ReferenceQuery | 
   const query = upto.slice(start + 1)
   if (query.includes('@') || query.includes('#') || /[\n\r]/.test(query)) return undefined
   return { kind, start, query }
+}
+
+/** The active cards a `#` picker should offer for a query, in title order. */
+export function cardReferenceMatches(
+  items: readonly Item[],
+  placements: readonly Placement[],
+  options: { query: string; currentItemId?: string; boardId?: string },
+): Item[] {
+  const needle = options.query.trim().toLowerCase()
+  const boardId = options.boardId ?? placements.find((p) => p.itemId === options.currentItemId)?.boardId
+  const onBoard = new Set(
+    boardId ? placements.filter((placement) => placement.boardId === boardId).map((placement) => placement.itemId) : [],
+  )
+  return items
+    .filter((item) => item.id !== options.currentItemId && !item.archived)
+    .filter((item) => item.title.toLowerCase().includes(needle))
+    .filter((item) => needle.length > 0 || onBoard.has(item.id))
+    .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
 }
 
 /**

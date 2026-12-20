@@ -172,18 +172,37 @@ const BOARD_GAP_PX = 8
 const SPLIT_GAP_PX = 4
 /** A top-level column's 1px border on each side, inside its grid track. */
 const TOP_COLUMN_BORDER_PX = 2
+/** A folded top-level column's rail track. */
+const ROOT_RAIL_PX = 36
+/** A folded nested column's rail track. */
+const NESTED_RAIL_PX = 48
 
 /**
  * The least width a lane needs to draw every side-by-side leaf at this level's floor, including
  * the gaps between split cells. Recursive so a nested split asks for the room its own gap needs
  * rather than overflowing (and being clipped by) its parent column.
+ *
+ * A folded column needs only its rail, not a leaf's floor; a folded row spans its parent as a
+ * horizontal strip, so it asks for no width and the widest open row sets the width.
  */
-function minWidthUnder(lanes: Lane[], laneId: string, minLeaf: number): number {
+function minWidthUnder(
+  lanes: Lane[],
+  laneId: string,
+  minLeaf: number,
+  collapsed: Readonly<Record<string, boolean>> = {},
+): number {
+  if (collapsed[laneId]) return NESTED_RAIL_PX
   const kids = childrenOf(lanes, laneId)
   if (kids.length === 0) return minLeaf
-  const sizes = kids.map((k) => minWidthUnder(lanes, k.id, minLeaf))
   const lane = lanes.find((l) => l.id === laneId)
-  if ((lane?.orientation ?? 'columns') === 'rows') return Math.max(...sizes)
+  const rows = (lane?.orientation ?? 'columns') === 'rows'
+  const sizes = kids.map((k) =>
+    collapsed[k.id] ? (rows ? 0 : NESTED_RAIL_PX) : minWidthUnder(lanes, k.id, minLeaf, collapsed),
+  )
+  if (rows) {
+    const widest = Math.max(...sizes)
+    return widest > 0 ? widest : NESTED_RAIL_PX
+  }
   return sizes.reduce((sum, n) => sum + n, 0) + SPLIT_GAP_PX * (kids.length - 1)
 }
 
@@ -193,12 +212,18 @@ function minWidthUnder(lanes: Lane[], laneId: string, minLeaf: number): number {
  * A split into columns sums its parts: those cells stand beside one another. A split into rows
  * takes the widest row, not the sum of the rows below it: Dev and Test stacked under In Progress
  * share the same horizontal room, and counting every cell in both rows once made one column five
- * leaf widths wide when it only ever shows three at a time.
+ * leaf widths wide when it only ever shows three at a time. A folded lane claims no leaf unit:
+ * its rail is its own fixed width, so its parent releases the share it no longer needs.
  */
-function widthUnitsUnder(lanes: Lane[], laneId: string): number {
+function widthUnitsUnder(
+  lanes: Lane[],
+  laneId: string,
+  collapsed: Readonly<Record<string, boolean>> = {},
+): number {
+  if (collapsed[laneId]) return 0
   const kids = childrenOf(lanes, laneId)
   if (kids.length === 0) return 1
-  const units = kids.map((k) => widthUnitsUnder(lanes, k.id))
+  const units = kids.map((k) => widthUnitsUnder(lanes, k.id, collapsed))
   const lane = lanes.find((l) => l.id === laneId)
   return (lane?.orientation ?? 'columns') === 'rows'
     ? Math.max(...units)
@@ -223,12 +248,15 @@ function rootTrack(
   collapsed: boolean,
   miniLayout: boolean,
   minLeaf: number,
+  collapsedLanes: Readonly<Record<string, boolean>> = {},
 ): { track: string; min: number } {
   if (held != null) return { track: `${held}px`, min: held }
-  if (collapsed) return { track: '36px', min: 36 }
-  const min = minWidthUnder(lanes, lane.id, minLeaf) + TOP_COLUMN_BORDER_PX
+  if (collapsed) return { track: `${ROOT_RAIL_PX}px`, min: ROOT_RAIL_PX }
+  const min = minWidthUnder(lanes, lane.id, minLeaf, collapsedLanes) + TOP_COLUMN_BORDER_PX
   if (miniLayout) return { track: 'minmax(max-content, 1fr)', min }
-  const units = widthUnitsUnder(lanes, lane.id)
+  const units = widthUnitsUnder(lanes, lane.id, collapsedLanes)
+  // Every cell is folded: the column keeps only its rails and its own header, with no leaf share.
+  if (units === 0) return { track: `minmax(${min}px, max-content)`, min }
   return { track: `minmax(${min}px, ${units}fr)`, min }
 }
 
@@ -952,16 +980,18 @@ export function LaneBox({
                         // leaf column equally sized, with the per-leaf floor below.
                         if (isRoot) {
                           if (handheld) return 'minmax(min-content, 1fr)'
-                          return rootTrack(lanes, k, undefined, false, miniLayout, minLeaf).track
+                          return rootTrack(lanes, k, undefined, false, miniLayout, minLeaf, ctx.collapsedLanes).track
                         }
                         if (handheld) return 'minmax(var(--split-floor, 196px), 1fr)'
                         // A split's cells share in proportion to the side-by-side leaves
                         // inside them: a simple cell takes one share and a cell that is itself
                         // split into columns takes as many shares as it shows at once. Every
-                        // leaf keeps the level's own floor, gaps included, so a nested split can
-                        // never be squeezed under its cards and clipped by the parent column.
-                        const units = widthUnitsUnder(lanes, k.id)
-                        return `minmax(${minWidthUnder(lanes, k.id, minLeaf)}px, ${units}fr)`
+                        // open leaf keeps the level's own floor, gaps included, so a nested split
+                        // can never be squeezed under its cards and clipped by the parent column.
+                        // A folded leaf keeps only its rail, and gives its share back.
+                        const units = widthUnitsUnder(lanes, k.id, ctx.collapsedLanes)
+                        const min = minWidthUnder(lanes, k.id, minLeaf, ctx.collapsedLanes)
+                        return units === 0 ? `minmax(${min}px, max-content)` : `minmax(${min}px, ${units}fr)`
                       })
                       .join(' '),
                     // Below the summed floors the board scrolls sideways rather than
@@ -979,6 +1009,7 @@ export function LaneBox({
                                     Boolean(ctx.collapsedLanes[k.id]),
                                     miniLayout,
                                     minLeaf,
+                                    ctx.collapsedLanes,
                                   ).min,
                                 0,
                               ) +
@@ -1001,7 +1032,7 @@ export function LaneBox({
                 data-lane-col={k.id}
                 style={
                   miniLayout && !ctx.collapsedLanes[k.id]
-                    ? { minWidth: minWidthUnder(lanes, k.id, minLeaf) }
+                    ? { minWidth: minWidthUnder(lanes, k.id, minLeaf, ctx.collapsedLanes) }
                     : undefined
                 }
                 className={cn(

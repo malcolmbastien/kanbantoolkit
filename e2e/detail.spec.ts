@@ -154,6 +154,30 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   expect(cardBox.height, 'an initiative Summary is close to a card Summary’s height').toBeLessThanOrEqual(80)
 })
 
+test('an initiative keeps its people below the progress reading at Full and Summary', async ({ page }) => {
+  await openBoard(page)
+  const initiative = page.locator('[data-card-id="init-billing"]')
+  const assertPeopleInFoot = async (detail: 'full' | 'summary') => {
+    await expect(initiative).toHaveAttribute('data-card-detail', detail)
+    const progress = initiative.locator('[data-stage-progress]')
+    const progressRow = initiative.locator('[data-summary-progress], [data-child-pips]').first()
+    const footer = initiative.locator('[data-card-footer]')
+    const person = footer.locator('[title="Diego Santos"]')
+    await expect(progress).toBeVisible()
+    await expect(footer).toBeVisible()
+    await expect(person).toBeVisible()
+    await expect(initiative.locator('[title="Diego Santos"]')).toHaveCount(1)
+    const progressBox = (await progress.boundingBox())!
+    const footerBox = (await footer.boundingBox())!
+    expect(footerBox.y).toBeGreaterThanOrEqual(progressBox.y + progressBox.height - 1)
+    if (detail === 'summary') await expect(progressRow).toBeVisible()
+  }
+
+  await assertPeopleInFoot('full')
+  await choose(page, 'Summary')
+  await assertPeopleInFoot('summary')
+})
+
 test('a blocked card with no reason keeps the badge, not an empty reason box', async ({ page }) => {
   await openBoard(page)
   const card = page.locator('[data-card-id="st-pricing-experiment"]')

@@ -147,16 +147,15 @@ export function BoardSummary({
     const now = Date.now()
     const only = onlyKey === null ? null : new Set(onlyKey.split(',').filter(Boolean))
     const found = new Map<string, HealthFlagInfo[]>()
-    // One model for every initiative on this board: the rules ask the same questions of the same
-    // graph, so they should not each re-index it.
-    const model = buildBoardModel({ items, edges, links, placements, lanes })
     for (const c of items) {
       if (!isInitiativeItem(c, issueTypes)) continue
       if (only && !only.has(c.id)) continue
-      found.set(c.id, initiativeHealth(c.id, { items, edges, links, placements, lanes }, now, model).flags)
+      found.set(c.id, initiativeHealth(c.id, graph, now, model).flags)
     }
     return found
-  }, [items, edges, links, placements, lanes, issueTypes, today, onlyKey])
+    // `graph` is rebuilt each render; the model captures the data arrays that matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, items, issueTypes, today, onlyKey])
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
   const typeOf = (typeId: string): IssueType => typeIndex.get(typeId) ?? unknownIssueType(typeId)
 
@@ -197,12 +196,14 @@ export function BoardSummary({
           // they read through placements. An initiative the work below has rolled out of the cell
           // it was arranged in has no rank left to read; `initiativeRanks` decides where it reads
           // instead of dropping it, which is what this filtering used to do by hand.
-          const graph = { items, edges, links, placements, lanes }
-          const byCell = initiativeRanks(graph, boardId, section.id, initiatives, flows)
+          const byCell = initiativeRanks(graph, boardId, section.id, initiatives, flows, model)
           // The badge reads the column, not the view: narrowing the flow changes what is *shown*,
           // and never the load the cell carries. Two walks, because the two answers differ exactly
           // when a filter is on — and only then.
-          const held = initiativeRanks(graph, boardId, section.id, allInitiatives, flows)
+          const held =
+            onlyIds === undefined
+              ? byCell
+              : initiativeRanks(graph, boardId, section.id, allInitiatives, flows, model)
           const total = [...held.values()].reduce((n, rank) => n + rank.length, 0)
           // A section's load is the initiatives its work rolled into it, not the cards beneath
           // them. The badge already reads that number; the WIP warning reads the same one, so a
@@ -222,6 +223,7 @@ export function BoardSummary({
       initiatives,
       allInitiatives,
       flows,
+      model,
       interactive,
       onlyIds,
     ],

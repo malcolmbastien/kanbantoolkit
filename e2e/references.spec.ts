@@ -130,6 +130,27 @@ test('a description references a card with #, follows a rename, and derives ment
   await expect(panel).toHaveAttribute('aria-label', 'Card details: Rebuild the signup form')
 })
 
+test('the # picker starts with this board and searches the workspace once typing begins', async ({ page }) => {
+  await openBoard(page)
+  await openCard(page, 'st-signup-rebuild')
+  const panel = page.locator('[data-item-panel]')
+  const editor = panel.getByRole('textbox', { name: 'Description' })
+
+  await replaceDescription(page, panel, '#')
+  const picker = page.locator('[data-reference-picker][data-reference-kind="card"]')
+  await expect(picker).toBeVisible()
+  // Default suggestions are the active issues on Team Atlas, excluding this card and other boards.
+  await expect(picker.getByRole('option', { name: /Payment retries on soft decline/ })).toBeVisible()
+  await expect(picker.getByRole('option', { name: /SCIM provisioning spike/ })).toHaveCount(0)
+  await expect(picker.getByRole('option', { name: /Rebuild the signup form/ })).toHaveCount(0)
+
+  // Typing searches the whole workspace, so work on Team Nova is offered too.
+  await page.keyboard.type('SCIM')
+  await expect(picker.getByRole('option', { name: /SCIM provisioning spike/ })).toBeVisible()
+  await picker.getByRole('option', { name: /SCIM provisioning spike/ }).click()
+  await expect(editor.locator('[data-card-ref]')).toHaveText(/SCIM provisioning spike/)
+})
+
 test('a card mention chip shows its card mark and follows the target’s current status', async ({ page }) => {
   await openBoard(page)
   await openCard(page, 'st-signup-rebuild')

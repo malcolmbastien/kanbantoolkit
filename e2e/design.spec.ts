@@ -402,6 +402,120 @@ test('a nested split weights its parent cell and never clips the child columns',
   expect(Math.max(...widths) - Math.min(...widths), 'the nested leaves share one leaf width').toBeLessThanOrEqual(3)
 })
 
+test('a folded sub-column gives its width back to its parent column', async ({ page }) => {
+  await openBoard(page)
+  await page.evaluate((key) => {
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    const state = stored.state as {
+      flows: Array<{ id: string; boardId: string; name: string }>
+      lanes: Array<{
+        id: string
+        boardId: string
+        parentId: string | null
+        order: number
+        name: string
+        flowId: string
+        stage?: string
+        orientation?: string
+      }>
+      placements: Array<{ itemId: string; boardId: string; laneId: string }>
+    }
+    const flow = state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!
+    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'notStarted')!
+    const oldKids = state.lanes.filter((l) => l.parentId === notStarted.id).map((l) => l.id)
+    state.lanes = state.lanes.filter((l) => !oldKids.includes(l.id))
+    notStarted.orientation = 'columns'
+    state.lanes.push(
+      { id: 'fold-left', boardId: 'b-atlas', parentId: notStarted.id, order: 0, name: 'Left', flowId: flow.id },
+      { id: 'fold-right', boardId: 'b-atlas', parentId: notStarted.id, order: 1, name: 'Right', flowId: flow.id },
+    )
+    for (const p of state.placements) if (p.boardId === 'b-atlas' && oldKids.includes(p.laneId)) p.laneId = 'fold-left'
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, STORE_KEY)
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+  await expect(page.locator('[data-card-detail="full"]').first()).toBeVisible()
+
+  const measure = () =>
+    page.evaluate(() => {
+      const rootGrid = [...document.querySelectorAll<HTMLElement>('[data-lane-grid]')].find((grid) =>
+        grid.querySelector(':scope > [data-lane-col]'),
+      )
+      if (!rootGrid) return null
+      const columns = [...rootGrid.querySelectorAll<HTMLElement>(':scope > [data-lane-col]')].map((wrapper) => {
+        const lane = wrapper.querySelector<HTMLElement>(':scope > [role="treeitem"]')
+        const grid = lane ? [...lane.children].find((child) => child.getAttribute('role') === 'group') : null
+        const header = lane?.querySelector<HTMLElement>('[data-lane-header]')
+        return {
+          name: lane?.querySelector('[data-lane-name]')?.textContent?.trim() ?? '',
+          width: wrapper.getBoundingClientRect().width,
+          headerFits: header ? header.scrollWidth <= header.clientWidth + 1 : true,
+          cells: grid
+            ? [...grid.querySelectorAll<HTMLElement>(':scope > [data-lane-col]')].map((cell) => ({
+                id: cell.dataset.laneCol ?? '',
+                width: cell.getBoundingClientRect().width,
+              }))
+            : [],
+        }
+      })
+      return { columns }
+    })
+  const stage = (snapshot: NonNullable<Awaited<ReturnType<typeof measure>>>, name: string) =>
+    snapshot.columns.find((column) => column.name === name)!
+
+  const before = await measure()
+  expect(before).not.toBeNull()
+  const notStartedBefore = stage(before!, 'Not Started')
+  const doneBefore = stage(before!, 'Done')
+  expect(notStartedBefore.cells.map((cell) => cell.id)).toEqual(['fold-left', 'fold-right'])
+  expect(
+    notStartedBefore.width / doneBefore.width,
+    'the split column starts with two leaf shares of the row',
+  ).toBeGreaterThan(1.8)
+
+  await laneRegion(page, 'Right').getByTitle('Collapse column').first().click()
+  const strip = page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: 'Right' })
+  await expect(strip).toBeVisible()
+  const folded = await measure()
+  expect(folded).not.toBeNull()
+  const notStartedFolded = stage(folded!, 'Not Started')
+  const doneFolded = stage(folded!, 'Done')
+  const rightRail = notStartedFolded.cells.find((cell) => cell.id === 'fold-right')!
+  const leftOpen = notStartedFolded.cells.find((cell) => cell.id === 'fold-left')!
+  expect(rightRail.width, 'the folded sub-column is still a rail').toBeLessThan(50)
+  expect(leftOpen.width, 'the open sub-column keeps its Full floor').toBeGreaterThanOrEqual(279)
+  expect(
+    notStartedFolded.width,
+    'the parent releases the share the folded sub-column no longer needs',
+  ).toBeLessThan(notStartedBefore.width - 150)
+  expect(
+    notStartedFolded.width / doneFolded.width,
+    'the parent is now an open leaf plus its rail, not two leaf shares',
+  ).toBeLessThan(1.25)
+  expect(doneFolded.width, 'the freed width goes to the other top-level columns').toBeGreaterThan(doneBefore.width)
+
+  // Folding the other sub-column too leaves only the rails: the parent keeps its header readable
+  // and no leaf share, so it narrows again.
+  await laneRegion(page, 'Left').getByTitle('Collapse column').first().click()
+  await expect(page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: 'Left' })).toBeVisible()
+  const both = await measure()
+  expect(both).not.toBeNull()
+  const notStartedBoth = stage(both!, 'Not Started')
+  expect(notStartedBoth.cells.every((cell) => cell.width < 50), 'both cells are rails').toBe(true)
+  expect(notStartedBoth.width, 'rails take less room than rails plus an open leaf').toBeLessThan(notStartedFolded.width - 50)
+  expect(notStartedBoth.headerFits, 'the parent header still fits its narrowed column').toBe(true)
+
+  await page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: 'Left' }).getByTitle('Expand').first().click()
+  await page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: 'Right' }).getByTitle('Expand').first().click()
+  await expect(page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: /Left|Right/ })).toHaveCount(0)
+  const reopened = await measure()
+  expect(reopened).not.toBeNull()
+  const notStartedReopened = stage(reopened!, 'Not Started')
+  expect(Math.abs(notStartedReopened.width - notStartedBefore.width)).toBeLessThanOrEqual(2)
+  expect(notStartedReopened.cells.find((cell) => cell.id === 'fold-right')!.width).toBeGreaterThanOrEqual(279)
+})
+
 test('Mini fills the window with equal stage columns even with a nested split', async ({ page }) => {
   await openBoard(page)
   await page.evaluate((key) => {

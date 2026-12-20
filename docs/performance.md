@@ -37,6 +37,17 @@ Record, at 1,000 and 5,000 cards, at Full, Summary and Mini:
 - drag responsiveness: the gap between pointer move and the card following it;
 - memory after the board settles, and after visiting the dashboard and returning.
 
+## Switching detail on a huge board
+
+A card face is rebuilt when detail changes; there is no windowing, so the 800-item review board
+rebuilds about 18,000 nodes for Summary and 25,000 for Full. The card roots therefore carry **no
+CSS `transition`**: Tailwind v4's `transition` includes `display` and `content-visibility`, and
+leaving it on every card made a detail switch spend 300–600 ms in browser style/layout work. Without
+it, the same switch measured about 200 ms for Summary and 250 ms for Full in the production build
+(80–150 ms for Mini). The remaining cost is React/DOM creation; any further step needs lazy or
+windowed card faces, which the decision below still reserves for a profile that justifies the
+find-in-page, focus and drag trade-offs.
+
 ## The decision on windowing
 
 **No lane windowing yet.** A full board renders every card. Windowing is not a free optimisation: it

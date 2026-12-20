@@ -936,7 +936,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         onClick={openOnClick}
         onContextMenu={openOnContextMenu}
         className={cn(
-          'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs transition',
+          'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs',
           blocked ? 'bg-rose-50' : 'bg-surface',
           cardEdges,
           summary.done && 'bg-slate-50',
@@ -1103,7 +1103,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // wrap cannot push its own width up through the column's min-content and widen the whole
           // flow; and the row can ask how wide it is, so a narrow one gives its words to the title
           // and keeps the due day as a toned icon.
-          'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pl-3 pr-1.5 text-left shadow-xs transition pointer-coarse:min-h-[40px]',
+          'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pl-3 pr-1.5 text-left shadow-xs pointer-coarse:min-h-[40px]',
           blocked ? 'bg-rose-50' : 'bg-surface',
           cardEdges,
           summary.done && 'bg-slate-50',
@@ -1239,7 +1239,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           if (e.key === 'Enter' || e.key === ' ') closeHover()
         }}
         className={cn(
-          'relative h-6 w-6 shrink-0 rounded-md border-2 transition',
+          'relative h-6 w-6 shrink-0 rounded-md border-2',
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert ? 'cursor-default' : 'cursor-pointer hover:brightness-95',
@@ -1284,11 +1284,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     // the aggregate rules. The initiative's own late start, when it has one, is the only warning
     // badge this face draws, in the top-right slot Blocked uses — and Blocked supersedes it.
 
-    // The foot is a band for what a reader acts on: the promise, the link, the finished stamp.
-    // People alone do not earn a rule and a second surface, so on an initiative with nothing else
-    // at its foot they sit at the end of the progress row and no band is drawn.
-    const footBand = Boolean(item.dueDate) || Boolean(summary.done) || hasExternalLink(item)
-    const peopleInRow = !footBand && assignees.length > 0
+    // The foot is a band for what a reader acts on: the promise, the link, the finished stamp
+    // and the people. People sit there at Summary and Full alike — below the progress bar — even
+    // when they are the only thing in the foot.
+    const footBand = Boolean(item.dueDate) || Boolean(summary.done) || hasExternalLink(item) || assignees.length > 0
 
     return (
       <div
@@ -1325,7 +1324,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         className={cn(
           // `@container` lets the card shed detail as its column narrows (see the `@[Npx]:`
           // variants below) instead of overflowing a customised flow.
-          '@container group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
+          '@container group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm',
           blocked ? 'bg-rose-50' : 'bg-surface',
           cardEdges,
           summary.done && 'bg-slate-50',
@@ -1404,7 +1403,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           {/* What is below it, and how far along: the children's own stages as pips, then the
               rollup. The pips say it on their own — a count beside them only repeated what the
               colours already show. The bar underneath is the same number, wider. */}
-          {(pips.length > 0 || pct !== undefined || peopleInRow) && (
+          {(pips.length > 0 || pct !== undefined) && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro leading-4 text-slate-600">
               {pips.length > 0 ? (
                 <span data-child-pips className="flex items-center gap-1">
@@ -1414,20 +1413,17 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                   {pips.length > MAX_PIPS && <span className="font-semibold text-slate-600">+{pips.length - MAX_PIPS}</span>}
                 </span>
               ) : null}
-              {(pct !== undefined || peopleInRow) && (
+              {pct !== undefined && (
                 <span className="ml-auto flex shrink-0 items-center gap-2">
-                  {pct !== undefined && (
-                    // One step under the title, as it was before the title came down a step: the
-                    // number is the initiative's reading, and the title is still what it is called.
-                    <span
-                      className="text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
-                      data-percent-tone={pct >= 100 ? 'done' : pct > 0 ? 'moving' : 'none'}
-                      title="Share of the work below that is done"
-                    >
-                      {pct}%
-                    </span>
-                  )}
-                  {peopleInRow && <CardPeople people={assignees} />}
+                  {/* One step under the title, as it was before the title came down a step: the
+                      number is the initiative's reading, and the title is still what it is called. */}
+                  <span
+                    className="text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
+                    data-percent-tone={pct >= 100 ? 'done' : pct > 0 ? 'moving' : 'none'}
+                    title="Share of the work below that is done"
+                  >
+                    {pct}%
+                  </span>
                 </span>
               )}
             </div>
@@ -1531,7 +1527,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         // row, not a rail: a coloured edge on every card competed with the one edge that matters,
         // the rose rail of a blocked card. What is loud on a card is its state, not its type.
         // No floor: the card is as tall as what it says, so a card with little to say is short.
-        'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm transition',
+        'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm',
         blocked ? 'bg-rose-50' : 'bg-surface',
         cardEdges,
         summary.done && 'bg-slate-50',

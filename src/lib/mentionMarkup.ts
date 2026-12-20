@@ -1,3 +1,4 @@
+import type { ReferenceResolvers } from '@/domain/references'
 import type { User } from '@/domain/types'
 import { renderMarkdown } from './markdown'
 import { USER_MENTION_PILL } from './referenceMarkup'
@@ -23,8 +24,9 @@ export function renderCommentMarkdown(
   markdown: string,
   mentionIds: readonly string[],
   users: readonly User[],
+  resolvers?: ReferenceResolvers,
 ): string {
-  const html = renderMarkdown(markdown)
+  const html = renderMarkdown(markdown, resolvers)
   if (!mentionIds.length || typeof document === 'undefined') return html
 
   const names = mentionIds

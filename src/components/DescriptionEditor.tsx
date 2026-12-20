@@ -17,6 +17,7 @@ import { STAGE_LABELS } from '@/domain/lanes'
 import { statusStageOf } from '@/domain/derive'
 import { htmlToMarkdown, safeMarkdownUrl } from '@/lib/richText'
 import {
+  cardReferenceMatches,
   referenceQueryAt,
   type ReferenceKind,
   type ReferenceResolvers,
@@ -326,15 +327,15 @@ export function DescriptionEditor({
         const placement = state.placements.find((candidate) => candidate.itemId === id)
         return state.boards.find((board) => board.id === placement?.boardId)?.name
       }
-      matches = state.items
-        .filter((item) => item.id !== itemId && !item.archived && item.title.toLowerCase().includes(needle))
-        .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
-        .slice(0, 8)
-        .map((item) => ({
-          id: item.id,
-          label: item.title,
-          sub: boardNameOf(item.id),
-        }))
+      matches = cardReferenceMatches(state.items, state.placements, {
+        query: trigger.query,
+        currentItemId: itemId,
+        boardId: state.boardId,
+      }).map((item) => ({
+        id: item.id,
+        label: item.title,
+        sub: boardNameOf(item.id),
+      }))
     }
     if (!matches.length) {
       setSuggestion(null)

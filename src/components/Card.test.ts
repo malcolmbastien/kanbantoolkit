@@ -121,10 +121,10 @@ describe('card face — an initiative’s foot', () => {
   /** The progress row: from the percentage's own title up to the bar that follows it. */
   const row = (html: string) => html.slice(html.indexOf('Share of the work below'), html.indexOf('data-stage-progress'))
 
-  it('draws no band for people alone, and keeps them on the progress row', () => {
+  it('draws the foot band for people alone, below the progress reading', () => {
     const html = draw()
-    expect(html).not.toContain('data-card-footer')
-    expect(row(html)).toContain('title="Ada Park"')
+    expect(band(html)).toContain('title="Ada Park"')
+    expect(row(html)).not.toContain('title="Ada Park"')
     // Once, not in two places.
     expect(html.match(/title="Ada Park"/g)).toHaveLength(1)
   })
@@ -152,11 +152,11 @@ describe('card face — an initiative’s foot', () => {
     expect(bare).toContain('25%')
   })
 
-  it('keeps the people of an initiative with nothing below it, still without a band', () => {
-    // No pips and no percentage: the row exists for the faces alone.
+  it('keeps the people of an initiative with nothing below it, in the foot band beneath the reading', () => {
+    // No pips and no percentage: the foot still holds the people, below where the reading would sit.
     const html = draw({ summary: { ...summary, checklist: undefined } })
-    expect(html).not.toContain('data-card-footer')
-    expect(html).toContain('title="Ada Park"')
+    expect(band(html)).toContain('title="Ada Park"')
+    expect(row(html)).not.toContain('title="Ada Park"')
   })
 
   it('leaves a card’s own foot as it was: people alone are still a band there', () => {
@@ -334,5 +334,22 @@ describe('card face — exit criteria indicator', () => {
     expect(mini).not.toContain('data-card-marker="exit-criteria"')
     expect(mini).not.toContain('data-card-exit-criteria-list')
     expect(mini).toContain('Exit criteria 1 of 2 ticked')
+  })
+})
+
+describe('card face — detail switches stay cheap', () => {
+  const draw = (detail: 'mini' | 'compact' | 'summary' | 'full') =>
+    renderToStaticMarkup(createElement(Card, props({ detail })))
+
+  it('carries no CSS transition on the card root at any detail level', () => {
+    // Tailwind's `transition` lists display and content-visibility among its properties. On a
+    // board of hundreds of cards, switching detail with it on every root made the browser
+    // re-enter transition/style work for every card; hover styling needs no root transition.
+    for (const detail of ['mini', 'compact', 'summary', 'full'] as const) {
+      const html = draw(detail)
+      const root = html.slice(0, html.indexOf('>') + 1)
+      expect(root, detail).toContain(`data-card-detail="${detail}"`)
+      expect(root, detail).not.toMatch(/\btransition\b/)
+    }
   })
 })

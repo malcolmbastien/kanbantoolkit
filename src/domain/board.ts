@@ -1,8 +1,9 @@
-import { decompositionChildren, decompositionParent, descendants, rollupOf, type Graph } from './derive'
+import { decompositionChildren, decompositionParent, descendants, rollupOf, type Graph, type RollupBucket } from './derive'
 import { withFreshCriterionIds } from './exitCriteria'
-import { childrenOf, leafLanes, leavesUnder, placementsInOrder, rootLane } from './lanes'
+import { childrenOf, leafLanes, leavesUnder, rootLane } from './lanes'
 import { cardsFlows, initiativesFlow } from './flows'
 import { templateFlowsInOrder } from './template'
+import type { BoardModel } from './boardModel'
 import type { Board, BoardBand, BoardFlow, BoardTemplate, InitiativeType, IssueType, Item, Lane, Placement, Tag } from './types'
 
 /** The kinds a board offers, in the order it lists them. An absent list is simply empty. */
@@ -517,14 +518,16 @@ export function initiativeCellOf(
   boardId: string,
   graph: Graph,
   flows: BoardFlow[],
+  known?: { bucket?: RollupBucket; placement?: Placement },
 ): { sectionId: string; cellId: string } | undefined {
   const flow = initiativesFlow(flows, boardId)
   const root = flow ? rootLane(graph.lanes, flow.id) : undefined
   if (!root) return undefined
-  const section = childrenOf(graph.lanes, root.id).find((l) => l.stage === rollupOf(itemId, graph).bucket)
+  const bucket = known?.bucket ?? rollupOf(itemId, graph).bucket
+  const section = childrenOf(graph.lanes, root.id).find((l) => l.stage === bucket)
   if (!section) return undefined
   const cells = leavesUnder(graph.lanes, section.id)
-  const placement = graph.placements.find((p) => p.itemId === itemId && p.boardId === boardId)
+  const placement = known?.placement ?? graph.placements.find((p) => p.itemId === itemId && p.boardId === boardId)
   const cellId = placement && cells.some((c) => c.id === placement.laneId) ? placement.laneId : cells[0]?.id
   return cellId ? { sectionId: section.id, cellId } : undefined
 }
@@ -552,25 +555,47 @@ export function initiativeRanks(
   /** The board's initiatives — exactly the set the surface shows, from `boardInitiatives`. */
   initiatives: Item[],
   flows: BoardFlow[],
+  model?: BoardModel,
 ): Map<string, Item[]> {
   const cells = leavesUnder(graph.lanes, sectionId)
   const byCell = new Map<string, Item[]>(cells.map((c) => [c.id, []]))
-  const here = new Set(
-    initiatives
-      .filter((i) => initiativeCellOf(i.id, boardId, graph, flows)?.sectionId === sectionId)
-      .map((i) => i.id),
-  )
+  const itemsById = model?.itemsById ?? new Map(graph.items.map((i) => [i.id, i]))
+  const placementByItem = new Map<string, Placement>()
+  for (const p of graph.placements) {
+    if (p.boardId === boardId && !placementByItem.has(p.itemId)) placementByItem.set(p.itemId, p)
+  }
+  const here = new Map<string, string | undefined>()
+  for (const i of initiatives) {
+    const placement = placementByItem.get(i.id)
+    const at = initiativeCellOf(i.id, boardId, graph, flows, {
+      ...(model ? { bucket: model.rollup.get(i.id)?.bucket } : {}),
+      ...(placement ? { placement } : {}),
+    })
+    if (at?.sectionId === sectionId) here.set(i.id, at.cellId)
+  }
+  // Group placements by lane once, keeping each lane's own order as `placementsInOrder` does
+  // before applying ranks, so an unranked placement keeps its arrival order without rescanning
+  // the whole placements array for every cell of every section.
+  const byLane = new Map<string, Array<{ p: Placement; i: number }>>()
+  for (const p of graph.placements) {
+    const list = byLane.get(p.laneId)
+    if (list) list.push({ p, i: list.length })
+    else byLane.set(p.laneId, [{ p, i: 0 }])
+  }
   for (const cell of cells) {
-    for (const pl of placementsInOrder(graph.placements, cell.id)) {
-      if (!here.has(pl.itemId)) continue
-      const item = graph.items.find((i) => i.id === pl.itemId)
+    const all = byLane.get(cell.id)
+    if (!all) continue
+    const ordered = all.filter(({ p }) => here.has(p.itemId))
+    ordered.sort((a, b) => (a.p.rank ?? a.i) - (b.p.rank ?? b.i))
+    for (const { p: pl } of ordered) {
+      const item = itemsById.get(pl.itemId)
       if (item) byCell.get(cell.id)!.push(item)
     }
   }
   const arranged = new Set([...byCell.values()].flat().map((i) => i.id))
   for (const i of initiatives) {
     if (!here.has(i.id) || arranged.has(i.id)) continue
-    const cellId = initiativeCellOf(i.id, boardId, graph, flows)?.cellId
+    const cellId = here.get(i.id)
     const rank = cellId ? byCell.get(cellId) : undefined
     if (rank) rank.push(i)
   }

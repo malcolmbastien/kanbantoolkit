@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cardReferenceMarkdown,
+  cardReferenceMatches,
   cardReferenceReading,
   displayReferences,
   parseReferenceTarget,
@@ -11,7 +12,7 @@ import {
   referenceTokens,
   userMentionMarkdown,
 } from './references'
-import type { Item } from './types'
+import type { Item, Placement } from './types'
 
 const item = (id: string, title: string, extra: Partial<Item> = {}): Item => ({
   id,
@@ -19,6 +20,46 @@ const item = (id: string, title: string, extra: Partial<Item> = {}): Item => ({
   typeId: 't-story',
   createdAt: 0,
   ...extra,
+})
+
+describe('cardReferenceMatches', () => {
+  const placement = (boardId: string, itemId: string): Placement => ({
+    id: `${boardId}:${itemId}`,
+    boardId,
+    itemId,
+    laneId: 'lane',
+  })
+  const atlas = item('atlas-card', 'Atlas billing')
+  const atlasSecond = item('atlas-second', 'Atlas onboarding')
+  const nova = item('nova-card', 'Nova billing migration')
+  const archived = item('old-card', 'Atlas archived billing', { archived: true })
+  const items = [atlas, atlasSecond, nova, archived]
+  const placements = [placement('b-atlas', 'atlas-card'), placement('b-atlas', 'atlas-second'), placement('b-nova', 'nova-card')]
+
+  it('defaults an empty query to the active cards placed on that board', () => {
+    expect(cardReferenceMatches(items, placements, { query: '', boardId: 'b-atlas' }).map((i) => i.id)).toEqual([
+      'atlas-card',
+      'atlas-second',
+    ])
+  })
+
+  it('searches the whole workspace once a query is typed, keeping the current card out', () => {
+    expect(
+      cardReferenceMatches(items, placements, { query: 'billing', boardId: 'b-atlas', currentItemId: 'atlas-card' }).map(
+        (i) => i.id,
+      ),
+    ).toEqual(['nova-card'])
+  })
+
+  it('does not offer archived cards even when their title matches', () => {
+    expect(cardReferenceMatches(items, placements, { query: 'archived', boardId: 'b-atlas' })).toEqual([])
+  })
+
+  it('falls back to the current card’s board when no board is passed', () => {
+    expect(cardReferenceMatches(items, placements, { query: '', currentItemId: 'atlas-card' }).map((i) => i.id)).toEqual([
+      'atlas-second',
+    ])
+  })
 })
 
 describe('inline references in descriptions', () => {

@@ -159,10 +159,12 @@ task-master list            # terminal 2
   (`Mentions` / `Mentioned by` in Relationships) and description tags in
   **My work** are derived from the descriptions — never a copied link table — and neither affects
   status, rollup, dependencies, WIP, blocking or flow metrics. Comments keep `@Name` plus their
-  `mentions` ids. The description `#` picker opens on the symbol, suggests active cards other than
-  the card being edited (never archived ones), filters by title, and Escape closes it alone; `# `
-  at the start of a line stays the heading shortcut. Search reads the chip labels, never the stored
-  ids.
+  `mentions` ids, and may carry the same `card:` links for `#` issue references. The `#` picker in
+  a description or comment opens on the symbol: an empty query offers only active cards on the
+  board in view (other than the card being edited), and typing widens it to every matching active
+  card across the workspace; archived cards are never offered. Escape closes it alone; `# ` at the
+  start of a description line stays the heading shortcut. Search reads the chip labels, never the
+  stored ids.
 - **Issue types are labels + colour + an optional icon.** The icon is a key into the curated set
   (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour; absent or unknown draws
   nothing, and it affects nothing derived. Columns come from a board's lane tree, never from
@@ -233,7 +235,11 @@ task-master list            # terminal 2
   when their floors fit — stacked rows must never add up into a giant column or wrap the board past
   the window. Nested splits share a parent cell by those width units and carry their own leaf
   floors plus gaps (`minWidthUnder`), so a split inside a split never squeezes or clips its child
-  columns.
+  columns. At those levels a folded sub-lane gives its width back: a folded column or subcolumn
+  contributes only its rail, not a leaf unit, and a folded row does not set its parent's width —
+  the widest open row does — so the parent narrows and the freed width goes to the other columns.
+  Expanding restores the share; at Mini on a wide window the four top-level stage columns keep
+  their equal shares.
 - **The initiatives flow.** A typed column of the **initiatives** flow is a **section** of a
   board's initiatives flow and its leaves are its **cells**. An initiative's section is
   *derived* — `rollupOf` picks the section whose stage matches its bucket — while its cell is
@@ -423,7 +429,9 @@ task-master list            # terminal 2
   An own late start is **Late start** (the initiative's target start passed while its derived
   section is Backlog or Not Started) and is distinct from the below-work **N late start** flag.
   A completed or archived initiative raises no own warnings; card faces filter `own*` flags so the
-  compact face keeps its own due/late-start vocabulary.
+  compact face keeps its own due/late-start vocabulary. On initiative cards the people sit in the
+  foot beneath the progress reading at Summary and Full alike — a foot with only people is still
+  drawn — so the two densities read the same rows in the same order.
 - **An error report is about the code, never the workspace.** `POST /api/errors` accepts a
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the

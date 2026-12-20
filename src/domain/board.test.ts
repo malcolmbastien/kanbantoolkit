@@ -19,6 +19,7 @@ import {
   initiativeCellOf,
   initiativeRanks,
 } from './board'
+import { buildBoardModel } from './boardModel'
 import {
   canRemoveTemplateFlow,
   templateAddFlow,
@@ -856,6 +857,19 @@ describe('initiativeRanks — a section reads every initiative whose rollup put 
     expect(boardInitiatives(g, 'b-mine', types).map((i) => i.id)).toEqual(['b', 'a'])
     expect(rollupOf('a', g).bucket).toBe('notStarted')
     expect(rankOf(g, 'sec-ns', 'sec-ns')).toEqual(['a', 'b'])
+  })
+
+  it('reads the same ranks from a shared BoardModel, without rescanning per initiative', () => {
+    const g = graphOf(
+      [item('a', INIT), item('b', INIT), item('card-a', STORY), item('card-b', STORY)],
+      [edge('a', 'card-a'), edge('b', 'card-b')],
+      [at('b', 'sec-backlog'), at('a', 'sec-ns'), at('card-b', 'cards-ns'), at('card-a', 'cards-ns')],
+    )
+    const model = buildBoardModel(g)
+    const initiatives = boardInitiatives(g, 'b-mine', types)
+    const direct = initiativeRanks(g, 'b-mine', 'sec-ns', initiatives, mineFlows)
+    const shared = initiativeRanks(g, 'b-mine', 'sec-ns', initiatives, mineFlows, model)
+    expect([...shared.get('sec-ns')!].map((i) => i.id)).toEqual([...direct.get('sec-ns')!].map((i) => i.id))
   })
 })
 describe('boardInitiatives — the one set every initiative surface reads', () => {

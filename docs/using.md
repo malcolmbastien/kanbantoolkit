@@ -296,9 +296,11 @@ an external link to where the work lives elsewhere; the creator is recorded and 
 Select words in the description and the toolbar formats them in place while the field still stores Markdown. Markdown shortcuts work as you
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``
 are recognised as they close. Typing `@` in the description offers a teammate to tag, and `#`
-opens the searchable card picker at once, offering active cards only and filtering by title as you
-type; Escape closes the picker without closing the card, and `# ` at the start of a line still
-makes a heading. Each choice is an inline chip that keeps the target’s stable id and follows its
+opens the searchable card picker at once: with nothing typed it lists the active cards on the board
+you are viewing, other than the card itself, and once you type it searches every matching active
+card across the workspace; archived cards are never offered. Escape closes the picker without
+closing the card, and `# ` at the start of a line still makes a heading. Each choice is an inline
+chip that keeps the target’s stable id and follows its
 current name or title after a rename. A card chip also wears a small card mark and a live badge for
 the target’s current stage — Backlog, Not Started, In Progress or Done — updating as the card moves
 (or as its work rolls up on an initiative); clicking a card chip opens that card, including from
@@ -318,11 +320,14 @@ cell or delivery day.
 *The side drawer, with the board still behind it: the fields in Overview, the conversation in
 Comments, the parent in Relationships, and the Flow reading and changes in Flow & History.*
 
-A comment is written at the bottom of **Comments**, and typing `@` offers a teammate to mention.
-Mentions are flat: there are no replies and no threads. The person is recorded on the comment and
-shown as a pill in the sentence, and the comment appears under **Mentions** in **My work**. Clicking the mention opens the card on
-**Comments** with that comment in view; the dismiss control beside it hides the notification for you
-without changing the comment.
+A comment is written at the bottom of **Comments**, and typing `@` offers a teammate to mention
+while `#` offers an issue to reference. The `#` picker starts with the active cards on the board in
+view and searches the whole workspace once you type; choosing one keeps the readable title in the
+composer and posts a linked chip that opens that card, including on another board. Mentions are
+flat: there are no replies and no threads. The person is recorded on the comment and shown as a pill
+in the sentence, and the comment appears under **Mentions** in **My work**. Clicking the mention
+opens the card on **Comments** with that comment in view; the dismiss control beside it hides the
+notification for you without changing the comment.
 
 A teammate tagged with `@` in a card description also appears under **Mentions** in **My work**,
 marked **Description**; clicking it opens the card on **Overview**. Dismissing it hides that row

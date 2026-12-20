@@ -898,17 +898,18 @@ Comment mentions SHALL keep their existing behaviour.
 
 ### Requirement: The card picker opens on # and offers active cards only
 
-Typing `#` in a description SHALL open the searchable card picker immediately, even before a query.
-The picker SHALL offer active cards other than the card being edited and SHALL NOT suggest archived
-cards; typing filters by title. Escape SHALL close the picker without changing the text or closing
-the drawer, and `# ` at the start of a line SHALL still start a heading. A reference to a card later
-archived SHALL remain readable.
+Typing `#` in a description SHALL open the card picker immediately, even before a query. With an
+empty query it SHALL offer only active cards placed on the board in view, other than the card being
+edited; once a non-whitespace query is typed it SHALL search every active matching card in the
+workspace by title, never archived cards. Escape SHALL close the picker without changing the text or
+drawer, `# ` still starts a heading, and a later-archived reference stays readable.
 
 #### Scenario: Picker opens and filters
 
-- **WHEN** a person types `#` in a description
-- **THEN** the picker is shown at once with active cards
-- **AND** typing narrows it by title
+- **WHEN** a person types `#` in a description on a board
+- **THEN** the picker opens at once with active cards placed on that board
+- **AND** archived cards, cards on other boards and the card being edited are not shown
+- **AND** typing text searches every matching active card across the workspace, while archived cards stay out
 
 #### Scenario: Archived card is not offered
 
@@ -1541,3 +1542,97 @@ open row absorbs leftover height so a folded last row keeps the same inset at th
 
 - **WHEN** the person expands a folded row or column
 - **THEN** its cards or child cells return
+
+### Requirement: An initiative keeps its people in the foot beneath the progress reading
+
+At **Summary** and **Full** detail an initiative card SHALL show its assigned people in the footer
+band beneath the progress bar and percentage. When people are the only content in that footer, the
+band SHALL still be drawn. People SHALL appear once, in the footer, and never on the progress row.
+A regular card’s foot SHALL stay as it was.
+
+#### Scenario: An initiative at Full
+
+- **WHEN** an initiative card with people and a progress reading is shown at **Full**
+- **THEN** its people sit in the footer band below the progress bar and percentage
+- **AND** the progress row does not repeat them
+
+#### Scenario: An initiative at Summary
+
+- **WHEN** the same initiative is shown at **Summary**
+- **THEN** its people sit in the footer band below the progress bar and percentage
+- **AND** the progress row does not repeat them
+
+#### Scenario: People are the only footer content
+
+- **WHEN** an initiative has people but no due date, link, Done stamp or other footer content
+- **THEN** the footer band is still drawn and holds the people
+
+### Requirement: A folded column or subcolumn releases its width to its parent
+
+At Compact, Summary and Full detail, a folded column or subcolumn SHALL count only its rail in its
+parent’s width, not a leaf column’s share. The parent column SHALL narrow to its open leaves plus
+the folded rails, and the freed width SHALL go to the other columns. When every cell is folded,
+the column SHALL keep its rails and its header without a leaf share. Expanding SHALL restore the
+width.
+
+#### Scenario: Folding a sub-column
+
+- **WHEN** a person folds one subcolumn of a top-level column split into two side-by-side leaves
+- **THEN** the folded subcolumn is a narrow rail
+- **AND** the parent column narrows to one open leaf plus the rail
+- **AND** the other top-level columns take the freed width
+
+#### Scenario: Folding every sub-column
+
+- **WHEN** every subcolumn of a split column is folded
+- **THEN** the parent column keeps only its rails and enough width for its header
+- **AND** it takes no leaf share of the row
+
+#### Scenario: Expanding a sub-column
+
+- **WHEN** the person expands a folded subcolumn
+- **THEN** its leaf share returns and the parent column widens again
+
+#### Scenario: Mini on a wide window
+
+- **WHEN** a person folds a cell inside a split column at Mini on a wide window
+- **THEN** the four top-level stage columns keep their equal shares
+- **AND** the open cells inside the split column take the folded cell’s room
+
+### Requirement: A folded row does not set its parent’s width
+
+At Compact, Summary and Full detail, a folded row SHALL NOT set its parent’s width; the widest
+open row SHALL. Expanding the row SHALL make it count again.
+
+#### Scenario: Folding the widest row
+
+- **WHEN** one row of a rows split is folded
+- **THEN** its parent’s width follows the widest row that is still open
+- **AND** the folded row does not hold the parent at its former width
+
+#### Scenario: Expanding a folded row
+
+- **WHEN** the person expands the folded row
+- **THEN** its width counts again
+
+### Requirement: A comment offers # issue references with the board-first picker
+
+Typing `#` in a comment SHALL open the same issue picker, offering active cards on the board in view
+until a query is typed and workspace-wide matches after that. Choosing a card SHALL keep its readable
+title in the composer and post a linked card reference; the comment SHALL draw a card chip, and
+clicking that chip SHALL open the referenced card on its own board.
+
+#### Scenario: Referencing an issue in a comment
+
+- **WHEN** a person types `#` in a comment
+- **THEN** the picker lists active cards on the board in view, excluding the current card and archived cards
+
+#### Scenario: Searching beyond the board in a comment
+
+- **WHEN** the person types a query matching work on another board
+- **THEN** that workspace card is offered and choosing it inserts its title in the comment composer
+
+#### Scenario: Opening a referenced issue from a comment
+
+- **WHEN** the person sends the comment and clicks the card chip it draws
+- **THEN** the referenced card opens, including when it lives on another board

@@ -68,3 +68,32 @@ test('a comment mentions a teammate, and the mention comes back in My work', asy
   await dismiss.click()
   await expect(myWork.locator('[data-my-work-mentions]')).toHaveCount(0)
 })
+
+
+test('a comment references an issue with #, starting on this board and searching the workspace', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Comments', exact: true }).click()
+  const note = panel.getByLabel('Write a comment')
+
+  await note.fill('#')
+  const picker = panel.locator('[data-reference-picker][data-reference-kind="card"]')
+  await expect(picker).toBeVisible()
+  await expect(picker.getByRole('option', { name: /Payment retries on soft decline/ })).toBeVisible()
+  await expect(picker.getByRole('option', { name: /SCIM provisioning spike/ })).toHaveCount(0)
+  await expect(picker.getByRole('option', { name: /Rebuild the signup form/ })).toHaveCount(0)
+
+  await note.pressSequentially('SCIM')
+  await expect(picker.getByRole('option', { name: /SCIM provisioning spike/ })).toBeVisible()
+  await picker.getByRole('option', { name: /SCIM provisioning spike/ }).click()
+  await expect(note).toHaveValue('#SCIM provisioning spike ')
+  await note.press('Enter')
+
+  const entry = panel.locator('[data-comment-entry]').last()
+  const chip = entry.locator('[data-card-ref]')
+  await expect(chip).toHaveText('#SCIM provisioning spike')
+  await chip.click()
+  await expect(panel).toHaveAttribute('aria-label', 'Card details: SCIM provisioning spike')
+})

@@ -3,7 +3,7 @@ import { useItemWarnings } from './item-panel/useItemWarnings'
 import { BoardTarget, IconButton, PANEL_LAYER, PlanRow, stageCount, usePanelLayer, whenLabel } from './item-panel/parts'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
 import { Attachments } from './item-panel/Attachments'
-import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Target, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
+import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Hash, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Target, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
 import {
   archiveOutcome,
   attributedObjectives,
@@ -26,7 +26,7 @@ import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
 import { blockedSpans, cardFlowReading, cycleTimes, deliveredSince, flowRecordFromMoves, MIN_SAMPLE, percentile, windowStart, type StageMove } from '@/domain/metrics'
 import { insertMention, mentionQueryAt, mentionedIds } from '@/domain/mentions'
-import { cardReferenceReading } from '@/domain/references'
+import { cardReferenceMarkdown, cardReferenceMatches, cardReferenceReading, referenceQueryAt } from '@/domain/references'
 /**
  * The description editor is a screen-sized dependency: TipTap and ProseMirror are most of the
  * drawer's chunk, and a reader opening a card to check a date should not download an editor first.
@@ -65,6 +65,29 @@ import { PersonPicker } from './PersonPicker'
 import { ItemPicker } from './ItemPicker'
 import { Field, ParentSection, Section, StrategicImpactSection } from './ItemHierarchySections'
 import type { Item, ItemLogEntry, Stage } from '@/domain/types'
+
+/** Turn chosen `#Title` tokens in a comment into the same stable card links descriptions store. */
+function linkPickedCards(text: string, picked: Array<{ id: string; label: string }>): string {
+  let out = text
+  for (const card of picked) {
+    const token = `#${card.label}`
+    let from = 0
+    while (from <= out.length) {
+      const at = out.indexOf(token, from)
+      if (at < 0) break
+      const before = at === 0 ? undefined : out[at - 1]
+      const after = out[at + token.length]
+      const starts = before === undefined || /[\s([{"'`]/.test(before)
+      const ends = after === undefined || /[\s.,!?;:()[\]{}"'`]/.test(after)
+      if (starts && ends) {
+        out = `${out.slice(0, at)}${cardReferenceMarkdown(card.id, card.label)}${out.slice(at + token.length)}`
+        break
+      }
+      from = at + token.length
+    }
+  }
+  return out
+}
 
 interface Props {
   itemId: string
@@ -224,6 +247,7 @@ export function ItemPanel({ itemId }: Props) {
   // The token a person dismissed with Escape. It reopens when the text or caret moves to another
   // `@`, so dismissing one suggestion list does not turn mentions off for the note.
   const [mentionDismissed, setMentionDismissed] = useState<number | null>(null)
+  const pickedCardRefs = useRef<Array<{ id: string; label: string }>>([])
   const noteRef = useRef<HTMLInputElement>(null)
   const commentsEnd = useRef<HTMLDivElement>(null)
   const [newSubtask, setNewSubtask] = useState('')
@@ -947,17 +971,35 @@ export function ItemPanel({ itemId }: Props) {
   const typeOptions = cardTypes(issueTypes)
   const doneBelow = children.length > 0 ? `${roll.done} of ${roll.total} done` : undefined
 
-  // The mention being typed. `@` only counts at the start of a word, so an email address in a
-  // note stays an email address and never opens a list of people.
-  const mention = mentionQueryAt(note, noteCaret, users)
-  const mentionOpen = Boolean(mention && mention.matches.length > 0 && mention.start !== mentionDismissed)
+  // The suggestion being typed in the note: `@` offers people, `#` offers issues on this board
+  // until a query is typed, when it searches the whole workspace. Both only count at a word start,
+  // so an email address stays an email address.
+  const trigger = referenceQueryAt(note, noteCaret)
+  const mention = trigger?.kind === 'user' ? mentionQueryAt(note, noteCaret, users) : undefined
+  const cardMatches =
+    trigger?.kind === 'card'
+      ? cardReferenceMatches(items, placements, {
+          query: trigger.query,
+          currentItemId: item.id,
+          boardId,
+        })
+      : []
+  const picker =
+    trigger && trigger.start !== mentionDismissed
+      ? trigger.kind === 'user' && mention && mention.matches.length > 0
+        ? { kind: 'user' as const, start: mention.start, matches: mention.matches }
+        : trigger.kind === 'card' && cardMatches.length > 0
+          ? { kind: 'card' as const, start: trigger.start, matches: cardMatches }
+          : undefined
+      : undefined
+  const pickerOpen = Boolean(picker)
   const chooseMention = (user: (typeof users)[number]) => {
-    if (!mention) return
-    const next = insertMention(note, noteCaret, mention.start, user)
+    if (picker?.kind !== 'user') return
+    const next = insertMention(note, noteCaret, picker.start, user)
     setNote(next.text)
     setNoteCaret(next.caret)
     setMentionActive(0)
-    setMentionDismissed(null)
+    setMentionDismissed(picker.start)
     // The input is the composer; putting the caret after the inserted name is the point of the
     // picker. Focus is returned after React has drawn the new value.
     requestAnimationFrame(() => {
@@ -965,10 +1007,28 @@ export function ItemPanel({ itemId }: Props) {
       noteRef.current?.setSelectionRange(next.caret, next.caret)
     })
   }
+  const chooseCard = (card: Item) => {
+    if (picker?.kind !== 'card') return
+    const token = `#${card.title} `
+    const nextText = `${note.slice(0, picker.start)}${token}${note.slice(noteCaret)}`
+    const caret = picker.start + token.length
+    pickedCardRefs.current.push({ id: card.id, label: card.title })
+    setNote(nextText)
+    setNoteCaret(caret)
+    setMentionActive(0)
+    // The chosen title still starts with `#`; keep that completed token from reopening the list.
+    setMentionDismissed(picker.start)
+    requestAnimationFrame(() => {
+      noteRef.current?.focus()
+      noteRef.current?.setSelectionRange(caret, caret)
+    })
+  }
   const sendNote = () => {
     const text = note.trim()
     if (!text) return
-    addLogNote(item.id, text, mentionedIds(text, users))
+    const linked = linkPickedCards(text, pickedCardRefs.current)
+    pickedCardRefs.current = []
+    addLogNote(item.id, linked, mentionedIds(linked, users))
     setNote('')
     setNoteCaret(0)
     setMentionActive(0)
@@ -2961,6 +3021,13 @@ export function ItemPanel({ itemId }: Props) {
             historyPage={historyPage}
             loadEarlier={loadEarlier}
             historyBusy={historyBusy}
+            resolveReferences={{
+              card: (id) => model.itemsById.get(id)?.title,
+              user: (id) => userById(id)?.name,
+            }}
+            onOpenCard={(id) => {
+              if (items.some((entry) => entry.id === id)) openOrGo(id)
+            }}
           />
         )}
 
@@ -2991,37 +3058,66 @@ export function ItemPanel({ itemId }: Props) {
       {tab === 'comments' && !archived && (
       <div className="shrink-0 border-t border-slate-200 bg-surface px-4 py-2.5 short:sticky short:bottom-0 short:z-10">
         <div className="relative flex items-center gap-2">
-          {mentionOpen && mention && (
+          {picker && (
             <div
               id="mention-picker"
-              data-mention-picker
+              data-mention-picker={picker.kind === 'user' ? '' : undefined}
+              data-reference-picker
+              data-reference-kind={picker.kind}
               role="listbox"
-              aria-label="Mention a teammate"
-              className="absolute bottom-full left-0 z-10 mb-1 w-[min(20rem,100%)] overflow-hidden rounded-lg border border-slate-300 bg-surface py-1 shadow-xl"
+              aria-label={picker.kind === 'user' ? 'Mention a teammate' : 'Reference an issue'}
+              className="absolute bottom-full left-0 z-10 mb-1 max-h-64 w-[min(20rem,100%)] overflow-y-auto rounded-lg border border-slate-300 bg-surface py-1 shadow-xl"
             >
-              {mention.matches.map((user, index) => (
-                <button
-                  key={user.id}
-                  type="button"
-                  role="option"
-                  aria-selected={index === mentionActive}
-                  onMouseDown={(event) => {
-                    // Keep the composer focused; the press is choosing a name, not leaving the field.
-                    event.preventDefault()
-                    chooseMention(user)
-                  }}
-                  onMouseEnter={() => setMentionActive(index)}
-                  className={cn(
-                    'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition',
-                    index === mentionActive ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-50',
-                  )}
-                >
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-solid-slate-700 text-micro font-bold text-white">
-                    {initialsOf(user.name)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{user.name}</span>
-                </button>
-              ))}
+              {picker.kind === 'user'
+                ? picker.matches.map((user, index) => (
+                    <button
+                      key={user.id}
+                      type="button"
+                      role="option"
+                      aria-selected={index === mentionActive}
+                      onMouseDown={(event) => {
+                        // Keep the composer focused; the press is choosing a name, not leaving the field.
+                        event.preventDefault()
+                      }}
+                      onClick={() => chooseMention(user)}
+                      onMouseEnter={() => setMentionActive(index)}
+                      className={cn(
+                        'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition',
+                        index === mentionActive ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-50',
+                      )}
+                    >
+                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-solid-slate-700 text-micro font-bold text-white">
+                        {initialsOf(user.name)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{user.name}</span>
+                    </button>
+                  ))
+                : picker.matches.map((card, index) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      role="option"
+                      aria-selected={index === mentionActive}
+                      data-reference-option={card.id}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => chooseCard(card)}
+                      onMouseEnter={() => setMentionActive(index)}
+                      className={cn(
+                        'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition',
+                        index === mentionActive ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-50',
+                      )}
+                    >
+                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-500 ring-1 ring-slate-200">
+                        <Hash size={12} />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">#{card.title}</span>
+                      {boardOf(card.id)?.name && (
+                        <span className="max-w-[45%] shrink-0 truncate text-micro text-slate-500">
+                          {boardOf(card.id)?.name}
+                        </span>
+                      )}
+                    </button>
+                  ))}
             </div>
           )}
           <input
@@ -3035,7 +3131,6 @@ export function ItemPanel({ itemId }: Props) {
             }}
             onSelect={(e) => setNoteCaret(e.currentTarget.selectionStart ?? 0)}
             onKeyDown={(e) => {
-              const picker = mentionOpen && mention
               if (picker && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
                 e.preventDefault()
                 const step = e.key === 'ArrowDown' ? 1 : -1
@@ -3044,8 +3139,13 @@ export function ItemPanel({ itemId }: Props) {
               }
               if (picker && (e.key === 'Enter' || e.key === 'Tab')) {
                 e.preventDefault()
-                const user = picker.matches[mentionActive] ?? picker.matches[0]
-                if (user) chooseMention(user)
+                if (picker.kind === 'user') {
+                  const user = picker.matches[mentionActive] ?? picker.matches[0]
+                  if (user) chooseMention(user)
+                } else {
+                  const card = picker.matches[mentionActive] ?? picker.matches[0]
+                  if (card) chooseCard(card)
+                }
                 return
               }
               if (picker && e.key === 'Escape') {
@@ -3060,12 +3160,12 @@ export function ItemPanel({ itemId }: Props) {
                 sendNote()
               }
             }}
-            placeholder="Write a comment or mention @teammate…"
+            placeholder="Write a comment · @ teammate · # issue"
             aria-label="Write a comment"
             role="combobox"
             aria-autocomplete="list"
-            aria-expanded={mentionOpen}
-            aria-controls={mentionOpen ? 'mention-picker' : undefined}
+            aria-expanded={pickerOpen}
+            aria-controls={pickerOpen ? 'mention-picker' : undefined}
             className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
           />
           <button
@@ -3079,7 +3179,7 @@ export function ItemPanel({ itemId }: Props) {
         <div className="mt-1.5 flex items-center justify-between px-0.5 text-micro text-slate-600">
           {/* A finger has no Enter key to learn: the Send button says it. */}
           <span>
-            <span className="pointer-coarse:hidden">Enter to send · </span>@ to mention
+            <span className="pointer-coarse:hidden">Enter to send · </span>@ to mention · # to reference
           </span>
           <span>Markdown</span>
         </div>
