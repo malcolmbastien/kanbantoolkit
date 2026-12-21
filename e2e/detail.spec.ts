@@ -16,18 +16,38 @@ const STORE_KEY = 'kanbantoolkit-state-v3'
 
 async function choose(page: Page, level: 'Mini' | 'Compact' | 'Summary' | 'Full'): Promise<void> {
   const dial = page.getByRole('radiogroup', { name: 'Level of detail' })
-  if (await dial.isVisible().catch(() => false)) {
-    await dial.getByRole('radio', { name: level }).click()
-    await expect(dial.getByRole('radio', { name: level })).toHaveAttribute('aria-checked', 'true')
-    return
+  const trigger = page.getByRole('button', { name: /^Detail: / })
+  // Opening or closing the drawer widens or narrows the board; the secondary bar swaps between
+  // the inline dial and the compact button on the next ResizeObserver tick. Wait for whichever
+  // control settles, retrying if the swap happens in the middle of the click.
+  for (let attempt = 0; ; attempt++) {
+    if (await dial.isVisible().catch(() => false)) {
+      try {
+        await dial.getByRole('radio', { name: level }).click({ timeout: 1500 })
+        await expect(dial.getByRole('radio', { name: level })).toHaveAttribute('aria-checked', 'true')
+        return
+      } catch (error) {
+        if (attempt >= 2) throw error
+        continue
+      }
+    }
+    if (await trigger.isVisible().catch(() => false)) {
+      try {
+        await trigger.click({ timeout: 1500 })
+        await page
+          .getByRole('listbox', { name: 'Level of detail' })
+          .getByRole('option', { name: new RegExp(`^${level}`) })
+          .click({ timeout: 1500 })
+        await expect(page.getByRole('button', { name: `Detail: ${level}` })).toBeVisible()
+        return
+      } catch (error) {
+        await page.keyboard.press('Escape').catch(() => {})
+        if (attempt >= 2) throw error
+        continue
+      }
+    }
+    await expect(dial.or(trigger)).toBeVisible()
   }
-  // With the drawer open the board is narrower, so the dial is its compact button and menu.
-  await page.getByRole('button', { name: /^Detail: / }).click()
-  await page
-    .getByRole('listbox', { name: 'Level of detail' })
-    .getByRole('option', { name: new RegExp(`^${level}`) })
-    .click()
-  await expect(page.getByRole('button', { name: `Detail: ${level}` })).toBeVisible()
 }
 
 test('opening a Mini or Summary card explains its warnings', async ({ page }) => {
@@ -334,8 +354,9 @@ test('Mini columns share the window width and line up across workflows', async (
   await openBoard(page)
   await choose(page, 'Mini')
 
-  // Mini's four top-level stages fill the window equally — in every flow band — so their
-  // columns align down the board rather than ending at different content edges.
+  // Mini's four top-level stages fill the window equally in the board's flows, so cards and
+  // initiatives line up down the board. The dependency workflow's three live stages likewise
+  // share its width equally, with no Done column.
   const stageColumns = async (locator: ReturnType<Page['locator']>) =>
     locator.evaluateAll((els) =>
       els.map((el) => {
@@ -350,18 +371,23 @@ test('Mini columns share the window width and line up across workflows', async (
   const boundary = await stageColumns(page.locator('[data-workflow="boundary"] [data-column-id]'))
   expect(cards).toHaveLength(4)
   expect(initiatives).toHaveLength(4)
-  expect(boundary).toHaveLength(4)
-  const all = [...cards, ...initiatives, ...boundary]
-  for (const column of all) {
+  expect(boundary).toHaveLength(3)
+  const paired = [...cards, ...initiatives]
+  for (const column of paired) {
     expect(column.width, 'the stage columns share one width').toBeGreaterThan(200)
-    expect(Math.abs(column.width - all[0].width), 'the stage columns line up in width').toBeLessThanOrEqual(1.5)
+    expect(Math.abs(column.width - paired[0].width), 'the stage columns line up in width').toBeLessThanOrEqual(1.5)
   }
   for (let i = 0; i < 4; i++) {
     expect(Math.abs(cards[i].left - initiatives[i].left), 'initiatives line up with cards').toBeLessThanOrEqual(1.5)
-    expect(Math.abs(cards[i].left - boundary[i].left), 'boundaries line up with cards').toBeLessThanOrEqual(1.5)
+  }
+  for (const column of boundary) {
+    expect(column.width, 'the live dependency stages share one width').toBeGreaterThan(200)
+    expect(Math.abs(column.width - boundary[0].width), 'the dependency stages line up in width').toBeLessThanOrEqual(1.5)
   }
   const port = await page.locator('[data-workflow="cards"]').first().evaluate((el) => el.getBoundingClientRect().width)
+  const boundaryPort = await page.locator('[data-workflow="boundary"]').evaluate((el) => el.getBoundingClientRect().width)
   expect(cards[3].right - cards[0].left, 'the stages fill the flow width').toBeGreaterThan(port - 24)
+  expect(boundary[2].right - boundary[0].left, 'the live dependency stages fill its flow width').toBeGreaterThan(boundaryPort - 48)
 
   // A header is read in full, never clipped.
   for (const workflow of ['cards', 'initiatives'] as const) {

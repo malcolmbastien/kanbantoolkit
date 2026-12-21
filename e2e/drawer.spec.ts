@@ -359,9 +359,50 @@ test('Overview keeps a compact parent line that opens Relationships', async ({ p
 
   const line = panel.getByTitle('Parent and relationships')
   await expect(line).toContainText('Signup redesign')
+  const lineBox = (await line.boundingBox())!
+  const propertiesBox = (await panel.locator('[data-overview-properties]').boundingBox())!
+  expect(lineBox.y, 'the parent card sits above the main properties card').toBeLessThan(propertiesBox.y)
   await line.click()
   await expect(panel.getByRole('button', { name: 'Relationships', exact: true })).toHaveClass(/text-indigo-600/)
   await expect(panel.getByRole('heading', { name: 'Parent' })).toBeVisible()
+})
+
+test('the drawer More menu pops up without moving the drawer', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  const more = panel.getByRole('button', { name: 'More', exact: true })
+  const title = panel.getByLabel('Title')
+  const before = (await title.boundingBox())!
+  const trigger = (await more.boundingBox())!
+  await more.click()
+
+  const menu = panel.getByRole('menu', { name: 'Card actions' })
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('menuitem')).toHaveCount(3)
+  for (const name of ['Duplicate', 'Discard', 'Delete']) {
+    await expect(menu.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  }
+  // A popover, not a new block in the drawer: nothing beneath it moves.
+  const after = (await title.boundingBox())!
+  expect(Math.abs(after.y - before.y), 'the drawer content does not move').toBeLessThanOrEqual(1)
+  const box = (await menu.boundingBox())!
+  expect(box.y, 'the menu hangs below its trigger').toBeGreaterThanOrEqual(trigger.y + trigger.height)
+  expect(box.x + box.width).toBeLessThanOrEqual(1600)
+  expect(Math.abs(box.x + box.width - (trigger.x + trigger.width)), 'the menu is anchored to the trigger right edge').toBeLessThanOrEqual(2)
+
+  // Escape closes the pop-up and gives the caret to its trigger, leaving the drawer open.
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(panel).toBeVisible()
+  await expect(more).toBeFocused()
+
+  // Clicking away closes it too.
+  await more.click()
+  await expect(menu).toBeVisible()
+  await title.click()
+  await expect(menu).toHaveCount(0)
 })
 
 test('a parent set in the drawer is the card’s lineage', async ({ page }) => {
@@ -385,7 +426,7 @@ test('the dependency picker leaves filed-away work out', async ({ page }) => {
   await page.locator('[data-card-id="st-signup-screens"]').click()
   const panel = page.locator('[data-item-panel]')
   await panel.getByRole('button', { name: 'More', exact: true }).click()
-  await panel.getByRole('button', { name: 'Archive', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Archive', exact: true }).click()
   await page.keyboard.press('Escape')
 
   // An active card's picker does not offer it, even by its own title.
@@ -667,6 +708,19 @@ test('a blocker is stated once in the drawer, with its reason, and left out of t
   await expect(callout.locator('[data-blocked-reason]')).toHaveText('Waiting for legal')
   await expect(panel.getByRole('button', { name: 'Mark blocked' })).toHaveCount(0)
   await expect(warnings).toContainText('1 warning')
+
+  // Without a reason the Blocked label sits on the same middle line as the icon and Unblock.
+  await callout.getByRole('button', { name: 'Unblock' }).click()
+  await panel.getByRole('button', { name: 'Mark blocked' }).click()
+  await panel.getByPlaceholder('Why is it blocked? (optional)').press('Enter')
+  const noReason = panel.locator('[data-blocked-callout]')
+  await expect(noReason.locator('[data-blocked-reason]')).toHaveCount(0)
+  const label = await noReason.getByText('Blocked', { exact: true }).boundingBox()
+  const icon = await noReason.locator('svg').first().boundingBox()
+  const unblock = await noReason.getByRole('button', { name: 'Unblock' }).boundingBox()
+  const centre = (box: NonNullable<typeof label>) => box.y + box.height / 2
+  expect(Math.abs(centre(label!) - centre(icon!)), 'Blocked aligns with its icon').toBeLessThanOrEqual(1)
+  expect(Math.abs(centre(label!) - centre(unblock!)), 'Blocked aligns with Unblock').toBeLessThanOrEqual(1)
 })
 
 test('the drawer warns when a card’s promise falls before its planned finish', async ({ page }) => {

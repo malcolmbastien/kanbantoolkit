@@ -16,7 +16,7 @@ async function hierarchyOf(page: import('@playwright/test').Page, url: string) {
   return panel
 }
 
-test('an initiative reads its progress, risks and dates above its children', async ({ page }) => {
+test('an initiative reads its progress and risks above its children, with planned dates after them', async ({ page }) => {
   const panel = await hierarchyOf(page, '/app?board=b-atlas&item=init-billing')
 
   const progress = panel.locator('[data-hierarchy-progress]')
@@ -48,9 +48,20 @@ test('an initiative reads its progress, risks and dates above its children', asy
   for (const flag of ['blocked', 'unowned', 'overdue', 'dueSoon', 'lateStart', 'uncommitted']) {
     await expect(panel.locator(`[data-hierarchy-flag="${flag}"]`)).toBeVisible()
   }
+  await expect(panel.getByText('Needs attention', { exact: true })).toHaveCount(0)
   // The demo's oldest open item is 11 days into its lane, under the 14-day staleness threshold.
   await expect(panel.locator('[data-hierarchy-flag="stale"]')).toHaveCount(0)
-  await expect(panel.locator('[data-hierarchy-flag="blocked"]')).toContainText('1 blocked')
+  const blockedChip = panel.locator('[data-hierarchy-flag="blocked"]')
+  await expect(blockedChip).toContainText('1 blocked')
+
+  // The risk chips sit directly above the child list they narrow; planned dates follow the children.
+  const progressHeading = (await panel.getByRole('heading', { name: 'Progress below' }).boundingBox())!
+  const childrenHeading = (await panel.getByRole('heading', { name: 'Breaks down into' }).boundingBox())!
+  const plannedHeading = (await panel.getByRole('heading', { name: 'Planned dates' }).boundingBox())!
+  const blockedBox = (await blockedChip.boundingBox())!
+  expect(progressHeading.y).toBeLessThan(blockedBox.y)
+  expect(blockedBox.y + blockedBox.height).toBeLessThanOrEqual(childrenHeading.y)
+  expect(childrenHeading.y).toBeLessThan(plannedHeading.y)
 
   // The plan is the items' target window, beside the initiative's own. Actual dates appear only
   // because the demo's move history supports them.
@@ -64,8 +75,16 @@ test('an initiative reads its progress, risks and dates above its children', asy
   await expect(plan).toContainText('Oct 1')
   await expect(plan).toContainText('Not finished')
 
-  // The child list is the direct children, in stage order.
-  await expect(panel.locator('[data-hierarchy-child]')).toHaveCount(5)
+  // The child list is the direct children, flat in stage order, each with its current-status badge.
+  const children = panel.locator('[data-hierarchy-children] > [data-hierarchy-child]')
+  await expect(children).toHaveCount(5)
+  expect(await children.locator('[data-child-status]').allTextContents()).toEqual([
+    'Backlog',
+    'Not Started',
+    'Not Started',
+    'In Progress',
+    'In Progress',
+  ])
   await expect(panel.getByRole('button', { name: 'Retire the legacy coupon service' })).toBeVisible()
 })
 
@@ -100,7 +119,8 @@ test('an initiative with nothing below it says so, and a card has no breaks-down
   const card = await hierarchyOf(page, '/app?board=b-atlas&item=st-signup-rebuild')
   await expect(card.locator('[data-hierarchy-progress]')).toHaveCount(0)
   await expect(card.locator('[data-hierarchy-plan]')).toHaveCount(0)
-  await expect(card.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
+  await expect(card.getByRole('heading', { name: 'Roll up into' })).toBeVisible()
+  await expect(card.locator('[data-objective-chain]')).toContainText('Rebuild the signup form')
   // Only an initiative can be a parent, so a card never breaks down into anything.
   await expect(card.getByRole('heading', { name: 'Breaks down into' })).toHaveCount(0)
   await expect(card.getByRole('heading', { name: 'Dependencies' })).toBeVisible()

@@ -879,7 +879,7 @@ function Cell({
             )}
           />
         ) : (
-          <span className={cn(titleType, laneName(detail))} data-lane-name title={lane.name || undefined}>
+          <span className={cn(laneName(detail), titleType)} data-lane-name title={lane.name || undefined}>
             {lane.name}
           </span>
         )}

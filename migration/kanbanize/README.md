@@ -4,6 +4,11 @@ Turns a Kanbanize (Businessmap) export into a workspace file for the Kanban Tool
 `read.ts` (`readExport(dir)`, output types in `types.ts`); the conversion is `convert.ts`
 (`convert(exp, { boards })`); `cli.ts` is the command line.
 
+## Trademarks
+
+Kanbanize and Businessmap are trademarks of Businessmap Ltd. Kanban Toolkit is not affiliated with,
+associated with, authorized by, endorsed by, or sponsored by Businessmap Ltd.
+
 ## Usage
 
 ```

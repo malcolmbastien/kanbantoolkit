@@ -66,9 +66,9 @@ export function boardConnections(
   }
 
   // The boundary band is the other end of the same graph: the external item has no placement here,
-  // but it is drawn on the board, and its dependent is a card this board owns. `boundaryEntries`
-  // already applies the edge rules (not archived, dependent on this board, dependency elsewhere),
-  // so this does not invent a second definition of what crosses the boundary.
+  // but a live wait is drawn on the board, and its dependent is a card this board owns.
+  // `boundaryEntries` already applies the edge rules (open, not archived, dependent on this board,
+  // dependency elsewhere), so this does not invent a second definition of what crosses the boundary.
   for (const entry of boundaryEntries(graph, boardId)) {
     for (const dependent of entry.dependents) {
       edges.push({

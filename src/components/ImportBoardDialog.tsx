@@ -42,6 +42,14 @@ const CSV_FIELDS: Array<{ key: keyof CsvColumns; label: string; required?: boole
   { key: 'archived', label: 'Archived' },
 ]
 
+/** Standard third-party trademark boilerplate for the import sources the dialog names. */
+const IMPORT_TRADEMARKS: Record<ImportSource, string | undefined> = {
+  trello:
+    'Trello is a trademark of Atlassian US, Inc. Kanban Toolkit is not affiliated with, associated with, authorized by, endorsed by, or sponsored by Atlassian.',
+  jira: 'Jira is a trademark of Atlassian US, Inc. Kanban Toolkit is not affiliated with, associated with, authorized by, endorsed by, or sponsored by Atlassian.',
+  csv: undefined,
+}
+
 /**
  * A guided import from Trello or Jira.
  *
@@ -77,6 +85,7 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
   // every Trello card is a Story.
   const defaultTypeId = types.find((type) => type.name === 'None')?.id ?? NONE_TYPE_ID
   const typeNames = parsed ? [...new Set(parsed.cards.map((card) => card.typeName).filter((name): name is string => Boolean(name)))] : []
+  const trademarkNotice = IMPORT_TRADEMARKS[source]
 
   const applyParsed = (next: ParsedImport, name = next.boardName, preserve = true) => {
     const nextTypeNames = [...new Set(next.cards.map((card) => card.typeName).filter((name): name is string => Boolean(name)))]
@@ -477,17 +486,24 @@ export function ImportBoardDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
-          <button className={BUTTON} onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            disabled={!plan || (plan.cards.length === 0 && parsed?.cards.length === 0)}
-            onClick={importNow}
-            className="tap rounded-md bg-solid-indigo-600 px-3 py-1 text-meta font-semibold text-white transition hover:bg-solid-indigo-500 disabled:opacity-40"
-          >
-            Import board
-          </button>
+        <footer className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+          {trademarkNotice && (
+            <p data-trademark-notice className="min-w-0 flex-1 text-micro leading-snug text-slate-500">
+              {trademarkNotice}
+            </p>
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <button className={BUTTON} onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              disabled={!plan || (plan.cards.length === 0 && parsed?.cards.length === 0)}
+              onClick={importNow}
+              className="tap rounded-md bg-solid-indigo-600 px-3 py-1 text-meta font-semibold text-white transition hover:bg-solid-indigo-500 disabled:opacity-40"
+            >
+              Import board
+            </button>
+          </div>
         </footer>
       </div>
     </div>

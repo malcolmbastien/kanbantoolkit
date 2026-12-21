@@ -327,7 +327,7 @@ test('a card finished in a second flow is archived as completed', async ({ page 
   await page.locator(`[data-card-id="${card}"]`).click()
   const panel = page.locator('[data-item-panel]')
   await panel.getByRole('button', { name: 'More', exact: true }).click()
-  await panel.getByRole('button', { name: 'Archive', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Archive', exact: true }).click()
 
   // The archive keeps one fact about it: the work was finished, in whichever flow it finished.
   await page.goto('/app?board=b-atlas&view=archive')
@@ -380,11 +380,10 @@ test('workflow rows that overflow hint at the edge with more columns', async ({ 
   await expect(right(cards)).toHaveCount(0)
   await expect(left(cards)).toBeVisible()
 
-  // At a narrower window the boundary workflow overflows too and gets its own right hint.
+  // At the desktop minimum the three live dependency stages still fit, so its row has no hint.
   await page.setViewportSize({ width: 640, height: 900 })
-  const boundary = page.locator('[data-flow-scroll="boundary"]')
-  expect(await boundary.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(20)
-  await expect(boundary.locator('xpath=..').locator('[data-flow-hint="right"]')).toBeVisible()
+  const boundary = page.locator('[data-workflow="boundary"]')
+  await expect(boundary.locator('[data-flow-hint]')).toHaveCount(0)
 
   // A handheld screen hides the overlay: its header strip already names every column.
   await page.setViewportSize({ width: 500, height: 800 })
@@ -512,12 +511,12 @@ test('a workflow folds away and keeps its name in view', async ({ page }) => {
   await page.getByRole('button', { name: 'Expand Initiatives workflow' }).click()
   await expect(initiatives).toBeVisible()
 
-  await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(4)
+  await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(3)
   await page.getByRole('button', { name: 'Collapse Dependencies from other boards' }).click()
   await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(0)
   await expect(boundary.getByRole('heading', { name: 'Dependencies from other boards' })).toBeVisible()
   await page.getByRole('button', { name: 'Expand Dependencies from other boards' }).click()
-  await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(4)
+  await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(3)
 })
 
 

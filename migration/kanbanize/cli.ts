@@ -23,6 +23,10 @@ interface Command {
 
 class UsageError extends Error {}
 
+/** Standard third-party trademark boilerplate for the source application. */
+export const TRADEMARK_NOTICE =
+  'Kanbanize and Businessmap are trademarks of Businessmap Ltd. Kanban Toolkit is not affiliated with, associated with, authorized by, endorsed by, or sponsored by Businessmap Ltd.'
+
 /**
  * Writes the three outputs of one run into a fresh directory beside `out` (same parent, so a rename
  * stays on one file system) and only then replaces `workspace.json`, `report.json` and `oversized/`
@@ -97,7 +101,7 @@ const COMMANDS: Record<string, Command> = {
 }
 
 function usage(): string {
-  return ['Usage: npm run migrate:kanbanize -- <command> [options]', '', 'Commands:', ...Object.values(COMMANDS).map((c) => `  ${c.usage}`)].join('\n')
+  return ['Usage: npm run migrate:kanbanize -- <command> [options]', '', 'Commands:', ...Object.values(COMMANDS).map((c) => `  ${c.usage}`), '', TRADEMARK_NOTICE].join('\n')
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -111,7 +115,9 @@ async function main(argv: string[]): Promise<number> {
     const { values } = parseArgs({ args: rest, options: command.options, allowPositionals: false, strict: true })
     const missing = command.required.filter((option) => values[option] === undefined)
     if (missing.length > 0) throw new UsageError(`missing ${missing.map((m) => `--${m}`).join(', ')}`)
-    return await command.run(values as Record<string, string | undefined>)
+    const code = await command.run(values as Record<string, string | undefined>)
+    if (code === 0) console.log(TRADEMARK_NOTICE)
+    return code
   } catch (error) {
     if (error instanceof UsageError || (error instanceof Error && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS'))) {
       console.error(`${describeError(error)}\n${usage()}`)

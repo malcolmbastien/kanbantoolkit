@@ -71,7 +71,12 @@ Moving or removing a warning badge SHALL NOT remove its reason. Each badge keeps
 
 ### Requirement: A blocked item states itself once in the item panel
 
-An active blocked card or initiative SHALL show its state once, in a **Blocked** callout under the title: ban mark, **Blocked**, the recorded reason when present, and **Unblock** when the panel is editable. The callout SHALL stay in the header on every tab. The warning summary SHALL count and list only the remaining findings, never a duplicate **Blocked** row. Without a reason SHALL draw no empty line; archived items SHALL show neither callout nor warnings.
+An active blocked card or initiative SHALL show its state once, in a **Blocked** callout under the
+title: ban mark, **Blocked**, the recorded reason when present, and **Unblock** when editable.
+With no reason, the mark, label and **Unblock** SHALL be vertically centered on one line with no
+empty line. The callout SHALL stay in the header on every tab. The warning summary counts and
+lists only remaining findings, never a duplicate **Blocked** row; archived items show neither
+callout nor warnings.
 
 #### Scenario: A blocked card with a reason and another warning
 
@@ -83,6 +88,7 @@ An active blocked card or initiative SHALL show its state once, in a **Blocked**
 
 - **WHEN** a card is marked blocked without a reason
 - **THEN** the callout shows **Blocked** and **Unblock**
+- **AND** the mark, label and button share one vertical center line
 - **AND** no empty reason line is drawn
 
 #### Scenario: Unblocking from the callout

@@ -31,9 +31,9 @@ test('a card in play is discarded, and the archive says so without keeping its c
 
   // A card in Backlog: there is nothing to archive, so the panel offers the honest word.
   const panel = await openMore(page, 'st-usage-billing')
-  await expect(panel.getByRole('button', { name: 'Discard' })).toBeVisible()
-  await expect(panel.getByRole('button', { name: 'Archive', exact: true })).toHaveCount(0)
-  await panel.getByRole('button', { name: 'Discard' }).click()
+  await expect(panel.getByRole('menuitem', { name: 'Discard' })).toBeVisible()
+  await expect(panel.getByRole('menuitem', { name: 'Archive', exact: true })).toHaveCount(0)
+  await panel.getByRole('menuitem', { name: 'Discard' }).click()
   const confirm = page.locator('[data-confirm-dialog]')
   await confirm.getByLabel(/Why are you discarding it/).fill('Superseded by usage-based billing')
   await confirm.getByRole('button', { name: 'Discard', exact: true }).click()
@@ -86,7 +86,7 @@ test('a discarded child stays in the drawer, not as a warning on the initiative 
   await page.locator('[data-card-id="st-usage-billing"]').click()
   const childPanel = page.locator('[data-item-panel]')
   await childPanel.getByRole('button', { name: 'More', exact: true }).click()
-  await childPanel.getByRole('button', { name: 'Discard', exact: true }).click()
+  await childPanel.getByRole('menuitem', { name: 'Discard', exact: true }).click()
   await page.locator('[data-confirm-dialog]').getByRole('button', { name: 'Discard', exact: true }).click()
   await expect(page.locator('[data-card-id="st-usage-billing"]')).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -128,7 +128,7 @@ test('an archived initiative is read-only and raises no warnings', async ({ page
   // Discard it: it leaves play, and its warnings leave with it. Because it has cards below it,
   // the discard asks first and names the cascade.
   await panel.getByRole('button', { name: 'More', exact: true }).click()
-  await panel.getByRole('button', { name: 'Discard', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Discard', exact: true }).click()
   const confirm = page.locator('[data-confirm-dialog]')
   await expect(confirm).toBeVisible()
   await expect(confirm).toContainText('also files')
@@ -154,9 +154,9 @@ test('done work is archived, and restoring it puts the card back in play', async
 
   // The board's Done cell: finished work, so the offer is Archive.
   const panel = await openMore(page, 'st-signup-screens')
-  await expect(panel.getByRole('button', { name: 'Archive', exact: true })).toBeVisible()
-  await expect(panel.getByRole('button', { name: 'Discard' })).toHaveCount(0)
-  await panel.getByRole('button', { name: 'Archive', exact: true }).click()
+  await expect(panel.getByRole('menuitem', { name: 'Archive', exact: true })).toBeVisible()
+  await expect(panel.getByRole('menuitem', { name: 'Discard' })).toHaveCount(0)
+  await panel.getByRole('menuitem', { name: 'Archive', exact: true }).click()
 
   await expect(page.locator('[data-card-id="st-signup-screens"]')).toHaveCount(0)
 

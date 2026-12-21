@@ -389,8 +389,70 @@ test('a mapped initiative says why it stays top-level, and clearing the objectiv
   await panel.getByRole('button', { name: 'Clear objective' }).click()
   // Clearing it is the explicit act; the parent editor is then offered with real candidates.
   await expect(panel.getByText('No objective yet.')).toBeVisible()
-  await expect(panel.locator('select').first()).toContainText('Platform consolidation')
+  await expect(panel.locator('[data-parent-picker]')).toContainText('Platform consolidation')
   await expect(panel.getByRole('button', { name: 'Set parent' })).toBeVisible()
+})
+
+test('a nested initiative inherits its objective without an empty Strategic impact section', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&item=init-signup-redesign')
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
+
+  await expect(panel.getByRole('heading', { name: 'Strategic impact' })).toHaveCount(0)
+  await expect(panel.getByRole('heading', { name: 'Roll up into' })).toBeVisible()
+  const objective = panel.locator('[data-lineage-objective="obj-activation"]')
+  await expect(objective).toBeVisible()
+  await expect(objective).toContainText('Grow activation')
+  await expect(objective).toContainText('Objective · FY26 Q4')
+  await expect(objective).toContainText('Company Strategy')
+  // The objective row and the chain share one table under the one section heading.
+  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toHaveCount(0)
+  const table = panel.locator('[data-objective-table]')
+  await expect(table.locator('[data-lineage-objective="obj-activation"]')).toBeVisible()
+  const chain = table.locator('[data-objective-chain]')
+  await expect(chain).toContainText('Recurring revenue engine')
+  await expect(chain).toContainText('Onboarding journey')
+  await expect(chain.getByRole('button').filter({ hasText: 'Recurring revenue engine' })).toContainText('Initiative')
+  await expect(chain.getByRole('button').filter({ hasText: 'Onboarding journey' })).toContainText('Initiative · Workstream')
+  const objectiveHeading = (await panel.getByRole('heading', { name: 'Roll up into' }).boundingBox())!
+  const parentHeading = (await panel.getByRole('heading', { name: 'Parent' }).boundingBox())!
+  expect(objectiveHeading.y).toBeLessThan(parentHeading.y)
+
+  // A nested initiative with no mapped ancestor has no Roll up into section at all.
+  await page.goto('/app?board=b-atlas&item=init-sso')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
+  await expect(panel.getByRole('heading', { name: 'Roll up into' })).toHaveCount(0)
+  await expect(panel.getByRole('heading', { name: 'Strategic impact' })).toHaveCount(0)
+  const noObjectiveRolls = (await panel.getByRole('heading', { name: 'Rolls up to' }).boundingBox())!
+  const noObjectiveParent = (await panel.getByRole('heading', { name: 'Parent' }).boundingBox())!
+  expect(noObjectiveRolls.y).toBeLessThan(noObjectiveParent.y)
+})
+
+test('a card under a mapped initiative features and opens its inherited objective', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&item=st-signup-rebuild')
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
+
+  await expect(panel.getByRole('heading', { name: 'Roll up into' })).toBeVisible()
+  const objective = panel.locator('[data-lineage-objective="obj-activation"]')
+  await expect(objective).toContainText('Grow activation')
+  await expect(objective).toContainText('Objective · FY26 Q4')
+  await expect(objective).toContainText('Company Strategy')
+  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toHaveCount(0)
+  const table = panel.locator('[data-objective-table]')
+  await expect(table.locator('[data-objective-chain]')).toContainText('Recurring revenue engine')
+  await expect(table.locator('[data-objective-chain]')).toContainText('Rebuild the signup form')
+  const objectiveHeading = (await panel.getByRole('heading', { name: 'Roll up into' }).boundingBox())!
+  const parentHeading = (await panel.getByRole('heading', { name: 'Parent' }).boundingBox())!
+  expect(objectiveHeading.y).toBeLessThan(parentHeading.y)
+
+  await objective.click()
+  await expect(page).toHaveURL(/board=b-strategy/)
+  await expect(page.locator('#objective-obj-activation')).toBeInViewport()
+  await expect(panel).toHaveCount(0)
 })
 
 test('a mapped initiative does not offer a parent pick from its card menu', async ({ page }) => {

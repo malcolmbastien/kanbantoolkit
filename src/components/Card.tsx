@@ -1287,7 +1287,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     // The foot is a band for what a reader acts on: the promise, the link, the finished stamp
     // and the people. People sit there at Summary and Full alike — below the progress bar — even
     // when they are the only thing in the foot.
-    const footBand = Boolean(item.dueDate) || Boolean(summary.done) || hasExternalLink(item) || assignees.length > 0
+    const footBand =
+      Boolean(item.dueDate) || Boolean(summary.done) || hasExternalLink(item) || assignees.length > 0 || Boolean(tags?.length)
 
     return (
       <div
@@ -1430,13 +1431,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           )}
           {stages && <StageProgressBar counts={stages} />}
 
-          {/* The board's own words for it, above the rule. */}
-          {Boolean(tags?.length) && (
-            <div className="flex flex-wrap items-center gap-1">
-              <TagChips tags={tags} />
-            </div>
-          )}
-
           {/* Sub-tasks, if this initiative carries any — the same row, in the same place, a card
               gives it. */}
           {summary.checklist && summary.checklist.total > 0 && (
@@ -1482,6 +1476,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             )}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <TagChips tags={tags} />
               <DueChip item={item} complete={complete} className={FOOT_CHIP} />
               <ExternalLinkChip item={item} disabled={inert} />
               {summary.done && <DoneStamp />}
@@ -1640,13 +1635,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               never the one it rolls up to. */}
           {parent && <RollupLine parent={parent} blocked={blocked} />}
 
-          {/* The board's own words for it — the card's vocabulary, quieter than its facts. */}
-          {Boolean(tags?.length) && (
-            <div className="flex flex-wrap items-center gap-1">
-              <TagChips tags={tags} />
-            </div>
-          )}
-
           {/* The blocker's reason stays here, under the lineage; the badges themselves are in the
               header above, where Blocked sits. */}
           {blockedAlert}
@@ -1663,6 +1651,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           checklistTotal={checklistTotal}
           checklistPct={checklistPct}
           assignees={assignees}
+          tags={tags}
         />
         {exitCriteria && (
           <ExitCriteriaChecklist

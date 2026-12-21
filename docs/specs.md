@@ -19,6 +19,7 @@ to.
 | [`workspace-today`](../openspec/specs/workspace-today/spec.md) | The Today view: Needs-attention-style My work tiles and review table, planned starts, watched-cards table, watched activity updates and recent boards. |
 | [`inbox`](../openspec/specs/inbox/spec.md) | Watched work, direct mention and assignment/removal notices, the read cursor, row wording and omission of the reader's own changes. |
 | [`appearance`](../openspec/specs/appearance/spec.md) | The light and dark themes: who chooses, where the choice is kept, and what dark keeps readable. |
+| [`brand`](../openspec/specs/brand/spec.md) | The one brand mark shared by the browser tab, the app's bars and door, and the public site. |
 | [`dashboard-health`](../openspec/specs/dashboard-health/spec.md) | Dashboard status, attention signals and the separation of health level from warning reasons. |
 | [`card-alerts`](../openspec/specs/card-alerts/spec.md) | Where a card shows blocked and warning state at each detail level. |
 | [`timeline`](../openspec/specs/timeline/spec.md) | A Program board's timeline: swimlanes, dated descendants, the axis and its controls. |

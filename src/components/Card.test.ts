@@ -152,6 +152,21 @@ describe('card face — an initiative’s foot', () => {
     expect(bare).toContain('25%')
   })
 
+  it('puts tags at the left of the Full footer band, even when tags are the only foot content', () => {
+    const tag = { id: 'tag-1', name: 'security', color: '#f43f5e' }
+    const standard = renderToStaticMarkup(
+      createElement(Card, props({ tags: [tag], item: item(), summary: { ...summary, checklist: undefined, ageDays: undefined } })),
+    )
+    expect(standard).toContain('data-card-footer')
+    expect(standard.indexOf('Tag: security')).toBeGreaterThan(standard.indexOf('data-card-footer'))
+    expect(standard.match(/Tag: security/g)).toHaveLength(1)
+
+    const wide = draw({ tags: [tag], item: item(), summary: { ...summary, checklist: undefined } })
+    expect(wide).toContain('data-card-footer')
+    expect(wide.indexOf('Tag: security')).toBeGreaterThan(wide.indexOf('data-card-footer'))
+    expect(wide.match(/Tag: security/g)).toHaveLength(1)
+  })
+
   it('keeps the people of an initiative with nothing below it, in the foot band beneath the reading', () => {
     // No pips and no percentage: the foot still holds the people, below where the reading would sit.
     const html = draw({ summary: { ...summary, checklist: undefined } })

@@ -71,6 +71,27 @@ test('a card title is the largest text on the card face at every detail level', 
   await expect(title()).toHaveCSS('font-size', '13px')
 })
 
+test('tags sit at the left of the Full card footer', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="st-enterprise-sso"]')
+  const footer = card.locator('[data-card-footer]')
+  const tags = footer.locator('[title^="Tag:"]')
+  await expect(tags).toHaveCount(2)
+  await expect(card.locator('[title^="Tag:"]')).toHaveCount(2)
+  const footerBox = (await footer.boundingBox())!
+  const firstTag = (await tags.first().boundingBox())!
+  expect(firstTag.x, 'the first tag sits at the footer’s left edge').toBeGreaterThanOrEqual(footerBox.x)
+  expect(firstTag.x - footerBox.x).toBeLessThanOrEqual(16)
+  expect(firstTag.y).toBeGreaterThanOrEqual(footerBox.y)
+  expect(firstTag.y + firstTag.height).toBeLessThanOrEqual(footerBox.y + footerBox.height)
+
+  // The wide initiative card puts its tags in the same left-foot slot.
+  await page.goto('/app?board=b-nova')
+  const initiative = page.locator('[data-workflow="initiatives"] [data-card-id="init-identity"]')
+  await expect(initiative.locator('[data-card-footer] [title="Tag: security"]')).toBeVisible()
+  await expect(initiative.locator('[title="Tag: security"]')).toHaveCount(1)
+})
+
 test('sub-tasks are the first fact in the card footer', async ({ page }) => {
   await openBoard(page)
   const footer = page.locator('[data-card-id="st-payment-retries"] [data-card-footer]')

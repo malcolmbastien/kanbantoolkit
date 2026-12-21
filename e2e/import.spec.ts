@@ -36,6 +36,7 @@ test('a plain CSV is mapped by column and imported as one board', async ({ page 
   ].join('\n')
 
   await dialog.getByLabel('Import source').selectOption('csv')
+  await expect(dialog.locator('[data-trademark-notice]')).toHaveCount(0)
   await dialog.getByLabel('Import file').setInputFiles({
     name: 'plain-board.csv',
     mimeType: 'text/csv',
@@ -117,6 +118,9 @@ test('a Trello board is imported as one board and opens with its cards', async (
   await page.getByRole('button', { name: /Import board/ }).click()
   const dialog = page.locator('[data-import-board-dialog]')
   await expect(dialog).toBeVisible()
+  const notice = dialog.locator('[data-trademark-notice]')
+  await expect(notice).toContainText('Trello is a trademark of Atlassian US, Inc.')
+  await expect(notice).toContainText('not affiliated with, associated with, authorized by, endorsed by, or sponsored by Atlassian')
 
   await dialog.getByLabel('Import file').setInputFiles({
     name: 'board.json',

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { loadAuth, useAuth } from '@/lib/auth'
+import { BrandMark } from './BrandMark'
 import { isDemoWorkspace } from '@/lib/demo'
 import { signedInAs } from '@/lib/identity'
 import { useStore } from '@/store'
@@ -62,13 +63,7 @@ export function InstanceGate({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-full items-center justify-center bg-slate-100 px-4 py-10">
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-surface p-6 shadow-xl shadow-slate-200/60 sm:p-8">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-solid-indigo-600 shadow-sm">
-              <svg viewBox="0 0 32 32" className="h-5 w-5" aria-hidden>
-                <rect x="4" y="6" width="4" height="20" rx="1.2" fill="#f8fafc" />
-                <rect x="12" y="6" width="4" height="12" rx="1.2" fill="#c7d2fe" />
-                <rect x="20" y="6" width="4" height="7" rx="1.2" fill="#a5f3fc" />
-              </svg>
-            </span>
+            <BrandMark className="h-9 w-9" />
             <p className="truncate text-body font-semibold tracking-tight text-slate-900">Kanban Toolkit</p>
           </div>
 

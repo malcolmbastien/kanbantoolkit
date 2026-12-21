@@ -368,6 +368,7 @@ describe('the command', () => {
       expect(done.status, done.stderr).toBe(0)
       expect(done.stdout).toContain('kz-board-20: 16 cards')
       expect(done.stdout).toContain(join(out, 'neu', 'workspace.json'))
+      expect(done.stdout).toContain('Kanbanize and Businessmap are trademarks of Businessmap Ltd.')
       const files = readdirSync(join(out, 'neu')).sort()
       expect(files).toEqual(['oversized', 'report.json', 'workspace.json'])
       expect(readdirSync(join(out, 'neu', 'oversized'))).toEqual(['107.html'])
@@ -442,6 +443,7 @@ describe('the command', () => {
       const result = cli(...args)
       expect(result.status, args.join(' ')).toBe(2)
       expect(result.stderr).toContain('convert --export <folder> [--boards 20,23,24,25,26] --out <folder>')
+      expect(result.stderr).toContain('Kanbanize and Businessmap are trademarks of Businessmap Ltd.')
     }
   })
 })
@@ -458,5 +460,12 @@ describe('the README', () => {
     for (const code of ['finished_live', 'image_dropped', 'stars_replaced', 'marker_protected', 'link_as_text', 'list_number_dropped']) expect(codes, code).toContain(code)
     const missing = [...codes].filter((code) => !readme.includes(`\`${code}\``))
     expect(missing).toEqual([])
+  })
+
+  it('states the trademark notice', () => {
+    const readme = readFileSync(join(DIR, 'README.md'), 'utf8')
+    expect(readme).toContain('Kanbanize and Businessmap are trademarks of Businessmap Ltd.')
+    expect(readme).toContain('not affiliated with,')
+    expect(readme).toContain('associated with, authorized by, endorsed by, or sponsored by Businessmap Ltd.')
   })
 })

@@ -45,6 +45,20 @@ test('the front page is the site, and it is readable with no JavaScript at all',
   }
 })
 
+test('the site header and the sign-in door wear the favicon mark', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg')
+  const siteMark = page.locator('header a.brand .brand-mark')
+  await expect(siteMark).toBeVisible()
+  expect(await siteMark.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('/favicon.svg')
+
+  await page.goto(`${SELF_HOSTED}/app`)
+  await expect(page.getByText('Sign in to your instance')).toBeVisible()
+  const doorMark = page.locator('img[src="/favicon.svg"]')
+  await expect(doorMark).toBeVisible()
+  await expect.poll(() => doorMark.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+})
+
 test('a link to the old app lands on the same place under /app, and survives a reload', async ({ page }) => {
   await page.goto('/?board=b-atlas')
   // The home page's one script puts the visitor where the link meant, before anything paints.

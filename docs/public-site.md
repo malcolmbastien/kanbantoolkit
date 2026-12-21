@@ -93,7 +93,8 @@ One screen must answer three questions: what is this, why is it different, and w
 
 1. **Nav** — Features · Install · Docs · GitHub, then **Open the demo** (`/app`) and the primary
    action **Install**, which points at the install documentation on GitHub rather than a summary
-   page on this site. One line, no mega-menu.
+   page on this site. One line, no mega-menu. The brand at the left wears the same
+   `/favicon.svg` column mark as the browser tab and the app's top bars.
 2. **Hero** — an H1 in the product's own words: *The open-source Kanban board from team work to
    OKRs*. One sentence under it names the three audiences — teams, program managers and leaders —
    and the promise they share: daily work connects to initiatives, and statuses and blockers roll

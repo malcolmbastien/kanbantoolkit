@@ -130,10 +130,15 @@ if the work belongs elsewhere.
 all, because there is no work to read. An objective's completeness is the union of the work below
 its initiatives — each item once.
 
-**Follow the link both ways.** A card or initiative whose chain serves an objective shows that
-objective under **Relationships → Rolls up to**. Its row names the portfolio board and opens it at
-that objective, from a team or program board as well as from another portfolio; on the portfolio
-itself it scrolls straight to the objective's card.
+**Follow the link both ways.** A card or initiative whose chain serves an objective leads its
+**Relationships** tab with one rounded **Roll up into** table: an indigo target row labelled
+**Objective** naming the objective, its period and the portfolio board, with its **Rolls up to**
+chain rows directly beneath it in the same table before **Parent**, each chain row naming the
+initiative's type and kind. Choosing the target row opens the portfolio
+board at that objective, from a team or program board as well as from another portfolio; on the
+portfolio itself it scrolls straight to the objective's card. A root initiative keeps the
+editable objective picker there; a nested initiative with no mapped ancestor gets no **Roll up
+into** section at all.
 
 **Read the risk.** Above the flows, **Portfolio at a glance** is one row per objective, grouped by
 period: the period's window, how many initiatives are mapped to it, its completeness and the health

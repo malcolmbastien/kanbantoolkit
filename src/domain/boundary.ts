@@ -7,12 +7,13 @@
  *
  * Two decisions this file makes, and they are the ones the task asked to write down:
  *
- * - **Every state is included, not only the open ones.** A satisfied dependency still had cards on
- *   this board waiting for it; if it disappeared the moment it was satisfied, the workflow would end
- *   at Done with nothing in it and a reader could never see what they were waiting for last week.
- *   The link state still orders and counts the band (`Open · live blockage`, `Satisfied`, `Closed`),
- *   but it is not repeated as a badge on every card: being in the boundary already says the work is
- *   a dependency, and a cleared one is read where it ended rather than vanishing.
+ * - **Only live waits are included.** A dependency whose external work has reached Done is
+ *   resolved, and a dependent card that has reached Done is no longer waiting. Neither belongs in
+ *   the workflow: a red string to resolved work would sit beside a card that still counts only
+ *   its open waits. Those links stay in the card's Relationships drawer, where history can be
+ *   read without pretending the wait is still open. The open state still orders the band (`Open ·
+ *   live blockage` before `Open · planning risk`), but it is not repeated as a badge on every
+ *   card: being in the boundary already says the work is a dependency.
  * - **A boundary card is a lens.** It cannot be moved here, and it does not exist as a placement on
  *   this board: moving external work from this surface would make the board a second editor of
  *   another team's state. The stage is the dependency's own rollup, read from its home board.
@@ -21,17 +22,17 @@
  * is why it cannot leak into placements, WIP counts, card counts or a rollup.
  */
 
-import { dependencyState, isArchived, rollupOf, type DependencyState, type Graph } from './derive'
+import { dependencyState, isArchived, isOpen, rollupOf, type DependencyState, type Graph } from './derive'
 import type { Item, ItemLink, Stage } from './types'
 
 export interface BoundaryEntry {
   /** The external item: one entry per dependency, however many cards here wait on it. */
   dependency: Item
-  /** Every card on this board that waits on it — open, satisfied or closed, in board order. */
+  /** Every card on this board still waiting on it — open links only, in board order. */
   dependents: Item[]
-  /** The strongest state among this board's links to it, so the entry reads by its worst news. */
+  /** The strongest open state among this board's links to it, so the entry reads by its worst news. */
   state: DependencyState
-  /** The dependency's own rollup, read where it lives. */
+  /** The dependency's own rollup, read where it lives; never done, because a done dependency has no open link. */
   stage: Stage
   /** The board it is placed on, for the card's "where it lives" line. */
   homeBoardId?: string
@@ -61,6 +62,8 @@ function crossingLinks(graph: Graph, boardId: string): { links: ItemLink[]; onBo
     const dependency = graph.items.find((item) => item.id === link.from)
     if (!dependent || !dependency) continue
     if (isArchived(dependent) || isArchived(dependency)) continue
+    // Resolved links — blocker done or dependent done — leave the workflow with their strings.
+    if (!isOpen(dependencyState(link.from, link.to, graph))) continue
     links.push(link)
   }
   return { links, onBoard }
@@ -87,11 +90,11 @@ export function boundaryEntries(graph: Graph, boardId: string): BoundaryEntry[] 
     const dependency = graph.items.find((item) => item.id === dependencyId)
     if (!dependency) continue
 
-    // Strongest state among the links from this board: one live blockage makes the entry a live
-    // blockage, even if another card's link to it is merely a planning risk.
+    // Strongest open state among the links from this board: one live blockage makes the entry a
+    // live blockage, even if another card's link to it is merely a planning risk.
     const state = group.link
       .map((link) => dependencyState(link.from, link.to, graph))
-      .sort((a, b) => boundaryStateRank(a) - boundaryStateRank(b))[0] ?? 'Closed'
+      .sort((a, b) => boundaryStateRank(a) - boundaryStateRank(b))[0] ?? 'OpenPlanningRisk'
 
     const dependents = [...group.dependents.values()].sort(
       (a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id),

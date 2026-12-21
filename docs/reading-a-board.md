@@ -21,7 +21,8 @@ Every flow has the same four top-level columns, and they are fixed:
 
 The column is the card's status. There is no separate status field to keep in step: moving a card
 into a column is what changes its stage, and a card that leaves Done is open again. The same four
-stages are the sections of the initiatives flow.
+stages are the sections of the initiatives flow. A top-level column's name is set in capitals one
+type step above its sub-columns, and a workflow header uses one step above the top-level column.
 
 A column can be **split** into named cells, arranged in columns or rows. Every cell stays in the
 stage of the column it came from. The top-level columns themselves are not added, removed or reordered.
@@ -95,12 +96,13 @@ A blocker that is itself blocked or overdue gives the door an amber tone; the ca
 badge remains the hard stop, because waiting and blocked are different facts.
 
 Every card ends in a **footer band**, at Full and Summary alike: the promise (due date), the link,
-the checklist, the finished stamp and the people sit on one opaque strip at the foot. At Summary a
-cell's exit-criteria chip sits in that band; at Full the checklist is its own section below the
-band. The exit-criteria reading is amber while any criterion is unticked and emerald once all are
-ticked; its title names the counts and what remains. A blocked card's band is rose, like its
-surface; a done card's is grey; a card with nothing in its foot draws no band rather than an empty
-one.
+the checklist, the finished stamp and the people sit on one opaque strip at the foot. At Full the
+card's tags sit at the left of that band, ahead of the other foot facts, and a foot with only tags
+is still drawn. At Summary a cell's exit-criteria chip sits in that band; at Full the checklist is
+its own section below the band. The exit-criteria reading is amber while any criterion is unticked
+and emerald once all are ticked; its title names the counts and what remains. A blocked card's band
+is rose, like its surface; a done card's is grey; a card with nothing in its foot draws no band
+rather than an empty one.
 
 A forward move a card cannot make because its cell's exit criteria are unticked springs back and
 raises a visible notice above the board's foot — above the bulk bar while a selection is active —
@@ -173,11 +175,12 @@ every string on the board.
 
 Only edges with **both ends rendered on this board** are drawn. A card that is archived, filtered
 out or in a folded flow has no element to connect to; attribution to an objective is not a
-card-to-card edge. An **external dependency** link is included: it is the same dependency string,
-running from the card here that waits to the external dependency card below — circle on the waiting
-card, arrow on the external card. The strings sit above the workflow headers, never take a click, and are `aria-hidden` — the
-dependency counts, the external dependency cards and the drawer already say the same relationships
-in words.
+card-to-card edge. A live **external dependency** link is included: it is the same dependency
+string, running from the card here that waits to the external dependency card below — circle on the
+waiting card, arrow on the external card. A resolved external dependency has no card in the
+three-stage dependency workflow, so it draws no string. The strings sit above the workflow headers,
+never take a click, and are `aria-hidden` — the dependency counts, the external dependency cards
+and the drawer already say the same relationships in words.
 
 The view is off whenever a board is loaded; it is a reading asked for now, not a permission or
 workspace data. Turning it off leaves every card and placement untouched.
@@ -262,9 +265,14 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   clears when the day is moved or the work is done. A blocked item leads with one **Blocked**
   callout under its title, carrying the blocker reason and **Unblock**; the warning summary below
   counts only the other findings, so the blocker is not repeated.
-- **Relationships** shows the parent, the work below, and dependencies. For an initiative it opens with a
-  reading of the work below — progress, the four stages, the risks the health and attention rules
-  find, and the planned and actual dates — before the direct children. A flag chip narrows the child
+- **Relationships** leads with a **Roll up into** table for the objective the item connects to
+  — its indigo target row reads **Objective · period**, names the objective and links to its
+  portfolio board, with the **Rolls up to** chain rows directly beneath it in the same table,
+  each naming the initiative's type and kind (or the editable objective controls for a root
+  initiative). When an item serves no objective its chain, if any, stands alone as **Rolls up
+  to**; with neither there is no **Roll up into** section. **Parent** follows, then the work below. For
+  an initiative it reads the work below — progress, the four stages, the risks the health and
+  attention rules find, and the planned and actual dates — before the direct children. A flag chip narrows the child
   list to the branches that carry it, with **All children** to reset. A card's Relationships shows its
   own chain and dependencies, and no **Breaks down into** section: only an initiative can be a parent,
   so a card never breaks down into anything. A dependency links two items and
@@ -406,7 +414,7 @@ as the **Cumulative Flow** diagram in the Flow view. The child pips beside it ke
 stage accents. At **Summary** the bar and percentage stand without an item-count line; the count
 stays in the bar's accessible name and in the drawer's reading.
 
-The due date, external link, **Done** stamp and people sit in the footer band, as they do on a card.
+The due date, external link, **Done** stamp, tags and people sit in the footer band, as they do on a card.
 On an initiative the people sit below the progress bar at **Summary** and **Full** alike; a foot
 band is drawn when the people are the only thing in it.
 
@@ -417,27 +425,31 @@ below is done.
 
 ### The Hierarchy reading
 
-An initiative's **Relationships** tab opens with a reading of the work below, before the direct children:
+An initiative's **Relationships** tab reads its work below in this order:
 
 - **Progress below** shows the item count, the four stage counts, the percentage and the
   `done of total` count, with a bar that carries no meaning on its own — the numbers beside it do.
   **Waiting** is Backlog plus Not Started, **Working** is In Progress, and **Finished** is Done.
-- **Needs attention** carries the risks among the items below: blocked, waiting, unowned, stale, overdue,
-  due soon, late start, still-uncommitted Backlog work, and discarded work. A chip is a way to
-  narrow the direct children to the branches that carry it; **All children** restores the list. The
-  counts are the rules' own counts, so the Overview warning row, the card badges and this summary
-  cannot disagree.
-- **Planned dates** is the envelope over the items' target windows: the earliest target start and the
-  latest target finish, beside the initiative's own target start and end. If only some items carry a
-  date the panel says so — `8 of 12 dated` — rather than implying the envelope is complete. A due date
-  is a promise; it is never used as a plan date.
+- Risk chips under **Progress below** carry the risks among the items below without a heading:
+  blocked, waiting, unowned, stale, overdue, due soon, late start, still-uncommitted Backlog work,
+  and discarded work. They sit directly above the children they narrow; **All children** restores
+  the list. The counts are the rules' own counts, so the Overview warning row, the card badges and
+  this summary cannot disagree.
+- **Breaks down into** follows those chips immediately: the direct children as one flat list in
+  stage order, with no stage sub-sections or leading dots. Each row names its issue type and
+  wears a badge for its current status. A risk chip narrows this list to the branches that carry
+  it.
+- **Planned dates** follows the children and is the envelope over their target windows: the
+  earliest target start and the latest target finish, beside the initiative's own target start
+  and end. If only some items carry a date the panel says so — `8 of 12 dated` — rather than
+  implying the envelope is complete. A due date is a promise; it is never used as a plan date.
 - **Actual start** and **Actual finish** appear only when the move history can support them. The start
   is the earliest commitment among the items; an item that never left Backlog has not started, and a
   history that was not loaded says **Not loaded** rather than inventing a date. The finish is shown
   only when every item below is done and every one carries a resolved stamp; otherwise it says **Not
   finished**.
 
-<img src="img/guide/hierarchy-reading.webp" alt="An initiative's Relationships tab with Progress below, Needs attention chips, Planned dates and the direct children grouped by stage" width="420">
+<img src="img/guide/hierarchy-reading.webp" alt="An initiative's Relationships tab with Progress below, its risk chips, the flat direct-children list with status badges and Planned dates" width="420">
 
 *The hierarchy reading: the items' progress, the risks they carry, and the plan beside the work.
 The direct children stay below, and a flag narrows them to the branch that carries it.*
@@ -473,16 +485,18 @@ fixed chain-link mark instead of the dot board flows use, so the section reads a
 rather than another lane tree. The boundary workflow is not customizable: it has no colour or icon
 picker even in **Edit layout**.
 
-<img src="img/guide/boundary-workflow.webp" alt="The dependencies-from-other-boards workflow, with external items in their stages and the cards here that wait on them" width="1000">
+<img src="img/guide/boundary-workflow.webp" alt="The dependencies-from-other-boards workflow, with live external items in their stages and the cards here that wait on them" width="1000">
 
 *The section is a lens over external work: the item is shown in the stage its own rollup gives it,
-and the cards here that wait on it are named beside it.*
+and the cards here that still wait on it are named beside it.*
 
-- It appears only when at least one card on this board depends on an item placed on another board.
+- It appears only when at least one card on this board has an **open** dependency on an item placed
+  on another board.
 - The external item is shown in the column its **own rollup** selects, on its own home board. It is
   not copied or moved here, and it is not a placement: it creates no WIP, no card count and no
-  rollup on this board.
-- Each entry names the home board, its state, and the cards here that wait on it. A card that waits
+  rollup on this board. The workflow has three live stages — Backlog, Not Started and In Progress —
+  and no **Done** column: a dependency whose own work is done is resolved and leaves the band.
+- Each entry names the home board, its open state, and the cards here that still wait on it. A card that waits
   wears a **Waiting on N** door at Full detail, or its compact count at Summary and Mini — here or on
   another board; the
   card's panel names them. Selecting that badge opens the card's **Relationships** tab and scopes the
@@ -497,24 +511,23 @@ and the cards here that wait on it are named beside it.*
   dependency string the Connections lens draws for each open link: from the card here that waits to
   the external card, with the circle on the waiting card and the arrow on the external card. It also
   highlights those dependents without dimming the rest of the board. Nothing is drawn at rest, and
-  the string is a reading aid, not a control. A satisfied or closed link keeps its entry in the band
-  but has no string, because the work is no longer waiting.
+  the string is a reading aid, not a control. A resolved link has left the band, so it has no card
+  and no string.
 - The section is a **lens**, not an editor: nothing can be dragged into it, and the only way to move
   the external work is to open it on the board that owns it.
 
-The entries have four states, used to order and count the band. The state is not repeated as a badge
-on every card: being in the external dependencies workflow already says the work is a dependency.
+The entries have two open states, used to order the band. The state is not repeated as a badge on
+every card: being in the external dependencies workflow already says the work is a dependency.
 
 | State | What it means |
 | --- | --- |
 | **Open · live blockage** | A card here has started and the external item is not done. It is the loudest state. |
 | **Open · planning risk** | A card here is still Backlog and the external item is not done. It is a risk to the plan, not a live stop. |
-| **Satisfied** | The external item is done; the card here has not finished yet. |
-| **Closed** | The card here is done. |
 
-A cleared entry stays in the workflow after it is satisfied or closed. The dependency count on a card drops as each link is no longer open,
-and disappears when none are; the workflow keeps the history. The header counts what is **open** and
-what has been **cleared**.
+A dependency is resolved when the external item reaches Done (satisfied) or the card here reaches
+Done (closed). Either way it leaves the workflow, its boundary card and its connector; the link and
+its state remain in the card's **Relationships** drawer. The dependency count on a card counts open
+links only and drops as each link resolves, disappearing when none remain.
 
 ## Related
 

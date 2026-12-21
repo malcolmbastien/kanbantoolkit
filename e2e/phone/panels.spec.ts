@@ -353,7 +353,7 @@ test('a dialog opened from the card panel works above it', async ({ page }) => {
   const card = await openCard(page)
   await card.getByRole('button', { name: 'More', exact: true }).tap()
   // The card is in progress, so taking it off the board is a discard, which asks for a note.
-  await card.getByRole('button', { name: 'Discard' }).tap()
+  await card.getByRole('menuitem', { name: 'Discard' }).tap()
   const dialog = page.locator('[data-confirm-dialog] [role="dialog"]')
   await expect(dialog).toBeVisible()
   expect(await onTop(dialog), 'the dialog is above the panel').toBe(true)

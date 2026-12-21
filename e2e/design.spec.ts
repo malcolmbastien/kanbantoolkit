@@ -627,6 +627,31 @@ test('both workflows put the column editor controls on the header row', async ({
   expect(Math.abs(cardsBox.height - initiativesBox.height), 'both workflows draw the header the same height').toBeLessThan(3)
 })
 
+test('top-level column names step up from sub-columns and workflow headers lead', async ({ page }) => {
+  await openBoard(page)
+  const header = (name: string) =>
+    page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: name }).first()
+  const names = async (name: string) =>
+    header(name)
+      .locator('[data-lane-name]')
+      .evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { size: parseFloat(style.fontSize), transform: style.textTransform }
+      })
+  const top = await names('Backlog')
+  const sub = await names('Dev')
+  const workflow = await page
+    .locator('[data-flow-header] h2')
+    .filter({ hasText: 'Cards' })
+    .first()
+    .evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+
+  expect(top.transform).toBe('uppercase')
+  expect(sub.transform).toBe('none')
+  expect(top.size, 'a top-level name is a step above its sub-columns').toBeGreaterThan(sub.size)
+  expect(workflow, 'a workflow header sits one type step above the top-level column size').toBeGreaterThan(top.size)
+})
+
 test('edit-mode lane headers keep their height and centre their controls', async ({ page }) => {
   await openBoard(page)
   const header = (name: string) =>

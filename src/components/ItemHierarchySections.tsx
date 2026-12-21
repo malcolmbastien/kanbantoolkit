@@ -9,7 +9,8 @@ import { canSetParent, parentRefusal, type ParentRefusal } from '@/domain/board'
 import { objectiveRollup, type Graph } from '@/domain/derive'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
-import type { IssueType, Item, KeyResult, Objective, Period } from '@/domain/types'
+import { BoardTarget } from './item-panel/parts'
+import type { Board, IssueType, Item, KeyResult, Objective, Period } from '@/domain/types'
 
 export function Section({
   label,
@@ -179,6 +180,7 @@ export function ParentSection({
             <p className="text-meta text-slate-600">No other initiative can be its parent.</p>
           ) : (
             <select
+              data-parent-picker
               value={choice}
               onChange={(event) => setChoice(event.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-meta outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
@@ -237,77 +239,159 @@ export function ParentSection({
   )
 }
 
-/** An objective is served by a top-level initiative; a nested one inherits its parent's objective. */
-export function StrategicImpactSection({
+/** A connected objective, read as the headline relationship it is. */
+function ObjectiveLink({
+  objective,
+  periodName,
+  portfolioBoard,
+  onPortfolioBoard,
+  onShowObjective,
+}: {
+  objective: Objective
+  periodName: string
+  portfolioBoard?: Board
+  onPortfolioBoard: boolean
+  onShowObjective: (objectiveId: string) => void
+}) {
+  return (
+    <button
+      type="button"
+      data-lineage-objective={objective.id}
+      onClick={() => onShowObjective(objective.id)}
+      disabled={!portfolioBoard}
+      title={
+        portfolioBoard
+          ? onPortfolioBoard
+            ? 'Show this objective on the board'
+            : `Open ${portfolioBoard.name} at this objective`
+          : 'Objectives live on a portfolio board'
+      }
+      className={cn(
+        'group flex w-full items-center gap-3 bg-indigo-50 px-3 py-3 text-left transition',
+        portfolioBoard ? 'hover:bg-indigo-100/70 pointer-coarse:min-h-11' : 'cursor-default',
+      )}
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-solid-indigo-600 text-white shadow-sm">
+        <Target size={16} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-body font-semibold leading-snug text-indigo-950">{objective.title}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-indigo-800">
+          <span>
+            <span className="font-semibold">Objective</span> · {periodName}
+          </span>
+          {portfolioBoard && <BoardTarget name={portfolioBoard.name} away={!onPortfolioBoard} />}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+/**
+ * The objective a card or initiative connects to.
+ *
+ * A root initiative can edit its own objective; a nested initiative or card inherits its root's
+ * and reads that objective here as a prominent way into the portfolio board. A nested item with
+ * no inherited objective has no section at all — there is nothing to show and no reason to
+ * explain the hierarchy rules twice.
+ */
+export function ObjectiveSection({
   canServe,
-  parent,
   attributed,
+  lineageObjectives,
   objectives,
   periods,
   keyResults,
+  portfolioBoard,
+  onPortfolioBoard,
   onSetAttribution,
+  onShowObjective,
+  chain,
 }: {
   canServe: boolean
-  parent?: Item
   attributed: Objective[]
+  lineageObjectives: Objective[]
   objectives: Objective[]
   periods: Period[]
   keyResults: KeyResult[]
+  portfolioBoard?: Board
+  onPortfolioBoard: boolean
   onSetAttribution: (objectiveId: string, on: boolean) => void
+  onShowObjective: (objectiveId: string) => void
+  /** The initiative chain rows rendered directly beneath the objective inside the same table. */
+  chain?: React.ReactNode
 }) {
-  const periodNameOf = (list: Period[], id: string | undefined) =>
-    list.find((period) => period.id === id)?.name ?? 'No period'
-  return (
-    <Section label="Strategic impact">
-      {canServe ? (
-        <div className="space-y-2 rounded-xl bg-indigo-50/60 p-3 ring-1 ring-indigo-100">
-          <Field label="Objective">
-            <select
-              value={attributed[0]?.id ?? ''}
-              onChange={(event) => {
-                const next = event.target.value
-                if (next) onSetAttribution(next, true)
-                else if (attributed[0]) onSetAttribution(attributed[0].id, false)
-              }}
-              title="One objective. Choosing another moves the initiative."
-              className="w-full rounded-lg border border-indigo-200 bg-surface px-2 py-1.5 text-meta font-medium text-slate-700 outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
-            >
-              <option value="">No objective</option>
-              {objectives.map((objective) => (
-                <option key={objective.id} value={objective.id}>
-                  {objective.title} · {periodNameOf(periods, objective.periodId)}
-                </option>
-              ))}
-            </select>
-          </Field>
+  const periodNameOf = (id: string | undefined) => periods.find((period) => period.id === id)?.name ?? 'No period'
+  const connected = canServe ? attributed : lineageObjectives
+  if (!canServe && connected.length === 0) return null
 
-          {attributed.length === 0 ? (
-            <p className="text-meta text-slate-600">No objective yet.</p>
-          ) : (
-            <>
-              {keyResults.filter((keyResult) => keyResult.objectiveId === attributed[0].id).length === 0 ? (
-                <p className="text-meta text-slate-600">No key results yet.</p>
-              ) : (
-                <ul className="space-y-0.5">
-                  {keyResults
-                    .filter((keyResult) => keyResult.objectiveId === attributed[0].id)
-                    .map((keyResult) => (
-                      <li key={keyResult.id} className="flex items-start gap-1.5 text-meta text-slate-700" title={keyResult.title}>
-                        <Target size={11} className="mt-0.5 shrink-0 text-indigo-400" />
-                        <span className="min-w-0 flex-1">{keyResult.title}</span>
-                      </li>
-                    ))}
-                </ul>
-              )}
-              <ObjectiveProgress objectiveId={attributed[0].id} />
-            </>
-          )}
-        </div>
-      ) : (
-        <p className="rounded-xl bg-slate-50 p-3 text-meta text-slate-600 ring-1 ring-slate-200">
-          {parent?.title ?? 'Another initiative'} carries this initiative, so it inherits that objective.
-          Only a top-level initiative is mapped.
-        </p>
+  return (
+    <Section label="Roll up into">
+      <div data-objective-table className="overflow-hidden rounded-xl bg-surface shadow-sm ring-1 ring-slate-200">
+        {connected.length > 0 && (
+          <div className="divide-y divide-indigo-100">
+            {connected.map((objective) => (
+              <ObjectiveLink
+                key={objective.id}
+                objective={objective}
+                periodName={periodNameOf(objective.periodId)}
+                portfolioBoard={portfolioBoard}
+                onPortfolioBoard={onPortfolioBoard}
+                onShowObjective={onShowObjective}
+              />
+            ))}
+          </div>
+        )}
+        {canServe && (
+          <div className={cn('space-y-2 bg-indigo-50/60 p-3', connected.length > 0 && 'border-t border-indigo-100')}>
+            <Field label={attributed.length === 0 ? 'Choose an objective' : 'Change objective'}>
+              <select
+                aria-label="Objective"
+                value={attributed[0]?.id ?? ''}
+                onChange={(event) => {
+                  const next = event.target.value
+                  if (next) onSetAttribution(next, true)
+                  else if (attributed[0]) onSetAttribution(attributed[0].id, false)
+                }}
+                title="One objective. Choosing another moves the initiative."
+                className="w-full rounded-lg border border-indigo-200 bg-surface px-2 py-1.5 text-meta font-medium text-slate-700 outline-none transition focus:ring-2 focus:ring-indigo-400 pointer-coarse:min-h-11"
+              >
+                <option value="">No objective</option>
+                {objectives.map((objective) => (
+                  <option key={objective.id} value={objective.id}>
+                    {objective.title} · {periodNameOf(objective.periodId)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            {attributed.length === 0 ? (
+              <p className="text-meta text-slate-600">No objective yet.</p>
+            ) : (
+              <>
+                {keyResults.filter((keyResult) => keyResult.objectiveId === attributed[0].id).length === 0 ? (
+                  <p className="text-meta text-slate-600">No key results yet.</p>
+                ) : (
+                  <ul className="space-y-0.5">
+                    {keyResults
+                      .filter((keyResult) => keyResult.objectiveId === attributed[0].id)
+                      .map((keyResult) => (
+                        <li key={keyResult.id} className="flex items-start gap-1.5 text-meta text-slate-700" title={keyResult.title}>
+                          <Target size={11} className="mt-0.5 shrink-0 text-indigo-400" />
+                          <span className="min-w-0 flex-1">{keyResult.title}</span>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+                <ObjectiveProgress objectiveId={attributed[0].id} />
+              </>
+            )}
+          </div>
+        )}
+        {chain && <div data-objective-chain className="divide-y divide-slate-100 border-t border-indigo-100">{chain}</div>}
+      </div>
+      {connected.length > 0 && !portfolioBoard && (
+        <p className="mt-1.5 text-micro text-slate-600">Objectives live on a portfolio board.</p>
       )}
     </Section>
   )

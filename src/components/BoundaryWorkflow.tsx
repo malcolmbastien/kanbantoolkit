@@ -25,9 +25,12 @@ import type { IssueType, Item } from '@/domain/types'
  * It used to be a sticky rail on the right — a list outside the lane tree, with no stages, and thin
  * dashed curves to the cards that waited on it. Both ends of the relationship now say so in words:
  * a dependency card names its dependents, and each dependent card wears a summary badge counting
- * what it waits on. The workflow is below the cards, in the same four typed stages as everything
- * else, because a reader who has learned the board should not learn a second shape for the edge of
- * it.
+ * what it waits on. The workflow is below the cards, in the same typed stages as everything else,
+ * because a reader who has learned the board should not learn a second shape for the edge of it.
+ *
+ * Only the live stages are drawn: Backlog, Not Started and In Progress. A dependency whose own
+ * work has reached Done is resolved, so the band has no Done column and shows only what is still
+ * being waited on.
  *
  * It is a **lens**, not a third lane tree: no placement is created, nothing is dragged here, and the
  * column a card sits in is the dependency's own rollup, read from the board it lives on. That is why
@@ -35,6 +38,7 @@ import type { IssueType, Item } from '@/domain/types'
  */
 
 const SCROLL = { block: 'nearest', behavior: 'smooth' } as const
+const BOUNDARY_STAGES = STAGES.filter((stage) => stage !== 'done')
 
 /**
  * The boundary workflow's fixed mark: linked work from other boards, never a customizable flow mark.
@@ -177,13 +181,13 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
         right={cardFiltersActive ? <NotFilteredBadge /> : undefined}
       />
 
-      {/* Four stages in one row, as the cards workflow's columns are: the board is read across, and
-          a column that wrapped to a second row would break that reading. Below the width four
-          columns need, the row scrolls sideways instead — the same answer the lanes give — and on a
-          handheld screen it pages one stage at a time, as every flow does. */}
+      {/* Three live stages in one row, as the cards workflow's columns are: the board is read
+          across, and a column that wrapped to a second row would break that reading. Below the
+          width three columns need, the row scrolls sideways instead — the same answer the lanes
+          give — and on a handheld screen it pages one stage at a time, as every flow does. */}
       {!collapsed && (
         <FlowStrip
-          columns={STAGES.map((stage) => {
+          columns={BOUNDARY_STAGES.map((stage) => {
             const count = boundaryInStage(entries, stage).length
             return { id: stage, name: STAGE_LABELS[stage], count, limit: null, state: 'ok' as const }
           })}
@@ -198,7 +202,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
           data-flow-scroll="boundary"
           className={cn('flex gap-board-gap overflow-x-auto overscroll-x-contain pb-1', detail === 'mini' ? 'handheld:-mx-2 handheld:px-2' : PAGED_SCROLL)}
         >
-        {STAGES.map((stage) => {
+        {BOUNDARY_STAGES.map((stage) => {
           const inStage = boundaryInStage(entries, stage)
           return (
             <div
@@ -225,7 +229,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
               >
                 <div className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1', mini && MINI_ROW)}>
                   <span aria-hidden className={cn('h-1.5 w-1.5', mini && 'handheld:hidden')} />
-                  <span className={cn(LANE_TITLE, laneName(detail))}>{STAGE_LABELS[stage]}</span>
+                  <span className={cn(laneName(detail), LANE_TITLE)}>{STAGE_LABELS[stage]}</span>
                   <span className={cn(LANE_COUNT, 'font-bold', STAGE_COLUMN[stage].count)}>
                     {inStage.length}
                   </span>
@@ -306,7 +310,7 @@ function BoundaryCard({
   const namePart = identity ? ` — ${identity.name}` : ''
   // The same recede a card wears when it is not a choice in a pick mode.
   const dimCls = dimmed ? 'opacity-40 saturate-50' : ''
-  const cardBorder = entry.stage === 'done' ? 'border-emerald-200/80' : 'border-slate-300/80'
+  const cardBorder = 'border-slate-300/80'
   const dependents = expanded ? entry.dependents : entry.dependents.slice(0, 3)
   const hidden = entry.dependents.length - dependents.length
 

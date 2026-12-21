@@ -40,38 +40,46 @@ An initiative that no longer serves an objective SHALL be eligible for a parent,
 
 ### Requirement: A nested initiative does not also serve an objective
 
-An initiative with a parent SHALL inherit that parent's objective through the decomposition and SHALL NOT be mapped separately.
+An initiative with a parent SHALL inherit its parent's objective through the decomposition and
+SHALL NOT be mapped separately. Its Relationships tab SHALL NOT offer an objective picker or an
+empty **Strategic impact** notice. When its chain serves an objective, the **Roll up into** section
+SHALL show that inherited objective as a read-only link; with no mapped ancestor, the section
+SHALL be omitted.
 
 #### Scenario: A nested initiative in the Strategic impact section
 
-- **WHEN** a person reads the Strategic impact section of a nested initiative
-- **THEN** it says the parent carries the objective
-- **AND** it offers no objective picker
+- **WHEN** a person reads the Relationships tab of a nested initiative whose root serves an objective
+- **THEN** the Roll up into section shows that inherited objective as a link to its portfolio board
+- **AND** it offers no objective picker and no empty Strategic impact notice
+
+#### Scenario: Nested initiative with no objective
+
+- **WHEN** a person reads the Relationships tab of a nested initiative whose chain serves no objective
+- **THEN** no Roll up into or Strategic impact section is drawn
 
 ### Requirement: An objective on a card's chain opens its portfolio board
 
-When a card or initiative in the hierarchy serves an objective, its objective row under
-**Relationships → Rolls up to** SHALL open a portfolio board at that objective. The target SHALL be
-the current portfolio board when the reader is on one, else the first active portfolio board in the
-workspace. The side drawer SHALL close and the objective SHALL be brought into view. With no
-portfolio board in the workspace the row SHALL remain non-actionable and say objectives live on a
-portfolio board.
+When a card or initiative serves an objective, its card in **Relationships → Roll up into** SHALL
+open a portfolio board at that objective: the current portfolio board if on one, else the first
+active portfolio board. The drawer SHALL close and the objective SHALL be brought into view. With
+no portfolio board, the card SHALL remain non-actionable and say objectives live on a portfolio
+board.
 
 #### Scenario: From a team or program board
 
-- **WHEN** a person opens a mapped initiative or a card beneath it and chooses its objective row
+- **WHEN** a person opens a mapped initiative or a card beneath it and chooses its objective card
 - **THEN** the portfolio board loads and its strategy map brings that objective into view
 - **AND** the side drawer is closed
 
 #### Scenario: Already on a portfolio board
 
-- **WHEN** the reader is already on a portfolio board and chooses the objective row
+- **WHEN** the reader is already on a portfolio board and chooses the objective card
 - **THEN** the board stays in place and scrolls to that objective
 
 #### Scenario: No portfolio board exists
 
 - **WHEN** the workspace has no portfolio board
-- **THEN** the objective row is not actionable and says objectives live on a portfolio board
+- **THEN** the objective card is not actionable and says objectives live on a portfolio board
 
 ### Requirement: A parent pick chooses among every visible initiative it can attach to
 
@@ -130,3 +138,89 @@ empty **Breaks down into** section, saying nothing sits there yet.
 
 - **WHEN** a person opens the **Relationships** tab of an initiative with no children
 - **THEN** **Breaks down into** announces that nothing sits under it yet
+
+### Requirement: Relationships leads with the connected objective
+
+The **Relationships** tab SHALL show a connected objective as one rounded **Roll up into** table:
+an indigo target row labelled **Objective** with title, period and portfolio board, then the
+**Rolls up to** chain rows in the same table, each naming its issue type and kind, then
+**Parent**. A root initiative keeps its editable picker, key results and progress; a card or
+nested initiative shows an inherited objective as a link. With no objective, the chain alone
+stands as **Rolls up to**.
+
+#### Scenario: A card with an inherited objective
+
+- **WHEN** a person opens Relationships for a card beneath a mapped initiative
+- **THEN** one Roll up into table holds the labelled objective row followed by the chain rows, beginning with the mapped initiative
+- **AND** each chain row names its issue type and kind
+- **AND** no separate Rolls up to heading is drawn
+- **AND** choosing the objective row opens that objective on the portfolio board
+
+#### Scenario: A nested initiative with no mapped ancestor
+
+- **WHEN** a person opens Relationships for a nested initiative whose chain serves no objective
+- **THEN** no Roll up into section is drawn
+- **AND** the chain stands alone as Rolls up to above Parent
+
+### Requirement: Relationship rows name their kinds and risk chips carry no heading
+
+In **Relationships**, the objective row SHALL label itself **Objective · period**, and every
+**Rolls up to** chain row SHALL name its issue type and kind beneath its title, matching the
+direct parent row. The risk chips under **Progress below** SHALL appear without a visible
+**Needs attention** heading while keeping their accessible group name.
+
+#### Scenario: Reading the objective and chain rows
+
+- **WHEN** a person opens Relationships for an item whose chain serves an objective
+- **THEN** the objective row reads **Objective · period**
+- **AND** each chain row names its issue type and kind beneath the title
+
+#### Scenario: Reading the risk chips
+
+- **WHEN** the initiative below has work carrying risks
+- **THEN** the risk chips are shown under Progress below without a Needs attention heading
+
+### Requirement: Risk chips sit directly above the child list they narrow
+
+In an initiative's **Relationships** tab, the risk chips under **Progress below** SHALL sit
+immediately above **Breaks down into**. **Planned dates** SHALL follow **Breaks down into**,
+before **Dependencies**.
+
+#### Scenario: Reading the hierarchy below an initiative
+
+- **WHEN** a person opens Relationships for an initiative with work below it
+- **THEN** the risk chips sit immediately above Breaks down into
+- **AND** Planned dates follows the children
+
+### Requirement: Relationships uses badges instead of decorative dots
+
+The **Relationships** tab SHALL NOT draw leading decorative dots on objective-chain rows,
+**Breaks down into** child rows or dependency/mention rows. **Breaks down into** SHALL be one
+flat list of direct children in stage order without stage sub-sections, and every child row
+SHALL show its issue-type badge and a current-status badge. Dependency and mention rows SHALL
+keep their status badge.
+
+#### Scenario: The direct children list
+
+- **WHEN** a person opens Relationships for an initiative with direct children
+- **THEN** the children form one flat list in stage order with no stage sub-sections
+- **AND** each row shows its type badge and current-status badge
+- **AND** no leading dot is drawn on the row
+
+#### Scenario: The objective chain and dependency rows
+
+- **WHEN** a person reads the Rolls up to chain or a dependency row
+- **THEN** no leading dot is drawn
+- **AND** dependency rows keep their status badge
+
+### Requirement: The drawer Overview leads with the parent card
+
+When an item has a parent, its side drawer's **Overview** tab SHALL place the compact **Parent**
+card above the main properties card with the fields and controls, and below any warnings heading
+the tab. Choosing the parent card SHALL open **Relationships** as before.
+
+#### Scenario: Opening Overview for a child item
+
+- **WHEN** a person opens Overview for a card or nested initiative with a parent
+- **THEN** the compact Parent card stands above the main properties card
+- **AND** choosing it opens Relationships

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { cardsIn, dropAtEnd, openBoard } from './support'
 
 /**
  * Boundary work is a workflow below the cards (task 174).
@@ -8,7 +8,7 @@ import { openBoard } from './support'
  * and a few others — so this is the seeded truth rather than a fixture invented for the test.
  */
 
-test('boundary work is a workflow below the cards, in the four typed stages', async ({ page }) => {
+test('boundary work is a workflow below the cards, in the three live stages', async ({ page }) => {
   await openBoard(page)
 
   const workflow = page.locator('[data-workflow="boundary"]')
@@ -20,9 +20,11 @@ test('boundary work is a workflow below the cards, in the four typed stages', as
   })
   expect(afterCards).toBe(true)
 
-  for (const stage of ['backlog', 'notStarted', 'inProgress', 'done']) {
+  for (const stage of ['backlog', 'notStarted', 'inProgress']) {
     await expect(page.locator(`[data-boundary-stage="${stage}"]`)).toBeVisible()
   }
+  // A dependency in Done is resolved, so the workflow has no Done column.
+  await expect(page.locator('[data-boundary-stage="done"]')).toHaveCount(0)
 
   // It is a lens: nothing in it is a card on this board, so nothing leaks into a count or a drag.
   await expect(workflow.locator('[data-card-id]')).toHaveCount(0)
@@ -46,6 +48,28 @@ test('boundary work is a workflow below the cards, in the four typed stages', as
   await expect(mark.locator('svg')).toBeVisible()
   await expect(mark).not.toHaveAttribute('data-flow-color')
   await expect(mark).not.toHaveAttribute('data-flow-icon')
+})
+
+test('a resolved dependency leaves the workflow and its connector', async ({ page }) => {
+  // Move Team Nova's identity contract to Done: Atlas's SSO card still waits on the identity
+  // platform, but the contract is satisfied and should no longer show as a live wait.
+  await openBoard(page, '/app?board=b-nova')
+  await dropAtEnd(page, 'st-identity-contract', 'Done')
+  await expect.poll(() => cardsIn(page, 'Done')).toContain('st-identity-contract')
+
+  await openBoard(page, '/app?board=b-atlas')
+  const sso = page.locator('[data-card-id="st-enterprise-sso"]')
+  await expect(sso.locator('[data-open-dependencies]')).toHaveAttribute('data-open-dependencies', '1')
+  await expect(sso.locator('[data-open-dependencies]')).toHaveAttribute('aria-label', /^Waiting on 1/)
+  await expect(page.locator('[data-workflow="boundary"]')).toBeVisible()
+  await expect(page.locator('[data-boundary-stage="done"]')).toHaveCount(0)
+  await expect(page.locator('[data-boundary-card="st-identity-contract"]')).toHaveCount(0)
+  await expect(page.locator('[data-boundary-card="init-identity"]')).toBeVisible()
+
+  // The lens draws only the still-open wait: one string, not one per linked dependency.
+  await page.getByRole('button', { name: 'Connections', exact: true }).click()
+  await expect(page.locator('[data-connection-link="boundary:init-identity:st-enterprise-sso"]')).toHaveCount(1)
+  await expect(page.locator('[data-connection-link="boundary:st-identity-contract:st-enterprise-sso"]')).toHaveCount(0)
 })
 
 test('the boundary header uses a fixed dependency mark and is not customizable', async ({ page }) => {
@@ -271,8 +295,8 @@ test('clicking away ends the focus, and a card takes it over', async ({ page }) 
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 })
 
-test('the four stages stay in one row, and the row scrolls instead of wrapping', async ({ page }) => {
-  // Wide enough for four columns: they share the width and the row does not scroll.
+test('the three live stages stay in one row at every desktop width', async ({ page }) => {
+  // Wide enough for three columns: they share the width and the row does not scroll.
   await page.setViewportSize({ width: 1400, height: 900 })
   await openBoard(page)
   const row = page.locator('[data-boundary-stage="backlog"]').locator('..')
@@ -292,31 +316,28 @@ test('the four stages stay in one row, and the row scrolls instead of wrapping',
   const rowWidths = () => row.evaluate((element) => ({ client: element.clientWidth, scroll: element.scrollWidth }))
 
   const wide = await stages()
-  expect(wide).toHaveLength(4)
+  expect(wide).toHaveLength(3)
   // One row, left to right in the typed order: a stage that wrapped would share a `top` with none
   // of its neighbours and start left of the one before it.
-  expect(new Set(wide.map((s) => s.top)).size, 'all four stages sit on one row').toBe(1)
-  expect(wide.map((s) => s.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+  expect(new Set(wide.map((s) => s.top)).size, 'all three stages sit on one row').toBe(1)
+  expect(wide.map((s) => s.stage)).toEqual(['backlog', 'notStarted', 'inProgress'])
   const lefts = wide.map((s) => s.left)
   expect(lefts, 'the stages read left to right in their typed order').toEqual([...lefts].sort((a, b) => a - b))
-  expect((await rowWidths()).scroll, 'four columns fit, so nothing scrolls').toBeLessThanOrEqual(
+  expect((await rowWidths()).scroll, 'three columns fit, so nothing scrolls').toBeLessThanOrEqual(
     (await rowWidths()).client + 1,
   )
 
-  // Narrow enough that four columns cannot share it: still one row, and the row is the scroller.
+  // At the desktop minimum the three columns still share the row, so no sideways scroll is needed.
   await page.setViewportSize({ width: 640, height: 900 })
   await row.scrollIntoViewIfNeeded()
   const narrow = await stages()
   expect(new Set(narrow.map((s) => s.top)).size, 'still one row when the page is narrow').toBe(1)
   await expect(row).toHaveCSS('overflow-x', 'auto')
   const widths = await rowWidths()
-  expect(widths.scroll, 'the row is wider than the space, so it scrolls').toBeGreaterThan(widths.client + 8)
-
-  // The last stage is reachable, which is what the sideways scroll is for.
-  await row.evaluate((element) => {
-    element.scrollLeft = element.scrollWidth
-  })
-  await expect(page.locator('[data-boundary-stage="done"]')).toBeInViewport()
+  expect(widths.scroll, 'three columns fit the desktop minimum, so nothing scrolls').toBeLessThanOrEqual(widths.client + 1)
+  for (const stage of ['backlog', 'notStarted', 'inProgress']) {
+    await expect(page.locator(`[data-boundary-stage="${stage}"]`)).toBeInViewport()
+  }
 })
 
 test('a coordination board has no boundary workflow', async ({ page }) => {

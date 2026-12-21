@@ -440,7 +440,7 @@ const SCREENS: Screen[] = [
       await page.goto(`${board()}&item=st-signup-rebuild`)
       const card = page.locator('[data-panel="card"]')
       await card.getByRole('button', { name: 'More', exact: true }).tap()
-      await card.getByRole('button', { name: /^(Discard|Archive)$/ }).first().tap()
+      await card.getByRole('menuitem', { name: /^(Discard|Archive)$/ }).first().tap()
       await expect(page.locator('[data-confirm-dialog]')).toBeVisible()
     },
   },

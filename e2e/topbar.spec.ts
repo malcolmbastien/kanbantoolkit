@@ -41,6 +41,22 @@ test('the top bar stays one row as the window narrows', async ({ page }) => {
   }
 })
 
+test('both top bars wear the same brand mark as the browser favicon', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openBoard(page)
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg')
+  const wide = page.getByRole('button', { name: 'Kanban Toolkit' }).locator('img[src="/favicon.svg"]')
+  await expect(wide).toBeVisible()
+  await expect(wide).toHaveAttribute('aria-hidden', 'true')
+  await expect.poll(() => wide.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+
+  // A phone's top bar uses the same image, not a second glyph.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const phone = page.getByRole('button', { name: 'Kanban Toolkit' }).locator('img[src="/favicon.svg"]')
+  await expect(phone).toBeVisible()
+  await expect.poll(() => phone.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+})
+
 test('board actions live in the secondary bar and keep their words', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openBoard(page)
@@ -103,6 +119,35 @@ test('edit mode reads edit mode on a centred badge and keeps the bar one row', a
   ).toBeLessThanOrEqual(2)
   await expect.poll(async () => Math.round((await bar.boundingBox())!.height)).toBe(Math.round(before))
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+})
+
+test('program and portfolio boards follow the team board secondary-bar order', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const toolbar = page.locator('[data-board-toolbar]')
+  const ordered = async (names: string[]) => {
+    const detail = await toolbar.locator('[data-detail-dial]').boundingBox()
+    expect(detail, 'the Detail control is in the bar').not.toBeNull()
+    const xs = [detail!.x]
+    for (const name of names) {
+      const box = await toolbar.getByRole('button', { name, exact: true }).boundingBox()
+      expect(box, `${name} is in the bar`).not.toBeNull()
+      xs.push(box!.x)
+    }
+    return xs.every((x, i) => i === 0 || x >= xs[i - 1])
+  }
+
+  await openBoard(page)
+  expect(await ordered(['Connections', 'Edit layout', 'Board settings']), 'team baseline').toBe(true)
+
+  for (const id of ['b-delivery', 'b-lob']) {
+    await page.goto(`/app?board=${id}`)
+    await expect(toolbar).toBeVisible()
+    expect(await ordered(['Connections', 'Edit layout', 'Board settings']), `${id} follows the team order`).toBe(true)
+  }
+
+  await page.goto('/app?board=b-strategy')
+  await expect(toolbar).toBeVisible()
+  expect(await ordered(['Connections', 'Edit objectives', 'Board settings']), 'portfolio follows the team order').toBe(true)
 })
 
 test('the secondary bar stays one row when the side drawer narrows the board', async ({ page }) => {

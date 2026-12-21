@@ -4,7 +4,8 @@ This page covers the application from the outside: the workspace, a board, a car
 
 ## The workspace
 
-The **Kanban Toolkit** button at the top left returns to **Workspace Home**: every board in the organisation,
+The **Kanban Toolkit** button at the top left — the column mark beside its name, the same mark the
+browser tab and public site use — returns to **Workspace Home**: every board in the organisation,
 grouped by type (team, program, portfolio), with a type filter and a search. **New board**
 makes one. **Import board…** brings a Trello export, a Jira CSV or a plain CSV in as one new board,
 with a mapping and preview step for lists, people and types — [Importing a board](import.md)
@@ -307,9 +308,13 @@ one up for **High**, a dash for **Medium**, one down for **Low**, in stronger to
 The Mini tile draws no priority mark; hovering or focusing it shows the priority in the reading
 layer.
 
-Choose a card to open its panel. **Overview** holds the title, the description (a rich editor with a
-formatting toolbar), status, priority, type, people, tags, target dates, the day the work is due and
-an external link to where the work lives elsewhere; the creator is recorded and is not editable.
+Choose a card to open its panel. **More** at the top of the drawer opens a small anchored menu for
+**Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
+reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
+back to **More**. **Overview** leads with a compact parent card when the item rolls
+up to an initiative; below it sit the fields — status, priority, type, people, tags, target dates,
+the day the work is due and an external link to where the work lives elsewhere — followed by the
+description (a rich editor with a formatting toolbar). The creator is recorded and is not editable.
 Select words in the description and the toolbar formats them in place while the field still stores Markdown. Markdown shortcuts work as you
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``
 are recognised as they close. Typing `@` in the description offers a teammate to tag, and `#`
@@ -323,7 +328,8 @@ the target’s current stage — Backlog, Not Started, In Progress or Done — u
 (or as its work rolls up on an initiative); clicking a card chip opens that card, including from
 another board, a deleted target keeps its saved label without a status badge, and a card archived
 later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
-the bottom of that tab; **Relationships** shows the parent, the work below, dependencies and
+the bottom of that tab; **Relationships** leads with a **Roll up into** table holding the connected objective and its
+**Rolls up to** chain, then the parent, the work below, dependencies and
 **Card mentions** — the cards this description references and the cards whose descriptions
 reference this one, with the matching sentence as context; **Flow & History** is the
 card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when.

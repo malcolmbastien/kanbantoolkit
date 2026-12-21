@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useItemWarnings } from './item-panel/useItemWarnings'
+import { CardActionsMenu, type CardAction } from './item-panel/CardActionsMenu'
 import { BoardTarget, IconButton, PANEL_LAYER, PlanRow, stageCount, usePanelLayer, whenLabel } from './item-panel/parts'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
 import { Attachments } from './item-panel/Attachments'
-import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Hash, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Target, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
+import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Hash, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
 import {
   archiveOutcome,
   attributedObjectives,
@@ -63,7 +64,7 @@ import { PersonAvatar } from './PersonAvatar'
 import { DatePickerPopover } from './DatePickerPopover'
 import { PersonPicker } from './PersonPicker'
 import { ItemPicker } from './ItemPicker'
-import { Field, ParentSection, Section, StrategicImpactSection } from './ItemHierarchySections'
+import { Field, ObjectiveSection, ParentSection, Section } from './ItemHierarchySections'
 import type { Item, ItemLogEntry, Stage } from '@/domain/types'
 
 /** Turn chosen `#Title` tokens in a comment into the same stable card links descriptions store. */
@@ -229,6 +230,7 @@ export function ItemPanel({ itemId }: Props) {
   const [historyBusy, setHistoryBusy] = useState(false)
   const recordHistory = useStore((s) => s.recordHistory)
   const [moreOpen, setMoreOpen] = useState(false)
+  const moreBtnRef = useRef<HTMLButtonElement>(null)
   const [priorityOpen, setPriorityOpen] = useState(false)
   const [typeOpen, setTypeOpen] = useState(false)
   const typeMenuRef = useRef<HTMLDivElement>(null)
@@ -343,6 +345,7 @@ export function ItemPanel({ itemId }: Props) {
   useEffect(() => {
     setLinkDraft(null)
     setLinkError(undefined)
+    setMoreOpen(false)
     setTypeOpen(false)
     setHierarchyFlag(null)
   }, [itemId])
@@ -395,6 +398,9 @@ export function ItemPanel({ itemId }: Props) {
       ? { holderName: penRefused.holderName, mine: penRefused.holderId === account?.id }
       : undefined
   const locked = Boolean(pen) || !canWrite || archived
+  useEffect(() => {
+    if (locked) setMoreOpen(false)
+  }, [locked])
   const refusal = useSync((s) => s.refusals[itemId])
 
   // Opening a card takes its pen. A Viewer and an archived card take nothing — neither may write,
@@ -769,11 +775,11 @@ export function ItemPanel({ itemId }: Props) {
   // another board, a search result. That difference is the only thing the header has to say about
   // it, so it is the only time it says anything.
   const itemBoard = boardOf(item.id)
-  // The parent reads as what it is and what its board calls it: "Initiative · Bet" says more about
-  // the thing above this one than its title alone can.
-  const parentKind = parent
-    ? [typeName(parent.typeId), initiativeTypeById(boards, parent.initiativeTypeId)?.name].filter(Boolean).join(' · ')
-    : ''
+  // Each initiative in the hierarchy reads as what it is and what its board calls it:
+  // "Initiative · Bet" says more about a parent or a chain row than its title alone can.
+  const itemKindLabel = (node: Item) =>
+    [typeName(node.typeId), initiativeTypeById(boards, node.initiativeTypeId)?.name].filter(Boolean).join(' · ')
+  const parentKind = parent ? itemKindLabel(parent) : ''
 
   /**
    * Take the reader to an item where it actually is: its board, the board's own view, then the
@@ -818,6 +824,36 @@ export function ItemPanel({ itemId }: Props) {
     if (target === boardId) requestAnimationFrame(reveal)
     else requestAnimationFrame(() => requestAnimationFrame(reveal))
   }
+
+  const lineageRows =
+    lineage.length > 1
+      ? lineage.map((node) => {
+          const self = node.id === item.id
+          const there = boardOf(node.id)
+          return self ? (
+            <div key={node.id} className="flex items-center gap-2 bg-slate-50 px-2.5 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-meta font-semibold text-slate-800">{node.title}</span>
+                <span className="block truncate text-micro text-slate-600">{itemKindLabel(node)}</span>
+              </span>
+            </div>
+          ) : (
+            <button
+              key={node.id}
+              onClick={() => openOrGo(node.id)}
+              title={`Open ${node.title}${there ? ` — on ${there.name}` : ''}`}
+              className="group flex w-full items-center gap-2 px-2.5 py-2 text-left transition hover:bg-slate-50 pointer-coarse:min-h-11"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-meta text-slate-700">{node.title}</span>
+                <span className="block truncate text-micro text-slate-600">{itemKindLabel(node)}</span>
+              </span>
+              <BoardTarget name={there?.name} away={Boolean(there && there.id !== boardId)} />
+            </button>
+          )
+        })
+      : null
+  const hasObjectiveSection = canServe || lineageObjectives.length > 0
 
   /**
    * The initiative's health, as warnings a reader can act on.
@@ -1082,7 +1118,6 @@ export function ItemPanel({ itemId }: Props) {
         className="rounded-lg border border-slate-200 px-2.5 py-2 transition hover:border-slate-300 hover:bg-slate-50"
       >
         <div className="flex items-start gap-2">
-          <span className={cn('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[bucket])} />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5">
               <span
@@ -1094,6 +1129,12 @@ export function ItemPanel({ itemId }: Props) {
               <button onClick={onOpen} title={`Open ${c.title}`} className="min-w-0 flex-1 truncate text-left text-slate-700 transition hover:text-indigo-600 pointer-coarse:min-h-11">
                 {c.title}
               </button>
+              <span
+                data-child-status={bucket}
+                className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(bucket))}
+              >
+                {STAGE_LABELS[bucket]}
+              </span>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
               {away && (
@@ -1162,9 +1203,9 @@ export function ItemPanel({ itemId }: Props) {
    * board is not the one in front, and quiet text when it is. A row that leads somewhere must
    * not leave the reader guessing which part of it is the way.
    *
-   * The stage dot and the stage chip stay, because a dependency is read to learn whether the
-   * thing being waited on is done. The remove action sits on top at the row's edge: the row is
-   * one target, and the action that takes it away is deliberately not part of it.
+   * The stage chip stays, because a dependency is read to learn whether the thing being waited
+   * on is done; no leading dot repeats it. The remove action sits on top at the row's edge: the
+   * row is one target, and the action that takes it away is deliberately not part of it.
    */
   const linkRow = (c: Item, opts: { onRemove?: () => void; context?: string } = {}) => {
     const there = boardOf(c.id)
@@ -1179,7 +1220,6 @@ export function ItemPanel({ itemId }: Props) {
             opts.onRemove ? 'pr-8 pointer-coarse:pr-12' : 'pr-2.5',
           )}
         >
-          <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[bucket])} />
           <span className="min-w-0 flex-1 truncate text-meta text-slate-700">{c.title}</span>
           {c.archived && (
             <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
@@ -1487,6 +1527,65 @@ export function ItemPanel({ itemId }: Props) {
     </section>
   ) : null
 
+  const moreActions: CardAction[] = []
+  if (!typeIsFixed) {
+    moreActions.push({
+      key: 'duplicate',
+      label: 'Duplicate',
+      icon: <Copy size={13} aria-hidden />,
+      title: canDuplicate ? 'Copy into the same cell, below this one' : duplicateReason,
+      disabled: !canDuplicate,
+      onSelect: () => duplicateCard(item.id),
+    })
+  }
+  if (item.archived) {
+    moreActions.push({
+      key: 'restore',
+      label: 'Restore',
+      icon: <Archive size={13} aria-hidden />,
+      warning: true,
+      onSelect: () => unarchiveItem(item.id),
+    })
+  } else if (complete) {
+    moreActions.push({
+      key: 'archive',
+      label: 'Archive',
+      icon: <Archive size={13} aria-hidden />,
+      title: 'Archive this item and everything under it',
+      onSelect: requestArchive,
+    })
+  } else {
+    moreActions.push({
+      key: 'discard',
+      label: 'Discard',
+      icon: <ArchiveX size={13} aria-hidden />,
+      title: 'Archive this item and everything under it as discarded, unfinished',
+      onSelect: requestArchive,
+    })
+  }
+  moreActions.push({
+    key: 'delete',
+    label: 'Delete',
+    icon: <Trash2 size={13} aria-hidden />,
+    danger: true,
+    onSelect: () =>
+      askConfirm({
+        title: `Delete "${item.title}"?`,
+        body: "Nothing is kept. Its children lose their parent, and its links and attribution go with it.",
+        confirmLabel: 'Delete card',
+        danger: true,
+        onConfirm: () => deleteItem(item.id),
+      }),
+  })
+  const moreNote =
+    !typeIsFixed && !canDuplicate
+      ? duplicateReason
+      : typeIsFixed
+        ? isInitiative
+          ? 'An initiative’s type is fixed.'
+          : 'A sub-task is a line of its card, not an item, so it has no type to change.'
+        : undefined
+
   return (
     <aside
       ref={panelRef}
@@ -1550,13 +1649,23 @@ export function ItemPanel({ itemId }: Props) {
               </button>
             )}
             {!locked && (
-              <IconButton
+              <button
+                ref={moreBtnRef}
+                type="button"
                 title="More"
-                active={moreOpen}
-                onClick={() => setMoreOpen((o) => !o)}
+                aria-label="More"
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((open) => !open)}
+                className={cn(
+                  'tap grid h-7 w-7 shrink-0 place-items-center rounded-lg transition',
+                  moreOpen
+                    ? 'bg-indigo-50 text-indigo-600'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                )}
               >
                 <MoreHorizontal size={15} />
-              </IconButton>
+              </button>
             )}
             {archived && (
               <button
@@ -1575,82 +1684,15 @@ export function ItemPanel({ itemId }: Props) {
             </IconButton>
           </div>
         </div>
+        <CardActionsMenu
+          anchorRef={moreBtnRef}
+          open={moreOpen && !locked}
+          onClose={() => setMoreOpen(false)}
+          actions={moreActions}
+          note={moreNote}
+        />
       </div>
       <header className="shrink-0 border-b border-slate-200 px-4 pb-3">
-
-        {moreOpen && (
-          <div className="mt-2 space-y-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {/* The "copy me" template: a new card with this one's shape and none of its
-                  commitments, landing in the same cell. An initiative and a sub-task belong
-                  to the system rather than to you, so for those the row is not there. */}
-              {!typeIsFixed && (
-                <button
-                  onClick={() => duplicateCard(item.id)}
-                  disabled={!canDuplicate}
-                  title={canDuplicate ? 'Copy into the same cell, below this one' : undefined}
-                  className={cn(
-                    'tap flex items-center gap-1 rounded-lg border bg-surface px-2 py-1 text-meta font-medium transition',
-                    canDuplicate
-                      ? 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                      : 'cursor-not-allowed border-slate-200 text-slate-400',
-                  )}
-                >
-                  <Copy size={12} /> Duplicate
-                </button>
-              )}
-              {item.archived ? (
-                <button
-                  onClick={() => unarchiveItem(item.id)}
-                  className="tap flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-meta font-medium text-amber-800 transition hover:bg-amber-100"
-                >
-                  <Archive size={12} /> Restore
-                </button>
-              ) : complete ? (
-                <button
-                  onClick={requestArchive}
-                  title="Archive this item and everything under it"
-                  className="tap flex items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                  <Archive size={12} /> Archive
-                </button>
-              ) : (
-                <button
-                  onClick={requestArchive}
-                  title="Archive this item and everything under it as discarded, unfinished"
-                  className="tap flex items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                  <ArchiveX size={12} /> Discard
-                </button>
-              )}
-              <button
-                onClick={() =>
-                  askConfirm({
-                    title: `Delete "${item.title}"?`,
-                    body: "Nothing is kept. Its children lose their parent, and its links and attribution go with it.",
-                    confirmLabel: 'Delete card',
-                    danger: true,
-                    onConfirm: () => deleteItem(item.id),
-                  })
-                }
-                className="tap flex items-center gap-1 rounded-lg border border-rose-200 bg-surface px-2 py-1 text-meta font-medium text-rose-600 transition hover:bg-rose-50"
-              >
-                <Trash2 size={12} /> Delete
-              </button>
-            </div>
-            {/* A disabled button shows no tooltip, so the reason is said in words. */}
-            {!typeIsFixed && !canDuplicate && <p className="text-micro text-slate-600">{duplicateReason}</p>}
-            {/* A menu is where you would look for the missing control, so the missing control
-                explains itself. */}
-            {typeIsFixed && (
-              <p className="text-micro text-slate-600">
-                {isInitiative
-                  ? 'An initiative’s type is fixed.'
-                  : 'A sub-task is a line of its card, not an item, so it has no type to change.'}
-              </p>
-            )}
-          </div>
-        )}
 
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {type.id !== NONE_TYPE_ID && (
@@ -1708,9 +1750,12 @@ export function ItemPanel({ itemId }: Props) {
         {!archived && item.blocked && (
           <div
             data-blocked-callout
-            className="mt-2 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2 text-rose-900 ring-1 ring-rose-200"
+            className={cn(
+              'mt-2 flex gap-2 rounded-xl bg-rose-50 px-3 py-2 text-rose-900 ring-1 ring-rose-200',
+              item.blockedReason ? 'items-start' : 'items-center',
+            )}
           >
-            <Ban size={14} className="mt-0.5 shrink-0 text-rose-600" aria-hidden />
+            <Ban size={14} className={cn('shrink-0 text-rose-600', item.blockedReason && 'mt-0.5')} aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-meta font-semibold leading-snug">Blocked</p>
               {item.blockedReason && (
@@ -1994,9 +2039,25 @@ export function ItemPanel({ itemId }: Props) {
               </section>
             )}
 
+            {/* The parent card leads into the work it rolls up to, above the main properties
+                card with the fields and controls. */}
+            {parent && (
+              <button
+                type="button"
+                onClick={() => setTab('hierarchy')}
+                title="Parent and relationships"
+                className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left ring-1 ring-slate-200 transition hover:bg-slate-100 pointer-coarse:min-h-11"
+              >
+                <CornerLeftUp size={14} className="shrink-0 text-slate-400" />
+                <span className="shrink-0 text-micro font-medium text-slate-500">Parent</span>
+                <span className="min-w-0 flex-1 truncate text-meta font-medium text-slate-800">{parent.title}</span>
+                <span className="shrink-0 text-micro font-medium text-indigo-600">Relationships</span>
+              </button>
+            )}
+
             {/* The properties, grouped the way they are read: what state it is in, who has it,
                 what it is worth, and when it is wanted. */}
-            <section className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+            <section data-overview-properties className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
               <div className="grid grid-cols-2 gap-x-3 gap-y-3">
                 <Field label="Status">
                   {/* Nothing here is typed in, so it wears no box and no chevron: a box means a
@@ -2360,20 +2421,6 @@ export function ItemPanel({ itemId }: Props) {
               </div>
             </section>
 
-            {parent && (
-              <button
-                type="button"
-                onClick={() => setTab('hierarchy')}
-                title="Parent and relationships"
-                className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left ring-1 ring-slate-200 transition hover:bg-slate-100 pointer-coarse:min-h-11"
-              >
-                <CornerLeftUp size={14} className="shrink-0 text-slate-400" />
-                <span className="shrink-0 text-micro font-medium text-slate-500">Parent</span>
-                <span className="min-w-0 flex-1 truncate text-meta font-medium text-slate-800">{parent.title}</span>
-                <span className="shrink-0 text-micro font-medium text-indigo-600">Relationships</span>
-              </button>
-            )}
-
             <Section label="Description">
               <Suspense
                 fallback={
@@ -2666,9 +2713,38 @@ export function ItemPanel({ itemId }: Props) {
 
         {tab === 'hierarchy' && (
           <>
-            {/* The direct parent, called out on its own rather than left to be read out of the
-                chain: it is the one relationship a card has, and the one thing about it you can
-                change. The whole chain is a tab away. */}
+            {/* The objective leads, then the chain that delivers it, then the immediate parent
+                that can be changed. */}
+            <ObjectiveSection
+              canServe={canServe}
+              attributed={attributed}
+              lineageObjectives={lineageObjectives}
+              objectives={objectives}
+              periods={periods}
+              keyResults={keyResults}
+              portfolioBoard={portfolioBoard}
+              onPortfolioBoard={onPortfolioBoard}
+              onSetAttribution={(objectiveId, on) => setAttribution(item.id, objectiveId, on)}
+              onShowObjective={showObjective}
+              chain={lineageRows}
+            />
+
+            {/* The description — the card's own words. The editor is the rendered description:
+                the toolbar formats in place, and the DOM is written back as markdown. */}
+
+            {/* A chain with no objective reads as its own table; with an objective it is
+                rendered inside the Roll up into table by `ObjectiveSection`. */}
+            {lineageRows && !hasObjectiveSection && (
+              <Section label="Rolls up to">
+                <div className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-surface shadow-sm ring-1 ring-slate-200">
+                  {lineageRows}
+                </div>
+              </Section>
+            )}
+
+            {/* The direct parent, called out on its own after the objective and its chain: it is
+                the one relationship a card has, and the one thing about it you can change. The
+                whole chain is above it. */}
             <ParentSection
               item={item}
               parent={parent}
@@ -2684,92 +2760,10 @@ export function ItemPanel({ itemId }: Props) {
               onOpenParent={close}
             />
 
-            {isInitiative && (
-              <StrategicImpactSection
-                canServe={canServe}
-                parent={parent}
-                attributed={attributed}
-                objectives={objectives}
-                periods={periods}
-                keyResults={keyResults}
-                onSetAttribution={(objectiveId, on) => setAttribution(item.id, objectiveId, on)}
-              />
-            )}
-
-            {/* The description — the card's own words. The editor is the rendered description:
-                the toolbar formats in place, and the DOM is written back as markdown. */}
-
-            {/* The whole chain, from the objective down to this item, read here; the immediate
-                parent is the section above, where it can also be changed. Each row names the board
-                the item sits on rather than what kind of thing it is: the type is already the
-                dot's colour, while the board is where the reader has to go, and clicking the row
-                takes them there. */}
-            <Section label="Rolls up to">
-              <div className="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200">
-                  {/* The objectives this work serves, at the top of the chain — they are the
-                      "why" above the "what". A portfolio board reads them, so its row opens that
-                      board at the objective; on the portfolio itself it scrolls to the card. */}
-                  {lineageObjectives.map((o) => (
-                    <button
-                      key={`okr-${o.id}`}
-                      type="button"
-                      data-lineage-objective={o.id}
-                      onClick={() => showObjective(o.id)}
-                      disabled={!portfolioBoard}
-                      title={
-                        portfolioBoard
-                          ? onPortfolioBoard
-                            ? 'Show this objective on the board'
-                            : `Open ${portfolioBoard.name} at this objective`
-                          : 'Objectives live on a portfolio board'
-                      }
-                      className={cn(
-                        'flex w-full items-center gap-2 bg-indigo-50/60 px-2.5 py-2 text-left transition pointer-coarse:min-h-11',
-                        portfolioBoard ? 'hover:bg-indigo-50' : 'cursor-default',
-                      )}
-                    >
-                      <Target size={12} className="shrink-0 text-indigo-500" />
-                      <span className="min-w-0 flex-1 truncate text-meta font-medium text-indigo-700">{o.title}</span>
-                      {portfolioBoard &&
-                        (onPortfolioBoard ? (
-                          <span className="shrink-0 text-micro font-semibold uppercase tracking-wide text-indigo-500">Objectives</span>
-                        ) : (
-                          <BoardTarget name={portfolioBoard.name} away />
-                        ))}
-                    </button>
-                  ))}
-                  {lineage.map((node) => {
-                    const self = node.id === item.id
-                    const there = boardOf(node.id)
-                    return self ? (
-                      <div key={node.id} className="flex items-center gap-2 bg-slate-50 px-2.5 py-2">
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: typeColor(node.typeId) }} />
-                        <span className="min-w-0 flex-1 truncate text-meta font-semibold text-slate-800">{node.title}</span>
-                      </div>
-                    ) : (
-                      <button
-                        key={node.id}
-                        onClick={() => openOrGo(node.id)}
-                        title={`Open ${node.title}${there ? ` — on ${there.name}` : ''}`}
-                        className="group flex w-full items-center gap-2 px-2.5 py-2 text-left transition hover:bg-slate-50 pointer-coarse:min-h-11"
-                      >
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: typeColor(node.typeId) }} />
-                        <span className="min-w-0 flex-1 truncate text-meta text-slate-700">{node.title}</span>
-                        {/* Where it is, not what it is — the same chip the linked rows below use,
-                            because both rows are the same promise: the name leads there. */}
-                        <BoardTarget name={there?.name} away={Boolean(there && there.id !== boardId)} />
-                      </button>
-                    )
-                  })}
-              </div>
-            </Section>
-
-            {/* The reading of the work below, before the list of direct children. It answers
-                "how is this going" with the same rollup, health and attention rules every other
-                surface reads, and then says when the plan and the actual work began or finished. */}
+            {/* The reading of the work below: progress and its risk chips sit directly above the
+                direct children they narrow. Planned dates follow the children. */}
             {hierarchy && (
-              <>
-                <Section label="Progress below">
+              <Section label="Progress below">
                   {hierarchy.progress.total === 0 ? (
                     <p data-hierarchy-empty className="text-meta text-slate-600">
                       Nothing below it yet. Progress appears when work is added.
@@ -2813,7 +2807,6 @@ export function ItemPanel({ itemId }: Props) {
 
                   {hierarchy.flags.length > 0 && (
                     <div role="group" aria-label="Work below needing attention" className="mt-2 flex flex-wrap items-center gap-1">
-                      <span className="mr-1 text-micro font-semibold uppercase tracking-wide text-slate-600">Needs attention</span>
                       {hierarchy.flags.map((flag) => {
                         const active = hierarchyFlag === flag.key
                         const canFilter = flag.items.length > 0
@@ -2849,42 +2842,13 @@ export function ItemPanel({ itemId }: Props) {
                       )}
                     </div>
                   )}
-                </Section>
-
-                <Section
-                  label="Planned dates"
-                  aside={
-                    hierarchy.plan.total > 0 ? (
-                      <span className="text-micro tabular-nums text-slate-600" title="Leaves carrying a target start or target end">
-                        {hierarchy.plan.dated} of {hierarchy.plan.total} dated
-                      </span>
-                    ) : undefined
-                  }
-                >
-                  {hierarchy.plan.total === 0 ? (
-                    <p className="text-meta text-slate-600">Nothing below it yet.</p>
-                  ) : (
-                    <div data-hierarchy-plan className="overflow-hidden rounded-xl bg-surface ring-1 ring-slate-200">
-                      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-2.5 py-2 text-micro">
-                        <span />
-                        <span className="text-right font-semibold uppercase tracking-wide text-slate-600">This initiative</span>
-                        <span className="text-right font-semibold uppercase tracking-wide text-slate-600">Children</span>
-                        <PlanRow label="Planned start" own={planDate(hierarchy.plan.ownStart)} children={planDate(hierarchy.plan.earliestStart)} />
-                        <PlanRow label="Planned finish" own={planDate(hierarchy.plan.ownEnd)} children={planDate(hierarchy.plan.latestFinish)} />
-                        <PlanRow label="Actual start" own="—" children={actualStart} />
-                        <PlanRow label="Actual finish" own="—" children={actualFinish} />
-                      </div>
-                      <p className="border-t border-slate-100 px-2.5 py-1.5 text-micro text-slate-600">
-                        Planned dates are the items&apos; target windows; a due date is a promise and is not used here. Actual dates appear only when the move history can support them.
-                      </p>
-                    </div>
-                  )}
-                </Section>
-              </>
+              </Section>
             )}
 
-            {/* Children — the items below an initiative. Only an initiative can be a parent, so a
-                card never breaks down into anything; its own sub-tasks are lines of the card. */}
+            {/* Children — the items below an initiative, flat in stage order. Each row names its
+                type and current status badge; no stage sub-sections or decorative dots. Only an
+                initiative can be a parent, so a card never breaks down into anything; its own
+                sub-tasks are lines of the card. */}
             {isInitiative && (
               <Section
                 label="Breaks down into"
@@ -2904,24 +2868,47 @@ export function ItemPanel({ itemId }: Props) {
                       : <>Nothing under this yet. Add one with <span className="font-medium">+ Initiative</span> on the board.</>}
                   </p>
                 ) : (
-                  /* Grouped by stage, in the order a board reads them: the list and the board can be
-                     read against each other, and a reader looking for what has not started is not
-                     hunting through what is done. */
-                  <div className="space-y-3">
-                    {STAGE_ORDER.map((stage) => {
-                      const group = visibleChildren.filter((c) => model.rollup.get(c.id)?.bucket === stage)
-                      if (group.length === 0) return null
-                      return (
-                        <div key={stage} className="space-y-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[stage])} />
-                            <span className="text-micro font-semibold uppercase tracking-wide text-slate-600">{STAGE_LABELS[stage]}</span>
-                            <span className="text-micro tabular-nums text-slate-600">{group.length}</span>
-                          </div>
-                          {group.map((c) => itemRow(c, () => close(c.id)))}
-                        </div>
-                      )
-                    })}
+                  <div data-hierarchy-children className="space-y-1">
+                    {STAGE_ORDER.flatMap((stage) =>
+                      visibleChildren
+                        .filter((c) => model.rollup.get(c.id)?.bucket === stage)
+                        .map((c) => itemRow(c, () => close(c.id))),
+                    )}
+                  </div>
+                )}
+              </Section>
+            )}
+
+            {/* Planned dates — the envelope over the children's target windows and the actual
+                start and finish the move history supports. It sits after the children that carry
+                the risk chips above it. */}
+            {hierarchy && (
+              <Section
+                label="Planned dates"
+                aside={
+                  hierarchy.plan.total > 0 ? (
+                    <span className="text-micro tabular-nums text-slate-600" title="Leaves carrying a target start or target end">
+                      {hierarchy.plan.dated} of {hierarchy.plan.total} dated
+                    </span>
+                  ) : undefined
+                }
+              >
+                {hierarchy.plan.total === 0 ? (
+                  <p className="text-meta text-slate-600">Nothing below it yet.</p>
+                ) : (
+                  <div data-hierarchy-plan className="overflow-hidden rounded-xl bg-surface ring-1 ring-slate-200">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-2.5 py-2 text-micro">
+                      <span />
+                      <span className="text-right font-semibold uppercase tracking-wide text-slate-600">This initiative</span>
+                      <span className="text-right font-semibold uppercase tracking-wide text-slate-600">Children</span>
+                      <PlanRow label="Planned start" own={planDate(hierarchy.plan.ownStart)} children={planDate(hierarchy.plan.earliestStart)} />
+                      <PlanRow label="Planned finish" own={planDate(hierarchy.plan.ownEnd)} children={planDate(hierarchy.plan.latestFinish)} />
+                      <PlanRow label="Actual start" own="—" children={actualStart} />
+                      <PlanRow label="Actual finish" own="—" children={actualFinish} />
+                    </div>
+                    <p className="border-t border-slate-100 px-2.5 py-1.5 text-micro text-slate-600">
+                      Planned dates are the items&apos; target windows; a due date is a promise and is not used here. Actual dates appear only when the move history can support them.
+                    </p>
                   </div>
                 )}
               </Section>

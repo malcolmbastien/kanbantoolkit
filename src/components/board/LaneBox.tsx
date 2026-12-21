@@ -37,12 +37,12 @@ export const HEAD_ROW = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center g
  * The header's own measures, shared by every surface that draws a column — the cards flows, the
  * initiatives flow and the boundary workflow — so a column reads as the same object on each.
  *
- * A header is one 26px line (`--spacing-lane-head`). The levels are told apart by case, not by
- * size: a top-level column is in capitals, a sub-column the same size in normal case, and both sit
- * below the flow's own header and above the cards.
+ * A header is one 26px line (`--spacing-lane-head`). The levels are told apart by case and a
+ * type step: a top-level column is in capitals at `text-meta`, a sub-column stays at `text-micro`
+ * in normal case, and both sit below the flow's own header and above the cards.
  */
 export const LANE_HEAD = 'mx-1 mt-1 mb-0.5 flex min-h-lane-head flex-col justify-center rounded-md px-1.5'
-export const LANE_TITLE = 'text-micro font-semibold uppercase tracking-[0.02em]'
+export const LANE_TITLE = 'text-meta font-semibold uppercase tracking-[0.02em] leading-[1.3] stack:leading-[1.3] pb-0'
 export const LANE_SUBTITLE = 'text-micro font-semibold'
 // Under a finger a name breaks between words only: whether it then fits beside the controls is
 // measured (`useHeaderStack`), and when it does not it takes its own line rather than a broken word.
@@ -398,7 +398,7 @@ function SwimlaneBoard({
               inputClassName={cn('w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300', LANE_TITLE)}
             />
           ) : (
-            <span className={cn(LANE_TITLE, LANE_NAME)} title={lane.name || undefined}>{lane.name || 'Board'}</span>
+            <span className={cn(LANE_NAME, LANE_TITLE)} title={lane.name || undefined}>{lane.name || 'Board'}</span>
           )}
         </div>
       )}
@@ -465,7 +465,7 @@ function SwimlaneBoard({
                 inputClassName={cn('w-full self-stretch rounded-md bg-surface px-1 text-center text-slate-900 outline-none ring-1 ring-inset ring-indigo-300', LANE_TITLE)}
               />
             ) : (
-              <span className={cn(LANE_TITLE, laneName(ctx.detail))} title={col.name || undefined}>{col.name}</span>
+              <span className={cn(laneName(ctx.detail), LANE_TITLE)} title={col.name || undefined}>{col.name}</span>
             )}
             <span className="flex justify-end">
               <span className="inline-flex h-4 shrink-0 items-center rounded-md bg-solid-slate-700 px-1.5 font-mono text-micro font-bold leading-none tabular-nums text-white">
@@ -627,7 +627,7 @@ export function LaneBox({
       : top && stage && !collapsed
         ? STAGE_COLUMN[stage].fold
         : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
-    // A top-level column is in capitals; a cell of a split is the same size in normal case.
+    // A top-level column is in capitals one type step up; a cell of a split stays at micro in normal case.
     const titleType = top ? LANE_TITLE : LANE_SUBTITLE
     return (
       <div
@@ -699,8 +699,8 @@ export function LaneBox({
           ) : (
             <span
               className={cn(
-                titleType,
                 laneName(ctx.detail),
+                titleType,
                 !isLeafCell &&
                   (lane.orientation ?? 'columns') === 'columns' &&
                   !mini &&

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Keyboard, LayoutGrid, MoreHorizontal } from 'lucide-react'
+import { Keyboard, MoreHorizontal } from 'lucide-react'
 import { GlobalSearch } from './GlobalSearch'
 import { InboxBell } from './InboxBell'
 import { AccountMenu } from './AccountMenu'
@@ -12,6 +12,7 @@ import { openShortcuts } from '@/lib/shortcutDialog'
 import { isBoardSurface } from '@/store'
 import { usePhone } from '@/lib/viewport'
 import { PhoneTopBar } from './PhoneTopBar'
+import { BrandMark } from './BrandMark'
 import type { BoardViewEntry, BoardViewId } from './boardViews'
 import type { Board } from '@/domain/types'
 
@@ -210,9 +211,7 @@ function WideTopBar(props: TopBarProps) {
         )}
         title="Workspace home"
       >
-        <span className="grid h-6 w-6 place-items-center rounded bg-solid-indigo-500 text-white shadow-sm">
-          <LayoutGrid size={14} />
-        </span>
+        <BrandMark className="h-6 w-6" />
         <span className="hidden text-title font-semibold tracking-tight text-slate-900 lg:inline">Kanban Toolkit</span>
       </button>
 

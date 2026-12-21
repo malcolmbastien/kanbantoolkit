@@ -77,3 +77,8 @@ unchanged — an import never creates a person.
 
 There is no automatic re-import or two-way sync. A whole-workspace JSON restore is a different act,
 under [Workspace data](using.md#the-workspace).
+
+## Trademarks
+
+Trello and Jira are trademarks of Atlassian US, Inc. Kanban Toolkit is not affiliated with,
+associated with, authorized by, endorsed by, or sponsored by Atlassian.

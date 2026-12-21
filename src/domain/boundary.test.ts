@@ -54,8 +54,9 @@ const lanes: Lane[] = [
  *
  *   a-1 (backlog) → ext-live (doing)      planning risk
  *   a-2 (doing)   → ext-live (doing)      live blockage — the entry reads by its worst news
- *   a-3 (backlog) → ext-done (done)       satisfied
- *   a-closed (done) → ext-closed (doing)  closed
+ *   a-closed (done) → ext-live (doing)    closed — ignored as a dependent: no longer waiting
+ *   a-3 (backlog) → ext-done (done)       satisfied — the dependency is done and leaves the band
+ *   a-closed (done) → ext-closed (doing)  closed — the entry has no live wait and leaves the band
  *   a-1 → ext-archived                    ignored: the dependency is filed away
  *   a-1 → ext-own                         ignored: it lives on this board already
  *   a-4 → a-5                             ignored: an internal dependency, not a boundary one
@@ -92,6 +93,7 @@ function graph(): Graph {
     links: [
       link('ext-live', 'a-1'),
       link('ext-live', 'a-2'),
+      link('ext-live', 'a-closed'),
       link('ext-done', 'a-3'),
       link('ext-closed', 'a-closed'),
       link('ext-archived', 'a-1'),
@@ -110,41 +112,43 @@ describe('the boundary workflow', () => {
     expect(entries.filter((entry) => entry.dependency.id === 'ext-live')).toHaveLength(1)
   })
 
-  it('reads by its worst state, and keeps satisfied and closed entries', () => {
+  it('reads by its worst open state, and leaves satisfied and closed dependencies out', () => {
     const entries = boundaryEntries(graph(), 'a')
     // a-1's link is a planning risk and a-2's is a live blockage: the entry is the blockage.
-    expect(entries.map((entry) => [entry.dependency.id, entry.state])).toEqual([
-      ['ext-live', 'OpenLiveBlockage'],
-      ['ext-done', 'Satisfied'],
-      ['ext-closed', 'Closed'],
-    ])
+    expect(entries.map((entry) => [entry.dependency.id, entry.state])).toEqual([['ext-live', 'OpenLiveBlockage']])
+    // A closed link to a live entry is not one of the cards still waiting on it.
+    expect(entries[0].dependents.map((dependent) => dependent.id)).toEqual(['a-1', 'a-2'])
+  })
+
+  it('is empty when every crossing link is resolved', () => {
+    const g = graph()
+    g.links = [link('ext-done', 'a-3'), link('ext-closed', 'a-closed')]
+    expect(boundaryEntries(g, 'a')).toEqual([])
   })
 
   it('takes the stage from the dependency’s own rollup, not from a placement here', () => {
     const entries = boundaryEntries(graph(), 'a')
     expect(entries.find((entry) => entry.dependency.id === 'ext-live')!.stage).toBe('inProgress')
-    expect(entries.find((entry) => entry.dependency.id === 'ext-done')!.stage).toBe('done')
-    expect(boundaryInStage(entries, 'done').map((entry) => entry.dependency.id)).toEqual(['ext-done'])
+    expect(boundaryInStage(entries, 'done')).toEqual([])
   })
 
   it('ignores archived work, its own board, and dependencies that cross no edge', () => {
     const ids = boundaryEntries(graph(), 'a').map((entry) => entry.dependency.id)
-    expect(ids).not.toContain('ext-archived')
-    expect(ids).not.toContain('ext-own')
+    expect(ids).toEqual(['ext-live'])
     // a-4 waits on a-5, both here: that is not the boundary.
     expect(ids).not.toContain('a-5')
   })
 
   it('orders within a column by state, then by title', () => {
     const g = graph()
-    // Two closed entries, so the tie-break is visible.
-    g.items.push(item('ext-closed-2', { title: 'Xylophone' }))
-    g.placements.push(place('ext-closed-2', 'b-doing', 'b'))
-    g.links.push(link('ext-closed-2', 'a-closed'))
+    // Two open planning risks in the same column, so the title tie-break is visible.
+    g.items.push(item('ext-plan-a', { title: 'Xylophone' }), item('ext-plan-b', { title: 'Alpha' }))
+    g.placements.push(place('ext-plan-a', 'b-doing', 'b'), place('ext-plan-b', 'b-doing', 'b'))
+    g.links.push(link('ext-plan-a', 'a-1'), link('ext-plan-b', 'a-1'))
 
-    // "Xray audit" sorts before "Xylophone" — the tie-break is the title, not insertion order.
-    const closed = boundaryInStage(boundaryEntries(g, 'a'), 'inProgress')
-    expect(closed.map((entry) => entry.dependency.id)).toEqual(['ext-live', 'ext-closed', 'ext-closed-2'])
+    // The live blockage comes first, then the planning risks by title — Alpha before Xylophone.
+    const inStage = boundaryInStage(boundaryEntries(g, 'a'), 'inProgress')
+    expect(inStage.map((entry) => entry.dependency.id)).toEqual(['ext-live', 'ext-plan-b', 'ext-plan-a'])
   })
 
   it('writes nothing: the graph it was handed is the graph it was handed', () => {

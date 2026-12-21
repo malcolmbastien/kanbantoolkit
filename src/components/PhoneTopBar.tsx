@@ -5,6 +5,7 @@ import { AccountMenu, signOutHere, useAccountOffered } from './AccountMenu'
 import { SyncNotice, useSyncNotice } from './SyncNotice'
 import { ImportNotice, useImportNoticeShown } from './ImportNotice'
 import { BoardPicker } from './BoardPicker'
+import { BrandMark } from './BrandMark'
 import { GlobalSearchLayer } from './GlobalSearch'
 import { Sheet, SheetItem } from './Sheet'
 import { ThemeToggle } from './ThemeToggle'
@@ -100,9 +101,7 @@ export function PhoneTopBar(props: TopBarProps) {
           title="Workspace home"
           className={cn(ICON_BUTTON, (showBoards || showToday || showFiles || showAdmin) && 'bg-surface ring-1 ring-indigo-300')}
         >
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-solid-indigo-500 text-white shadow-sm">
-            <LayoutGrid size={16} />
-          </span>
+          <BrandMark className="h-7 w-7" />
         </button>
 
         {onBoard ? (

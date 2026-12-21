@@ -41,6 +41,7 @@ export function TagInput({
 }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
+  const [openUp, setOpenUp] = useState(false)
   const [active, setActive] = useState(0)
   const boxRef = useRef<HTMLDivElement>(null)
   const listId = 'kanbantoolkit-tag-options'
@@ -64,6 +65,15 @@ export function TagInput({
     ...(create ? [{ kind: 'create' as const, name: create }] : []),
   ]
 
+  const openList = () => {
+    const rect = boxRef.current?.getBoundingClientRect()
+    if (rect) {
+      const below = window.innerHeight - rect.bottom
+      setOpenUp(below < 240 && rect.top > below)
+    }
+    setOpen(true)
+  }
+
   useEffect(() => {
     if (!open) return
     const onDoc = (e: MouseEvent) => {
@@ -80,7 +90,7 @@ export function TagInput({
     if (option.kind === 'tag') onAdd(option.tag.id)
     else onCreate(option.name)
     setQuery('')
-    setOpen(true)
+    openList()
   }
 
   // Why the list is empty. Never a blank, and never a lie: a word the board defines but the item
@@ -104,13 +114,13 @@ export function TagInput({
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)
-          setOpen(true)
+          openList()
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={openList}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
-            setOpen(true)
+            openList()
             if (options.length === 0) return
             setActive((i) => (e.key === 'ArrowDown' ? (i + 1) % options.length : (i - 1 + options.length) % options.length))
             return
@@ -146,7 +156,10 @@ export function TagInput({
         <div
           id={listId}
           role="listbox"
-          className="absolute left-0 top-full z-30 mt-1 max-h-56 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
+          className={cn(
+            'absolute left-0 z-30 max-h-56 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg',
+            openUp ? 'bottom-full mb-1' : 'top-full mt-1',
+          )}
         >
           {options.length === 0 ? (
             <p className="px-2.5 py-1.5 text-meta text-slate-600">{empty}</p>

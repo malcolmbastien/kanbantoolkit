@@ -160,10 +160,10 @@ export function ConnectionsLinks({
     }
     const edgesOnBoard = boardConnections({ items, edges, links, placements, lanes }, boardId, rendered)
     // A drawer can narrow the same lens to one card: only the strings that touch it are drawn.
-    // A selected boundary card is the same reading at the edge of the board, and only its **open**
-    // links: a satisfied or closed dependency is history, and a red string would say "waiting"
-    // about work that is no longer waited on. With the board-wide lens on, its strings are already
-    // part of that reading, so the selection adds no second set.
+    // A selected boundary card is the same reading at the edge of the board: the band lists only
+    // live waits, so a resolved dependency has no card and draws no string. With the board-wide
+    // lens on, its open strings are already part of that reading, so the selection adds no second
+    // set.
     const openBoundary = boundaryId && !on
       ? new Set(
           boundaryEntries({ items, edges, links, placements, lanes }, boardId)

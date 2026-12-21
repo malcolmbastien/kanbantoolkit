@@ -136,6 +136,29 @@ export function ManagementBoard({
     )
   }
 
+  const editObjectivesButton =
+    portfolio && may('objective.write') ? (
+      <button
+        type="button"
+        onClick={() => setEditingObjectives((editing) => !editing)}
+        aria-pressed={editingObjectives}
+        className="tap group flex shrink-0 items-center justify-center"
+        title={editingObjectives ? 'Finish editing the objectives' : 'Edit the periods, objectives and key results'}
+      >
+        <span
+          className={cn(
+            'flex items-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition',
+            editingObjectives
+              ? 'border-violet-300 bg-violet-50 text-violet-700'
+              : 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
+          )}
+        >
+          {editingObjectives ? <Check size={12} /> : <Pencil size={12} />}
+          {editingObjectives ? 'Done' : 'Edit objectives'}
+        </span>
+      </button>
+    ) : null
+
   return (
     // The same ground a team board uses. `slate-200` was the same colour an unsplit Backlog
     // column is tinted with, so on a program board that column disappeared into the page and the
@@ -168,29 +191,12 @@ export function ManagementBoard({
             editMode={editMode}
           />
         )}
-        <div className={cn('flex items-center', handheld ? 'shrink-0 gap-1' : 'ml-auto min-w-0 flex-nowrap gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}>
-          {portfolio && may('objective.write') && (
-            <button
-              type="button"
-              onClick={() => setEditingObjectives((editing) => !editing)}
-              aria-pressed={editingObjectives}
-              className="tap group flex shrink-0 items-center justify-center"
-              title={editingObjectives ? 'Finish editing the objectives' : 'Edit the periods, objectives and key results'}
-            >
-              <span
-                className={cn(
-                  'flex items-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition',
-                  editingObjectives
-                    ? 'border-violet-300 bg-violet-50 text-violet-700'
-                    : 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
-                )}
-              >
-                {editingObjectives ? <Check size={12} /> : <Pencil size={12} />}
-                {editingObjectives ? 'Done' : 'Edit objectives'}
-              </span>
-            </button>
-          )}
-          {!phone && (
+        <div
+          data-board-bar-tools
+          className={cn('flex items-center', handheld ? 'shrink-0 gap-1' : 'ml-auto min-w-0 flex-nowrap gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}
+        >
+          {handheld && editObjectivesButton}
+          {handheld && !phone && (
             <BoardDesignActions
               editMode={editMode}
               editChanged={editChanged}
@@ -198,7 +204,7 @@ export function ManagementBoard({
               onSaveEdit={onSaveEdit}
               onCancelEdit={onCancelEdit}
               onOpenBoardSettings={onOpenBoardSettings}
-              showLabels={handheld || barMode !== 'icons'}
+              showLabels
             />
           )}
           {handheld ? (
@@ -237,6 +243,16 @@ export function ManagementBoard({
                 </span>
               )}
               <ConnectionsToggle boardId={board.id} showLabel={barMode !== 'icons'} />
+              {editObjectivesButton}
+              <BoardDesignActions
+                editMode={editMode}
+                editChanged={editChanged}
+                onEditBoard={onEditBoard}
+                onSaveEdit={onSaveEdit}
+                onCancelEdit={onCancelEdit}
+                onOpenBoardSettings={onOpenBoardSettings}
+                showLabels={barMode !== 'icons'}
+              />
             </>
           )}
         </div>

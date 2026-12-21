@@ -1488,16 +1488,17 @@ fill 100% of the board when their floors fit; otherwise the flow scrolls sideway
 
 ### Requirement: Mini columns share the window width evenly
 
-At Mini detail on a wide window, the four top-level stage columns of every flow — cards flows,
-initiatives flow and dependency workflow — SHALL divide the board width equally, so their left
-edges line up across flows. Each SHALL keep its full header name, count and controls and at least
-the 112 px Mini leaf floor, with Mini tiles wrapping inside. A long header SHALL widen its column
-and the flow SHALL scroll sideways rather than clipping it.
+At Mini on a wide window, the four top-level stage columns of cards flows and the initiatives flow
+SHALL divide the board width equally and line up. The dependency workflow SHALL omit Done and
+divide the same width equally among its three live stages. Every column SHALL keep its full header
+name, count and controls, at least the 112 px Mini leaf floor, with tiles wrapping inside; a long
+header widens its column and the flow scrolls sideways.
 
 #### Scenario: A wide window at Mini
 
 - **WHEN** a person switches a board to Mini on a wide window
-- **THEN** the four stage columns in every workflow share equal widths and left edges
+- **THEN** the cards and initiatives flows show four top-level stage columns sharing one width and left edges
+- **AND** the dependency workflow shows its three live stages sharing one width
 - **AND** every column name is shown in full
 - **AND** the tiles wrap inside their column
 
@@ -1831,3 +1832,100 @@ layout, and be hidden on handheld screens where the column strip names the colum
 
 - **WHEN** the board is read on a handheld screen
 - **THEN** the edge hints are hidden while the header strip names the row's columns
+
+### Requirement: Top-level column names step up from sub-columns
+
+A top-level column name SHALL use the meta type step in capitals. A sub-column name SHALL stay at
+the micro type step in normal case. A workflow header SHALL use the body type step, one step above
+the meta top-level column names.
+
+#### Scenario: A top-level column and its sub-column
+
+- **WHEN** a card sits in the Dev sub-column under In Progress
+- **THEN** In Progress is drawn in capitals at the meta size
+- **AND** Dev is drawn in normal case at the smaller micro size
+
+#### Scenario: Workflow headers match columns
+
+- **WHEN** the Cards workflow header and the Backlog column header are visible together
+- **THEN** the workflow header uses the body type step above the column header's meta size
+
+### Requirement: Coordination boards use the team board secondary-bar order
+
+On a wide window, a program or portfolio board's secondary bar SHALL order its controls like a
+team board: Detail and Connections first, then its design actions at the right, with **Save** and
+**Cancel** replacing those design actions during edit mode. Where offered, **Edit objectives**
+SHALL sit before **Board settings**. Permissions and the controls a board offers SHALL NOT
+change.
+
+#### Scenario: A program board
+
+- **WHEN** a person opens a program board on a wide window
+- **THEN** Detail and Connections precede Edit layout
+- **AND** Edit layout precedes Board settings
+
+#### Scenario: A portfolio board
+
+- **WHEN** a person opens a portfolio board on a wide window
+- **THEN** Detail and Connections precede Edit objectives
+- **AND** Edit objectives precedes Board settings
+
+#### Scenario: Entering edit mode
+
+- **WHEN** a person enters Edit layout on a program board
+- **THEN** Save and Cancel stand where the design actions sit, after the reading controls
+
+### Requirement: A Full card's tags sit at the left of its footer band
+
+At **Full** detail, a card's tags SHALL sit at the left of its footer band, ahead of the other
+foot facts, on regular cards and initiative cards alike. A footer band whose only content is tags
+SHALL still be drawn. Tags SHALL appear once on the face, and **Summary** SHALL continue to show
+no tags.
+
+#### Scenario: A card with tags and other foot facts
+
+- **WHEN** a Full card carries tags and a due date, sub-tasks or people
+- **THEN** its tags sit first on the left of the footer band
+- **AND** they appear nowhere else on the card face
+
+#### Scenario: Tags are the only footer content
+
+- **WHEN** a Full card carries tags and no due date, link, Done stamp, sub-tasks or people
+- **THEN** the footer band is still drawn and holds the tags at its left
+
+#### Scenario: A wide initiative with tags
+
+- **WHEN** an initiative card carrying tags is shown at Full
+- **THEN** its tags sit at the left of the footer band beneath its progress reading
+
+### Requirement: The drawer More actions open in an anchored pop-up menu
+
+The card drawer's **More** control SHALL open its actions in a small pop-up menu anchored to the
+control, not an expanding block that moves the drawer. Opening or closing it SHALL NOT shift the
+drawer's content. The menu SHALL keep the existing actions, wording, disabled reasons and
+confirmations. Escape SHALL close it without closing the drawer and restore focus to **More**; an
+outside click, scroll or resize SHALL close it, and choosing an action closes it first.
+
+#### Scenario: Opening More on a card
+
+- **WHEN** a person opens a card in the drawer and presses **More**
+- **THEN** a small menu opens beside the More control with Duplicate, Discard and Delete for an in-play card
+- **AND** the title, fields and tabs in the drawer do not move
+- **AND** the menu stays inside the viewport
+
+#### Scenario: Escape or clicking away
+
+- **WHEN** the menu is open and the person presses Escape
+- **THEN** the menu closes, the drawer stays open, and focus returns to More
+- **WHEN** the person clicks outside the menu
+- **THEN** the menu closes without closing the drawer
+
+#### Scenario: Choosing an action
+
+- **WHEN** the person chooses Discard, Archive, Duplicate or Delete from the menu
+- **THEN** the menu closes first and the action runs with its existing confirmation and result
+
+#### Scenario: An unavailable action
+
+- **WHEN** Duplicate is not allowed for the item or **More** is opened on a completed item
+- **THEN** the unavailable action keeps its stated reason or the menu offers Archive instead of Discard

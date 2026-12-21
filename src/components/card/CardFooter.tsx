@@ -8,11 +8,11 @@
 
 import { Clock, ListChecks } from 'lucide-react'
 import { hasExternalLink } from '@/domain/externalLink'
-import type { Item, User } from '@/domain/types'
+import type { Item, Tag, User } from '@/domain/types'
 import { STAGE_COLOR } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { DueChip } from '../DueChip'
-import { CardPeople, DoneStamp, ExternalLinkChip, FOOT_CHIP, footerSurface } from '../CardParts'
+import { CardPeople, DoneStamp, ExternalLinkChip, FOOT_CHIP, footerSurface, TagChips } from '../CardParts'
 
 export function CardFooter({
   item,
@@ -25,6 +25,7 @@ export function CardFooter({
   checklistTotal,
   checklistPct,
   assignees,
+  tags,
 }: {
   item: Item
   complete: boolean
@@ -36,15 +37,17 @@ export function CardFooter({
   checklistTotal: number
   checklistPct: number
   assignees: Array<User & { gone?: boolean }>
+  tags?: Tag[]
 }) {
   const hasChecklist = checklistTotal > 0
-  if (!(hasChecklist || aged || done || assignees.length > 0 || Boolean(item.dueDate) || hasExternalLink(item))) return null
+  if (!(hasChecklist || aged || done || assignees.length > 0 || Boolean(item.dueDate) || hasExternalLink(item) || Boolean(tags?.length))) return null
   return (
     <div
       data-card-footer
       className={cn('mt-auto flex items-center justify-between gap-2 border-t px-card-pad py-1', footerSurface(blocked, done))}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <TagChips tags={tags} />
         {hasChecklist && (
           <span
             className={cn('flex shrink-0 items-center gap-1 rounded-md bg-surface px-1.5 text-micro text-slate-600 ring-1 ring-slate-200', FOOT_CHIP)}

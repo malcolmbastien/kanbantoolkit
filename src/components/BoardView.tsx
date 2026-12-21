@@ -402,7 +402,7 @@ export function BoardView({
                   ariaLabel={`Rename ${flowTitle(initiativesBand)}`}
                   title="Rename this flow"
                   className="rounded-md px-1 text-left transition hover:bg-indigo-100"
-                  inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-meta font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+                  inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-body font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
                 />
               ) : (
                 <span className="px-1">{initiativesBand ? flowTitle(initiativesBand) : 'Initiatives workflow'}</span>
@@ -459,7 +459,7 @@ export function BoardView({
                       // The name as it reads when the board is being worked: the header's own
                       // case and weight, so entering edit mode does not restyle the word.
                       className="rounded-md px-1 text-left transition hover:bg-indigo-100"
-                      inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-meta font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+                      inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-body font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
                     />
                   ) : (
                     <span className="px-1">{name}</span>

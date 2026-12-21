@@ -142,7 +142,8 @@ task-master list            # terminal 2
 - **Hierarchy is generic and structural.** A card has at most one parent (`setParent`
   enforces it). `depth` is derived — never add a `level` field. Because a parent is always an
   initiative, only an initiative has a **Breaks down into** section in Relationships; a card never
-  breaks down into anything.
+  breaks down into anything. When an item has a parent, the drawer's **Overview** puts the compact
+  **Parent** card above the main properties card; choosing it opens Relationships.
 - **The inbox is watched work plus notices addressed to the reader.** A watch is a subscription to an
   item after a position (`item_watch.since_seq`); a mention in a comment or description, an
   assignment and a removal are addressed to the named person directly, through
@@ -195,7 +196,9 @@ task-master list            # terminal 2
   action the lane allows (split, add, flip, move, insert, duplicate, remove), with Remove lane in
   the danger treatment, and Column properties opens the lane's settings popover (name, WIP limit,
   kind, policy, exit criteria). Cards flows, the initiatives flow and the template editor share
-  that one component; edit-mode headers keep the read-mode height and centring. **A workflow row
+  that one component; edit-mode headers keep the read-mode height and centring. A top-level
+  column name is `text-meta` in capitals, a step above the `text-micro` sub-columns; workflow
+  headers use `text-body`, one step above the top-level columns. **A workflow row
   with columns beyond its edge shows a soft edge fade scrim and vertically centered round chevron
   signal on that side** (`FlowScrollHint`, per row, pointer-transparent, hidden on handheld where
   the header strip names every column).
@@ -311,8 +314,10 @@ task-master list            # terminal 2
   stays in the top bar among its right-hand actions, after Keyboard shortcuts where shown. The
   secondary bar never wraps: when a side drawer narrows the board, Detail becomes a button and the
   reading/design controls fall back to icons with their tooltips and names, while the create
-  buttons keep their words. That compact Detail button opens an anchored popover menu on a wide
-  window and the existing sheet on a phone. There is no bulk Archive done control on any board or
+  buttons keep their words. Program and portfolio boards keep the same secondary-bar order as a
+  team board — Detail and Connections first, then design actions at the right, with **Edit
+  objectives** before **Board settings** where offered. That compact Detail button opens an
+  anchored popover menu on a wide window and the existing sheet on a phone. There is no bulk Archive done control on any board or
   sheet: finished work files automatically or an item is archived/discarded from its own menu.
   When a card filter is active on a team board and the filter drawer is closed, a floating notice
   over the board reads **Filters active**, states how many cards are shown out of the board's live
@@ -359,12 +364,22 @@ task-master list            # terminal 2
   never mapped; `setParent` refuses to give a mapped initiative a parent, so a mapped outcome stays
   a root. That is what keeps progress a partition: the decomposition is a single-parent forest, so
   two mapped roots never share a leaf, each leaf counts toward one objective, and a mapped
-  initiative's percentage is its own rollup. **An initiative serves one objective**, so attribution
+  initiative's percentage is its own rollup. In the drawer's **Relationships** tab a connected
+  objective leads as one rounded **Roll up into** table: an indigo target row labelled **Objective**
+  with title, period and board, the **Rolls up to** chain rows directly beneath it in the same
+  table (each naming its issue type and kind), then **Parent** — editable for a root initiative,
+  a read-only link for a card or nested initiative, and absent altogether when nothing is served;
+  with no objective the chain alone stands as **Rolls up to**, and with no parent chain **Rolls
+  up to** is omitted. The risk chips under **Progress below** carry no **Needs attention** heading
+  and sit directly above **Breaks down into**; **Planned dates** follows the children. Relationships
+  uses no leading decorative dots: **Breaks down into** is one flat list in stage order whose rows
+  carry type and current-status badges, and dependency rows keep their status badge.
+  **An initiative serves one objective**, so attribution
   is a choice and not a set: mapping one that already serves another *moves* it, the same shape as
   `setParent` and a board's kind, and `setAttribution` is the one door that keeps it.
   `okrCoverage` surfaces the two gaps: a root initiative in the portfolio's remit with no objective,
-  and an objective with no initiative. In a card's **Relationships → Rolls up to**, an objective
-  row links to the portfolio board that reads objectives — the current portfolio, else the first
+  and an objective with no initiative. In a card's **Relationships → Objective**, the objective
+  card links to the portfolio board that reads objectives — the current portfolio, else the first
   active one (`portfolioBoardFor`) — and scrolls to that objective; with no portfolio it stays
   disabled. An initiative card's hierarchy/connections badge scopes the Connections lens without
   opening the drawer; a card's dependency badge still opens Relationships. At **Summary**, an
@@ -458,7 +473,9 @@ task-master list            # terminal 2
   A completed or archived initiative raises no own warnings; card faces filter `own*` flags so the
   compact face keeps its own due/late-start vocabulary. On initiative cards the people sit in the
   foot beneath the progress reading at Summary and Full alike — a foot with only people is still
-  drawn — so the two densities read the same rows in the same order.
+  drawn — so the two densities read the same rows in the same order. At Full, tags sit at the left
+  of the footer band ahead of the other foot facts, and a foot with only tags is still drawn;
+  Summary keeps dropping tags.
 - **An error report is about the code, never the workspace.** `POST /api/errors` accepts a
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the
