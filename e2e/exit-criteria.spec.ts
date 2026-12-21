@@ -72,6 +72,8 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(refusalHint).toContainText('Backlog has 1 unticked exit criterion.')
   await expect(page.locator('[data-workflow="cards"]').first()).toHaveAttribute('data-drop-refusal', '')
   await expect(doneLane).toHaveCSS('cursor', 'not-allowed')
+  // The refusal is the rose gap and the hint: no ring around the whole target column.
+  expect(await doneLane.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none')
   await page.mouse.up()
   await expect(page.locator('[data-announcer]')).toContainText('was not moved')
   await expect(page.locator('[data-announcer]')).toContainText('Backlog has 1 unticked exit criterion.')
@@ -252,4 +254,90 @@ test('unticked exit criteria do not block moving a card backwards', async ({ pag
   await page.mouse.up()
   await expect.poll(() => cardsIn(page, 'Backlog')).toContain(cardId)
   await expect(page.locator('[data-move-blocked]')).toHaveCount(0)
+})
+
+test('a sub-column parent’s gate allows moves between its own subcolumns but not out of it', async ({ page }) => {
+  await openBoard(page)
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    const state = stored.state as {
+      flows: Array<{ id: string; boardId: string; name: string }>
+      lanes: Array<{
+        id: string
+        boardId: string
+        parentId: string | null
+        order: number
+        name: string
+        flowId: string
+        stage?: string
+        orientation?: string
+        exitCriteria?: Array<{ id: string; text: string }>
+      }>
+      placements: Array<{ itemId: string; boardId: string; laneId: string }>
+    }
+    const flow = state.flows.find((entry) => entry.boardId === 'b-atlas' && entry.name === 'Cards')!
+    const doing = state.lanes.find((lane) => lane.flowId === flow.id && lane.stage === 'inProgress')!
+    const dev = state.lanes.find((lane) => lane.parentId === doing.id && lane.name === 'Dev')!
+    const test = state.lanes.find((lane) => lane.parentId === doing.id && lane.name === 'Test')!
+    doing.orientation = 'rows'
+    dev.orientation = 'columns'
+    dev.exitCriteria = [{ id: 'dev-accepted', text: 'Dev accepted' }]
+    const oldKids = state.lanes.filter((lane) => lane.parentId === dev.id).map((lane) => lane.id)
+    state.lanes = state.lanes.filter((lane) => !oldKids.includes(lane.id))
+    state.lanes.push(
+      { id: 'dev-col-1', boardId: 'b-atlas', parentId: dev.id, order: 0, name: 'Column 1', flowId: flow.id },
+      { id: 'dev-col-2', boardId: 'b-atlas', parentId: dev.id, order: 1, name: 'Column 2', flowId: flow.id },
+    )
+    for (const placement of state.placements) {
+      if (placement.boardId !== 'b-atlas') continue
+      if ([doing.id, dev.id, test.id, ...oldKids].includes(placement.laneId)) placement.laneId = 'dev-col-1'
+    }
+    localStorage.setItem(key, JSON.stringify(stored))
+  })
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+  const cardId = 'st-signup-rebuild'
+  await expect.poll(() => cardsIn(page, 'Column 1')).toContain(cardId)
+
+  // Both the Full card face and the drawer name Dev as the column applying the inherited gate.
+  const card = page.locator(`[data-card-id="${cardId}"]`)
+  const checklist = card.locator('[data-card-exit-criteria-list]')
+  await expect(checklist.locator('[data-criterion-source]')).toContainText('via Dev')
+  await expect(checklist.locator('[data-criterion-source]')).toHaveAttribute('title', 'Applied by Dev')
+  await card.click({ position: { x: 40, y: 30 } })
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-criterion-source]')).toContainText('via Dev')
+  await expect(panel.locator('[data-criterion-source]')).toHaveAttribute('title', 'Applied by Dev')
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // Moving inside Dev — Column 1 to Column 2 — keeps Dev's gate out of the preview and the move.
+  const cardBox = (await card.boundingBox())!
+  const colTwo = lane(page, 'Column 2')
+  const colTwoBox = (await colTwo.boundingBox())!
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(colTwoBox.x + colTwoBox.width / 2, colTwoBox.y + 80, { steps: 12 })
+  await expect(colTwo).not.toHaveAttribute('data-drop-refusal')
+  await expect(page.locator('[data-drag-refusal]')).toHaveCount(0)
+  await page.mouse.up()
+  await expect.poll(() => cardsIn(page, 'Column 2')).toContain(cardId)
+
+  // Leaving Dev for Done still asks for Dev's unticked criterion.
+  const moved = page.locator(`[data-card-id="${cardId}"]`)
+  await expect(moved).toHaveAttribute('data-card-exit-criteria', 'open')
+  const movedBox = (await moved.boundingBox())!
+  const doneLane = lane(page, 'Done')
+  const doneBox = (await doneLane.boundingBox())!
+  await page.mouse.move(movedBox.x + movedBox.width / 2, movedBox.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(doneBox.x + doneBox.width / 2, doneBox.y + 80, { steps: 12 })
+  await expect(doneLane).toHaveAttribute('data-drop-refusal', '')
+  await expect(page.locator('[data-drag-refusal]')).toContainText('Exit criteria open')
+  await page.mouse.up()
+  await expect(page.locator('[data-move-blocked]')).toBeVisible()
+  await expect.poll(() => cardsIn(page, 'Column 2')).toContain(cardId)
+  await expect.poll(() => cardsIn(page, 'Done')).not.toContain(cardId)
 })

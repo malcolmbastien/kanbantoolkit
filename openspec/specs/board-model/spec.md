@@ -445,10 +445,9 @@ Settings SHALL edit only that lane's own list, and a tick SHALL stay on the card
 ### Requirement: A card cannot move forward out of a cell with an unticked exit criterion
 
 A card SHALL NOT leave a cell with unticked exit criteria unless the move goes backwards to an
-earlier stage. Moving within the same cell or to an earlier stage SHALL remain allowed. A cell with
-no criteria, and a card with all of them ticked, SHALL NOT refuse the move. A refusal SHALL name the
-cell and the unticked count and carry code `exit_criteria_open` with details
-`{ laneId, laneName, remaining }`.
+earlier stage. A criterion SHALL apply only when the move leaves the lane listing it. Moves within
+the same cell or to an earlier stage SHALL remain allowed. Otherwise a refusal SHALL name the
+source cell and unticked count with `exit_criteria_open` and `{ laneId, laneName, remaining }`.
 
 #### Scenario: An unticked criterion stops the move
 
@@ -1636,3 +1635,59 @@ clicking that chip SHALL open the referenced card on its own board.
 
 - **WHEN** the person sends the comment and clicks the card chip it draws
 - **THEN** the referenced card opens, including when it lives on another board
+
+### Requirement: An inherited criterion follows its lane’s boundary
+
+A criterion SHALL gate leaving the lane that lists it, not movement within that lane’s subtree.
+Moving a card from one subcolumn to a sibling under the same parent SHALL pass while the parent’s
+criteria are unticked; a subcolumn’s own criteria SHALL still refuse the move. Leaving the parent
+for another sibling lane or a later stage SHALL refuse while the parent’s criteria are unticked.
+The drag preview, move result and notice SHALL use the same set of criteria the move leaves.
+
+#### Scenario: Moving between Dev’s subcolumns
+
+- **WHEN** Dev lists an unticked criterion and a card moves from Dev’s Column 1 to Column 2
+- **THEN** the drag preview stays ordinary and the card moves
+- **AND** Dev’s criterion remains unticked
+
+#### Scenario: Leaving Dev for a later stage
+
+- **WHEN** that card moves from Dev’s Column 2 to Done while Dev’s criterion is unticked
+- **THEN** the drag preview refuses and the drop leaves the card in Column 2
+- **AND** the refusal names Column 2 and counts Dev’s unticked criterion
+
+#### Scenario: A subcolumn’s own criterion
+
+- **WHEN** Column 1 also lists its own unticked criterion
+- **THEN** moving from Column 1 to Column 2 is refused until that criterion is ticked
+
+### Requirement: Nested exit criteria name the applying column
+
+Each criterion SHALL carry the lane that lists it. When any effective criterion is inherited from
+another lane, the Full card checklist and the side drawer’s Exit criteria rows SHALL name the
+applying column on each row (`via Dev`) with the title `Applied by Dev`. When every criterion
+belongs to the card’s own cell, no source label SHALL be drawn. The labels SHALL follow a lane
+rename and SHALL NOT change counts, ticks, order, status, moves or warnings.
+
+#### Scenario: Criteria inherited from a parent column
+
+- **WHEN** Dev lists an unticked criterion and a card sits in Dev’s Column 1
+- **THEN** the Full card checklist row shows `via Dev` and title `Applied by Dev`
+- **AND** the drawer’s Exit criteria row shows the same source label
+
+#### Scenario: Parent and own criteria together
+
+- **WHEN** Column 1 adds its own criterion beneath Dev’s criterion
+- **THEN** each row names its own applying column
+- **AND** the parent’s criteria stay before Column 1’s own
+
+#### Scenario: A single cell’s own criteria
+
+- **WHEN** a card sits in a cell whose only criteria are its own
+- **THEN** the Full checklist and drawer draw no repeated column name
+
+#### Scenario: Summary, Compact and Mini keep counts
+
+- **WHEN** the board is read at Summary, Compact or Mini
+- **THEN** the exit-criteria chip and accessible name keep counts only
+- **AND** no source label is drawn on those faces

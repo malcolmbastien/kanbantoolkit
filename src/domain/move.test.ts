@@ -306,6 +306,44 @@ describe('exit criteria on the cell a card moves forward from', () => {
     })
   })
 
+  it('does not ask Dev’s criteria for a move between Dev’s own subcolumns, but asks them to leave Dev', () => {
+    const state = slice({
+      placements: [place('i-1', 'dev-a')],
+      lanes: [
+        lane('progress', { stage: 'inProgress', orientation: 'rows' }),
+        lane('dev', { parentId: 'progress', orientation: 'columns', exitCriteria: criteria }),
+        lane('dev-a', { parentId: 'dev' }),
+        lane('dev-b', { parentId: 'dev' }),
+        lane('test', { parentId: 'progress' }),
+        lane('done', { stage: 'done' }),
+      ],
+    })
+    expect(moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'dev-b' }, context).kind).toBe('moved')
+    expect(moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'test' }, context)).toMatchObject({
+      kind: 'refused',
+      refusal: { code: 'exit_criteria_open', details: { laneId: 'dev-a', remaining: 2 } },
+    })
+    expect(moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'done' }, context)).toMatchObject({
+      kind: 'refused',
+      refusal: { code: 'exit_criteria_open', details: { laneId: 'dev-a', remaining: 2 } },
+    })
+  })
+
+  it('still applies a subcolumn’s own criteria when moving to its sibling', () => {
+    const state = slice({
+      placements: [place('i-1', 'dev-a')],
+      lanes: [
+        lane('dev', { orientation: 'columns', exitCriteria: criteria }),
+        lane('dev-a', { parentId: 'dev', exitCriteria: [criteria[0]] }),
+        lane('dev-b', { parentId: 'dev' }),
+      ],
+    })
+    expect(moveCard(state, { itemId: 'i-1', boardId: 'b', laneId: 'dev-b' }, context)).toMatchObject({
+      kind: 'refused',
+      refusal: { code: 'exit_criteria_open', message: 'dev-a has 1 unticked exit criterion.', details: { remaining: 1 } },
+    })
+  })
+
   it('only gates moving forward out of the cell, not the cell being entered', () => {
     const state = slice({
       placements: [place('i-1', 'doing')],

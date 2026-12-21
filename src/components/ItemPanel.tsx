@@ -20,7 +20,7 @@ import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiati
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
 import { dueDay, dueLabel, dueState, dueWhy } from '@/domain/due'
-import { criteriaOf, openCriteria } from '@/domain/exitCriteria'
+import { criteriaStates } from '@/domain/exitCriteria'
 import { attentionSignals } from '@/domain/attention'
 import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
@@ -59,6 +59,7 @@ import { moveTargets } from '@/domain/columnStrip'
 import { usePhone } from '@/lib/viewport'
 import { closeThen, Sheet, SheetItem } from './Sheet'
 import { TagInput } from './TagInput'
+import { CriterionSource } from './CardParts'
 import { PersonAvatar } from './PersonAvatar'
 import { DatePickerPopover } from './DatePickerPopover'
 import { PersonPicker } from './PersonPicker'
@@ -724,8 +725,9 @@ export function ItemPanel({ itemId }: Props) {
   const checklist = checklistItems(item)
   // The criteria of the cell this card sits in on the board that is open — its own and its
   // ancestors' — and which are still open.
-  const exitCriteria = criteriaOf(lanes, boardPlacement?.laneId)
-  const openExitCriteria = openCriteria(item, lanes, boardPlacement?.laneId)
+  const exitCriteria = criteriaStates(item, lanes, boardPlacement?.laneId)
+  const openExitCriteria = exitCriteria.filter((criterion) => !criterion.done)
+  const showExitCriteriaSources = exitCriteria.some((criterion) => criterion.laneId !== boardPlacement?.laneId)
   // An open sub-task past its day reads as the late words in the warning colour, not the bare
   // date: the same reading the card's warning carries, at the row it is about.
   const lateDueWords = new Map<string, { label: string; why: string }>()
@@ -2623,14 +2625,16 @@ export function ItemPanel({ itemId }: Props) {
               >
                 <div className="space-y-0.5">
                   {exitCriteria.map((criterion) => {
-                    const ticked = !openExitCriteria.some((open) => open.id === criterion.id)
+                    const ticked = criterion.done
                     return (
                       <button
                         key={criterion.id}
                         type="button"
                         onClick={() => toggleCriterionCheck(item.id, criterion.id)}
                         aria-pressed={ticked}
-                        title={ticked ? 'Untick' : 'Tick'}
+                        title={`${ticked ? 'Untick' : 'Tick'} “${criterion.text}”${
+                          showExitCriteriaSources && criterion.laneName ? ` — applied by ${criterion.laneName}` : ''
+                        }`}
                         className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-slate-50"
                       >
                         <span
@@ -2641,7 +2645,10 @@ export function ItemPanel({ itemId }: Props) {
                         >
                           {ticked && <Check size={11} />}
                         </span>
-                        <span className={cn('min-w-0 break-words text-body', ticked && 'text-slate-600 line-through')}>{criterion.text}</span>
+                        <span className={cn('min-w-0 flex-1 break-words text-body', ticked && 'text-slate-600 line-through')}>{criterion.text}</span>
+                        {showExitCriteriaSources && criterion.laneName && (
+                          <CriterionSource laneId={criterion.laneId} laneName={criterion.laneName} />
+                        )}
                       </button>
                     )
                   })}

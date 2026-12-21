@@ -21,7 +21,7 @@ export function withFreshCriterionIds<T extends { exitCriteria?: ExitCriterion[]
  * root first, with duplicate ids read once. A parent lane's criteria therefore reach each child
  * cell without being copied into it. A lane with no ancestors or criteria is empty.
  */
-export function criteriaOf(lanes: readonly Lane[], laneId: string | undefined): ExitCriterion[] {
+function laneChain(lanes: readonly Lane[], laneId: string | undefined): Lane[] {
   if (!laneId) return []
   const chain: Lane[] = []
   let cur = lanes.find((lane) => lane.id === laneId)
@@ -31,9 +31,14 @@ export function criteriaOf(lanes: readonly Lane[], laneId: string | undefined): 
     cur = cur.parentId ? lanes.find((lane) => lane.id === cur!.parentId) : undefined
     hops += 1
   }
+  return chain
+}
+
+function collectCriteria(chain: readonly Lane[], skip: ReadonlySet<string> = new Set()): ExitCriterion[] {
   const seen = new Set<string>()
   const out: ExitCriterion[] = []
   for (const lane of chain) {
+    if (skip.has(lane.id)) continue
     for (const criterion of lane.exitCriteria ?? []) {
       if (seen.has(criterion.id)) continue
       seen.add(criterion.id)
@@ -43,26 +48,66 @@ export function criteriaOf(lanes: readonly Lane[], laneId: string | undefined): 
   return out
 }
 
-/**
- * The criteria of this cell the card has not ticked yet. A tick belongs to the card and stays when
- * it leaves, so a tick for a criterion of another cell is simply not asked about here.
- */
-export function openCriteria(item: Item, lanes: readonly Lane[], laneId: string | undefined): ExitCriterion[] {
-  const ticked = new Set((item.criteriaChecks ?? []).map((check) => check.criterionId))
-  return criteriaOf(lanes, laneId).filter((criterion) => !ticked.has(criterion.id))
+export function criteriaOf(lanes: readonly Lane[], laneId: string | undefined): ExitCriterion[] {
+  return collectCriteria(laneChain(lanes, laneId))
 }
 
-/** One criterion of the cell as a card currently reads it: its words and whether it is ticked. */
+/**
+ * The criteria that gate a move from one lane to another: every criterion on the source lane or
+ * an ancestor the destination leaves. A criterion on an ancestor that still contains the target
+ * does not apply — moving between subcolumns of Dev stays inside Dev and must not ask Dev's
+ * criteria. The source's own criteria still apply when only one subcolumn is crossed.
+ */
+export function criteriaOnLeaving(
+  lanes: readonly Lane[],
+  fromLaneId: string | undefined,
+  toLaneId: string | undefined,
+): ExitCriterion[] {
+  if (!fromLaneId || fromLaneId === toLaneId) return []
+  const targetChain = laneChain(lanes, toLaneId)
+  const remaining = new Set(targetChain.map((lane) => lane.id))
+  return collectCriteria(laneChain(lanes, fromLaneId), remaining)
+}
+
+/**
+ * The criteria of this cell the card has not ticked yet. A tick belongs to the card and stays when
+ * it leaves, so a tick for a criterion of another cell is simply not asked about here. When a
+ * destination is given, only the criteria whose lane the move actually leaves are read.
+ */
+export function openCriteria(
+  item: Item,
+  lanes: readonly Lane[],
+  laneId: string | undefined,
+  toLaneId?: string,
+): ExitCriterion[] {
+  const ticked = new Set((item.criteriaChecks ?? []).map((check) => check.criterionId))
+  const criteria = toLaneId === undefined ? criteriaOf(lanes, laneId) : criteriaOnLeaving(lanes, laneId, toLaneId)
+  return criteria.filter((criterion) => !ticked.has(criterion.id))
+}
+
+/** One criterion of the cell as a card currently reads it: its words, tick and owning lane. */
 export interface CriterionState {
   id: string
   text: string
   done: boolean
+  /** The lane that lists this criterion — the card’s own cell or an ancestor it inherits from. */
+  laneId: string
+  laneName: string
 }
 
-/** A cell's effective criteria in order, each with this card's tick state. */
+/** A cell's effective criteria in order, each with this card's tick state and owning lane. */
 export function criteriaStates(item: Item, lanes: readonly Lane[], laneId: string | undefined): CriterionState[] {
   const ticked = new Set((item.criteriaChecks ?? []).map((check) => check.criterionId))
-  return criteriaOf(lanes, laneId).map((criterion) => ({ ...criterion, done: ticked.has(criterion.id) }))
+  const seen = new Set<string>()
+  const out: CriterionState[] = []
+  for (const lane of laneChain(lanes, laneId)) {
+    for (const criterion of lane.exitCriteria ?? []) {
+      if (seen.has(criterion.id)) continue
+      seen.add(criterion.id)
+      out.push({ ...criterion, done: ticked.has(criterion.id), laneId: lane.id, laneName: lane.name })
+    }
+  }
+  return out
 }
 
 /** How many of a cell's criteria the card has ticked, out of how many the cell lists. */
@@ -102,11 +147,13 @@ export function exitCriteriaBlock(
   item: Item,
   lanes: readonly Lane[],
   laneId: string | undefined,
+  toLaneId?: string,
 ): ExitCriteriaBlock | undefined {
   if (!laneId) return undefined
+  if (toLaneId !== undefined && laneId === toLaneId) return undefined
   const lane = lanes.find((entry) => entry.id === laneId)
   if (!lane) return undefined
-  const open = openCriteria(item, lanes, laneId)
+  const open = openCriteria(item, lanes, laneId, toLaneId)
   if (open.length === 0) return undefined
   const laneName = lane.name || 'that cell'
   return {
@@ -137,7 +184,7 @@ export function exitCriteriaMoveBlock(
     if (movesBackward(lanes, placement.laneId, targetLaneId)) continue
     const item = items.find((i) => i.id === id)
     if (!item) continue
-    const blocked = exitCriteriaBlock(item, lanes, placement.laneId)
+    const blocked = exitCriteriaBlock(item, lanes, placement.laneId, targetLaneId)
     if (blocked) return blocked
   }
   return undefined

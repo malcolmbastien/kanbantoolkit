@@ -830,7 +830,7 @@ function Cell({
     <div
       className={cn(
         className ?? 'flex min-w-0 flex-1 basis-0 flex-col',
-        refused && 'cursor-not-allowed ring-2 ring-inset ring-rose-400/70',
+        refused && 'cursor-not-allowed',
       )}
       style={style}
       // A leaf marks its whole widget — header included — so pointing at a row's header bar

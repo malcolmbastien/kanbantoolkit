@@ -154,6 +154,64 @@ test('two children stacked in one column leave the same point and fan into diffe
   expect(validationEndX).toBeLessThanOrEqual(geometry.validation.left + geometry.validation.width)
 })
 
+test('connections follow a flow scrolled sideways', async ({ page }) => {
+  // A narrow window makes the cards flow wider than its scroller.
+  await page.setViewportSize({ width: 900, height: 900 })
+  await onNova(page)
+  await page.getByRole('button', { name: 'Connections', exact: true }).click()
+
+  const path = page.locator('[data-connection-link="lnk-2"] path')
+  await expect(path).toBeVisible()
+  const before = (await path.getAttribute('d'))!
+  const scroller = page.locator('[data-workflow="cards"] [data-flow-scroll]').first()
+  const metrics = await scroller.evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }))
+  expect(metrics.scroll, 'the flow scrolls horizontally').toBeGreaterThan(metrics.client + 40)
+
+  await scroller.evaluate((el) => {
+    el.scrollLeft = 80
+  })
+  await expect.poll(() => path.getAttribute('d')).not.toBe(before)
+  const after = (await path.getAttribute('d'))!
+
+  // The string now starts from the waiting card's actual scrolled position, not its old one.
+  const geometry = await page.evaluate(() => {
+    const content = document.querySelector('[data-board-scroll] > div')!.getBoundingClientRect()
+    const card = document.querySelector('[data-card-id="st-cost-attribution"]')!.getBoundingClientRect()
+    return {
+      x: card.left - content.left,
+      bottom: card.bottom - content.top,
+      width: card.width,
+      height: card.height,
+    }
+  })
+  const [x, y] = after.split(' ').slice(1, 3).map(Number)
+  const inset = Math.min(12, geometry.width / 3, geometry.height / 3)
+  expect(x).toBeCloseTo(geometry.x + inset, 1)
+  expect(y).toBeCloseTo(geometry.bottom - inset, 1)
+
+  // Scrolling an endpoint out of the flow's visible area keeps its string drawn, not dropped.
+  await scroller.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth - el.clientWidth
+  })
+  await expect.poll(() => path.getAttribute('d')).not.toBe(after)
+  await expect(path).toHaveCount(1)
+  const far = (await path.getAttribute('d'))!
+  const farGeometry = await page.evaluate(() => {
+    const content = document.querySelector('[data-board-scroll] > div')!.getBoundingClientRect()
+    const card = document.querySelector('[data-card-id="st-cost-attribution"]')!.getBoundingClientRect()
+    return {
+      x: card.left - content.left,
+      bottom: card.bottom - content.top,
+      width: card.width,
+      height: card.height,
+    }
+  })
+  const [farX, farY] = far.split(' ').slice(1, 3).map(Number)
+  const farInset = Math.min(12, farGeometry.width / 3, farGeometry.height / 3)
+  expect(farX).toBeCloseTo(farGeometry.x + farInset, 1)
+  expect(farY).toBeCloseTo(farGeometry.bottom - farInset, 1)
+})
+
 test('dependency strings leave the waiting card and fan out without overlapping', async ({ page }) => {
   await onNova(page)
 

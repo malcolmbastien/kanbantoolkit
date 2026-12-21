@@ -64,10 +64,15 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
     (`exit_criteria_open`), names the cell and the count, and a WIP reason does not waive it; moving
     backwards to an earlier stage or repositioning within the cell still works, and entering a cell
     is not checked. A child cell inherits every ancestor's criteria, root first and then its own,
-    without copying them; editing the parent updates its descendants. Dragging a card or group
+    without copying them; editing the parent updates its descendants. Each criterion carries the
+    lane that lists it, so when any is inherited the Full card checklist and the drawer rows tag
+    it with the applying column name (via Dev); a single cell’s own list repeats no name. An
+    inherited criterion gates only leaving the lane that owns it: moving between sibling
+    subcolumns inside that lane is allowed, while the departing subcell's own criteria still gate
+    leaving that subcell. Dragging a card or group
     forward over a later cell previews that same refusal —
     the gap turns rose and a hint in front of the dragged card names the cell and remaining count,
-    with a no-drop ring and cursor — while the drop still raises the notice. The cell's info tooltip
+    with a no-drop cursor — while the drop still raises the notice. The cell's info tooltip
     lists its policy and its exit criteria in a section below it. The card face shows the checklist itself at Full, below the footer, with a tickable
     row per criterion, and a chip with ticked/total counts at Summary and Compact while Mini keeps
     the counts only in its accessible name and hover reading; amber while any remain, emerald once

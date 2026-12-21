@@ -50,7 +50,7 @@ export interface CardSummary {
   /** Checklist progress inside the card (sub-tasks). */
   checklist?: { done: number; total: number }
   /** Progress through the exit criteria of the cell the card sits in, when it lists any. */
-  exitCriteria?: CriteriaProgress & { items: CriterionState[] }
+  exitCriteria?: CriteriaProgress & { items: CriterionState[]; nested?: boolean }
   /** Every leaf below is done — the card, or the initiative, is finished. See `DoneStamp`. */
   done?: boolean
 }
@@ -1668,6 +1668,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           <ExitCriteriaChecklist
             criteria={exitCriteria.items}
             progress={exitCriteria}
+            showSources={Boolean(exitCriteria.nested)}
             onToggle={
               onToggleCriterion && !locked && !inert ? (criterionId) => onToggleCriterion(item.id, criterionId) : undefined
             }
@@ -1754,10 +1755,17 @@ const criteriaEqual = (
     Boolean(b) &&
     a!.done === b!.done &&
     a!.total === b!.total &&
+    Boolean(a!.nested) === Boolean(b!.nested) &&
     a!.items.length === b!.items.length &&
     a!.items.every((criterion, index) => {
       const other = b!.items[index]
-      return criterion.id === other.id && criterion.text === other.text && criterion.done === other.done
+      return (
+        criterion.id === other.id &&
+        criterion.text === other.text &&
+        criterion.done === other.done &&
+        criterion.laneId === other.laneId &&
+        criterion.laneName === other.laneName
+      )
     }))
 
 const summaryEqual = (a: CardSummary, b: CardSummary) =>

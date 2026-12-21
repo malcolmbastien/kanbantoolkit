@@ -1118,7 +1118,12 @@ export function LaneBox({
           const criteria = criteriaStates(c, lanes, lane.id)
           const exitCriteria =
             criteria.length > 0
-              ? { done: criteria.filter((criterion) => criterion.done).length, total: criteria.length, items: criteria }
+              ? {
+                  done: criteria.filter((criterion) => criterion.done).length,
+                  total: criteria.length,
+                  items: criteria,
+                  nested: criteria.some((criterion) => criterion.laneId !== lane.id),
+                }
               : undefined
           // The pick's root is the card the edge is being formed for: it keeps its place and its
           // ring while everything that is not a choice recedes. Waiting for a parent, only the

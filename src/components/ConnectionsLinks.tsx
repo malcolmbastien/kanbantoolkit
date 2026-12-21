@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { boundaryEntries } from '@/domain/boundary'
 import { boardConnections, type ConnectionEdge } from '@/domain/connections'
 import { isOpen } from '@/domain/derive'
@@ -12,6 +12,14 @@ interface Line extends ConnectionEdge {
   y2: number
 }
 
+/** A box in the board content's coordinate space. */
+interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
 /** An edge whose two ends are both in the DOM, with the boxes the drawing has to work from. */
 interface DrawnEdge {
   edge: ConnectionEdge
@@ -19,8 +27,32 @@ interface DrawnEdge {
   sourceId: string
   /** Where the arrow lands: the child of a hierarchy, the blocker of a dependency. */
   targetId: string
-  source: DOMRect
-  target: DOMRect
+  source: Box
+  target: Box
+}
+
+/**
+ * One rendered endpoint: its box in the content at all inner-scroll offsets zero, plus the scroll
+ * containers between it and the content. Scrolling those containers shifts the card without
+ * changing its layout, so the endpoint is re-derived from `base` on each scroll frame rather than
+ * measured again.
+ */
+interface CachedEndpoint {
+  scrollers: HTMLElement[]
+  base: Box
+}
+
+interface CachedEdge {
+  edge: ConnectionEdge
+  sourceId: string
+  targetId: string
+  source: CachedEndpoint
+  target: CachedEndpoint
+}
+
+interface ConnectionLayout {
+  content: HTMLDivElement
+  edges: CachedEdge[]
 }
 
 type ConnectionSide = 'top' | 'bottom' | 'left' | 'right'
@@ -66,6 +98,7 @@ export function ConnectionsLinks({
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [lines, setLines] = useState<Line[]>([])
   const [reflow, setReflow] = useState(0)
+  const layoutRef = useRef<ConnectionLayout | null>(null)
 
   useEffect(() => {
     const el = contentRef.current
@@ -76,17 +109,13 @@ export function ConnectionsLinks({
   }, [contentRef])
 
   useLayoutEffect(() => {
-    if (!active) {
-      setLines([])
-      return
-    }
     const content = contentRef.current
-    if (!content) {
+    if (!active || !content) {
+      layoutRef.current = null
       setLines([])
       return
     }
     const bounds = content.getBoundingClientRect()
-    const next: Line[] = []
     // What the surface actually drew. A portfolio's strategy map and a programme's bands show
     // initiatives that are placed on other boards, so placement is not the population here.
     const rendered = new Set<string>()
@@ -100,7 +129,35 @@ export function ConnectionsLinks({
       content.querySelector<HTMLElement>(
         `[data-card-id="${CSS.escape(id)}"], [data-boundary-card="${CSS.escape(id)}"]`,
       )
-    const drawn: DrawnEdge[] = []
+    const scrollCache = new Map<HTMLElement, HTMLElement[]>()
+    const scrollableCache = new Map<HTMLElement, boolean>()
+    const endpoints = new Map<string, CachedEndpoint | null>()
+    const endpointOf = (id: string): CachedEndpoint | null => {
+      if (endpoints.has(id)) return endpoints.get(id)!
+      const el = element(id)
+      if (!el) {
+        endpoints.set(id, null)
+        return null
+      }
+      const scrollers = scrollAncestorsOf(el, content, scrollCache, scrollableCache)
+      const rect = el.getBoundingClientRect()
+      const left = rect.left - bounds.left
+      const top = rect.top - bounds.top
+      // Add the current inner-scroll offsets back so the cached box is the card's layout box with
+      // every inner flow scroller at zero. Scroll updates subtract the live offsets again.
+      let baseLeft = left
+      let baseTop = top
+      for (const scroller of scrollers) {
+        baseLeft += scroller.scrollLeft
+        baseTop += scroller.scrollTop
+      }
+      const endpoint: CachedEndpoint = {
+        scrollers,
+        base: { left: baseLeft, top: baseTop, width: rect.width, height: rect.height },
+      }
+      endpoints.set(id, endpoint)
+      return endpoint
+    }
     const edgesOnBoard = boardConnections({ items, edges, links, placements, lanes }, boardId, rendered)
     // A drawer can narrow the same lens to one card: only the strings that touch it are drawn.
     // A selected boundary card is the same reading at the edge of the board, and only its **open**
@@ -121,60 +178,47 @@ export function ConnectionsLinks({
       : openBoundary
         ? edgesOnBoard.filter((edge) => openBoundary.has(edge.id))
         : edgesOnBoard
+    const cachedEdges: CachedEdge[] = []
     for (const edge of scoped) {
       // A dependency is stored blocker → dependent; the lens reads it the other way round, so the
       // circle sits on the item that waits and the arrow points at what it waits for.
       const [sourceId, targetId] = edge.kind === 'dependency' ? [edge.to, edge.from] : [edge.from, edge.to]
-      const source = element(sourceId)
-      const target = element(targetId)
+      const source = endpointOf(sourceId)
+      const target = endpointOf(targetId)
       if (!source || !target) continue
-      drawn.push({
-        edge,
-        sourceId,
-        targetId,
-        source: source.getBoundingClientRect(),
-        target: target.getBoundingClientRect(),
-      })
+      cachedEdges.push({ edge, sourceId, targetId, source, target })
     }
-
-    // Every string leaves its card from the same place, so it needs the edges around it to fan
-    // out: one card may have several children, and one waiting item may have several blockers.
-    // Several strings may also arrive at one target. Collect those groups before drawing so no
-    // two strings share a path.
-    const outgoing = new Map<string, string[]>()
-    const incoming = new Map<string, string[]>()
-    const sides = new Map<string, ConnectionSide>()
-    for (const item of drawn) {
-      const side = dependentSide(item.source, item.target)
-      sides.set(item.edge.id, side)
-      const out = outgoing.get(item.sourceId) ?? []
-      out.push(item.edge.id)
-      outgoing.set(item.sourceId, out)
-      const key = `${item.targetId}:${side}`
-      const into = incoming.get(key) ?? []
-      into.push(item.edge.id)
-      incoming.set(key, into)
-    }
-
-    for (const item of drawn) {
-      const side = sides.get(item.edge.id)!
-      const out = outgoing.get(item.sourceId)!
-      const into = incoming.get(`${item.targetId}:${side}`)!
-      const curve = connectionCurve(
-        item.source,
-        item.target,
-        bounds,
-        side,
-        out.indexOf(item.edge.id),
-        out.length,
-        into.indexOf(item.edge.id),
-        into.length,
-      )
-      next.push({ ...item.edge, ...curve })
-    }
+    const layout: ConnectionLayout = { content, edges: cachedEdges }
+    layoutRef.current = layout
     setSize({ width: content.offsetWidth, height: content.offsetHeight })
-    setLines(next)
+    setLines(computeConnectionLines(layout))
   }, [active, boardId, boardDetail, boundaryId, connectionScopeId, edges, filters, items, lanes, links, placements, reflow, contentRef])
+
+  // A flow band can scroll its columns sideways inside the board content. Its cards move, but
+  // the content's own box does not resize, so the SVG needs a fresh reading of the cached boxes
+  // after each scroll event. Capture catches every inner scroller without attaching one listener
+  // per flow, and one animation frame coalesces a burst of wheel or trackpad events.
+  useEffect(() => {
+    const content = contentRef.current
+    if (!active || !content) return
+    let frame: number | null = null
+    const paint = () => {
+      frame = null
+      const layout = layoutRef.current
+      if (!layout || layout.content !== content) return
+      const next = computeConnectionLines(layout)
+      setLines((previous) => (linesEqual(previous, next) ? previous : next))
+    }
+    const onScroll = () => {
+      if (frame !== null) return
+      frame = requestAnimationFrame(paint)
+    }
+    content.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => {
+      content.removeEventListener('scroll', onScroll, true)
+      if (frame !== null) cancelAnimationFrame(frame)
+    }
+  }, [active, contentRef])
 
   if (!active || lines.length === 0 || size.width === 0 || size.height === 0) return null
 
@@ -182,7 +226,7 @@ export function ConnectionsLinks({
     <svg
       aria-hidden="true"
       data-connection-links
-      className="pointer-events-none absolute inset-0 z-30 overflow-visible print:hidden"
+      className="pointer-events-none absolute inset-0 z-30 overflow-hidden print:hidden"
       width={size.width}
       height={size.height}
     >
@@ -254,6 +298,124 @@ const CONNECTION_START_RADIUS = 5
 const HIERARCHY_COLOR = '#2563eb'
 const DEPENDENCY_COLOR = '#dc2626'
 
+/** Overflow ancestors between a card and the board content whose scroll offsets move it. */
+function scrollAncestorsOf(
+  el: HTMLElement,
+  content: HTMLElement,
+  cache: Map<HTMLElement, HTMLElement[]>,
+  scrollableCache: Map<HTMLElement, boolean>,
+): HTMLElement[] {
+  const parent = el.parentElement
+  if (!parent || parent === content) return []
+  const cached = cache.get(parent)
+  if (cached) return cached
+  const chain: HTMLElement[] = []
+  let scrolls = scrollableCache.get(parent)
+  if (scrolls === undefined) {
+    const style = getComputedStyle(parent)
+    scrolls = /(auto|scroll|overlay)/.test(style.overflowX) || /(auto|scroll|overlay)/.test(style.overflowY)
+    scrollableCache.set(parent, scrolls)
+  }
+  if (scrolls) chain.push(parent)
+  if (parent.parentElement && parent.parentElement !== content) {
+    chain.push(...scrollAncestorsOf(parent, content, cache, scrollableCache))
+  }
+  cache.set(parent, chain)
+  return chain
+}
+
+/** Re-derive every string from the cached layout boxes and the live inner-scroll offsets. */
+function computeConnectionLines(layout: ConnectionLayout): Line[] {
+  const { edges } = layout
+  if (edges.length === 0) return []
+  const rects = new Map<CachedEndpoint, Box>()
+  const currentBox = (endpoint: CachedEndpoint): Box => {
+    const cached = rects.get(endpoint)
+    if (cached) return cached
+    let left = endpoint.base.left
+    let top = endpoint.base.top
+    for (const scroller of endpoint.scrollers) {
+      left -= scroller.scrollLeft
+      top -= scroller.scrollTop
+    }
+    const box: Box = { left, top, width: endpoint.base.width, height: endpoint.base.height }
+    rects.set(endpoint, box)
+    return box
+  }
+  const drawn: DrawnEdge[] = []
+  for (const item of edges) {
+    drawn.push({
+      edge: item.edge,
+      sourceId: item.sourceId,
+      targetId: item.targetId,
+      source: currentBox(item.source),
+      target: currentBox(item.target),
+    })
+  }
+  if (drawn.length === 0) return []
+
+  // Every string leaves its card from the same place, so it needs the edges around it to fan
+  // out: one card may have several children, and one waiting item may have several blockers.
+  // Several strings may also arrive at one target. Collect those groups before drawing so no
+  // two strings share a path.
+  const outgoing = new Map<string, string[]>()
+  const incoming = new Map<string, string[]>()
+  const sides = new Map<string, ConnectionSide>()
+  for (const item of drawn) {
+    const side = dependentSide(item.source, item.target)
+    sides.set(item.edge.id, side)
+    const out = outgoing.get(item.sourceId) ?? []
+    out.push(item.edge.id)
+    outgoing.set(item.sourceId, out)
+    const key = `${item.targetId}:${side}`
+    const into = incoming.get(key) ?? []
+    into.push(item.edge.id)
+    incoming.set(key, into)
+  }
+
+  const next: Line[] = []
+  for (const item of drawn) {
+    const side = sides.get(item.edge.id)!
+    const out = outgoing.get(item.sourceId)!
+    const into = incoming.get(`${item.targetId}:${side}`)!
+    const curve = connectionCurve(
+      item.source,
+      item.target,
+      side,
+      out.indexOf(item.edge.id),
+      out.length,
+      into.indexOf(item.edge.id),
+      into.length,
+    )
+    next.push({ ...item.edge, ...curve })
+  }
+  return next
+}
+
+/** Skip a React render when a scroll frame produced the exact same drawing. */
+function linesEqual(a: readonly Line[], b: readonly Line[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i]
+    const right = b[i]
+    if (
+      left.id !== right.id ||
+      left.kind !== right.kind ||
+      left.from !== right.from ||
+      left.to !== right.to ||
+      left.d !== right.d ||
+      left.x1 !== right.x1 ||
+      left.y1 !== right.y1 ||
+      left.x2 !== right.x2 ||
+      left.y2 !== right.y2
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 /**
  * The side of the target a connection naturally arrives at.
  *
@@ -261,7 +423,7 @@ const DEPENDENCY_COLOR = '#dc2626'
  * edge, one above through its bottom edge, and one beside it through the side that faces it. The
  * dominant axis decides, which keeps the line from crossing the card to reach a farther edge.
  */
-function dependentSide(source: DOMRect, target: DOMRect): ConnectionSide {
+function dependentSide(source: Box, target: Box): ConnectionSide {
   const dx = target.left + target.width / 2 - (source.left + source.width / 2)
   const dy = target.top + target.height / 2 - (source.top + source.height / 2)
   if (Math.abs(dy) >= Math.abs(dx)) return dy >= 0 ? 'top' : 'bottom'
@@ -286,19 +448,18 @@ function clamp(value: number, min: number, max: number): number {
  * cubic and leave/enter along the card's edge rather than at an arbitrary angle.
  */
 function connectionCurve(
-  source: DOMRect,
-  target: DOMRect,
-  bounds: DOMRect,
+  source: Box,
+  target: Box,
   side: ConnectionSide,
   outIndex: number,
   outCount: number,
   inIndex: number,
   inCount: number,
 ) {
-  const sx = source.left - bounds.left
-  const sy = source.top - bounds.top
-  const tx = target.left - bounds.left
-  const ty = target.top - bounds.top
+  const sx = source.left
+  const sy = source.top
+  const tx = target.left
+  const ty = target.top
 
   const startInset = Math.min(CONNECTION_START_INSET, source.width / 3, source.height / 3)
   const startX = sx + startInset

@@ -250,7 +250,7 @@ export function moveCard(slice: MoveSlice, input: MoveInput, context: MoveContex
   // is allowed, and a reason for a full destination cannot waive what the cell the card is leaving
   // forward asks of it.
   if (existing && !movesBackward(slice.lanes, existing.laneId, lane.id)) {
-    const blocked = exitCriteriaBlock(item, slice.lanes, existing.laneId)
+    const blocked = exitCriteriaBlock(item, slice.lanes, existing.laneId, lane.id)
     if (blocked) {
       return {
         kind: 'refused',

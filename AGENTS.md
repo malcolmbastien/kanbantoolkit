@@ -239,7 +239,10 @@ task-master list            # terminal 2
   contributes only its rail, not a leaf unit, and a folded row does not set its parent's width —
   the widest open row does — so the parent narrows and the freed width goes to the other columns.
   Expanding restores the share; at Mini on a wide window the four top-level stage columns keep
-  their equal shares.
+  their equal shares. The Connections overlay caches each card’s layout box in content coordinates
+  plus its inner scroll ancestors (`ConnectionsLinks`), then repaints paths in one
+  `requestAnimationFrame` from a capture scroll listener instead of re-measuring the board; every
+  rendered edge stays drawn as its endpoints scroll, clipped only at the board content bounds.
 - **The initiatives flow.** A typed column of the **initiatives** flow is a **section** of a
   board's initiatives flow and its leaves are its **cells**. An initiative's section is
   *derived* — `rollupOf` picks the section whose stage matches its bucket — while its cell is
@@ -379,11 +382,17 @@ task-master list            # terminal 2
   cell's criteria with ticks per card (`Item.criteriaChecks`, at most 500, one per criterion, time,
   optional person and note). `criteriaOf(lanes, laneId)` reads a lane's own criteria plus every
   ancestor's, root first, so a child cell inherits the parent's list without a copy; settings edit
-  only the lane's own list. A card cannot move forward out of a cell (to a later or same stage
-  other than backwards) while any of its criteria is unticked: `movesBackward` exempts only a move
-  to an earlier stage, and the domain rule in `moveCard` refuses the rest with `exit_criteria_open`
+  only the lane's own list. The move gate reads `criteriaOnLeaving`: an inherited criterion applies
+  only when the destination leaves the lane that owns it, so moving between sibling subcolumns of
+  Dev stays inside Dev and asks neither Dev's nor In Progress's criteria, while Column 1's own
+  criteria still apply leaving Column 1. A card cannot move forward out of a cell (to a later or
+  same stage other than backwards) while any criterion whose lane it leaves is unticked:
+  `movesBackward` exempts only a move to an earlier stage, and the domain rule in `moveCard` refuses the rest with `exit_criteria_open`
   before the WIP policy, names the cell and the remaining count, and the store announces it as it
-  does a blocked WIP move; a WIP reason does not waive it. Moving backwards to an earlier stage,
+  does a blocked WIP move; a WIP reason does not waive it. `CriterionState` carries the owning
+  lane (`laneId`, `laneName`): when any criterion is inherited, the Full card checklist and the
+  drawer's Exit criteria rows show `via <column>` (`data-criterion-source`, title `Applied by
+  <column>`), while a single cell's own list repeats no column name. Moving backwards to an earlier stage,
   repositioning within the cell (position only), entering a cell, and a fully ticked card all pass;
   a tick stays on the card after it leaves. While a card or group with open criteria is dragged over
   a forward destination outside the source cell, `exitCriteriaMoveBlock` previews the same refusal:

@@ -236,15 +236,35 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
  * same amber-to-emerald reading as the chip at Summary, with the counts and a title naming what
  * remains.
  */
+/**
+ * The lane that applies one criterion, shown only when a card inherits criteria from nested
+ * columns. The visible words name the column; the title spells out that it is applying the gate.
+ */
+export function CriterionSource({ laneId, laneName }: { laneId: string; laneName: string }) {
+  const name = laneName || 'Column'
+  return (
+    <span
+      data-criterion-source={laneId}
+      title={`Applied by ${name}`}
+      className="mt-px max-w-[48%] shrink-0 truncate rounded-md bg-slate-100 px-1.5 py-px text-micro font-medium leading-4 text-slate-600 ring-1 ring-slate-200"
+    >
+      via {name}
+    </span>
+  )
+}
+
 export function ExitCriteriaChecklist({
   criteria,
   progress,
+  showSources = false,
   onToggle,
   onMultiSelect,
   className,
 }: {
   criteria: CriterionState[]
   progress: CriteriaProgress
+  /** Nested criteria name the lane that applies each one. */
+  showSources?: boolean
   /** Absent on a read-only card: the rows then show their state without offering a tick. */
   onToggle?: (criterionId: string) => void
   /** Shift-click on a row is the card's own multi-select gesture, not a tick. */
@@ -282,7 +302,9 @@ export function ExitCriteriaChecklist({
               data-criterion-done={criterion.done ? '' : undefined}
               aria-pressed={criterion.done}
               disabled={!onToggle && !onMultiSelect}
-              title={criterion.done ? `Untick “${criterion.text}”` : `Tick “${criterion.text}”`}
+              title={`${criterion.done ? 'Untick' : 'Tick'} “${criterion.text}”${
+                showSources && criterion.laneName ? ` — applied by ${criterion.laneName}` : ''
+              }`}
               onClick={(e) => {
                 e.stopPropagation()
                 if (e.shiftKey && onMultiSelect) {
@@ -307,9 +329,10 @@ export function ExitCriteriaChecklist({
               >
                 {criterion.done && <Check size={10} strokeWidth={3} />}
               </span>
-              <span className={cn('min-w-0 break-words', criterion.done ? 'text-slate-600 line-through' : 'text-slate-700')}>
+              <span className={cn('min-w-0 flex-1 break-words', criterion.done ? 'text-slate-600 line-through' : 'text-slate-700')}>
                 {criterion.text}
               </span>
+              {showSources && criterion.laneName && <CriterionSource laneId={criterion.laneId} laneName={criterion.laneName} />}
             </button>
           </li>
         ))}

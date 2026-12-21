@@ -1289,7 +1289,7 @@ export const useStore = create<Store>()(
               source,
               refusal: movesBackward(state.lanes, placement?.laneId, lane.id)
                 ? undefined
-                : exitCriteriaBlock(item, state.lanes, placement?.laneId),
+                : exitCriteriaBlock(item, state.lanes, placement?.laneId, lane.id),
             }
           })
           .find((entry) => entry.refusal)
@@ -1299,7 +1299,7 @@ export const useStore = create<Store>()(
           announce(`${headline}: ${blocked.refusal.message}`)
           const open =
             count === 1
-              ? openCriteria(blocked.item, state.lanes, blocked.refusal.laneId).map((criterion) => criterion.text)
+              ? openCriteria(blocked.item, state.lanes, blocked.refusal.laneId, lane.id).map((criterion) => criterion.text)
               : []
           set({
             moveBlocked: {
@@ -2816,7 +2816,7 @@ export const useStore = create<Store>()(
             announce(`${title} was not moved: ${refusal.message}`)
           }
           if (refusal.code === 'exit_criteria_open') {
-            const open = item ? openCriteria(item, state.lanes, refusal.details.laneId).map((criterion) => criterion.text) : []
+            const open = item ? openCriteria(item, state.lanes, refusal.details.laneId, laneId).map((criterion) => criterion.text) : []
             set({
               moveBlocked: {
                 id: uid(),

@@ -162,7 +162,9 @@ card's **Relationships** face and are not drawn as board strings.
 
 Strings leave the source near its bottom-left corner, inside the card rather than on the border,
 and land just inside the target's nearest edge. Several strings on one card fan out from the same
-start, so two children or two dependents never draw over one another.
+start, so two children or two dependents never draw over one another. As a flow scrolls sideways,
+its strings always stay drawn and follow their cards, including when an endpoint scrolls outside
+the flow's visible area; the overlay clips at the board's content edges.
 
 A card's drawer has a **Connections** button. It narrows the lens to that item's own strings — its
 parent and children, and any blocker or dependent either way — while the board stays whole. Closing

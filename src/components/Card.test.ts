@@ -14,7 +14,7 @@ type Criteria = CardProps['summary']['exitCriteria']
 const criteria = (entries: Array<[string, boolean]>): Criteria => ({
   done: entries.filter(([, done]) => done).length,
   total: entries.length,
-  items: entries.map(([text, done], index) => ({ id: `k${index}`, text, done })),
+  items: entries.map(([text, done], index) => ({ id: `k${index}`, text, done, laneId: 'lane-1', laneName: 'Backlog' })),
 })
 
 const type: IssueType = { id: 't-story', name: 'User Story', color: '#0ea5e9' }
@@ -287,6 +287,29 @@ describe('card face — exit criteria indicator', () => {
     expect(done).toContain('data-exit-criteria="done"')
     expect(done).toContain('2/2')
     expect(done).toContain('ready to move on')
+  })
+
+  it('names the applying lane on Full when criteria are inherited from a parent', () => {
+    const nested: Criteria = {
+      done: 1,
+      total: 3,
+      nested: true,
+      items: [
+        { id: 'kp', text: 'Stage gate', done: true, laneId: 'progress', laneName: 'In Progress' },
+        { id: 'kd', text: 'Dev accepted', done: false, laneId: 'dev', laneName: 'Dev' },
+        { id: 'kc', text: 'Column signed off', done: false, laneId: 'col-1', laneName: 'Column 1' },
+      ],
+    }
+    const html = draw({ summary: withCriteria(nested) })
+    expect(html).toContain('data-criterion-source="progress"')
+    expect(html).toContain('data-criterion-source="dev"')
+    expect(html).toContain('data-criterion-source="col-1"')
+    expect(html).toContain('via In Progress')
+    expect(html).toContain('via Dev')
+    expect(html).toContain('via Column 1')
+    expect(html).toContain('title="Applied by Dev"')
+    // A single-cell gate does not repeat the column it already sits in.
+    expect(draw({ summary: withCriteria(criteria([['Reviewed', false]])) })).not.toContain('data-criterion-source')
   })
 
   it('places the checklist below the card footer', () => {

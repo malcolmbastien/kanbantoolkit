@@ -146,8 +146,9 @@ never named. [Reading a board](reading-a-board.md#board-activity) has the readin
 
 The same secondary bar has a **Connections** toggle. It
 is a reading aid: off whenever a board is loaded, and it does not change the work or intercept a
-click. A card's drawer adds a **Connections** button that narrows the same lens
-to that item's own strings until the drawer closes or the board changes. An initiative card's
+click. Its strings follow the cards when a flow scrolls sideways and always stay drawn, even when
+an endpoint scrolls outside the flow's visible area. A card's drawer adds a **Connections** button
+that narrows the same lens to that item's own strings until the drawer closes or the board changes. An initiative card's
 hierarchy and connections badge scopes the same lens to that initiative without opening the side
 drawer, so its hierarchy stays in view; pressing it again clears the scope.
 
@@ -238,10 +239,15 @@ A cell can also list **exit criteria** — the steps an item must complete befor
 **Edit layout**, open the cell's settings and add, rename or remove criteria. The cell's info icon
 shows its policy and, below it, a new **Exit criteria** section listing them. A card in that cell
 shows them under **Exit criteria** in its drawer; tick each one as it is done. A parent lane's
-criteria are inherited by every cell beneath it, listed after the cell's own. A card cannot move
-forward out of the cell (to a later stage) while any criterion is unticked: a forward move is refused
-with a message naming the cell and how many criteria remain, like a blocked WIP move, and a reason
-for a full destination does not waive it. Moving the card backwards to an earlier stage is allowed.
+criteria are inherited by every cell beneath it, listed after the cell's own. When nested criteria
+come from more than one column, the Full card checklist and the drawer rows tag each criterion with
+the column applying it — **via Dev** — with the full “Applied by Dev” wording on hover; a single
+cell’s own list repeats no column name. An inherited criterion gates leaving the lane that owns
+it: moving between subcolumns inside that lane stays inside its area and is allowed, while a
+subcolumn's own criteria still gate leaving that subcolumn. A card cannot move forward out of the cell (to a later stage) while any criterion that
+applies is unticked: a forward move is refused with a message naming the cell and how many
+criteria remain, like a blocked WIP move, and a reason for a full destination does not waive it.
+Moving the card backwards to an earlier stage is allowed.
 While a card (or a selection containing one) is dragged forward out of such a cell, the would-be gap
 turns red, a hint in front of the dragged card reads **Exit criteria open** with the cell and
 remaining count, and the target lane shows a no-drop cursor; releasing still raises the warning. At Full a card in that cell shows the checklist below its footer; press a row there to tick it
@@ -249,8 +255,9 @@ without opening the card, or <kbd>Shift</kbd>-click a row to select the card for
 without ticking it. Summary and Compact show an exit-criteria chip with the ticked/total
 counts — amber while any remain and emerald once all are done. Mini carries no exit-criteria
 marker, though its hover and focus reading and accessible name still give the counts. Moving the
-card within its cell, backwards to an earlier stage, or into a cell that lists criteria, still works,
-and a tick stays on the card when it leaves. A refused forward move raises a visible notice above
+card within its cell, between subcolumns inside the lane that owns the criterion, backwards to an
+earlier stage, or into a cell that lists criteria, still works, and a tick stays on the card when
+it leaves. A refused forward move raises a visible notice above
 the board's foot naming the card, the
 cell and the unticked criteria; it dismisses itself after a short timer, or sooner when Dismiss is
 pressed, a criterion is ticked or the card is opened. Ticking or unticking a criterion adds an

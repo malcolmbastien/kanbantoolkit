@@ -80,7 +80,7 @@ export function DropColumn({
           : tight
             ? 'flex min-h-cell-floor-tight flex-1 flex-col gap-card-gap-tight p-1 transition'
             : 'flex min-h-cell-floor flex-1 flex-col gap-card-gap p-1 transition',
-        refused && 'cursor-not-allowed ring-2 ring-inset ring-rose-400/70',
+        refused && 'cursor-not-allowed',
       )}
     >
       {remaining.map((item, i) => (
