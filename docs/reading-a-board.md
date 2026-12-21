@@ -282,8 +282,9 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   for: active work. An archived or discarded item is not offered as a dependency, and an archived item
   cannot be given one. The parent picker follows the same rule — only active initiatives are parents,
   and on a board the menu's picker may also choose from the boards its bands show.
-  A dependency is a plan, not a block. It never stops a move, and it clears itself when the item it
-  waits on reaches Done. **Card mentions** are derived from the descriptions: **Mentions** lists
+  In **Dependencies**, **Depends on** lists what the item waits for, with **Add a dependency**
+  directly beneath it; **Waiting on this** follows. A dependency is a plan, not a block. It never
+  stops a move, and it clears itself when the item it waits on reaches Done. **Card mentions** are derived from the descriptions: **Mentions** lists
   the cards this description references, and **Mentioned by** lists cards whose descriptions
   reference this one, with the matching sentence as context. A card mention is context, never a
   hierarchy or dependency: it changes no status, rollup, WIP or flow, and removing the reference

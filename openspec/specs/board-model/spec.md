@@ -1299,11 +1299,11 @@ for an active selection SHALL stay the same.
 
 ### Requirement: A vocabulary mark draws its icon in colour or its dot, never both
 
-A card type, initiative kind or tag shown with a colour mark beside its name SHALL draw its icon
-in the entry's colour when a valid icon is set, and a colour dot in that colour otherwise — never
-both. This holds wherever the entry is listed or chosen: settings, menus, pickers, filters and
-summaries. An absent or unknown icon falls back to the dot; **None** remains a dash where it means
-no type.
+A card type, initiative kind or tag shown with a colour mark beside its name SHALL draw its valid
+icon in that colour, or a colour dot in that colour otherwise, never both, wherever it is listed
+or chosen: settings, menus, pickers, filters and summaries. An absent or unknown icon falls back
+to the dot. **None** SHALL be bare with no mark or dash in priority and type dropdown menus,
+including the drawer Type control, and keeps a dash where a type is listed elsewhere.
 
 #### Scenario: A card type with an icon
 
@@ -1325,6 +1325,12 @@ no type.
 
 - **WHEN** an initiative kind carries a colour and no icon
 - **THEN** its menu row shows its colour dot alone with no icon
+
+#### Scenario: None in a priority or type menu
+
+- **WHEN** a person opens a Priority or Type dropdown menu, including in the drawer, card menu or bulk triage bar
+- **THEN** its None option is bare, with no icon, dash or dot
+- **AND** choosing None shows plain None, with only its selected check mark when applicable
 
 ### Requirement: The Due field has no separate clear button
 
@@ -1929,3 +1935,45 @@ outside click, scroll or resize SHALL close it, and choosing an action closes it
 
 - **WHEN** Duplicate is not allowed for the item or **More** is opened on a completed item
 - **THEN** the unavailable action keeps its stated reason or the menu offers Archive instead of Discard
+
+### Requirement: Overview puts Priority and Type on one row
+
+The card drawer's **Overview** properties SHALL place **Priority** and **Type** side by side in
+one row, each occupying one column of the two-column field grid. Both controls SHALL fit inside
+their column without overflowing the drawer or the properties card.
+
+#### Scenario: A card in the Overview drawer
+
+- **WHEN** a person opens a card in the side drawer on Overview
+- **THEN** Priority and Type sit on the same row beneath Status and Column
+- **AND** Priority is in the left column and Type in the right
+- **AND** both controls stay inside the properties card
+
+#### Scenario: An archived card
+
+- **WHEN** an archived card is read on Overview without a Column control
+- **THEN** its Status takes the full row and Priority and Type share the next row
+
+### Requirement: Overview dropdowns align None and keep only one open
+
+In the drawer's Overview fields, the None option in a Priority or Type dropdown SHALL keep an
+empty leading slot so its text aligns with the other option labels while drawing no mark. Opening
+one of the two dropdowns SHALL close the other; clicking outside or pressing Escape SHALL close
+the open menu.
+
+#### Scenario: None alignment
+
+- **WHEN** a person opens a Priority or Type dropdown
+- **THEN** None has no glyph or mark
+- **AND** its text starts at the same horizontal position as the other options' labels
+
+#### Scenario: Switching dropdowns
+
+- **WHEN** Priority is open and the person opens Type
+- **THEN** Priority closes before Type opens
+- **AND** only one menu is visible
+
+#### Scenario: Dismissing a menu
+
+- **WHEN** the open Priority menu is dismissed by Escape or an outside click
+- **THEN** the menu closes and the drawer stays open

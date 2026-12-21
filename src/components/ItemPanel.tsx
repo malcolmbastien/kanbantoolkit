@@ -233,6 +233,7 @@ export function ItemPanel({ itemId }: Props) {
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const [priorityOpen, setPriorityOpen] = useState(false)
   const [typeOpen, setTypeOpen] = useState(false)
+  const priorityMenuRef = useRef<HTMLDivElement>(null)
   const typeMenuRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLInputElement>(null)
   const [blockOpen, setBlockOpen] = useState(false)
@@ -356,9 +357,38 @@ export function ItemPanel({ itemId }: Props) {
     const away = (event: PointerEvent) => {
       if (!typeMenuRef.current?.contains(event.target as Node)) setTypeOpen(false)
     }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setTypeOpen(false)
+    }
     document.addEventListener('pointerdown', away)
-    return () => document.removeEventListener('pointerdown', away)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', escape, true)
+    }
   }, [typeOpen])
+  // Priority obeys the same dismissal rules, so it cannot sit open under Type.
+  useEffect(() => {
+    if (!priorityOpen) return
+    const away = (event: PointerEvent) => {
+      if (!priorityMenuRef.current?.contains(event.target as Node)) setPriorityOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setPriorityOpen(false)
+    }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', escape, true)
+    }
+  }, [priorityOpen])
   // Escape closes the editor without saving, and the blur that follows must not put the text
   // back. A ref rather than state, because the blur can arrive before a render.
   const abandoned = useRef(false)
@@ -2059,7 +2089,7 @@ export function ItemPanel({ itemId }: Props) {
                 what it is worth, and when it is wanted. */}
             <section data-overview-properties className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
               <div className="grid grid-cols-2 gap-x-3 gap-y-3">
-                <Field label="Status">
+                <Field label="Status" className={archived && !isInitiative ? 'col-span-2' : undefined}>
                   {/* Nothing here is typed in, so it wears no box and no chevron: a box means a
                       control everywhere else in this panel, and this is a fact about the work.
                       The dot and the word say it; the reason sits on the title. */}
@@ -2081,10 +2111,13 @@ export function ItemPanel({ itemId }: Props) {
                   <ColumnControl itemId={item.id} boardId={boardId} disabled={!canWrite} />
                 )}
 
-                <Field label="Priority" className={isInitiative || archived ? undefined : 'col-span-2'}>
-                  <div className={cn('relative', !isInitiative && !archived && 'w-fit min-w-[11rem] max-w-full')}>
+                <Field label="Priority">
+                  <div ref={priorityMenuRef} className="relative w-full min-w-0">
                     <button
-                      onClick={() => setPriorityOpen((o) => !o)}
+                      onClick={() => {
+                        setTypeOpen(false)
+                        setPriorityOpen((o) => !o)
+                      }}
                       className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
                     >
                       {item.priority ? (
@@ -2101,12 +2134,13 @@ export function ItemPanel({ itemId }: Props) {
                       <ChevronDown size={12} className="ml-auto shrink-0 text-slate-400" />
                     </button>
                     {priorityOpen && (
-                      <div className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg">
+                      <div data-priority-menu className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg">
                         <button
                           onClick={() => { setItemFields(item.id, { priority: undefined }); setPriorityOpen(false) }}
                           className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-600 hover:bg-slate-50"
                         >
-                          <Minus size={12} /> None
+                          <span className="h-3 w-3 shrink-0" aria-hidden />
+                          <span className="min-w-0 flex-1 truncate">None</span>
                           {!item.priority && <Check size={11} className="ml-auto text-indigo-600" />}
                         </button>
                         {PRIORITY_ORDER.map((p) => {
@@ -2117,7 +2151,8 @@ export function ItemPanel({ itemId }: Props) {
                               onClick={() => { setItemFields(item.id, { priority: p }); setPriorityOpen(false) }}
                               className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
-                              <Icon size={12} className={dot} /> {label}
+                              <Icon size={12} className={cn('shrink-0', dot)} />
+                              <span className="min-w-0 flex-1 truncate">{label}</span>
                               {item.priority === p && <Check size={11} className="ml-auto text-indigo-600" />}
                             </button>
                           )
@@ -2130,30 +2165,29 @@ export function ItemPanel({ itemId }: Props) {
                 {/* Type and Kind — the labels a card or an initiative wears. A card's type is the
                     one you choose; an initiative's type is what makes it one, so it is fixed (the
                     ⋯ menu says so) and only its kind is a choice. */}
-                {/* Type and Kind are words, not data with a shape: the control is as wide as its
-                    own options, so a full-width box does not sit around "User Story" pretending
-                    to hold more. A card shows Type, an initiative shows Kind, never both.
+                {/* Type shares its row with Priority, each filling half the field grid, so the
+                    two compact choices take one row instead of two. A card shows Type, an
+                    initiative shows Kind, never both.
 
                     The menu carries the type's colour, the way the card menu does: a label is
-                    easier to recognise as a dot than as a word alone, and "None" is a dash
-                    rather than a colour because it is the absence of one. */}
+                    easier to recognise as a dot than as a word alone. "None" is left bare,
+                    because it is the absence of a type rather than another mark. */}
                 {!typeIsFixed && (
-                  <Field label="Type" className="col-span-2" bare>
-                    <div ref={typeMenuRef} className="relative w-fit min-w-[11rem] max-w-full">
+                  <Field label="Type" bare>
+                    <div ref={typeMenuRef} className="relative w-full min-w-0">
                       <button
                         type="button"
                         aria-label={`Type: ${type.name}`}
                         aria-haspopup="listbox"
                         aria-expanded={typeOpen}
                         data-type-id={item.typeId}
-                        onClick={() => setTypeOpen((open) => !open)}
+                        onClick={() => {
+                          setPriorityOpen(false)
+                          setTypeOpen((open) => !open)
+                        }}
                         className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
                       >
-                        {item.typeId === NONE_TYPE_ID ? (
-                          <span data-type-none className="grid h-2.5 w-2.5 shrink-0 place-items-center text-slate-400">
-                            <Minus size={12} />
-                          </span>
-                        ) : (
+                        {item.typeId !== NONE_TYPE_ID && (
                           <VocabularyMark icon={type.icon} color={type.color} size={13} swatch="type" />
                         )}
                         <span className="min-w-0 truncate">{type.name}</span>
@@ -2176,12 +2210,10 @@ export function ItemPanel({ itemId }: Props) {
                               onClick={() => { setItemFields(item.id, { typeId: t.id }); setTypeOpen(false) }}
                               className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
-                              {t.id === NONE_TYPE_ID ? (
-                                <span data-type-none className="grid h-2.5 w-2.5 shrink-0 place-items-center text-slate-400">
-                                  <Minus size={12} />
-                                </span>
-                              ) : (
+                              {t.id !== NONE_TYPE_ID ? (
                                 <VocabularyMark icon={t.icon} color={t.color} size={13} swatch="type" />
+                              ) : (
+                                <span className="h-[13px] w-[13px] shrink-0" aria-hidden />
                               )}
                               <span className="flex-1 truncate">{t.name}</span>
                               {item.typeId === t.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
@@ -2918,16 +2950,28 @@ export function ItemPanel({ itemId }: Props) {
                 and what waits for it. Drawn like the chain above — each row is one target, and a
                 board that is not this one is a way out rather than a word beside the title. */}
             <Section label="Dependencies" count={dependencies.length + dependents.length}>
-              {dependencyGroup(
-                'Depends on',
-                'Work this card waits for',
-                'Nothing.',
-                dependencies.map((dep) =>
-                  linkRow(dep.dependency, {
-                    onRemove: () => removeDependency(dep.dependency.id, dep.dependent.id),
-                  }),
-                ),
-              )}
+              <div className="space-y-1.5">
+                {dependencyGroup(
+                  'Depends on',
+                  'Work this card waits for',
+                  'Nothing.',
+                  dependencies.map((dep) =>
+                    linkRow(dep.dependency, {
+                      onRemove: () => removeDependency(dep.dependency.id, dep.dependent.id),
+                    }),
+                  ),
+                )}
+                <ItemPicker
+                  items={dependencyCandidates}
+                  boardOf={(id) => boardOf(id)?.name}
+                  onPick={(id) => { addDependency(id, item.id) }}
+                  label="Add a dependency"
+                  noun="item"
+                  emptyLabel="Nothing is available to depend on."
+                  noMatchLabel="No item matches."
+                  triggerClassName="w-full pointer-coarse:min-h-11"
+                />
+              </div>
               {/* The other direction. Read-only here on purpose: the link belongs to the card
                   that waits, and that is the card whose plan changes when it goes — including
                   in the log. */}
@@ -2937,16 +2981,6 @@ export function ItemPanel({ itemId }: Props) {
                 'Nothing yet. The link is made from the card that waits.',
                 dependents.map((dep) => linkRow(dep.dependent)),
               )}
-              <ItemPicker
-                items={dependencyCandidates}
-                boardOf={(id) => boardOf(id)?.name}
-                onPick={(id) => { addDependency(id, item.id) }}
-                label="Add a dependency"
-                noun="item"
-                emptyLabel="Nothing is available to depend on."
-                noMatchLabel="No item matches."
-                triggerClassName="w-full pointer-coarse:min-h-11"
-              />
               <p className="text-micro text-slate-600">A link records a dependency; it does not block the card.</p>
             </Section>
 

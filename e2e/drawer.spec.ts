@@ -186,10 +186,18 @@ test('a field is as wide as what it holds, and its chips stay inside it', async 
   const panel = page.locator('[data-item-panel]')
   await expect(panel.getByLabel('Title')).toBeVisible()
 
-  // Type is a word, not a box: the control is no wider than its own options rather than the row.
+  // Priority and Type share one row under Status and Column, each half the field grid rather
+  // than one spanning the whole drawer.
+  const priority = panel.locator('label', { hasText: 'Priority' }).getByRole('button').first()
   const type = panel.getByRole('button', { name: /^Type:/ })
+  const priorityBox = (await priority.boundingBox())!
   const typeBox = (await type.boundingBox())!
   expect(typeBox.width).toBeLessThan(240)
+  expect(Math.abs(priorityBox.y - typeBox.y), 'Priority and Type sit on one row').toBeLessThanOrEqual(1)
+  expect(priorityBox.x + priorityBox.width, 'Priority ends before Type starts').toBeLessThanOrEqual(typeBox.x)
+  const gridBox = (await panel.locator('[data-overview-properties]').boundingBox())!
+  expect(priorityBox.x).toBeGreaterThanOrEqual(gridBox.x)
+  expect(typeBox.x + typeBox.width).toBeLessThanOrEqual(gridBox.x + gridBox.width)
 
   // A day is a day: the due control is a narrow field, so its picker does not open at one edge of
   // the panel while the calendar button sits at the other.
@@ -268,7 +276,7 @@ test('a link set in the drawer is on the card, and opens in a new tab', async ({
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 })
 
-test('the type menu colours each type’s icon, and shows a dash for None', async ({ page }) => {
+test('the type and priority menus colour their options and keep None bare', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-usage-billing"]').click()
   const panel = page.locator('[data-item-panel]')
@@ -284,18 +292,39 @@ test('the type menu colours each type’s icon, and shows a dash for None', asyn
   const story = menu.getByRole('option', { name: 'User Story' })
   await expect(story.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(14, 165, 233)')
   await expect(story.locator('[data-type-swatch]')).toHaveCount(0)
-  // None is the absence of a type, so it is a dash rather than a colour.
+  // None is the absence of a type, so its option is bare and draws no mark.
   const none = menu.getByRole('option', { name: 'None' })
-  await expect(none.locator('[data-type-swatch]')).toHaveCount(0)
-  await expect(none.locator('[data-type-icon]')).toHaveCount(0)
-  await expect(none.locator('[data-type-none]')).toBeVisible()
+  await expect(none.locator('[data-type-swatch], [data-type-icon], [data-type-none], svg')).toHaveCount(0)
+  await expect(none).toHaveText('None')
+  const storyLabel = (await story.locator('span.flex-1').boundingBox())!
+  const noneLabel = (await none.locator('span.flex-1').boundingBox())!
+  expect(Math.abs(storyLabel.x - noneLabel.x), 'None text aligns with the other type options').toBeLessThanOrEqual(1)
 
-  // Choosing it puts the dash on the control and takes the colour and glyph away.
+  // Choosing it leaves the control bare too, with no dash beside None.
   await none.click()
   await expect(type).toHaveAttribute('data-type-id', 't-none')
-  await expect(type.locator('[data-type-none]')).toBeVisible()
-  await expect(type.locator('[data-type-swatch]')).toHaveCount(0)
-  await expect(type.locator('[data-type-icon]')).toHaveCount(0)
+  await expect(type.locator('[data-type-none], [data-type-icon], [data-type-swatch]')).toHaveCount(0)
+  await expect(type).toContainText('None')
+
+  // Priority does the same: coloured marks for each level, and None with no icon.
+  const priority = panel.locator('label', { hasText: 'Priority' }).getByRole('button').first()
+  await priority.click()
+  const priorityMenu = panel.locator('[data-priority-menu]')
+  await expect(priorityMenu).toBeVisible()
+  const priorityNone = priorityMenu.getByRole('button', { name: 'None', exact: true })
+  await expect(priorityNone.locator('svg')).toHaveCount(0)
+  await expect(priorityNone).toHaveText('None')
+  const high = priorityMenu.getByRole('button', { name: 'High', exact: true })
+  const priorityNoneLabel = (await priorityNone.locator('span.flex-1').boundingBox())!
+  const highLabel = (await high.locator('span.flex-1').boundingBox())!
+  expect(Math.abs(priorityNoneLabel.x - highLabel.x), 'None text aligns with the other priority options').toBeLessThanOrEqual(1)
+
+  // Opening Type dismisses the Priority menu first: only one dropdown is ever active.
+  await type.click()
+  await expect(priorityMenu).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
 })
 
 test('a person added in the drawer is on the card', async ({ page }) => {

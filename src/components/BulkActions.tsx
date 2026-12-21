@@ -516,11 +516,7 @@ export function BulkActions() {
             summary={
               sharedType ? (
                 <span className="flex min-w-0 items-center gap-1.5">
-                  {sharedType.id === NONE_TYPE_ID ? (
-                    <span className="grid h-2.5 w-2.5 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500">
-                      <span className="h-0.5 w-1.5 rounded-full bg-slate-400" />
-                    </span>
-                  ) : (
+                  {sharedType.id !== NONE_TYPE_ID && (
                     <VocabularyMark icon={sharedType.icon} color={sharedType.color} size={12} swatch="type" />
                   )}
                   <span className="truncate">{sharedType.name}</span>
@@ -534,13 +530,11 @@ export function BulkActions() {
               return {
                 key: type.id,
                 label: type.name,
-                leading: (
-                  <span className="flex items-center gap-1">
-                    {type.id === NONE_TYPE_ID ? (
-                      <span className="grid h-2.5 w-2.5 place-items-center rounded-full bg-slate-100">
-                        <span className="h-0.5 w-1.5 rounded-full bg-slate-400" />
-                      </span>
-                    ) : (
+                leading:
+                  type.id === NONE_TYPE_ID ? (
+                    <span className="h-3 w-3 shrink-0" aria-hidden />
+                  ) : (
+                    <span className="flex items-center gap-1">
                       <VocabularyMark
                         icon={type.icon}
                         color={type.color}
@@ -549,9 +543,8 @@ export function BulkActions() {
                         dotStyle={{ boxShadow: `inset 0 0 0 1px ${tint.color}` }}
                         swatch="type"
                       />
-                    )}
-                  </span>
-                ),
+                    </span>
+                  ),
                 checked: sharedTypeId === type.id,
                 onSelect: () => setItemsType(multiSelect, type.id),
               }
@@ -607,11 +600,7 @@ export function BulkActions() {
             {
               key: 'none',
               label: 'None',
-              leading: (
-                <span className="grid h-5 w-5 place-items-center rounded-md bg-slate-100 text-slate-500 ring-1 ring-slate-200">
-                  <span className="h-0.5 w-2 rounded-full bg-slate-400" />
-                </span>
-              ),
+              leading: <span className="h-5 w-5 shrink-0" aria-hidden />,
               checked: sharedPriority === 'none',
               dividerBefore: true,
               onSelect: () => setItemsPriority(multiSelect, undefined),

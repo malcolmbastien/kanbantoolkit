@@ -436,7 +436,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
       return wrap(
         <>
           <button className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(undefined))}>
-            <Minus size={13} className="shrink-0 text-slate-400" />
+            <span className="h-[13px] w-[13px] shrink-0" aria-hidden />
             <span className="flex-1">None</span>
             {!only?.priority && <Check size={12} className="shrink-0 text-indigo-600" />}
           </button>
@@ -458,10 +458,10 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
       return wrap(
         types.map((t) => (
           <button key={t.id} className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => setItemsType(itemIds, t.id))}>
-            {t.id === NONE_TYPE_ID ? (
-              <Minus size={13} className="shrink-0 text-slate-400" />
-            ) : (
+            {t.id !== NONE_TYPE_ID ? (
               <VocabularyMark icon={t.icon} color={t.color} size={13} swatch="type" />
+            ) : (
+              <span className="h-[13px] w-[13px] shrink-0" aria-hidden />
             )}
             <span className="flex-1">{t.name}</span>
           </button>
@@ -589,7 +589,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
       const set = (p: Priority | undefined) => act(() => itemIds.forEach((id) => setItemFields(id, { priority: p })))
       return (
         <Sheet open onClose={onClose} onBack={back} title="Priority" menu>
-          <SheetItem icon={<Minus size={16} className="text-slate-400" />} label="None" checked={!only?.priority} onSelect={() => set(undefined)} />
+          <SheetItem icon={<span aria-hidden />} label="None" checked={!only?.priority} onSelect={() => set(undefined)} />
           {PRIORITY_ORDER.map((p) => {
             const { label, icon: Icon, dot } = PRIORITY_META[p]
             return <SheetItem key={p} icon={<Icon size={16} className={dot} />} label={label} checked={only?.priority === p} onSelect={() => set(p)} />
@@ -606,7 +606,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
               key={t.id}
               icon={
                 t.id === NONE_TYPE_ID ? (
-                  <Minus size={16} className="text-slate-400" />
+                  <span aria-hidden />
                 ) : (
                   <VocabularyMark icon={t.icon} color={t.color} size={15} dotClassName="h-3 w-3" swatch="type" />
                 )

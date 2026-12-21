@@ -110,6 +110,19 @@ test('a flag narrows the child list, and All children restores it', async ({ pag
   await expect(reopened.getByLabel('Title')).toHaveValue('Retire the legacy coupon service')
 })
 
+test('Add a dependency sits under Depends on, before Waiting on this', async ({ page }) => {
+  const panel = await hierarchyOf(page, '/app?board=b-nova&item=st-cost-attribution')
+  const add = panel.getByRole('button', { name: 'Add a dependency' })
+  await add.scrollIntoViewIfNeeded()
+  const dependsOn = panel.getByText('Depends on', { exact: true })
+  const waitingOn = panel.getByText('Waiting on this', { exact: true })
+  const addBox = (await add.boundingBox())!
+  const dependsBox = (await dependsOn.boundingBox())!
+  const waitingBox = (await waitingOn.boundingBox())!
+  expect(dependsBox.y).toBeLessThan(addBox.y)
+  expect(addBox.y + addBox.height).toBeLessThanOrEqual(waitingBox.y)
+})
+
 test('an initiative with nothing below it says so, and a card has no breaks-down-into section', async ({ page }) => {
   const empty = await hierarchyOf(page, '/app?board=b-nova&item=init-data-quality')
   await expect(empty.locator('[data-hierarchy-empty]')).toContainText('Nothing below it yet')

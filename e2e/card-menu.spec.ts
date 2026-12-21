@@ -58,6 +58,22 @@ test('a long flyout on a card at the bottom stays by its row and inside the view
   expect(await flyout.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false)
 })
 
+test('the priority and type menus keep None bare', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-usage-billing"]').click({ button: 'right' })
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+
+  await menu.getByRole('button', { name: 'Priority' }).hover()
+  const priorityNone = page.locator('[data-card-flyout]').getByRole('button', { name: 'None', exact: true })
+  await expect(priorityNone).toBeVisible()
+  await expect(priorityNone.locator('svg')).toHaveCount(0)
+
+  await menu.getByRole('button', { name: 'Type' }).hover()
+  const typeNone = page.locator('[data-card-flyout]').getByRole('button', { name: 'None', exact: true })
+  await expect(typeNone).toBeVisible()
+  await expect(typeNone.locator('svg')).toHaveCount(0)
+})
+
 test('the type list carries each type’s icon beside its name', async ({ page }) => {
   await openBoard(page)
 

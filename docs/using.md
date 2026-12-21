@@ -312,8 +312,9 @@ Choose a card to open its panel. **More** at the top of the drawer opens a small
 **Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
 back to **More**. **Overview** leads with a compact parent card when the item rolls
-up to an initiative; below it sit the fields — status, priority, type, people, tags, target dates,
-the day the work is due and an external link to where the work lives elsewhere — followed by the
+up to an initiative; below it sit the fields — status and column, then priority and type sharing one
+row, then people, tags, target dates, the day the work is due and an external link to where the work
+lives elsewhere — followed by the
 description (a rich editor with a formatting toolbar). The creator is recorded and is not editable.
 Select words in the description and the toolbar formats them in place while the field still stores Markdown. Markdown shortcuts work as you
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``

@@ -60,6 +60,8 @@ test('bulk triage sets priority, tags and target dates for the whole selection',
   const priorityTrigger = bulk.getByLabel('Set priority for selected cards')
   await priorityTrigger.click()
   const priorityMenu = page.getByRole('listbox', { name: 'Set priority for selected cards' })
+  // None is bare in the menu too: no dash, icon or coloured mark beside it.
+  await expect(priorityMenu.getByRole('option', { name: 'None' }).locator('svg')).toHaveCount(0)
   // Escape closes the menu alone, leaving the selection active.
   await page.keyboard.press('Escape')
   await expect(priorityMenu).toHaveCount(0)
