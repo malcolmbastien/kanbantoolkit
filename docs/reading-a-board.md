@@ -212,6 +212,10 @@ A board has exactly **one initiatives flow** and **one or more cards flows**.
 Each flow's header stays on screen while its columns scroll. The initiatives and external dependency bands behave the same
 way. A cards
 flow lines up with the bands above and below it, and a wide flow takes the width its columns need.
+When a workflow's columns extend past its visible width, a soft edge fade scrim and a round
+chevron signal vertically centered on the row mark the edge that has more to see; it appears on
+the left once the row is scrolled, clears when that edge is reached, and waits on a handheld
+screen where the header's column strip already names every column.
 
 A workflow's chevron folds that whole band away to its header: the name, the count and the controls
 stay, and the columns give their room to the workflow below. Opening it brings the header to the top

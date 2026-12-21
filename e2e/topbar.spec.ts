@@ -80,6 +80,31 @@ test('board actions live in the secondary bar and keep their words', async ({ pa
   await expect(edit).toBeVisible()
 })
 
+test('edit mode reads edit mode on a centred badge and keeps the bar one row', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Edit layout', exact: true }).click()
+  const bar = page.locator('[data-board-toolbar]')
+  const badge = bar.locator('[data-edit-mode-badge]')
+  await expect(badge).toHaveText('edit mode')
+  await expect(bar).not.toContainText('unsaved changes')
+
+  const before = (await bar.boundingBox())!.height
+  const card = (await bar.getByTitle(/^Add a card/).boundingBox())!
+  const initiative = (await bar.getByRole('button', { name: 'Initiative', exact: true }).boundingBox())!
+  const tools = (await bar.locator('[data-board-bar-tools]').boundingBox())!
+  const box = (await badge.boundingBox())!
+  expect(box.x).toBeGreaterThan(card.x + card.width)
+  expect(box.x).toBeGreaterThan(initiative.x + initiative.width)
+  expect(box.x + box.width).toBeLessThan(tools.x)
+  expect(
+    Math.abs(box.x + box.width / 2 - (initiative.x + initiative.width + tools.x) / 2),
+    'the badge sits in the middle of the bar between its left and right controls',
+  ).toBeLessThanOrEqual(2)
+  await expect.poll(async () => Math.round((await bar.boundingBox())!.height)).toBe(Math.round(before))
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+})
+
 test('the secondary bar stays one row when the side drawer narrows the board', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openBoard(page)

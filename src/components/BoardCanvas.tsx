@@ -18,6 +18,7 @@ import type { Item, Placement } from '@/domain/types'
 import { COARSE_QUERY, matches } from '@/lib/viewport'
 import { countInLane, LaneBox, PAGED_SCROLL, type Ctx } from './board/LaneBox'
 import { FlowStrip } from './board/ColumnStrip'
+import { FlowScrollHint } from './board/FlowScrollHint'
 import { stripColumns } from '@/domain/columnStrip'
 
 
@@ -440,6 +441,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
           )}
         </div>
       </div>
+      <FlowScrollHint scrollerRef={pan.ref} />
     </div>
   )
 

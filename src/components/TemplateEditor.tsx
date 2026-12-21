@@ -776,7 +776,8 @@ function Lane({
             onFlip={() => apply(templateSetOrientation(template, lane.key, rows ? 'columns' : 'rows'))}
             onInsert={() => apply(templateInsertLaneAfter(template, lane.key, uid))}
             onDuplicate={() => apply(templateDuplicateLane(template, lane.key, uid))}
-            onSettings={() => setSettingsOpen((o) => !o)}
+            onRemove={() => apply(templateRemoveLane(template, lane.key))}
+            onSettings={setSettingsOpen}
             settingsActive={settingsOpen}
             settingsBtnRef={settingsBtnRef}
           />
@@ -802,7 +803,6 @@ function Lane({
         {settingsOpen && (
           <LaneSettings
             lane={lane}
-            top={isTop}
             anchorRef={settingsBtnRef}
             onClose={() => setSettingsOpen(false)}
             rename={(name) => apply(templateRenameLane(template, lane.key, name))}
@@ -812,10 +812,6 @@ function Lane({
             setPolicy={(text) => apply(templateSetLanePolicy(template, lane.key, text))}
             nameFixed={fixedName}
             wipHidden={flowKind === 'initiatives'}
-            remove={() => {
-              setSettingsOpen(false)
-              apply(templateRemoveLane(template, lane.key))
-            }}
           />
         )}
       </div>

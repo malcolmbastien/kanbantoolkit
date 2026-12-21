@@ -7,7 +7,7 @@ import { InlineEdit } from './InlineEdit'
 import { useCardLift } from '@/lib/useCardLift'
 import { insertionIndex } from '@/lib/dropIndex'
 import { parentTargetUnder } from '@/lib/dropTarget'
-import { CtlDivider, CtlGroup, LaneCtl } from './LaneCtl'
+import { LaneEditControls } from './LaneCtl'
 import { LaneSettings } from './LaneSettings'
 import {
   checklistProgress,
@@ -23,21 +23,7 @@ import { childrenOf, isLeaf, lanePath, leavesUnder, topLevelLanes, wipState } fr
 import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { announce } from '@/lib/announce'
-import {
-  AlertTriangle,
-  ArrowLeftRight,
-  BetweenHorizontalStart,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  ChevronsRight,
-  Columns3,
-  CopyPlus,
-  Plus,
-  Rows3,
-  Settings,
-} from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Plus } from 'lucide-react'
 import { useStore } from '@/store'
 import { useDrag } from '@/lib/drag'
 import { useHandheld } from '@/lib/viewport'
@@ -46,6 +32,7 @@ import { initiativesFlow } from '@/domain/flows'
 import { childSymbols } from './childSymbols'
 import { cellFloor, columnPage, FRAME_CLIP, HEAD_CTL, HEAD_ROW, LANE_COUNT, LANE_HEAD, laneName, LANE_SUBTITLE, LANE_TITLE, MINI_HEAD, MINI_ROW, OVER_HEAD, PAGED_SCROLL, useHeaderStack, WipBand } from './board/LaneBox'
 import { FlowStrip } from './board/ColumnStrip'
+import { FlowScrollHint } from './board/FlowScrollHint'
 import { stripColumns } from '@/domain/columnStrip'
 
 /** Why a cell under an initiative in the air will not take it. */
@@ -550,6 +537,7 @@ export function BoardSummary({
   })
 
   return (
+    <div className="relative min-w-0">
     <div
       ref={flowRef}
       data-workflow="initiatives"
@@ -657,6 +645,8 @@ export function BoardSummary({
         )
       })}
     </div>
+    <FlowScrollHint scrollerRef={flowRef} />
+    </div>
   )
 }
 
@@ -730,6 +720,8 @@ function Cell({
   const siblings = lane.parentId ? childrenOf(lanes, lane.parentId) : []
   const at = siblings.findIndex((l) => l.id === lane.id)
   const orientation = lane.orientation ?? 'columns'
+  const parentOrientation =
+    lanes.find((candidate) => candidate.id === lane.parentId)?.orientation ?? 'columns'
 
   // One header at every depth, the same shelf the cards workflow uses: a cell of a split section
   // is a column of the section above it, not a quieter kind of label. A translucent wash gives
@@ -746,7 +738,6 @@ function Cell({
   const head = cn(
     LANE_HEAD,
     mini && MINI_HEAD,
-    editable && 'pb-1',
     over
       ? OVER_HEAD
       : isSection && stage
@@ -902,64 +893,24 @@ function Cell({
             {count}{isSection && lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
           </span>
         {editable && (
-            <CtlGroup>
-              {!isSection && (
-                <>
-                  <LaneCtl title={orientation === 'rows' ? 'Move up' : 'Move left'} disabled={at <= 0} onClick={() => moveLane(lane.id, -1)}>
-                    {orientation === 'rows' ? <ChevronUp size={12} /> : <ChevronLeft size={12} />}
-                  </LaneCtl>
-                  <LaneCtl
-                    title={orientation === 'rows' ? 'Move down' : 'Move right'}
-                    disabled={at < 0 || at >= siblings.length - 1}
-                    onClick={() => moveLane(lane.id, 1)}
-                  >
-                    {orientation === 'rows' ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                  </LaneCtl>
-                  <CtlDivider />
-                </>
-              )}
-              {leaf ? (
-                <>
-                  <LaneCtl title="Split this cell into columns" onClick={() => splitLane(lane.id, 'columns')}>
-                    <Columns3 size={12} />
-                  </LaneCtl>
-                  <LaneCtl title="Split this cell into rows" onClick={() => splitLane(lane.id, 'rows')}>
-                    <Rows3 size={12} />
-                  </LaneCtl>
-                </>
-              ) : (
-                <>
-                  <LaneCtl title={`Add a ${orientation === 'rows' ? 'row' : 'column'} to this split`} onClick={() => addLane(lane.id)}>
-                    <Plus size={12} />
-                  </LaneCtl>
-                  {/* A section arranges its own cells, so flipping is offered here even though a
-                      section is top-level: the stages are fixed, the shape they take is not. */}
-                  <LaneCtl title="Flip columns ↔ rows" onClick={() => setLaneOrientation(lane.id, orientation === 'rows' ? 'columns' : 'rows')}>
-                    <ArrowLeftRight size={12} />
-                  </LaneCtl>
-                </>
-              )}
-              {!isSection && (
-                <>
-                  <CtlDivider />
-                  <LaneCtl title="Insert a new lane after this one" onClick={() => insertLaneAfter(lane.id)}>
-                    <BetweenHorizontalStart size={12} />
-                  </LaneCtl>
-                  <LaneCtl title="Duplicate this lane and its sub-lanes" onClick={() => duplicateLane(lane.id)}>
-                    <CopyPlus size={12} />
-                  </LaneCtl>
-                </>
-              )}
-              <CtlDivider />
-              <LaneCtl
-                btnRef={btnRef}
-                active={settingsOpen}
-                title="Name, WIP limit and policy"
-                onClick={() => setSettingsOpen((o) => !o)}
-              >
-                <Settings size={12} />
-              </LaneCtl>
-            </CtlGroup>
+            <LaneEditControls
+              isLeafCell={leaf}
+              top={Boolean(isSection)}
+              orientation={lane.orientation}
+              horizontal={parentOrientation !== 'rows'}
+              canMovePrev={at > 0}
+              canMoveNext={at >= 0 && at < siblings.length - 1}
+              onMove={(d) => moveLane(lane.id, d)}
+              onSplit={(o) => splitLane(lane.id, o)}
+              onAdd={() => addLane(lane.id)}
+              onFlip={() => setLaneOrientation(lane.id, orientation === 'rows' ? 'columns' : 'rows')}
+              onInsert={() => insertLaneAfter(lane.id)}
+              onDuplicate={() => duplicateLane(lane.id)}
+              onRemove={() => removeLane(lane.id)}
+              onSettings={setSettingsOpen}
+              settingsActive={settingsOpen}
+              settingsBtnRef={btnRef}
+            />
           )}
         </span>
         </div>
@@ -1000,17 +951,12 @@ function Cell({
       {settingsOpen && (
         <LaneSettings
           lane={lane}
-          top={Boolean(isSection)}
           anchorRef={btnRef}
           onClose={() => setSettingsOpen(false)}
           rename={(name) => renameLane(lane.id, name)}
           setWip={(w) => setLaneWip(lane.id, w)}
           wipHidden={!isSection}
           setPolicy={(text) => setLaneDescription(lane.id, text)}
-          remove={() => {
-            setSettingsOpen(false)
-            removeLane(lane.id)
-          }}
         />
       )}
     </div>

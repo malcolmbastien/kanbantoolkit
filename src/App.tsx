@@ -178,6 +178,7 @@ export default function App() {
         target?.closest('[data-item-picker]') ||
         target?.closest('[data-confirm-dialog]') ||
         target?.closest('[data-lane-settings]') ||
+        target?.closest('[data-layout-menu]') ||
         target?.closest('[data-board-settings]') ||
         target?.closest('[data-reason-dialog]') ||
         target?.closest('[data-card-menu]') ||

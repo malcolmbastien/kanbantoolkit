@@ -638,8 +638,6 @@ export function LaneBox({
         className={cn(
           LANE_HEAD,
           mini && MINI_HEAD,
-          // In edit mode the header gets a little more foot for its inline controls.
-          editMode && !isRoot && 'pb-1',
           collapsed
             ? // A collapsed row says so in its own right: a dashed edge and a muted ground, so
               // it reads as folded away rather than as a row that happens to be short.
@@ -754,8 +752,8 @@ export function LaneBox({
               </span>
             )}
             {editMode && !isRoot && (
-              // The same control component the template editor uses — inline on the right, as
-              // on the initiatives workflow.
+              // The same two controls the initiatives flow and template editor use — inline on
+              // the right, as on those surfaces.
               <LaneEditControls
                 isLeafCell={isLeafCell}
                 top={top}
@@ -769,7 +767,10 @@ export function LaneBox({
                 onFlip={() => ctx.setLaneOrientation(lane.id, (lane.orientation ?? 'columns') === 'rows' ? 'columns' : 'rows')}
                 onInsert={() => ctx.insertLaneAfter(lane.id)}
                 onDuplicate={() => ctx.duplicateLane(lane.id)}
-                onSettings={() => setSettingsOpen((o) => !o)}
+                onRemove={() => ctx.removeLane(lane.id)}
+                canRemove={canRemove}
+                removeReason="This lane holds cards. Move them out first"
+                onSettings={setSettingsOpen}
                 settingsActive={settingsOpen}
                 settingsBtnRef={settingsBtnRef}
               />
@@ -779,7 +780,6 @@ export function LaneBox({
         {settingsOpen && (
           <LaneSettings
             lane={lane}
-            top={top}
             anchorRef={settingsBtnRef}
             onClose={() => setSettingsOpen(false)}
             rename={(name) => ctx.renameLane(lane.id, name)}
@@ -788,12 +788,6 @@ export function LaneBox({
             effectiveKind={effectiveLaneKind(lanes, lane.id)}
             setPolicy={(text) => ctx.setLaneDescription(lane.id, text)}
             setCriteria={(criteria) => ctx.setLaneExitCriteria(lane.id, criteria)}
-            remove={() => {
-              setSettingsOpen(false)
-              ctx.removeLane(lane.id)
-            }}
-            canRemove={canRemove}
-            removeReason="This lane holds cards. Move them out first"
           />
         )}
       </div>

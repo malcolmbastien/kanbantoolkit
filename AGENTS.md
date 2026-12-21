@@ -190,7 +190,16 @@ task-master list            # terminal 2
   initiatives flow** and **one or more cards flows**; a lane belongs to exactly one of them. A
   leaf lane is a cell; a container arranges children in columns or rows; any cell can be split.
   Board-design actions (`splitLane`, `addLane`, `removeLane`) mutate one tree and are surfaced
-  only in **edit mode**. **A cards-flow lane may be marked Queue or Active** (`Lane.kind`) in its
+  only in **edit mode**. On every editable lane header those controls are just two, **Layout
+  options** then **Column properties**: Layout options opens a menu holding every structural
+  action the lane allows (split, add, flip, move, insert, duplicate, remove), with Remove lane in
+  the danger treatment, and Column properties opens the lane's settings popover (name, WIP limit,
+  kind, policy, exit criteria). Cards flows, the initiatives flow and the template editor share
+  that one component; edit-mode headers keep the read-mode height and centring. **A workflow row
+  with columns beyond its edge shows a soft edge fade scrim and vertically centered round chevron
+  signal on that side** (`FlowScrollHint`, per row, pointer-transparent, hidden on handheld where
+  the header strip names every column).
+  **A cards-flow lane may be marked Queue or Active** (`Lane.kind`) in its
   lane settings — a label only: an unmarked lane takes its stage default (Queue in Backlog and Not
   Started, Active in In Progress and Done), splits inherit the nearest marked ancestor's mark as
   stage inherits — no copy is stamped on split children — the initiatives flow offers none, template

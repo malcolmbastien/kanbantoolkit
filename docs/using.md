@@ -155,18 +155,28 @@ drawer, so its hierarchy stays in view; pressing it again clears the scope.
 Every board has four fixed stages: **Backlog**, **Not Started**, **In Progress** and **Done**. The
 stage belongs to the column, so a card's status is never a word somebody chose; the shape inside a
 stage is the team's. **Edit layout** splits a column into cells, renames them, adds a lane, or removes
-one. **Save** stays disabled until the design actually differs from the board it was drafted from —
+one. Every editable lane header carries two controls, **Layout options** then **Column
+properties**: Layout options opens its structural actions — split this cell into columns or rows,
+add a column or row to a split, flip columns ↔ rows, move, insert a sibling after, duplicate, and
+**Remove lane** in the danger treatment — while Column properties opens its name, WIP limit, kind,
+policy and exit criteria. Typed top-level columns stay fixed in place, so their layout menu offers
+only split, add and flip. The amber **edit mode** badge sits in the middle of the secondary bar. **Save** stays disabled until the design actually differs from the board it was drafted from —
 changing a name back disables it again — so **Cancel** is the only way out of an untouched edit. A lane is removed only while it is **empty**: deleting a column never moves a card, and a split
 whose remaining cell holds cards is left as it is rather than folded over them. Removing an empty
-lane or cell in **Edit layout** happens immediately, without a confirmation dialog. A lane's settings
-mark it **Queue** (work waits there) or **Active** (work is done there); **Backlog** and **Not
-Started** default to Queue and the later stages to Active, and a marked lane passes its mark to its
-sub-lanes. Flow efficiency counts Active time since a card leaves Backlog, so marking the waiting
-columns is what makes that figure mean something. Any column folds to
+lane or cell in **Edit layout** happens immediately, without a confirmation dialog. **Column
+properties** marks a lane **Queue** (work waits there) or **Active** (work is done there);
+**Backlog** and **Not Started** default to Queue and the later stages to Active, and a marked lane
+passes its mark to its sub-lanes. Flow efficiency counts Active time since a card leaves Backlog,
+so marking the waiting columns is what makes that figure mean something. Any column folds to
 a narrow vertical rail, including the subcolumns of a split — Dev and Test under In Progress can be
 folded independently; a row sub-lane of a rows split folds to the same inset rounded strip laid
 horizontally, with all four accent borders and its count at the right of its name. Expanding either
 gives its cards back.
+
+When a workflow is wider than the window, a soft edge fade scrim and a round chevron signal
+vertically centered on the row point to the side with more columns; the hint follows each row on
+its own and clears at the end. On a handheld screen the column strip in the workflow header names
+every column instead.
 
 <img src="img/guide/board-overview.webp" alt="The Team Atlas demo board: the initiatives flow above the team's Cards flow, with Backlog, Not Started, In Progress and Done columns" width="1100">
 
@@ -236,7 +246,7 @@ every cards flow on the board. An initiatives **section** can carry a WIP limit 
 warns: its **N/limit** counts the initiatives whose rollup put them there, and no move is held by it.
 
 A cell can also list **exit criteria** — the steps an item must complete before it moves forward. In
-**Edit layout**, open the cell's settings and add, rename or remove criteria. The cell's info icon
+**Edit layout**, open the cell's **Column properties** and add, rename or remove criteria. The cell's info icon
 shows its policy and, below it, a new **Exit criteria** section listing them. A card in that cell
 shows them under **Exit criteria** in its drawer; tick each one as it is done. A parent lane's
 criteria are inherited by every cell beneath it, listed after the cell's own. When nested criteria

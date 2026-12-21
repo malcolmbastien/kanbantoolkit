@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { cardsIn, dropAtEnd, lane, laneRegion, openBoard } from './support'
 
 /**
@@ -10,14 +10,18 @@ const STORE_KEY = 'kanbantoolkit-state-v3'
 
 const editBoard = (page: Page) => page.getByRole('button', { name: 'Edit layout' }).click()
 const saveBoard = (page: Page) => page.getByRole('button', { name: 'Save' }).click()
-const splitIntoColumns = (page: Page, name: string) =>
-  laneRegion(page, name).getByRole('button', { name: 'Split this cell into columns' }).click()
-/**
- * The Add control belongs to the *container*, and only a cell is a named region — so this is
- * found by its own title, and takes the first one, which is the Backlog split.
- */
-const addColumn = (page: Page) =>
-  page.getByRole('button', { name: 'Add a column to this split' }).first().click()
+const cardsHeader = (page: Page, name: string) =>
+  page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: name }).first()
+const layoutOptions = (scope: Locator) => scope.getByRole('button', { name: 'Layout options' }).click()
+const layoutAction = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true }).click()
+const splitIntoColumns = async (page: Page, name: string) => {
+  await layoutOptions(laneRegion(page, name))
+  await layoutAction(page, 'Split into columns')
+}
+const addColumn = async (page: Page) => {
+  await layoutOptions(cardsHeader(page, 'Backlog'))
+  await layoutAction(page, 'Add column')
+}
 
 test('an open board design closes the board switcher and asks before leaving for home', async ({ page }) => {
   await openBoard(page)
@@ -158,19 +162,20 @@ test('a cell that holds cards cannot be removed, and an empty one goes without c
 
   // The occupied cell is refused, and says why: deletion never moves work.
   await editBoard(page)
-  await laneRegion(page, 'Column 3')
-    .getByRole('button', { name: /Name, WIP limit and policy/ })
-    .click()
-  await expect(page.getByRole('button', { name: 'Remove lane' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Remove lane' })).toHaveAttribute('title', /holds cards/)
+  await layoutOptions(laneRegion(page, 'Column 3'))
+  const removeOccupied = page.getByRole('menuitem', { name: 'Remove lane', exact: true })
+  await expect(removeOccupied).toBeDisabled()
+  await expect(removeOccupied).toHaveAttribute('title', /holds cards/)
+  await expect(removeOccupied).toHaveClass(/text-rose-400/)
   await page.keyboard.press('Escape')
 
   // The empty cell may go — and because Column 1 still holds cards, the split is not folded over
   // them: the cards stay exactly where they were.
-  await laneRegion(page, 'Column 2')
-    .getByRole('button', { name: /Name, WIP limit and policy/ })
-    .click()
-  await page.getByRole('button', { name: 'Remove lane' }).click()
+  await layoutOptions(laneRegion(page, 'Column 2'))
+  const removeEmpty = page.getByRole('menuitem', { name: 'Remove lane', exact: true })
+  await expect(removeEmpty).toHaveClass(/text-rose-700/)
+  await expect(removeEmpty).toHaveClass(/hover:bg-rose-50/)
+  await removeEmpty.click()
   await expect(page.locator('[role="dialog"]')).toHaveCount(0)
   await expect(lane(page, 'Column 2')).toHaveCount(0)
   await saveBoard(page)
@@ -190,7 +195,7 @@ test('Backlog and Not Started default to Queue, and a lane may be marked Active'
 
   await editBoard(page)
   await laneRegion(page, 'Not Started')
-    .getByRole('button', { name: /Name, WIP limit and policy/ })
+    .getByRole('button', { name: 'Column properties' })
     .click()
   const settings = page.locator('[data-lane-settings]')
   await expect(settings.getByLabel('Kind')).toHaveValue('queue')
@@ -594,13 +599,24 @@ test('both workflows put the column editor controls on the header row', async ({
   await openBoard(page)
   await editBoard(page)
 
-  const splitButton = page.getByRole('button', { name: 'Split this cell into columns' })
-  const cardsHead = page.locator('[data-workflow="cards"] [data-lane-header]').filter({ has: splitButton }).first()
-  const initiativesHead = page.locator('[data-workflow="initiatives"] [data-lane-header]').filter({ has: splitButton }).first()
+  const cardsHead = page
+    .locator('[data-workflow="cards"] [data-lane-header]')
+    .filter({ has: page.locator('[data-lane-controls]') })
+    .first()
+  const initiativesHead = page
+    .locator('[data-workflow="initiatives"] [data-lane-header]')
+    .filter({ has: page.locator('[data-lane-controls]') })
+    .first()
   for (const [name, head] of [['cards', cardsHead], ['initiatives', initiativesHead]] as const) {
-    const control = await head.getByRole('button', { name: 'Split this cell into columns' }).boundingBox()
+    await expect(head.locator('[data-lane-controls] button')).toHaveCount(2)
+    await expect(head.getByRole('button', { name: 'Column properties' })).toBeVisible()
+    await expect(head.getByRole('button', { name: 'Layout options' })).toBeVisible()
+    const control = await head.getByRole('button', { name: 'Layout options' }).boundingBox()
+    const properties = await head.getByRole('button', { name: 'Column properties' }).boundingBox()
+    expect(control && properties, `${name}: both controls are on the header`).toBeTruthy()
+    expect(control!.x + control!.width, `${name}: Layout options stands before Column properties`).toBeLessThanOrEqual(properties!.x)
     const count = await head.locator('[data-lane-count]').first().boundingBox()
-    expect(control && count, `${name}: controls and count are on the header`).toBeTruthy()
+    expect(count, `${name}: the count is on the header`).toBeTruthy()
     expect(
       Math.abs((control!.y + control!.height / 2) - (count!.y + count!.height / 2)),
       `${name}: the editor controls sit on the header row`,
@@ -609,6 +625,92 @@ test('both workflows put the column editor controls on the header row', async ({
   const cardsBox = (await cardsHead.boundingBox())!
   const initiativesBox = (await initiativesHead.boundingBox())!
   expect(Math.abs(cardsBox.height - initiativesBox.height), 'both workflows draw the header the same height').toBeLessThan(3)
+})
+
+test('edit-mode lane headers keep their height and centre their controls', async ({ page }) => {
+  await openBoard(page)
+  const header = (name: string) =>
+    page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: name }).first()
+  const heights = async () => {
+    const read: Record<string, number> = {}
+    for (const name of ['Backlog', 'Not Started', 'In Progress', 'Dev']) {
+      read[name] = Math.round((await header(name).boundingBox())!.height)
+    }
+    return read
+  }
+  const readMode = await heights()
+  await editBoard(page)
+  expect(await heights(), 'Edit layout does not add height to a lane header').toEqual(readMode)
+
+  for (const name of ['Backlog', 'In Progress', 'Dev']) {
+    const box = (await header(name).boundingBox())!
+    const controls = (await header(name).locator('[data-lane-controls]').boundingBox())!
+    expect(
+      Math.abs(controls.y + controls.height / 2 - (box.y + box.height / 2)),
+      `${name}: the edit controls sit at the header's vertical midpoint`,
+    ).toBeLessThanOrEqual(1)
+  }
+
+  // The hazard tape stays flush with the top edge of an over-limit lane.
+  const over = header('Not Started')
+  const overBox = (await over.boundingBox())!
+  const band = (await over.locator('[data-wip-stripe="over"]').boundingBox())!
+  expect(Math.abs(band.y - overBox.y), 'the WIP band stays at the top').toBeLessThanOrEqual(1)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+})
+
+test('column properties holds fields and layout options holds the structure', async ({ page }) => {
+  await openBoard(page)
+  await editBoard(page)
+
+  // A typed top-level column can split but is fixed in place: its layout menu has no sibling or
+  // removal actions.
+  await layoutOptions(cardsHeader(page, 'Backlog'))
+  for (const item of ['Split into columns', 'Split into rows']) {
+    await expect(page.getByRole('menuitem', { name: item, exact: true })).toBeVisible()
+  }
+  for (const item of ['Move left', 'Insert column after', 'Duplicate column', 'Remove lane']) {
+    await expect(page.getByRole('menuitem', { name: item, exact: true })).toHaveCount(0)
+  }
+  await page.keyboard.press('Escape')
+  await expect(cardsHeader(page, 'Backlog').getByRole('button', { name: 'Layout options' })).toBeFocused()
+
+  // Column properties edits the lane's own fields; Remove lane is not repeated there.
+  await laneRegion(page, 'Dev').getByRole('button', { name: 'Column properties' }).click()
+  const properties = page.locator('[data-lane-settings]')
+  await expect(properties.locator('#lane-name')).toBeVisible()
+  await expect(properties.locator('#lane-wip')).toBeVisible()
+  await expect(properties.locator('#lane-kind')).toBeVisible()
+  await expect(properties.locator('#lane-policy')).toBeVisible()
+  await expect(properties.getByText('Exit criteria', { exact: true })).toBeVisible()
+  await expect(properties.getByRole('button', { name: 'Remove lane' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+})
+
+test('adding a sibling names a column for a column split and a row for a row split', async ({ page }) => {
+  await openBoard(page)
+  await editBoard(page)
+
+  // Atlas splits In Progress into Dev and Test: the cells stand side by side, so inserting a
+  // sibling adds another vertical column — and says so rather than "a new lane".
+  const dev = laneRegion(page, 'Dev')
+  await layoutOptions(dev)
+  await expect(page.getByRole('menuitem', { name: 'Insert column after', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Duplicate column', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Insert a new lane after this one', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // Flip the parent to rows: its cells are horizontal rows now, and the same controls say row.
+  await layoutOptions(cardsHeader(page, 'In Progress'))
+  await layoutAction(page, 'Flip columns ↔ rows')
+  const devRow = laneRegion(page, 'Dev')
+  await layoutOptions(devRow)
+  await expect(page.getByRole('menuitem', { name: 'Insert row after', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Duplicate row', exact: true })).toBeVisible()
+  const controlsBefore = await page.locator('[data-workflow="cards"] [data-lane-controls]').count()
+  await layoutAction(page, 'Insert row after')
+  await expect(page.locator('[data-workflow="cards"] [data-lane-controls]')).toHaveCount(controlsBefore + 1)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 })
 
 test('Connections is disabled while editing the layout', async ({ page }) => {
@@ -624,14 +726,18 @@ test('Connections is disabled while editing the layout', async ({ page }) => {
 
 test('the design controls are not on the working board', async ({ page }) => {
   await openBoard(page)
-  const split = page.getByRole('button', { name: 'Split this cell into columns' })
+  const layout = page.getByRole('button', { name: 'Layout options' })
+  const properties = page.getByRole('button', { name: 'Column properties' })
 
-  await expect(split).toHaveCount(0)
+  await expect(layout).toHaveCount(0)
+  await expect(properties).toHaveCount(0)
   await editBoard(page)
-  expect(await split.count()).toBeGreaterThan(0)
+  expect(await layout.count()).toBeGreaterThan(0)
+  expect(await properties.count()).toBeGreaterThan(0)
   // Nothing changed, so Save has nothing to do: Cancel is the way out.
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(split).toHaveCount(0)
+  await expect(layout).toHaveCount(0)
+  await expect(properties).toHaveCount(0)
 })
 
 test('Board settings keeps one size across tabs and keeps Cards and Initiatives apart', async ({ page }) => {

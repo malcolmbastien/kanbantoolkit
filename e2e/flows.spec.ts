@@ -337,6 +337,61 @@ test('a card finished in a second flow is archived as completed', async ({ page 
   await expect(row.getByText('Discarded')).toHaveCount(0)
 })
 
+test('workflow rows that overflow hint at the edge with more columns', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 1000 })
+  await openBoard(page)
+
+  const cards = flowBand(page, 'Cards')
+  const support = flowBand(page, 'Support')
+  const cardsScroll = cards.locator('[data-flow-scroll]')
+  const right = (band: ReturnType<typeof flowBand>) => band.locator('[data-flow-hint="right"]')
+  const left = (band: ReturnType<typeof flowBand>) => band.locator('[data-flow-hint="left"]')
+  expect(await cardsScroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(40)
+
+  await expect(right(cards)).toBeVisible()
+  await expect(right(cards)).toHaveAttribute('aria-hidden', 'true')
+  await expect(right(cards)).toHaveCSS('pointer-events', 'none')
+  const rowBox = (await cardsScroll.boundingBox())!
+  const signal = right(cards).locator('[data-flow-hint-signal]')
+  await expect(signal).toHaveClass(/rounded-full/)
+  const signalBox = (await signal.boundingBox())!
+  expect(Math.round(signalBox.width), 'the chevron signal is a 32px button').toBe(32)
+  expect(
+    Math.abs(signalBox.y + signalBox.height / 2 - (rowBox.y + rowBox.height / 2)),
+    'the chevron signal sits at the row’s vertical midpoint',
+  ).toBeLessThanOrEqual(1)
+  await expect(left(cards)).toHaveCount(0)
+  await expect(right(support)).toBeVisible()
+  // A row that fits has no hint, and each overflowing row keeps its own edges.
+  await expect(page.locator('[data-workflow="initiatives"]').locator('..').locator('[data-flow-hint]')).toHaveCount(0)
+  await expect(page.locator('[data-flow-scroll="boundary"]').locator('..').locator('[data-flow-hint]')).toHaveCount(0)
+
+  await cardsScroll.evaluate((el) => {
+    el.scrollLeft = 80
+  })
+  await expect(left(cards)).toBeVisible()
+  await expect(right(cards)).toBeVisible()
+  await expect(right(support)).toBeVisible()
+  await expect(left(support)).toHaveCount(0)
+
+  await cardsScroll.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth - el.clientWidth
+  })
+  await expect(right(cards)).toHaveCount(0)
+  await expect(left(cards)).toBeVisible()
+
+  // At a narrower window the boundary workflow overflows too and gets its own right hint.
+  await page.setViewportSize({ width: 640, height: 900 })
+  const boundary = page.locator('[data-flow-scroll="boundary"]')
+  expect(await boundary.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(20)
+  await expect(boundary.locator('xpath=..').locator('[data-flow-hint="right"]')).toBeVisible()
+
+  // A handheld screen hides the overlay: its header strip already names every column.
+  await page.setViewportSize({ width: 500, height: 800 })
+  await expect(page.locator('[data-column-strip]').first()).toBeVisible()
+  await expect(page.locator('[data-flow-hint]').first()).toBeHidden()
+})
+
 test('workflow headers stay in view while their columns scroll', async ({ page }) => {
   await openBoard(page)
   const scroller = page.locator('[data-board-scroll]')

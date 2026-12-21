@@ -15,6 +15,7 @@ import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { initiativeTypeById, isInitiativeItem, NONE_TYPE_ID } from '@/domain/board'
 import { cellFloor, columnPage, LANE_COUNT, LANE_HEAD, laneName, LANE_TITLE, MINI_HEAD, MINI_ROW, PAGED_SCROLL } from './board/LaneBox'
 import { FlowStrip, StripScope } from './board/ColumnStrip'
+import { FlowScrollHint } from './board/FlowScrollHint'
 import { MiniHoverCard } from './MiniHoverCard'
 import type { IssueType, Item } from '@/domain/types'
 
@@ -191,6 +192,7 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
         />
       )}
       {!collapsed && (
+        <div className="relative">
         <div
           ref={rowRef}
           data-flow-scroll="boundary"
@@ -256,6 +258,8 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
             </div>
           )
         })}
+        </div>
+        <FlowScrollHint scrollerRef={rowRef} />
         </div>
       )}
       </StripScope>

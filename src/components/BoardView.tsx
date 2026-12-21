@@ -174,7 +174,16 @@ export function BoardView({
     window.setTimeout(action, 0)
   }
 
-  // The board's state, said on the left of either bar.
+  // The board's state, said on the left of either bar while it matters there. Edit layout's
+  // amber badge is its own slot in the wide secondary bar, centred between the two control groups.
+  const editModeBadge = editMode ? (
+    <span
+      data-edit-mode-badge
+      className="shrink-0 whitespace-nowrap rounded-md bg-amber-100 px-1.5 py-px font-semibold text-amber-800 ring-1 ring-amber-300"
+    >
+      edit mode
+    </span>
+  ) : null
   const chips = (
     <>
       {board?.archived && <ArchivedBoardChip />}
@@ -184,11 +193,6 @@ export function BoardView({
           title="Your role is Viewer: you can read this board and comment"
         >
           read-only · viewer
-        </span>
-      )}
-      {editMode && (
-        <span className="rounded-md bg-amber-100 px-1.5 py-px font-semibold text-amber-800 ring-1 ring-amber-300">
-          edit mode · unsaved changes
         </span>
       )}
     </>
@@ -208,7 +212,10 @@ export function BoardView({
           data-board-toolbar
           className="relative z-40 flex min-h-8 items-center gap-1 border-b border-slate-200/80 bg-surface pl-2 pr-1 text-meta text-slate-600"
         >
-          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden [&>*]:min-w-0 [&>*]:truncate">{chips}</div>
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden [&>*]:min-w-0 [&>*]:truncate">
+            {chips}
+            {editModeBadge}
+          </div>
           {!phone && (
             <>
               <BoardCreateActions
@@ -287,7 +294,10 @@ export function BoardView({
           onAddInitiative={onAddInitiative}
           editMode={editMode}
         />
-        <div className="ml-auto flex min-w-0 flex-nowrap items-center justify-end gap-x-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div data-edit-mode-slot className="flex min-w-0 flex-1 justify-center px-1">
+          {editModeBadge}
+        </div>
+        <div data-board-bar-tools className="ml-auto flex min-w-0 flex-nowrap items-center justify-end gap-x-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* The board's own reading: how much of a card it draws. It lives here with the other
               controls that command the surface beneath it, not in the global bar. */}
           {barMode === 'full' && <ConnectionsLegend boardId={boardId} />}

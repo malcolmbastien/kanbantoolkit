@@ -97,12 +97,7 @@ export function LaneInfo({
 interface LaneSettingsProps {
   /** Structural on purpose: a template lane edits through this same popover. */
   lane: Pick<Lane, 'name' | 'wipLimit' | 'description'> & Partial<Pick<Lane, 'kind' | 'exitCriteria'>>
-  /**
-   * Top-level typed columns: their name is the team's own, so it is editable here like any
-   * other lane's — only removal is unavailable, because a board must keep one column per stage.
-   */
-  top: boolean
-  /** The settings button, to anchor the popover. */
+  /** The properties button, to anchor the popover. */
   anchorRef: RefObject<HTMLButtonElement | null>
   onClose: () => void
   rename: (name: string) => void
@@ -117,11 +112,6 @@ interface LaneSettingsProps {
   /** Exit criteria. Offered, like kind, only where the caller gives it (board cells, not templates). */
   setCriteria?: (criteria: ExitCriterion[]) => void
   setPolicy: (text: string | undefined) => void
-  remove: () => void
-  /** False when the lane may not be removed — a cards lane with work in it. */
-  canRemove?: boolean
-  /** Why removal is refused, said beside the disabled button. */
-  removeReason?: string
   /** A fixed section's name is the stage's, so it is not edited here. */
   nameFixed?: boolean
   /** A flow that does not use WIP limits — the initiatives flow — hides the field. */
@@ -129,12 +119,12 @@ interface LaneSettingsProps {
 }
 
 /**
- * The lane settings popover: name, WIP limit, kind, policy, exit criteria and remove.
- * Fields commit on blur / Enter; it closes on Escape, a click away, or Done.
+ * The column properties popover: name, WIP limit, kind, policy and exit criteria.
+ * Fields commit on blur / Enter; it closes on Escape, a click away, or Done. Structural actions
+ * — including removing the lane — live in the lane's Layout options menu instead.
  */
 export function LaneSettings({
   lane,
-  top,
   anchorRef,
   onClose,
   rename,
@@ -143,9 +133,6 @@ export function LaneSettings({
   effectiveKind,
   setCriteria,
   setPolicy,
-  remove,
-  canRemove = true,
-  removeReason,
   nameFixed = false,
   wipHidden = false,
 }: LaneSettingsProps) {
@@ -365,19 +352,7 @@ export function LaneSettings({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2">
-        {top ? (
-          <span />
-        ) : (
-          <button
-            onClick={remove}
-            disabled={!canRemove}
-            title={canRemove ? 'Remove this lane' : removeReason ?? 'This lane cannot be removed'}
-            className="flex items-center gap-1 rounded border border-rose-200 px-2 py-1 font-medium text-rose-700 transition hover:bg-rose-50 disabled:pointer-events-none disabled:border-slate-200 disabled:text-slate-400"
-          >
-            <Trash2 size={11} /> Remove lane
-          </button>
-        )}
+      <div className="flex items-center justify-end border-t border-slate-200 pt-2">
         <button onClick={onClose} className="rounded bg-solid-indigo-600 px-2.5 py-1 font-medium text-white transition hover:bg-solid-indigo-700">
           Done
         </button>

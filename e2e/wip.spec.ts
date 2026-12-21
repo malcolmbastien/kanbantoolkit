@@ -48,7 +48,7 @@ test('a breach wears the alarm; a full column only says so quietly', async ({ pa
   // colours, loses the tape and gets one quiet line saying the next card would exceed it.
   await page.getByRole('button', { name: 'Edit layout' }).click()
   await laneRegion(page, 'Backlog')
-    .getByRole('button', { name: 'Name, WIP limit and policy' })
+    .getByRole('button', { name: 'Column properties' })
     .click()
   await page.locator('#lane-wip').fill('3')
   await page.locator('#lane-wip').press('Enter')
@@ -134,7 +134,7 @@ test('an initiative section warns from its own rollup, and never holds a card', 
 
   const setLimit = async (value: string) => {
     await page.getByRole('button', { name: 'Edit layout' }).click()
-    await header.getByRole('button', { name: 'Name, WIP limit and policy' }).click()
+    await header.getByRole('button', { name: 'Column properties' }).click()
     await page.locator('#lane-wip').fill(value)
     await page.locator('#lane-wip').press('Enter')
     await page.keyboard.press('Escape')

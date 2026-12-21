@@ -331,7 +331,7 @@ test('a template lane marked Queue arrives on the board made from it', async ({ 
   // The cards flow is drawn after the initiatives flow. Its In Progress lane defaults to Active;
   // marking it Queue shows the mark in the editor header, and a board made from it keeps it.
   const cardsFlow = dialog.locator('[data-template-flow]').nth(1)
-  await cardsFlow.getByRole('button', { name: /Name, WIP limit and policy/ }).nth(2).click()
+  await cardsFlow.getByRole('button', { name: 'Column properties' }).nth(2).click()
   const settings = page.locator('[data-lane-settings]')
   await expect(settings.getByLabel('Kind')).toHaveValue('active')
   await settings.getByLabel('Kind').selectOption('queue')
