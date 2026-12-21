@@ -59,7 +59,6 @@ import { moveTargets } from '@/domain/columnStrip'
 import { usePhone } from '@/lib/viewport'
 import { closeThen, Sheet, SheetItem } from './Sheet'
 import { TagInput } from './TagInput'
-import { CriterionSource } from './CardParts'
 import { PersonAvatar } from './PersonAvatar'
 import { DatePickerPopover } from './DatePickerPopover'
 import { PersonPicker } from './PersonPicker'
@@ -2647,7 +2646,13 @@ export function ItemPanel({ itemId }: Props) {
                         </span>
                         <span className={cn('min-w-0 flex-1 break-words text-body', ticked && 'text-slate-600 line-through')}>{criterion.text}</span>
                         {showExitCriteriaSources && criterion.laneName && (
-                          <CriterionSource laneId={criterion.laneId} laneName={criterion.laneName} />
+                          <span
+                            data-criterion-source={criterion.laneId}
+                            title={`Applied by ${criterion.laneName}`}
+                            className="mt-px max-w-[48%] shrink-0 truncate rounded-md bg-slate-100 px-1.5 py-px text-micro font-medium leading-4 text-slate-600 ring-1 ring-slate-200"
+                          >
+                            via {criterion.laneName}
+                          </span>
                         )}
                       </button>
                     )

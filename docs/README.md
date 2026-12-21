@@ -72,6 +72,7 @@ the container is the install this project expects.
 | **[Collaboration](collaboration.md)** | how two people edit at once without losing a change |
 | **[Supply chain](security.md)** | how dependencies, Actions and the container base are pinned and audited |
 | **[The public site](public-site.md)** | what the project's site says, and why each page exists |
+| **[Design tooling](design-tooling.md)** | the optional, pinned design skills and the `/home-alt/` study |
 
 ## If you are contributing
 

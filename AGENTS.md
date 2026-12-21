@@ -83,6 +83,15 @@ things instead. (`README.md`, `AGENTS.md`, the script itself and the task backlo
 name; `docs/` may name the identity providers an operator can connect, such as Google Workspace or
 Entra, but the app itself never names a forbidden service.)
 
+## Design tooling
+
+`.agents/skills/` also carries optional, pinned design aids: `web-design-guidelines` (read-only
+review checklist), `impeccable` (optional critique/audit workflows, with project telemetry off in
+`.impeccable/config.json`) and `design-taste-frontend` (public-site visual experiments only). They
+are developer tooling, never app dependencies, and they never override this file, OpenSpec or the
+browser tests. No tooling may add external fonts, tracking or third-party runtime requests.
+[Design tooling](docs/design-tooling.md) explains the pins and constraints.
+
 ## Taskmaster
 
 Task generation is powered by the **OpenCode Go** subscription via a local header-injecting

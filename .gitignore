@@ -51,3 +51,14 @@ node_modules/
 
 # Vitest coverage output: an artifact, not source.
 coverage
+
+# Local design-skill state (the project .impeccable/config.json is tracked)
+.impeccable/live/
+.impeccable/history/
+.impeccable/critique/*
+!.impeccable/critique/ignore.md
+.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/skills/impeccable/scripts/bin/
+.taste-skill/
