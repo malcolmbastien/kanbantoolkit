@@ -143,7 +143,10 @@ describe('board attention on a cards board', () => {
     expect(a.signals.map((s) => s.key)).toEqual(['overdue', 'stale', 'unassigned'])
     expect(a.status).toBe('inProgress lane')
     expect(a.ageDays).toBe(STALE_AFTER_DAYS)
-    expect(a.signals.find((s) => s.key === 'overdue')?.tone).toBe('risk')
+    expect(a.signals.find((s) => s.key === 'overdue')).toMatchObject({
+      tone: 'risk',
+      why: "This card's due date (2026-10-10) has passed",
+    })
     expect(a.signals.find((s) => s.key === 'stale')?.tone).toBe('watch')
     expect(a.signals.find((s) => s.key === 'stale')?.why).toContain(`${STALE_AFTER_DAYS}-day`)
 
@@ -403,6 +406,9 @@ describe('board attention on a coordination board', () => {
     expect(row.signals.find((s) => s.key === 'blocked')?.why).toContain('blocked')
     expect(row.signals.find((s) => s.key === 'waiting')?.why).toContain('waits')
     expect(row.signals.find((s) => s.key === 'unassigned')?.why).toContain('no owner')
+    expect(row.signals.find((s) => s.key === 'overdue')?.why).toBe(
+      "This initiative's due date (2026-10-01) has passed",
+    )
 
     // The second initiative has not begun: its planned start passed and it is due inside the week.
     const soonToStart = attention.rows[1]

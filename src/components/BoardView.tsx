@@ -246,7 +246,7 @@ export function BoardView({
           >
             <span
               className={cn(
-                'flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition',
+                'flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition',
                 showFilters ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-700 group-hover:text-slate-900',
               )}
             >
@@ -261,7 +261,7 @@ export function BoardView({
             aria-haspopup="dialog"
             aria-expanded={actionsOpen}
             onClick={() => setActionsOpen(true)}
-            className="tap flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            className="tap flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
           >
             <MoreHorizontal size={18} aria-hidden />
           </button>
@@ -402,7 +402,7 @@ export function BoardView({
                   ariaLabel={`Rename ${flowTitle(initiativesBand)}`}
                   title="Rename this flow"
                   className="rounded-md px-1 text-left transition hover:bg-indigo-100"
-                  inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-body font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+                  inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-title font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
                 />
               ) : (
                 <span className="px-1">{initiativesBand ? flowTitle(initiativesBand) : 'Initiatives workflow'}</span>
@@ -459,7 +459,7 @@ export function BoardView({
                       // The name as it reads when the board is being worked: the header's own
                       // case and weight, so entering edit mode does not restyle the word.
                       className="rounded-md px-1 text-left transition hover:bg-indigo-100"
-                      inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-body font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+                      inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-title font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
                     />
                   ) : (
                     <span className="px-1">{name}</span>

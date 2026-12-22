@@ -134,7 +134,7 @@ export function initiativeHealth(
       flags.push({
         flag: 'ownOverdue',
         label: 'Overdue',
-        why: `Its due date (${item.dueDate}) has passed`,
+        why: `This initiative's due date (${item.dueDate}) has passed`,
         tone: 'risk',
       })
     }

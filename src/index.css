@@ -267,6 +267,12 @@ body {
     @apply select-none;
   }
 
+  button,
+  summary,
+  [role='button'] {
+    @apply select-none;
+  }
+
   input,
   textarea,
   [contenteditable] {

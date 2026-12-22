@@ -252,6 +252,29 @@ test('the description toolbar adds a link, a list and a heading', async ({ page 
   await expect(editor.locator('h2')).toHaveText('Plan')
 })
 
+test('chips and controls do not select their text, while fields stay copyable', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const priority = panel.locator('label', { hasText: 'Priority' }).getByRole('button').first()
+  const tag = panel.getByText('security', { exact: true }).first()
+  const title = panel.getByLabel('Title')
+  const userSelect = (locator: typeof priority) =>
+    locator.evaluate((el) => getComputedStyle(el).userSelect)
+  expect(await userSelect(priority), 'priority control').toBe('none')
+  expect(await userSelect(tag), 'tag pill').toBe('none')
+  expect(await userSelect(title), 'fields remain copyable').toBe('text')
+
+  await page.goto('/app?board=b-atlas&item=init-signup-redesign')
+  const second = page.locator('[data-item-panel]')
+  const warning = second.locator('[data-card-warnings] button[aria-expanded]').first()
+  const due = second.locator('[data-due="overdue"]')
+  expect(await userSelect(warning), 'warning chip').toBe('none')
+  expect(await userSelect(due), 'due chip').toBe('none')
+  await warning.click()
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('')
+})
+
 test('a tag added in the drawer is on the card', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
@@ -313,6 +336,43 @@ test('a field is as wide as what it holds, and its chips stay inside it', async 
   }
   // The picker keeps a workable width inside the field, whatever the chips do.
   expect((await picker.boundingBox())!.width).toBeGreaterThanOrEqual(100)
+})
+
+test('Target start and end share a row, and the Due row fills both columns', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="init-signup-redesign"]').click()
+  const panel = page.locator('[data-item-panel]')
+  for (const label of ['Target start', 'Target end', 'Due']) {
+    await expect(panel.getByText(label, { exact: true })).toBeVisible()
+  }
+  await expect(panel.getByText('Target dates', { exact: true })).toHaveCount(0)
+  const explanation = panel.getByText('The day it is promised for, apart from the target window.')
+  await expect(explanation).toBeVisible()
+
+  const start = (await panel.getByLabel('Target start', { exact: true }).boundingBox())!
+  const end = (await panel.getByLabel('Target end', { exact: true }).boundingBox())!
+  const due = (await panel.getByLabel('Due date', { exact: true }).boundingBox())!
+  const dueWell = (await panel.getByLabel('Due date', { exact: true }).locator('..').boundingBox())!
+  const dueLabel = (await panel.getByText('Due', { exact: true }).boundingBox())!
+  const hint = (await explanation.boundingBox())!
+  const chip = (await panel.locator('[data-due="overdue"]').boundingBox())!
+  const centre = (box: { x: number; width: number }) => box.x + box.width / 2
+  const centreY = (box: { y: number; height: number }) => box.y + box.height / 2
+
+  // The target window stays the familiar two-column row.
+  expect(Math.abs(centreY(start) - centreY(end)), 'start and end share a row').toBeLessThanOrEqual(1)
+  expect(start.x + start.width, 'start sits before end').toBeLessThanOrEqual(end.x)
+  // The Due row fills the space below: its label and explanation occupy the left column while
+  // its date sits in the right column beneath Target end, with the warning chip below.
+  expect(due.y, 'Due is on the row below the target window').toBeGreaterThan(end.y + end.height)
+  expect(Math.abs(centre(due) - centre(end)), 'Due aligns beneath Target end').toBeLessThan(
+    Math.abs(centre(due) - centre(start)),
+  )
+  expect(dueLabel.x, 'the Due label fills the left column').toBeLessThan(due.x)
+  expect(hint.x).toBeLessThan(dueWell.x)
+  expect(chip.y).toBeGreaterThanOrEqual(due.y + due.height)
+  expect(chip.x).toBeGreaterThanOrEqual(dueWell.x - 1)
+  expect(chip.x + chip.width).toBeLessThanOrEqual(dueWell.x + dueWell.width + 1)
 })
 
 test('the Column dropdown stays inside the window with a long column name', async ({ page }) => {

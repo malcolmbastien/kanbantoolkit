@@ -151,8 +151,12 @@ function StartChip({ item }: { item: Item }) {
   )
 }
 
-function rowSignals(row: MyWorkRow): Array<{ key: string; label: string; tone: 'risk' | 'watch'; why: string }> {
+function rowSignals(
+  row: MyWorkRow,
+  issueTypes: IssueType[],
+): Array<{ key: string; label: string; tone: 'risk' | 'watch'; why: string }> {
   const signals: Array<{ key: string; label: string; tone: 'risk' | 'watch'; why: string }> = []
+  const subject = isInitiativeItem(row.item, issueTypes) ? 'This initiative' : 'This card'
   if (row.item.blocked && !row.isResolved) {
     signals.push({
       key: 'blocked',
@@ -166,7 +170,9 @@ function rowSignals(row: MyWorkRow): Array<{ key: string; label: string; tone: '
       key: 'overdue',
       label: 'Overdue',
       tone: 'risk',
-      why: row.item.dueDate ? `Its due date (${row.item.dueDate}) has passed` : 'Past its due date',
+      why: row.item.dueDate
+        ? `${subject}'s due date (${row.item.dueDate}) has passed`
+        : `${subject}'s due date has passed`,
     })
   }
   if (row.isDueSoon) {
@@ -499,7 +505,7 @@ export function TodayView() {
                   {tableRows.map((row) => {
                     const priority = row.item.priority ? PRIORITY_META[row.item.priority] : undefined
                     const PriorityIcon = priority?.icon
-                    const signals = rowSignals(row)
+                    const signals = rowSignals(row, issueTypes)
                     return (
                       <tr
                         key={row.item.id}

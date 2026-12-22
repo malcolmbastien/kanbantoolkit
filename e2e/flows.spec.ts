@@ -520,24 +520,53 @@ test('a workflow folds away and keeps its name in view', async ({ page }) => {
 })
 
 
-test('an initiative with work below refuses a cross-column drop', async ({ page }) => {
+test('an initiative with work below refuses a cross-column drop over another card there', async ({ page }) => {
   await openBoard(page)
   const initiatives = page.locator('[data-workflow="initiatives"]')
   const billing = initiatives.locator('[data-card-id="init-billing"]')
-  await expect(billing).toBeVisible()
   const done = initiatives.locator('[data-section-id]').filter({ hasText: 'Done' }).first()
+  const target = done.locator('[data-card-id="init-slo"]')
+  await expect(billing).toBeVisible()
+  await expect(target).toBeVisible()
   const card = (await billing.boundingBox())!
-  const box = (await done.boundingBox())!
+  const targetBox = (await target.boundingBox())!
+  const at = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 }
   await page.mouse.move(card.x + card.width / 2, card.y + 18)
   await page.mouse.down()
-  await page.mouse.move(box.x + box.width / 2, box.y + 70, { steps: 12 })
+  await page.mouse.move(at.x, at.y, { steps: 12 })
 
-  // The pointer is over Done, and the section says so without a sentence: no-drop ring and cursor.
+  // The pointer is over a card in Done. That card is scenery while a lift is in flight, so the
+  // section's refusal — and its no-drop cursor — is what the hand reads, not a pointer cursor.
   await expect(initiatives).toHaveAttribute('data-drop-refusal', '')
+  const over = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y)!
+    return { cursor: getComputedStyle(el).cursor, card: Boolean(el.closest('[data-card-id]')) }
+  }, at)
+  expect(over.card, 'the card under the pointer gives way to its cell').toBe(false)
+  expect(over.cursor, 'the destination shows the no-drop cursor over a card too').toBe('not-allowed')
   await page.mouse.up()
 
   // It does not move; the card stays where its work put it.
   const inProgress = initiatives.locator('[data-section-id]').filter({ hasText: 'In Progress' }).first()
   await expect(inProgress.locator('[data-card-id="init-billing"]')).toBeVisible()
   await expect(done.locator('[data-card-id="init-billing"]')).toHaveCount(0)
+})
+
+test('an initiative dragged within its own section shows a grabbing cursor over another card', async ({ page }) => {
+  await openBoard(page)
+  const initiatives = page.locator('[data-workflow="initiatives"]')
+  const billing = initiatives.locator('[data-card-id="init-billing"]')
+  const target = initiatives.locator('[data-card-id="init-signup-redesign"]')
+  const card = (await billing.boundingBox())!
+  const targetBox = (await target.boundingBox())!
+  const at = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + 18 }
+  await page.mouse.move(card.x + card.width / 2, card.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(at.x, at.y, { steps: 12 })
+  await expect(initiatives).not.toHaveAttribute('data-drop-refusal')
+  expect(
+    await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, at),
+    'an accepted drop keeps the grabbing hand',
+  ).toBe('grabbing')
+  await page.mouse.up()
 })

@@ -47,7 +47,7 @@ export function PriorityBadge({
       role="img"
       aria-label={`Priority: ${label}`}
       title={`Priority: ${label.toLowerCase()}`}
-      className="flex shrink-0 items-center"
+      className="flex shrink-0 select-none items-center"
     >
       <Icon size={size} strokeWidth={strokeWidth} className={cn('shrink-0', dot)} />
     </span>

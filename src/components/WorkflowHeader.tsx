@@ -94,7 +94,7 @@ export function WorkflowHeader({
         {mark ?? (color ? <FlowMark color={color} icon={icon} /> : null)}
         <h2
           id={titleId}
-          className="flex shrink-0 items-center text-body font-semibold text-slate-800"
+          className="flex shrink-0 items-center text-title font-semibold text-slate-800"
         >
           {title}
         </h2>

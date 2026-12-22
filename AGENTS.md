@@ -134,7 +134,10 @@ task-master list            # terminal 2
   starts a multi-selection — while the touch sheet keeps **Select** because a finger has no Shift.
   The gesture is decided by `PointerEvent.pointerType`, never by the screen: a mouse drags after 5 px, a
   finger scrolls until it has pressed and held 350 ms within 10 px, which lifts the card
-  (`src/domain/touchLift.ts`, `src/lib/useCardLift.ts`). A lifted card held at a flow's edge pages to the
+  (`src/domain/touchLift.ts`, `src/lib/useCardLift.ts`). While anything is in the air, cards on either
+  flow are `pointer-events-none` so the cell beneath answers; the initiatives flow shows
+  `cursor-grabbing` where it accepts the drop and `cursor-not-allowed` where it refuses — over empty
+  space or over another card — with `data-drop-refusal` on the flow. A lifted card held at a flow's edge pages to the
   next column and at the board's top or bottom scrolls it (`src/lib/edgeScroll.ts`). Every route — drag,
   lift, the card menu's **Move to**, the panel's **Column** — ends in `moveCard`, so a limit, the reason
   dialog and the exit criteria of a forward move hold for all of them; moving backwards to an earlier
@@ -142,11 +145,12 @@ task-master list            # terminal 2
 - **Hierarchy is generic and structural.** A card has at most one parent (`setParent`
   enforces it). `depth` is derived — never add a `level` field. Because a parent is always an
   initiative, only an initiative has a **Breaks down into** section in Relationships; a card never
-  breaks down into anything. The drawer's **Overview** puts a **Parent** selector below Priority:
-  a searchable dropdown over every applicable objective or initiative with what each is and where
-  it lives (a card lists initiatives only, since a card cannot serve an objective); it names the
-  current parent or objective, offers **No parent**, and is the one place a parent or objective is
-  chosen.
+  breaks down into anything. The drawer's **Overview** pairs **Priority** with **Type** on a card
+  and with **Kind** on an initiative, each sharing the row beneath a full-width **Status** where
+  there is no Column control; a **Parent** selector follows: a searchable dropdown over every
+  applicable objective or initiative with what each is and where it lives (a card lists
+  initiatives only, since a card cannot serve an objective); it names the current parent or
+  objective, offers **No parent**, and is the one place a parent or objective is chosen.
 - **The inbox is watched work plus notices addressed to the reader.** A watch is a subscription to an
   item after a position (`item_watch.since_seq`); a mention in a comment or description, an
   assignment and a removal are addressed to the named person directly, through
@@ -201,7 +205,7 @@ task-master list            # terminal 2
   kind, policy, exit criteria). Cards flows, the initiatives flow and the template editor share
   that one component; edit-mode headers keep the read-mode height and centring. A top-level
   column name is `text-meta` in capitals, a step above the `text-micro` sub-columns; workflow
-  headers use `text-body`, one step above the top-level columns. **A workflow row
+  headers use `text-title`, clearly above the top-level columns. **A workflow row
   with columns beyond its edge shows a soft edge fade scrim and vertically centered round chevron
   signal on that side** (`FlowScrollHint`, per row, pointer-transparent, hidden on handheld where
   the header strip names every column).
@@ -302,7 +306,15 @@ task-master list            # terminal 2
   type chip when present beside the board chip and watch, **Connections**, **More** and Close, and
   the title row holds the heading with **Mark blocked** beside it; the title is a wrapping,
   auto-growing field rather than a clipped single line, and an untyped card never reserves a blank
-  band for a type chip.
+  band for a type chip. An initiative's warning chips stay on one non-wrapping strip (scrolling
+  sideways if needed), and the drawer's scroll region reserves a stable scrollbar gutter, so
+  opening a warning cannot rewrap the chips or shift the layout. The warning strip keeps padding
+  around its chips so their rings and rounded ends are not clipped by the scrollport. Every warning
+  chip carries its expand chevron and opens its reason, whether or not the rule names cards, which
+  follow the reason. Warning chips, priority marks,
+  tags, due chips and other controls are `select-none` — the global base rule makes buttons and
+  summaries unselectable too — while fields, card prose and the drawer body's copyable text keep
+  `select-text`.
 - **A due date is one day and a promise; the target dates are the plan.** `Item.dueDate` is the
   single day a reader holds the work to, and the one "overdue" speaks about (the filters, the
   card chip, My work, the dashboard). `targetStartDate`/`targetEndDate` stay the window a management
@@ -310,7 +322,10 @@ task-master list            # terminal 2
   windows. Both are optional and **both are allowed on an initiative**: the no-estimate rule is
   about size, not deadlines. A due date affects nothing derived — not status, rollup, WIP or a
   dependency — so it is stored, and the overdue/soon reading is derived on every render
-  (`src/domain/due.ts`, `DUE_SOON_DAYS`) and never written down.
+  (`src/domain/due.ts`, `DUE_SOON_DAYS`) and never written down. Overview pairs **Target start**
+  and **Target end** on one two-column row; its **Due** row spans both columns with the label and
+  explanation left, the date and due/overdue chip in the right column under **Target end**, and
+  stacks on a phone.
 - **Board actions live in the board's secondary bar.** On wide windows, **New card**, **New
   initiative**, **Edit layout**, **Board settings**, and **Save**/**Cancel** during Edit layout
   sit in the board's secondary bar (`BoardActions.tsx`, inside `BoardView`), keeping their visible
@@ -321,7 +336,8 @@ task-master list            # terminal 2
   stays in the top bar among its right-hand actions, after Keyboard shortcuts where shown. The
   secondary bar never wraps: when a side drawer narrows the board, Detail becomes a button and the
   reading/design controls fall back to icons with their tooltips and names, while the create
-  buttons keep their words. Program and portfolio boards keep the same secondary-bar order as a
+  buttons keep their words. Create and design actions share the same 24px height as Activity,
+  Connections and Filters. Program and portfolio boards keep the same secondary-bar order as a
   team board — Detail and Connections first, then design actions at the right, with **Edit
   objectives** before **Board settings** where offered. That compact Detail button opens an
   anchored popover menu on a wide window and the existing sheet on a phone. There is no bulk Archive done control on any board or
@@ -443,9 +459,10 @@ task-master list            # terminal 2
   the gap turns rose and a hint on `DragLayer`, in front of the dragged card, reads **Exit criteria
   open** with the cell and remaining count; the target lane carries `data-drop-refusal` and a
   no-drop cursor, and a backward or same-cell destination keeps the ordinary gap. A cell's
-  `LaneInfo` tooltip asks for the control whenever it has a policy, exit criteria or both, showing
-  the policy then an **Exit criteria** section below it; its glyph is 15px (full white on an
-  over-limit header) so it stays easy to spot. The card face shows the gate at every
+  `LaneInfo` tooltip asks for the control only for the lane's own policy, own exit criteria or
+  both, showing that policy then an **Exit criteria** section below it — inherited criteria add
+  neither the control nor a tooltip section; its glyph is 15px (full white on an over-limit
+  header) so it stays easy to spot. The card face shows the gate at every
   detail level: at Full the checklist sits in its own section below the card footer, each row
   ticking (or unticking) the criterion without opening or dragging the card and disabling when the
   card is locked or read-only; shift-clicking a row is the card's multi-select gesture and leaves

@@ -548,7 +548,15 @@ export function BoardSummary({
         miniLayout
           ? 'overflow-x-auto overscroll-x-contain px-0'
           : cn('px-2', paging ? PAGED_SCROLL : 'handheld:-mx-2'),
-        previewRefusal && 'cursor-not-allowed',
+        // While an initiative is in the air the cards underneath are scenery, not targets:
+        // taking away their pointer events stops a card's own cursor-pointer or hover styling
+        // from answering, so the cell beneath — and its no-drop cursor — is what the hand reads.
+        lift
+          ? previewRefusal
+            ? 'cursor-not-allowed select-none'
+            : 'cursor-grabbing select-none'
+          : undefined,
+        lift && '[&_[data-card-id]]:pointer-events-none',
       )}
       style={lift && dragStartHeight.current !== null ? { minHeight: dragStartHeight.current } : undefined}
     >

@@ -216,17 +216,28 @@ test("a parent lane's exit criteria are inherited by its child cells", async ({ 
   await settings.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
 
-  for (const [cellName, cardTitle] of [
-    ['Dev', 'Rebuild the signup form'],
-    ['Test', 'Signup validation on retry'],
-  ] as const) {
+  // The parent's own info control still names the gate it owns.
+  await parentHeader.getByRole('button', { name: 'Lane info' }).hover()
+  await expect(page.getByRole('tooltip')).toContainText('Parent gate')
+  await page.mouse.move(0, 0)
+
+  // Cards in the child cells read the inherited gate.
+  for (const cardTitle of ['Rebuild the signup form', 'Signup validation on retry']) {
     const card = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: cardTitle }).first()
     await expect(card).toHaveAttribute('data-card-exit-criteria', 'open')
     await expect(card.locator('[data-card-exit-criteria-list]')).toContainText('Parent gate')
-    await laneRegion(page, cellName).getByRole('button', { name: 'Lane info' }).hover()
-    await expect(page.getByRole('tooltip')).toContainText('Parent gate')
-    await page.mouse.move(0, 0)
   }
+
+  // Inherited criteria do not give the children an info control of their own. Dev has no own
+  // policy or criteria, so it has none; Test's own policy still has its own icon, whose tooltip
+  // must not pretend the inherited parent gate belongs to Test.
+  await expect(laneRegion(page, 'Dev').getByRole('button', { name: 'Lane info' })).toHaveCount(0)
+  await laneRegion(page, 'Test').getByRole('button', { name: 'Lane info' }).hover()
+  const testTip = page.getByRole('tooltip')
+  await expect(testTip).toContainText('Definition of done')
+  await expect(testTip.locator('[data-lane-info-section="exit-criteria"]')).toHaveCount(0)
+  await expect(testTip).not.toContainText('Parent gate')
+  await page.mouse.move(0, 0)
 })
 
 test('unticked exit criteria do not block moving a card backwards', async ({ page }) => {
@@ -299,6 +310,17 @@ test('a sub-column parent’s gate allows moves between its own subcolumns but n
   await expect(page.locator('[data-board-toolbar]')).toBeVisible()
   const cardId = 'st-signup-rebuild'
   await expect.poll(() => cardsIn(page, 'Column 1')).toContain(cardId)
+
+  // Dev owns the gate, so its info control shows it; its child columns inherit it for their
+  // cards without gaining an info icon that claims the parent's criteria as their own.
+  for (const child of ['Column 1', 'Column 2']) {
+    await expect(laneRegion(page, child).getByRole('button', { name: 'Lane info' })).toHaveCount(0)
+  }
+  const devHeader = page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: 'Dev' }).first()
+  await devHeader.getByRole('button', { name: 'Lane info' }).hover()
+  const devTip = page.getByRole('tooltip')
+  await expect(devTip.locator('[data-lane-info-section="exit-criteria"]')).toContainText('Dev accepted')
+  await page.mouse.move(0, 0)
 
   // Both the Full card face and the drawer name Dev as the column applying the inherited gate.
   const card = page.locator(`[data-card-id="${cardId}"]`)

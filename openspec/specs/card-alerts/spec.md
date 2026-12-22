@@ -167,3 +167,69 @@ open, drag, take its menu and show selection; the choice is remembered per board
 - **WHEN** a person clicks or drags a Compact card
 - **THEN** the drawer opens or the card moves as at any detail
 - **AND** the choice survives a reload
+
+### Requirement: Warning chips stay on one row without layout shift
+
+In the item drawer's warning section, warning chips SHALL sit on one non-wrapping row that
+scrolls sideways when their labels exceed the available width. The drawer's scrolling region
+SHALL reserve its scrollbar gutter so an expansion that brings up a scrollbar SHALL NOT change the
+content width, rewrap the chips or move them.
+
+#### Scenario: Expanding a warning causes overflow
+
+- **WHEN** a person opens an initiative warning and the expanded details make the drawer scroll
+- **THEN** the warning chips keep their positions on one row
+- **AND** the warning section keeps its width and the chips do not wrap
+
+#### Scenario: More warnings than fit
+
+- **WHEN** an initiative carries more warning chips than fit on one line
+- **THEN** the chips stay on one row and the strip scrolls sideways rather than wrapping
+
+### Requirement: Warning chips are not clipped by their scrolling strip
+
+The drawer's warning chip strip SHALL keep padding around its chips so each chip's ring, rounded
+corners and full label height SHALL fit inside the scrollport. The padding SHALL NOT move the
+chips out of line with the drawer fields or rewrap them.
+
+#### Scenario: Reading the warning chips
+
+- **WHEN** a person opens an initiative's Overview with warnings
+- **THEN** every warning chip shows its complete ring and rounded ends
+- **AND** the chips stay on one row inside the scrolling strip
+
+### Requirement: Every initiative warning chip carries its expand chevron
+
+Every warning chip in an initiative's drawer warning section SHALL show the expand chevron and
+report its expanded state, because every chip opens its reason. A rule that names cards SHALL list
+them beneath the reason; a warning with no cards, such as the initiative's own overdue date, SHALL
+still open and show its reason.
+
+#### Scenario: Opening a warning with no cards
+
+- **WHEN** a person presses the initiative's own Overdue warning chip
+- **THEN** the chip rotates its chevron and reports itself expanded
+- **AND** the panel shows its reason with no empty card list
+
+#### Scenario: A warning with cards
+
+- **WHEN** an initiative warning rule names cards to act on
+- **THEN** its chip carries the same chevron
+- **AND** opening it shows its reason followed by its cards
+
+### Requirement: An Overdue warning names the item it is about
+
+An Overdue warning's reason SHALL name the current item: **This initiative's due date (date) has
+passed** on an initiative and **This card's due date (date) has passed** on a card. The same
+wording SHALL be used in the drawer, dashboard health and attention readings and My work signals;
+it SHALL NOT say "Its due date".
+
+#### Scenario: An overdue initiative
+
+- **WHEN** a person opens the warnings of an overdue initiative or reads its dashboard Health
+- **THEN** the Overdue reason reads `This initiative's due date (date) has passed`
+
+#### Scenario: An overdue card
+
+- **WHEN** an overdue card's warning or My work signal explains itself
+- **THEN** the reason reads `This card's due date (date) has passed`

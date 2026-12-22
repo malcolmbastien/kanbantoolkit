@@ -92,7 +92,10 @@ the header on every tab. The health column names **Blocked** for that state, whi
 not repeat the blocker as a warning row; the remaining findings are gathered under one **N
 warnings** heading. On a team card it lists each rule and its reason; on an initiative card the
 flags live there and on the dashboard, while the face relies on the child pips. An initiative's
-chips open the particular cards a rule found. **Due before target** is shown for a card and an
+chips sit on one non-wrapping row — scrolling sideways if there are more than fit — and every chip
+carries an expand chevron to open its own reason; when the rule names cards to act on, they are
+listed beneath the reason. The drawer reserves its scrollbar gutter, so expanding a warning and
+bringing up the scrollbar never rewraps the chips or shifts the layout. **Due before target** is shown for a card and an
 initiative alike when its due date falls before its planned finish — or before its only target
 date when there is no end — so the plan would finish after the promise. The timeline rings the same
 reading; in the panel and the dashboard's Health column it is a watch beside Overdue and Late
@@ -109,7 +112,7 @@ them:
 | --- | --- | --- | --- |
 | **Blocked** | risk | On a card: explicitly blocked, with the reason it carries. On an initiative: the health rule **N blocked**, or its own blocked flag. | It is unblocked, or the cards below are. |
 | **Waiting on** | risk | On a card: it waits on another item that is not done, read from the dependency links. On an initiative: its own open dependency, or the health rule **N waiting**. | The item waited on is done, or the link is removed. |
-| **Overdue** | risk | Its due date has passed and it is not done. | It is done, or the date is moved. |
+| **Overdue** | risk | This card's or initiative's own due date has passed and it is not done. | It is done, or the date is moved. |
 | **Due soon** | watch | Its due date falls inside the next seven days — the window the board's **Due soon** filter names — and it is not done. A row never carries both **Overdue** and **Due soon**: a passed day is late, not soon. | It is done, or the date moves out of the window. |
 | **Late start** | watch | Its planned target start has passed and it has **not started**: a card in Backlog or Not Started, an initiative whose derived section is Backlog or Not Started. The date is the plan; the board's stage records whether work began, so an item under way is not late. An item with no planned start says nothing. | The work starts, or the target start is moved. |
 | **Stale** | watch | On a card: it has sat in Not Started or In Progress for at least 14 days. On an initiative: the health rule **Stale Nd**. A card in Backlog can show an age badge but is not stale. | It moves. |

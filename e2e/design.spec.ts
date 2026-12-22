@@ -649,7 +649,9 @@ test('top-level column names step up from sub-columns and workflow headers lead'
   expect(top.transform).toBe('uppercase')
   expect(sub.transform).toBe('none')
   expect(top.size, 'a top-level name is a step above its sub-columns').toBeGreaterThan(sub.size)
-  expect(workflow, 'a workflow header sits one type step above the top-level column size').toBeGreaterThan(top.size)
+  expect(workflow, 'a workflow header uses the title step, clearly above the top-level column size').toBeGreaterThanOrEqual(
+    top.size + 2,
+  )
 })
 
 test('edit-mode lane headers keep their height and centre their controls', async ({ page }) => {

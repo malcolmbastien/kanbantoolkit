@@ -111,6 +111,75 @@ test('an initiative wears its due date and Done stamp in the footer, like a card
   await expect(done).toContainText('Done')
 })
 
+test('warning chips stay on one row when expanding a warning brings up the scrollbar', async ({ page }) => {
+  // At this height the drawer fits before the warning opens, then overflows once it expands.
+  await page.setViewportSize({ width: 1280, height: 1240 })
+  await openBoard(page)
+  await page.locator('[data-card-id="init-billing"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const warnings = panel.locator('[data-card-warnings]')
+  const read = () =>
+    panel.evaluate((root) => {
+      const scroller = root.querySelector('[data-panel-scroll]') as HTMLElement
+      const chips = [...root.querySelectorAll('[data-card-warnings] button[aria-expanded]')].map((el) => {
+        const r = el.getBoundingClientRect()
+        return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width) }
+      })
+      const section = root.querySelector('[data-card-warnings]')!.getBoundingClientRect()
+      return {
+        gutter: getComputedStyle(scroller).scrollbarGutter,
+        clientWidth: scroller.clientWidth,
+        overflow: scroller.scrollHeight > scroller.clientHeight,
+        sectionWidth: Math.round(section.width),
+        chips,
+      }
+    })
+
+  const before = await read()
+  expect(before.overflow, 'the drawer fits before a warning is expanded').toBe(false)
+  expect(before.gutter, 'the scrollbar gutter is always reserved').toBe('stable')
+  expect(new Set(before.chips.map((chip) => chip.y)).size, 'warning chips sit on one row').toBe(1)
+  // The scrolling strip keeps breathing room around the chips so their rings and rounded ends
+  // are not clipped at the scrollport edge.
+  const strip = (await panel.locator('[data-warning-strip]').boundingBox())!
+  for (const chip of await warnings.locator('button[aria-expanded]').all()) {
+    const box = (await chip.boundingBox())!
+    expect(box.y, 'room above the chip').toBeGreaterThanOrEqual(strip.y + 3)
+    expect(box.y + box.height, 'room below the chip').toBeLessThanOrEqual(strip.y + strip.height - 3)
+  }
+
+  await warnings.locator('button[aria-expanded]').filter({ hasText: '1 unowned' }).click()
+  await expect(warnings).toContainText('1 card in progress below has no owner')
+
+  const after = await read()
+  expect(after.overflow, 'expanding the warning makes the drawer scroll').toBe(true)
+  expect(after.clientWidth, 'the scrollbar does not change the content width').toBe(before.clientWidth)
+  expect(after.gutter).toBe('stable')
+  expect(after.sectionWidth).toBe(before.sectionWidth)
+  expect(after.chips, 'the warning chips do not move or wrap').toEqual(before.chips)
+  expect(new Set(after.chips.map((chip) => chip.y)).size).toBe(1)
+})
+
+test('an initiative places Priority and Kind on one row beneath Status', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="init-signup-redesign"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const priority = panel.locator('label', { hasText: 'Priority' }).getByRole('button').first()
+  const kind = panel.getByLabel('Kind')
+  const priorityBox = (await priority.boundingBox())!
+  const kindBox = (await kind.boundingBox())!
+  const statusBox = (await panel.getByText('Status', { exact: true }).boundingBox())!
+  const parentBox = (await panel.locator('[data-parent-picker]').boundingBox())!
+
+  // Status has no Column control beside it on an initiative, so it spans the row; Priority and
+  // Kind then share the next row the way Priority and Type do on a card.
+  expect(statusBox.y, 'Status sits above the Priority/Kind row').toBeLessThan(priorityBox.y)
+  expect(Math.abs(priorityBox.y - kindBox.y), 'Priority and Kind sit on one row').toBeLessThanOrEqual(1)
+  expect(priorityBox.x + priorityBox.width, 'Priority ends before Kind starts').toBeLessThanOrEqual(kindBox.x)
+  expect(kindBox.width, 'Kind takes one grid column, not the whole drawer').toBeLessThan(240)
+  expect(parentBox.y, 'Parent follows the Priority/Kind row').toBeGreaterThan(priorityBox.y + priorityBox.height)
+})
+
 test('hovering a child pip reads the child without opening it', async ({ page }) => {
   await openBoard(page)
   const pip = page.locator('[data-card-id="init-signup-redesign"] [data-pip-for="st-signup-validation"]')
@@ -512,6 +581,14 @@ test('an initiative\'s own overdue warning is in the top summary, not only by th
   const panel = page.locator('[data-item-panel]')
   const warnings = panel.locator('[data-card-warnings]')
   await expect(warnings).toBeVisible()
-  await expect(warnings.getByRole('button', { name: 'Overdue', exact: true })).toBeVisible()
+  const overdue = warnings.getByRole('button', { name: 'Overdue', exact: true })
+  await expect(overdue).toBeVisible()
   await expect(warnings).toContainText(/18d overdue|overdue/i)
+  // Overdue names no cards to act on, but it still opens its own reason — so it carries the same
+  // expand chevron as every other warning chip.
+  await expect(overdue.locator('svg')).toHaveCount(1)
+  await overdue.click()
+  await expect(overdue).toHaveAttribute('aria-expanded', 'true')
+  await expect(warnings.locator('p').first()).toContainText("This initiative's due date")
+  await expect(warnings.locator('p').first()).toContainText('has passed')
 })

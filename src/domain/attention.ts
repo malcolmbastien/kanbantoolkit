@@ -256,7 +256,7 @@ export function attentionSignals(
     signals.push({
       key: 'overdue',
       label: 'Overdue',
-      why: `Its due date (${item.dueDate}) has passed`,
+      why: `This card's due date (${item.dueDate}) has passed`,
       tone: 'risk',
     })
   }
@@ -426,7 +426,7 @@ function initiativeRow(graph: Graph, item: Item, boardId: string, now: number, m
     signals.push({
       key: 'overdue',
       label: 'Overdue',
-      why: `Its due date (${item.dueDate}) has passed`,
+      why: `This initiative's due date (${item.dueDate}) has passed`,
       tone: 'risk',
     })
   }

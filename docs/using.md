@@ -203,7 +203,8 @@ The board's own actions live just below, in its **secondary bar**: **New card** 
 chooser when the board has more than one cards flow), **New initiative**, **Edit layout** and
 **Board settings** sit beside **Detail**, **Connections**, **Activity** and **Filters**. In
 **Edit layout**, **Save** and **Cancel** replace them there. The create buttons keep their words
-instead of shrinking to icons. The bar never wraps, even when a side drawer takes part of the
+instead of shrinking to icons, and every action shares the same height as **Activity**,
+**Connections** and **Filters**. The bar never wraps, even when a side drawer takes part of the
 width: the **Detail** dial steps down to its named button, and the reading and design controls
 fall back to their icons while keeping their tooltips and accessible names. On a wide window that
 **Detail** button opens a small anchored menu of the four levels; on a phone it opens the detail
@@ -248,9 +249,11 @@ warns: its **N/limit** counts the initiatives whose rollup put them there, and n
 
 A cell can also list **exit criteria** — the steps an item must complete before it moves forward. In
 **Edit layout**, open the cell's **Column properties** and add, rename or remove criteria. The cell's info icon
-shows its policy and, below it, a new **Exit criteria** section listing them. A card in that cell
-shows them under **Exit criteria** in its drawer; tick each one as it is done. A parent lane's
-criteria are inherited by every cell beneath it, listed after the cell's own. When nested criteria
+shows its own policy and, below it, a new **Exit criteria** section listing its own criteria. A
+subcolumn that only inherits a parent's criteria gets no info icon of its own and does not repeat
+the parent's list in its tooltip. A card in that cell shows all applicable criteria under **Exit
+criteria** in its drawer; tick each one as it is done. A parent lane's criteria are inherited by
+every cell beneath it, listed after the cell's own on the card. When nested criteria
 come from more than one column, the Full card checklist and the drawer rows tag each criterion with
 the column applying it — **via Dev** — with the full “Applied by Dev” wording on hover; a single
 cell’s own list repeats no column name. An inherited criterion gates leaving the lane that owns
@@ -315,8 +318,11 @@ starts with its title, with no empty band where the type would be. **More** at t
 **Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
 back to **More**. **Overview** sits the fields — status and column, then priority and type sharing
-one row, then **Parent**, then people, tags, target dates, the day the work is due and an external
-link to where the work lives elsewhere — followed by the
+one row, then **Parent**, then people, tags, **Target start** and **Target end** side by side, the
+**Due** row beneath them (its label and explanation on the left, the date and its due or overdue
+chip in the right column under **Target end**; a phone stacks it) and an external link to where
+the work lives elsewhere (on an initiative, status spans the row and priority shares the next with
+its kind) — followed by the
 description (a rich editor with a formatting toolbar). The creator is recorded and is not editable.
 Select words in the description and the toolbar formats them in place while the field still stores Markdown. Markdown shortcuts work as you
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``
@@ -412,6 +418,8 @@ done.
 
 Its **section** — Backlog, Not Started, In Progress, Done — is derived from that rollup; the **cell**
 inside the section is where a person arranged it. Dragging an initiative moves it within its section.
+Another section — empty space or a card — shows the no-drop cursor, and a destination that accepts
+it shows the grabbing hand.
 Its parent or objective is set from the **Parent** selector below Priority in Overview, or an
 initiative parent from **Set parent…** in the card menu. The Overview selector is a searchable
 dropdown grouped into **Objectives** and **Initiatives** for initiatives (a card lists only

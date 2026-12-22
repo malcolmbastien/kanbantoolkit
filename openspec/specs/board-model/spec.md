@@ -422,15 +422,17 @@ values, actions and save/cancel behavior SHALL remain unchanged.
 ### Requirement: Exit criteria are inherited by child cells
 
 A lane's effective exit criteria SHALL be its own plus every ancestor's, root first with duplicate
-ids read once. Child cells SHALL show, tick and enforce inherited criteria on cards, in drawers,
-in lane info and in the drag preview; a parent's edit SHALL update its descendants without copying.
-Settings SHALL edit only that lane's own list, and a tick SHALL stay on the card.
+ids read once. Child cells SHALL show, tick and enforce inherited criteria on cards, in drawers
+and in the drag preview; a parent's edit SHALL update its descendants without copying. Settings
+SHALL edit only that lane's own list, a child that only inherits criteria SHALL NOT gain a lane
+info control from them, and a tick SHALL stay on the card.
 
 #### Scenario: A parent lane reaches its child cells
 
 - **WHEN** In Progress lists exit criteria and its child cells Dev and Test list none
-- **THEN** cards in Dev and Test show those criteria and their lane info names them
+- **THEN** cards in Dev and Test show those criteria and their drawers name the applying parent
 - **AND** a forward move from Dev is refused until the inherited criteria are ticked
+- **AND** neither child gains a lane info control from the inherited criteria alone
 
 #### Scenario: Child and parent criteria combine
 
@@ -539,10 +541,11 @@ draw no indicator.
 
 ### Requirement: A cell's info tooltip lists its exit criteria below its policy
 
-A cell header SHALL offer its info control when the cell has a policy, exit criteria, or both. The
-tooltip SHALL show **Policy** when a policy exists and a new **Exit criteria** section below it
-listing the cell's criteria in order when it lists any; a criteria-only cell SHALL show that
-section alone. It SHALL NOT change any card, count, placement, rollup or WIP.
+A cell header SHALL offer its info control when the cell has its own policy, its own exit
+criteria, or both. The tooltip SHALL show **Policy** when an own policy exists and a new **Exit
+criteria** section below it listing the cell's own criteria in order when it lists any; a
+criteria-only cell SHALL show that section alone. Inherited criteria SHALL NOT add the control or
+appear in this tooltip. It SHALL NOT change any card, count, placement, rollup or WIP.
 
 #### Scenario: Policy and exit criteria
 
@@ -556,7 +559,7 @@ section alone. It SHALL NOT change any card, count, placement, rollup or WIP.
 
 #### Scenario: Neither policy nor criteria
 
-- **WHEN** a cell has neither a policy nor exit criteria
+- **WHEN** a cell has neither an own policy nor own exit criteria, including when it inherits criteria from a parent lane
 - **THEN** no info control is drawn in its header
 
 ### Requirement: A refused exit-criteria move shows a visible notice
@@ -621,8 +624,8 @@ SHALL keep the ordinary gap; releasing SHALL raise the move-blocked notice.
 
 Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke while keeping at least a
 24px hit target. On an over-limit header the glyph SHALL be full white against the solid rose
-ground. It SHALL SHOW the lane policy and exit criteria tooltip and SHALL NOT change any count,
-status, rollup or WIP behavior.
+ground. It SHALL SHOW the lane's own policy and own exit criteria tooltip and SHALL NOT change
+any count, status, rollup or WIP behavior.
 
 #### Scenario: An over-limit lane
 
@@ -1842,7 +1845,7 @@ layout, and be hidden on handheld screens where the column strip names the colum
 ### Requirement: Top-level column names step up from sub-columns
 
 A top-level column name SHALL use the meta type step in capitals. A sub-column name SHALL stay at
-the micro type step in normal case. A workflow header SHALL use the body type step, one step above
+the micro type step in normal case. A workflow header SHALL use the title type step, clearly above
 the meta top-level column names.
 
 #### Scenario: A top-level column and its sub-column
@@ -1854,7 +1857,7 @@ the meta top-level column names.
 #### Scenario: Workflow headers match columns
 
 - **WHEN** the Cards workflow header and the Backlog column header are visible together
-- **THEN** the workflow header uses the body type step above the column header's meta size
+- **THEN** the workflow header uses the title type step above the column header's meta size
 
 ### Requirement: Coordination boards use the team board secondary-bar order
 
@@ -1939,8 +1942,9 @@ outside click, scroll or resize SHALL close it, and choosing an action closes it
 ### Requirement: Overview puts Priority and Type on one row
 
 The card drawer's **Overview** properties SHALL place **Priority** and **Type** side by side in
-one row, each occupying one column of the two-column field grid. Both controls SHALL fit inside
-their column without overflowing the drawer or the properties card.
+one row, each occupying one column of the two-column field grid. On an initiative, **Status** SHALL
+span the row and **Priority** SHALL share the next row with **Kind** in the same two columns. Both
+controls SHALL fit inside their column without overflowing the drawer or the properties card.
 
 #### Scenario: A card in the Overview drawer
 
@@ -1953,6 +1957,13 @@ their column without overflowing the drawer or the properties card.
 
 - **WHEN** an archived card is read on Overview without a Column control
 - **THEN** its Status takes the full row and Priority and Type share the next row
+
+#### Scenario: An initiative in the Overview drawer
+
+- **WHEN** a person opens an initiative in the side drawer on Overview
+- **THEN** its Status takes the full row
+- **AND** Priority sits in the left column and Kind in the right on the next row
+- **AND** Parent follows that row
 
 ### Requirement: Overview dropdowns align None and keep only one open
 
@@ -2005,3 +2016,92 @@ aligned to the top.
 - **THEN** the title wraps onto multiple lines and the field grows to show every line
 - **AND** no line is clipped vertically and nothing runs off the side
 - **AND** Mark blocked stays beside the top of the title
+
+### Requirement: The Due row fills both columns beneath the target window
+
+In the card drawer's **Overview**, **Target start** and **Target end** SHALL be separate labelled
+fields side by side on one two-column row. No combined **Target dates** label SHALL stand in their
+place. The next row SHALL span both columns: **Due**'s label and explanation SHALL fill the left
+column while its date field and due-soon or overdue chip sit in the right column directly beneath
+**Target end**. On a phone the Due row SHALL stack its left and right parts full width.
+
+#### Scenario: An item with a target window and an overdue due date
+
+- **WHEN** a person opens an item that has target start, target end and an overdue due date
+- **THEN** Target start and Target end sit side by side on the first row
+- **AND** on the next row the Due label and explanation fill the left column
+- **AND** the due date sits in the right column beneath Target end
+- **AND** the overdue chip sits beneath the date in that right column
+
+#### Scenario: An item without a due date
+
+- **WHEN** a person opens an item that has target dates and no due date
+- **THEN** the empty Due date still sits in the right column beneath Target end
+- **AND** the left column still carries the Due label and explanation
+
+#### Scenario: A phone
+
+- **WHEN** a person opens the Overview drawer on a phone
+- **THEN** the Due row stacks the label and explanation above the full-width date field
+
+### Requirement: Chips and controls stay out of text selection
+
+Buttons, warning chips, priority marks, tag pills, due chips and other action chrome SHALL NOT
+select their text when pressed or dragged over, so expanding a warning or pressing a mark never
+leaves a highlighted label. Form fields, editable text, card descriptions and drawer prose that
+carries copyable words SHALL remain selectable.
+
+#### Scenario: Expanding a warning
+
+- **WHEN** a person presses a warning chip in the drawer
+- **THEN** the chip's label is not added to the document selection
+- **AND** its expanded reason and cards remain readable
+
+#### Scenario: Pressing a card mark
+
+- **WHEN** a person presses a card's priority mark, tag pill or due chip
+- **THEN** their text is not selectable
+
+#### Scenario: Copying a field or description
+
+- **WHEN** a person selects text in a drawer field or description
+- **THEN** the words remain selectable and copyable
+
+### Requirement: An initiative drag's cursor reads the destination under the pointer
+
+While an initiative is in the air, every card on the initiatives flow SHALL give up pointer events
+so the cell beneath it answers the pointer, hover and cursor. A destination that accepts the
+initiative SHALL show the grabbing cursor; a destination that refuses it SHALL show the no-drop
+cursor and carry `data-drop-refusal`, whether the pointer is over empty space, a column header or
+another card in that section. Releasing a refused drop SHALL still leave the initiative in place.
+
+#### Scenario: Hovering another card in a refusing section
+
+- **WHEN** a person drags an initiative with work below over another initiative card in another section
+- **THEN** that card gives way to its cell and the cell shows the no-drop cursor
+- **AND** the flow carries `data-drop-refusal`
+- **AND** releasing leaves the dragged initiative where it was
+
+#### Scenario: Hovering a card in a section that accepts it
+
+- **WHEN** a person drags an initiative within its own section over another card there
+- **THEN** the cell shows the grabbing cursor
+- **AND** the flow carries no drop refusal
+
+### Requirement: The secondary bar's actions share one height
+
+On a wide board secondary bar, **New card**, the workflow chooser, **New initiative**, **Edit
+layout**, **Board settings** and **Save**/**Cancel** SHALL match the height of **Activity**,
+**Connections** and **Filters**. The bar SHALL keep its one-row height and coarse-pointer
+targets SHALL keep their tap floor.
+
+#### Scenario: Reading the wide secondary bar
+
+- **WHEN** a person opens a team board on a wide window
+- **THEN** New card, New initiative, Edit layout and Board settings are the same height as Activity, Connections and Filters
+- **AND** the workflow chooser beside New card matches them
+
+#### Scenario: Editing the layout from the bar
+
+- **WHEN** a person enters Edit layout
+- **THEN** Save and Cancel are the same height as the other bar controls

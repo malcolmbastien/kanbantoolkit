@@ -60,7 +60,7 @@ export function ExitCriteriaChip({
       data-exit-criteria={done ? 'done' : 'open'}
       title={title}
       className={cn(
-        'flex shrink-0 items-center gap-1 rounded-md px-1.5 text-micro font-medium ring-1',
+        'flex shrink-0 select-none items-center gap-1 rounded-md px-1.5 text-micro font-medium ring-1',
         done ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-amber-50 text-amber-900 ring-amber-200',
         className,
       )}
@@ -137,7 +137,7 @@ export function CardPeople({
 export function DoneStamp() {
   return (
     <span
-      className={cn('inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 text-micro font-bold text-emerald-800 ring-1 ring-emerald-200', FOOT_CHIP)}
+      className={cn('inline-flex shrink-0 select-none items-center gap-1 rounded-full bg-emerald-100 px-2 text-micro font-bold text-emerald-800 ring-1 ring-emerald-200', FOOT_CHIP)}
       title="Everything below this is finished"
     >
       <Check size={11} strokeWidth={3} /> Done
@@ -156,7 +156,7 @@ export function WarningBadge({ label, why, tone = 'watch' }: { label: string; wh
   return (
     // The shape is the drawer's too (`FLAG_BADGE_SHAPE`), so the card lowers it here rather than
     // there: on a card the badge sits in the header's row of marks and takes that row's height.
-    <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[tone], 'inline-flex w-fit items-center gap-1', MARK)} title={why}>
+    <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[tone], 'inline-flex w-fit select-none items-center gap-1', MARK)} title={why}>
       <TriangleAlert size={10} className="shrink-0" aria-hidden />
       {label}
     </span>
@@ -175,7 +175,7 @@ export function KindBand({ kind }: { kind: InitiativeType }) {
   return (
     <div
       style={{ backgroundColor: chip.background, color: chip.color }}
-      className="flex w-full items-center gap-1.5 px-card-pad py-0.5 text-micro font-bold uppercase leading-4 tracking-wide"
+      className="flex w-full select-none items-center gap-1.5 px-card-pad py-0.5 text-micro font-bold uppercase leading-4 tracking-wide"
       title={`Kind: ${kind.name}`}
       aria-label={`Kind: ${kind.name}`}
     >
@@ -206,7 +206,7 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
         return (
           <span
             key={t.id}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 text-micro font-medium leading-4"
+            className="inline-flex shrink-0 select-none items-center gap-1 rounded-full border px-1.5 text-micro font-medium leading-4"
             style={{ backgroundColor: chip.background, color: chip.color, borderColor: tintOn(t.color, 0.32) }}
             title={`Tag: ${t.name}`}
           >
@@ -220,7 +220,7 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
         )
       })}
       {rest > 0 && (
-        <span className="shrink-0 text-micro font-medium leading-4 text-slate-600" title={tags.map((t) => t.name).join(', ')}>
+        <span className="shrink-0 select-none text-micro font-medium leading-4 text-slate-600" title={tags.map((t) => t.name).join(', ')}>
           +{rest}
         </span>
       )}
@@ -246,7 +246,7 @@ export function CriterionSource({ laneId, laneName }: { laneId: string; laneName
     <span
       data-criterion-source={laneId}
       title={`Applied by ${name}`}
-      className="mt-px max-w-[48%] shrink-0 truncate rounded-md bg-slate-100 px-1.5 py-px text-micro font-medium leading-4 text-slate-600 ring-1 ring-slate-200"
+      className="mt-px max-w-[48%] shrink-0 select-none truncate rounded-md bg-slate-100 px-1.5 py-px text-micro font-medium leading-4 text-slate-600 ring-1 ring-slate-200"
     >
       via {name}
     </span>

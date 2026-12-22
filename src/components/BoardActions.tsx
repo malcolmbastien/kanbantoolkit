@@ -76,7 +76,7 @@ export function BoardCreateActions({
             disabled={editMode}
             title={targetFlow ? `Add a card to ${targetFlow.name}` : 'Add a card'}
             className={cn(
-              'tap flex h-7 shrink-0 items-center justify-center gap-1 bg-solid-indigo-600 px-2.5 text-meta font-medium text-white hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40',
+              'tap flex h-6 shrink-0 items-center justify-center gap-1 bg-solid-indigo-600 px-2.5 text-meta font-medium text-white hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40',
               cardFlows.length > 1 ? 'rounded-l-md' : 'rounded-md',
             )}
           >
@@ -91,7 +91,7 @@ export function BoardCreateActions({
               aria-expanded={flowMenuOpen}
               aria-label="Choose a workflow for the new card"
               title="Choose a workflow for the new card"
-              className="tap flex h-7 shrink-0 items-center justify-center rounded-r-md border-l border-indigo-400/60 bg-solid-indigo-600 px-1.5 text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+              className="tap flex h-6 shrink-0 items-center justify-center rounded-r-md border-l border-indigo-400/60 bg-solid-indigo-600 px-1.5 text-white transition hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
             >
               <ChevronDown size={13} aria-hidden className={cn('transition', flowMenuOpen && 'rotate-180')} />
             </button>
@@ -127,7 +127,7 @@ export function BoardCreateActions({
           onClick={onAddInitiative}
           disabled={editMode}
           title="Initiative — a new initiative on this board"
-          className="tap flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2.5 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
+          className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2.5 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
         >
           {/* A lightbulb, not a second plus: the two ways to add work stay distinguishable by
               their icons as well as their words. */}
@@ -171,7 +171,7 @@ export function BoardDesignActions({
   if (!inEditMode && !mayDesignThisBoard && !maySettings) return null
 
   const quiet =
-    'tap flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900'
+    'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900'
 
   return (
     <>
@@ -184,7 +184,7 @@ export function BoardDesignActions({
             disabled={!editChanged}
             title={editChanged ? 'Save the layout' : 'No changes to save'}
             aria-label="Save"
-            className="tap flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-emerald-600 px-2.5 text-meta font-semibold text-white transition hover:bg-solid-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-solid-emerald-600"
+            className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-emerald-600 px-2.5 text-meta font-semibold text-white transition hover:bg-solid-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-solid-emerald-600"
           >
             <Check size={13} aria-hidden /> {showLabels && <span>Save</span>}
           </button>
@@ -193,7 +193,7 @@ export function BoardDesignActions({
             onClick={onCancelEdit}
             title="Discard the changes"
             aria-label="Cancel"
-            className="tap flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-rose-600 px-2.5 text-meta font-semibold text-white transition hover:bg-solid-rose-500"
+            className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-rose-600 px-2.5 text-meta font-semibold text-white transition hover:bg-solid-rose-500"
           >
             <X size={13} aria-hidden /> {showLabels && <span>Cancel</span>}
           </button>

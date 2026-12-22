@@ -22,7 +22,8 @@ Every flow has the same four top-level columns, and they are fixed:
 The column is the card's status. There is no separate status field to keep in step: moving a card
 into a column is what changes its stage, and a card that leaves Done is open again. The same four
 stages are the sections of the initiatives flow. A top-level column's name is set in capitals one
-type step above its sub-columns, and a workflow header uses one step above the top-level column.
+type step above its sub-columns, and a workflow header uses the larger title step so it leads the
+columns beneath it.
 
 A column can be **split** into named cells, arranged in columns or rows. Every cell stays in the
 stage of the column it came from. The top-level columns themselves are not added, removed or reordered.
@@ -51,7 +52,8 @@ window the compact button opens a small anchored menu of the four levels, not a 
   the title step, the largest text on the face; Summary and Compact step it down to body scale.
   When its cell lists exit criteria — its own or a parent lane's — the checklist sits in a new
   section below the card footer; each row ticks its criterion directly without opening or dragging
-  the card.
+  the card. A lane's info tooltip describes only that lane's own policy and own criteria, so a
+  subcolumn that merely inherits its parent's gate does not repeat them there.
 - **Compact** is one line per card: a type-coloured edge, the title, a blocked badge or warning
   triangle where needed, a compact exit-criteria chip (icon and ticked/total counts) when its cell
   lists any, an initiative's percentage, the due chip (its words show where the row is wide
@@ -250,8 +252,10 @@ header puts the type chip, when the item has one, on the utility row with watch,
 when it is long, and an untyped card leaves no blank band for the missing chip.
 
 - **Overview** holds the fields: title, description (a rich editor with a formatting toolbar and
-  Markdown shortcuts), status, priority, type, people, tags, target dates, due date, an external
-  link and the checklist. The description formats in place and still stores Markdown; typing `# `,
+  Markdown shortcuts), status, priority, type, people, tags, target start, target end, due date,
+  an external link and the checklist. Chips, warning labels and other controls do not select their
+  text, so pressing one never leaves a highlight, while field values and card prose stay copyable. On an initiative, status spans the row and priority shares
+  the next with its kind, just as priority and type do on a card. The description formats in place and still stores Markdown; typing `# `,
   `- `, `1. `, `**bold**` or `` `code` `` formats as it is typed. Typing `@` tags a teammate and
   `#` opens the card picker at once — with no query it lists the active cards on the board in view,
   excluding the card itself, and typing searches every matching active card across the workspace;
@@ -262,9 +266,11 @@ when it is long, and an untyped card leaves no blank band for the missing chip.
   derived stage — Backlog, Not Started, In Progress or Done — following moves and, for an
   initiative, its rollup; no status is stored on the reference. Clicking a card chip opens the
   referenced card on any board. A deleted target keeps its saved label and draws no status badge,
-  and a card archived later stays readable. The target dates are the plan a management surface reads; the
-  due date is the one day the work is promised for, and it is the date the **Overdue** and **Due soon**
-  filters and every late badge speak about. A passed due date is never a block: it is a chip, and it
+  and a card archived later stays readable. **Target start** and **Target end** sit side by side as
+  the plan a management surface reads; on the next row **Due** puts its label and explanation in
+  the left column and its date, with the due-soon or overdue chip beneath it, in the right column
+  under **Target end**, stacking on a phone. The due date is the one day the work is promised for,
+  the date the **Overdue** and **Due soon** filters and every late badge speak about. A passed due date is never a block: it is a chip, and it
   clears when the day is moved or the work is done. A blocked item leads with one **Blocked**
   callout under its title, carrying the blocker reason and **Unblock**; the warning summary below
   counts only the other findings, so the blocker is not repeated.
@@ -477,7 +483,9 @@ An initiative's **section** is derived from the same rollup:
 
 The initiative therefore moves between **Backlog / Not Started / In Progress / Done** by itself when
 the work below changes. You do not drag it across a section boundary; dragging arranges it *within*
-its section, and a move that would cross a section is refused. If its saved cell belonged to another section, the board draws it in the derived
+its section, and a move that would cross a section is refused. While it is in the air every card
+under the pointer gives way to its cell, so another section shows the no-drop cursor even over a
+card there, and a section that accepts it shows the grabbing hand. If its saved cell belonged to another section, the board draws it in the derived
 section rather than in the wrong column.
 
 A parent is a hierarchy edit, not a way off the board: an initiative that is given a parent on the

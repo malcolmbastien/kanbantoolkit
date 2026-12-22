@@ -218,7 +218,7 @@ export function ManagementBoard({
                 aria-haspopup="dialog"
                 aria-expanded={actionsOpen}
                 onClick={() => setActionsOpen(true)}
-                className="tap flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                className="tap flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 <MoreHorizontal size={18} aria-hidden />
               </button>

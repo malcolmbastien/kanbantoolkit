@@ -96,6 +96,33 @@ test('board actions live in the secondary bar and keep their words', async ({ pa
   await expect(edit).toBeVisible()
 })
 
+test('the secondary bar actions share the height of its reading controls', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openBoard(page)
+  const bar = page.locator('[data-board-toolbar]')
+  const heightOf = async (locator: import('@playwright/test').Locator) => Math.round((await locator.boundingBox())!.height)
+  const names = ['Connections', 'Activity', 'Filters', 'Edit layout', 'Board settings']
+  for (const name of names) {
+    const box = await bar.getByRole('button', { name, exact: true }).boundingBox()
+    expect(box, `${name} is on the wide bar`).not.toBeNull()
+  }
+  const expected = await heightOf(bar.getByRole('button', { name: 'Activity', exact: true }))
+  const card = bar.getByTitle(/^Add a card/)
+  const arrow = bar.getByRole('button', { name: 'Choose a workflow for the new card' })
+  const controls = [
+    card,
+    bar.getByRole('button', { name: 'Initiative', exact: true }),
+    ...(await arrow.count() ? [arrow] : []),
+    ...names.map((name) => bar.getByRole('button', { name, exact: true })),
+  ]
+  for (const control of controls) expect(await heightOf(control), 'one control height on the bar').toBe(expected)
+
+  await bar.getByRole('button', { name: 'Edit layout', exact: true }).click()
+  for (const name of ['Save', 'Cancel']) {
+    expect(await heightOf(bar.getByRole('button', { name, exact: true })), `${name} matches the bar`).toBe(expected)
+  }
+})
+
 test('edit mode reads edit mode on a centred badge and keeps the bar one row', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openBoard(page)

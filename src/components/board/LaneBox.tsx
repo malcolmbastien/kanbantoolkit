@@ -11,7 +11,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDown, ChevronsRight, Hourglass, Plus } from 'lucide-react'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
-import { criteriaOf, criteriaStates } from '@/domain/exitCriteria'
+import { criteriaStates } from '@/domain/exitCriteria'
 import { tagsOf } from '@/domain/board'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { leafMinWidth, type BoardDetail } from '@/domain/boardDetail'
@@ -746,9 +746,9 @@ export function LaneBox({
                 <Hourglass size={12} />
               </span>
             )}
-            {(lane.description || criteriaOf(lanes, lane.id).length > 0) && (
+            {(lane.description || (lane.exitCriteria?.length ?? 0) > 0) && (
               <span className={cn('contents', roomy, denseControls)}>
-                <LaneInfo policy={lane.description} criteria={criteriaOf(lanes, lane.id)} onDark={darkHeader} />
+                <LaneInfo policy={lane.description} criteria={lane.exitCriteria} onDark={darkHeader} />
               </span>
             )}
             {editMode && !isRoot && (

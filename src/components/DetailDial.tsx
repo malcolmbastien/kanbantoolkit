@@ -212,7 +212,7 @@ export function DetailButton({
         onKeyDown={onKeyDown}
         className="tap group flex shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <span className="flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-700 transition group-hover:border-slate-300 group-hover:text-slate-900">
+        <span className="flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-700 transition group-hover:border-slate-300 group-hover:text-slate-900">
           <Rows3 size={14} aria-hidden className="text-slate-500" />
           <span className={labelClassName}>{label}</span>
           <ChevronDown size={12} aria-hidden className={cn('text-slate-500 transition', open && 'rotate-180')} />

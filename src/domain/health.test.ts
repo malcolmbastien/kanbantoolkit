@@ -135,7 +135,11 @@ describe('initiative health', () => {
       'ownDependents',
     ])
     expect(flags[0]).toMatchObject({ label: 'Blocked', why: 'Blocked — Waiting for legal', tone: 'risk' })
-    expect(flags[1]).toMatchObject({ label: 'Overdue', tone: 'risk' })
+    expect(flags[1]).toMatchObject({
+      label: 'Overdue',
+      tone: 'risk',
+      why: "This initiative's due date (2026-10-10) has passed",
+    })
     expect(flags[2]).toMatchObject({ label: 'Late start', tone: 'watch' })
     expect(flags[3].label).toBe('Due before target')
     expect(flags[3].why).toContain('falls before its planned finish')

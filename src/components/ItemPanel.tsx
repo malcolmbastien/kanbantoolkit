@@ -118,7 +118,7 @@ const WELL = 'flex items-center gap-1.5 rounded-lg border border-slate-200 bg-su
 const WELL_FIELD = 'pointer-coarse:py-0'
 /** A text field inside a well, on a coarse pointer. */
 const FIELD_TAP = 'pointer-coarse:min-h-11'
-const CHIP = 'flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-1.5 text-meta font-medium text-slate-700 ring-1 ring-slate-200'
+const CHIP = 'flex select-none items-center gap-1 rounded-full py-0.5 pl-0.5 pr-1.5 text-meta font-medium text-slate-700 ring-1 ring-slate-200'
 
 /** The stages in the order a board reads them, which is the order the work below is listed in. */
 const STAGE_ORDER: Stage[] = ['backlog', 'notStarted', 'inProgress', 'done']
@@ -1717,7 +1717,7 @@ export function ItemPanel({ itemId }: Props) {
       {...layer}
       {...intentHandlers}
       className={cn(
-        'flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto border-l border-slate-300 bg-surface shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]',
+        'flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto [scrollbar-gutter:stable] border-l border-slate-300 bg-surface shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]',
         PANEL_LAYER,
         'handheld:z-[46]',
       )}
@@ -2028,7 +2028,7 @@ export function ItemPanel({ itemId }: Props) {
         disabled={locked}
         className="m-0 flex min-h-0 min-w-0 flex-1 flex-col border-0 p-0 short:flex-none"
       >
-      <div className="min-h-0 flex-1 select-text space-y-5 overflow-y-auto px-4 py-4 text-meta short:flex-none short:overflow-visible">
+      <div data-panel-scroll className="min-h-0 flex-1 select-text space-y-5 overflow-y-auto px-4 py-4 text-meta [scrollbar-gutter:stable] short:flex-none short:overflow-visible">
         {tab === 'overview' && (
           <>
             {/* Warnings first, because that is what they are for: the card's badge row says
@@ -2056,19 +2056,23 @@ export function ItemPanel({ itemId }: Props) {
                   )}
                 </div>
 
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {/* One line, never wrapping: a scrollbar appearing or a warning opening must not
+                    reflow the chips or shift the fields below. The row scrolls sideways if the
+                    labels ever outgrow the drawer. */}
+                <div data-warning-strip className="-mx-1 -mb-1 mt-1 flex flex-nowrap select-none items-center gap-1 overflow-x-auto overscroll-x-contain px-1 py-1 [scrollbar-width:none]">
                   {shownWarnings.map((w) => (
                     <button
                       key={w.key}
                       onClick={() => setOpenWarning(openWarning === w.key ? null : w.key)}
                       title={w.why}
                       aria-expanded={openWarning === w.key}
-                      className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[w.tone], 'flex items-center gap-1 transition hover:brightness-95 pointer-coarse:min-h-11 pointer-coarse:px-3')}
+                      className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[w.tone], 'flex items-center gap-1 whitespace-nowrap px-1 transition hover:brightness-95 pointer-coarse:min-h-11 pointer-coarse:px-3')}
                     >
                       {w.label}
-                      {w.cards.length > 0 && (
-                        <ChevronDown size={11} className={cn('shrink-0 transition', openWarning === w.key && 'rotate-180')} />
-                      )}
+                      {/* Every warning opens its own reason; a rule that names cards lists them
+                          under that reason. The chevron belongs to every chip, not only the ones
+                          that carry cards. */}
+                      <ChevronDown size={11} className={cn('shrink-0 transition', openWarning === w.key && 'rotate-180')} />
                     </button>
                   ))}
                 </div>
@@ -2175,7 +2179,7 @@ export function ItemPanel({ itemId }: Props) {
                 what it is worth, and when it is wanted. */}
             <section data-overview-properties className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
               <div className="grid grid-cols-2 gap-x-3 gap-y-3">
-                <Field label="Status" className={archived && !isInitiative ? 'col-span-2' : undefined}>
+                <Field label="Status" className={archived || isInitiative ? 'col-span-2' : undefined}>
                   {/* Nothing here is typed in, so it wears no box and no chevron: a box means a
                       control everywhere else in this panel, and this is a fact about the work.
                       The dot and the word say it; the reason sits on the title. */}
@@ -2248,11 +2252,30 @@ export function ItemPanel({ itemId }: Props) {
                   </div>
                 </Field>
 
+                {isInitiative && (
+                  <Field label="Kind" bare>
+                    <select
+                      aria-label="Kind"
+                      value={item.initiativeTypeId ?? ''}
+                      onChange={(e) => setInitiativeKind(item.id, e.target.value || undefined)}
+                      className={cn(WELL, 'w-full font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
+                    >
+                      <option value="">None</option>
+                      {kinds.map((k) => (
+                        <option key={k.id} value={k.id}>{k.name}</option>
+                      ))}
+                      {/* A kind defined on another board still shows, so the control never lies
+                          about what the item says. */}
+                      {kind && !kinds.some((k) => k.id === kind.id) && <option value={kind.id}>{kind.name}</option>}
+                    </select>
+                  </Field>
+                )}
+
                 {/* Type and Kind — the labels a card or an initiative wears. A card's type is the
                     one you choose; an initiative's type is what makes it one, so it is fixed (the
                     ⋯ menu says so) and only its kind is a choice. */}
-                {/* Type shares its row with Priority, each filling half the field grid, so the
-                    two compact choices take one row instead of two. A card shows Type, an
+                {/* Type or Kind shares its row with Priority, each filling half the field grid,
+                    so the compact choices take one row instead of two. A card shows Type, an
                     initiative shows Kind, never both.
 
                     The menu carries the type's colour, the way the card menu does: a label is
@@ -2324,24 +2347,6 @@ export function ItemPanel({ itemId }: Props) {
                   <ParentPicker value={parentValue} options={parentOptions} onChange={chooseParent} />
                 </Field>
 
-                {isInitiative && (
-                  <Field label="Kind" className="col-span-2" bare>
-                    <select
-                      value={item.initiativeTypeId ?? ''}
-                      onChange={(e) => setInitiativeKind(item.id, e.target.value || undefined)}
-                      className={cn(WELL, 'w-fit max-w-full font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
-                    >
-                      <option value="">None</option>
-                      {kinds.map((k) => (
-                        <option key={k.id} value={k.id}>{k.name}</option>
-                      ))}
-                      {/* A kind defined on another board still shows, so the control never lies
-                          about what the item says. */}
-                      {kind && !kinds.some((k) => k.id === kind.id) && <option value={kind.id}>{kind.name}</option>}
-                    </select>
-                  </Field>
-                )}
-
                 <Field label="People" className="col-span-2">
                   {/* One field holds the people and the way to add one: the chips wrap inside the
                       well, and the search keeps a workable width on the last line. Before, the
@@ -2401,7 +2406,7 @@ export function ItemPanel({ itemId }: Props) {
                       return (
                         <span
                           key={t.id}
-                          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium"
+                          className="flex select-none items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium"
                           style={{ backgroundColor: chip.background, color: chip.color }}
                         >
                           <TypeIcon icon={t.icon} size={11} reserve />
@@ -2431,8 +2436,8 @@ export function ItemPanel({ itemId }: Props) {
                   </div>
                 </Field>
 
-                <Field label="Target dates" className="col-span-2">
-                  <div className={cn(WELL, WELL_FIELD)}>
+                <Field label="Target start">
+                  <div className={cn(WELL, WELL_FIELD, 'w-full')}>
                     <CalendarDays size={13} className="shrink-0 text-slate-400" />
                     <input
                       type="date"
@@ -2441,7 +2446,12 @@ export function ItemPanel({ itemId }: Props) {
                       aria-label="Target start"
                       className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                     />
-                    <ArrowRight size={12} className="shrink-0 text-slate-400" />
+                  </div>
+                </Field>
+
+                <Field label="Target end">
+                  <div className={cn(WELL, WELL_FIELD, 'w-full')}>
+                    <CalendarDays size={13} className="shrink-0 text-slate-400" />
                     <input
                       type="date"
                       value={item.targetEndDate ?? ''}
@@ -2452,16 +2462,18 @@ export function ItemPanel({ itemId }: Props) {
                   </div>
                 </Field>
 
-                {/* The promise, beside the plan. A day and not a span: the one date a reader is
-                    held to, and the one "overdue" speaks about. Offered to a card and to an
-                    initiative alike, because a deadline is not a size. */}
-                <Field
-                  label="Due"
-                  className="col-span-2"
-                  hint={item.dueDate ? undefined : 'The day it is promised for, apart from the target window.'}
-                >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <div className={cn(WELL, WELL_FIELD, 'w-[11.5rem] max-w-full')}>
+                {/* The promise gets its own full-width row: its label and explanation fill the
+                    left column while the date and its due/overdue chip sit in the right column
+                    directly beneath Target end. On a phone the row stacks like the other fields. */}
+                <div className="col-span-2 grid grid-cols-2 items-start gap-x-3 phone:grid-cols-1 phone:gap-y-2">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="text-meta font-medium text-slate-600">Due</span>
+                    <span className="max-w-[11rem] text-micro leading-snug text-slate-600">
+                      The day it is promised for, apart from the target window.
+                    </span>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <div className={cn(WELL, WELL_FIELD, 'w-full')}>
                       <CalendarClock size={13} className="shrink-0 text-slate-400" />
                       <input
                         type="date"
@@ -2473,7 +2485,7 @@ export function ItemPanel({ itemId }: Props) {
                     </div>
                     <DueChip item={item} complete={complete} />
                   </div>
-                </Field>
+                </div>
 
                 {/* Where the work lives elsewhere. Two fields, because a link is a label and an
                     address: the label is what the card shows, and the address is what a reader

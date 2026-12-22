@@ -41,7 +41,7 @@ export function DueChip({
       data-due={due.tone}
       data-due-date={due.date}
       title={dueWhy(due)}
-      className={cn('flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-micro ring-1', TONE[due.tone], className)}
+      className={cn('flex shrink-0 select-none items-center gap-1 rounded px-1.5 py-0.5 text-micro ring-1', TONE[due.tone], className)}
     >
       <CalendarClock size={11} className="shrink-0" aria-hidden />
       <span className={labelClassName}>{dueLabel(due)}</span>
