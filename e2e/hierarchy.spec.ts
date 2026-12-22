@@ -123,6 +123,49 @@ test('Add a dependency sits under Depends on, before Waiting on this', async ({ 
   expect(addBox.y + addBox.height).toBeLessThanOrEqual(waitingBox.y)
 })
 
+test('a parented item shows its parent once, with aligned board links, and edits it from Overview', async ({ page }) => {
+  const panel = await hierarchyOf(page, '/app?board=b-atlas&item=st-enterprise-sso')
+
+  // The parent appears only in the chain; no Parent section or edit control lives here.
+  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Parent' })).toHaveCount(0)
+  await expect(panel.getByText('Enterprise SSO', { exact: true })).toHaveCount(1)
+  await expect(panel.getByRole('button', { name: 'Change parent' })).toHaveCount(0)
+  const links = panel.locator('button:has([data-chain-arrow]) [data-board-target]')
+  await expect(links).toHaveCount(2)
+  const rightEdges = await links.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)))
+  expect(Math.abs(rightEdges[0] - rightEdges[1]), 'all ancestor board links end at the same right edge').toBeLessThanOrEqual(1)
+
+  // The parent is edited in Overview, below Priority, with the current parent named.
+  await panel.getByRole('button', { name: 'Overview', exact: true }).click()
+  const picker = panel.locator('[data-parent-picker]')
+  await expect(picker).toHaveAccessibleName(/^Parent: Enterprise SSO/)
+  await picker.click()
+  const list = page.getByRole('listbox', { name: 'Choose a parent' })
+  await expect(list.getByRole('group', { name: 'Objectives' })).toHaveCount(0)
+  await expect(list.locator('[data-parent-option^="objective:"]')).toHaveCount(0)
+  await list.locator('[data-parent-option="initiative:init-trial"]').click()
+  await expect(picker).toHaveAccessibleName(/^Parent: Trial experience/)
+})
+
+test('the parent chain shows an upward trail and leaves a None type blank', async ({ page }) => {
+  const panel = await hierarchyOf(page, '/app?board=b-atlas&item=st-enterprise-sso')
+  const arrows = panel.locator('[data-chain-arrow]')
+  await expect(arrows).toHaveCount(3)
+  await expect(arrows.first()).toHaveAttribute('aria-hidden', 'true')
+  await expect(arrows.first().locator('svg')).toBeVisible()
+
+  // Set the current card to the built-in None type, then return to the chain.
+  await panel.getByRole('button', { name: 'Overview', exact: true }).click()
+  await panel.getByRole('button', { name: /^Type:/ }).click()
+  await panel.getByRole('option', { name: 'None' }).click()
+  await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
+
+  const self = panel.locator('[data-chain-self]')
+  await expect(self).toHaveText('Add SSO for enterprise tenants')
+  await expect(self).not.toContainText('None')
+})
+
 test('an initiative with nothing below it says so, and a card has no breaks-down-into section', async ({ page }) => {
   const empty = await hierarchyOf(page, '/app?board=b-nova&item=init-data-quality')
   await expect(empty.locator('[data-hierarchy-empty]')).toContainText('Nothing below it yet')

@@ -244,7 +244,10 @@ the chosen colour.
 ## The side drawer
 
 Clicking a card or an initiative opens the **side drawer** on the right; the board stays visible
-beside it. The same drawer opens from search, the dashboard, the timeline and the archive.
+beside it. The same drawer opens from search, the dashboard, the timeline and the archive. Its
+header puts the type chip, when the item has one, on the utility row with watch, **Connections**,
+**More** and Close; the title sits below with **Mark blocked** beside it, wraps onto more lines
+when it is long, and an untyped card leaves no blank band for the missing chip.
 
 - **Overview** holds the fields: title, description (a rich editor with a formatting toolbar and
   Markdown shortcuts), status, priority, type, people, tags, target dates, due date, an external
@@ -270,7 +273,13 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   portfolio board, with the **Rolls up to** chain rows directly beneath it in the same table,
   each naming the initiative's type and kind (or the editable objective controls for a root
   initiative). When an item serves no objective its chain, if any, stands alone as **Rolls up
-  to**; with neither there is no **Roll up into** section. **Parent** follows, then the work below. For
+  to**; with neither there is no **Roll up into** section. Its rows carry a subtle upward trail
+  of chevrons and a rail, reading from the current item up toward its root, and the current item's
+  type line is left blank when its type is None. A parented item shows its parent once, as the
+  last ancestor row of that chain, and every ancestor row's board link aligns at the same right
+  edge. Relationships has no separate **Parent** section and no parent or objective controls: the
+  **Parent** selector in Overview is where a parent or objective is chosen, and its **No parent**
+  clears either. A card's selector lists initiatives only; an initiative's also lists objectives. The work below follows. For
   an initiative it reads the work below — progress, the four stages, the risks the health and
   attention rules find, and the planned and actual dates — before the direct children. A flag chip narrows the child
   list to the branches that carry it, with **All children** to reset. A card's Relationships shows its
@@ -280,8 +289,8 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
   its own parent or on anything below it. A link that would close a loop is refused rather than
   corrected. The picker is a searchable list that offers only the items the link would be accepted
   for: active work. An archived or discarded item is not offered as a dependency, and an archived item
-  cannot be given one. The parent picker follows the same rule — only active initiatives are parents,
-  and on a board the menu's picker may also choose from the boards its bands show.
+  cannot be given one. A parent link still points only at an active initiative, and the selector
+  may also choose from the boards its bands show.
   In **Dependencies**, **Depends on** lists what the item waits for, with **Add a dependency**
   directly beneath it; **Waiting on this** follows. A dependency is a plan, not a block. It never
   stops a move, and it clears itself when the item it waits on reaches Done. **Card mentions** are derived from the descriptions: **Mentions** lists

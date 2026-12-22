@@ -176,6 +176,7 @@ export default function App() {
         target?.closest('[data-bulk-menu]') ||
         target?.closest('[data-item-panel]') ||
         target?.closest('[data-item-picker]') ||
+        target?.closest('[data-parent-picker-panel]') ||
         target?.closest('[data-confirm-dialog]') ||
         target?.closest('[data-lane-settings]') ||
         target?.closest('[data-layout-menu]') ||

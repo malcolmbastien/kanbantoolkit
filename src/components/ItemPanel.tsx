@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useItemWarnings } from './item-panel/useItemWarnings'
 import { CardActionsMenu, type CardAction } from './item-panel/CardActionsMenu'
 import { BoardTarget, IconButton, PANEL_LAYER, PlanRow, stageCount, usePanelLayer, whenLabel } from './item-panel/parts'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
 import { Attachments } from './item-panel/Attachments'
-import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, Copy, CornerLeftUp, Flag, Hash, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
+import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp, Copy, Flag, Hash, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
 import {
   archiveOutcome,
   attributedObjectives,
@@ -17,7 +17,7 @@ import {
   lineageOf,
   type Graph,
 } from '@/domain/derive'
-import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiativeTypeById, NONE_TYPE_ID, placementOn, portfolioBoardFor, tagsOf } from '@/domain/board'
+import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiativeTypeById, isInitiativeItem, NONE_TYPE_ID, placementOn, portfolioBoardFor, tagsOf } from '@/domain/board'
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
 import { dueDay, dueLabel, dueState, dueWhy } from '@/domain/due'
@@ -64,7 +64,8 @@ import { PersonAvatar } from './PersonAvatar'
 import { DatePickerPopover } from './DatePickerPopover'
 import { PersonPicker } from './PersonPicker'
 import { ItemPicker } from './ItemPicker'
-import { Field, ObjectiveSection, ParentSection, Section } from './ItemHierarchySections'
+import { Field, ObjectiveSection, Section } from './ItemHierarchySections'
+import { ParentPicker, type ParentOption } from './ParentPicker'
 import type { Item, ItemLogEntry, Stage } from '@/domain/types'
 
 /** Turn chosen `#Title` tokens in a comment into the same stable card links descriptions store. */
@@ -235,7 +236,7 @@ export function ItemPanel({ itemId }: Props) {
   const [typeOpen, setTypeOpen] = useState(false)
   const priorityMenuRef = useRef<HTMLDivElement>(null)
   const typeMenuRef = useRef<HTMLDivElement>(null)
-  const titleRef = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
   const [blockOpen, setBlockOpen] = useState(false)
   // Which warning's affected work is open. Closed by default: the chip row is the summary, and
   // the cards behind a chip are what you ask for, not what you are given.
@@ -478,6 +479,23 @@ export function ItemPanel({ itemId }: Props) {
     }
     clearTitleFocus()
   }, [titleFocusItemId, itemId, item, locked, clearTitleFocus])
+
+  // The title wraps onto as many lines as it needs and grows its own box, so a long title stays
+  // whole inside the narrow drawer instead of scrolling out of sight in a single-line field.
+  useLayoutEffect(() => {
+    const field = titleRef.current
+    if (!field) return
+    const fit = () => {
+      field.style.height = 'auto'
+      // scrollHeight leaves the border out; the field is border-box, so add it back or the last
+      // line can be clipped by a pixel.
+      const border = field.offsetHeight - field.clientHeight
+      field.style.height = `${field.scrollHeight + border}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [item?.title, itemId])
 
   // What this item breaks down into, and the two lists a picker offers. They are derived from the
   // graph, so they are found when it changes — not on every render of the drawer, and not at all
@@ -809,7 +827,6 @@ export function ItemPanel({ itemId }: Props) {
   // "Initiative · Bet" says more about a parent or a chain row than its title alone can.
   const itemKindLabel = (node: Item) =>
     [typeName(node.typeId), initiativeTypeById(boards, node.initiativeTypeId)?.name].filter(Boolean).join(' · ')
-  const parentKind = parent ? itemKindLabel(parent) : ''
 
   /**
    * Take the reader to an item where it actually is: its board, the board's own view, then the
@@ -857,26 +874,49 @@ export function ItemPanel({ itemId }: Props) {
 
   const lineageRows =
     lineage.length > 1
-      ? lineage.map((node) => {
+      ? lineage.map((node, index) => {
           const self = node.id === item.id
           const there = boardOf(node.id)
+          const kindLabel = self && node.typeId === NONE_TYPE_ID ? '' : itemKindLabel(node)
+          const step = (
+            <span
+              aria-hidden
+              data-chain-arrow
+              className="relative flex w-4 shrink-0 items-center justify-center self-stretch text-indigo-400"
+            >
+              {index > 0 && (
+                <span className="absolute left-1/2 top-0 h-[calc(50%-7px)] w-px -translate-x-1/2 bg-indigo-200" />
+              )}
+              {index < lineage.length - 1 && (
+                <span className="absolute bottom-0 left-1/2 h-[calc(50%-7px)] w-px -translate-x-1/2 bg-indigo-200" />
+              )}
+              <ChevronUp size={12} strokeWidth={2.25} className="relative shrink-0" />
+            </span>
+          )
           return self ? (
-            <div key={node.id} className="flex items-center gap-2 bg-slate-50 px-2.5 py-2">
+            <div
+              key={node.id}
+              data-chain-self
+              className="flex items-center gap-2 bg-slate-50 px-2.5 py-2"
+            >
+              {step}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-meta font-semibold text-slate-800">{node.title}</span>
-                <span className="block truncate text-micro text-slate-600">{itemKindLabel(node)}</span>
+                {kindLabel && <span className="block truncate text-micro text-slate-600">{kindLabel}</span>}
               </span>
             </div>
           ) : (
             <button
               key={node.id}
+              data-chain-parent={index === lineage.length - 2 ? node.id : undefined}
               onClick={() => openOrGo(node.id)}
               title={`Open ${node.title}${there ? ` — on ${there.name}` : ''}`}
               className="group flex w-full items-center gap-2 px-2.5 py-2 text-left transition hover:bg-slate-50 pointer-coarse:min-h-11"
             >
+              {step}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-meta text-slate-700">{node.title}</span>
-                <span className="block truncate text-micro text-slate-600">{itemKindLabel(node)}</span>
+                {kindLabel && <span className="block truncate text-micro text-slate-600">{kindLabel}</span>}
               </span>
               <BoardTarget name={there?.name} away={Boolean(there && there.id !== boardId)} />
             </button>
@@ -884,6 +924,58 @@ export function ItemPanel({ itemId }: Props) {
         })
       : null
   const hasObjectiveSection = canServe || lineageObjectives.length > 0
+  const objectiveOptions: ParentOption[] = isInitiative
+    ? objectives.map((objective) => {
+        const period = periods.find((entry) => entry.id === objective.periodId)?.name ?? 'No period'
+        const board = portfolioBoard?.name
+        return {
+          value: `objective:${objective.id}`,
+          kind: 'objective',
+          title: objective.title,
+          meta: ['Objective', period, board].filter(Boolean).join(' · '),
+        }
+      })
+    : []
+  const descendantIds = new Set(descendants(item.id, graph))
+  const mappedRoot = Boolean(isInitiative && attributed.length > 0)
+  const initiativeOptions: ParentOption[] = items
+    .filter((entry) => !entry.archived && entry.id !== item.id && !descendantIds.has(entry.id) && isInitiativeItem(entry, issueTypes))
+    .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
+    .map((entry) => {
+      const kind = initiativeTypeById(boards, entry.initiativeTypeId)?.name
+      const there = boardOf(entry.id)?.name
+      return {
+        value: `initiative:${entry.id}`,
+        kind: 'initiative',
+        title: entry.title,
+        meta: [typeName(entry.typeId), kind, there].filter(Boolean).join(' · '),
+        disabled: mappedRoot,
+        disabledReason: mappedRoot ? 'This initiative serves an objective. Choose No parent first to clear it.' : undefined,
+      }
+    })
+  const parentOptions = [...objectiveOptions, ...initiativeOptions]
+  const parentValue = attributed[0]
+    ? `objective:${attributed[0].id}`
+    : parent
+      ? `initiative:${parent.id}`
+      : null
+  const chooseParent = (next: string | null) => {
+    if (!next) {
+      if (attributed[0]) setAttribution(item.id, attributed[0].id, false)
+      if (parent) setParent(item.id, null)
+      return
+    }
+    const [kind, id] = next.split(':')
+    if (!id) return
+    if (kind === 'objective') {
+      if (parent) setParent(item.id, null)
+      setAttribution(item.id, id, true)
+      return
+    }
+    if (attributed[0]) setAttribution(item.id, attributed[0].id, false)
+    setParent(item.id, id)
+  }
+
 
   /**
    * The initiative's health, as warnings a reader can act on.
@@ -1630,26 +1722,52 @@ export function ItemPanel({ itemId }: Props) {
         'handheld:z-[46]',
       )}
     >
-      {/* ---- Header: the controls, what it is, what it is called, and the three views ----
-          The row of controls is the one thing a short window (a phone on its side) keeps pinned:
-          there the whole panel scrolls, and what it is, its title and its tabs go with the body. */}
+      {/* ---- Header: the utility row (what it is plus controls), the title with its block
+          action, and the three views ----
+          The utility row is the one thing a short window (a phone on its side) keeps pinned:
+          there the whole panel scrolls, and the title, its block callout and tabs go with the
+          body. Type joins the utility row so an untyped card never leaves a blank band above its
+          title; Mark blocked joins the title row so it stays beside the heading either way. */}
       <div data-panel-start tabIndex={-1} className="shrink-0 bg-surface px-4 pt-3 outline-none short:sticky short:top-0 short:z-10 short:pb-1">
         <div className="flex items-center gap-2">
-          {/* A drawer opened from somewhere that is not the board can take the reader to the
-              cell; that is the one thing this header has to offer besides the card itself. */}
-          {somewhereToGo && (
-            <button
-              type="button"
-              onClick={() => goTo(item.id)}
-              title={`Open this card on ${itemBoard?.name ?? 'its board'}`}
-              className="tap group flex shrink-0 items-center"
-            >
-              <span className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-micro font-semibold text-indigo-700 transition group-hover:bg-indigo-100">
-                <SquareArrowOutUpRight size={12} aria-hidden /> Open on board
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            {/* A drawer opened from somewhere that is not the board can take the reader to the
+                cell; that is the one thing this header has to offer besides the card itself. */}
+            {somewhereToGo && (
+              <button
+                type="button"
+                onClick={() => goTo(item.id)}
+                title={`Open this card on ${itemBoard?.name ?? 'its board'}`}
+                aria-label="Open on board"
+                className="tap group flex shrink-0 items-center"
+              >
+                <span className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-micro font-semibold text-indigo-700 transition group-hover:bg-indigo-100">
+                  <SquareArrowOutUpRight size={12} aria-hidden />{' '}
+                  <span className="handheld:hidden">Open on board</span>
+                </span>
+              </button>
+            )}
+            {type.id !== NONE_TYPE_ID && (
+              <span
+                data-panel-type
+                className="min-w-0 truncate rounded-md px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide"
+                style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
+              >
+                {type.name}
               </span>
-            </button>
-          )}
-          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            )}
+            {/* A chip that repeats the board behind the panel says nothing, so it is not drawn.
+                When the card is somewhere else, it is the first thing worth saying. */}
+            {itemBoard && itemBoard.id !== boardId && (
+              <span
+                className="min-w-0 truncate rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-600"
+                title={`This card is on ${itemBoard.name}.`}
+              >
+                On {itemBoard.name}
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">
             <IconButton
               title={watching ? 'Watching — stop watching this item' : 'Watch this item'}
               active={watching}
@@ -1723,33 +1841,29 @@ export function ItemPanel({ itemId }: Props) {
         />
       </div>
       <header className="shrink-0 border-b border-slate-200 px-4 pb-3">
-
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          {type.id !== NONE_TYPE_ID && (
-            <span
-              data-panel-type
-              className="min-w-0 truncate rounded-md px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide"
-              style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
-            >
-              {type.name}
-            </span>
-          )}
-          {/* A chip that repeats the board behind the panel says nothing, so it is not drawn.
-              When the card is somewhere else, it is the first thing worth saying. */}
-          {itemBoard && itemBoard.id !== boardId && (
-            <span
-              className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-600"
-              title={`This card is on ${itemBoard.name}.`}
-            >
-              On {itemBoard.name}
-            </span>
-          )}
+        {/* The title is the panel's heading: the one thing at the size the reading happens at,
+            with Mark blocked beside it rather than in a row of its own above. */}
+        <div className="mt-2 flex items-start gap-2">
+          <textarea
+            ref={titleRef}
+            rows={1}
+            value={item.title}
+            disabled={locked}
+            onFocus={() => startTextEdit(item.id, 'title', item.title)}
+            onBlur={() => endTextEdit('title')}
+            onChange={(e) => setItemFields(item.id, { title: e.target.value.replace(/[\r\n]+/g, ' ') })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault()
+            }}
+            aria-label="Title"
+            className="block min-w-0 flex-1 resize-none overflow-hidden break-words rounded-lg border border-transparent bg-transparent p-0 text-heading font-semibold leading-snug text-slate-900 transition hover:border-slate-200 focus:border-indigo-300 focus:outline-none pointer-coarse:min-h-11"
+          />
           {!locked && !item.blocked && (
             <button
               type="button"
               onClick={() => setBlockOpen((o) => !o)}
               aria-expanded={blockOpen}
-              className="tap group ml-auto flex shrink-0 items-center justify-end"
+              className="tap group flex shrink-0 items-center justify-end"
             >
               <span
                 className={cn(
@@ -1764,18 +1878,6 @@ export function ItemPanel({ itemId }: Props) {
             </button>
           )}
         </div>
-
-        {/* The title is the panel's heading: the one thing at the size the reading happens at. */}
-        <input
-          ref={titleRef}
-          value={item.title}
-          disabled={locked}
-          onFocus={() => startTextEdit(item.id, 'title', item.title)}
-          onBlur={() => endTextEdit('title')}
-          onChange={(e) => setItemFields(item.id, { title: e.target.value })}
-          aria-label="Title"
-          className="mt-2 w-full rounded-lg border border-transparent bg-transparent text-heading font-semibold leading-snug text-slate-900 transition hover:border-slate-200 focus:border-indigo-300 focus:outline-none pointer-coarse:min-h-11"
-        />
 
         {!archived && item.blocked && (
           <div
@@ -2069,22 +2171,6 @@ export function ItemPanel({ itemId }: Props) {
               </section>
             )}
 
-            {/* The parent card leads into the work it rolls up to, above the main properties
-                card with the fields and controls. */}
-            {parent && (
-              <button
-                type="button"
-                onClick={() => setTab('hierarchy')}
-                title="Parent and relationships"
-                className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left ring-1 ring-slate-200 transition hover:bg-slate-100 pointer-coarse:min-h-11"
-              >
-                <CornerLeftUp size={14} className="shrink-0 text-slate-400" />
-                <span className="shrink-0 text-micro font-medium text-slate-500">Parent</span>
-                <span className="min-w-0 flex-1 truncate text-meta font-medium text-slate-800">{parent.title}</span>
-                <span className="shrink-0 text-micro font-medium text-indigo-600">Relationships</span>
-              </button>
-            )}
-
             {/* The properties, grouped the way they are read: what state it is in, who has it,
                 what it is worth, and when it is wanted. */}
             <section data-overview-properties className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
@@ -2224,6 +2310,19 @@ export function ItemPanel({ itemId }: Props) {
                     </div>
                   </Field>
                 )}
+
+                <Field
+                  label="Parent"
+                  className="col-span-2"
+                  bare
+                  hint={
+                    mappedRoot
+                      ? `Serves ${attributed[0]?.title ?? 'an objective'}. Choose No parent to clear the objective before picking an initiative.`
+                      : undefined
+                  }
+                >
+                  <ParentPicker value={parentValue} options={parentOptions} onChange={chooseParent} />
+                </Field>
 
                 {isInitiative && (
                   <Field label="Kind" className="col-span-2" bare>
@@ -2751,12 +2850,10 @@ export function ItemPanel({ itemId }: Props) {
               canServe={canServe}
               attributed={attributed}
               lineageObjectives={lineageObjectives}
-              objectives={objectives}
               periods={periods}
               keyResults={keyResults}
               portfolioBoard={portfolioBoard}
               onPortfolioBoard={onPortfolioBoard}
-              onSetAttribution={(objectiveId, on) => setAttribution(item.id, objectiveId, on)}
               onShowObjective={showObjective}
               chain={lineageRows}
             />
@@ -2773,24 +2870,6 @@ export function ItemPanel({ itemId }: Props) {
                 </div>
               </Section>
             )}
-
-            {/* The direct parent, called out on its own after the objective and its chain: it is
-                the one relationship a card has, and the one thing about it you can change. The
-                whole chain is above it. */}
-            <ParentSection
-              item={item}
-              parent={parent}
-              parentKind={parentKind}
-              graph={graph}
-              issueTypes={issueTypes}
-              boardNameOf={(id) => boardOf(id)?.name}
-              attributed={attributed}
-              onSetParent={(parentId) => setParent(item.id, parentId)}
-              onClearObjective={() => {
-                if (attributed[0]) setAttribution(item.id, attributed[0].id, false)
-              }}
-              onOpenParent={close}
-            />
 
             {/* The reading of the work below: progress and its risk chips sit directly above the
                 direct children they narrow. Planned dates follow the children. */}
@@ -3299,7 +3378,7 @@ function ColumnControl({ itemId, boardId, disabled }: { itemId: string; boardId:
             <div
               role="listbox"
               aria-label="Column"
-              className="absolute left-0 z-20 mt-1 max-h-72 w-max min-w-full max-w-[18rem] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
+              className="absolute right-0 z-20 mt-1 max-h-72 w-max min-w-full max-w-[min(18rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
             >
               {columns.map((column) => (
                 <button

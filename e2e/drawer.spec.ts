@@ -27,6 +27,90 @@ test('a title edited in the drawer is the card’s title', async ({ page }) => {
   await expect(card(page, id)).toContainText('Renamed where a person renames it')
 })
 
+test('the drawer header keeps the type, title, controls and block action in two tidy rows', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const boxes = () =>
+    panel.evaluate((root) => {
+      const box = (selector: string) => {
+        const el = root.querySelector(selector)
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { x: r.x, y: r.y, width: r.width, height: r.height, cy: r.y + r.height / 2 }
+      }
+      const blockEl = [...root.querySelectorAll('button')].find((el) =>
+        el.textContent?.includes('Mark blocked'),
+      )
+      const boxOf = (el: Element | null | undefined) => {
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { x: r.x, y: r.y, width: r.width, height: r.height, cy: r.y + r.height / 2 }
+      }
+      return {
+        type: box('[data-panel-type]'),
+        connections: box('[data-item-connections]'),
+        close: box('button[title="Close"], button[aria-label="Close"]'),
+        title: box('textarea[aria-label="Title"]'),
+        block: boxOf(blockEl),
+      }
+    })
+
+  const typed = await boxes()
+  expect(typed.type).not.toBeNull()
+  // The type sits in the utility row with the controls, not on a reserved row of its own.
+  expect(Math.abs(typed.type!.cy - typed.connections!.cy)).toBeLessThanOrEqual(2)
+  // Mark blocked shares the title row.
+  expect(Math.abs(typed.title!.cy - typed.block!.cy)).toBeLessThanOrEqual(2)
+  const topGap = typed.title!.y - (typed.close!.y + typed.close!.height)
+  expect(topGap, 'the title sits just below the utility row').toBeLessThanOrEqual(16)
+
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const parsed = JSON.parse(localStorage.getItem(key)!) as {
+      state: { items: Array<{ id: string; typeId: string }> }
+    }
+    parsed.state.items.find((entry) => entry.id === 'st-signup-rebuild')!.typeId = 't-none'
+    localStorage.setItem(key, JSON.stringify(parsed))
+  })
+  await page.reload()
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const untyped = await boxes()
+  expect(untyped.type).toBeNull()
+  // With no type the title starts at the same place and the block action keeps its title row:
+  // there is no blank band where a type chip would have been.
+  expect(Math.abs(untyped.title!.y - typed.title!.y)).toBeLessThanOrEqual(2)
+  expect(Math.abs(untyped.title!.cy - untyped.block!.cy)).toBeLessThanOrEqual(2)
+})
+
+test('a long title wraps onto multiple lines in the drawer instead of being cut off', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const title = panel.getByLabel('Title')
+  const long = 'A deliberately long card title that needs more than one line inside the narrow side drawer so every word stays visible'
+  await title.fill(long)
+
+  const metrics = await title.evaluate((el) => {
+    const field = el as HTMLTextAreaElement
+    return {
+      height: field.getBoundingClientRect().height,
+      scrollHeight: field.scrollHeight,
+      clientHeight: field.clientHeight,
+      scrollWidth: field.scrollWidth,
+      clientWidth: field.clientWidth,
+    }
+  })
+  expect(metrics.height, 'the field grows beyond a single line').toBeGreaterThan(40)
+  expect(metrics.scrollHeight, 'no wrapped line is clipped vertically').toBeLessThanOrEqual(metrics.clientHeight + 1)
+  expect(metrics.scrollWidth, 'no part of the title runs off the side').toBeLessThanOrEqual(metrics.clientWidth + 1)
+
+  // The wrapped title is what the card keeps after the drawer closes and reopens.
+  await closeDrawer(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await expect(panel.getByLabel('Title')).toHaveValue(long)
+})
+
 test('a description is one rich editor, and the toolbar formats in place', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
@@ -231,6 +315,35 @@ test('a field is as wide as what it holds, and its chips stay inside it', async 
   expect((await picker.boundingBox())!.width).toBeGreaterThanOrEqual(100)
 })
 
+test('the Column dropdown stays inside the window with a long column name', async ({ page }) => {
+  await openBoard(page)
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: { lanes?: Array<{ boardId?: string; name?: string }> }
+    }
+    const lane = parsed.state?.lanes?.find((entry) => entry.boardId === 'b-atlas' && entry.name === 'In Progress')
+    if (!lane) return false
+    lane.name = 'A very long column name that forces the selector wider'
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await panel.getByRole('button', { name: /^Column:/ }).click()
+  const list = page.getByRole('listbox', { name: 'Column' })
+  await expect(list).toBeVisible()
+  const box = (await list.boundingBox())!
+  const panelBox = (await panel.boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(box.x).toBeGreaterThanOrEqual(panelBox.x)
+  expect(box.x + box.width, 'the Column menu stays inside the window').toBeLessThanOrEqual(viewport.width)
+})
+
 test('a due date set in the drawer is on the card, and says how late it is', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
@@ -381,19 +494,30 @@ test('a pip on an initiative opens the child and brings it into view', async ({ 
   }).toBe(true)
 })
 
-test('Overview keeps a compact parent line that opens Relationships', async ({ page }) => {
+test('Overview puts the Parent field below Priority, with the parent named in a picker', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
 
-  const line = panel.getByTitle('Parent and relationships')
-  await expect(line).toContainText('Signup redesign')
-  const lineBox = (await line.boundingBox())!
-  const propertiesBox = (await panel.locator('[data-overview-properties]').boundingBox())!
-  expect(lineBox.y, 'the parent card sits above the main properties card').toBeLessThan(propertiesBox.y)
-  await line.click()
-  await expect(panel.getByRole('button', { name: 'Relationships', exact: true })).toHaveClass(/text-indigo-600/)
-  await expect(panel.getByRole('heading', { name: 'Parent' })).toBeVisible()
+  await expect(panel.getByTitle('Parent and relationships')).toHaveCount(0)
+  const priority = (await panel.getByText('Priority', { exact: true }).boundingBox())!
+  const parent = (await panel.getByText('Parent', { exact: true }).boundingBox())!
+  expect(parent.y, 'the Parent field sits below Priority').toBeGreaterThan(priority.y)
+  const picker = panel.locator('[data-parent-picker]')
+  await expect(picker).toHaveAccessibleName(/^Parent: Signup redesign/)
+  await expect(picker).toContainText('Signup redesign')
+  await expect(picker).toContainText('Initiative')
+
+  await picker.click()
+  const list = page.getByRole('listbox', { name: 'Choose a parent' })
+  await expect(list).toBeVisible()
+  // A card cannot serve an objective, so objective choices are not shown at all.
+  await expect(list.getByRole('group', { name: 'Objectives' })).toHaveCount(0)
+  await expect(list.locator('[data-parent-option^="objective:"]')).toHaveCount(0)
+  await expect(list.getByRole('group', { name: 'Initiatives' })).toBeVisible()
+  await expect(list.locator('[data-parent-option="initiative:init-trial"]')).toContainText(
+    'Initiative · Team Atlas',
+  )
 })
 
 test('the drawer More menu pops up without moving the drawer', async ({ page }) => {
@@ -434,15 +558,15 @@ test('the drawer More menu pops up without moving the drawer', async ({ page }) 
   await expect(menu).toHaveCount(0)
 })
 
-test('a parent set in the drawer is the card’s lineage', async ({ page }) => {
+test('a parent chosen in Overview is the card’s lineage', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
 
-  await page.getByRole('button', { name: 'Relationships', exact: true }).click()
-  await page.getByRole('button', { name: 'Change parent' }).click()
-  // The parent editor is the last select in the panel; the only other one is the type.
-  await page.locator('select').last().selectOption({ label: 'Trial experience' })
-  await page.getByRole('button', { name: 'Set parent' }).click()
+  const picker = page.locator('[data-parent-picker]')
+  await picker.click()
+  const list = page.getByRole('listbox', { name: 'Choose a parent' })
+  await list.locator('[data-parent-option="initiative:init-trial"]').click()
+  await expect(picker).toHaveAccessibleName(/^Parent: Trial experience/)
   await closeDrawer(page)
 
   await expect(card(page, id)).toContainText('Trial experience')
@@ -662,7 +786,7 @@ test('New child card makes a card under the initiative, with the parent already 
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('New card')
-  await expect(panel.getByTitle('Parent and relationships')).toContainText('Billing migration')
+  await expect(panel.locator('[data-parent-picker]')).toHaveAccessibleName(/^Parent: Billing migration/)
 
   // Name it and close: on the board it sits in the drop cell, saying what it rolls up to.
   await panel.getByLabel('Title').fill('Child from the menu')

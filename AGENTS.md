@@ -142,8 +142,11 @@ task-master list            # terminal 2
 - **Hierarchy is generic and structural.** A card has at most one parent (`setParent`
   enforces it). `depth` is derived — never add a `level` field. Because a parent is always an
   initiative, only an initiative has a **Breaks down into** section in Relationships; a card never
-  breaks down into anything. When an item has a parent, the drawer's **Overview** puts the compact
-  **Parent** card above the main properties card; choosing it opens Relationships.
+  breaks down into anything. The drawer's **Overview** puts a **Parent** selector below Priority:
+  a searchable dropdown over every applicable objective or initiative with what each is and where
+  it lives (a card lists initiatives only, since a card cannot serve an objective); it names the
+  current parent or objective, offers **No parent**, and is the one place a parent or objective is
+  chosen.
 - **The inbox is watched work plus notices addressed to the reader.** A watch is a subscription to an
   item after a position (`item_watch.since_seq`); a mention in a comment or description, an
   assignment and a removal are addressed to the named person directly, through
@@ -295,7 +298,11 @@ task-master list            # terminal 2
   title carries **Blocked**, the blocker reason when recorded, and **Unblock** while editable,
   staying above the tabs on every tab; the warning summary counts and lists only the remaining
   findings, never a duplicate **Blocked** row. Without a reason there is no empty line; archived
-  items draw neither callout nor warnings.
+  items draw neither callout nor warnings. The drawer header is two rows: the utility row holds the
+  type chip when present beside the board chip and watch, **Connections**, **More** and Close, and
+  the title row holds the heading with **Mark blocked** beside it; the title is a wrapping,
+  auto-growing field rather than a clipped single line, and an untyped card never reserves a blank
+  band for a type chip.
 - **A due date is one day and a promise; the target dates are the plan.** `Item.dueDate` is the
   single day a reader holds the work to, and the one "overdue" speaks about (the filters, the
   card chip, My work, the dashboard). `targetStartDate`/`targetEndDate` stay the window a management
@@ -367,10 +374,14 @@ task-master list            # terminal 2
   initiative's percentage is its own rollup. In the drawer's **Relationships** tab a connected
   objective leads as one rounded **Roll up into** table: an indigo target row labelled **Objective**
   with title, period and board, the **Rolls up to** chain rows directly beneath it in the same
-  table (each naming its issue type and kind), then **Parent** — editable for a root initiative,
-  a read-only link for a card or nested initiative, and absent altogether when nothing is served;
-  with no objective the chain alone stands as **Rolls up to**, and with no parent chain **Rolls
-  up to** is omitted. The risk chips under **Progress below** carry no **Needs attention** heading
+  table (each naming its issue type and kind); with no objective the chain alone stands as **Rolls
+  up to**, and with no parent chain **Rolls up to** is omitted. A parented item shows its parent
+  once, as the last ancestor row of that chain, and every ancestor row's board link aligns at the
+  same right edge; Relationships has no separate **Parent** section and no parent or objective
+  controls, since the **Parent** selector in Overview is where either is chosen, and its
+  **No parent** clears either. A card's selector omits objectives because a card cannot serve
+  one; a mapped root lists initiatives disabled with the reason to choose **No parent** before
+  picking one. The risk chips under **Progress below** carry no **Needs attention** heading
   and sit directly above **Breaks down into**; **Planned dates** follows the children. Relationships
   uses no leading decorative dots: **Breaks down into** is one flat list in stage order whose rows
   carry type and current-status badges, and dependency rows keep their status badge.

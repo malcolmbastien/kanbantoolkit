@@ -12,9 +12,9 @@ An initiative mapped to an objective SHALL NOT be given a parent initiative.
 
 #### Scenario: The drawer refuses a mapped initiative
 
-- **WHEN** a person opens the Parent section of an initiative that serves an objective
-- **THEN** it explains that the initiative stays top-level and offers to clear the objective
-- **AND** it does not draw a parent picker with no candidates
+- **WHEN** a person opens Overview for an initiative that serves an objective
+- **THEN** the Parent field names that objective with its period and board
+- **AND** initiatives in the selector are disabled with a reason to choose No parent first
 
 #### Scenario: The card menu does not start a dead pick
 
@@ -34,9 +34,9 @@ An initiative that no longer serves an objective SHALL be eligible for a parent,
 
 #### Scenario: Clearing the objective
 
-- **WHEN** a person clears a mapped initiative's objective
-- **THEN** the parent picker opens with the initiatives that can be its parent
-- **AND** the initiative can then be rolled up under one of them
+- **WHEN** a person chooses No parent in a mapped initiative's Overview Parent selector
+- **THEN** its objective clears and the Parent field reads Choose a parent
+- **AND** initiatives in the selector become selectable
 
 ### Requirement: A nested initiative does not also serve an objective
 
@@ -143,10 +143,9 @@ empty **Breaks down into** section, saying nothing sits there yet.
 
 The **Relationships** tab SHALL show a connected objective as one rounded **Roll up into** table:
 an indigo target row labelled **Objective** with title, period and portfolio board, then the
-**Rolls up to** chain rows in the same table, each naming its issue type and kind, then
-**Parent**. A root initiative keeps its editable picker, key results and progress; a card or
-nested initiative shows an inherited objective as a link. With no objective, the chain alone
-stands as **Rolls up to**.
+**Rolls up to** chain rows in the same table, each naming its issue type and kind. A root
+initiative keeps its key results and progress; a card or nested initiative shows an inherited
+objective as a link. With no objective, the chain alone stands as **Rolls up to**.
 
 #### Scenario: A card with an inherited objective
 
@@ -160,7 +159,12 @@ stands as **Rolls up to**.
 
 - **WHEN** a person opens Relationships for a nested initiative whose chain serves no objective
 - **THEN** no Roll up into section is drawn
-- **AND** the chain stands alone as Rolls up to above Parent
+- **AND** the chain stands alone as Rolls up to
+
+#### Scenario: No objective dropdown
+
+- **WHEN** a person opens Relationships for any item
+- **THEN** no Choose an objective or Change objective control is drawn there
 
 ### Requirement: Relationship rows name their kinds and risk chips carry no heading
 
@@ -213,14 +217,83 @@ keep their status badge.
 - **THEN** no leading dot is drawn
 - **AND** dependency rows keep their status badge
 
-### Requirement: The drawer Overview leads with the parent card
+### Requirement: The roll-up chain reads upward and leaves None type blank
 
-When an item has a parent, its side drawer's **Overview** tab SHALL place the compact **Parent**
-card above the main properties card with the fields and controls, and below any warnings heading
-the tab. Choosing the parent card SHALL open **Relationships** as before.
+In the **Rolls up to** / **Roll up into** chain, each row SHALL show a subtle, aria-hidden upward
+chevron and connecting rail marking the parent-child climb toward the root. When the current
+item's type is the built-in None, its chain row SHALL omit the type line rather than printing
+**None**. The decoration SHALL NOT change clickable ancestor rows, board chips or chain text.
 
-#### Scenario: Opening Overview for a child item
+#### Scenario: A chain of ancestors and the current item
 
-- **WHEN** a person opens Overview for a card or nested initiative with a parent
-- **THEN** the compact Parent card stands above the main properties card
-- **AND** choosing it opens Relationships
+- **WHEN** a person opens Relationships for an item with a parent
+- **THEN** every chain row shows an upward chevron with a rail between consecutive rows
+- **AND** the current item's row shows its title
+
+#### Scenario: The current item has type None
+
+- **WHEN** the current card's type is None and Relationships is shown
+- **THEN** its chain row leaves the type line blank
+- **AND** no None label is printed in that row
+
+### Requirement: Overview puts the Parent selector below Priority
+
+The card drawer's **Overview** SHALL place a **Parent** field directly below the Priority/Type
+row in the properties grid. It SHALL render a dropdown selector naming the current parent
+initiative or objective with its metadata, or **Choose a parent** when none is set.
+
+#### Scenario: A card or initiative with a parent
+
+- **WHEN** a person opens Overview for an item with a parent
+- **THEN** the Parent field sits below Priority
+- **AND** its selector names the parent initiative with its kind and board
+
+#### Scenario: A mapped initiative
+
+- **WHEN** a person opens Overview for an initiative that serves an objective
+- **THEN** the Parent selector names that objective with its period and board
+
+### Requirement: The Parent selector unifies initiatives and objectives
+
+The Overview Parent selector SHALL be a searchable dropdown. An initiative's selector groups
+**Objectives** and **Initiatives**; a card's lists **Initiatives** only, with no Objectives group,
+because a card cannot serve an objective. Options SHALL name what they are and where they live.
+**No parent** clears the choice; invalid choices stay listed, disabled with the reason, and
+selecting an objective or initiative sets that relationship.
+
+#### Scenario: Reading the choices
+
+- **WHEN** a person opens the Parent selector for an initiative
+- **THEN** Objectives and Initiatives each have a group
+- **AND** each option states what it is and where it lives
+- **AND** No parent is offered
+
+#### Scenario: A card's choices
+
+- **WHEN** a person opens the Parent selector for a card
+- **THEN** no Objectives group or objective option is shown
+- **AND** the Initiatives group and No parent remain
+
+#### Scenario: An invalid choice
+
+- **WHEN** the item is a mapped root initiative
+- **THEN** initiatives are disabled with the reason to choose No parent first
+
+#### Scenario: Selecting either kind
+
+- **WHEN** a root initiative chooses an objective and later an initiative (after No parent)
+- **THEN** the objective sets Roll up into and the initiative sets the decomposition parent
+
+### Requirement: A parented item shows its parent once and aligns board links
+
+With a parent, **Relationships** SHALL show it only as the last ancestor row of the chain, with
+no separate **Parent** section or parent-edit controls there. Every ancestor row's board link
+SHALL align at the same right edge. Changing a parent or objective happens in the Overview
+**Parent** selector.
+
+#### Scenario: A parented card
+
+- **WHEN** a person opens Relationships for a card or nested initiative with a parent
+- **THEN** the parent appears once in the ancestor chain
+- **AND** no Parent heading or Change parent control is drawn
+- **AND** all ancestor board links end at the same right edge

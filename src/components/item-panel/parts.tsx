@@ -120,9 +120,9 @@ export function IconButton({
  * board at all says so with the same dash the rest of the panel uses.
  */
 export function BoardTarget({ name, away }: { name?: string; away: boolean }) {
-  if (!away) return <span className="shrink-0 max-w-[45%] truncate text-micro text-slate-600">{name ?? '—'}</span>
+  if (!away) return <span data-board-target className="shrink-0 max-w-[45%] truncate text-micro text-slate-600">{name ?? '—'}</span>
   return (
-    <span className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 text-micro font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200 transition group-hover:bg-indigo-100 group-hover:ring-indigo-300">
+    <span data-board-target className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 text-micro font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200 transition group-hover:bg-indigo-100 group-hover:ring-indigo-300">
       <span className="min-w-0 truncate">{name}</span>
       <ArrowRight size={11} className="shrink-0" />
     </span>

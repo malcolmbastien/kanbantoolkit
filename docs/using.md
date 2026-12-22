@@ -308,13 +308,15 @@ one up for **High**, a dash for **Medium**, one down for **Low**, in stronger to
 The Mini tile draws no priority mark; hovering or focusing it shows the priority in the reading
 layer.
 
-Choose a card to open its panel. **More** at the top of the drawer opens a small anchored menu for
+Choose a card to open its panel. The drawer header keeps the card's type beside the controls
+(watch, **Connections**, **More** and Close), with the title on the next row and **Mark blocked**
+beside it; a long title wraps onto as many lines as it needs, and a card with no type simply
+starts with its title, with no empty band where the type would be. **More** at the top of the drawer opens a small anchored menu for
 **Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
-back to **More**. **Overview** leads with a compact parent card when the item rolls
-up to an initiative; below it sit the fields — status and column, then priority and type sharing one
-row, then people, tags, target dates, the day the work is due and an external link to where the work
-lives elsewhere — followed by the
+back to **More**. **Overview** sits the fields — status and column, then priority and type sharing
+one row, then **Parent**, then people, tags, target dates, the day the work is due and an external
+link to where the work lives elsewhere — followed by the
 description (a rich editor with a formatting toolbar). The creator is recorded and is not editable.
 Select words in the description and the toolbar formats them in place while the field still stores Markdown. Markdown shortcuts work as you
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``
@@ -330,7 +332,7 @@ the target’s current stage — Backlog, Not Started, In Progress or Done — u
 another board, a deleted target keeps its saved label without a status badge, and a card archived
 later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
 the bottom of that tab; **Relationships** leads with a **Roll up into** table holding the connected objective and its
-**Rolls up to** chain, then the parent, the work below, dependencies and
+**Rolls up to** chain — each ancestor row with its board link aligned at the right — then the work below, dependencies and
 **Card mentions** — the cards this description references and the cards whose descriptions
 reference this one, with the matching sentence as context; **Flow & History** is the
 card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when.
@@ -410,10 +412,14 @@ done.
 
 Its **section** — Backlog, Not Started, In Progress, Done — is derived from that rollup; the **cell**
 inside the section is where a person arranged it. Dragging an initiative moves it within its section.
-Its parent is set from **Change parent** in the panel or **Set parent…** in the card menu. **Set
-parent…** accepts any visible initiative the hierarchy rule allows, including a linked band's
-initiative on a programme board. While a parent or child pick is running, the card menu stays closed
-until the pick finishes, Escape cancels it, or its Cancel button ends it.
+Its parent or objective is set from the **Parent** selector below Priority in Overview, or an
+initiative parent from **Set parent…** in the card menu. The Overview selector is a searchable
+dropdown grouped into **Objectives** and **Initiatives** for initiatives (a card lists only
+**Initiatives**, since cards cannot serve objectives), each naming what it is with its period and
+board or its kind and board; it lists all applicable choices (disabled choices say why) and offers
+**No parent** to clear either. **Set parent…** accepts any visible initiative the hierarchy rule allows,
+including a linked band's initiative on a programme board. While a parent or child pick is running,
+the card menu stays closed until the pick finishes, Escape cancels it, or its Cancel button ends it.
 
 ## The views
 
