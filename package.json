@@ -55,7 +55,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",
-    "@aws-sdk/s3-request-presigner": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1191.0",
     "@hono/node-server": "^2.1.13",
     "@tiptap/pm": "^3.35.3",
     "@tiptap/react": "^3.35.3",
