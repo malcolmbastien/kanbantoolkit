@@ -928,8 +928,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     // the Blocked badge alone carries the top-right corner and the triangle would be a second answer.
     const summaryWarnings = blocked ? [] : attention(false)
     // The foot is a line, not a band: at this level a rule and a second surface under two lines of
-    // card cost more than the date and the faces they frame. It is marked as the foot only when it
-    // holds something.
+    // card cost more than the date and the faces they frame. It is drawn only when it holds
+    // something, so a bare title never ends in an empty band.
     const summaryFoot = Boolean(item.dueDate) || assignees.length > 0 || Boolean(exitCriteria)
     const summaryTone = summaryWarnings.some((warning) => warning.tone === 'risk') ? 'risk' : 'watch'
     const summaryWarningLabel = summaryWarnings.map((warning) => warning.why ?? warning.label).join(' · ')
@@ -1087,23 +1087,25 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           </div>
         )}
 
-        <div
-          data-card-footer={summaryFoot ? '' : undefined}
-          className={cn(
-            'mt-auto flex items-center justify-between gap-2 border-t px-3 pb-2 pt-2',
-            blocked ? 'border-rose-200' : 'border-slate-100',
-          )}
-        >
-          {/* The due date sits at the foot, where the Full card puts it, and the people stay on
-              the right, so scanning down the column reads the same shape at either level. Summary
-              carries no warning words: a small triangle above marks their presence, and Full is
-              where each one explains itself. */}
-          <div className="flex min-w-0 flex-wrap items-center gap-1">
-            <ExitCriteriaChip progress={exitCriteria} className={MARK} />
-            <DueChip item={item} complete={complete} className={MARK} />
+        {summaryFoot && (
+          <div
+            data-card-footer
+            className={cn(
+              'mt-auto flex items-center justify-between gap-2 border-t px-3 pb-2 pt-2',
+              blocked ? 'border-rose-200' : 'border-slate-100',
+            )}
+          >
+            {/* The due date sits at the foot, where the Full card puts it, and the people stay on
+                the right, so scanning down the column reads the same shape at either level. Summary
+                carries no warning words: a small triangle above marks their presence, and Full is
+                where each one explains itself. */}
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
+              <ExitCriteriaChip progress={exitCriteria} className={MARK} />
+              <DueChip item={item} complete={complete} className={MARK} />
+            </div>
+            <CardPeople people={assignees} small />
           </div>
-          <CardPeople people={assignees} small />
-        </div>
+        )}
         {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
       </div>
     )

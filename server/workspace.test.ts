@@ -626,6 +626,30 @@ describe('writing one item', () => {
     expect(((await cleared.json()) as { item: Item }).item.dueDate).toBeUndefined()
   })
 
+  it('refuses a changed target window that runs backwards', async () => {
+    const { request, patch, cookie } = await writer()
+    const created = await patch('i-card', {
+      baseRev: 0,
+      item: card({ targetStartDate: '2026-12-01', targetEndDate: '2026-12-15' }),
+    })
+    expect(created.status).toBe(200)
+    const stored = (await created.json()) as { item: Item }
+    expect(stored.item).toMatchObject({ targetStartDate: '2026-12-01', targetEndDate: '2026-12-15' })
+
+    const reversed = await patch('i-card', {
+      baseRev: stored.item.rev,
+      item: { ...stored.item, targetStartDate: '2026-12-20' },
+    })
+    expect(reversed.status).toBe(422)
+    expect(((await reversed.json()) as { error: string }).error).toContain('target start must be on or before target end')
+
+    const body = (await (await request('/api/workspace', { headers: { cookie } })).json()) as Workspace
+    expect(body.items.find((item) => item.id === 'i-card')).toMatchObject({
+      targetStartDate: '2026-12-01',
+      targetEndDate: '2026-12-15',
+    })
+  })
+
   it('stores an external link, and keeps only an address a browser may follow', async () => {
     const { request, patch, cookie } = await writer()
 

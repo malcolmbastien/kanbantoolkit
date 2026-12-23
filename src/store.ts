@@ -19,6 +19,7 @@ import {
   nextFlowName,
 } from '@/domain/flows'
 import { isTypeIconKey } from '@/domain/typeIcons'
+import { isIsoDay, targetWindowReversed } from '@/domain/dates'
 import { hasActiveFilters, NO_FILTERS, type CardFilters, type FilterDisplay, type SavedFilter } from '@/domain/filters'
 import { STRESS_PREFIX, stressBoard } from '@/domain/stressBoard'
 import { createSeed } from '@/domain/seed'
@@ -505,8 +506,8 @@ export interface Actions {
   clearItemsAssignees: (itemIds: string[]) => void
   /** Remove one assignee (by user id) from every listed item. */
   removeItemsAssignee: (itemIds: string[], userId: string) => void
-  setItemsTargetStart: (itemIds: string[], date: string | undefined) => void
-  setItemsTargetEnd: (itemIds: string[], date: string | undefined) => void
+  setItemsTargetStart: (itemIds: string[], date: string | undefined) => boolean
+  setItemsTargetEnd: (itemIds: string[], date: string | undefined) => boolean
   /** Set or clear the one-day promise on every listed item. */
   setItemsDueDate: (itemIds: string[], date: string | undefined) => void
   /**
@@ -778,7 +779,7 @@ export interface Actions {
   reorderCard: (itemId: string, delta: number) => void
   /** Land a card at a position in a lane, counting the cards already there. */
   moveCardToIndex: (itemId: string, boardId: string, laneId: string, index: number) => void
-  setItemFields: (id: string, patch: Partial<Item>) => void
+  setItemFields: (id: string, patch: Partial<Item>) => boolean
   /**
    * Ticks one exit criterion on a card, or unticks it. The tick stays on the card when it leaves
    * the cell. Refused for a filed-away card and for a criterion no cell lists (unticking is always allowed).
@@ -1513,17 +1514,41 @@ export const useStore = create<Store>()(
           }),
         })
       },
-      setItemsTargetStart: (itemIds, targetStartDate) => {
+      setItemsTargetStart: (itemIds, date) => {
+        const targetStartDate = date?.trim() || undefined
+        if (targetStartDate !== undefined && !isIsoDay(targetStartDate)) return false
+        const state = get()
         const ids = new Set(itemIds)
-        set({ items: writeItems(get(), (i) => (ids.has(i.id) ? { ...i, targetStartDate } : i)) })
+        const targets = state.items.filter((item) => ids.has(item.id))
+        if (targets.length === 0) return false
+        // A start after any selected card's end would write a backwards window; refuse the whole
+        // write so the selection is never half-changed.
+        if (targets.some((item) => targetWindowReversed(targetStartDate, item.targetEndDate))) return false
+        set({
+          items: writeItems(state, (i) =>
+            ids.has(i.id) && i.targetStartDate !== targetStartDate ? { ...i, targetStartDate } : i,
+          ),
+        })
+        return true
       },
       setItemsTargetEnd: (itemIds, targetEndDate) => {
+        const nextEnd = targetEndDate?.trim() || undefined
+        if (nextEnd !== undefined && !isIsoDay(nextEnd)) return false
+        const state = get()
         const ids = new Set(itemIds)
-        set({ items: writeItems(get(), (i) => (ids.has(i.id) ? { ...i, targetEndDate } : i)) })
+        const targets = state.items.filter((item) => ids.has(item.id))
+        if (targets.length === 0) return false
+        if (targets.some((item) => targetWindowReversed(item.targetStartDate, nextEnd))) return false
+        set({
+          items: writeItems(state, (i) =>
+            ids.has(i.id) && i.targetEndDate !== nextEnd ? { ...i, targetEndDate: nextEnd } : i,
+          ),
+        })
+        return true
       },
       setItemsDueDate: (itemIds, date) => {
         const dueDate = date?.trim() || undefined
-        if (dueDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return
+        if (dueDate !== undefined && !isIsoDay(dueDate)) return
         const ids = new Set(itemIds)
         set({
           items: writeItems(get(), (i) =>
@@ -1539,7 +1564,7 @@ export const useStore = create<Store>()(
         const dueDate = date?.trim() || undefined
         // A door, not only a control: a date input offers days, so anything else is a caller that
         // is guessing, and a stored non-day would be a promise nobody can read.
-        if (dueDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return
+        if (dueDate !== undefined && !isIsoDay(dueDate)) return
         get().setItemFields(itemId, { dueDate })
       },
       setExternalLink: (itemId, label, url) => {
@@ -3000,6 +3025,19 @@ export const useStore = create<Store>()(
 
       setItemFields: (id, patch) => {
         const state = get()
+        const current = state.items.find((item) => item.id === id)
+        if (!current) return false
+        // Dates are doors like every other write: a malformed day is refused, and a target window
+        // never runs backwards. A side left empty is open-ended; equal days are a one-day plan.
+        for (const key of ['targetStartDate', 'targetEndDate', 'dueDate'] as const) {
+          if (!(key in patch)) continue
+          const value = patch[key]
+          if (value !== undefined && (typeof value !== 'string' || !isIsoDay(value))) return false
+        }
+        const touchesWindow = 'targetStartDate' in patch || 'targetEndDate' in patch
+        const nextStart = 'targetStartDate' in patch ? patch.targetStartDate : current.targetStartDate
+        const nextEnd = 'targetEndDate' in patch ? patch.targetEndDate : current.targetEndDate
+        if (touchesWindow && targetWindowReversed(nextStart, nextEnd)) return false
         set({
           items: writeItems(state, (i) => {
             if (i.id !== id) return i
@@ -3017,6 +3055,7 @@ export const useStore = create<Store>()(
             return entries.length > 0 ? { ...next, log: [...(next.log ?? []), ...entries] } : next
           }),
         })
+        return true
       },
 
       toggleCriterionCheck: (itemId, criterionId) => {

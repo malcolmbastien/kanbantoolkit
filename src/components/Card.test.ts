@@ -186,6 +186,29 @@ describe('card face — an initiative’s foot', () => {
   })
 })
 
+describe('card face — Summary foot', () => {
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(createElement(Card, props({ detail: 'summary', ...patch })))
+
+  it('draws no empty footer band under a card with nothing to put in it', () => {
+    const bare = draw()
+    expect(bare).toContain('data-summary-title-row')
+    expect(bare).not.toContain('data-card-footer')
+    expect(bare).not.toContain('border-t px-3 pb-2 pt-2')
+  })
+
+  it('draws the footer when a due date, people or exit criteria fill it', () => {
+    expect(draw({ item: item({ dueDate: '2031-03-12' }) })).toContain('data-card-footer')
+    expect(
+      draw({
+        item: item({ assignees: ['u-ada'] }),
+        users: [{ id: 'u-ada', name: 'Ada Park' }],
+      }),
+    ).toContain('data-card-footer')
+    expect(draw({ summary: { ...summary, exitCriteria: criteria([['Reviewed', false]]) } })).toContain('data-card-footer')
+  })
+})
+
 describe('card face — blocked header', () => {
   const draw = (patch: Partial<CardProps> = {}) =>
     renderToStaticMarkup(createElement(Card, props({ detail: 'full', ...patch })))

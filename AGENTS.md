@@ -236,9 +236,11 @@ task-master list            # terminal 2
   overlapping) on the right. Its footer is a white hairline band (`border-t border-slate-100`,
   `pt-1.5 pb-2`) for due date, link, lane age and Done; the tickable exit-criteria checklist stays
   below the footer with the same `pt-1.5 pb-2` spacing. Summary's title row uses `4px` top and
-  bottom padding so the title sits higher between the header and footer. Wide initiative cards use
-  the same tight body and footer spacing and keep their tags and people in the footer band beneath
-  the progress reading. The drawer's own utility-row type chip is separate and stays.
+  bottom padding so the title sits higher between the header and footer; the Summary footer band is
+  drawn only when it holds a due date, exit criteria or people, so a bare Summary ends at its title
+  row with no empty band. Wide initiative cards use the same tight body and footer spacing and keep
+  their tags and people in the footer band beneath the progress reading. The drawer's own
+  utility-row type chip is separate and stays.
 - **A board's lanes are recursive trees, one per flow.** A flow is a record (`BoardFlow`) — id,
   board, kind, name, order — and a lane names its flow (`flowId`). A board has **exactly one
   initiatives flow** and **one or more cards flows**; a lane belongs to exactly one of them. A
@@ -371,7 +373,15 @@ task-master list            # terminal 2
   (`src/domain/due.ts`, `DUE_SOON_DAYS`) and never written down. Overview pairs **Target start**
   and **Target end** on one two-column row; its **Due** row spans both columns with the label and
   explanation left, the date and due/overdue chip in the right column under **Target end**, and
-  stacks on a phone.
+  stacks on a phone. Target start, target end and due date accept only real `YYYY-MM-DD` days or
+  empty. Both target dates present must satisfy `targetStartDate <= targetEndDate` — equal days
+  are a one-day plan and either side alone is open-ended — refused in `setItemFields`, the bulk
+  target setters (which refuse the whole selection atomically), `createItem`/`updateItem` and the
+  workspace item route, with inline messages in the drawer, bulk bar and card menu and `422` from
+  the API; legacy stored target strings stay readable until a target date changes. A promise
+  before the plan is never refused: `dueBeforeTarget` warns as **Due before target**, naming the
+  planned start when the due date precedes both target dates and the planned finish (or only
+  target date) otherwise, shared by the drawer, health and timeline.
 - **Board actions live in the board's secondary bar.** On wide windows, **New card**, **New
   initiative**, **Edit layout**, **Board settings**, and **Save**/**Cancel** during Edit layout
   sit in the board's secondary bar (`BoardActions.tsx`, inside `BoardView`), keeping their visible

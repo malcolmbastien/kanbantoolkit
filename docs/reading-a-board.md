@@ -85,7 +85,8 @@ blocked mark so state takes priority over type.
   type name.
 - **Summary** keeps the title in a tight `4px`-padded row just beneath its type header strip, its
   exit-criteria chip when its cell lists any, due date and people, with the chip, due date and
-  people in the same footer band Full uses. An initiative also
+  people in the same footer band Full uses. When none of those is present, no footer band is drawn
+  and the title row ends the card. An initiative also
   keeps its **progress bar** and percentage, without the item-count line; its title shares a row
   with the top-right marks, and the percentage sits beside the bar, so the Summary stays close to
   a card's own height instead of leaving blank rows. It carries no **warning words**: a small red or amber triangle
@@ -127,7 +128,7 @@ At Full the body's last row carries the card's tags and sub-task progress on the
 assignee avatars with a `4px` gap on the right. The **footer** is a white band under a quiet
 `border-slate-100` hairline: due date, external link, lane age and **Done** stamp sit there, with
 the tickable exit-criteria checklist as its own section below. At Summary the exit-criteria chip,
-due date and people sit in the footer band. The exit-criteria reading is amber while any criterion
+due date and people sit in the footer band — drawn only when at least one is there. The exit-criteria reading is amber while any criterion
 is unticked and emerald once all are ticked; its title names the counts and what remains. A
 blocked card keeps its type cap, icon and label ink, but takes the rose treatment across the whole
 face: the card surface, body, footer and exit-criteria section are rose-50; the header strip and
@@ -300,11 +301,15 @@ when it is long, and an untyped card leaves no blank band for the missing chip.
   initiative, its rollup; no status is stored on the reference. Clicking a card chip opens the
   referenced card on any board. A deleted target keeps its saved label and draws no status badge,
   and a card archived later stays readable. **Target start** and **Target end** sit side by side as
-  the plan a management surface reads; on the next row **Due** puts its label and explanation in
-  the left column and its date, with the due-soon or overdue chip beneath it, in the right column
-  under **Target end**, stacking on a phone. The due date is the one day the work is promised for,
-  the date the **Overdue** and **Due soon** filters and every late badge speak about. A passed due date is never a block: it is a chip, and it
-  clears when the day is moved or the work is done. A blocked item leads with one **Blocked**
+  the plan a management surface reads; their dates must be real days and start must be on or before
+  end, with a reversed pair refused and explained beneath the fields. On the next row **Due** puts
+  its label and explanation in the left column and its date, with the due-soon or overdue chip
+  beneath it, in the right column under **Target end**, stacking on a phone. The due date is the
+  one day the work is promised for, the date the **Overdue** and **Due soon** filters and every late
+  badge speak about. A passed due date is never a block: it is a chip, and it
+  clears when the day is moved or the work is done. A due date before the plan is only a warning,
+  **Due before target**, naming the planned start when it precedes both target dates and the
+  planned finish otherwise. A blocked item leads with one **Blocked**
   callout under its title, carrying the blocker reason and **Unblock**; the warning summary below
   counts only the other findings, so the blocker is not repeated.
 - **Relationships** leads with a **Roll up into** table for the objective the item connects to

@@ -74,7 +74,7 @@ The flags themselves:
 | **Stale Nd** | watch | The initiative is committed (Not Started or In Progress) and nothing below it has moved for at least 14 days. Where the last movement is unknown, the flag is not raised. | Something below moves. |
 | **N unowned** | watch | N cards in progress below have no assignee. | Each gets an owner, or leaves In Progress. |
 | **Late start** | watch | The initiative's own planned target start has passed while its derived section is Backlog or Not Started. Distinct from **N late start**, which counts cards below. | The initiative begins, or its target start moves. |
-| **Due before target** | watch | The initiative's own due date falls before its planned finish — or before its only target date when there is no end — so the plan would finish after the promise. | The due date or the target dates are brought into line. |
+| **Due before target** | watch | The item's own due date falls before its plan — before its planned start when it precedes both target dates, otherwise before its planned finish, or its only target date when there is no end — so the plan outlasts the promise. | The due date or the target dates are brought into line. |
 | **N depends on it** | watch | N items depend on the initiative; if it slips, they are blocked. | Those dependencies finish or are removed. |
 | **N late start** | watch | N cards below are past their planned target start and have not begun. The rule is the same one a card's own **Late start** badge and the dashboard's attention list read, so a child cannot be late in one place and not another. | The work starts, or each target start moves. |
 | **N backlog** | watch | The initiative is committed, but N of the items below are in Backlog. | Those cards leave Backlog, or the initiative returns to Backlog. |
@@ -96,11 +96,11 @@ chips sit on one non-wrapping row — scrolling sideways if there are more than 
 carries an expand chevron to open its own reason; when the rule names cards to act on, they are
 listed beneath the reason. The drawer reserves its scrollbar gutter, so expanding a warning and
 bringing up the scrollbar never rewraps the chips or shifts the layout. **Due before target** is shown for a card and an
-initiative alike when its due date falls before its planned finish — or before its only target
-date when there is no end — so the plan would finish after the promise. The timeline rings the same
-reading; in the panel and the dashboard's Health column it is a watch beside Overdue and Late
-start, and it clears when the due date or the target dates are brought into line. It is shown,
-never enforced.
+initiative alike when its due date falls before its plan — naming the planned start when it
+precedes both target dates, otherwise the planned finish or its only target date. The timeline
+rings the same reading; in the panel and the dashboard's Health column it is a watch beside Overdue
+and Late start, and it clears when the due date or the target dates are brought into line. It is
+shown, never enforced.
 
 ## On the dashboard
 

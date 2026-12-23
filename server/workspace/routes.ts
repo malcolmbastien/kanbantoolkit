@@ -18,6 +18,7 @@ import { REQUIRED_SCHEMA, WORKSPACE_SCHEMA } from './schema'
 import { schemaVersion } from '../migrate'
 import { acquire, heldByOther, heldLocks, lockOf, release, renew } from './locks'
 import { parseHistory, parseItem, parseWorkspace } from './validate'
+import { isIsoDay, targetWindowReversed } from '../../src/domain/dates'
 import { attributeOrdinaryWrite } from './provenance'
 import { appliedItemOf, appendHistory, writeItemAndPlacements, writeWorkspace } from './write'
 import { statement } from '../audit'
@@ -622,6 +623,25 @@ export function workspaceRoutes(runtime: Runtime) {
     })
     if (!attributed.ok) return c.json({ error: attributed.message }, attributed.status)
     const authored = attributed.item
+
+    // A new or re-dated target window must be real days, with its start never after its end. An
+    // old stored row is not blocked from other edits merely because its legacy dates are odd;
+    // changing one of those dates brings the window under the rule.
+    const datesChanged =
+      !current ||
+      current.targetStartDate !== authored.targetStartDate ||
+      current.targetEndDate !== authored.targetEndDate
+    if (datesChanged) {
+      for (const name of ['targetStartDate', 'targetEndDate'] as const) {
+        const value = authored[name]
+        if (value !== undefined && !isIsoDay(value)) {
+          return c.json({ error: `${name} must be a real YYYY-MM-DD day` }, 422)
+        }
+      }
+      if (targetWindowReversed(authored.targetStartDate, authored.targetEndDate)) {
+        return c.json({ error: 'target start must be on or before target end' }, 422)
+      }
+    }
 
     // A parent is an edge beside the item, so the write that changes it says which one it means.
     // `undefined` leaves the hierarchy alone; `null` detaches. The app sends it only on the acts

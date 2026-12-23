@@ -32,6 +32,22 @@ test('the target-start picker stays with its row', async ({ page }) => {
   expect(await flyout.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false)
 })
 
+test('the target date control refuses a backwards window and stays open to correct it', async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 500 })
+  await openBoard(page)
+  await page.locator('[data-card-id="st-enterprise-sso"]').click({ button: 'right' })
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  await menu.getByRole('button', { name: 'Target start' }).hover()
+
+  const flyout = page.locator('[data-card-flyout]')
+  const input = flyout.getByLabel('Target start')
+  await input.fill('2999-01-01')
+  await flyout.getByRole('button', { name: 'Set', exact: true }).click()
+  await expect(flyout).toBeVisible()
+  await expect(flyout.locator('[data-date-error]')).toContainText('Target start can’t be after target end')
+  await expect(input).toHaveValue('2999-01-01')
+})
+
 test('a long flyout on a card at the bottom stays by its row and inside the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 500 })
   await openBoard(page)

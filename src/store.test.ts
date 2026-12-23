@@ -3474,6 +3474,49 @@ describe('store actions', () => {
     expect(s().items.find((i) => i.id === 'st-email')?.assignees).toBeUndefined()
   })
 
+  it('refuses a backwards target window and malformed days, while allowing open or one-day windows', () => {
+    const item = () => s().items.find((i) => i.id === 'st-email')!
+    expect(s().setItemFields('st-email', { targetStartDate: '2026-11-02', targetEndDate: '2026-11-27' })).toBe(true)
+    const revBefore = item().rev
+    expect(s().setItemFields('st-email', { targetStartDate: '2026-11-28' })).toBe(false)
+    expect(item().targetStartDate).toBe('2026-11-02')
+    expect(item().rev).toBe(revBefore)
+    expect(s().setItemFields('st-email', { targetEndDate: '2026-11-01' })).toBe(false)
+    expect(item().targetEndDate).toBe('2026-11-27')
+    expect(s().setItemFields('st-email', { targetStartDate: '2026-11-27' })).toBe(true)
+    expect(item().targetStartDate).toBe('2026-11-27')
+
+    // A day that does not exist is refused rather than stored as a string.
+    expect(s().setItemFields('st-email', { targetStartDate: '2026-02-30' })).toBe(false)
+    expect(s().setItemFields('st-email', { dueDate: '2026-04-31' })).toBe(false)
+    expect(item().targetStartDate).toBe('2026-11-27')
+
+    // Clearing an end leaves an open window, and a later start is valid there.
+    expect(s().setItemFields('st-email', { targetEndDate: undefined, targetStartDate: '2026-12-15' })).toBe(true)
+    expect(item().targetStartDate).toBe('2026-12-15')
+    expect(item().targetEndDate).toBeUndefined()
+    expect(s().setItemFields('st-email', { targetEndDate: '2026-12-14' })).toBe(false)
+    expect(s().setItemFields('st-email', { targetEndDate: '2026-12-15' })).toBe(true)
+    expect(item().targetEndDate).toBe('2026-12-15')
+  })
+
+  it('refuses a bulk target date that would reverse any selected card', () => {
+    const startOf = (id: string) => s().items.find((i) => i.id === id)?.targetStartDate
+    const endOf = (id: string) => s().items.find((i) => i.id === id)?.targetEndDate
+    expect(s().setItemsTargetStart(['st-email', 'st-sso'], '2026-11-02')).toBe(true)
+    expect(s().setItemsTargetEnd(['st-email', 'st-sso'], '2026-11-27')).toBe(true)
+    // A start after either end refuses the whole selection: neither card's start changes.
+    expect(s().setItemsTargetStart(['st-email', 'st-sso'], '2026-12-01')).toBe(false)
+    expect([startOf('st-email'), startOf('st-sso')]).toEqual(['2026-11-02', '2026-11-02'])
+    expect(s().setItemsTargetEnd(['st-email', 'st-sso'], '2026-10-01')).toBe(false)
+    expect([endOf('st-email'), endOf('st-sso')]).toEqual(['2026-11-27', '2026-11-27'])
+    // An impossible day is refused too; clearing the end opens the window.
+    expect(s().setItemsTargetStart(['st-email', 'st-sso'], '2026-02-30')).toBe(false)
+    expect(s().setItemsTargetEnd(['st-email', 'st-sso'], undefined)).toBe(true)
+    expect(s().setItemsTargetStart(['st-email', 'st-sso'], '2026-12-01')).toBe(true)
+    expect([startOf('st-email'), startOf('st-sso')]).toEqual(['2026-12-01', '2026-12-01'])
+  })
+
   it('bulk priority and tags write every selected item and refuse labels from another board', () => {
     const ids = ['st-email', 'st-sso']
     s().setItemsPriority(ids, 'high')

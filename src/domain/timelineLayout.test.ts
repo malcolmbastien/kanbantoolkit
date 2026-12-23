@@ -373,6 +373,12 @@ describe('due dates on the timeline', () => {
     )
     expect(before.bars[0].dueBeforeTarget).toBe(true)
 
+    const beforeStart = layoutTimeline(
+      [entry('a', { targetStartDate: '2026-11-05', targetEndDate: '2026-11-10', dueDate: '2026-11-01' })],
+      { today: TODAY },
+    )
+    expect(beforeStart.bars[0].dueBeforeTarget).toBe(true)
+
     const onEnd = layoutTimeline(
       [entry('a', { targetStartDate: '2026-11-01', targetEndDate: '2026-11-10', dueDate: '2026-11-10' })],
       { today: TODAY },

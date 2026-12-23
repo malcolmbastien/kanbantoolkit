@@ -13,6 +13,26 @@ export function parseDay(iso?: string): Date | undefined {
   return iso ? new Date(`${iso}T00:00:00`) : undefined
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** Whether a value is a real calendar day written as `YYYY-MM-DD`. */
+export function isIsoDay(value: string | undefined): value is string {
+  if (!value || !ISO_DAY.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+}
+
+/**
+ * Whether a planned window runs backwards — a target start after its target end.
+ *
+ * A missing side leaves the window open-ended (a single planned start or finish is valid), while
+ * both dates on the same day are a one-day plan. Only two real days can be reversed.
+ */
+export function targetWindowReversed(start: string | undefined, end: string | undefined): boolean {
+  return Boolean(start && end && isIsoDay(start) && isIsoDay(end) && start > end)
+}
+
 /**
  * How long a card has sat in the lane it is in, in whole days — or undefined when the
  * placement predates the stamp, since an unknown age is not the same as no age.

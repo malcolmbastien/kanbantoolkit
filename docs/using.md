@@ -294,7 +294,9 @@ it; the selection stays active. A group move goes through the same WIP policy as
 group the lane cannot take is refused whole rather than half-moved. The bulk bar groups its actions into **Move** (lane and board), **Triage** (type, priority, tags
 and target dates), **Organize** (roll up to and assign) and **File** (discard/archive and delete),
 with the selection count and **Clear selection** above them. The **Triage** controls set or clear **Priority**, add one of the board’s **Tags** (or clear them
-all), set the promised **Due** date and set or clear the **Target dates** window. The controls carry the same icons and colours as the cards — type
+all), set the promised **Due** date and set or clear the **Target dates** window. A date is a real
+calendar day, and **Target start** must be on or before **Target end**; a reversed or malformed date
+is refused with an inline message and changes no card in the selection. The controls carry the same icons and colours as the cards — type
 colour/icon, priority chevron and tone badge, tag colour/icon and calendar-tinted dates — and their
 menus open above the bar and close on Escape without clearing the selection. These are field edits
 on the selected items only and change no status, rollup, WIP or dependency.
@@ -334,6 +336,10 @@ chip in the right column under **Target end**; a phone stacks it) and an externa
 the work lives elsewhere (on an initiative, status spans the row and priority shares the next with
 its kind) — followed by the
 description (a rich editor with a formatting toolbar). The creator is recorded and is not editable.
+**Target start** must be on or before **Target end**: only real calendar days are accepted, and a
+reversed pair is refused with a message beneath the fields while the previous value stays; the card
+menu and bulk bar apply the same rule. A due date before the plan is a warning, not an error:
+**Due before target** names whether the promise falls before the planned start or finish.
 Select words in the description and the toolbar formats them in place while the field still stores Markdown. Markdown shortcuts work as you
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``
 are recognised as they close. Typing `@` in the description offers a teammate to tag, and `#`
@@ -450,10 +456,10 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   progress, so a row remains readable when its bar is outside the visible slice; a small edge pill
   points the way to that bar and brings it into view when pressed. A due date is a rose diamond on
   the row and is named beside the target dates; an item with only a due date is placed on that day.
-  When the promise falls before the target end, the diamond carries an amber ring, the block wears
-  an amber outline and the row reads its dates and **due before target** in amber — the plan would
-  finish after the promise. A block too narrow to show its title still carries the outline, and the
-  same words travel in its tooltip.
+  When the promise falls before the plan's finish — or before its only target date when there is no
+  end — the diamond carries an amber ring, the block wears an amber outline and the row reads its
+  dates and **due before target** in amber — the plan would finish after the promise. A block too
+  narrow to show its title still carries the outline, and the same words travel in its tooltip.
   The grid is one line per day with the weeks and months a shade stronger. The axis begins on the
   earliest dated work and ends on the latest, so it does not open on blank days before the plan; the
   first and last month headers cover only the days inside that span, and a milestone on the final day

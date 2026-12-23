@@ -85,6 +85,19 @@ test('bulk triage sets priority, tags and target dates for the whole selection',
 
   await bulk.getByLabel('Target start for selected cards').fill('2026-11-02')
   await bulk.getByLabel('Target end for selected cards').fill('2026-11-27')
+  await expect(bulk.getByLabel('Target start for selected cards')).toHaveValue('2026-11-02')
+  await expect(bulk.getByLabel('Target end for selected cards')).toHaveValue('2026-11-27')
+  // A start after the existing end refuses the batch without changing either card.
+  await bulk.getByLabel('Target start for selected cards').fill('2026-12-01')
+  await expect(bulk.locator('[data-date-error]')).toContainText('Target start can’t be after target end')
+  await bulk.getByLabel('Target start for selected cards').fill('2026-11-02')
+  await expect(bulk.locator('[data-date-error]')).toHaveCount(0)
+  // An end before the start is refused the same way.
+  await bulk.getByLabel('Target end for selected cards').fill('2026-10-01')
+  await expect(bulk.locator('[data-date-error]')).toContainText('Target end can’t be before target start')
+  await bulk.getByLabel('Target end for selected cards').fill('2026-11-27')
+  await expect(bulk.locator('[data-date-error]')).toHaveCount(0)
+
   await bulk.getByLabel('Due date for selected cards').fill('2026-11-15')
   await expect(bulk.getByLabel('Target start for selected cards')).toHaveValue('2026-11-02')
   await expect(bulk.getByLabel('Target end for selected cards')).toHaveValue('2026-11-27')

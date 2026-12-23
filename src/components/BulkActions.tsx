@@ -7,6 +7,7 @@ import { lanePath, leafLanes } from '@/domain/lanes'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { useStore } from '@/store'
 import { cardsFlows } from '@/domain/flows'
+import { targetWindowReversed } from '@/domain/dates'
 import { chipColors } from '@/lib/colors'
 import { PRIORITY_META, PRIORITY_ORDER, type Priority } from './PriorityBadge'
 import { PersonPicker } from './PersonPicker'
@@ -309,6 +310,7 @@ export function BulkActions() {
   const [targetStart, setTargetStart] = useState('')
   const [targetEnd, setTargetEnd] = useState('')
   const [dueDate, setDueDate] = useState('')
+  const [dateRefusal, setDateRefusal] = useState<string | undefined>(undefined)
 
   // A refusal is about the selection it was judged against, so it does not outlive it.
   useEffect(() => {
@@ -316,6 +318,7 @@ export function BulkActions() {
     setTargetStart('')
     setTargetEnd('')
     setDueDate('')
+    setDateRefusal(undefined)
   }, [multiSelect])
 
   // A handheld screen — narrow, or a phone on its side — has no room for the whole bar.
@@ -408,6 +411,43 @@ export function BulkActions() {
   const parentCandidates = items.filter(
     (i) => isInitiativeItem(i, issueTypes) && multiSelect.every((id) => canSetParent(id, i.id, graph, issueTypes)),
   )
+
+  const applyTargetStart = (value: string) => {
+    setTargetStart(value)
+    if (!value) {
+      setItemsTargetStart(multiSelect, undefined)
+      setDateRefusal(undefined)
+      return
+    }
+    if (setItemsTargetStart(multiSelect, value)) {
+      setDateRefusal(undefined)
+      return
+    }
+    const conflicts = selectedItems.filter((item) => targetWindowReversed(value, item.targetEndDate)).length
+    setDateRefusal(
+      conflicts > 0
+        ? `Target start can’t be after target end on ${conflicts} selected card${conflicts === 1 ? '' : 's'}. Clear or move ${conflicts === 1 ? 'its' : 'their'} target end first.`
+        : 'Target start could not be saved. Enter a real calendar day.',
+    )
+  }
+  const applyTargetEnd = (value: string) => {
+    setTargetEnd(value)
+    if (!value) {
+      setItemsTargetEnd(multiSelect, undefined)
+      setDateRefusal(undefined)
+      return
+    }
+    if (setItemsTargetEnd(multiSelect, value)) {
+      setDateRefusal(undefined)
+      return
+    }
+    const conflicts = selectedItems.filter((item) => targetWindowReversed(item.targetStartDate, value)).length
+    setDateRefusal(
+      conflicts > 0
+        ? `Target end can’t be before target start on ${conflicts} selected card${conflicts === 1 ? '' : 's'}. Clear or move ${conflicts === 1 ? 'its' : 'their'} target start first.`
+        : 'Target end could not be saved. Enter a real calendar day.',
+    )
+  }
 
   const applyParent = () => {
     if (!parentTarget) return
@@ -708,11 +748,7 @@ export function BulkActions() {
             type="date"
             value={targetStart}
             disabled={Boolean(held)}
-            onChange={(e) => {
-              const value = e.target.value
-              setTargetStart(value)
-              setItemsTargetStart(multiSelect, value || undefined)
-            }}
+            onChange={(e) => applyTargetStart(e.target.value)}
             aria-label="Target start for selected cards"
             title="Set target start for every selected item"
             className={cn(
@@ -726,11 +762,7 @@ export function BulkActions() {
             type="date"
             value={targetEnd}
             disabled={Boolean(held)}
-            onChange={(e) => {
-              const value = e.target.value
-              setTargetEnd(value)
-              setItemsTargetEnd(multiSelect, value || undefined)
-            }}
+            onChange={(e) => applyTargetEnd(e.target.value)}
             aria-label="Target end for selected cards"
             title="Set target end for every selected item"
             className={cn(
@@ -740,6 +772,11 @@ export function BulkActions() {
             )}
           />
         </span>
+        {dateRefusal && (
+          <span role="status" data-date-error className="text-micro font-medium leading-snug text-rose-700">
+            {dateRefusal}
+          </span>
+        )}
       </BulkField>
     </>
   )

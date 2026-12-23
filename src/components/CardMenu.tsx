@@ -51,6 +51,10 @@ type Panel = 'move' | 'priority' | 'type' | 'kind' | 'start' | 'end' | 'block'
 const ITEM = 'tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta text-slate-700 transition hover:bg-slate-100'
 const FIELD = 'tap min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400'
 const FLYOUT = 'fixed z-50 max-h-[60vh] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl'
+const DATE_REFUSAL = {
+  start: 'Target start can’t be after target end. Clear or change Target end first.',
+  end: 'Target end can’t be before target start. Clear or change Target start first.',
+} as const
 
 /**
  * The card context menu. Opens at the pointer (or from the card's ⋯ button) and
@@ -105,6 +109,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
   const [open, setOpen] = useState<Panel | null>(null)
   const [subPos, setSubPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null)
   const [draft, setDraft] = useState('')
+  const [dateError, setDateError] = useState<string | undefined>(undefined)
   const menuRef = useRef<HTMLDivElement>(null)
   const flyoutRef = useRef<HTMLDivElement>(null)
   /** The row a flyout is opening beside, kept so the measurement can place it again. */
@@ -267,6 +272,12 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
     fn()
     onClose()
   }
+  const setTargetDate = (which: 'start' | 'end', date: string | undefined) => {
+    const applied = which === 'start' ? setItemsTargetStart(itemIds, date) : setItemsTargetEnd(itemIds, date)
+    if (!applied) setDateError(DATE_REFUSAL[which])
+    else setDateError(undefined)
+    return applied
+  }
 
   /** Arrangement is not the lease's business: a card someone is editing can still be moved. */
   const runMove = (fn: () => void) => {
@@ -297,6 +308,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
     const flip = r.right + width + 8 > window.innerWidth
     setOpen(key)
     setDraft(initial)
+    setDateError(undefined)
     setSubPos({
       top: Math.max(8, r.top - 4),
       left: flip ? r.left - width - 4 : r.right + 4,
@@ -499,20 +511,42 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
     }
 
     if (open === 'start' || open === 'end') {
-      const apply = (date: string | undefined) =>
-        open === 'start' ? setItemsTargetStart(itemIds, date) : setItemsTargetEnd(itemIds, date)
+      const which = open
+      const apply = (date: string | undefined) => {
+        if (held) return
+        if (setTargetDate(which, date)) onClose()
+      }
       return wrap(
-        <div className="flex items-center gap-1 px-2.5 py-1.5">
-          <input type="date" value={draft} onChange={(e) => setDraft(e.target.value)} className={FIELD} />
-          <button onClick={() => run(() => apply(draft || undefined))} className="tap rounded-md bg-solid-slate-800 px-2 py-1 text-meta font-medium text-white">
-            Set
-          </button>
-          <button
-            onClick={() => run(() => apply(undefined))}
-            className="tap rounded-md px-1.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-200"
-          >
-            Clear
-          </button>
+        <div className="p-1.5">
+          <div className="flex items-center gap-1">
+            <input
+              type="date"
+              aria-label={which === 'start' ? 'Target start' : 'Target end'}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                setDateError(undefined)
+              }}
+              className={FIELD}
+            />
+            <button
+              onClick={() => apply(draft || undefined)}
+              className="tap rounded-md bg-solid-slate-800 px-2 py-1 text-meta font-medium text-white"
+            >
+              Set
+            </button>
+            <button
+              onClick={() => apply(undefined)}
+              className="tap rounded-md px-1.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-200"
+            >
+              Clear
+            </button>
+          </div>
+          {dateError && (
+            <p role="status" data-date-error className="mt-1.5 text-micro font-medium leading-snug text-rose-700">
+              {dateError}
+            </p>
+          )}
         </div>,
         'w-64',
       )
@@ -651,12 +685,23 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
     if (page === 'start' || page === 'end') {
       const name = page === 'start' ? 'Target start' : 'Target end'
       const which = page
-      const apply = (date: string | undefined) =>
-        act(() => (which === 'start' ? setItemsTargetStart(itemIds, date) : setItemsTargetEnd(itemIds, date)))
+      const apply = (date: string | undefined) => {
+        if (held) return
+        if (setTargetDate(which, date)) onClose()
+      }
       return (
         <Sheet open onClose={onClose} onBack={back} title={name}>
           <div className={FIELD_ROW}>
-            <input type="date" aria-label={name} value={draft} onChange={(e) => setDraft(e.target.value)} className={SHEET_FIELD} />
+            <input
+              type="date"
+              aria-label={name}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                setDateError(undefined)
+              }}
+              className={SHEET_FIELD}
+            />
             <button type="button" onClick={() => apply(draft || undefined)} className={cn(SHEET_BUTTON, 'bg-solid-slate-800 text-white')}>
               Set
             </button>
@@ -664,6 +709,11 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
               Clear
             </button>
           </div>
+          {dateError && (
+            <p role="status" data-date-error className="px-4 pb-3 text-micro font-medium leading-snug text-rose-700">
+              {dateError}
+            </p>
+          )}
         </Sheet>
       )
     }
@@ -692,6 +742,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
 
     const deeper = (key: Panel, initial = '') => () => {
       setDraft(initial)
+      setDateError(undefined)
       setPage(key)
     }
     const hereFlow = lanes.find((l) => l.id === here)?.flowId

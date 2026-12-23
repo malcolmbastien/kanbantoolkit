@@ -10,6 +10,7 @@ import { moveCard, moveInitiative } from '../../src/domain/move'
 import { promoteToInitiative } from '../../src/domain/promote'
 import { kindOf } from '../../src/domain/flows'
 import { safeExternalUrl } from '../../src/domain/externalLink'
+import { isIsoDay, targetWindowReversed } from '../../src/domain/dates'
 import { itemFromRow, readItem, readWorkspace } from '../workspace/read'
 import { appliedItemOf, writeItemAndPlacements } from '../workspace/write'
 import { requestFingerprint } from '../fingerprint'
@@ -236,6 +237,18 @@ export interface NewItemInput {
   externalUrl?: unknown
 }
 
+/** A date field from a request body: a real calendar day, null to clear, or absent. */
+function dayInput(
+  name: 'targetStartDate' | 'targetEndDate' | 'dueDate',
+  value: unknown,
+): Op<string | undefined> {
+  if (value === undefined || value === null) return ok(undefined)
+  if (typeof value !== 'string' || !isIsoDay(value)) {
+    return no(422, 'invalid', `\`${name}\` must be a real YYYY-MM-DD day or null`, { field: name })
+  }
+  return ok(value)
+}
+
 export async function createItem(caller: OpCaller, body: NewItemInput, key?: string) {
   const fingerprint = key ? await requestFingerprint('item.create', body) : undefined
   // A replayed create answers with what it created, but the same key with another body conflicts.
@@ -305,6 +318,15 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
   if ('createdById' in body) {
     return no(422, 'invalid', '`createdById` is the caller, recorded by the server — it is not a field to send', { field: 'createdById' })
   }
+  const targetStart = dayInput('targetStartDate', body.targetStartDate)
+  if (!targetStart.ok) return targetStart
+  const targetEnd = dayInput('targetEndDate', body.targetEndDate)
+  if (!targetEnd.ok) return targetEnd
+  const due = dayInput('dueDate', body.dueDate)
+  if (!due.ok) return due
+  if (targetWindowReversed(targetStart.value, targetEnd.value)) {
+    return no(422, 'invalid', 'target start must be on or before target end', { field: 'targetStartDate' })
+  }
 
   const now = Date.now()
   const draft: Item = {
@@ -318,9 +340,9 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
     ...(typeof body.priority === 'string' ? { priority: body.priority as Item['priority'] } : {}),
     ...(Array.isArray(body.assignees) ? { assignees: body.assignees.filter((a): a is string => typeof a === 'string') } : {}),
     ...(Array.isArray(body.tagIds) ? { tagIds: body.tagIds.filter((t): t is string => typeof t === 'string') } : {}),
-    ...(typeof body.targetStartDate === 'string' ? { targetStartDate: body.targetStartDate } : {}),
-    ...(typeof body.targetEndDate === 'string' ? { targetEndDate: body.targetEndDate } : {}),
-    ...(typeof body.dueDate === 'string' ? { dueDate: body.dueDate } : {}),
+    ...(targetStart.value !== undefined ? { targetStartDate: targetStart.value } : {}),
+    ...(targetEnd.value !== undefined ? { targetEndDate: targetEnd.value } : {}),
+    ...(due.value !== undefined ? { dueDate: due.value } : {}),
     ...(external ? { externalUrl: external } : {}),
     ...(external && typeof body.externalLabel === 'string' && body.externalLabel.trim()
       ? { externalLabel: body.externalLabel.trim().slice(0, 300) }
@@ -496,12 +518,11 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
     next.tagIds = body.tagIds.length ? (body.tagIds as string[]) : undefined
     changes.push('tags')
   }
-  const date = (name: 'targetStartDate' | 'targetEndDate' | 'dueDate', label: string, value: unknown): Op<string | undefined> => {
-    if (value !== null && !(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value))) {
-      return no(422, 'invalid', `\`${name}\` must be YYYY-MM-DD or null`, { field: name })
-    }
+  const date = (name: 'targetStartDate' | 'targetEndDate' | 'dueDate', label: string, value: unknown) => {
+    const parsed = dayInput(name, value)
+    if (!parsed.ok) return parsed
     changes.push(label)
-    return ok(typeof value === 'string' ? value : undefined)
+    return parsed
   }
   if (body.targetStartDate !== undefined) {
     const parsed = date('targetStartDate', 'target start', body.targetStartDate)
@@ -517,6 +538,12 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
     const parsed = date('dueDate', 'due date', body.dueDate)
     if (!parsed.ok) return parsed
     next.dueDate = parsed.value
+  }
+  if (
+    (body.targetStartDate !== undefined || body.targetEndDate !== undefined) &&
+    targetWindowReversed(next.targetStartDate, next.targetEndDate)
+  ) {
+    return no(422, 'invalid', 'target start must be on or before target end', { field: 'targetStartDate' })
   }
   // The link: an address, and a label that belongs to one. `null` (or an empty address) clears both,
   // because a label with nowhere to go is not a link a reader can press.

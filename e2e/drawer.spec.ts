@@ -375,6 +375,59 @@ test('Target start and end share a row, and the Due row fills both columns', asy
   expect(chip.x + chip.width).toBeLessThanOrEqual(dueWell.x + dueWell.width + 1)
 })
 
+test('the drawer refuses a backwards target window and warns when a promise precedes it', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const start = panel.getByLabel('Target start', { exact: true })
+  const end = panel.getByLabel('Target end', { exact: true })
+  const due = panel.getByLabel('Due date', { exact: true })
+
+  // Start from a clean, fixed plan.
+  await end.fill('')
+  await start.fill('')
+  await start.fill('2030-01-01')
+  await end.fill('2030-01-31')
+  await expect(start).toHaveValue('2030-01-01')
+  await expect(end).toHaveValue('2030-01-31')
+
+  // A start after the end is refused before anything is stored, and the field returns to its value.
+  await start.fill('2030-02-15')
+  await expect(start).toHaveValue('2030-01-01')
+  const dateError = panel.locator('[data-date-error]')
+  await expect(dateError).toContainText('Target start can’t be after target end')
+
+  // An end before the start is refused the same way.
+  await end.fill('2029-12-01')
+  await expect(end).toHaveValue('2030-01-31')
+  await expect(dateError).toContainText('Target end can’t be before target start')
+
+  // A valid change clears the error.
+  await end.fill('2030-02-15')
+  await expect(end).toHaveValue('2030-02-15')
+  await expect(dateError).toHaveCount(0)
+
+  // A promise before the plan warns beside the dates and in the warning summary, naming the start
+  // when it precedes both dates.
+  await due.fill('2029-12-15')
+  const inlineWarning = panel.locator('[data-date-warning="dueBeforeTarget"]')
+  await expect(inlineWarning).toBeVisible()
+  await expect(inlineWarning).toContainText('Due before target')
+  await expect(inlineWarning).toContainText('falls before its planned start')
+  await expect(panel.locator('[data-card-warning="dueBeforeTarget"]')).toContainText('falls before its planned start')
+
+  // Within the window it names the planned finish instead.
+  await due.fill('2030-02-01')
+  await expect(inlineWarning).toContainText('falls before its planned finish')
+
+  // A promise on or after the planned finish is allowed and raises no warning.
+  await due.fill('2030-02-15')
+  await expect(panel.locator('[data-date-warning="dueBeforeTarget"]')).toHaveCount(0)
+  await expect(panel.locator('[data-card-warning="dueBeforeTarget"]')).toHaveCount(0)
+  await due.fill('2030-03-01')
+  await expect(panel.locator('[data-date-warning="dueBeforeTarget"]')).toHaveCount(0)
+})
+
 test('the Column dropdown stays inside the window with a long column name', async ({ page }) => {
   await openBoard(page)
   const changed = await page.evaluate(() => {

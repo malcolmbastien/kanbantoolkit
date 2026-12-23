@@ -1,4 +1,5 @@
 import type { RollupBucket } from './derive'
+import { dueBeforeTarget as promiseBeforeTarget } from './due'
 import { parseDay } from './filters'
 
 /**
@@ -381,11 +382,12 @@ function axisOf(placed: readonly Placed[], today: Date): Pick<TimelineLayout, 's
 
 /** One placed shape as the bar the surface draws, at the row the caller assigned. */
 function barOf(placed: Placed, row: number, origin: Date, groupId?: string): TimelineBar {
-  // The latest target date is the plan's finish; a promise before it says the plan outlasts the
-  // promise. A milestone from a start alone has only that start to compare with, and a due-only
-  // item has no target to be early against.
-  const target = placed.from === 'due' ? undefined : placed.kind === 'span' ? placed.end : placed.start
-  const dueBeforeTarget = Boolean(placed.due && target && placed.due < target)
+  // The placed span is the plan as drawn — the item's own target window, its only target date,
+  // or the child window behind a derived bar. `dueBeforeTarget` is the one reading the drawer's
+  // warning shares, so the timeline and the drawer cannot disagree about an early promise.
+  const dueBeforeTarget = Boolean(
+    promiseBeforeTarget(placed.entry.dueDate, placed.dateIso, placed.endIso),
+  )
   return {
     id: placed.entry.id,
     title: placed.entry.title,

@@ -17,6 +17,7 @@ describe('the due date, as a reading', () => {
     expect(dueState(undefined, false, NOON)).toBeUndefined()
     expect(dueState('', false, NOON)).toBeUndefined()
     expect(dueState('next friday', false, NOON)).toBeUndefined()
+    expect(dueState('2026-02-30', false, NOON)).toBeUndefined()
   })
 
   it('counts whole days from today, whichever side of it the date falls', () => {
@@ -49,9 +50,11 @@ describe('the due date, as a reading', () => {
     expect(dueWhy(dueState(day(1), false, NOON)!)).toMatch(/in 1 day$/)
   })
 
-  it('names the target a due date undercuts — the planned finish, or the only planned date', () => {
+  it('names the target a due date undercuts — planned start, finish, or the only planned date', () => {
     expect(dueBeforeTarget(day(0), day(-5), day(5))).toEqual({ target: dueDay(day(5)), finish: true })
     expect(dueBeforeTarget(day(0), day(5), undefined)).toEqual({ target: dueDay(day(5)), finish: false })
+    // With an ordered window, a promise before both dates is named against the planned start.
+    expect(dueBeforeTarget(day(0), day(5), day(10))).toEqual({ target: dueDay(day(5)), finish: false })
     // On the target day is not before it, a later promise is not early, and no target invents one.
     expect(dueBeforeTarget(day(5), day(-5), day(5))).toBeUndefined()
     expect(dueBeforeTarget(day(6), day(-5), day(5))).toBeUndefined()

@@ -10,7 +10,7 @@
  * the no-estimate rule is about size, not deadlines.
  */
 
-import { DUE_SOON_DAYS, parseDay } from './dates'
+import { DUE_SOON_DAYS, isIsoDay, parseDay } from './dates'
 import type { ChecklistEntry, Stage } from './types'
 
 export type DueTone = 'overdue' | 'soon' | 'later'
@@ -47,10 +47,9 @@ export function dueState(dueDate: string | undefined, complete = false, now = Da
   return { date: dueDate!, days, tone }
 }
 
-/** A day, or nothing — a value that is not a date says nothing rather than "Invalid Date". */
+/** A real calendar day, or nothing — a value that is not one says nothing rather than guessing. */
 function dayOf(iso: string | undefined): Date | undefined {
-  const day = parseDay(iso)
-  return day && !Number.isNaN(day.getTime()) ? day : undefined
+  return isIsoDay(iso) ? parseDay(iso) : undefined
 }
 
 const plural = (n: number) => (n === 1 ? '' : 's')
@@ -108,7 +107,7 @@ const NOT_STARTED = new Set<Stage>(['backlog', 'notStarted'])
  */
 export function lateStartDay(startDate: string | undefined, stage: Stage | undefined, now = Date.now()): string | undefined {
   if (!stage || !NOT_STARTED.has(stage)) return undefined
-  const start = parseDay(startDate)
+  const start = dayOf(startDate)
   if (!start) return undefined
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
@@ -133,9 +132,9 @@ export interface DueBeforeTargetWarning {
 /**
  * The target date a due date undercuts, or nothing.
  *
- * The planned finish is the comparison — a promise before it says the plan would finish after the
- * promise — and a planned start with no end is the only target there is, so the promise is compared
- * with that. No target date, a due date on or after the target, or a value that is not a day all say
+ * A promise before the planned start is named against that start; otherwise one before the
+ * planned finish is named against the finish; a target start with no end is the only target there
+ * is. No target date, a due date on or after the target, or a value that is not a day all say
  * nothing. This is the one reading the timeline's "due before target" treatment and the drawer's
  * warning share, so the promise cannot be early in one place and on time in the other.
  */
@@ -146,11 +145,19 @@ export function dueBeforeTarget(
 ): DueBeforeTarget | undefined {
   const due = dayOf(dueDate)
   if (!due) return undefined
-  const finish = targetEndDate !== undefined
-  const targetIso = finish ? targetEndDate : targetStartDate
-  const target = dayOf(targetIso)
-  if (!target || due.getTime() >= target.getTime()) return undefined
-  return { target: dueDay(targetIso!), finish }
+  const startIso = targetStartDate
+  const start = dayOf(startIso)
+  const finishIso = targetEndDate
+  const finish = dayOf(finishIso)
+  // A malformed end says nothing about the plan even when a start is set; the window is not read
+  // as open-ended when a caller supplied a value that is not a day.
+  if (finishIso !== undefined && !finish) return undefined
+  // Only an ordered window can name the start as what a due date undercuts; a legacy reversed
+  // window keeps the old finish comparison rather than inventing a second reading.
+  const ordered = !start || !finish || start.getTime() <= finish.getTime()
+  if (ordered && start && due.getTime() < start.getTime()) return { target: dueDay(startIso!), finish: false }
+  if (finish && due.getTime() < finish.getTime()) return { target: dueDay(finishIso!), finish: true }
+  return undefined
 }
 
 /** The drawer, health column and card rule for a promise that falls before its plan. */

@@ -799,6 +799,80 @@ describe('writing', () => {
     expect(junk.status).toBe(422)
   })
 
+  it('refuses a backwards target window and impossible calendar days on create and update', async () => {
+    const { signIn, token } = await world()
+    const person = await signIn('editor@example.com', 'editor')
+    const writer = await token(person, ['items:write', 'items:read', 'boards:read'], 'writer')
+
+    const backwards = await writer.call('/items', {
+      method: 'POST',
+      body: body({
+        boardId: 'b-1',
+        title: 'Backwards plan',
+        typeId: 't-card',
+        targetStartDate: '2026-12-02',
+        targetEndDate: '2026-12-01',
+      }),
+    })
+    expect(backwards.status).toBe(422)
+    expect(((await backwards.json()) as { error: { message: string } }).error.message).toContain('target start must be on or before target end')
+
+    const impossible = await writer.call('/items', {
+      method: 'POST',
+      body: body({ boardId: 'b-1', title: 'Impossible day', typeId: 't-card', dueDate: '2026-02-30' }),
+    })
+    expect(impossible.status).toBe(422)
+
+    const created = await writer.call('/items', {
+      method: 'POST',
+      body: body({
+        boardId: 'b-1',
+        title: 'Planned',
+        typeId: 't-card',
+        targetStartDate: '2026-12-01',
+        targetEndDate: '2026-12-15',
+      }),
+    })
+    expect(created.status).toBe(201)
+    const { item } = (await created.json()) as { item: { id: string; rev: number; targetStartDate?: string; targetEndDate?: string } }
+
+    const tooLateStart = await writer.call(`/items/${item.id}`, {
+      method: 'PATCH',
+      body: body({ baseRev: item.rev, targetStartDate: '2026-12-20' }),
+    })
+    expect(tooLateStart.status).toBe(422)
+    const tooEarlyEnd = await writer.call(`/items/${item.id}`, {
+      method: 'PATCH',
+      body: body({ baseRev: item.rev, targetEndDate: '2026-11-30' }),
+    })
+    expect(tooEarlyEnd.status).toBe(422)
+    const badDay = await writer.call(`/items/${item.id}`, {
+      method: 'PATCH',
+      body: body({ baseRev: item.rev, targetEndDate: '2026-04-31' }),
+    })
+    expect(badDay.status).toBe(422)
+
+    const unchanged = (await (await writer.call(`/items/${item.id}`)).json()) as { rev: number; targetStartDate?: string; targetEndDate?: string }
+    expect(unchanged).toMatchObject({ rev: item.rev, targetStartDate: '2026-12-01', targetEndDate: '2026-12-15' })
+
+    // Equal days are a one-day plan, and clearing the end opens a later start.
+    const sameDay = await writer.call(`/items/${item.id}`, {
+      method: 'PATCH',
+      body: body({ baseRev: item.rev, targetStartDate: '2026-12-15' }),
+    })
+    expect(sameDay.status).toBe(200)
+    const cleared = await writer.call(`/items/${item.id}`, {
+      method: 'PATCH',
+      body: body({ baseRev: item.rev + 1, targetEndDate: null }),
+    })
+    expect(cleared.status).toBe(200)
+    const later = await writer.call(`/items/${item.id}`, {
+      method: 'PATCH',
+      body: body({ baseRev: item.rev + 2, targetStartDate: '2027-01-10' }),
+    })
+    expect(later.status).toBe(200)
+  })
+
   it('carries an external link, refuses one that is not a web address, and clears it', async () => {
     const { signIn, token } = await world()
     const person = await signIn('editor@example.com', 'editor')

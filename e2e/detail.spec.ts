@@ -182,6 +182,20 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   expect(cardBox.height, 'an initiative Summary is close to a card Summary’s height').toBeLessThanOrEqual(96)
 })
 
+test('a Summary card with nothing in its foot draws no empty footer band', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Summary')
+  const bare = page.locator('[data-card-id="st-pricing-cache"]')
+  await expect(bare).toHaveAttribute('data-card-detail', 'summary')
+  await expect(bare.locator('[data-card-footer]')).toHaveCount(0)
+  // The card ends after its title row rather than keeping a blank ruled band below it.
+  const titleBox = (await bare.locator('[data-summary-title-row]').boundingBox())!
+  const cardBox = (await bare.boundingBox())!
+  expect(cardBox.y + cardBox.height - (titleBox.y + titleBox.height)).toBeLessThanOrEqual(6)
+  // A Summary card with people still draws its footer band.
+  await expect(page.locator('[data-card-id="st-enterprise-sso"] [data-card-footer]')).toBeVisible()
+})
+
 test('an initiative keeps its people below the progress reading at Full and Summary', async ({ page }) => {
   await openBoard(page)
   const initiative = page.locator('[data-card-id="init-billing"]')

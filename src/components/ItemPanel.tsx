@@ -20,7 +20,8 @@ import {
 import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiativeTypeById, isInitiativeItem, NONE_TYPE_ID, placementOn, portfolioBoardFor, tagsOf } from '@/domain/board'
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
 import { ageDays } from '@/domain/filters'
-import { dueDay, dueLabel, dueState, dueWhy } from '@/domain/due'
+import { dueBeforeTargetWarning, dueDay, dueLabel, dueState, dueWhy } from '@/domain/due'
+import { targetWindowReversed } from '@/domain/dates'
 import { criteriaStates } from '@/domain/exitCriteria'
 import { attentionSignals } from '@/domain/attention'
 import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
@@ -343,9 +344,11 @@ export function ItemPanel({ itemId }: Props) {
   // never written and never logged. The draft is dropped when another card opens.
   const [linkDraft, setLinkDraft] = useState<{ label: string; url: string } | null>(null)
   const [linkError, setLinkError] = useState<string | undefined>(undefined)
+  const [dateError, setDateError] = useState<string | undefined>(undefined)
   useEffect(() => {
     setLinkDraft(null)
     setLinkError(undefined)
+    setDateError(undefined)
     setMoreOpen(false)
     setTypeOpen(false)
     setKindOpen(false)
@@ -669,6 +672,30 @@ export function ItemPanel({ itemId }: Props) {
   }, [movesByItem, placements, boardId, items, issueTypes, metricsFlowId, metricsTypeId, lanes, flowWindow, now])
 
   if (!item) return null
+
+  const editTargetDate = (field: 'targetStartDate' | 'targetEndDate', value: string) => {
+    const next = value || undefined
+    const nextStart = field === 'targetStartDate' ? next : item.targetStartDate
+    const nextEnd = field === 'targetEndDate' ? next : item.targetEndDate
+    if (targetWindowReversed(nextStart, nextEnd)) {
+      setDateError(
+        field === 'targetStartDate'
+          ? `Target start can’t be after target end (${dueDay(nextEnd!)}). Change or clear Target end first.`
+          : `Target end can’t be before target start (${dueDay(nextStart!)}). Change or clear Target start first.`,
+      )
+      return
+    }
+    if (!setItemFields(item.id, { [field]: next })) {
+      setDateError('That date could not be saved. Use a real calendar day and keep Target start on or before Target end.')
+      return
+    }
+    setDateError(undefined)
+  }
+  const windowError = targetWindowReversed(item.targetStartDate, item.targetEndDate)
+    ? 'Target start can’t be after target end. Change one of these dates to fix the plan.'
+    : undefined
+  const shownDateError = dateError ?? windowError
+  const dateWarning = !archived && !complete ? dueBeforeTargetWarning(item) : undefined
 
   // Filing a parent files its whole subtree. A person pressing that on an initiative should see
   // the cascade before it happens; a card with nothing below it files in one press as before.
@@ -2502,7 +2529,8 @@ export function ItemPanel({ itemId }: Props) {
                     <input
                       type="date"
                       value={item.targetStartDate ?? ''}
-                      onChange={(e) => setItemFields(item.id, { targetStartDate: e.target.value || undefined })}
+                      max={item.targetEndDate || undefined}
+                      onChange={(e) => editTargetDate('targetStartDate', e.target.value)}
                       aria-label="Target start"
                       className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                     />
@@ -2515,12 +2543,34 @@ export function ItemPanel({ itemId }: Props) {
                     <input
                       type="date"
                       value={item.targetEndDate ?? ''}
-                      onChange={(e) => setItemFields(item.id, { targetEndDate: e.target.value || undefined })}
+                      min={item.targetStartDate || undefined}
+                      onChange={(e) => editTargetDate('targetEndDate', e.target.value)}
                       aria-label="Target end"
                       className={cn('min-w-0 flex-1 bg-transparent text-meta text-slate-700 outline-none', FIELD_TAP)}
                     />
                   </div>
                 </Field>
+
+                {shownDateError ? (
+                  <p
+                    role="alert"
+                    data-date-error
+                    className="col-span-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1.5 text-micro font-medium leading-snug text-rose-800"
+                  >
+                    <TriangleAlert size={12} className="mt-px shrink-0" aria-hidden />
+                    <span>{shownDateError}</span>
+                  </p>
+                ) : dateWarning ? (
+                  <p
+                    data-date-warning="dueBeforeTarget"
+                    className="col-span-2 flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-micro leading-snug text-amber-900"
+                  >
+                    <TriangleAlert size={12} className="mt-px shrink-0" aria-hidden />
+                    <span>
+                      <span className="font-semibold">{dateWarning.label}.</span> {dateWarning.why}
+                    </span>
+                  </p>
+                ) : null}
 
                 {/* The promise gets its own full-width row: its label and explanation fill the
                     left column while the date and its due/overdue chip sit in the right column

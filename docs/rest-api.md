@@ -168,6 +168,11 @@ it. The app never fetches the address. `add_note` through MCP writes a note with
 revision; the history names the
 token it came through.
 
+`targetStartDate`, `targetEndDate` and `dueDate` take a real `YYYY-MM-DD` day or `null` to clear.
+When both target dates are present, target start must be on or before target end; a malformed day or
+a reversed window answers `422 invalid` and changes nothing. A due date does not have to fall
+inside the target window — a promise before the plan is a warning, not a refusal.
+
 An initiative is placed in the initiatives flow, and a card in a cards cell, in any of the board's cards
 flows. Moving between cards flows is a move. A route that tries to cross the two kinds answers
 `422 wrong_workflow`.
