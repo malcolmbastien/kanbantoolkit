@@ -143,8 +143,8 @@ jobs:
           # docs/docker.md runs `docker exec kanbantoolkit …`; the compose service must answer to it.
           test "$(docker inspect --format '{{.Name}}' kanbantoolkit)" = "/kanbantoolkit"
           test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' kanbantoolkit)" = "true"
-          test "$(docker inspect --format '{{json .HostConfig.CapDrop}}' kanbantoolkit)" | grep -q 'ALL'
-          test "$(docker inspect --format '{{json .HostConfig.SecurityOpt}}' kanbantoolkit)" | grep -q 'no-new-privileges'
+          docker inspect --format '{{json .HostConfig.CapDrop}}' kanbantoolkit | grep -q 'ALL'
+          docker inspect --format '{{json .HostConfig.SecurityOpt}}' kanbantoolkit | grep -q 'no-new-privileges'
           docker compose exec -T kanbantoolkit test -f /data/kanbantoolkit.db
 
       - name: A production instance refuses the development door
