@@ -152,10 +152,10 @@ When an item's due date falls before its target end — or before its only targe
 ### Requirement: Compact detail draws one line per card
 
 The Detail dial SHALL offer **Compact** between Mini and Summary. A Compact card SHALL be one line:
-colour edge, truncated title, blocked or warning mark, exit-criteria chip when its cell lists any,
-initiative percentage, due chip and first person. Its accessible name and hover/focus layer SHALL
-carry type, parent, people, dependencies, exit-criteria counts and warning reasons. It SHALL still
-open, drag, take its menu and show selection; the choice is remembered per board.
+colour edge, truncated title, blocked mark in the left accent or warning mark, exit-criteria chip
+when listed, initiative percentage, due chip and first person. Its accessible name and hover/focus
+layer SHALL carry type, parent, people, dependencies, exit-criteria counts and warning reasons. It
+SHALL still open, drag, take its menu and show selection; the choice is remembered per board.
 
 #### Scenario: A row reads at a glance
 
@@ -171,9 +171,11 @@ open, drag, take its menu and show selection; the choice is remembered per board
 
 #### Scenario: The row keeps the whole reading
 
-- **WHEN** a Compact card is blocked or carries a warning
-- **THEN** the row shows **Blocked** or the warning triangle alone
-- **AND** its accessible name and the reading layer carry the reason
+- **WHEN** a Compact card is blocked
+- **THEN** its rose left accent carries the blocked mark and no separate Blocked pill takes width from the title
+- **WHEN** a Compact card carries a warning
+- **THEN** the row shows the warning triangle alone
+- **AND** the accessible name and reading layer carry the reason
 
 #### Scenario: Hovering or focusing a Compact row
 

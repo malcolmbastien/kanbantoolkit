@@ -2197,11 +2197,11 @@ identities share it.
 
 ### Requirement: A blocked card wears the rose surface with a stronger header
 
-On a blocked, incomplete card, the type cap, icon and name SHALL keep their type colours. The
-card's whole surface — card, body, footer and exit-criteria section — SHALL use rose-50, while the
-header strip and blocker callout use the stronger rose-100. Hairlines and the priority-square border
-SHALL be rose-200, the outer border rose-300, and the **Blocked** pill solid rose. A blocked Compact
-row takes the rose-50 surface; Mini keeps its type tile.
+On a blocked card, the type cap, icon and name SHALL keep their type colours. The whole surface —
+card, body, footer and exit-criteria section — uses rose-50, while the header strip and blocker
+callout use rose-100. Hairlines and priority-square border are rose-200, outer border rose-300, and
+the **Blocked** pill solid rose. At Compact the blocked mark replaces the type/kind accent: a
+rose-100 slice, 4px solid-rose cap and Ban glyph; Mini keeps its tile.
 
 #### Scenario: A blocked card
 
@@ -2216,7 +2216,9 @@ row takes the rose-50 surface; Mini keeps its type tile.
 #### Scenario: Blocked at Compact or Mini
 
 - **WHEN** a blocked card is drawn at Compact
-- **THEN** the row takes the rose-50 surface and keeps its type-coloured left accent
+- **THEN** its row uses the rose-50 surface and its left accent is rose-100 with a 4px solid-rose cap and Ban glyph
+- **AND** the blocked accent replaces the type/kind accent and its icon
+- **AND** no separate Blocked pill is drawn, while the accessible name and hover reading keep Blocked, the reason and the type/kind name
 - **WHEN** a blocked card is drawn at Mini
 - **THEN** the tile keeps its type colour and rose marker
 
@@ -2228,15 +2230,15 @@ row takes the rose-50 surface; Mini keeps its type tile.
 
 ### Requirement: A Compact card embeds its type icon in the tinted left accent
 
-At **Compact**, a card with a type icon SHALL draw a left accent of the 4px saturated cap and a
-soft-tinted slice carrying the icon in the header icon tone. An initiative SHALL use its kind's
-colour and icon in the same way; a kindless initiative draws no accent or icon. No label words
-appear on the row; the name stays in the reading. A type None or iconless type/kind draws no icon,
-keeping the 4px edge alone for a coloured one. Boundary cards follow the same rule.
+At **Compact**, a non-blocked card with a type icon SHALL draw a 4px saturated cap over a soft-tinted
+left accent slice carrying the icon in the header icon tone. An initiative uses its kind's colour
+and icon; a kindless one draws no accent. No type label words appear; the name stays in the reading.
+A type None or iconless type/kind keeps the 4px edge alone. A blocked card uses the blocked accent
+instead. Boundary cards follow the same rule.
 
 #### Scenario: A typed Compact card
 
-- **WHEN** a card with a type icon is drawn at Compact detail
+- **WHEN** a non-blocked card with a type icon is drawn at Compact detail
 - **THEN** its tinted left accent slice carries the type icon in the type's icon tone
 - **AND** the 4px saturated cap sits on the accent's left edge
 - **AND** the type label words do not appear on the row
@@ -2244,13 +2246,19 @@ keeping the 4px edge alone for a coloured one. Boundary cards follow the same ru
 
 #### Scenario: An initiative at Compact
 
-- **WHEN** an initiative with a kind icon is drawn at Compact detail
+- **WHEN** a non-blocked initiative with a kind icon is drawn at Compact detail
 - **THEN** its tinted left accent slice uses the kind's colour tokens and carries the kind icon
 - **AND** a kindless initiative draws no accent or icon
 
+#### Scenario: A blocked Compact card
+
+- **WHEN** a card that would otherwise have a type or kind icon is blocked at Compact
+- **THEN** the blocked accent replaces the type/kind accent and icon
+- **AND** the blocked mark stays in the left accent with no separate Blocked pill
+
 #### Scenario: A Compact card with no icon
 
-- **WHEN** a Compact card has type None or its type carries no icon
+- **WHEN** an unblocked Compact card has type None or its type carries no icon
 - **THEN** no type icon is drawn beside the accent edge
 - **AND** an iconless coloured type or kind keeps the 4px accent edge alone
 

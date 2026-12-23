@@ -8,7 +8,7 @@
  */
 
 import type { ReactNode } from 'react'
-import { Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, TriangleAlert } from 'lucide-react'
+import { Ban, Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, TriangleAlert } from 'lucide-react'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeType, Item, Tag } from '@/domain/types'
@@ -296,6 +296,32 @@ export function CompactTypeAccent({
       />
       <span data-card-type-icon className="relative inline-flex shrink-0 items-center">
         <TypeIcon icon={icon} size={14} style={{ color: tokens.icon }} />
+      </span>
+    </span>
+  )
+}
+
+/**
+ * A Compact row's blocked accent: blockage takes priority over the type, so the left accent
+ * itself is the blocked mark — the same 4px cap over a tinted slice, in rose with a Ban glyph.
+ * The type stays in the row's accessible name and hover reading; no separate Blocked pill takes
+ * space from the title.
+ */
+export function CompactBlockedAccent({ attrs }: { attrs?: Record<string, string> }) {
+  return (
+    <span
+      {...attrs}
+      aria-hidden
+      data-card-blocked-accent
+      className="relative flex w-6 shrink-0 items-center justify-center self-stretch border-r border-rose-200 bg-rose-100 pl-1"
+    >
+      <span
+        aria-hidden
+        data-card-blocked-edge
+        className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px] bg-solid-rose-600"
+      />
+      <span data-card-blocked-icon className="relative inline-flex shrink-0 items-center text-rose-700">
+        <Ban size={14} />
       </span>
     </span>
   )

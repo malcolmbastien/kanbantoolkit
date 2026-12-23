@@ -199,8 +199,10 @@ task-master list            # terminal 2
   the **Initiatives** tab (row and creation form) and in a template's kind list. It is drawn in the
   kind's colour in the kind header strip on initiative cards, in the Compact left accent slice, in
   boundary identities, in the drawer's Kind picker and the card-menu Kind flyouts, replacing the
-  colour dot; absent or unknown draws the dot (a kindless initiative draws no Compact accent). It is carried through board templates and stored on both
-  `board_initiative_types.icon` and `template_initiative_types.icon`; it derives nothing.
+  colour dot; absent or unknown draws the dot (a kindless initiative draws no Compact accent; a
+  blocked Compact row's blocked accent takes priority over its kind). It is carried through board
+  templates and stored on both `board_initiative_types.icon` and `template_initiative_types.icon`;
+  it derives nothing.
 - **A card's type is a 4px cap over a soft-tinted header strip.** `cardTypeColors` turns a type
   or kind colour into a saturated `4px` cap, a pale tinted strip background, a `1px` hairline,
   and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
@@ -220,8 +222,10 @@ task-master list            # terminal 2
   callout use the stronger rose-100 (`#ffe4e6` in light). Hairlines and the priority-square border
   are rose-200 (`#fecdd3`), the outer border is rose-300 (`#fda4af`), and the **BLOCKED** pill stays
   solid rose. The callout is `px-2 py-1.5` with a bold uppercase micro header and meta-step reason.
-  A blocked Compact row takes the rose-50 surface; Mini keeps its type tile and rose marker. No
-  other warning pill is drawn on a blocked card.
+  A blocked Compact row takes the rose-50 surface and folds the blocked state into its left accent:
+  a rose-100 slice with a 4px `bg-solid-rose-600` cap and a `14px` rose-700 Ban glyph, replacing the
+  type/kind accent and its separate Blocked pill, while the type name stays in the reading. Mini
+  keeps its type tile and rose marker. No other warning pill is drawn on a blocked card.
 - **Full card body and foot.** The Full card body has `8px` top/bottom padding (`12px` sides) and
   a `6px` vertical gap: title (`text-title` semibold), parent lineage with the right-aligned
   dependency pill, blocker callout (`px-2 py-1.5`), secondary warnings, and a meta row with tags

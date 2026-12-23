@@ -57,7 +57,8 @@ derives the same shape with contrast-safe text and icon tones. A type None card 
 initiative draw no cap or strip; an initiative with a kind wears the same header for it, including
 the kind's own optional icon. The name wraps rather than truncating, and Compact embeds the card's
 coloured type icon — or an initiative's kind icon — in a tinted left accent slice under its 4px cap
-(no words) while Mini keeps its colour tile.
+(no words) while Mini keeps its colour tile; a blocked Compact row replaces that accent with the
+blocked mark so state takes priority over type.
 
 - **Full** is the card described on this page — every field, badge and control. Its title is set at
   the title step, the largest text on the face; Summary and Compact step it down to body scale.
@@ -67,12 +68,16 @@ coloured type icon — or an initiative's kind icon — in a tinted left accent 
   subcolumn that merely inherits its parent's gate does not repeat them there.
 - **Compact** is one line per card: a type-tinted left accent slice with its 4px cap and the type's
   coloured icon (an initiative uses its kind's colour and icon; a kindless initiative draws no
-  accent), the title, a blocked badge or warning triangle where needed, a compact exit-criteria chip
-  (icon and ticked/total counts) when its cell lists any, an initiative's percentage, the due chip
-  (its words show where the row is wide enough), and the first person with a `+N` count. Hovering or focusing the row opens the same
-  reading layer a Mini tile uses; the whole reading — type, parent, people, open dependencies, exit
-  criteria and warnings — also sits in its accessible name. Long titles truncate; the card still
-  opens, drags and takes the menu like any other. A blocked row takes the rose-50 card surface.
+  accent), the title, a warning triangle where needed, a compact exit-criteria chip (icon and
+  ticked/total counts) when its cell lists any, an initiative's percentage, the due chip (its words
+  show where the row is wide enough), and the first person with a `+N` count. Hovering or focusing
+  the row opens the same reading layer a Mini tile uses; the whole reading — type, parent, people,
+  open dependencies, exit criteria and warnings — also sits in its accessible name. Long titles
+  truncate; the card still opens, drags and takes the menu like any other. A blocked row takes the
+  rose-50 card surface and folds the blocked state into the left accent — the rose-100 slice, 4px
+  solid-rose cap and Ban glyph replace the type accent, with no separate Blocked pill taking width
+  from the title. The accessible name and hover reading still carry Blocked, the reason and the
+  type name.
 - **Summary** keeps the title in a tight `4px`-padded row just beneath its type header strip, its
   exit-criteria chip when its cell lists any, due date and people, with the chip, due date and
   people in the same footer band Full uses. An initiative also
@@ -122,9 +127,10 @@ is unticked and emerald once all are ticked; its title names the counts and what
 blocked card keeps its type cap, icon and label ink, but takes the rose treatment across the whole
 face: the card surface, body, footer and exit-criteria section are rose-50; the header strip and
 blocker callout use the stronger rose-100; hairlines and the priority-square border are rose-200;
-and the outer border is rose-300. The **Blocked** pill stays solid rose, and a blocked Compact row
-takes the same rose-50 surface. A card with nothing in its foot draws no band rather than an empty
-one.
+and the outer border is rose-300. The **Blocked** pill stays solid rose. A blocked Compact row takes
+the same rose-50 surface and folds the blocked state into its left accent — rose-100 slice, 4px
+solid-rose cap and Ban glyph replacing the type accent, with no separate Blocked pill. A card with
+nothing in its foot draws no band rather than an empty one.
 
 A forward move a card cannot make because its cell's exit criteria are unticked springs back and
 raises a visible notice above the board's foot — above the bulk bar while a selection is active —

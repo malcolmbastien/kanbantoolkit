@@ -14,7 +14,7 @@ import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeType, Tag } from '@/domain/types'
-import { CardHeader, CardPeople, ChecklistPill, CompactTypeAccent, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
+import { CardHeader, CardPeople, ChecklistPill, CompactBlockedAccent, CompactTypeAccent, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
@@ -1160,7 +1160,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // flow; and the row can ask how wide it is, so a narrow one gives its words to the title
           // and keeps the due day as a toned icon.
           'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pr-1.5 text-left shadow-xs pointer-coarse:min-h-[40px]',
-          compactHasIcon ? 'pl-0' : 'pl-3',
+          compactHasIcon || blocked ? 'pl-0' : 'pl-3',
           cardSurface,
           cardEdges,
           FOCUS_RING,
@@ -1178,10 +1178,12 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           connectRootCls,
         )}
       >
-        {/* The type is the row's own accent section: a 4px cap and a tinted slice carrying the
-            icon itself. Its words stay in the reading, so a row of chips would not be the card
-            this is replacing. */}
-        {compactTokens && compactIdentity && compactHasIcon ? (
+        {/* The left accent is the row's identity strip. Blockage takes priority over the type:
+            a blocked row's accent is the rose Ban mark, while the type/kind accent and its
+            icon return only once the card is unblocked. */}
+        {blocked ? (
+          <CompactBlockedAccent />
+        ) : compactTokens && compactIdentity && compactHasIcon ? (
           <CompactTypeAccent
             color={compactIdentity.color}
             icon={compactIdentity.icon!}
@@ -1219,7 +1221,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             <TriangleAlert size={12} />
           </span>
         )}
-        {blocked && <span className={BLOCKED_BADGE}>Blocked</span>}
         <ExitCriteriaChip progress={exitCriteria} compact className={MARK} />
         {compactPercent !== undefined && (
           <span

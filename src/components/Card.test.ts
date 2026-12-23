@@ -277,10 +277,29 @@ describe('card face — Compact', () => {
     expect(html).toContain('truncate')
   })
 
-  it('shows the Blocked word alone, without the warning triangle', () => {
-    const html = draw({ detail: 'compact', item: item({ blocked: true }), lateStart: '12 Mar' })
-    expect(html).toContain('Blocked')
+  it('folds the blocked mark into the left accent, giving it priority over the type', () => {
+    const html = draw({
+      detail: 'compact',
+      type: { ...type, icon: 'book-open' },
+      item: item({ blocked: true, blockedReason: 'Waiting' }),
+      lateStart: '12 Mar',
+    })
+    expect(html).toContain('data-card-blocked-accent')
+    expect(html).toContain('data-card-blocked-edge')
+    expect(html).toContain('data-card-blocked-icon')
+    expect(html).toContain('bg-rose-100')
+    expect(html).toContain('bg-solid-rose-600')
+    expect(html).toContain('Blocked: Waiting')
+    expect(html).not.toContain('data-card-type-accent')
+    expect(html).not.toContain('data-card-type-icon')
     expect(html).not.toContain('data-card-warning-summary')
+    expect(html).not.toContain('>Blocked<')
+
+    const kind = { id: 'k-signal', name: 'Signal', color: '#0ea5e9', icon: 'rocket' }
+    const initiative = draw({ detail: 'compact', wide: true, kind, item: item({ blocked: true }) })
+    expect(initiative).toContain('data-card-blocked-accent')
+    expect(initiative).not.toContain('data-card-kind-accent')
+    expect(initiative).not.toContain('data-card-type-icon')
   })
 
   it('marks a warning on a card that is not blocked', () => {
