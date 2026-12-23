@@ -424,6 +424,17 @@ describe('appending history without a revision', () => {
     expect(await readNotes(db, 'workspace', { q: '@Grace sees this' })).toEqual([])
   })
 
+  it('accepts a move naming a board that has not reached this instance yet', async () => {
+    const db = database()
+    await writeWorkspace(db, seeded(), 'workspace')
+    const { cookie } = await signedIn(db)
+
+    // The client can move a card before the design sync has created the board itself.
+    expect((await append(db, cookie, 'i-1', [entry('e-pending-board', 1_700_000_005_000, { boardId: 'b-not-yet' })])).status).toBe(200)
+    const stored = (await readItemLog(db, 'i-1', 'workspace'))?.entries.find((e) => e.id === 'e-pending-board')
+    expect(stored?.boardId).toBe('b-not-yet')
+  })
+
   it('refuses an appended move naming a board that belongs to another workspace', async () => {
     const db = database()
     await db.run("INSERT INTO workspaces (id, name) VALUES ('other', 'Other')")

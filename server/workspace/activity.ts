@@ -43,6 +43,18 @@ export async function boardExists(db: Database, boardId: string, workspaceId: st
   return Boolean(await db.get('SELECT 1 AS seen FROM boards WHERE id = ?1 AND workspace_id = ?2', [boardId, workspaceId]))
 }
 
+/**
+ * Whether a board id belongs to another workspace.
+ *
+ * A card may be moved before the design write that creates its new board has landed, so an id
+ * that is not here yet is allowed to wait in its history row. An id owned elsewhere is refused.
+ */
+export async function boardBelongsElsewhere(db: Database, boardId: string, workspaceId: string): Promise<boolean> {
+  return Boolean(
+    await db.get('SELECT 1 AS seen FROM boards WHERE id = ?1 AND workspace_id <> ?2', [boardId, workspaceId]),
+  )
+}
+
 function eventFrom(row: Row): BoardActivityEvent {
   const actorId = maybeText(row.actor_id)
   const via = maybeText(row.via)

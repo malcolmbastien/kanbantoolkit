@@ -24,7 +24,7 @@ import { statement } from '../audit'
 import { deleteWorkspace, ensurePersonRow, lastAdministratorRefusal, workspaceNameOf } from './account'
 import { findBandChange, readBoardBands, readDesign, readStructureRev, writeDesign } from './structure'
 import { readItemLog, readMovements, readNotes } from './history'
-import { boardExists, readBoardActivity, writeBoardActivityDetailed } from './activity'
+import { boardBelongsElsewhere, boardExists, readBoardActivity, writeBoardActivityDetailed } from './activity'
 import { writeVocabularyDocument } from './vocabulary'
 import { emitItemChange, graphWithItem } from '../events'
 import { requestFingerprint } from '../fingerprint'
@@ -395,10 +395,8 @@ export function workspaceRoutes(runtime: Runtime) {
     for (const entry of parsed) {
       if (ids.has(entry.id)) return c.json({ error: 'history entry ids must be unique' }, 422)
       ids.add(entry.id)
-      if (entry.boardId) {
-        if (!(await boardExists(allowed.db, entry.boardId, allowed.workspaceId))) {
-          return c.json({ error: 'no such board' }, 404)
-        }
+      if (entry.boardId && (await boardBelongsElsewhere(allowed.db, entry.boardId, allowed.workspaceId))) {
+        return c.json({ error: 'no such board' }, 404)
       }
     }
     const via = await tokenVia(allowed.db, allowed.tokenId)
