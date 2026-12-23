@@ -194,14 +194,22 @@ describe('card face — blocked header', () => {
     return at === -1 ? '' : html.slice(at, html.indexOf('>', at) + 1)
   }
 
-  it('overrides the default type tint with the rose wash while keeping the type cap and ink', () => {
-    const blocked = draw({ item: item({ blocked: true, blockedReason: 'Waiting', priority: 'high' }) })
+  it('overrides the whole card to rose-50 and the header to rose-100 while keeping the type cap and ink', () => {
+    const blocked = draw({
+      item: item({ blocked: true, blockedReason: 'Waiting', priority: 'high', dueDate: '2031-03-12' }),
+    })
     expect(blocked).toContain('data-card-blocked')
+    const root = openingTag(blocked, 'data-card-id="a"')
+    expect(root).toContain('bg-rose-50')
     const strip = openingTag(blocked, 'data-card-type-strip')
-    expect(strip).toContain('bg-rose-50')
+    expect(strip).toContain('bg-rose-100')
     expect(strip).toContain('border-rose-200')
     expect(strip).not.toContain('background-color')
-    // The 4px cap and type name keep the type's colour; only the strip wash and hairline turn rose.
+    const footer = openingTag(blocked, 'data-card-footer')
+    expect(footer).toContain('bg-rose-50')
+    expect(footer).toContain('border-rose-200')
+    // The 4px cap and type name keep the type's colour; only the wash, hairline and surrounding
+    // surface turn rose.
     expect(blocked).toContain('#0284c7')
     expect(blocked).toContain('#0c4a6e')
     expect(blocked).not.toContain('#f0f9ff')
@@ -210,11 +218,30 @@ describe('card face — blocked header', () => {
     expect(priority).toContain('border-rose-200')
     expect(priority).not.toContain('border-color')
 
-    const normal = draw({ item: item({ priority: 'high' }) })
+    const normal = draw({ item: item({ priority: 'high', dueDate: '2031-03-12' }) })
     const normalStrip = openingTag(normal, 'data-card-type-strip')
     expect(normalStrip).toContain('background-color')
     expect(normalStrip).toContain('#f0f9ff')
-    expect(normalStrip).not.toContain('bg-rose-50')
+    expect(normalStrip).not.toContain('bg-rose-100')
+    expect(openingTag(normal, 'data-card-id="a"')).not.toContain('bg-rose-50')
+  })
+
+  it('carries the rose surface through Summary and the exit-criteria section', () => {
+    const summaryHtml = draw({
+      detail: 'summary',
+      item: item({ blocked: true, blockedReason: 'Waiting', dueDate: '2031-03-12' }),
+    })
+    expect(openingTag(summaryHtml, 'data-card-id="a"')).toContain('bg-rose-50')
+    expect(openingTag(summaryHtml, 'data-card-type-strip')).toContain('bg-rose-100')
+    expect(openingTag(summaryHtml, 'data-card-footer')).toContain('border-rose-200')
+
+    const full = draw({
+      item: item({ blocked: true }),
+      summary: { ...summary, exitCriteria: criteria([['Reviewed', false]]) },
+    })
+    const checklist = openingTag(full, 'data-card-exit-criteria-list')
+    expect(checklist).toContain('bg-rose-50')
+    expect(checklist).toContain('border-rose-200')
   })
 })
 

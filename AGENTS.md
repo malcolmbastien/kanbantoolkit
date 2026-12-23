@@ -214,13 +214,14 @@ task-master list            # terminal 2
   if the card has any. Initiative kinds and external dependency identities use the same cap and
   strip, while Compact embeds the card's coloured type icon (or an initiative's kind icon) in a
   soft-tint left accent slice under its 4px cap (no words) and Mini keeps its colour tile.
-- **A blocked card overrides its header tint to red and keeps a white body.** Blocked SHALL keep the
-  type cap, icon and label ink, while the header strip background shifts to the red rose tint
-  (`#fff1f2` in light, the rose-50 token) and its hairline and priority-square border to rose-200
-  (`#fecdd3`). The outer border shifts to rose-300 (`#fda4af`), while the card body and footer stay
-  white. The rose wash appears on the header strip, the **BLOCKED** pill and blocker callout
-  (rose-50 fill, rose-200 border, `px-2 py-1.5`); the callout header is bold uppercase micro and its
-  reason is meta step. No other warning pill is drawn on a blocked card.
+- **A blocked card wears the rose surface throughout with a stronger header.** Blocked SHALL keep
+  the type cap, icon and label ink, while the whole card surface — card, body, footer and
+  exit-criteria section — shifts to rose-50 (`#fff1f2` in light) and the header strip and blocker
+  callout use the stronger rose-100 (`#ffe4e6` in light). Hairlines and the priority-square border
+  are rose-200 (`#fecdd3`), the outer border is rose-300 (`#fda4af`), and the **BLOCKED** pill stays
+  solid rose. The callout is `px-2 py-1.5` with a bold uppercase micro header and meta-step reason.
+  A blocked Compact row takes the rose-50 surface; Mini keeps its type tile and rose marker. No
+  other warning pill is drawn on a blocked card.
 - **Full card body and foot.** The Full card body has `8px` top/bottom padding (`12px` sides) and
   a `6px` vertical gap: title (`text-title` semibold), parent lineage with the right-aligned
   dependency pill, blocker callout (`px-2 py-1.5`), secondary warnings, and a meta row with tags

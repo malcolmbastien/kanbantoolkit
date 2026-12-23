@@ -72,7 +72,7 @@ coloured type icon — or an initiative's kind icon — in a tinted left accent 
   (its words show where the row is wide enough), and the first person with a `+N` count. Hovering or focusing the row opens the same
   reading layer a Mini tile uses; the whole reading — type, parent, people, open dependencies, exit
   criteria and warnings — also sits in its accessible name. Long titles truncate; the card still
-  opens, drags and takes the menu like any other.
+  opens, drags and takes the menu like any other. A blocked row takes the rose-50 card surface.
 - **Summary** keeps the title in a tight `4px`-padded row just beneath its type header strip, its
   exit-criteria chip when its cell lists any, due date and people, with the chip, due date and
   people in the same footer band Full uses. An initiative also
@@ -119,10 +119,12 @@ assignee avatars with a `4px` gap on the right. The **footer** is a white band u
 the tickable exit-criteria checklist as its own section below. At Summary the exit-criteria chip,
 due date and people sit in the footer band. The exit-criteria reading is amber while any criterion
 is unticked and emerald once all are ticked; its title names the counts and what remains. A
-blocked card keeps its type cap, icon and label ink, but overrides its header strip to the rose-50
-red tint with a rose-200 hairline and priority-square border; it takes a rose-300 outer border and
-keeps its body and footer white — the header strip, **Blocked** pill and rose-50 blocker callout
-carry the rose wash. A card with nothing in its foot draws no band rather than an empty one.
+blocked card keeps its type cap, icon and label ink, but takes the rose treatment across the whole
+face: the card surface, body, footer and exit-criteria section are rose-50; the header strip and
+blocker callout use the stronger rose-100; hairlines and the priority-square border are rose-200;
+and the outer border is rose-300. The **Blocked** pill stays solid rose, and a blocked Compact row
+takes the same rose-50 surface. A card with nothing in its foot draws no band rather than an empty
+one.
 
 A forward move a card cannot make because its cell's exit criteria are unticked springs back and
 raises a visible notice above the board's foot — above the bulk bar while a selection is active —

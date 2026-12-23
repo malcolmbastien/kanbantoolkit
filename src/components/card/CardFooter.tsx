@@ -17,6 +17,7 @@ export function CardFooter({
   assignees,
   tags,
   split = false,
+  blocked = false,
 }: {
   item: Item
   complete: boolean
@@ -30,6 +31,8 @@ export function CardFooter({
   tags?: Tag[]
   /** The Full card's meta row owns tags, sub-task progress and people; the foot keeps the rest. */
   split?: boolean
+  /** A blocked card's foot joins its rose-50 surface and rose-200 rule. */
+  blocked?: boolean
 }) {
   const hasChecklist = checklistTotal > 0
   const hasFacts = Boolean(item.dueDate) || hasExternalLink(item) || aged || done
@@ -37,7 +40,7 @@ export function CardFooter({
   return (
     <div
       data-card-footer
-      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-3 pb-2 pt-1.5', footerSurface())}
+      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-3 pb-2 pt-1.5', footerSurface(blocked))}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {!split && <TagChips tags={tags} />}

@@ -725,6 +725,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         ? 'border-emerald-300'
         : 'border-emerald-200/80'
       : 'border-slate-200'
+  // A blocked card's entire surface takes the rose wash, with the header a step stronger.
+  const cardSurface = blocked ? 'bg-rose-50' : 'bg-surface'
   const lockCls = locked ? 'opacity-50 saturate-75' : ''
   // While a multi-select group is active, the cards outside it recede and come back on hover or
   // focus. A filter-dimmed card is context only: it stays receded without an interactive lift.
@@ -750,7 +752,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   // already carries the state, and an empty box in the middle of the card is noise.
   const blockedAlert = item.blocked && !complete && item.blockedReason ? (
     <span
-      className="flex w-full items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1.5 text-slate-800"
+      className="flex w-full items-start gap-1.5 rounded-md border border-rose-200 bg-rose-100 px-2 py-1.5 text-slate-800"
       title={`Blocked: ${item.blockedReason}`}
     >
       <Ban size={14} className="mt-px shrink-0 text-rose-700" />
@@ -1008,7 +1010,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         onContextMenu={openOnContextMenu}
         className={cn(
           'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs',
-          'bg-surface',
+          cardSurface,
           cardEdges,
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
@@ -1068,7 +1070,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
 
         <div
           data-card-footer={summaryFoot ? '' : undefined}
-          className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 px-3 pb-2 pt-2"
+          className={cn(
+            'mt-auto flex items-center justify-between gap-2 border-t px-3 pb-2 pt-2',
+            blocked ? 'border-rose-200' : 'border-slate-100',
+          )}
         >
           {/* The due date sits at the foot, where the Full card puts it, and the people stay on
               the right, so scanning down the column reads the same shape at either level. Summary
@@ -1156,7 +1161,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // and keeps the due day as a toned icon.
           'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pr-1.5 text-left shadow-xs pointer-coarse:min-h-[40px]',
           compactHasIcon ? 'pl-0' : 'pl-3',
-          'bg-surface',
+          cardSurface,
           cardEdges,
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
@@ -1440,7 +1445,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // `@container` lets the card shed detail as its column narrows (see the `@[Npx]:`
           // variants below) instead of overflowing a customised flow.
           '@container group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm',
-          'bg-surface',
+          cardSurface,
           cardEdges,
           FOCUS_RING,
           // On touch: a vertical swipe still scrolls the board (the browser takes it, and the
@@ -1563,7 +1568,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         {footBand && (
           <div
             data-card-footer
-            className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 bg-surface px-3 pb-2 pt-1.5"
+            className={cn(
+              'mt-auto flex items-center justify-between gap-2 border-t px-3 pb-2 pt-1.5',
+              blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
+            )}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <TagChips tags={tags} />
@@ -1665,7 +1673,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         // in its own colour; what is loud on a card is its state, not its type. No floor: the card
         // is as tall as what it says, so a card with little to say is short.
         'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm',
-        'bg-surface',
+        cardSurface,
         cardEdges,
         FOCUS_RING,
         draggable && !locked && !inert && LIFTABLE,
@@ -1758,12 +1766,14 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           assignees={assignees}
           tags={tags}
           split
+          blocked={blocked}
         />
         {exitCriteria && (
           <ExitCriteriaChecklist
             criteria={exitCriteria.items}
             progress={exitCriteria}
             showSources={Boolean(exitCriteria.nested)}
+            blocked={blocked}
             onToggle={
               onToggleCriterion && !locked && !inert ? (criterionId) => onToggleCriterion(item.id, criterionId) : undefined
             }

@@ -2195,30 +2195,36 @@ identities share it.
 - **THEN** its identity is the same cap and soft-tinted header strip
 - **AND** Compact keeps the left edge and Mini keeps the coloured tile
 
-### Requirement: A blocked card keeps its type channel and a white body
+### Requirement: A blocked card wears the rose surface with a stronger header
 
-On a blocked, incomplete card, the 4px cap, icon and type name SHALL keep the card's type colours,
-while the header strip background shifts to the rose-50 red tint (the themed rose-50 token) and its
-hairline to rose-200. The outer border SHALL be rose-300, any priority square's border rose-200, and
-the body and footer SHALL stay white. The rose wash sits on the header strip, **Blocked** pill and
-blocker callout.
+On a blocked, incomplete card, the type cap, icon and name SHALL keep their type colours. The
+card's whole surface — card, body, footer and exit-criteria section — SHALL use rose-50, while the
+header strip and blocker callout use the stronger rose-100. Hairlines and the priority-square border
+SHALL be rose-200, the outer border rose-300, and the **Blocked** pill solid rose. A blocked Compact
+row takes the rose-50 surface; Mini keeps its type tile.
 
 #### Scenario: A blocked card
 
-- **WHEN** a typed card is blocked
-- **THEN** its header strip background is rose-50 with a rose-200 hairline
+- **WHEN** a typed card is blocked at Full or Summary
+- **THEN** its whole surface, body, footer and exit-criteria section are rose-50
+- **AND** its header strip and blocker callout are rose-100 with hairline rose-200
 - **AND** its 4px cap, icon and type label keep their type colours
 - **AND** its priority-square border is rose-200 when the priority square is shown
-- **AND** its outer border is rose-300
-- **AND** its body and footer stay white, with the rose wash on the header strip, Blocked pill and rose-50 blocker callout
+- **AND** its outer border is rose-300 and its Blocked pill is solid rose
 - **AND** no other warning is drawn on the card
+
+#### Scenario: Blocked at Compact or Mini
+
+- **WHEN** a blocked card is drawn at Compact
+- **THEN** the row takes the rose-50 surface and keeps its type-coloured left accent
+- **WHEN** a blocked card is drawn at Mini
+- **THEN** the tile keeps its type colour and rose marker
 
 #### Scenario: An unblocked card
 
 - **WHEN** a typed card is not blocked
-- **THEN** its header strip keeps its type tint and hairline
+- **THEN** its header strip and card surface keep their normal type and surface colours
 - **AND** its outer border is slate-200
-- **AND** its body is white with a slate-100 hairline above the footer
 
 ### Requirement: A Compact card embeds its type icon in the tinted left accent
 

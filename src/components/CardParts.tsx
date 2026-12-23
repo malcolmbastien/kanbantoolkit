@@ -187,7 +187,8 @@ export function UnownedBadge({ why }: { why: string }) {
  *
  * An initiative's kind, an external dependency card's type or kind and a regular card's type all
  * use this one shape; `role` is only the accessible prefix and title. A blocked card keeps the
- * type's cap, icon and label ink, but swaps the default type-tinted strip for the red rose wash.
+ * type's cap, icon and label ink, but swaps the default type-tinted strip for the stronger rose
+ * rose-100 header wash over the card's rose-50 surface.
  */
 export function CardHeader({
   label,
@@ -228,7 +229,7 @@ export function CardHeader({
           'flex w-full items-center gap-2 px-3',
           size === 'summary' ? 'min-h-[24px] py-0' : 'min-h-[28px] py-0.5',
           tokens ? 'justify-between border-b' : 'justify-end',
-          blockedTint && 'border-rose-200 bg-rose-50',
+          blockedTint && 'border-rose-200 bg-rose-100',
         )}
         style={
           tokens && !blockedTint
@@ -379,6 +380,7 @@ export function ExitCriteriaChecklist({
   showSources = false,
   onToggle,
   onMultiSelect,
+  blocked = false,
   className,
 }: {
   criteria: CriterionState[]
@@ -389,6 +391,8 @@ export function ExitCriteriaChecklist({
   onToggle?: (criterionId: string) => void
   /** Shift-click on a row is the card's own multi-select gesture, not a tick. */
   onMultiSelect?: () => void
+  /** A blocked card's whole surface is rose-tinted, including this section. */
+  blocked?: boolean
   className?: string
 }) {
   if (criteria.length === 0) return null
@@ -399,7 +403,11 @@ export function ExitCriteriaChecklist({
       data-card-exit-criteria-list
       data-exit-criteria={complete ? 'done' : 'open'}
       title={title}
-      className={cn('border-t border-slate-100 bg-surface px-3 pb-2 pt-1.5', className)}
+      className={cn(
+        'border-t px-3 pb-2 pt-1.5',
+        blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
+        className,
+      )}
     >
       <div className="flex items-center gap-1.5 text-micro font-semibold">
         <ClipboardCheck size={12} className={cn('shrink-0', complete ? 'text-emerald-700' : 'text-amber-700')} aria-hidden />
@@ -437,7 +445,7 @@ export function ExitCriteriaChecklist({
               onKeyDown={(e) => e.stopPropagation()}
               className={cn(
                 'flex w-full items-start gap-1.5 rounded-md px-1 py-0.5 text-left text-meta leading-snug transition pointer-coarse:min-h-6',
-                onToggle ? 'hover:bg-slate-50' : 'cursor-default',
+                onToggle ? (blocked ? 'hover:bg-rose-100' : 'hover:bg-slate-50') : 'cursor-default',
               )}
             >
               <span
@@ -547,9 +555,9 @@ export function ChecklistPill({
  *
  * The promise, the link, the checklist, the finished stamp and the people sit there, so the same
  * information is found in the same place on every card, at every detail level. The band is opaque
- * and sits on the card's own white surface with a quiet hairline; a blocked card's foot stays
- * white too, its rose confined to the blocker callout.
+ * and sits on the card's own surface with a quiet hairline; a blocked card's whole surface and foot
+ * take the rose wash, separated by a rose-200 rule.
  */
-export function footerSurface(): string {
-  return 'border-slate-100 bg-surface'
+export function footerSurface(blocked = false): string {
+  return blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface'
 }
