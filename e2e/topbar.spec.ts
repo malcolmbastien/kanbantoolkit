@@ -73,7 +73,7 @@ test('board actions live in the secondary bar and keep their words', async ({ pa
   await expect(card).toContainText('Card')
   await expect(card.locator('svg.lucide-plus')).toBeVisible()
   await expect(initiative).toContainText('Initiative')
-  await expect(initiative.locator('svg.lucide-lightbulb')).toBeVisible()
+  await expect(initiative.locator('svg.lucide-plus')).toBeVisible()
   await expect(card).not.toHaveAccessibleName(/initiative/i)
   await expect(initiative).toHaveAccessibleName(/initiative/i)
 
@@ -123,24 +123,24 @@ test('the secondary bar actions share the height of its reading controls', async
   }
 })
 
-test('the create actions pair a plus with what each one adds', async ({ page }) => {
+test('the create actions lead with a prominent plus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openBoard(page)
   const bar = page.locator('[data-board-toolbar]')
   const card = bar.getByRole('button', { name: 'Card', exact: true })
   const initiative = bar.getByRole('button', { name: 'Initiative', exact: true })
 
-  const cardIcon = card.locator('[data-create-icon="card"]')
-  await expect(cardIcon).toBeVisible()
-  await expect(cardIcon.locator('svg.lucide-sticky-note')).toBeVisible()
-  await expect(cardIcon.locator('[data-create-plus] svg.lucide-plus')).toBeVisible()
-  await expect(card).toHaveAccessibleName('Card')
-
-  const initiativeIcon = initiative.locator('[data-create-icon="initiative"]')
-  await expect(initiativeIcon).toBeVisible()
-  await expect(initiativeIcon.locator('svg.lucide-lightbulb')).toBeVisible()
-  await expect(initiativeIcon.locator('[data-create-plus] svg.lucide-plus')).toBeVisible()
-  await expect(initiative).toHaveAccessibleName('Initiative')
+  for (const [name, button] of [
+    ['Card', card],
+    ['Initiative', initiative],
+  ] as const) {
+    const plus = button.locator('[data-create-plus]')
+    await expect(plus).toBeVisible()
+    await expect(plus).toHaveAttribute('width', '14')
+    await expect(plus).toHaveAttribute('stroke-width', '2.5')
+    await expect(button.locator('svg')).toHaveCount(1)
+    await expect(button).toHaveAccessibleName(name)
+  }
 })
 
 test('edit mode reads edit mode on a centred badge and keeps the bar one row', async ({ page }) => {
