@@ -229,18 +229,21 @@ task-master list            # terminal 2
   callout under the title with the recorded reason when present; remaining findings stay in **Why
   it is marked**, never duplicating Blocked. Mini keeps its type tile and rose marker. No other
   warning pill is drawn on a blocked card.
-- **Full card body and foot.** The Full card body has `8px` top/bottom padding (`12px` sides) and
-  a `6px` vertical gap: title (`text-title` semibold), parent lineage with the right-aligned
-  dependency pill, blocker callout (`px-2 py-1.5`), secondary warnings, and a meta row with tags
-  and sub-task progress at the left and `24px` assignee avatars at `gap-1` (4px, never
-  overlapping) on the right. Its footer is a white hairline band (`border-t border-slate-100`,
-  `pt-1.5 pb-2`) for due date, link, lane age and Done; the tickable exit-criteria checklist stays
-  below the footer with the same `pt-1.5 pb-2` spacing. Summary's title row uses `4px` top and
-  bottom padding so the title sits higher between the header and footer; the Summary footer band is
-  drawn only when it holds a due date, exit criteria or people, so a bare Summary ends at its title
-  row with no empty band. Wide initiative cards use the same tight body and footer spacing and keep
-  their tags and people in the footer band beneath the progress reading. The drawer's own
-  utility-row type chip is separate and stays.
+- **Card faces keep tight spacing and 8px side insets.** Every card face uses `8px` left/right
+  padding for its type or kind header strip, Full and Summary body rows, footer, exit-criteria
+  checklist, a plain Compact row's leading edge and an external dependency card body; a card's
+  type label, priority marks, title and details align to that same edge. The Full card body has
+  `8px` top/bottom padding and a `6px` vertical gap: title (`text-title` semibold), parent lineage
+  with the right-aligned dependency pill, blocker callout (`px-2 py-1.5`), secondary warnings, and
+  a meta row with tags and sub-task progress at the left and `24px` assignee avatars at `gap-1`
+  (4px, never overlapping) on the right. Its footer is a white hairline band
+  (`border-t border-slate-100`, `pt-1.5 pb-2`) for due date, link, lane age and Done; the tickable
+  exit-criteria checklist stays below the footer with the same `pt-1.5 pb-2` spacing. Summary's
+  title row uses `4px` top and bottom padding so the title sits higher between the header and
+  footer; the Summary footer band is drawn only when it holds a due date, exit criteria or people,
+  so a bare Summary ends at its title row with no empty band. Wide initiative cards use the same
+  tight body and footer spacing and keep their tags and people in the footer band beneath the
+  progress reading. The drawer's own utility-row type chip is separate and stays.
 - **A board's lanes are recursive trees, one per flow.** A flow is a record (`BoardFlow`) — id,
   board, kind, name, order — and a lane names its flow (`flowId`). A board has **exactly one
   initiatives flow** and **one or more cards flows**; a lane belongs to exactly one of them. A

@@ -365,22 +365,48 @@ test('Full spacing is tight, and the Summary title sits higher between header an
   const card = page.locator('[data-card-id="st-signup-rebuild"]')
   const bodyStyle = await card.locator('[data-card-body]').evaluate((el) => {
     const style = getComputedStyle(el)
-    return { top: style.paddingTop, bottom: style.paddingBottom, gap: style.rowGap }
+    return {
+      top: style.paddingTop,
+      bottom: style.paddingBottom,
+      left: style.paddingLeft,
+      right: style.paddingRight,
+      gap: style.rowGap,
+    }
   })
-  expect(bodyStyle).toEqual({ top: '8px', bottom: '8px', gap: '6px' })
+  expect(bodyStyle).toEqual({ top: '8px', bottom: '8px', left: '8px', right: '8px', gap: '6px' })
+  const stripSide = await card.locator('[data-card-type-strip]').evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { left: style.paddingLeft, right: style.paddingRight }
+  })
+  expect(stripSide).toEqual({ left: '8px', right: '8px' })
   const footerStyle = await card.locator('[data-card-footer]').evaluate((el) => {
     const style = getComputedStyle(el)
-    return { top: style.paddingTop, bottom: style.paddingBottom }
+    return {
+      top: style.paddingTop,
+      bottom: style.paddingBottom,
+      left: style.paddingLeft,
+      right: style.paddingRight,
+    }
   })
-  expect(footerStyle).toEqual({ top: '6px', bottom: '8px' })
+  expect(footerStyle).toEqual({ top: '6px', bottom: '8px', left: '8px', right: '8px' })
 
   await page.getByRole('radio', { name: 'Summary' }).click()
   const summaryTitle = card.locator('[data-summary-title-row]')
   const summaryStyle = await summaryTitle.evaluate((el) => {
     const style = getComputedStyle(el)
-    return { top: style.paddingTop, bottom: style.paddingBottom }
+    return {
+      top: style.paddingTop,
+      bottom: style.paddingBottom,
+      left: style.paddingLeft,
+      right: style.paddingRight,
+    }
   })
-  expect(summaryStyle).toEqual({ top: '4px', bottom: '4px' })
+  expect(summaryStyle).toEqual({ top: '4px', bottom: '4px', left: '8px', right: '8px' })
+  const summaryFooterStyle = await card.locator('[data-card-footer]').evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { left: style.paddingLeft, right: style.paddingRight }
+  })
+  expect(summaryFooterStyle).toEqual({ left: '8px', right: '8px' })
 })
 
 test('the selected card outline sits inside the card, so a column edge cannot cut it', async ({ page }) => {

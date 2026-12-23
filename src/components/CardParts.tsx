@@ -215,7 +215,7 @@ export function CardHeader({
       <div
         data-card-type-strip={tokens ? '' : undefined}
         className={cn(
-          'flex w-full items-center gap-2 px-3',
+          'flex w-full items-center gap-2 px-2',
           size === 'summary' ? 'min-h-[24px] py-0' : 'min-h-[28px] py-0.5',
           tokens ? 'justify-between border-b' : 'justify-end',
           blockedTint && 'border-rose-200 bg-rose-100',
@@ -419,7 +419,7 @@ export function ExitCriteriaChecklist({
       data-exit-criteria={complete ? 'done' : 'open'}
       title={title}
       className={cn(
-        'border-t px-3 pb-2 pt-1.5',
+        'border-t px-2 pb-2 pt-1.5',
         blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
         className,
       )}

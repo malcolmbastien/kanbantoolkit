@@ -194,7 +194,7 @@ describe('card face — Summary foot', () => {
     const bare = draw()
     expect(bare).toContain('data-summary-title-row')
     expect(bare).not.toContain('data-card-footer')
-    expect(bare).not.toContain('border-t px-3 pb-2 pt-2')
+    expect(bare).not.toContain('border-t px-2 pb-2 pt-2')
   })
 
   it('draws the footer when a due date, people or exit criteria fill it', () => {
@@ -206,6 +206,33 @@ describe('card face — Summary foot', () => {
       }),
     ).toContain('data-card-footer')
     expect(draw({ summary: { ...summary, exitCriteria: criteria([['Reviewed', false]]) } })).toContain('data-card-footer')
+  })
+})
+
+describe('card face — horizontal inset', () => {
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(createElement(Card, props(patch)))
+
+  it('keeps 8px side padding on the header, body, Summary rows, footer and checklist', () => {
+    const full = draw({
+      detail: 'full',
+      item: item({ dueDate: '2031-03-12', priority: 'high' }),
+      summary: { ...summary, exitCriteria: criteria([['Reviewed', false]]) },
+    })
+    expect(full).toMatch(/data-card-type-strip[^>]*px-2/)
+    expect(full).toMatch(/data-card-body[^>]*px-2/)
+    expect(full).toMatch(/data-card-footer[^>]*px-2/)
+    expect(full).toMatch(/data-card-exit-criteria-list[^>]*px-2/)
+    expect(full).not.toContain('px-3')
+
+    const summaryHtml = draw({ detail: 'summary', item: item({ dueDate: '2031-03-12' }) })
+    expect(summaryHtml).toMatch(/data-summary-title-row[^>]*px-2/)
+    expect(summaryHtml).toMatch(/data-card-footer[^>]*px-2/)
+    expect(summaryHtml).not.toContain('px-3')
+
+    const compact = draw({ detail: 'compact' })
+    expect(compact).toContain('pl-2')
+    expect(compact).not.toContain('pl-3')
   })
 })
 

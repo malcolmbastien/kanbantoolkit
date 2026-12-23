@@ -463,7 +463,7 @@ function BoundaryCard({
         onBlur={dimmed ? undefined : closeHover}
         className={cn(
           '@container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-surface pr-1.5 text-left shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
-          identity?.icon ? 'pl-0' : identity ? 'pl-3' : 'pl-2.5',
+          identity?.icon ? 'pl-0' : 'pl-2',
           cardBorder,
           selected
             ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -515,7 +515,7 @@ function BoundaryCard({
         )}
       >
         {identityHeader}
-        <div className={cn('px-3', identity ? 'pt-2' : 'pt-2.5')}>
+        <div data-boundary-body className={cn('px-2', identity ? 'pt-2' : 'pt-2.5')}>
           {!identity && <div className="flex items-center gap-1.5">{openAction}</div>}
 
           <button
@@ -564,7 +564,7 @@ function BoundaryCard({
       )}
     >
       {identityHeader}
-      <div className={cn('px-3', identity ? 'pt-2' : 'pt-2.5')}>
+      <div data-boundary-body className={cn('px-2', identity ? 'pt-2' : 'pt-2.5')}>
         {!identity && <div className="flex items-center gap-1.5">{openAction}</div>}
 
         <h3 id={`boundary-${entry.dependency.id}`} className="mt-0.5">

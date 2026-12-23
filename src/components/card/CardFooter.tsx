@@ -40,7 +40,7 @@ export function CardFooter({
   return (
     <div
       data-card-footer
-      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-3 pb-2 pt-1.5', footerSurface(blocked))}
+      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-2 pb-2 pt-1.5', footerSurface(blocked))}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {!split && <TagChips tags={tags} />}

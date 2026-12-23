@@ -315,7 +315,8 @@ palette — for the full sheet, grouped by where each key works.
 
 On Full and Summary a card's type sits in a `4px` coloured cap over a soft-tinted header strip,
 with its icon and uppercase name on the left and its status and priority marks on the right, so a
-long type name is never clipped. A **Blocked** card keeps that type cap and tint, shifts its outer
+long type name is never clipped. Every card face insets its header, priority marks, title and
+details 8px from its left and right edges. A **Blocked** card keeps that type cap and tint, shifts its outer
 border and header hairline to rose, and keeps its body white with the rose confined to the blocker
 callout; **Waiting on N** sits on the parent row in the body. A type None card draws no cap or strip.
 Priority is a bold chevron mark in the top-right corner: double up for **Urgent**,

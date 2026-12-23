@@ -60,7 +60,8 @@ initiative draw no cap or strip; an initiative with a kind wears the same header
 the kind's own optional icon. The name wraps rather than truncating, and Compact embeds the card's
 coloured type icon — or an initiative's kind icon — in a tinted left accent slice under its 4px cap
 (no words) while Mini keeps its colour tile; a blocked Compact row replaces that accent with the
-blocked mark so state takes priority over type.
+blocked mark so state takes priority over type. Every card face insets its header, priority marks,
+title and details 8px from its left and right edges.
 
 - **Full** is the card described on this page — every field, badge and control. Its title is set at
   the title step, the largest text on the face; Summary and Compact step it down to body scale.

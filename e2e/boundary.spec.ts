@@ -102,6 +102,17 @@ test('an external item with no type or kind wears no accent or type badge', asyn
   const card = page.locator('[data-boundary-card="st-identity-contract"]')
   await expect(card.locator('[data-boundary-accent]')).toHaveCount(1)
   await expect(card.locator('[data-boundary-type]')).toContainText('User Story')
+  const sides = await card.evaluate((el) => {
+    const strip = getComputedStyle(el.querySelector('[data-card-type-strip]') as HTMLElement)
+    const body = getComputedStyle(el.querySelector('[data-boundary-body]') as HTMLElement)
+    return {
+      stripLeft: strip.paddingLeft,
+      stripRight: strip.paddingRight,
+      bodyLeft: body.paddingLeft,
+      bodyRight: body.paddingRight,
+    }
+  })
+  expect(sides).toEqual({ stripLeft: '8px', stripRight: '8px', bodyLeft: '8px', bodyRight: '8px' })
 
   await page.goto('/app?board=b-nova&item=st-identity-contract')
   const panel = page.locator('[data-item-panel]')
