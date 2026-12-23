@@ -65,7 +65,7 @@ export function fsBlobs(root: string, signingSecret: string): BlobStore {
       // The attachment id is the key's last segment, as `blobKey` wrote it. The name and type
       // the download is served under come from the record at serve time, not from here.
       const last = key.split('/').at(-1) ?? ''
-      let attachmentId = last
+      let attachmentId: string
       try {
         attachmentId = decodeURIComponent(last)
       } catch {

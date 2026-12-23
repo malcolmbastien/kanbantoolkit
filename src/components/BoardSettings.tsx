@@ -235,7 +235,7 @@ export function BoardSettings() {
   /** Arrow keys move between tabs, as a tablist is expected to; focus follows the selection. */
   const moveTab = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     const index = tabs.findIndex((entry) => entry.id === activeTab)
-    let next = index
+    let next: number
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % tabs.length
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + tabs.length) % tabs.length
     else if (event.key === 'Home') next = 0

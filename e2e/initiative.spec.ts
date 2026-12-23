@@ -465,7 +465,7 @@ test('a mapped initiative keeps top-level in the Parent selector until its objec
   await expect(picker).toContainText('Objective · FY26 Q4 · Company Strategy')
   await expect(panel.getByText(/Serves Grow activation/)).toBeVisible()
   await picker.click()
-  let list = page.getByRole('listbox', { name: 'Choose a parent' })
+  const list = page.getByRole('listbox', { name: 'Choose a parent' })
   const candidate = list.locator('[data-parent-option="initiative:init-trust"]')
   await expect(candidate).toHaveAttribute('aria-disabled', 'true')
   await expect(candidate).toContainText('Choose No parent first')
@@ -474,7 +474,6 @@ test('a mapped initiative keeps top-level in the Parent selector until its objec
 
   // Clearing the objective lets the same initiative become its parent.
   await picker.click()
-  list = page.getByRole('listbox', { name: 'Choose a parent' })
   await expect(candidate).not.toHaveAttribute('aria-disabled', 'true')
   await candidate.click()
   await expect(picker).toHaveAccessibleName(/^Parent: Enterprise trust/)

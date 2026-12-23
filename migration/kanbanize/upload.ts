@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { open, type FileHandle } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { describeError } from './convert.ts'
 import { readExport } from './read.ts'
@@ -347,13 +347,17 @@ async function sendOne(job: UploadJob, base: string, target: Target, fetchFn: ty
   if (job.fileName.length > MAX_NAME) return { failed: 'name_too_long' }
 
   let bytes: Buffer
+  let handle: FileHandle | undefined
   try {
-    const info = await stat(job.path)
+    handle = await open(job.path, 'r')
+    const info = await handle.stat()
     if (!info.isFile()) return { failed: 'read_error' }
     if (info.size > MAX_BYTES) return { failed: 'too_large' }
-    bytes = await readFile(job.path)
+    bytes = await handle.readFile()
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { outcome: 'noFile' } : { failed: 'read_error' }
+  } finally {
+    if (handle) await handle.close().catch(() => {})
   }
   if (bytes.byteLength > MAX_BYTES) return { failed: 'too_large' }
   const sha256 = sha256Of(bytes)

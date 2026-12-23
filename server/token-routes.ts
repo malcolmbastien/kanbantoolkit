@@ -50,8 +50,10 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const CODE_LENGTH = 8
 
 function shortCode(): string {
+  // The alphabet has exactly 32 symbols, so the low five bits of each random byte select one
+  // uniformly — 256 is a multiple of 32, and no modulo remainder biases the choice.
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH))
-  return [...bytes].map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join('')
+  return [...bytes].map((byte) => CODE_ALPHABET[byte & 31]).join('')
 }
 
 /** What a person types, however they typed it: `abcd-efgh`, `abcd efgh` and `ABCDEFGH` are one code. */

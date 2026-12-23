@@ -11,7 +11,7 @@
  * a product decision. The endpoints are what this test looks for.
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -22,9 +22,10 @@ const DIRECTORIES = ['src', 'server', 'site']
 function sources(directory: string): Array<{ path: string; text: string }> {
   const found: Array<{ path: string; text: string }> = []
   const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const { name } = entry
       const path = join(dir, name)
-      if (statSync(path).isDirectory()) {
+      if (entry.isDirectory()) {
         if (name === 'node_modules' || name === '.git') continue
         walk(path)
       } else if (/\.(ts|tsx|mjs|js|json|html|md|css)$/.test(name)) {

@@ -469,8 +469,8 @@ function connectionCurve(
   // The arrival stays near the source's own x (or y), clamped inside the target's edge. A card
   // directly below receives the line near its top-left rather than through its middle, and several
   // arrivals are separated along the same edge.
-  let endX = tx + target.width / 2
-  let endY = ty + target.height / 2
+  let endX: number
+  let endY: number
   if (side === 'top' || side === 'bottom') {
     endX = clamp(startX + spread, tx + CONNECTION_INSET, tx + target.width - CONNECTION_INSET)
     endY = side === 'top' ? ty : ty + target.height

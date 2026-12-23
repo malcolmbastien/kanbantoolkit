@@ -812,7 +812,7 @@ function Cell({
           className="px-1 text-micro font-semibold tabular-nums text-slate-600"
           title={countTitle}
         >
-          {count}{isSection && lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
+          {count}{lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
         </span>
         <button onClick={() => toggleCollapse(lane.id)} className="tap flex min-h-0 flex-1 items-center justify-center" title="Expand">
           <span
