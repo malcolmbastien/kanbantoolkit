@@ -35,6 +35,7 @@
     "../server/backup.test.ts",
     "../server/mail-smtp.ts",
     "../server/mcp.ts",
+    "../server/outbound.node.ts",
     "../server/**/*.test.ts"
   ]
 }

@@ -44,6 +44,8 @@ start() {
   docker run -d --name "$container" \
     -p "127.0.0.1:$port:8787" \
     -v "$volume:/data" \
+    --read-only --tmpfs /tmp \
+    --cap-drop=ALL --security-opt no-new-privileges:true \
     -e NODE_ENV=development \
     -e AUTH_DEV=1 \
     -e ERROR_SALT=ci \

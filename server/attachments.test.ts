@@ -938,6 +938,24 @@ describe('attachments from a filesystem store', () => {
       expect(served.status).toBe(200)
       expect(await served.text()).toBe('hello fs')
       expect(served.headers.get('content-disposition')).toContain('hello.txt')
+      expect(served.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
+      expect(served.headers.get('cross-origin-resource-policy')).toBe('same-origin')
+      expect(served.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(served.headers.get('cache-control')).toBe('private, no-store')
+
+      // Active content is still a download, under an opaque type.
+      const active = (await (
+        await editor.call('/api/workspace/items/i-1/attachments', {
+          method: 'POST',
+          body: upload('<script>alert(1)</script>', 'active.svg', 'image/svg+xml'),
+        })
+      ).json()) as Attachment
+      const activeRedirect = await editor.call(`/api/workspace/attachments/${active.id}`)
+      const activeServed = await request(activeRedirect.headers.get('location') ?? '')
+      expect(activeServed.status).toBe(200)
+      expect(activeServed.headers.get('content-type')).toBe('application/octet-stream')
+      expect(activeServed.headers.get('content-disposition')).toContain('active.svg')
+      expect(activeServed.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
 
       // A tampered signature serves nothing.
       const tampered = location.replace(/sig=([0-9a-f])/, (_m, c: string) => `sig=${c === '0' ? '1' : '0'}`)

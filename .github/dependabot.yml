@@ -7,6 +7,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Routine version updates wait for a new release to settle. Security updates are not delayed
+    # by a cooldown; a fix still arrives as soon as Dependabot sees it.
+    cooldown:
+      default-days: 7
     groups:
       security:
         applies-to: security-updates

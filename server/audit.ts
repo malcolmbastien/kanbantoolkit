@@ -12,6 +12,7 @@
  */
 
 import type { Database, Statement } from './db'
+import { sha256Hex } from './sha256'
 
 /** The closed vocabulary. A new kind of access change is a new member here, and a decision. */
 export type AuditAction =
@@ -90,6 +91,8 @@ export interface AccessEvent {
   data?: Record<string, unknown>
   /** The address, hashed with the instance's salt. */
   ipHash?: string
+  /** Fixed timestamp, for tests and deterministic replays; production uses the wall clock. */
+  at?: string
 }
 
 /** A row is a few hundred bytes; anything larger is not an event's description. */
@@ -98,36 +101,226 @@ const MAX_DATA = 2_000
 /** How long a row is kept. Ninety days: enough to answer "who did that" about last quarter. */
 export const RETENTION_DAYS = 90
 
-/** The row as a statement, for a batch that carries the change it describes. */
+interface AuditFields {
+  at: string
+  action: string
+  targetType: string | null
+  targetId: string | null
+  data: string | null
+  ipHash: string | null
+}
+
+/**
+ * The canonical form whose SHA-256 is stored on each event.
+ *
+ * `actor_id` is deliberately excluded: deleting an account nulls it by foreign key and that is not
+ * tampering. `at`, the action, target, data and the address hash are immutable event fields.
+ */
+export function auditEventHash(fields: AuditFields): string {
+  return sha256Hex(
+    JSON.stringify([
+      'kanbantoolkit-audit-v1',
+      fields.at,
+      fields.action,
+      fields.targetType,
+      fields.targetId,
+      fields.data,
+      fields.ipHash,
+    ]),
+  )
+}
+
+/**
+ * The row as a statement, for a batch that carries the change it describes.
+ *
+ * The hash covers the event fields. `prev_hash` is the previous row's hash read inside the insert
+ * itself, so two concurrent appends remain one chain without a separate read-modify-write.
+ */
 export function statement(event: AccessEvent): Statement {
+  const at = event.at ?? new Date().toISOString()
+  const targetType = event.targetType ?? null
+  const targetId = event.targetId ?? null
+  const data = event.data ? JSON.stringify(event.data).slice(0, MAX_DATA) : null
+  const ipHash = event.ipHash ?? null
+  const hash = auditEventHash({ at, action: event.action, targetType, targetId, data, ipHash })
   return {
-    sql: 'INSERT INTO audit_events (actor_id, action, target_type, target_id, data, ip_hash) VALUES (?1, ?2, ?3, ?4, ?5, ?6)',
-    params: [
-      event.actorId ?? null,
-      event.action,
-      event.targetType ?? null,
-      event.targetId ?? null,
-      event.data ? JSON.stringify(event.data).slice(0, MAX_DATA) : null,
-      event.ipHash ?? null,
-    ],
+    sql: `INSERT INTO audit_events (at, actor_id, action, target_type, target_id, data, ip_hash, hash, prev_hash)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+                  (SELECT COALESCE(hash, '') FROM audit_events ORDER BY id DESC LIMIT 1))`,
+    params: [at, event.actorId ?? null, event.action, targetType, targetId, data, ipHash, hash],
   }
 }
 
 /** For a change that is a single statement and nothing else. */
 export async function record(db: Database, event: AccessEvent): Promise<void> {
-  await db.run(statement(event).sql, statement(event).params)
+  const row = statement(event)
+  await db.run(row.sql, row.params)
+}
+
+interface AuditRow {
+  id: number
+  at: string
+  actor_id: string | null
+  action: string
+  target_type: string | null
+  target_id: string | null
+  data: string | null
+  ip_hash: string | null
+  hash: string | null
+  prev_hash: string | null
+}
+
+interface ChainRow {
+  pruned_id: number
+  pruned_hash: string
+  chain_hash: string
+}
+
+export interface AuditVerification {
+  ok: boolean
+  checked: number
+  /** Rows written before the chain existed; readable, and explicitly not covered. */
+  legacy: number
+  checkpoint: { prunedId: number; prunedHash: string; chainHash: string }
+  head?: { id: number; hash: string; chainHash: string }
+  broken?: { id: number; reason: string }
+}
+
+async function chainOf(db: Database): Promise<{ prunedId: number; prunedHash: string; chainHash: string }> {
+  const row = await db.get<ChainRow>('SELECT pruned_id, pruned_hash, chain_hash FROM audit_chain WHERE id = 1')
+  return {
+    prunedId: Number(row?.pruned_id ?? 0),
+    prunedHash: row?.pruned_hash ?? '',
+    chainHash: row?.chain_hash ?? '',
+  }
+}
+
+/** Walk the chain in id order and report the first link that does not verify. */
+export async function verifyAudit(db: Database): Promise<AuditVerification> {
+  const checkpoint = await chainOf(db)
+  const rows = await db.all<AuditRow>(
+    `SELECT id, at, actor_id, action, target_type, target_id, data, ip_hash, hash, prev_hash
+       FROM audit_events ORDER BY id ASC`,
+  )
+  let checked = 0
+  let legacy = 0
+  let chainHash = checkpoint.chainHash
+  let expectedPrev = checkpoint.prunedHash
+  let started = Boolean(checkpoint.chainHash)
+  let head: AuditVerification['head']
+
+  for (const row of rows) {
+    if (row.id <= checkpoint.prunedId) continue
+    if (row.hash === null) {
+      if (started) {
+        return {
+          ok: false,
+          checked,
+          legacy,
+          checkpoint,
+          ...(head ? { head } : {}),
+          broken: { id: row.id, reason: 'missing hash on a chained event' },
+        }
+      }
+      legacy++
+      continue
+    }
+
+    const expectedHash = auditEventHash({
+      at: row.at,
+      action: row.action,
+      targetType: row.target_type,
+      targetId: row.target_id,
+      data: row.data,
+      ipHash: row.ip_hash,
+    })
+    if (row.hash !== expectedHash) {
+      return {
+        ok: false,
+        checked,
+        legacy,
+        checkpoint,
+        ...(head ? { head } : {}),
+        broken: { id: row.id, reason: 'event content does not match its hash' },
+      }
+    }
+    if ((row.prev_hash ?? '') !== expectedPrev) {
+      return {
+        ok: false,
+        checked,
+        legacy,
+        checkpoint,
+        ...(head ? { head } : {}),
+        broken: { id: row.id, reason: 'previous hash does not match the previous event' },
+      }
+    }
+
+    chainHash = sha256Hex(`${chainHash}\n${row.hash}`)
+    expectedPrev = row.hash
+    started = true
+    checked++
+    head = { id: row.id, hash: row.hash, chainHash }
+  }
+
+  return {
+    ok: true,
+    checked,
+    legacy,
+    checkpoint,
+    ...(head ? { head } : {}),
+  }
 }
 
 /**
  * Forget what is older than the window.
  *
- * The only deletion the table allows — the update trigger stays, because editing a record is what
- * "append-only" means and deleting an expired one is what retention means. It is not itself audited:
- * a row saying the log was trimmed, which would then also be trimmed, explains nothing to anyone.
+ * Only the oldest prefix is removed, in bounded batches, so the kept suffix stays contiguous with
+ * the checkpoint. The delete and the checkpoint move commit together. The pruned rows are counted
+ * in the log, not audited themselves: a row saying the log was trimmed would be trimmed next.
  */
 export async function pruneAudit(db: Database, options: { now?: Date; days?: number } = {}): Promise<number> {
   const now = options.now ?? new Date()
   const cutoff = new Date(now.getTime() - (options.days ?? RETENTION_DAYS) * 86_400_000).toISOString()
-  const result = await db.run('DELETE FROM audit_events WHERE at < ?1', [cutoff])
-  return result.changes
+  let removed = 0
+
+  for (;;) {
+    const rows = await db.all<{ id: number; at: string; hash: string | null }>(
+      'SELECT id, at, hash FROM audit_events ORDER BY id ASC LIMIT 500',
+    )
+    if (!rows.length) break
+    let count = 0
+    let lastId: number | undefined
+    let lastHash: string | undefined
+    for (const row of rows) {
+      if (row.at >= cutoff) break
+      count++
+      if (row.hash !== null) {
+        lastId = row.id
+        lastHash = row.hash
+      }
+    }
+    if (count === 0) break
+
+    const ids = rows.slice(0, count).map((row) => row.id)
+    const placeholders = ids.map((_, index) => `?${index + 1}`).join(', ')
+    const statements: Statement[] = [
+      { sql: `DELETE FROM audit_events WHERE id IN (${placeholders})`, params: ids },
+    ]
+    if (lastId !== undefined && lastHash !== undefined) {
+      const before = await chainOf(db)
+      let chainHash = before.chainHash
+      for (const row of rows.slice(0, count)) {
+        if (row.hash !== null) chainHash = sha256Hex(`${chainHash}\n${row.hash}`)
+      }
+      statements.push({
+        sql: 'UPDATE audit_chain SET pruned_id = ?1, pruned_hash = ?2, chain_hash = ?3 WHERE id = 1',
+        params: [lastId, lastHash, chainHash],
+      })
+    }
+    await db.batch(statements)
+    removed += count
+    if (count < rows.length) break
+  }
+
+  return removed
 }

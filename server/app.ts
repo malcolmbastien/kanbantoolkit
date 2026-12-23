@@ -33,7 +33,7 @@ import { meRoutes } from './me'
 import { workspaceMembersRoutes } from './workspace-members'
 import { authRoutes } from './auth/routes'
 import { workspaceRoutes } from './workspace/routes'
-import { salt } from './config'
+import { publicBase, salt, securityContact, securityPolicyUrl } from './config'
 import { LIVE_PATH } from './live'
 import type { Runtime } from './runtime'
 import { parseReport } from './report'
@@ -171,11 +171,35 @@ export function createApp(runtime: Runtime, extras: AppExtras = {}) {
     headers.set('referrer-policy', 'strict-origin-when-cross-origin')
     headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
     headers.set('x-frame-options', 'DENY')
-    headers.set('content-security-policy', CONTENT_SECURITY_POLICY)
+    // A route may narrow the policy itself (an uploaded file is served with a sandboxed one);
+    // the default is the application's own baseline.
+    if (!headers.has('content-security-policy')) headers.set('content-security-policy', CONTENT_SECURITY_POLICY)
     // An authenticated API answer is for this browser and this moment, never a shared cache.
     if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/mcp') || c.req.path.startsWith('/scim/')) {
       headers.set('cache-control', 'private, no-store')
     }
+  })
+
+  /**
+   * RFC 9116 disclosure metadata for this instance. The project's own site publishes the same file
+   * at its root; an instance serves the preferred `/.well-known/` location itself, with the
+   * project's channels by default and an operator's override when configured.
+   */
+  app.get('/.well-known/security.txt', (c) => {
+    const base = publicBase(c.env) ?? new URL(c.req.url).origin
+    const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+    const body = [
+      `Contact: ${securityContact(c.env)}`,
+      `Expires: ${expires}`,
+      `Canonical: ${base}/.well-known/security.txt`,
+      `Policy: ${securityPolicyUrl(c.env)}`,
+      'Preferred-Languages: en',
+      '',
+    ].join('\n')
+    return c.body(body, 200, {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'public, max-age=3600',
+    })
   })
 
   /**

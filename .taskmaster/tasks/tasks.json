@@ -6300,13 +6300,133 @@
         "priority": "low",
         "subtasks": [],
         "updatedAt": "2026-12-22T22:59:52.975Z"
+      },
+      {
+        "id": "295",
+        "title": "Add CodeQL, dependency review and Dependabot cooldown to CI",
+        "description": "Add automated static analysis, pull-request dependency gating and a cooled-down routine update cadence, while keeping immediate security updates.",
+        "details": "WORK\n1. Add a security workflow for CodeQL (javascript-typescript) on pull requests, pushes to main, a weekly schedule and manual dispatch. Use minimal permissions (contents: read, security-events: write, actions: read), concurrency cancellation, and pin every action by full commit SHA.\n2. Add actions/dependency-review-action to pull requests, failing on high or critical vulnerabilities in newly introduced dependencies. It needs contents: read and pull-requests: read.\n3. Extend .github/dependabot.yml with cooldown (for example default-days: 7) for version updates. Security updates are not delayed by cooldown; keep the existing security/development/tiptap groups.\n4. Update docs/security.md to state what CodeQL, dependency review and cooldown cover and what they do not cover.\n\nACCEPTANCE / VERIFICATION\n- Workflow YAML is valid, all Actions are SHA-pinned, and permissions are least-privilege.\n- CodeQL runs for JavaScript/TypeScript on PRs, main and weekly; dependency review blocks new high/critical advisories.\n- Dependabot config keeps security updates immediate while routine version bumps wait the configured cooldown.\n- npm run scan, npm run docs:check and the existing CI checks pass.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.196Z"
+      },
+      {
+        "id": "296",
+        "title": "Scan, attest and sign published container images",
+        "description": "Scan the runtime image before publishing, attach an SBOM and build provenance, and sign the published digest with keyless cosign so an operator can verify what was built.",
+        "details": "WORK\n1. In the image job, scan the built runtime image before publishing (for example Trivy). Fail on critical vulnerabilities with an available fix; report high findings without silently hiding them. Use a pinned scanner action or pinned binary.\n2. In the publish job, enable buildx SBOM and provenance generation (sbom: true, provenance: mode=max) for the multi-architecture image.\n3. Grant only the permissions required for keyless signing (id-token: write alongside packages: write). Install a pinned cosign, sign the pushed digest, and verify the signature and attestations in the workflow.\n4. Keep all third-party Actions pinned to full commit SHAs.\n5. Document verification commands in docs/docker.md and docs/security.md (docker buildx imagetools inspect for SBOM/provenance and cosign verify with the workflow identity/issuer). Explain what signing proves and what it does not prove.\n\nACCEPTANCE / VERIFICATION\n- The image job fails on a critical fixable vulnerability before publishing.\n- The publish job signs the exact pushed digest and verifies it; buildx records SBOM and SLSA provenance.\n- Existing image smoke tests and the published-image checks still pass.\n- docs checks pass and the verification commands match the workflow identity.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.214Z"
+      },
+      {
+        "id": "298",
+        "title": "Strengthen vulnerability disclosure policy and serve security.txt from instances",
+        "description": "Enable private vulnerability reporting as the primary channel, state scope/safe harbour/response expectations and supported versions, and serve an RFC 9116 security.txt from the application itself.",
+        "details": "WORK\n1. Update SECURITY.md: private GitHub vulnerability reporting link, scope (server, web app, API, MCP, container, CLI), safe harbour, acknowledgement/assessment/fix expectations, supported versions (pre-1.0 latest release only unless decided otherwise), and a concise security model with links. Do not direct reporters to public issues for sensitive details.\n2. Update site/pages/security.html and site build checks so the public page makes the same claims and links the same channel. Update scripts/build-site.ts if the security.txt fields need to match.\n3. Add GET /.well-known/security.txt to the shared application so both Node and Worker instances answer it. Include Contact, Expires (future), Policy and Preferred-Languages per RFC 9116. Provide operator-configurable contact/policy variables in server/config.ts and document them in docs/configure.md; defaults point at the project policy/reporting channel. Use no secrets and keep responses cacheable only briefly.\n4. Add tests for the route on both runtimes, configuration overrides, content type, future Expires, and consistency with SECURITY.md/site policy. Update docs/security.md.\n\nACCEPTANCE / VERIFICATION\n- Private vulnerability reporting is enabled before SECURITY.md directs reporters to it (task 294).\n- Every instance serves a valid /.well-known/security.txt whose Contact/Policy match the documented project channels (or operator overrides).\n- SECURITY.md, the site security page and security.txt agree; docs/site checks pass.\n- No public issue is requested for a vulnerability report.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.230Z"
+      },
+      {
+        "id": "299",
+        "title": "Make the audit log tamper-evident with a hash chain",
+        "description": "Chain audit_events rows with SHA-256, survive retention pruning with a checkpoint, verify the chain at startup/per request, expose verification and an export chain head, and test tampering and pruning.",
+        "details": "CONTEXT\naudit_events is append-only through triggers today, but anyone who can write the SQLite/D1 file can edit or delete rows without detection. Adopt the useful part of OpenTodo's audit design: tamper-evident, not tamper-proof, with an externally kept chain head.\n\nWORK\n1. Add the next migration (0065 if free) with a nullable hash on audit_events for pre-chain rows and an audit_chain checkpoint table (last pruned id and hash). Existing rows remain readable and are documented as outside the chain.\n2. Define a deterministic canonical form (stable field order and JSON serialization) and hash = SHA-256(previous hash + canonical event). Ensure a row, its hash and the chain head are committed atomically with the change it records. Handle concurrent appends safely on both SQLite and D1.\n3. On pruning, move the checkpoint to the hash of the last pruned event in the same transaction so kept events still verify. Deleting an individual event must break verification.\n4. Add startup and periodic verification that logs the first broken event at error level without stopping the server. Add an instance-admin verification route (GET /api/audit/verify) and a CLI or script path for offline checks. Ensure an export ends with the chain head so an operator can anchor it outside the server; document the anchor procedure.\n5. Never include a raw secret, token, password or content in the canonical event. Keep ip_hash handling consistent with the privacy rules and document whether it is included in the hash.\n\nTESTS / ACCEPTANCE\n- Tests prove detection of an edited event, deleted event, reordered events, missing hash and broken previous hash.\n- Pruning across multiple batches keeps the chain valid and moves the checkpoint correctly.\n- A fresh database and a pre-chain database both verify; old unhashed rows are reported honestly.\n- Verification route is instance-admin only and returns the first broken event; startup check logs without exiting.\n- Migration applies unchanged to D1 and file SQLite, and all existing audit writers still commit atomically.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.244Z"
+      },
+      {
+        "id": "300",
+        "title": "Harden attachment downloads with sandboxed responses",
+        "description": "Defence in depth for user-uploaded files: always download, force a sandboxed CSP on attachment responses, and avoid serving active content inline.",
+        "details": "WORK\n1. Audit every attachment-serving path: the app-served /blob route, S3 presigned URLs, and any /api/v1 attachment download route. Today Content-Disposition is attachment and nosniff is set; keep that behavior.\n2. Add Content-Security-Policy: default-src 'none'; sandbox on app-served attachment responses and Cross-Origin-Resource-Policy: same-origin. Ensure risky types (HTML, SVG, XML, JavaScript, CSS) are never rendered inline and are served as downloads with a safe content type. For S3 presigned URLs, either force download disposition/type on the signed URL or route risky types through the app so headers are guaranteed.\n3. Do not trust the client-declared media type blindly for rendering; keep the stored metadata for display but choose a safe serving type for active types.\n4. Document the rule in docs/security.md (or the new threat model task) and keep the existing 25 MB limit, filename handling and signed-address expiry.\n\nTESTS / ACCEPTANCE\n- Route tests assert CSP sandbox, nosniff, attachment disposition and cache headers for HTML, SVG, plain text and images.\n- An uploaded HTML/SVG file cannot execute script or render inline in the app origin.\n- S3 and filesystem stores follow the same download rule; existing attachment open/download flows still work.\n- npm run typecheck, lint and tests pass.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.255Z"
+      },
+      {
+        "id": "301",
+        "title": "Persist API and MCP rate-limit windows in SQLite",
+        "description": "Replace the in-memory per-token minute window that resets on restart with a database-backed limiter shared by REST and MCP, without storing token secrets.",
+        "details": "WORK\n1. Audit server/rate-limit.ts and every caller (server/v1, server/mcp/http.ts, token routes) to preserve the current API_RATE_LIMIT semantics and response headers.\n2. Add a migration for bounded rate-limit windows keyed by a non-secret credential id (not the raw token), with window start/count and expiry. Update atomically under SQLite/D1 so concurrent requests cannot lose counts. Sweep expired rows on read or in a periodic job.\n3. Keep failed or refused requests bounded and avoid unbounded table growth; no raw token, password or address is stored in the table. Confirm the token hash/id cannot be used to recover the token.\n4. Update tests for persistence across a server restart/reopen, concurrent spend, window reset, cleanup and Worker/Node parity. Update docs/configure.md to say API_RATE_LIMIT now survives restart (and any remaining limits that do not).\n\nTESTS / ACCEPTANCE\n- A token that exhausted its window still gets 429 after reopening the database.\n- Concurrent requests cannot exceed the limit; expired windows are cleaned and do not grow the table forever.\n- Existing API/MCP limit response behavior is unchanged and tests pass on both runtimes.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.267Z"
+      },
+      {
+        "id": "302",
+        "title": "Harden webhook SSRF protection against DNS rebinding on Node",
+        "description": "Close the documented DNS rebinding gap for Node webhook delivery by resolving and checking every address and pinning the connection, while explicitly documenting the Worker limitation.",
+        "details": "CONTEXT\nserver/webhook-safety.ts validates URL literals and private suffixes, but resolves the hostname separately from the actual fetch, so DNS can return a public address to the check and a private one to the connection. OpenTodo's outbound policy resolves, checks every address and pins the connection.\n\nWORK\n1. On the Node runtime, resolve the target hostname before connecting, reject if any resolved address is loopback/private/link-local/CGNAT/ULA/multicast/reserved/metadata (or private addresses not explicitly allowed), and pin the connection to the checked address while preserving TLS SNI and certificate verification. Do not follow redirects to another host; re-check every allowed hop.\n2. Preserve ALLOW_PRIVATE_WEBHOOKS behavior and keep metadata/link-local/0.0.0.0/8 denied even when private is allowed. Keep outbound timeout/cancellation behavior.\n3. Do not add Node-only imports to the portable server core; keep the Worker path working and document that Workers cannot pin DNS. Ensure the accepted limitation is stated clearly in docs/webhooks.md and the threat model.\n4. Add tests using injected/faked DNS lookup results for public, loopback, RFC1918, CGNAT, link-local, IPv6 ULA, IPv4-mapped and metadata cases, plus redirect and timeout cases. Verify existing webhook safety tests still pass.\n\nACCEPTANCE / VERIFICATION\n- A hostname that resolves to a denied address is refused before any request is sent on Node.\n- A hostname that resolves to a public address is pinned to that checked address and cannot be rebound to private space.\n- Worker behavior and documentation explicitly name the remaining limitation.\n- Webhook delivery, signing and retry tests pass.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.279Z"
+      },
+      {
+        "id": "303",
+        "title": "Harden the Docker runtime posture and Compose defaults",
+        "description": "Reduce container privileges beyond the existing non-root user with capability drops, no-new-privileges and a read-only root filesystem where the app permits it, proven by the image smoke tests.",
+        "details": "WORK\n1. Evaluate and add container hardening defaults to compose.yaml and docs: cap_drop: [ALL], security_opt: [no-new-privileges:true], and read_only: true with tmpfs for any needed scratch directory if migrations, backups, uploads and the backup worker all work.\n2. Keep /data as the only writable persistent volume and the runtime user at uid 10001. Do not switch to a distroless base unless a Node 26 option exists; document the Alpine shell tradeoff and why it remains.\n3. Ensure the healthcheck, first-run setup, backup/restore and staged restore apply all pass under the hardened settings in scripts/docker-smoke.sh and the CI image job. Add assertions that the effective runtime user is non-root and the hardened flags are present.\n4. Update docs/docker.md with the hardening flags, how to run the image manually with equivalent flags, and what an operator must keep writable.\n\nACCEPTANCE / VERIFICATION\n- docker compose config and the full docker smoke test pass with the hardened defaults.\n- The app cannot gain capabilities or write outside /data/tmpfs in the tested flows.\n- Docs accurately describe the runtime and the remaining shell tradeoff.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [
+          "296"
+        ],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.290Z"
+      },
+      {
+        "id": "304",
+        "title": "Publish the security threat model, limits and verification guide",
+        "description": "Document what Kanban Toolkit protects, from whom, by which mechanism and test, and what is not protected, grounded in the completed hardening tasks and existing code.",
+        "details": "WORK\n1. Create docs/security/threat-model.md, docs/security/limits.md and docs/security/how-we-verify.md (or an equivalent clear structure under docs/) tailored to Kanban Toolkit, not copied claims from OpenTodo.\n2. Cover assets (SQLite/D1 workspace, sessions/passwords/API tokens/SCIM tokens, attachments, backups, audit log, hosted site/Worker), trust boundaries (browser, Worker/Node entry, database, operator, OIDC, SMTP, webhooks, S3/filesystem store, MCP), and attacker profiles (anonymous internet, signed-in member/viewer, leaked token, operator, compromised dependency/CI, malicious uploaded file).\n3. For each defense state the mechanism and the test/check that pins it. State accepted risks plainly: no end-to-end encryption, operator can read the database and backups, audit chain is tamper-evident not tamper-proof, Worker DNS/SSRF limitation, in-memory or persisted limits as actually implemented, browser localStorage trust, no independent security review, support/tooling scope.\n4. Update docs/security.md as the index (supply chain plus links), docs/README.md, site/security.html claims and any docs link checks. Add a docs test/assertion so key claims and cross-links cannot silently disappear.\n5. Ensure every claim matches the code after tasks 294-303; do not claim a control that is not implemented or tested.\n\nACCEPTANCE / VERIFICATION\n- All three pages exist, are linked from docs/security.md and docs/README.md, and pass npm run docs:check.\n- Every named defense names its actual implementation path and a test/CI check; accepted risks and out-of-scope areas are explicit.\n- The public security page does not contradict the threat model or limits.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [
+          "294",
+          "295",
+          "296",
+          "298",
+          "299",
+          "300",
+          "301",
+          "302",
+          "303"
+        ],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-23T14:26:15.302Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-22T23:34:17.435Z",
-      "taskCount": 292,
-      "completedCount": 262,
+      "lastModified": "2026-12-23T14:26:15.303Z",
+      "taskCount": 301,
+      "completedCount": 271,
       "tags": [
         "backlog"
       ]

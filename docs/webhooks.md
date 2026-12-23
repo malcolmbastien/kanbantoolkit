@@ -105,7 +105,14 @@ now** on the admin screen asks for an immediate pass.
   so a public host cannot redirect the request inward.
 - **A local receiver needs an explicit opt-in.** Set `ALLOW_PRIVATE_WEBHOOKS=1` to deliver to a
   receiver on the same machine — development, or an internal relay the operator trusts. It relaxes
-  only the address rule, never the scheme or credentials rule.
+  private and loopback destinations, never the scheme or credentials rule, and never metadata,
+  link-local (`169.254.0.0/16`, `fe80::/10`), multicast or `0.0.0.0/8`.
+- **DNS is resolved and pinned on Node.** The `Node` server resolves the hostname before
+  connecting, checks every returned address and pins the socket to the checked address while
+  keeping the original name for TLS verification, so a DNS answer cannot change to a private
+  address between check and connect. The Cloudflare Worker uses the platform `fetch` and cannot
+  pin DNS; on Workers the URL/IP-literal check and redirect rechecking remain, and that limitation
+  is documented in [Security](security.md#what-is-not-protected).
 - A response body is never read. The connection is cancelled after the status and headers, so a slow
   or hostile receiver cannot stream into the instance.
 - The request leaves the instance, so treat webhook access as an administrative power. The destination

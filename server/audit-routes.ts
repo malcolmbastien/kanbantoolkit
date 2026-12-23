@@ -11,6 +11,7 @@
 
 import { Hono } from 'hono'
 import { requireInstanceAdmin, requireWorkspace } from './access'
+import { verifyAudit } from './audit'
 import { schemaVersion } from './migrate'
 import { REQUIRED_SCHEMA } from './workspace/schema'
 import type { Runtime } from './runtime'
@@ -159,6 +160,78 @@ export function auditRoutes(runtime: Runtime) {
       headers: {
         'content-type': 'text/csv; charset=utf-8',
         'content-disposition': `attachment; filename="kanbantoolkit-audit-${new Date().toISOString().slice(0, 10)}.csv"`,
+      },
+    })
+  })
+
+  /**
+   * Verify the chain. Instance administrators get the full result, including the chain head an
+   * operator can keep outside the server. A workspace administrator's view is the scoped trail.
+   */
+  routes.get('/audit/verify', async (c) => {
+    const caller = await requireInstanceAdmin(c, runtime)
+    if (caller instanceof Response) return caller
+    const result = await verifyAudit(caller.db)
+    return c.json(result, result.ok ? 200 : 409)
+  })
+
+  /**
+   * The whole trail as newline-delimited JSON, ending in the chain head. The last line is what an
+   * operator keeps in a password manager or another machine: a later export whose kept id has a
+   * different hash, or disappears without a checkpoint, proves the database was rewritten.
+   */
+  routes.get('/audit/export.ndjson', async (c) => {
+    const caller = await requireInstanceAdmin(c, runtime)
+    if (caller instanceof Response) return caller
+    const rows = await caller.db.all<{
+      id: number
+      at: string
+      actor_id: string | null
+      action: string
+      target_type: string | null
+      target_id: string | null
+      data: string | null
+      ip_hash: string | null
+      hash: string | null
+      prev_hash: string | null
+    }>(
+      `SELECT id, at, actor_id, action, target_type, target_id, data, ip_hash, hash, prev_hash
+         FROM audit_events ORDER BY id ASC`,
+    )
+    const verified = await verifyAudit(caller.db)
+    const chain = verified.head ?? {
+      id: verified.checkpoint.prunedId,
+      hash: verified.checkpoint.prunedHash,
+      chainHash: verified.checkpoint.chainHash,
+    }
+    const lines = rows.map((row) =>
+      JSON.stringify({
+        id: row.id,
+        at: row.at,
+        action: row.action,
+        actorId: row.actor_id ?? null,
+        targetType: row.target_type ?? null,
+        targetId: row.target_id ?? null,
+        data: row.data ? (JSON.parse(row.data) as unknown) : null,
+        ipHash: row.ip_hash ?? null,
+        hash: row.hash ?? null,
+        prevHash: row.prev_hash ?? null,
+      }),
+    )
+    lines.push(
+      JSON.stringify({
+        chain: {
+          ...chain,
+          verified: verified.ok,
+          legacy: verified.legacy,
+          ...(verified.broken ? { broken: verified.broken } : {}),
+        },
+      }),
+    )
+    return new Response(`${lines.join('\n')}\n`, {
+      headers: {
+        'content-type': 'application/x-ndjson; charset=utf-8',
+        'content-disposition': `attachment; filename="kanbantoolkit-audit-${new Date().toISOString().slice(0, 10)}.ndjson"`,
       },
     })
   })

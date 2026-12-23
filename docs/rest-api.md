@@ -45,7 +45,8 @@ Every answer carries the credential's limits back:
 | `RateLimit-Remaining` | how many are left |
 | `RateLimit-Reset` | seconds until the window renews |
 
-The window is per token, kept in memory, and configured with `API_RATE_LIMIT` (default 120 a minute).
+The window is per credential, stored in the database so a restart keeps it, and configured with
+`API_RATE_LIMIT` (default 120 a minute).
 A spent window is `429`, with `{"error":{"code":"rate_limited"}}` and a `retryAfter` in its details.
 
 ### What a token may do

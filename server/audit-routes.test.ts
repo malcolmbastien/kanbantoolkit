@@ -162,6 +162,31 @@ describe('the audit screen', () => {
     const { request, db, graceCookie } = await world()
     await db.run("UPDATE workspace_members SET role = 'editor' WHERE user_id = (SELECT id FROM users WHERE email = 'grace@example.com')")
     expect((await request('/api/admin/audit', { headers: { cookie: graceCookie } })).status).toBe(403)
+    expect((await request('/api/admin/audit/verify', { headers: { cookie: graceCookie } })).status).toBe(403)
+    expect((await request('/api/admin/audit/export.ndjson', { headers: { cookie: graceCookie } })).status).toBe(403)
+  })
+
+  it('verifies the chain, and exports the trail ending in the chain head', async () => {
+    const { db, request, adaCookie } = await world()
+    const verify = await request('/api/admin/audit/verify', { headers: { cookie: adaCookie } })
+    expect(verify.status).toBe(200)
+    const checked = (await verify.json()) as { ok: boolean; checked: number; head?: { id: number; chainHash: string } }
+    expect(checked.ok).toBe(true)
+    expect(checked.checked).toBeGreaterThan(0)
+    expect(checked.head?.chainHash).toMatch(/^[0-9a-f]{64}$/)
+
+    const exported = await request('/api/admin/audit/export.ndjson', { headers: { cookie: adaCookie } })
+    expect(exported.status).toBe(200)
+    expect(exported.headers.get('content-type')).toContain('application/x-ndjson')
+    const lines = (await exported.text()).trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines.at(-1)?.chain).toMatchObject({ id: checked.head?.id, chainHash: checked.head?.chainHash })
+    expect(lines.length).toBeGreaterThan(1)
+
+    await db.run('DROP TRIGGER audit_events_no_edit')
+    await db.run("UPDATE audit_events SET data = '{\"tampered\":true}' WHERE id = 1")
+    const broken = await request('/api/admin/audit/verify', { headers: { cookie: adaCookie } })
+    expect(broken.status).toBe(409)
+    expect(((await broken.json()) as { ok: boolean; broken: { id: number } }).broken.id).toBe(1)
   })
 })
 

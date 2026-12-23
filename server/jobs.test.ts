@@ -8,7 +8,7 @@ const ctx = (env: Record<string, string> = {}): JobContext => ({ db, env })
 describe('the shared periodic jobs', () => {
   it('installs every job unless the deployment or the runtime switches it off', () => {
     const names = JOBS.map((job) => job.name)
-    expect(names).toEqual(['webhook dispatch', 'change feed prune', 'audit prune', 'error log prune', 'mail digest'])
+    expect(names).toEqual(['webhook dispatch', 'change feed prune', 'audit prune', 'audit verify', 'rate window prune', 'error log prune', 'mail digest'])
 
     const webhooks = JOBS.find((job) => job.name === 'webhook dispatch')!
     expect(jobEnabled(webhooks, ctx())).toBe(true)

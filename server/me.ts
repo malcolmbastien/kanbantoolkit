@@ -220,11 +220,14 @@ export function meRoutes(runtime: Runtime) {
         params: [...values, new Date().toISOString(), caller.user.id],
       },
       rosterStatement,
-      {
-        sql: 'INSERT INTO audit_events (actor_id, action, target_type, target_id, data) VALUES (?1, ?2, ?3, ?4, ?5)',
+      statement({
+        actorId: caller.user.id,
+        action: 'user.edit',
+        targetType: 'user',
+        targetId: caller.user.id,
         // Field names only: the values of a picture are not something a trail should carry.
-        params: [caller.user.id, 'user.edit', 'user', caller.user.id, JSON.stringify({ fields: columns })],
-      },
+        data: { fields: columns },
+      }),
     ])
 
     // Turning email on starts from now, and turning it off parks the cursor there: a month of old
@@ -406,16 +409,12 @@ export function meRoutes(runtime: Runtime) {
         sql: 'DELETE FROM identities WHERE user_id = ?1 AND provider = ?2 AND subject = ?3',
         params: [caller.user.id, c.req.param('provider'), c.req.param('subject')],
       },
-      {
-        sql: 'INSERT INTO audit_events (actor_id, action, target_type, target_id, data) VALUES (?1, ?2, ?3, ?4, ?5)',
-        params: [
-          caller.user.id,
-          'identity.unlink',
-          'identity',
-          `${c.req.param('provider')}:${c.req.param('subject')}`,
-          null,
-        ],
-      },
+      statement({
+        actorId: caller.user.id,
+        action: 'identity.unlink',
+        targetType: 'identity',
+        targetId: `${c.req.param('provider')}:${c.req.param('subject')}`,
+      }),
     ])
 
     return c.body(null, 204)

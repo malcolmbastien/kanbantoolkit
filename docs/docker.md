@@ -12,6 +12,8 @@ printf 'ERROR_SALT=%s\n' "$(openssl rand -hex 32)" > .env
 docker run -d --name kanbantoolkit --restart unless-stopped \
   -p 127.0.0.1:8787:8787 \
   -v kanbantoolkit-data:/data \
+  --read-only --tmpfs /tmp \
+  --cap-drop=ALL --security-opt no-new-privileges:true \
   --env-file .env \
   ghcr.io/malcolmbastien/kanbantoolkit:latest
 ```
@@ -78,15 +80,39 @@ docker exec kanbantoolkit npm run backup -- backup /data/kanbantoolkit.db /data/
 [backup.md](backup.md) is the drill that proves both. Copying the volume also works, but only with the
 container stopped: a running database is being written to.
 
+## Verifying the image and its signature
+
+CI publishes the image for `amd64` and `arm64` only after the checks, browser suite and image smoke
+test pass. The publish job attaches an SBOM and build provenance and signs the pushed digest with
+keyless cosign (GitHub OIDC — there is no long-lived signing key). Verify what you pulled:
+
+```bash
+cosign verify ghcr.io/malcolmbastien/kanbantoolkit:<tag> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity https://github.com/malcolmbastien/kanbantoolkit/.github/workflows/ci.yml@refs/heads/main
+docker buildx imagetools inspect ghcr.io/malcolmbastien/kanbantoolkit:<tag> --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/malcolmbastien/kanbantoolkit:<tag> --format '{{ json .Provenance }}'
+```
+
+The signature and provenance show which workflow built the digest and which source revision it
+claims; they do not prove the code is free of bugs. The same commands are in
+[Supply chain](security.md#image-signing-and-verification).
+
 ## What the image does and does not do
 
 - **Runs as an unprivileged user** (`kanbantoolkit`, uid 10001) with only its own data directory writable.
+- **Runs hardened.** `compose.yaml` and the documented `docker run` use `--read-only` with a
+  temporary `/tmp`, `--cap-drop=ALL` and `no-new-privileges`. The container cannot write to its own
+  image layers or gain a Linux capability; `/data` is the one persistent writable path.
 - **Ships no credentials and no debug port.** The only port is 8787, and the only way in is a
   provider you configured or an invitation.
 - **Reports whether it can serve.** `GET /api/health` is the container's own healthcheck. The
   `start_period` is long enough for a first-run migration.
 - **Builds the application from source** in the first stage. The second stage carries only the bundled
   server, the built client, the migrations and `package.json`. The project's website is not in the image.
+- **Keeps a shell for debugging.** The base is Node 26 Alpine because there is no Node 26 distroless
+  image; the runtime is non-root and hardened by the flags above rather than by removing the shell.
+  If you need to inspect a failed container, the shell is there; nothing in the application needs it.
 
 Configuration is the environment, exactly as on a bare machine. `compose.yaml` lists the values worth
 setting and reads them from `.env`; [configure.md](configure.md) is every variable, its default, and
@@ -150,11 +176,16 @@ If you outgrow it, the answer is a different database behind the same interface 
 docker compose ps                       # healthy
 curl -s localhost:8787/api/health       # {"ok":true,"database":"ok"}
 docker exec kanbantoolkit id                 # uid=10001(kanbantoolkit) — not root
+docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' kanbantoolkit  # true
 docker compose logs --tail 5 kanbantoolkit   # kanbantoolkit schema vN — the migration it reached
 ```
 
+An operator can also verify the running instance's disclosure metadata:
+`curl -s http://127.0.0.1:8787/.well-known/security.txt`.
+
 ---
 
-**Last verified:** 0.1.0 — `docker build`, `docker compose up -d`, the health check, a first sign-in
-that created the workspace under `WORKSPACE_NAME`, a backup taken inside the container, and the
-container replaced with the work still there.
+**Last verified:** 0.2.0 — `docker build`, the hardened `docker compose up -d` (read-only root,
+dropped capabilities, no-new-privileges), the health check, a first sign-in that created the
+workspace under `WORKSPACE_NAME`, a backup taken and restored, and the container replaced with the
+work still there.

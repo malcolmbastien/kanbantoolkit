@@ -116,6 +116,18 @@ jobs:
       - name: Build
         run: docker build -t kanbantoolkit:local .
 
+      # What is published has to be the same bytes this job tested, and a known critical fix in the
+      # runtime image stops it before publishing. Unknown/unfixed findings are reported, not hidden.
+      - name: Scan the runtime image
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: kanbantoolkit:local
+          format: table
+          exit-code: '1'
+          ignore-unfixed: 'true'
+          severity: CRITICAL
+          vuln-type: os,library
+
       - name: One command, one volume
         run: |
           NODE_ENV=development AUTH_DEV=1 WORKSPACE_NAME="Team Atlas" ERROR_SALT=ci docker compose up -d
@@ -130,6 +142,9 @@ jobs:
           test "$(docker compose exec -T kanbantoolkit id -u)" = "10001"
           # docs/docker.md runs `docker exec kanbantoolkit …`; the compose service must answer to it.
           test "$(docker inspect --format '{{.Name}}' kanbantoolkit)" = "/kanbantoolkit"
+          test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' kanbantoolkit)" = "true"
+          test "$(docker inspect --format '{{json .HostConfig.CapDrop}}' kanbantoolkit)" | grep -q 'ALL'
+          test "$(docker inspect --format '{{json .HostConfig.SecurityOpt}}' kanbantoolkit)" | grep -q 'no-new-privileges'
           docker compose exec -T kanbantoolkit test -f /data/kanbantoolkit.db
 
       - name: A production instance refuses the development door
@@ -195,6 +210,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -229,6 +245,8 @@ jobs:
             ${{ steps.image.outputs.name }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          sbom: true
+          provenance: mode=max
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.image.outputs.version }}
@@ -238,6 +256,30 @@ jobs:
       - name: What was published
         run: echo "published ${{ steps.image.outputs.name }}@${{ steps.push.outputs.digest }}"
 
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign the published digest
+        env:
+          PUBLISHED: ${{ steps.image.outputs.name }}@${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$PUBLISHED"
+
+      - name: Verify the signature, SBOM and provenance
+        env:
+          PUBLISHED: ${{ steps.image.outputs.name }}@${{ steps.push.outputs.digest }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if cosign verify "$PUBLISHED" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/ci.yml@${GITHUB_REF}"; then
+              break
+            fi
+            if [ "$attempt" = "5" ]; then exit 1; fi
+            sleep 5
+          done
+          docker buildx imagetools inspect "$PUBLISHED" --format '{{ json .SBOM }}' | grep -q 'SPDX'
+          docker buildx imagetools inspect "$PUBLISHED" --format '{{ json .Provenance }}' | grep -q 'SLSA'
+
       - name: The published image is the one that works
         env:
           PUBLISHED: ${{ steps.image.outputs.name }}@${{ steps.push.outputs.digest }}
@@ -246,6 +288,7 @@ jobs:
           docker pull "$PUBLISHED"
           docker volume create kanbantoolkit-published
           docker run -d --name kanbantoolkit-published -p 127.0.0.1:8787:8787 -v kanbantoolkit-published:/data \
+            --read-only --tmpfs /tmp --cap-drop=ALL --security-opt no-new-privileges:true \
             -e NODE_ENV=development -e AUTH_DEV=1 -e WORKSPACE_NAME="Team Atlas" -e ERROR_SALT=ci "$PUBLISHED"
           for i in $(seq 1 40); do
             if curl -sf http://127.0.0.1:8787/api/health >/dev/null; then break; fi

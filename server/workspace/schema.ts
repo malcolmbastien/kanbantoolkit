@@ -176,5 +176,12 @@ export const WORKSPACE_SCHEMA = 1
  * 64 adds `webhook_deliveries.claimed_at`: the lease stamp for a delivery a worker is sending. A
  * database without it cannot bound a crashed claim's recovery, so it is refused at the door like
  * every shape before it.
+ *
+ * 65 adds the audit hash chain (`audit_events.hash`, `prev_hash` and `audit_chain`): an event
+ * written without its chain columns cannot be verified as tamper-evident, and the verification
+ * route reads the checkpoint, so a database without them is refused at the door.
+ *
+ * 66 adds `rate_windows`: the per-credential minute windows that survive a restart. A database
+ * without it would silently reset every token's budget on each open, so it is refused at the door.
  */
-export const REQUIRED_SCHEMA = 64
+export const REQUIRED_SCHEMA = 66

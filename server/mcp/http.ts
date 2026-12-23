@@ -28,7 +28,7 @@ export function mcpRoutes(runtime: Runtime) {
     // the most expensive requests a token can make, and the limit is about the credential rather
     // than the door it came through. Spend before parsing: every POST is a request.
     const limit = limitPerMinute(c.env)
-    const spent = spend(caller.tokenId, limit)
+    const spent = await spend(caller.db, caller.tokenId, limit)
     c.header('RateLimit-Limit', String(limit))
     c.header('RateLimit-Remaining', String(spent.remaining))
     c.header('RateLimit-Reset', String(spent.reset))

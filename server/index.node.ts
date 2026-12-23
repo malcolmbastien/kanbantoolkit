@@ -28,10 +28,13 @@ import type { Migration } from './migrate'
 import { openSqlite } from './sqlite'
 import { devAuthProblem, isProduction, publicUrlProblem, saltProblem, trustProxy, workspaceName } from './config'
 import { JOBS, jobEnabled, runJob } from './jobs'
+import { createPinnedWebhookFetch } from './outbound.node'
+import { allowPrivateWebhooks } from './webhook-safety'
 import { fileBackups } from './file-backup'
 import { s3Blobs, s3ConfigFrom } from './blobs/s3'
 import { fsBlobs } from './blobs/fs'
-import { record } from './audit'
+import { record, verifyAudit } from './audit'
+import { logError } from './log'
 
 const port = Number(process.env.PORT ?? 8787)
 const databasePath = process.env.DB_PATH ?? 'kanbantoolkit.db'
@@ -117,6 +120,17 @@ if (appliedPreRestore) {
   })
 }
 
+// The audit chain is checked before the port opens. A broken chain is reported and the instance
+// still serves, so an operator can read the evidence instead of facing a dead board.
+const auditCheck = await verifyAudit(db)
+if (!auditCheck.ok) {
+  logError(
+    'audit.chain_broken',
+    { eventId: auditCheck.broken?.id, reason: auditCheck.broken?.reason, checked: auditCheck.checked },
+    { env: process.env },
+  )
+}
+
 /**
  * The live channel is this process's own: one socket server, one map of listeners. It is switched
  * off by `LIVE=0`, which is how CI exercises the fallback an instance with no socket server would
@@ -138,9 +152,11 @@ const mail = process.env.MAIL_CONSOLE === '1' ? consoleMailer() : smtpMailer(pro
  * the timing is this entry's — a quiet interval, unref'd so a one-shot command is not kept alive by
  * a timer. A job a deployment has switched off is not installed at all.
  */
+const webhookFetch = createPinnedWebhookFetch({ allowPrivate: allowPrivateWebhooks(process.env) })
 for (const job of JOBS) {
-  if (!jobEnabled(job, { db, env: process.env, mail })) continue
-  const timer = setInterval(() => void runJob(job, { db, env: process.env, mail }), job.everyMs)
+  const context = { db, env: process.env, mail, webhookFetch }
+  if (!jobEnabled(job, context)) continue
+  const timer = setInterval(() => void runJob(job, context), job.everyMs)
   timer.unref?.()
 }
 

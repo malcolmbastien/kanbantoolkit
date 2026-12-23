@@ -39,7 +39,9 @@ binding or an environment variable to a setting.
 | `RESTORE_CONFIRM` | unset | Set to `yes` on the next boot to apply a restore staged from Admin. Without it the pending file is left in place and the live database is untouched. |
 | `ERROR_SALT` | — **(required)** | Mixed into the hash of an address before it is stored — an error report, a sign-in attempt, a session, the audit trail — so an address cannot be recovered from its hash. **There is no default**: `change-me`, `replace-with-a-secret` and `kanbantoolkit` are values this project publishes. A Node instance running with `NODE_ENV=production` — which the image sets, and which [install.md](install.md) puts in the unit file — **refuses to start** when this is unset or is a published placeholder, and the log line names the variable. A development run still starts with a random salt for the process, so nothing published is used. Changing the value later does not corrupt anything: the hashes already recorded stop matching, a loss of rate-limit continuity and not of a record. |
 | `PROJECT_URL` | unset | Where this project's own site is, if the instance should link its terms and privacy pages. Set, the sign-in surface links them; unset, it says whose policies apply with no link. Never this instance's own address. |
-| `API_RATE_LIMIT` | `120` | Requests a minute one token may make against `/api/v1`. The window is per token and kept in memory, so a restart grants a fresh one and a runaway loop gets a `429`. |
+| `API_RATE_LIMIT` | `120` | Requests a minute one token may make against `/api/v1`, `/mcp` and `/scim/v2`. The window is per credential id (never the token secret), stored in the database, so a restart keeps an exhausted window; a runaway loop gets `429`. |
+| `SECURITY_CONTACT` | the project's GitHub private advisory link | Optional. The `Contact` line an instance serves in `GET /.well-known/security.txt`; a self-hoster can point it at their own private channel. |
+| `SECURITY_POLICY_URL` | the project's `/security/` page | Optional. The `Policy` line in an instance's `GET /.well-known/security.txt`. When unset, `PROJECT_URL` + `/security/` is used, otherwise the project site's policy. |
 
 **Making the salt.** `openssl rand -hex 32` prints one. Put it where the process reads its other
 secrets — the `.env` a Compose install loads, the unit file a bare machine runs, `wrangler secret put`
@@ -111,7 +113,7 @@ These are read by `npm run build`, not by the server, and end up in the files it
 | --- | --- | --- |
 | `SITE_URL` | `https://kanbantoolkit.example` | The canonical origin: every page's `<link rel="canonical">`, the Open Graph URLs and `sitemap.xml`. Set it to the real address or search engines will index the placeholder. |
 | `REPO_URL` | `https://github.com/malcolmbastien/kanbantoolkit` | Where the source, the licence and these docs live. The site's Docs, Source and Licence links are built from it. |
-| `SUPPORT_URL` | the repository's issue form | Where the footer's “Questions & bugs” points, with the response expectation beside it — and where `security.txt`, the security page and the privacy notice send a security report too. A self-hoster points it at their own. |
+| `SUPPORT_URL` | the repository's issue form | Where the footer's “Questions & bugs” points, with the response expectation beside it. A self-hoster points it at their own tracker. Security reports use the private advisory channel instead. |
 
 ## Cloudflare
 

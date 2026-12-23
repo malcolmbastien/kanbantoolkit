@@ -109,7 +109,7 @@ async function requireScim(c: Ctx, runtime: Runtime): Promise<{ db: Database; to
   }
 
   const limit = limitPerMinute(c.env)
-  const spent = spend(`scim:${token.id}`, limit)
+  const spent = await spend(db, `scim:${token.id}`, limit)
   const headers = {
     'RateLimit-Limit': String(limit),
     'RateLimit-Remaining': String(spent.remaining),

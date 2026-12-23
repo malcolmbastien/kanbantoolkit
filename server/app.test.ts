@@ -190,3 +190,30 @@ describe('browser baseline headers', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store')
   })
 })
+
+describe('the instance disclosure file', () => {
+  it('serves RFC 9116 security.txt on both runtimes without a session', async () => {
+    const response = await app().request('/.well-known/security.txt')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/plain')
+    expect(response.headers.get('cache-control')).toBe('public, max-age=3600')
+    const text = await response.text()
+    expect(text).toContain('Contact: https://github.com/malcolmbastien/kanbantoolkit/security/advisories/new')
+    expect(text).toMatch(/^Policy: https:\/\/kanbantoolkit\.com\/security\/$/m)
+    expect(text).toMatch(/^Canonical: .*\/\.well-known\/security\.txt$/m)
+    const expires = text.match(/^Expires: (.+)$/m)?.[1] ?? ''
+    expect(Date.parse(expires)).toBeGreaterThan(Date.now())
+  })
+
+  it('lets an operator override contact, policy and base', async () => {
+    const custom = app().request('/.well-known/security.txt', {}, {
+      PUBLIC_URL: 'https://board.example',
+      SECURITY_CONTACT: 'https://reports.example/security',
+      SECURITY_POLICY_URL: 'https://board.example/policy',
+    })
+    const text = await (await custom).text()
+    expect(text).toContain('Contact: https://reports.example/security')
+    expect(text).toContain('Policy: https://board.example/policy')
+    expect(text).toContain('Canonical: https://board.example/.well-known/security.txt')
+  })
+})

@@ -49,7 +49,7 @@ refused on its next call.
 | Header | `Authorization: Bearer *** |
 | Scope | provisioning only: it can create people and group membership. It cannot read a board, and it cannot administer the instance. |
 | The role it carries | **workspace** only — viewer, editor (the default) or workspace administrator. A directory cannot make somebody the administrator of the deployment. |
-| Rate limit | `API_RATE_LIMIT` a minute (120 by default), per token |
+| Rate limit | `API_RATE_LIMIT` a minute (120 by default), per token, persisted across restarts |
 | Minting, for a script | `GET`/`POST /api/admin/scim/tokens` and `DELETE /api/admin/scim/tokens/:id` — instance-administrator routes, the same ones the panel calls |
 
 A SCIM token belongs to the directory. Every change it makes is in the audit trail under

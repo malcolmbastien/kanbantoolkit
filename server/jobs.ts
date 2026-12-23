@@ -8,7 +8,8 @@
 
 import type { Database } from './db'
 import type { Mail } from './mail'
-import { pruneAudit } from './audit'
+import { pruneAudit, verifyAudit } from './audit'
+import { pruneRateWindows } from './rate-limit'
 import { pruneErrors } from './errors'
 import { sendDigests } from './digest'
 import { dispatchDue } from './webhooks'
@@ -21,6 +22,8 @@ export interface JobContext {
   env: unknown
   /** A relay, on the runtime that has one. The Worker passes none. */
   mail?: Mail
+  /** A transport that resolves and pins webhook destinations, on a runtime that offers one. */
+  webhookFetch?: typeof fetch
 }
 
 export interface Job {
@@ -42,7 +45,11 @@ export const JOBS: Job[] = [
     name: 'webhook dispatch',
     everyMs: 15_000,
     enabled: ({ env }) => setting(env, 'WEBHOOKS') !== '0',
-    run: ({ db, env }) => dispatchDue(db, { allowPrivate: allowPrivateWebhooks(env) }),
+    run: ({ db, env, webhookFetch }) =>
+      dispatchDue(db, {
+        allowPrivate: allowPrivateWebhooks(env),
+        ...(webhookFetch ? { fetchImpl: webhookFetch } : {}),
+      }),
   },
   {
     name: 'change feed prune',
@@ -53,6 +60,25 @@ export const JOBS: Job[] = [
     name: 'audit prune',
     everyMs: 3_600_000,
     run: ({ db }) => pruneAudit(db),
+  },
+  {
+    name: 'audit verify',
+    everyMs: 3_600_000,
+    run: async ({ db }) => {
+      const result = await verifyAudit(db)
+      if (!result.ok) {
+        logError('audit.chain_broken', {
+          eventId: result.broken?.id,
+          reason: result.broken?.reason,
+          checked: result.checked,
+        })
+      }
+    },
+  },
+  {
+    name: 'rate window prune',
+    everyMs: 3_600_000,
+    run: ({ db }) => pruneRateWindows(db),
   },
   {
     name: 'error log prune',

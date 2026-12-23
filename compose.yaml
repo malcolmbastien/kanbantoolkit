@@ -21,6 +21,16 @@ services:
     build: .
     image: kanbantoolkit:local
     restart: unless-stopped
+    # The runtime needs no root-owned write anywhere except the mounted data volume. Docker's
+    # default capability set is dropped, privilege escalation is refused, and a small /tmp tmpfs
+    # covers Node scratch use without letting the container change its own image.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
     ports:
       # Loopback only: the proxy is the way in. Change to "8787:8787" to expose it directly on a
@@ -38,6 +48,10 @@ services:
       # The address the outside world uses: what a sign-in redirect URI is built from, and what
       # makes the session cookie Secure. Set it to your https address.
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8787}
+      # Optional disclosure overrides for GET /.well-known/security.txt. Empty uses the project's
+      # private advisory channel and public security policy.
+      SECURITY_CONTACT: ${SECURITY_CONTACT:-}
+      SECURITY_POLICY_URL: ${SECURITY_POLICY_URL:-}
       # Mixed into the hash of a reporter's address before it is stored. **Required, and there is no
       # default**: a salt published in a file anyone can read is not a secret, so the image refuses
       # to start until this is set to one. Generate it once — `openssl rand -hex 32` — and put it in

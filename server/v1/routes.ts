@@ -154,7 +154,7 @@ export async function requireV1(c: Ctx, runtime: Runtime, scope: Scope, action?:
   }
 
   const limit = limitPerMinute(c.env)
-  const spent = spend(caller.tokenId, limit)
+  const spent = await spend(caller.db, caller.tokenId, limit)
   c.set('rate', { limit, remaining: spent.remaining, reset: spent.reset })
   if (!spent.allowed) {
     return failure(c, 429, 'rate_limited', `this token may make ${limit} requests a minute; try again in ${spent.reset}s`, {

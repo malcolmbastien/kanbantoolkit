@@ -80,6 +80,20 @@ function rfc5987(value: string): string {
   return encodeURIComponent(value).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
 }
 
+const ACTIVE_TYPES =
+  /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|text\/javascript|application\/javascript|application\/ecmascript|text\/css)$/i
+
+/**
+ * The type a download is served as. The record keeps the type the browser reported for display, but
+ * active content is never handed to a browser under an executable type: it is an opaque download.
+ */
+export function downloadContentType(contentType: string): string {
+  const type = contentType.trim()
+  const base = type.split(';')[0]?.trim().toLowerCase() ?? ''
+  if (!base || ACTIVE_TYPES.test(base) || base.endsWith('+xml')) return 'application/octet-stream'
+  return type
+}
+
 /**
  * `Content-Disposition` for a download under its own name.
  *

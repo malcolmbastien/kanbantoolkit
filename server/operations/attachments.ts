@@ -9,7 +9,7 @@
 
 import type { Database } from '../db'
 import type { Attachment } from '../../src/domain/types'
-import { BLOB_TIMEOUT_MS, blobKey, stagingBlobKey, type BlobStore } from '../blobs/store'
+import { BLOB_TIMEOUT_MS, blobKey, downloadContentType, stagingBlobKey, type BlobStore } from '../blobs/store'
 import { deadline } from '../deadline'
 import { boundedLimit, decodeCursor, encodeCursor, no, ok, type Op } from './shared'
 
@@ -351,7 +351,8 @@ export async function attachmentUrl(caller: AttachmentCaller, blobs: BlobStore, 
   if (!row) return noAttachment()
   const url = await blobs.signedUrl(blobKey(caller.workspaceId, row.item_id, row.id), {
     fileName: row.file_name,
-    contentType: row.content_type,
+    // Active types are served as opaque bytes; the stored type stays in the record for the UI.
+    contentType: downloadContentType(row.content_type),
     expiresIn: DOWNLOAD_SECONDS,
   })
   return ok({ url })

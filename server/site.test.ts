@@ -107,4 +107,12 @@ describe('the trust pages', () => {
     expect(security).toContain('Affero General Public')
     expect(security).toContain('blob/main/LICENSE')
   })
+
+  it('sends vulnerability reports to the private advisory channel, not the public tracker', () => {
+    expect(security).toContain('href="{{securityUrl}}"')
+    expect(security).toContain('security advisories')
+    expect(layout).toContain('href="{{securityUrl}}"')
+    expect(layout).toContain('GitHub advisories')
+    expect(security).toContain('security.txt')
+  })
 })

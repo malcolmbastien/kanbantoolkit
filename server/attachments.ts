@@ -11,7 +11,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { requireWorkspace } from './access'
 import type { Runtime } from './runtime'
-import { blobKey, contentDisposition, verifyDownloadSignature } from './blobs/store'
+import { blobKey, contentDisposition, downloadContentType, verifyDownloadSignature } from './blobs/store'
 import { addAttachment, attachmentUrl, listAttachments, listWorkspaceAttachments, removeAttachment, type ApiFailure } from './operations'
 
 type Ctx = Context<{ Bindings: object }>
@@ -88,9 +88,11 @@ export function attachmentRoutes(runtime: Runtime) {
     const bytes = await blobs.get(blobKey(row.workspace_id, row.item_id, attachmentId))
     if (!bytes) return c.json({ error: 'attachment not found' }, 404)
     return c.body(Uint8Array.from(bytes), 200, {
-      'content-type': row.content_type,
+      'content-type': downloadContentType(row.content_type),
       'content-disposition': contentDisposition(row.file_name),
       'cache-control': 'private, no-store',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'cross-origin-resource-policy': 'same-origin',
     })
   })
 

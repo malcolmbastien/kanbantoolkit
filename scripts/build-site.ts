@@ -67,6 +67,13 @@ const cssVersion = (() => {
 const SUPPORT_URL = process.env.SUPPORT_URL ?? 'https://github.com/malcolmbastien/kanbantoolkit/issues/new/choose'
 
 /**
+ * Where a vulnerability report goes: GitHub's private vulnerability reporting. Public issues are
+ * for ordinary bugs; a security report has its own private channel and the site must name it.
+ */
+const SECURITY_URL =
+  process.env.SECURITY_URL ?? 'https://github.com/malcolmbastien/kanbantoolkit/security/advisories/new'
+
+/**
  * The pages the app used to answer, and the parameters that mean one of them.
  *
  * A link like `/?board=b-atlas` is now a link to the *site*, so the home page carries twenty lines
@@ -178,7 +185,7 @@ function render(page: Page, layout: string): string {
     // After the content, so a page may use the same placeholders the layout does.
     .replaceAll('{{repo}}', REPO)
     .replaceAll('{{supportUrl}}', escape(SUPPORT_URL))
-    .replaceAll('{{securityUrl}}', escape(SUPPORT_URL))
+    .replaceAll('{{securityUrl}}', escape(SECURITY_URL))
     // A page may own the body: the home page's hero gradient is full-bleed, which needs the body
     // rather than the column every other page sits in.
     .replaceAll('{{bodyClass}}', page.path === '/' ? ' class="home"' : '')
@@ -220,7 +227,7 @@ function robots(): string {
 function securityTxt(): string {
   const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
   return [
-    `Contact: ${SUPPORT_URL}`,
+    `Contact: ${SECURITY_URL}`,
     `Expires: ${expires}`,
     `Canonical: ${ORIGIN}/security.txt`,
     `Policy: ${ORIGIN}/security/`,

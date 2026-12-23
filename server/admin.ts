@@ -167,10 +167,7 @@ export function adminRoutes(runtime: Runtime) {
           sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL',
           params: [now, id],
         },
-        {
-          sql: 'INSERT INTO audit_events (actor_id, action, target_type, target_id) VALUES (?1, ?2, ?3, ?4)',
-          params: [caller.user.id, 'user.deactivate', 'user', id],
-        },
+        statement({ actorId: caller.user.id, action: 'user.deactivate', targetType: 'user', targetId: id }),
       ],
     )
     if (!applied) return c.json({ error: 'that change would leave no active administrator' }, 409)
@@ -191,10 +188,7 @@ export function adminRoutes(runtime: Runtime) {
     const now = new Date().toISOString()
     await caller.db.batch([
       { sql: "UPDATE users SET status = 'active', updated_at = ?1 WHERE id = ?2", params: [now, id] },
-      {
-        sql: 'INSERT INTO audit_events (actor_id, action, target_type, target_id) VALUES (?1, ?2, ?3, ?4)',
-        params: [caller.user.id, 'user.activate', 'user', id],
-      },
+      statement({ actorId: caller.user.id, action: 'user.activate', targetType: 'user', targetId: id }),
     ])
 
     return c.body(null, 204)

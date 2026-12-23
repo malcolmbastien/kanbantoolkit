@@ -9,8 +9,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { createApp } from './app'
-import { pruneAudit, record } from './audit'
+import { pruneAudit, record, verifyAudit } from './audit'
 import type { Database } from './db'
+import { sha256Hex } from './sha256'
 import { fromSqlite } from './sqlite'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
@@ -75,6 +76,73 @@ describe('the trail', () => {
     expect(refused?.data).not.toContain('uninvited@example.com')
     // The address is there, hashed, and it is not the address.
     expect(refused?.ip_hash).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('hashes the canonical UTF-8 bytes with SHA-256', () => {
+    expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+    expect(sha256Hex('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
+    expect(sha256Hex('Grüße')).toHaveLength(64)
+  })
+
+  it('chains every new event and verifies from the beginning', async () => {
+    const db = database()
+    await record(db, { action: 'signin', at: '2026-10-01T00:00:00.000Z' })
+    await record(db, { action: 'invite.create', at: '2026-10-01T00:01:00.000Z' })
+    const result = await verifyAudit(db)
+    expect(result).toMatchObject({ ok: true, checked: 2, legacy: 0 })
+    expect(result.head?.chainHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(result.head?.id).toBe(2)
+  })
+
+  it('leaves legacy rows readable and reports them outside the chain', async () => {
+    const db = database()
+    await db.run("INSERT INTO audit_events (at, action) VALUES ('2026-01-01T00:00:00.000Z', 'signin')")
+    await record(db, { action: 'invite.create', at: '2026-10-01T00:00:00.000Z' })
+    const result = await verifyAudit(db)
+    expect(result).toMatchObject({ ok: true, checked: 1, legacy: 1 })
+  })
+
+  it('detects an edited event, a deleted event, a missing hash and a broken link', async () => {
+    const edited = database()
+    await record(edited, { action: 'signin', at: '2026-10-01T00:00:00.000Z' })
+    await record(edited, { action: 'invite.create', at: '2026-10-01T00:01:00.000Z' })
+    await edited.run('DROP TRIGGER audit_events_no_edit')
+    await edited.run("UPDATE audit_events SET action = 'signout' WHERE id = 1")
+    expect(await verifyAudit(edited)).toMatchObject({ ok: false, broken: { id: 1 } })
+
+    const deleted = database()
+    for (let i = 0; i < 3; i++) await record(deleted, { action: 'signin', at: `2026-10-0${i + 1}T00:00:00.000Z` })
+    await deleted.run('DELETE FROM audit_events WHERE id = 2')
+    expect(await verifyAudit(deleted)).toMatchObject({ ok: false, broken: { id: 3 } })
+
+    const missing = database()
+    await record(missing, { action: 'signin', at: '2026-10-01T00:00:00.000Z' })
+    await missing.run(
+      "INSERT INTO audit_events (at, action, hash) VALUES ('2026-10-02T00:00:00.000Z', 'signout', NULL)",
+    )
+    expect(await verifyAudit(missing)).toMatchObject({ ok: false, broken: { id: 2 } })
+
+    const reordered = database()
+    for (let i = 0; i < 3; i++) await record(reordered, { action: 'signin', at: `2026-10-0${i + 1}T00:00:00.000Z` })
+    await reordered.run('DROP TRIGGER audit_events_chain_immutable')
+    await reordered.run('UPDATE audit_events SET id = id + 10 WHERE id = 1')
+    expect(await verifyAudit(reordered)).toMatchObject({ ok: false })
+  })
+
+  it('keeps the chain valid across retention pruning and moves the checkpoint', async () => {
+    const db = database()
+    await record(db, { action: 'signin', at: '2026-04-01T00:00:00.000Z' })
+    await record(db, { action: 'signin', at: '2026-04-02T00:00:00.000Z' })
+    await record(db, { action: 'signin', at: '2026-10-20T00:00:00.000Z' })
+
+    expect(await pruneAudit(db, { now: new Date('2026-10-23T12:00:00.000Z'), days: 90 })).toBe(2)
+    const after = await verifyAudit(db)
+    expect(after).toMatchObject({ ok: true, checked: 1 })
+    expect(after.checkpoint.prunedId).toBe(2)
+    expect(after.checkpoint.chainHash).toMatch(/^[0-9a-f]{64}$/)
+
+    await record(db, { action: 'signout', at: '2026-10-23T12:01:00.000Z' })
+    expect(await verifyAudit(db)).toMatchObject({ ok: true, checked: 2 })
   })
 
   it('records an import with the import', async () => {

@@ -299,10 +299,7 @@ async function identify(
     ...(invite
       ? [
           { sql: 'UPDATE invites SET accepted_at = ?1 WHERE id = ?2', params: [new Date().toISOString(), invite.id] },
-          {
-            sql: `INSERT INTO audit_events (actor_id, action, target_type, target_id) VALUES (?1, 'invite.accepted', 'invite', ?2)`,
-            params: [userId, invite.id],
-          },
+          statement({ actorId: userId, action: 'invite.accepted', targetType: 'invite', targetId: invite.id }),
         ]
       : []),
     identity,

@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { isProduction, salt, saltProblem } from './config'
+import { isProduction, salt, saltProblem, securityContact, securityPolicyUrl, DEFAULT_SECURITY_CONTACT, DEFAULT_SECURITY_POLICY_URL } from './config'
 
 /** A value no repository has ever published. */
 const SECRET = 'a3f9c1d47b6e8052f1c9a4d7e0b3f6825c8d1a4e7f0b3c6d9a2e5f8b1c4d7a0e'
@@ -81,5 +81,26 @@ describe('the salt', () => {
     for (const placeholder of PLACEHOLDERS) {
       expect(compose).not.toMatch(new RegExp(`ERROR_SALT[^\\n]*${placeholder}`, 'i'))
     }
+  })
+
+  it('defaults the disclosure channel and policy, and accepts operator overrides', () => {
+    expect(securityContact({})).toBe(DEFAULT_SECURITY_CONTACT)
+    expect(securityPolicyUrl({})).toBe(DEFAULT_SECURITY_POLICY_URL)
+    expect(securityPolicyUrl({ PROJECT_URL: 'https://board.example/' })).toBe('https://board.example/security/')
+    expect(securityContact({ SECURITY_CONTACT: 'https://reports.example/security\n' })).toBe('https://reports.example/security')
+    expect(securityPolicyUrl({ SECURITY_POLICY_URL: 'https://board.example/policy' })).toBe('https://board.example/policy')
+  })
+
+  it('ships a hardened Compose default and tests the same flags', () => {
+    const compose = readFileSync(new URL('../compose.yaml', import.meta.url), 'utf8')
+    expect(compose).toMatch(/^\s*read_only:\s*true\s*$/m)
+    expect(compose).toMatch(/^\s*tmpfs:\s*$/m)
+    expect(compose).toMatch(/^\s*-\s*\/tmp\s*$/m)
+    expect(compose).toMatch(/^\s*cap_drop:\s*$/m)
+    expect(compose).toMatch(/^\s*-\s*ALL\s*$/m)
+    expect(compose).toMatch(/^\s*-\s*no-new-privileges:true\s*$/m)
+    const smoke = readFileSync(new URL('../scripts/docker-smoke.sh', import.meta.url), 'utf8')
+    expect(smoke).toContain('--read-only --tmpfs /tmp')
+    expect(smoke).toContain('--cap-drop=ALL --security-opt no-new-privileges:true')
   })
 })

@@ -288,3 +288,34 @@ export function projectUrl(env: unknown): string | undefined {
 export function workspaceName(env: unknown): string {
   return (value(env, 'WORKSPACE_NAME') ?? DEFAULT_WORKSPACE_NAME).slice(0, 120)
 }
+
+/** The project's private vulnerability reporting channel, used when an operator does not override it. */
+export const DEFAULT_SECURITY_CONTACT = 'https://github.com/malcolmbastien/kanbantoolkit/security/advisories/new'
+
+/** The project's public security policy, used when an operator does not override it. */
+export const DEFAULT_SECURITY_POLICY_URL = 'https://kanbantoolkit.com/security/'
+
+/** A value safe to place on a single `security.txt` line: no newlines, bounded length. */
+function headerLine(raw: string): string {
+  return raw.replace(/[\r\n]+/g, ' ').trim().slice(0, 500)
+}
+
+/**
+ * Where a vulnerability report about this instance goes. A self-hoster can point it at their own
+ * private channel; without one it goes to the project's GitHub advisory inbox.
+ */
+export function securityContact(env: unknown): string {
+  const configured = value(env, 'SECURITY_CONTACT')
+  return configured ? headerLine(configured) || DEFAULT_SECURITY_CONTACT : DEFAULT_SECURITY_CONTACT
+}
+
+/**
+ * Where the security policy lives for an instance. An operator can set it explicitly, or point it
+ * at the project's own site with `PROJECT_URL`; the public project policy is the fallback.
+ */
+export function securityPolicyUrl(env: unknown): string {
+  const configured = value(env, 'SECURITY_POLICY_URL')
+  if (configured) return headerLine(configured) || DEFAULT_SECURITY_POLICY_URL
+  const project = projectUrl(env)
+  return project ? `${project}/security/` : DEFAULT_SECURITY_POLICY_URL
+}
