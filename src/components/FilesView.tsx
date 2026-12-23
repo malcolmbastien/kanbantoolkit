@@ -216,6 +216,20 @@ export function FilesView() {
               <section className="rounded-xl border border-slate-300 bg-surface p-5 text-meta text-slate-600 shadow-sm">
                 Reading the workspace&apos;s files…
               </section>
+            ) : query && visible.length === 0 ? (
+              <section className="rounded-xl border border-slate-300 bg-surface px-5 py-10 text-center shadow-sm" data-files-empty-search>
+                <h2 className="text-title font-semibold text-slate-800">No files found</h2>
+                <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
+                  Nothing matches “{query}”. Try the file name, its card title or its board.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setQ('')}
+                  className="tap mt-3 rounded-md border border-slate-300 bg-surface px-2.5 py-1.5 text-meta font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
+                >
+                  Clear search
+                </button>
+              </section>
             ) : files.length === 0 ? (
               <section className="rounded-xl border border-slate-300 bg-surface px-5 py-10 text-center shadow-sm" data-files-empty>
                 <span className="mx-auto grid h-10 w-10 place-items-center rounded-lg bg-slate-100 text-slate-600">
@@ -225,20 +239,6 @@ export function FilesView() {
                 <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
                   Files uploaded to a card&apos;s Files section will appear here for everyone in the workspace.
                 </p>
-              </section>
-            ) : visible.length === 0 ? (
-              <section className="rounded-xl border border-slate-300 bg-surface px-5 py-10 text-center shadow-sm" data-files-empty-search>
-                <h2 className="text-title font-semibold text-slate-800">No files found</h2>
-                <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
-                  Nothing matches “{q.trim()}”. Try the file name, its card title or its board.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setQ('')}
-                  className="tap mt-3 rounded-md border border-slate-300 bg-surface px-2.5 py-1.5 text-meta font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
-                >
-                  Clear search
-                </button>
               </section>
             ) : (
               <section className="overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-sm">

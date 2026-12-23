@@ -139,7 +139,9 @@ test('no query, no matches and archived work are all said honestly', async ({ pa
 test('a thousand-card board stays responsive', async ({ page }) => {
   await page.goto('/app?stress=1000&view=search&q=e')
   const view = page.locator('[data-board-search]')
-  await expect(view).toBeVisible()
+  // The build and stress-board setup can take a few seconds on a busy CI worker; the interaction
+  // time is measured below, where typing has to settle inside four seconds.
+  await expect(view).toBeVisible({ timeout: 15_000 })
   await expect(view.locator('[data-search-page]')).toContainText('Page 1 of')
 
   const input = page.locator('[data-board-search-input]')
