@@ -70,11 +70,11 @@ blocked mark so state takes priority over type.
   subcolumn that merely inherits its parent's gate does not repeat them there.
 - **Compact** is one line per card: a type-tinted left accent slice with its 4px cap and the type's
   coloured icon (an initiative uses its kind's colour and icon; a kindless initiative draws no
-  accent), the title, a warning triangle where needed, a compact exit-criteria chip (icon and
-  ticked/total counts) when its cell lists any, an initiative's percentage, the due chip (its words
-  show where the row is wide enough), and the first person with a `+N` count. Hovering or focusing
-  the row opens the same reading layer a Mini tile uses; the whole reading — type, parent, people,
-  open dependencies, exit criteria and warnings — also sits in its accessible name. Long titles
+  accent), the title, a warning triangle where needed, an initiative's percentage, the due chip (its
+  words show where the row is wide enough), and the first person with a `+N` count. Compact carries
+  no exit-criteria marker; hovering or focusing the row opens the same reading layer a Mini tile
+  uses, and the whole reading — type, parent, people, open dependencies, exit criteria and warnings
+  — also sits in its accessible name. Long titles
   truncate; the card still opens, drags and takes the menu like any other. A blocked row takes the
   rose-50 card surface and folds the blocked state into the left accent — the rose-200 slice,
   rose-300 divider, 4px solid-rose-700 cap and rose-800 Ban glyph replace the type accent, with no

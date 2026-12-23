@@ -1240,7 +1240,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             <TriangleAlert size={12} />
           </span>
         )}
-        <ExitCriteriaChip progress={exitCriteria} compact className={MARK} />
+        {/* Compact shows no exit-criteria chip: the row keeps its width for the title, state and
+            warning; the accessible name and hover reading still carry the ticked/total counts. */}
         {compactPercent !== undefined && (
           <span
             className="shrink-0 text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"

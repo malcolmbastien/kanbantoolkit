@@ -474,10 +474,9 @@ describe('card face — exit criteria indicator', () => {
     const compact = draw({ detail: 'compact', summary: withCriteria(progress) })
     expect(compact).toContain('data-card-detail="compact"')
     expect(compact).toContain('data-card-exit-criteria="open"')
-    expect(compact).toContain('data-exit-criteria="open"')
-    expect(compact).toContain('1/2')
+    expect(compact).not.toContain('data-exit-criteria')
     expect(compact).not.toContain('data-card-exit-criteria-list')
-    // The compact chip drops the label; the row's accessible name keeps the words.
+    // Compact hides the chip; the row's accessible reading keeps the counts and words.
     expect(compact).toContain('Exit criteria 1 of 2 ticked')
 
     const mini = draw({ detail: 'mini', summary: withCriteria(progress) })

@@ -124,15 +124,18 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
     'true',
   )
 
-  // The indicator adapts to every detail level, with the counts in the reading where the chip
-  // cannot show its words.
+  // The indicator adapts to every detail level. Summary shows the chip; Compact and Mini draw
+  // no exit-criteria marker, keeping the counts in their accessible name and hover reading.
   await page.getByRole('radio', { name: 'Summary' }).click()
   await expect(moved).toHaveAttribute('data-card-detail', 'summary')
   await expect(moved.locator('[data-card-footer] [data-exit-criteria]')).toContainText('Exit criteria')
   await page.getByRole('radio', { name: 'Compact' }).click()
   await expect(moved).toHaveAttribute('data-card-detail', 'compact')
-  await expect(moved.locator('[data-exit-criteria]')).toContainText('1/1')
+  await expect(moved.locator('[data-exit-criteria]')).toHaveCount(0)
   await expect(moved).toHaveAttribute('aria-label', /Exit criteria 1 of 1 ticked/)
+  await moved.hover()
+  await expect(page.locator('[data-mini-hover-card]')).toContainText('Exit criteria')
+  await page.mouse.move(2, 2)
   await page.getByRole('radio', { name: 'Mini' }).click()
   await expect(moved).toHaveAttribute('data-card-detail', 'mini')
   await expect(moved.locator('[data-card-marker="exit-criteria"]')).toHaveCount(0)

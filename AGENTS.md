@@ -521,9 +521,9 @@ task-master list            # terminal 2
   detail level: at Full the checklist sits in its own section below the card footer, each row
   ticking (or unticking) the criterion without opening or dragging the card and disabling when the
   card is locked or read-only; shift-clicking a row is the card's multi-select gesture and leaves
-  the criterion unchanged; Summary and Compact show an amber-to-emerald chip with ticked/total
-  counts (Compact drops its label but keeps it in the accessible name); Mini carries no marker but
-  keeps the counts in its accessible name and hover reading; a cell with no criteria shows nothing.
+  the criterion unchanged; Summary shows an amber-to-emerald chip with ticked/total
+  counts; Compact and Mini carry no marker but keep the counts in their accessible name and hover
+  reading; a cell with no criteria shows nothing.
   A refused forward move raises a visible
   `MoveBlocked` notice (`MoveBlockedNotice`, view-only in the store) above the board's foot — above
   the bulk bar while selecting — naming the card or count, the cell and the unticked criteria and

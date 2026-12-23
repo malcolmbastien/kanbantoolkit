@@ -271,9 +271,9 @@ While a card (or a selection containing one) is dragged forward out of such a ce
 turns red, a hint in front of the dragged card reads **Exit criteria open** with the cell and
 remaining count, and the target lane shows a no-drop cursor; releasing still raises the warning. At Full a card in that cell shows the checklist below its footer; press a row there to tick it
 without opening the card, or <kbd>Shift</kbd>-click a row to select the card for a bulk action
-without ticking it. Summary and Compact show an exit-criteria chip with the ticked/total
-counts — amber while any remain and emerald once all are done. Mini carries no exit-criteria
-marker, though its hover and focus reading and accessible name still give the counts. Moving the
+without ticking it. Summary shows an exit-criteria chip with the ticked/total counts — amber while
+any remain and emerald once all are done. Compact and Mini carry no exit-criteria marker, though
+their hover and focus reading and accessible name still give the counts. Moving the
 card within its cell, between subcolumns inside the lane that owns the criterion, backwards to an
 earlier stage, or into a cell that lists criteria, still works, and a tick stays on the card when
 it leaves. A refused forward move raises a visible notice above

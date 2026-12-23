@@ -163,21 +163,22 @@ When an item's due date falls before its target end — or before its only targe
 ### Requirement: Compact detail draws one line per card
 
 The Detail dial SHALL offer **Compact** between Mini and Summary. A Compact card SHALL be one line:
-colour edge, truncated title, blocked mark in the left accent or warning mark, exit-criteria chip
-when listed, initiative percentage, due chip and first person. Its accessible name and hover/focus
-layer SHALL carry type, parent, people, dependencies, exit-criteria counts and warning reasons. It
-SHALL still open, drag, take its menu and show selection; the choice is remembered per board.
+colour edge, truncated title, blocked mark in the left accent or warning mark, initiative
+percentage, due chip and first person. It SHALL draw no exit-criteria chip. Its accessible name and
+hover/focus layer SHALL carry type, parent, people, dependencies, exit-criteria counts and warning
+reasons. It SHALL still open, drag, take its menu and show selection; the choice is remembered per
+board.
 
 #### Scenario: A row reads at a glance
 
 - **WHEN** a board is drawn at Compact detail
 - **THEN** each card is one line under 36px tall
-- **AND** its title, colour edge, due day, first person and any exit-criteria chip are on that line
+- **AND** its title, colour edge, due day and first person are on that line
 
 #### Scenario: A cell with exit criteria
 
 - **WHEN** a Compact card's cell lists exit criteria
-- **THEN** its row shows the compact exit-criteria chip
+- **THEN** its row draws no exit-criteria chip and keeps the `data-card-exit-criteria` state
 - **AND** the accessible name and reading layer carry the ticked and total counts
 
 #### Scenario: The row keeps the whole reading

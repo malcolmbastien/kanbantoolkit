@@ -1712,8 +1712,8 @@ rename and SHALL NOT change counts, ticks, order, status, moves or warnings.
 #### Scenario: Summary, Compact and Mini keep counts
 
 - **WHEN** the board is read at Summary, Compact or Mini
-- **THEN** the exit-criteria chip and accessible name keep counts only
-- **AND** no source label is drawn on those faces
+- **THEN** Summary shows the chip with ticked/total counts and no source label
+- **AND** Compact and Mini draw no exit-criteria marker but keep the counts in their accessible name and hover reading
 
 ### Requirement: Edit layout offers two controls on every editable lane
 

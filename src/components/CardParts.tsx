@@ -41,16 +41,13 @@ export function exitCriteriaLabel(progress: CriteriaProgress): string {
 /**
  * A card's progress through its cell's exit criteria: the gate a reader needs to see before
  * wondering why a drag bounced. Amber while any criterion is unticked; emerald once all are done.
- * `compact` keeps only the icon and counts where the row is one line; the title and the card's
- * accessible reading carry the words.
+ * Summary wears it; Compact and Mini keep the counts in their accessible name and hover reading.
  */
 export function ExitCriteriaChip({
   progress,
-  compact = false,
   className,
 }: {
   progress?: CriteriaProgress
-  compact?: boolean
   className?: string
 }) {
   if (!progress || progress.total === 0) return null
@@ -67,18 +64,10 @@ export function ExitCriteriaChip({
       )}
     >
       <ClipboardCheck size={12} className={cn('shrink-0', done ? 'text-emerald-700' : 'text-amber-700')} aria-hidden />
-      {compact ? (
-        <span className="font-semibold tabular-nums">
-          {progress.done}/{progress.total}
-        </span>
-      ) : (
-        <>
-          <span>Exit criteria</span>
-          <span className="font-semibold tabular-nums">
-            {progress.done}/{progress.total}
-          </span>
-        </>
-      )}
+      <span>Exit criteria</span>
+      <span className="font-semibold tabular-nums">
+        {progress.done}/{progress.total}
+      </span>
     </span>
   )
 }
