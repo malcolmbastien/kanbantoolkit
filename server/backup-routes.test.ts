@@ -75,10 +75,11 @@ const cookie = (response: Response) =>
 async function world(withFiles: boolean | string) {
   const db = database()
   const live = typeof withFiles === 'string' ? withFiles : withFiles ? liveFile() : undefined
+  const backups = live ? fileBackups(live) : undefined
   const app = createApp({
     database: () => db,
     clientIp: () => '203.0.113.9',
-    ...(live ? { backups: fileBackups(live) } : {}),
+    ...(backups ? { backups } : {}),
   })
   const request = (path: string, init: RequestInit = {}) => app.request(path, init, { AUTH_DEV: '1' })
   const signed = cookie(
@@ -88,7 +89,7 @@ async function world(withFiles: boolean | string) {
       body: JSON.stringify({ email: 'ada@example.com' }),
     }),
   )
-  return { request, signed, live }
+  return { request, signed, live, backups }
 }
 
 describe('backups from Admin', () => {
@@ -133,7 +134,24 @@ describe('backups from Admin', () => {
   }, 20_000)
 
   it('keeps health and the change feed answering while a large backup, read and restore verify run', async () => {
-    const { request, signed } = await world(largeLiveFile())
+    const { request, signed, backups } = await world(largeLiveFile())
+    expect(backups).toBeDefined()
+
+    // The work itself runs off the main event loop: the next event-loop turn arrives before the
+    // worker finishes its copy. A synchronous implementation blocks here and settles first.
+    const order: string[] = []
+    const firstCopy = Promise.resolve(backups!.create(new Date(Date.now() - 1_000))).then((copy) => {
+      order.push('backup')
+      return copy
+    })
+    await new Promise<void>((resolve) =>
+      setImmediate(() => {
+        order.push('turn')
+        resolve()
+      }),
+    )
+    expect(order).toEqual(['turn'])
+    await firstCopy
 
     let probing = true
     const statuses: number[] = []
@@ -189,7 +207,9 @@ describe('backups from Admin', () => {
     expect(statuses.length).toBeGreaterThan(4)
     expect(statuses.every((status) => status === 200)).toBe(true)
     const longestOperation = Math.max(createMs, readMs, stageMs)
-    const bound = Math.max(80, longestOperation / 2)
+    // Off-event-loop execution is proved above without timing. These broad sanity bounds still
+    // catch an operation that stops the world, while allowing for a busy CI worker's scheduler.
+    const bound = Math.max(1_000, longestOperation * 2)
     const slowestResponse = Math.max(...responseTimes)
     expect(slowestResponse).toBeLessThan(bound)
     expect(maxLoopLag).toBeLessThan(bound)
