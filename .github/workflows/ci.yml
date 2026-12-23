@@ -119,7 +119,7 @@ jobs:
       # What is published has to be the same bytes this job tested, and a known critical fix in the
       # runtime image stops it before publishing. Unknown/unfixed findings are reported, not hidden.
       - name: Scan the runtime image
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: kanbantoolkit:local
           format: table
