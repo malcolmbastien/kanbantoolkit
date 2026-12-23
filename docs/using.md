@@ -207,8 +207,9 @@ chooser when the board has more than one cards flow), **New initiative**, **Edit
 **Board settings** sit beside **Detail**, **Connections**, **Activity** and **Filters** (a
 portfolio board omits **Connections**). In
 **Edit layout**, **Save** and **Cancel** replace them there. The create buttons keep their words
-instead of shrinking to icons, and every action shares the same height as **Activity**,
-**Connections** and **Filters**. The bar never wraps, even when a side drawer takes part of the
+instead of shrinking to icons, and pair a small plus with their subject glyph — a card note for
+**Card** and a lightbulb for **Initiative** — so each says what is being added. Every action shares
+the same height as **Activity**, **Connections** and **Filters**. The bar never wraps, even when a side drawer takes part of the
 width: the **Detail** dial steps down to its named button, and the reading and design controls
 fall back to their icons while keeping their tooltips and accessible names. On a wide window that
 **Detail** button opens a small anchored menu of the four levels; on a phone it opens the detail

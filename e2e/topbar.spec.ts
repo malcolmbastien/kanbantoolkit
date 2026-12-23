@@ -123,6 +123,26 @@ test('the secondary bar actions share the height of its reading controls', async
   }
 })
 
+test('the create actions pair a plus with what each one adds', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openBoard(page)
+  const bar = page.locator('[data-board-toolbar]')
+  const card = bar.getByRole('button', { name: 'Card', exact: true })
+  const initiative = bar.getByRole('button', { name: 'Initiative', exact: true })
+
+  const cardIcon = card.locator('[data-create-icon="card"]')
+  await expect(cardIcon).toBeVisible()
+  await expect(cardIcon.locator('svg.lucide-sticky-note')).toBeVisible()
+  await expect(cardIcon.locator('[data-create-plus] svg.lucide-plus')).toBeVisible()
+  await expect(card).toHaveAccessibleName('Card')
+
+  const initiativeIcon = initiative.locator('[data-create-icon="initiative"]')
+  await expect(initiativeIcon).toBeVisible()
+  await expect(initiativeIcon.locator('svg.lucide-lightbulb')).toBeVisible()
+  await expect(initiativeIcon.locator('[data-create-plus] svg.lucide-plus')).toBeVisible()
+  await expect(initiative).toHaveAccessibleName('Initiative')
+})
+
 test('edit mode reads edit mode on a centred badge and keeps the bar one row', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openBoard(page)

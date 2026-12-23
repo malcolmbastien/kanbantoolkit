@@ -379,8 +379,11 @@ task-master list            # terminal 2
   stays in the top bar among its right-hand actions, after Keyboard shortcuts where shown. The
   secondary bar never wraps: when a side drawer narrows the board, Detail becomes a button and the
   reading/design controls fall back to icons with their tooltips and names, while the create
-  buttons keep their words. Create and design actions share the same 24px height as Activity,
-  Connections and Filters. A program board keeps the team secondary-bar order — Detail and
+  buttons keep their words. The **Card** and **Initiative** create actions pair a small plus badge
+  with their subject glyph — a card note for **Card** and a lightbulb for **Initiative** — so each
+  says what is being added as well as that it is new; the badge blends into each button's ground.
+  Create and design actions share the same 24px height as Activity, Connections and Filters. A
+  program board keeps the team secondary-bar order — Detail and
   Connections first, then design actions at the right. A portfolio board omits **Connections**
   everywhere (bar, handheld actions and card drawer) and draws no connections between initiatives
   — its focus is how they roll up to objectives — keeping Detail, **Edit objectives** where

@@ -45,8 +45,10 @@ Every board has a **Detail** dial in its secondary bar, beside **New card**, **N
 **Edit layout**, **Board settings**, **Activity** and **Filters**: **Mini**, **Compact**,
 **Summary** and **Full**. The bar stays on one row when a side drawer narrows the board: the dial
 becomes a button naming the current level, and the reading and design controls fall back to their
-icons with the same tooltip and accessible name; the create buttons keep their words. On a wide
-window the compact button opens a small anchored menu of the four levels, not a full-width sheet.
+icons with the same tooltip and accessible name; the create buttons keep their words. The **Card**
+and **Initiative** create buttons pair a small plus with a card note and a lightbulb respectively,
+so each says what is being added. On a wide window the compact button opens a small anchored menu
+of the four levels, not a full-width sheet.
 
 On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `4px` saturated
 cap in the type's colour over a tinted strip (`28px` at Full, tighter at `24px` for Summary) with

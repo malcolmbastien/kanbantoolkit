@@ -1,9 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Lightbulb, Pencil, Plus, Settings, X } from 'lucide-react'
+import { Check, ChevronDown, Lightbulb, Pencil, Plus, Settings, StickyNote, X, type LucideIcon } from 'lucide-react'
 import { canAddInitiative, canDesignBoard, isAggregating } from '@/domain/board'
 import { useMay } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
+
+/**
+ * A create action's icon: the thing being made with a small plus badge showing it is being added.
+ * The badge cuts out of the glyph with the button's own ground, so it stays legible on both the
+ * filled Card button and the outlined Initiative button without widening the icon by much.
+ */
+function CreateActionIcon({
+  glyph: Glyph,
+  kind,
+  tone,
+}: {
+  glyph: LucideIcon
+  kind: 'card' | 'initiative'
+  tone: 'primary' | 'secondary'
+}) {
+  return (
+    <span
+      aria-hidden
+      data-create-icon={kind}
+      className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center"
+    >
+      <Glyph size={12} strokeWidth={2} />
+      <span
+        data-create-plus
+        className={cn(
+          'absolute right-0 top-0 grid h-2.5 w-2.5 place-items-center rounded-full',
+          tone === 'primary' ? 'bg-solid-indigo-600 group-hover:bg-solid-indigo-500' : 'bg-surface group-hover:bg-indigo-50',
+        )}
+      >
+        <Plus size={7} strokeWidth={3.25} />
+      </span>
+    </span>
+  )
+}
 
 /**
  * Creating work on this board: a card in the chosen cards workflow, and an initiative where the
@@ -76,11 +110,11 @@ export function BoardCreateActions({
             disabled={editMode}
             title={targetFlow ? `Add a card to ${targetFlow.name}` : 'Add a card'}
             className={cn(
-              'tap flex h-6 shrink-0 items-center justify-center gap-1 bg-solid-indigo-600 px-2.5 text-meta font-medium text-white hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40',
+              'group tap flex h-6 shrink-0 items-center justify-center gap-1 bg-solid-indigo-600 px-2.5 text-meta font-medium text-white hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40',
               cardFlows.length > 1 ? 'rounded-l-md' : 'rounded-md',
             )}
           >
-            <Plus size={13} aria-hidden /> Card
+            <CreateActionIcon glyph={StickyNote} kind="card" tone="primary" /> Card
           </button>
           {cardFlows.length > 1 && (
             <button
@@ -127,11 +161,11 @@ export function BoardCreateActions({
           onClick={onAddInitiative}
           disabled={editMode}
           title="Initiative — a new initiative on this board"
-          className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2.5 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
+          className="group tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2.5 text-meta font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
         >
-          {/* A lightbulb, not a second plus: the two ways to add work stay distinguishable by
-              their icons as well as their words. */}
-          <Lightbulb size={13} aria-hidden /> Initiative
+          {/* Both create actions pair the plus with what is made: a card note for Card and a
+              lightbulb for Initiative, so each says what is being added as well as that it is new. */}
+          <CreateActionIcon glyph={Lightbulb} kind="initiative" tone="secondary" /> Initiative
         </button>
       )}
     </>
