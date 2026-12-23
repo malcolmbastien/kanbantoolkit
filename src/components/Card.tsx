@@ -837,8 +837,14 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       : type.id !== NONE_TYPE_ID
         ? { name: type.name, color: type.color, icon: type.icon }
         : null
+    const hoverReasons = blocked ? miniAttention.filter((reason) => reason.label !== 'Blocked') : miniAttention
     return (
-    <MiniHoverCard open={hovered && !locked && !inert} anchor={tileRef} onClose={closeHover}>
+    <MiniHoverCard
+      open={hovered && !locked && !inert}
+      anchor={tileRef}
+      onClose={closeHover}
+      className={blocked ? 'border-rose-300' : undefined}
+    >
       <div>
         <div className="flex items-center gap-1.5">
           {identity && (
@@ -861,6 +867,19 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         </div>
 
         <p className="mt-1.5 break-words text-body font-semibold leading-snug text-slate-900">{item.title}</p>
+
+        {blocked && (
+          <div
+            data-mini-hover-blocked
+            className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-100 px-2 py-1.5 text-micro leading-snug"
+          >
+            <Ban size={12} strokeWidth={2.25} className="mt-0.5 shrink-0 text-rose-700" aria-hidden />
+            <span className="min-w-0">
+              <span className="block font-bold uppercase tracking-wide text-rose-700">Blocked</span>
+              {item.blockedReason && <span className="mt-0.5 block break-words text-slate-800">{item.blockedReason}</span>}
+            </span>
+          </div>
+        )}
 
         {exitCriteria && (
           <p data-mini-hover-exit-criteria className="mt-1.5 flex">
@@ -898,7 +917,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           </p>
         )}
 
-        <MiniHoverReasons reasons={miniAttention} />
+        <MiniHoverReasons reasons={hoverReasons} />
       </div>
     </MiniHoverCard>
     )

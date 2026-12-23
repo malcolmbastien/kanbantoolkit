@@ -219,6 +219,15 @@ test('a blocked card with no reason keeps the badge, not an empty reason box', a
   await expect(card).toHaveAttribute('data-card-blocked', '')
   await expect(card).toContainText('Blocked')
   await expect(card).not.toContainText('Blocker reason:')
+
+  // The Compact/Mini hover reading gives the state its own callout, with no empty reason line.
+  await choose(page, 'Compact')
+  await card.hover()
+  const hover = page.locator('[data-mini-hover-card]')
+  const callout = hover.locator('[data-mini-hover-blocked]')
+  await expect(callout).toBeVisible()
+  expect((await callout.innerText()).trim()).toBe('BLOCKED')
+  await expect(hover.locator('[data-mini-hover-reason]').filter({ hasText: 'Blocked' })).toHaveCount(0)
 })
 
 test('a blocked card shows only Blocked, at every detail level', async ({ page }) => {
@@ -478,16 +487,23 @@ test('a Mini tile explains itself on hover, including why it is marked', async (
   const hover = page.locator('[data-mini-hover-card]')
   await expect(hover).toHaveCount(0)
 
-  // The blocked card: the red marker's reason, the title, the type, the parent and the person.
+  // The blocked card: a rose border and dedicated Blocked callout carry its state and reason;
+  // Blocked is not repeated in the remaining "Why it is marked" list.
   const blocked = page.locator('[data-card-id="st-enterprise-sso"]')
   await blocked.hover()
   await expect(hover).toBeVisible()
+  await expect(hover).toHaveClass(/border-rose-300/)
   await expect(hover).toContainText('Add SSO for enterprise tenants')
   await expect(hover).toContainText('User Story')
   await expect(hover).toContainText('Rolls up to Enterprise SSO')
   await expect(hover).toContainText('Jonah Tran')
-  await expect(hover.locator('[data-mini-hover-reason="risk"]')).toContainText('Blocked')
-  await expect(hover).toContainText('Waiting on the identity contract')
+  const blockedCallout = hover.locator('[data-mini-hover-blocked]')
+  await expect(blockedCallout).toBeVisible()
+  await expect(blockedCallout).toContainText('Blocked')
+  await expect(blockedCallout).toContainText('Waiting on the identity contract')
+  await expect(blockedCallout).toHaveClass(/border-rose-200/)
+  await expect(blockedCallout).toHaveClass(/bg-rose-100/)
+  await expect(hover.locator('[data-mini-hover-reason]').filter({ hasText: 'Blocked' })).toHaveCount(0)
   await expect(hover.locator('[data-mini-hover-dependencies]')).toContainText('2 open dependencies')
 
   // The layer is a reading, not a control: it takes no pointer and adds no second accessible name.
@@ -636,18 +652,24 @@ test('a Compact row explains itself on hover, as a Mini tile does', async ({ pag
   const hover = page.locator('[data-mini-hover-card]')
   await expect(hover).toHaveCount(0)
 
-  // A blocked Compact row opens the same reading a Mini tile does: type, parent, people, the
-  // reason behind its warning and the open waits — without changing the row's height.
+  // A blocked Compact row opens the same reading a Mini tile does: type, parent, people, a
+  // dedicated Blocked callout with its reason, and the open waits — without changing row height.
   const blocked = page.locator('[data-card-id="st-enterprise-sso"]')
   const before = (await blocked.boundingBox())!.height
   await blocked.hover()
   await expect(hover).toBeVisible()
+  await expect(hover).toHaveClass(/border-rose-300/)
   await expect(hover).toContainText('Add SSO for enterprise tenants')
   await expect(hover).toContainText('User Story')
   await expect(hover).toContainText('Rolls up to Enterprise SSO')
   await expect(hover).toContainText('Jonah Tran')
-  await expect(hover.locator('[data-mini-hover-reason="risk"]')).toContainText('Blocked')
-  await expect(hover).toContainText('Waiting on the identity contract')
+  const blockedCallout = hover.locator('[data-mini-hover-blocked]')
+  await expect(blockedCallout).toBeVisible()
+  await expect(blockedCallout).toContainText('Blocked')
+  await expect(blockedCallout).toContainText('Waiting on the identity contract')
+  await expect(blockedCallout).toHaveClass(/border-rose-200/)
+  await expect(blockedCallout).toHaveClass(/bg-rose-100/)
+  await expect(hover.locator('[data-mini-hover-reason]').filter({ hasText: 'Blocked' })).toHaveCount(0)
   await expect(hover.locator('[data-mini-hover-dependencies]')).toContainText('2 open dependencies')
   await expect(hover).toHaveAttribute('aria-hidden', 'true')
   await expect(hover).toHaveCSS('pointer-events', 'none')

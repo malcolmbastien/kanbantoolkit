@@ -76,11 +76,13 @@ blocked mark so state takes priority over type.
   the row opens the same reading layer a Mini tile uses; the whole reading — type, parent, people,
   open dependencies, exit criteria and warnings — also sits in its accessible name. Long titles
   truncate; the card still opens, drags and takes the menu like any other. A blocked row takes the
-  rose-50 card surface and folds the blocked state into the left accent — the rose-100 slice, 4px
-  solid-rose cap and Ban glyph replace the type accent, with no separate Blocked pill taking width
-  from the title. The accent uses the stronger rose-200 slice, rose-300 divider, rose-800 glyph and
-  solid-rose-700 cap so it stands out from the rose-50 row. The accessible name and hover reading
-  still carry Blocked, the reason and the type name.
+  rose-50 card surface and folds the blocked state into the left accent — the rose-200 slice,
+  rose-300 divider, 4px solid-rose-700 cap and rose-800 Ban glyph replace the type accent, with no
+  separate Blocked pill taking width from the title. Its hover reading frames the popup with a
+  rose-300 border and places a dedicated rose-100 Blocked callout under the title, with the recorded
+  blocker reason when present; remaining findings stay in **Why it is marked**, and Blocked is not
+  repeated there. The accessible name and hover reading still carry Blocked, the reason and the
+  type name.
 - **Summary** keeps the title in a tight `4px`-padded row just beneath its type header strip, its
   exit-criteria chip when its cell lists any, due date and people, with the chip, due date and
   people in the same footer band Full uses. An initiative also
