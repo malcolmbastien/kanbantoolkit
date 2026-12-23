@@ -200,6 +200,9 @@ test('a Team board timeline expands an initiative to its child cards, where thei
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  // Widen the plan before moving its start forward; both valid edits reach the row.
+  await panel.getByLabel('Target end').fill('2026-12-15')
+  await expect(child).toContainText('Dec 15')
   await panel.getByLabel('Target start').fill('2026-12-01')
   await expect(child).toContainText('Dec 1')
 
