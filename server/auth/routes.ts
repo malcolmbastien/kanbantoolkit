@@ -11,14 +11,15 @@
 
 import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import type { Database, Statement } from '../db'
+import { commitGuarded, type Database, type Statement } from '../db'
 import { DEFAULT_WORKSPACE_NAME, devAuth, projectUrl, providers, publicUrl, salt, workspaceName } from '../config'
 import type { Runtime } from '../runtime'
-import { AuthError, NotAdmitted, authorizeUrl, exchangeCode, pkceChallenge, profile, randomToken, sha256 } from './oauth'
+import { AuthError, NotAdmitted, OIDC_TIMEOUT_MS, authorizeUrl, exchangeCode, pkceChallenge, profile, randomToken, sha256 } from './oauth'
 import { MIN_LENGTH, acceptable, dummyHash, hash, verify } from './password'
-import { LINK_MINUTES, consumeLink, mintLink } from './links'
-import { issueSession, revoke, sessionCookie, userById, userForToken, WORKSPACE_ID } from './session'
-import { record } from '../audit'
+import { LINK_MINUTES, consumeLinkStatement, mintLink, readLink } from './links'
+import { prepareSession, revoke, sessionCookie, userById, userForToken, WORKSPACE_ID } from './session'
+import { record, statement } from '../audit'
+import { deadline } from '../deadline'
 import { admitsDomain, settings } from '../instance'
 import { resolveWorkspace } from '../access'
 import { byToken, stateOf } from '../invites'
@@ -78,6 +79,20 @@ async function overLimit(db: Database, address: string, env: unknown): Promise<b
   if ((recent?.n ?? 0) >= ATTEMPTS_PER_HOUR) return true
   await db.run('INSERT INTO auth_attempts (ip_hash) VALUES (?1)', [ipHash])
   return false
+}
+
+
+/** Open a session and write its sign-in row as one unit; no session outlives a failed audit. */
+async function commitSignin(
+  db: Database,
+  userId: string,
+  details: { userAgent?: string; ipHash?: string; remember?: boolean },
+  event: Parameters<typeof statement>[0],
+): Promise<{ token: string; maxAge: number }> {
+  const prepared = await prepareSession(userId, details)
+  const applied = await commitGuarded(db, prepared.statement, [statement(event)])
+  if (!applied) throw new Error('the session could not be opened')
+  return { token: prepared.token, maxAge: prepared.maxAge }
 }
 
 /**
@@ -167,6 +182,7 @@ async function identify(
   providerId: string,
   who: { subject: string; email: string; emailVerified: boolean; name: string },
   inviteToken?: string,
+  attempt = 0,
 ): Promise<AuthUser> {
   if (!who.emailVerified) throw new AuthError('that address has not been verified')
 
@@ -250,14 +266,26 @@ async function identify(
         : 'editor'
     : 'admin'
 
-  // One batch: no moment at which an account exists and nobody administers it.
-  //
-  // An account arrives with **no workspace** unless it is the deployment's first person, an
-  // administrator re-opening one that was deleted, or somebody who was invited. By joining is an
-  // invitation; by creating is a sign-up, and there is no sign-up (task 163) — a stranger who merely
-  // signed in is an account, and the interface says so rather than seating them in a team.
+  // One guarded unit: no moment at which an account exists and nobody administers it, and no
+  // moment at which two first arrivals both become administrator. A new account's claim is its
+  // user insert; an existing account's claim is the membership insert. The first-admin transition
+  // is conditional on `instance_members` still being empty, so a concurrent winner makes the loser
+  // roll back whole and retry from the current state.
   const joinsTheWorkspace = first || Boolean(invite)
-  await db.batch([
+  const claim: Statement = known
+    ? {
+        sql: `INSERT OR IGNORE INTO instance_members (user_id, role)
+              SELECT ?1, ?2
+              WHERE ?2 <> 'admin' OR NOT EXISTS (SELECT 1 FROM instance_members)`,
+        params: [userId, instanceRole],
+      }
+    : {
+        sql: `INSERT OR IGNORE INTO users (id, name, email)
+              SELECT ?1, ?2, ?3
+              ${first ? 'WHERE NOT EXISTS (SELECT 1 FROM instance_members)' : ''}`,
+        params: [userId, who.name, who.email],
+      }
+  const statements: Statement[] = [
     // The instance's one workspace, for its first person (task 163). Created here rather than
     // assumed: a deployment whose workspace was deleted starts again the same way it began — and it
     // is named by the *installation* (`WORKSPACE_NAME`), which is the only place a name can come
@@ -265,10 +293,8 @@ async function identify(
     //
     // A name somebody has already chosen is never overwritten: only the name the row was created
     // with is replaced, which is what makes running this again harmless.
-    // The workspace, and the person who arrives as its administrator, in the same transaction.
     ...(first ? installWorkspaceStatements(env) : []),
-    ...(known ? [] : [{ sql: 'INSERT INTO users (id, name, email) VALUES (?1, ?2, ?3)', params: [userId, who.name, who.email] }]),
-    { sql: 'INSERT INTO instance_members (user_id, role) VALUES (?1, ?2)', params: [userId, instanceRole] },
+    ...(known ? [] : [{ sql: 'INSERT INTO instance_members (user_id, role) VALUES (?1, ?2)', params: [userId, instanceRole] }]),
     ...(joinsTheWorkspace ? [seatOf(userId, workspaceRole, invite?.invited_by ?? null)] : []),
     ...(invite
       ? [
@@ -280,7 +306,12 @@ async function identify(
         ]
       : []),
     identity,
-  ])
+  ]
+  const applied = await commitGuarded(db, claim, statements)
+  if (!applied) {
+    if (attempt >= 2) throw new AuthError('this instance changed while signing in — try again', 409)
+    return identify(db, env, providerId, who, inviteToken, attempt + 1)
+  }
 
   const user = await userById(db, userId)
   if (!user) throw new AuthError('the account could not be read back', 500)
@@ -414,21 +445,29 @@ export function authRoutes(runtime: Runtime) {
     const code = c.req.query('code')
     if (!code) return c.json({ error: 'no code' }, 400)
 
+    // One deadline covers both issuer calls: a provider that answers the exchange slowly cannot
+    // make the callback wait a second full timeout for userinfo.
+    const providerLimit = deadline(OIDC_TIMEOUT_MS)
     try {
       const accessToken = await exchangeCode(provider, {
         code,
         verifier: pending.verifier,
         redirectUri: `${origin}/api/auth/callback`,
+        signal: providerLimit.signal,
       })
-      const who = await profile(provider, accessToken)
+      const who = await profile(provider, accessToken, providerLimit.signal)
       const user = await identify(db, c.env, provider.id, who, pending.invite ?? undefined)
       const ipHash = await addressHash(runtime, c.env, c.req.raw)
-      const session = await issueSession(db, user.id, {
-        userAgent: c.req.header('user-agent'),
-        ipHash,
-        remember: pending.remember === 1,
-      })
-      await record(db, { actorId: user.id, action: 'signin', targetType: 'provider', targetId: provider.id, ipHash })
+      const session = await commitSignin(
+        db,
+        user.id,
+        {
+          userAgent: c.req.header('user-agent'),
+          ipHash,
+          remember: pending.remember === 1,
+        },
+        { actorId: user.id, action: 'signin', targetType: 'provider', targetId: provider.id, ipHash },
+      )
 
       const cookie = sessionCookie(c.env, c.req.raw)
       setCookie(c, cookie.name, session.token, {
@@ -455,6 +494,8 @@ export function authRoutes(runtime: Runtime) {
       }
       if (error instanceof AuthError) return c.json({ error: error.message }, error.status as 400)
       return c.json({ error: 'sign-in failed' }, 502)
+    } finally {
+      providerLimit.cancel()
     }
   })
 
@@ -538,22 +579,33 @@ export function authRoutes(runtime: Runtime) {
 
     const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 120) : humanise(email.split('@')[0])
     const userId = `u_${randomToken(12)}`
+    const passwordHash = await hash(password)
+    const session = await prepareSession(userId, { userAgent: c.req.header('user-agent'), ipHash })
 
-    // One transaction, the same one a first arrival through a provider writes: the account, the door
-    // to the deployment, the workspace and the seat in it. No moment at which an instance has an
-    // administrator with nothing to administer.
-    await db.batch([
-      { sql: 'INSERT INTO users (id, name, email, password_hash) VALUES (?1, ?2, ?3, ?4)', params: [userId, name, email, await hash(password)] },
-      { sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'admin')", params: [userId] },
-      ...installWorkspaceStatements(c.env),
-      seatOf(userId, 'admin'),
+    // The first-run claim is conditional on there still being no account. Concurrent submits race
+    // at the database: one inserts the administrator; the other changes no row, rolls back the
+    // whole unit and is told the instance already has an account. The session and its sign-in row
+    // land in the same unit, so a failure leaves nothing half-created to strand the setup.
+    const applied = await commitGuarded(
+      db,
       {
-        sql: "INSERT INTO audit_events (actor_id, action, target_type, target_id) VALUES (?1, 'signin.setup', 'user', ?1)",
-        params: [userId],
+        sql: `INSERT OR IGNORE INTO users (id, name, email, password_hash)
+              SELECT ?1, ?2, ?3, ?4
+              WHERE NOT EXISTS (SELECT 1 FROM users)`,
+        params: [userId, name, email, passwordHash],
       },
-    ])
+      [
+        { sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'admin')", params: [userId] },
+        ...installWorkspaceStatements(c.env),
+        seatOf(userId, 'admin'),
+        { sql: 'INSERT INTO people (id, workspace_id, name, avatar_url) VALUES (?1, ?2, ?3, NULL)', params: [userId, WORKSPACE_ID, name] },
+        statement({ actorId: userId, action: 'signin.setup', targetType: 'user', targetId: userId }),
+        session.statement,
+        statement({ actorId: userId, action: 'signin', targetType: 'password', ipHash }),
+      ],
+    )
+    if (!applied) return c.json({ error: 'this instance already has an account' }, 409)
 
-    const session = await issueSession(db, userId, { userAgent: c.req.header('user-agent'), ipHash })
     const cookie = sessionCookie(c.env, c.req.raw)
     setCookie(c, cookie.name, session.token, {
       httpOnly: true,
@@ -562,7 +614,6 @@ export function authRoutes(runtime: Runtime) {
       maxAge: session.maxAge,
       secure: cookie.secure,
     })
-    await record(db, { actorId: userId, action: 'signin', targetType: 'password', ipHash })
     return c.json({ user: await userById(db, userId) })
   })
 
@@ -612,12 +663,16 @@ export function authRoutes(runtime: Runtime) {
       return c.json({ error: 'that address and password do not match' }, 401)
     }
 
-    const session = await issueSession(db, account.id, {
-      userAgent: c.req.header('user-agent'),
-      ipHash,
-      remember: body?.remember === true,
-    })
-    await record(db, { actorId: account.id, action: 'signin', targetType: 'password', ipHash })
+    const session = await commitSignin(
+      db,
+      account.id,
+      {
+        userAgent: c.req.header('user-agent'),
+        ipHash,
+        remember: body?.remember === true,
+      },
+      { actorId: account.id, action: 'signin', targetType: 'password', ipHash },
+    )
 
     const cookie = sessionCookie(c.env, c.req.raw)
     setCookie(c, cookie.name, session.token, {
@@ -687,17 +742,27 @@ export function authRoutes(runtime: Runtime) {
     const db = runtime.database(c.env)
     if (!db) return c.json({ error: 'not configured' }, 503)
 
-    const spent = await consumeLink(db, c.req.param('token'))
-    if (!spent) return c.json({ error: 'this link is not available' }, 410)
+    const link = await readLink(db, c.req.param('token'))
+    if (!link) return c.json({ error: 'this link is not available' }, 410)
 
+    // Look the account up before spending the link: a missing account answers 410 without burning
+    // a link that was written for somebody else's wrong moment.
     const account = await db.get<{ id: string }>(
       "SELECT id FROM users WHERE lower(email) = ?1 AND status = 'active'",
-      [spent.email],
+      [link.email],
     )
     if (!account) return c.json({ error: 'this link is not available' }, 410)
 
     const ipHash = await addressHash(runtime, c.env, c.req.raw)
-    const session = await issueSession(db, account.id, { userAgent: c.req.header('user-agent'), ipHash })
+    const session = await prepareSession(account.id, { userAgent: c.req.header('user-agent'), ipHash })
+    // Spending the link, opening the session and recording the sign-in are one guarded unit: a
+    // failure after the claim leaves the link unused so the same address can try again.
+    const applied = await commitGuarded(db, consumeLinkStatement(link.tokenHash), [
+      session.statement,
+      statement({ actorId: account.id, action: 'signin', targetType: 'link', ipHash }),
+    ])
+    if (!applied) return c.json({ error: 'this link is not available' }, 410)
+
     const cookie = sessionCookie(c.env, c.req.raw)
     setCookie(c, cookie.name, session.token, {
       httpOnly: true,
@@ -706,9 +771,7 @@ export function authRoutes(runtime: Runtime) {
       maxAge: session.maxAge,
       secure: cookie.secure,
     })
-    await record(db, { actorId: account.id, action: 'signin', targetType: 'link', ipHash })
-
-    return c.json({ user: await userById(db, account.id), reset: spent.purpose === 'reset' })
+    return c.json({ user: await userById(db, account.id), reset: link.purpose === 'reset' })
   })
 
   auth.post('/signout', async (c) => {
@@ -768,13 +831,17 @@ export function authRoutes(runtime: Runtime) {
       }
       throw error
     }
-    const session = await issueSession(db, user.id, {
-      userAgent: c.req.header('user-agent'),
-      ipHash,
-      // The same question a provider's sign-in is asked, and answered the same way.
-      remember: body?.remember === true,
-    })
-    await record(db, { actorId: user.id, action: 'signin', targetType: 'provider', targetId: 'dev', ipHash })
+    const session = await commitSignin(
+      db,
+      user.id,
+      {
+        userAgent: c.req.header('user-agent'),
+        ipHash,
+        // The same question a provider's sign-in is asked, and answered the same way.
+        remember: body?.remember === true,
+      },
+      { actorId: user.id, action: 'signin', targetType: 'provider', targetId: 'dev', ipHash },
+    )
 
     const cookie = sessionCookie(c.env, c.req.raw)
     setCookie(c, cookie.name, session.token, {

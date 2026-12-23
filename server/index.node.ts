@@ -11,12 +11,13 @@
  */
 
 import { randomBytes } from 'node:crypto'
-import { copyFileSync, existsSync, readFileSync, readdirSync, renameSync, statSync } from 'node:fs'
-import { basename, dirname, extname, join, normalize } from 'node:path'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { basename, extname, join, normalize } from 'node:path'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import type { Handler } from 'hono'
 import { WebSocketServer } from 'ws'
 import { createApp } from './app'
+import { applyPendingRestore } from './backup'
 import { clientIpFor } from './client-ip'
 import { consoleMailer } from './mail'
 import { smtpMailer } from './mail-smtp'
@@ -74,22 +75,21 @@ if (publicUrlIssue) {
  * A restore staged from Admin applies here, before the database is opened.
  *
  * The upload was verified when it was staged; applying it under open connections is the part that
- * is not safe. The old file is kept beside the new one, and the operator's explicit
- * `RESTORE_CONFIRM=yes` is what turns "staged" into "this is the workspace now".
+ * is not safe. The old file — checkpointed and without stale WAL sidecars — is kept beside the
+ * new one, and the operator's explicit `RESTORE_CONFIRM=yes` is what turns "staged" into "this is
+ * the workspace now".
  */
-const pendingRestore = join(dirname(databasePath), 'pending-restore.db')
+const restore = applyPendingRestore(databasePath, { confirm: process.env.RESTORE_CONFIRM === 'yes' })
 let appliedPreRestore: string | undefined
-if (databasePath !== ':memory:' && existsSync(pendingRestore)) {
-  if (process.env.RESTORE_CONFIRM === 'yes') {
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const pre = join(dirname(databasePath), `pre-restore-${stamp}.db`)
-    if (existsSync(databasePath)) copyFileSync(databasePath, pre)
-    renameSync(pendingRestore, databasePath)
-    appliedPreRestore = pre
-    console.log(`restore applied; the previous database is at ${pre}`)
-  } else {
-    console.log(`a restore is staged at ${pendingRestore}; set RESTORE_CONFIRM=yes and restart to apply it`)
-  }
+if (restore.applied) {
+  appliedPreRestore = restore.previous
+  console.log(
+    restore.previous
+      ? `restore applied; the previous database is at ${restore.previous}`
+      : 'restore applied',
+  )
+} else if (existsSync(restore.pending)) {
+  console.log(`a restore is staged at ${restore.pending}; set RESTORE_CONFIRM=yes and restart to apply it`)
 }
 
 const db = openSqlite(databasePath)

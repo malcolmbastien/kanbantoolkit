@@ -399,16 +399,26 @@ export function v1Routes(runtime: Runtime) {
     {
       method: 'GET',
       path: '/items/:itemId/attachments',
-      summary: 'The files on an item, oldest first. The bytes are not here: the app hands out a short-lived address for each.',
+      summary: 'The files on an item, oldest first, in bounded pages. The bytes are not here: the app hands out a short-lived address for each.',
       scope: 'items:read',
+      query: [
+        { name: 'limit', description: 'Default 50, max 200.' },
+        { name: 'cursor', description: 'From a previous answer’s `nextCursor`.' },
+      ],
       responses: {
-        '200': { description: '{ data } — each file with `id`, `itemId`, `fileName`, `contentType`, `size`, `sha256`, `createdAt` and `createdById`' },
+        '200': { description: '{ data, nextCursor, total, totalSize } — each file with `id`, `itemId`, `fileName`, `contentType`, `size`, `sha256`, `createdAt` and `createdById`' },
         '404': { description: 'No such item' },
         '503': { description: 'This instance has no file storage configured' },
       },
       handler: async (c, caller) => {
         if (!runtime.blobs) return failure(c, 503, 'not_configured', 'attachments are not configured')
-        return respond(c, await listAttachments(caller, c.req.param('itemId') ?? ''))
+        return respond(
+          c,
+          await listAttachments(caller, c.req.param('itemId') ?? '', {
+            limit: c.req.query('limit'),
+            cursor: c.req.query('cursor'),
+          }),
+        )
       },
     },
     {
@@ -543,10 +553,18 @@ export function v1Routes(runtime: Runtime) {
     {
       method: 'GET',
       path: '/objectives',
-      summary: 'Objectives with the completeness their work gives them, and their key results.',
+      summary: 'Objectives with the completeness their work gives them, and their key results, in bounded pages.',
       scope: 'boards:read',
-      responses: { '200': { description: '{ data }' } },
-      handler: async (c, caller) => respond(c, await listObjectives(caller)),
+      query: [
+        { name: 'limit', description: 'Default 50, max 200.' },
+        { name: 'cursor', description: 'From a previous answer’s `nextCursor`.' },
+      ],
+      responses: { '200': { description: '{ data, nextCursor }' } },
+      handler: async (c, caller) =>
+        respond(
+          c,
+          await listObjectives(caller, { limit: c.req.query('limit'), cursor: c.req.query('cursor') }),
+        ),
     },
     {
       method: 'POST',
@@ -615,10 +633,15 @@ export function v1Routes(runtime: Runtime) {
     {
       method: 'GET',
       path: '/people',
-      summary: 'Names and ids, so an assignment names a person.',
+      summary: 'Names and ids, so an assignment names a person, in bounded pages.',
       scope: 'people:read',
-      responses: { '200': { description: '{ data }' } },
-      handler: async (c, caller) => respond(c, await listPeople(caller)),
+      query: [
+        { name: 'limit', description: 'Default 50, max 200.' },
+        { name: 'cursor', description: 'From a previous answer’s `nextCursor`.' },
+      ],
+      responses: { '200': { description: '{ data, nextCursor }' } },
+      handler: async (c, caller) =>
+        respond(c, await listPeople(caller, { limit: c.req.query('limit'), cursor: c.req.query('cursor') })),
     },
     {
       method: 'GET',

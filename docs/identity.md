@@ -19,6 +19,10 @@ One provider, configured by environment — `docs/configure.md` has every value:
 The redirect URI to register is `https://<your instance>/api/auth/callback`. Kanban Toolkit asks for
 `openid email profile`, and it refuses an identity whose address the provider has not verified.
 
+The token exchange and userinfo lookup share one **10-second deadline**. A provider that does not
+answer is cancelled, its socket is closed, and the callback answers `502` with the generic
+`sign-in failed` — the issuer's address and client secret are never logged.
+
 A password and a magic link sit beside the provider: a deployment with no provider, and a person whose
 provider is down, are not locked out. Neither method is required. A one-time link signs a person in or
 asks them to choose a new password; once it has been spent or refused, its query is removed from the

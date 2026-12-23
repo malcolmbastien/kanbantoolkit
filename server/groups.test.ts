@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from './app'
 import type { Database } from './db'
 import { fromSqlite } from './sqlite'
-import { effectiveRole } from './groups'
+import { effectiveRole } from './grants'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
 
@@ -31,8 +31,18 @@ function database(): Database {
 const cookieOf = (response: Response) =>
   `fl_session=${(response.headers.get('set-cookie') ?? '').match(/fl_session=([^;]+)/)?.[1] ?? ''}`
 
-async function world() {
-  const db = database()
+/** Hold batches briefly so concurrent requests pass their pre-checks before either writes. */
+function delayed(db: Database, ms = 40): Database {
+  return {
+    ...db,
+    batch: async (statements) => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      return db.batch(statements)
+    },
+  }
+}
+
+async function world(db = database()) {
   const app = createApp({ database: () => db, clientIp: () => '203.0.113.7' })
   const request = (path: string, init?: RequestInit) => app.request(path, init, { AUTH_DEV: '1' })
 
@@ -166,6 +176,25 @@ describe('the last administrator', () => {
       role: 'admin',
       active: 1,
     })
+  })
+
+  it('keeps one administrator when the last two group grants are removed concurrently', async () => {
+    const { db, admin, group, json } = await world(delayed(database()))
+    const first = await group('Leads One', ['grace@example.com'], 'admin')
+    const second = await group('Leads Two', ['linus@example.com'], 'admin')
+    // Leave the two group grants as the only workspace administrators; Ada remains instance admin.
+    await db.run(
+      "UPDATE workspace_members SET role = 'viewer' WHERE user_id = (SELECT id FROM users WHERE email = 'ada@example.com')",
+    )
+    const remove = (groupId: string) => admin(`/api/admin/groups/${groupId}/role`, json('PUT', { role: 'editor' }))
+
+    const answers = await Promise.all([remove(first), remove(second)])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+    const remaining = await db.all<{ group_id: string }>(
+      "SELECT group_id FROM group_workspace_roles WHERE workspace_id = 'workspace' AND role = 'admin'",
+    )
+    expect(remaining).toHaveLength(1)
+    expect([first, second]).toContain(remaining[0].group_id)
   })
 })
 

@@ -22,8 +22,9 @@ open assigned issue. The table lists all open assigned work, ordered by planned 
 work last, and each row shows its planned start date. Choosing a signal tile narrows the table and
 shows **Clear filter**; choosing it again, pressing **Clear filter**, or choosing **All issues**
 restores the full open-work list. A plain **Watched cards** table lets you see and manage the watch list with **Stop watching**;
-**Watched updates** is an activity feed for currently watched items; and the boards opened most
-recently in this browser lead the view at the top, above **My work**, for quick access. It does not list workspace-wide deadlines or boards
+**Watched updates** is an activity feed for currently watched items; and up to six of the boards
+opened most recently in this browser lead the view at the top, above **My work**, for quick access
+— with no header count and no “more recent” row. It does not list workspace-wide deadlines or boards
 needing attention, and Watched updates carries no inbox unread controls. Under **My work** on a
 signed-out demo, pick whose work to show; on a signed-in instance it is the account's person.
 **Files** lists
@@ -145,9 +146,9 @@ recorded here too, with the token name and a small provider mark beside the pers
 not a second card record — a card still on the board links into its drawer, and a deleted card is
 never named. [Reading a board](reading-a-board.md#board-activity) has the reading in full.
 
-The same secondary bar has a **Connections** toggle. It
-is a reading aid: off whenever a board is loaded, and it does not change the work or intercept a
-click. Its strings follow the cards when a flow scrolls sideways and always stay drawn, even when
+The same secondary bar has a **Connections** toggle, except on a portfolio board (whose focus is
+how initiatives roll up to objectives and which draws no connections between them). It is a
+reading aid: off whenever a board is loaded, and it does not change the work or intercept a click. Its strings follow the cards when a flow scrolls sideways and always stay drawn, even when
 an endpoint scrolls outside the flow's visible area. A card's drawer adds a **Connections** button
 that narrows the same lens to that item's own strings until the drawer closes or the board changes. An initiative card's
 hierarchy and connections badge scopes the same lens to that initiative without opening the side
@@ -201,7 +202,8 @@ head.
 
 The board's own actions live just below, in its **secondary bar**: **New card** (with its workflow
 chooser when the board has more than one cards flow), **New initiative**, **Edit layout** and
-**Board settings** sit beside **Detail**, **Connections**, **Activity** and **Filters**. In
+**Board settings** sit beside **Detail**, **Connections**, **Activity** and **Filters** (a
+portfolio board omits **Connections**). In
 **Edit layout**, **Save** and **Cancel** replace them there. The create buttons keep their words
 instead of shrinking to icons, and every action shares the same height as **Activity**,
 **Connections** and **Filters**. The bar never wraps, even when a side drawer takes part of the

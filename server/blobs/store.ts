@@ -1,22 +1,35 @@
 /**
  * Where a card's files are kept, as the application sees it.
  *
- * Three calls: put the bytes, hand out a short-lived address for them, and remove them. A route asks
- * whether the runtime has a store (`runtime.blobs`) rather than which one it is, so the S3 store
- * (`server/blobs/s3.ts`) is imported only by the Node entry and the Worker never carries its SDK.
+ * Put the bytes, get them, hand out a short-lived address, publish a staged object to its final
+ * key, and remove. A route asks whether the runtime has a store (`runtime.blobs`) rather than which
+ * one it is, so the S3 store (`server/blobs/s3.ts`) is imported only by the Node entry and the
+ * Worker never carries its SDK.
  *
  * Two rules hold for every store. The key is made of ids alone — a file's name says something about
  * its content and its author, and it lives in the database, not in the bucket. And a file is only
  * ever read through a signed address that expires, so a bucket is never public.
  */
 
+/** How long one network store operation may take before it is cancelled, in milliseconds. */
+export const BLOB_TIMEOUT_MS = 10_000
+/** How long a network store may take to establish its connection, in milliseconds. */
+export const BLOB_CONNECT_TIMEOUT_MS = 5_000
+
+/** An outer deadline for a multi-step operation; the store's own bound still applies. */
+export interface BlobCall {
+  signal?: AbortSignal
+}
+
 export interface BlobStore {
-  put(key: string, body: Uint8Array, contentType: string): Promise<void>
+  put(key: string, body: Uint8Array, contentType: string, options?: BlobCall): Promise<void>
   /** The object's bytes, or nothing when the store holds none under this key. */
-  get(key: string): Promise<Uint8Array | undefined>
+  get(key: string, options?: BlobCall): Promise<Uint8Array | undefined>
   /** An address that serves the object for `expiresIn` seconds, under the given name and type. */
   signedUrl(key: string, download: { fileName: string; contentType: string; expiresIn: number }): Promise<string>
-  remove(key: string): Promise<void>
+  /** Move a staged object to its final key as one publish step where the store permits. */
+  publish(from: string, to: string, options?: BlobCall): Promise<void>
+  remove(key: string, options?: BlobCall): Promise<void>
 }
 
 /**
@@ -57,6 +70,11 @@ export function blobKey(workspaceId: string, itemId: string, attachmentId: strin
   return `ws/${part(workspaceId)}/items/${part(itemId)}/${part(attachmentId)}`
 }
 
+/** A unique staging key for one upload attempt; an unclaimed attempt never touches a final key. */
+export function stagingBlobKey(workspaceId: string): string {
+  return `staging/${encodeURIComponent(workspaceId)}/${crypto.randomUUID()}`
+}
+
 /** RFC 5987's `ext-value` characters: what `encodeURIComponent` leaves alone, minus `'()*`. */
 function rfc5987(value: string): string {
   return encodeURIComponent(value).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
@@ -93,6 +111,12 @@ export function memoryBlobs(): BlobStore & { keys(): string[] } {
       url.searchParams.set('response-content-type', download.contentType)
       url.searchParams.set('response-content-disposition', contentDisposition(download.fileName))
       return url.toString()
+    },
+    async publish(from, to) {
+      const object = objects.get(from)
+      if (!object) throw new Error('the staged object is missing')
+      objects.set(to, { body: object.body.slice(), contentType: object.contentType })
+      objects.delete(from)
     },
     async remove(key) {
       objects.delete(key)

@@ -337,9 +337,11 @@ task-master list            # terminal 2
   secondary bar never wraps: when a side drawer narrows the board, Detail becomes a button and the
   reading/design controls fall back to icons with their tooltips and names, while the create
   buttons keep their words. Create and design actions share the same 24px height as Activity,
-  Connections and Filters. Program and portfolio boards keep the same secondary-bar order as a
-  team board — Detail and Connections first, then design actions at the right, with **Edit
-  objectives** before **Board settings** where offered. That compact Detail button opens an
+  Connections and Filters. A program board keeps the team secondary-bar order — Detail and
+  Connections first, then design actions at the right. A portfolio board omits **Connections**
+  everywhere (bar, handheld actions and card drawer) and draws no connections between initiatives
+  — its focus is how they roll up to objectives — keeping Detail, **Edit objectives** where
+  offered, and **Board settings** in that order. That compact Detail button opens an
   anchored popover menu on a wide window and the existing sheet on a phone. There is no bulk Archive done control on any board or
   sheet: finished work files automatically or an item is archived/discarded from its own menu.
   When a card filter is active on a team board and the filter drawer is closed, a floating notice
@@ -397,10 +399,14 @@ task-master list            # terminal 2
   controls, since the **Parent** selector in Overview is where either is chosen, and its
   **No parent** clears either. A card's selector omits objectives because a card cannot serve
   one; a mapped root lists initiatives disabled with the reason to choose **No parent** before
-  picking one. The risk chips under **Progress below** carry no **Needs attention** heading
-  and sit directly above **Breaks down into**; **Planned dates** follows the children. Relationships
+  picking one. **Progress below** is only the detailed view of the progress bar — percentage,
+  done-of-total and the four stage counts — with no separate item-count line, grouped
+  waiting/working/finished text, risk chips or child-list filter; risks stay in the warning
+  summary and on the cards. **Breaks down into** lists every direct child
+  whole, and **Planned dates** follows the children. Relationships
   uses no leading decorative dots: **Breaks down into** is one flat list in stage order whose rows
-  carry type and current-status badges, and dependency rows keep their status badge.
+  put the title above its issue type and kind, matching the chain, and carry a current-status
+  badge; dependency rows keep their status badge.
   **An initiative serves one objective**, so attribution
   is a choice and not a set: mapping one that already serves another *moves* it, the same shape as
   `setParent` and a board's kind, and `setAttribution` is the one door that keeps it.

@@ -10,9 +10,16 @@
  * compatible provider accepts them.
  */
 
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { contentDisposition, type BlobStore } from './store'
+import { deadline } from '../deadline'
+import {
+  BLOB_CONNECT_TIMEOUT_MS,
+  BLOB_TIMEOUT_MS,
+  contentDisposition,
+  type BlobCall,
+  type BlobStore,
+} from './store'
 
 export interface S3Config {
   endpoint: string
@@ -53,6 +60,41 @@ export function s3ConfigFrom(env: unknown): S3Config | undefined {
   }
 }
 
+const TIMEOUT_MESSAGE = 'the file store did not answer in time'
+
+/** One signal for an operation: its outer deadline if any, and the store's own bound. */
+function signalFor(call?: BlobCall): { signal: AbortSignal; cancel(): void } {
+  const own = deadline(BLOB_TIMEOUT_MS)
+  const outer = call?.signal
+  if (!outer) return own
+  if (outer.aborted) {
+    own.cancel()
+    return { signal: AbortSignal.abort(), cancel: () => {} }
+  }
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  outer.addEventListener('abort', abort, { once: true })
+  own.signal.addEventListener('abort', abort, { once: true })
+  return {
+    signal: controller.signal,
+    cancel: () => {
+      own.cancel()
+      outer.removeEventListener('abort', abort)
+    },
+  }
+}
+
+function expired(signal: AbortSignal, error: unknown): boolean {
+  if (signal.aborted) return true
+  const name = (error as { name?: string } | undefined)?.name
+  return name === 'TimeoutError' || name === 'AbortError'
+}
+
+/** A timeout becomes a plain sentence; a raw SDK error can carry request metadata into a log. */
+function failure(signal: AbortSignal, error: unknown): unknown {
+  return expired(signal, error) ? new Error(TIMEOUT_MESSAGE) : error
+}
+
 export function s3Blobs(config: S3Config): BlobStore {
   // An endpoint given as a bare host takes its scheme from `S3_USE_SSL`.
   const endpoint = /^https?:\/\//i.test(config.endpoint) ? config.endpoint : `${config.useSsl ? 'https' : 'http'}://${config.endpoint}`
@@ -64,20 +106,65 @@ export function s3Blobs(config: S3Config): BlobStore {
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
+    // A stalled connect or response loses to the command's own abort signal, and a socket is
+    // destroyed rather than left hanging when either bound is reached.
+    requestHandler: {
+      connectionTimeout: BLOB_CONNECT_TIMEOUT_MS,
+      requestTimeout: BLOB_TIMEOUT_MS,
+      throwOnRequestTimeout: true,
+    },
   })
   const Bucket = config.bucket
 
   return {
-    async put(key, body, contentType) {
-      await client.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType, ContentLength: body.byteLength }))
-    },
-    async get(key) {
+    async put(key, body, contentType, options) {
+      const limit = signalFor(options)
       try {
-        const object = await client.send(new GetObjectCommand({ Bucket, Key: key }))
-        return object.Body ? new Uint8Array(await object.Body.transformToByteArray()) : undefined
+        await client.send(
+          new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType, ContentLength: body.byteLength }),
+          { abortSignal: limit.signal },
+        )
+      } catch (error) {
+        throw failure(limit.signal, error)
+      } finally {
+        limit.cancel()
+      }
+    },
+    async get(key, options) {
+      const limit = signalFor(options)
+      const signal = limit.signal
+      try {
+        const object = await client.send(new GetObjectCommand({ Bucket, Key: key }), { abortSignal: signal })
+        if (!object.Body) return undefined
+        const body = object.Body as typeof object.Body & { destroy?: () => void }
+        if (signal.aborted) {
+          body.destroy?.()
+          throw new Error(TIMEOUT_MESSAGE)
+        }
+        return new Uint8Array(
+          await new Promise<Uint8Array>((resolve, reject) => {
+            const onAbort = () => {
+              body.destroy?.()
+              reject(new Error(TIMEOUT_MESSAGE))
+            }
+            signal.addEventListener('abort', onAbort, { once: true })
+            body.transformToByteArray().then(
+              (bytes: Uint8Array) => {
+                signal.removeEventListener('abort', onAbort)
+                resolve(bytes)
+              },
+              (error: unknown) => {
+                signal.removeEventListener('abort', onAbort)
+                reject(failure(signal, error))
+              },
+            )
+          }),
+        )
       } catch (error) {
         if ((error as { name?: string }).name === 'NoSuchKey') return undefined
-        throw error
+        throw failure(signal, error)
+      } finally {
+        limit.cancel()
       }
     },
     async signedUrl(key, download) {
@@ -89,8 +176,35 @@ export function s3Blobs(config: S3Config): BlobStore {
       })
       return getSignedUrl(client, command, { expiresIn: download.expiresIn })
     },
-    async remove(key) {
-      await client.send(new DeleteObjectCommand({ Bucket, Key: key }))
+    async publish(from, to, options) {
+      const limit = signalFor(options)
+      const signal = limit.signal
+      const encoded = (key: string) => key.split('/').map(encodeURIComponent).join('/')
+      try {
+        await client.send(
+          new CopyObjectCommand({
+            Bucket,
+            Key: to,
+            CopySource: `${encodeURIComponent(Bucket)}/${encoded(from)}`,
+          }),
+          { abortSignal: signal },
+        )
+        await client.send(new DeleteObjectCommand({ Bucket, Key: from }), { abortSignal: signal })
+      } catch (error) {
+        throw failure(signal, error)
+      } finally {
+        limit.cancel()
+      }
+    },
+    async remove(key, options) {
+      const limit = signalFor(options)
+      try {
+        await client.send(new DeleteObjectCommand({ Bucket, Key: key }), { abortSignal: limit.signal })
+      } catch (error) {
+        throw failure(limit.signal, error)
+      } finally {
+        limit.cancel()
+      }
     },
   }
 }

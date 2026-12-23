@@ -8,28 +8,37 @@
 
 import { Hono } from 'hono'
 import type { Runtime } from '../runtime'
+import type { Database } from '../db'
 import { refusalFor, requireWorkspace } from '../access'
 import type { Item, ItemLogEntry } from '../../src/domain/types'
 import { canSetParent } from '../../src/domain/board'
 import { WORKSPACE_ID } from '../auth/session'
-import { itemBelongsElsewhere, readGraph, readItem, readItemsByIds, readVocabularyRev, readWorkspace } from './read'
+import { itemBelongsElsewhere, readGraph, readItem, readItemsByIds, readUsers, readVocabularyRev, readWorkspace } from './read'
 import { REQUIRED_SCHEMA, WORKSPACE_SCHEMA } from './schema'
 import { schemaVersion } from '../migrate'
 import { acquire, heldByOther, heldLocks, lockOf, release, renew } from './locks'
 import { parseHistory, parseItem, parseWorkspace } from './validate'
-import { alreadyApplied, appendHistory, writeItem, writeWorkspace } from './write'
+import { attributeOrdinaryWrite } from './provenance'
+import { appliedItemOf, appendHistory, writeItemAndPlacements, writeWorkspace } from './write'
 import { statement } from '../audit'
-import { deleteWorkspace, lastAdministratorRefusal, workspaceNameOf } from './account'
+import { deleteWorkspace, ensurePersonRow, lastAdministratorRefusal, workspaceNameOf } from './account'
 import { findBandChange, readBoardBands, readDesign, readStructureRev, writeDesign } from './structure'
 import { readItemLog, readMovements, readNotes } from './history'
-import { boardExists, readBoardActivity, writeBoardActivity } from './activity'
+import { boardExists, readBoardActivity, writeBoardActivityDetailed } from './activity'
 import { writeVocabularyDocument } from './vocabulary'
 import { emitItemChange, graphWithItem } from '../events'
+import { requestFingerprint } from '../fingerprint'
 
 /** Which tab is asking. Two tabs of one person are two sessions, and the lease says so. */
 function tabOf(c: { req: { header: (name: string) => string | undefined } }): string {
   const tab = c.req.header('x-kanbantoolkit-tab')
   return tab && tab.length <= 100 ? tab : 'tab'
+}
+
+/** The token's own name, written by the server beside the actor on what a script did. */
+async function tokenVia(db: Database, tokenId: string | undefined): Promise<string | undefined> {
+  if (!tokenId) return undefined
+  return (await db.get<{ name: string }>('SELECT name FROM api_tokens WHERE id = ?1', [tokenId]))?.name
 }
 
 export function workspaceRoutes(runtime: Runtime) {
@@ -43,6 +52,8 @@ export function workspaceRoutes(runtime: Runtime) {
     if ((await schemaVersion(allowed.db)) < REQUIRED_SCHEMA) {
       return c.json({ error: 'this instance has not finished migrating' }, 503)
     }
+    // A member's first read ensures their roster row; an unchanged later read writes nothing.
+    await ensurePersonRow(allowed.db, allowed.workspaceId, allowed.user)
 
     // The document carries cards, not what happened to them: the drawer and the flow view ask for
     // history where they read it, so opening a board does not cost every move ever recorded.
@@ -130,6 +141,7 @@ export function workspaceRoutes(runtime: Runtime) {
         data: { boards: workspace.boards.length, items: workspace.items.length },
       }),
     )
+    await ensurePersonRow(allowed.db, allowed.workspaceId, allowed.user)
     return c.json({
       imported: { boards: workspace.boards.length, items: workspace.items.length },
       structureRev: await readStructureRev(allowed.db, allowed.workspaceId),
@@ -184,6 +196,9 @@ export function workspaceRoutes(runtime: Runtime) {
     }
 
     const written = await writeDesign(allowed.db, allowed.workspaceId, design, current)
+    if (!written) {
+      return c.json({ error: 'this board has been designed since you read it', rev: await readStructureRev(allowed.db, allowed.workspaceId) }, 409)
+    }
     return c.json({
       rev: current + 1,
       boards: written.boards.length,
@@ -335,18 +350,19 @@ export function workspaceRoutes(runtime: Runtime) {
       ? (body.event as Record<string, unknown>).kind
       : undefined
     if (typeof kind !== 'string') return c.json({ error: 'an activity event is required' }, 400)
-    const allowed = await requireWorkspace(c, runtime, kind === 'board.updated' ? 'board.design' : 'item.write')
+    const action = kind === 'board.updated' ? 'board.design' : kind === 'card.deleted' ? 'item.delete' : 'item.write'
+    const allowed = await requireWorkspace(c, runtime, action)
     if (allowed instanceof Response) return allowed
     const boardId = c.req.param('id')
     if (!(await boardExists(allowed.db, boardId, allowed.workspaceId))) return c.json({ error: 'no such board' }, 404)
     // A token's name is how the stream says "via CI bot": the actor is still the person the token
     // acts for, and the credential is the thing that made the change.
-    const via = allowed.tokenId
-      ? (await allowed.db.get<{ name: string }>('SELECT name FROM api_tokens WHERE id = ?1', [allowed.tokenId]))?.name
-      : undefined
-    const event = await writeBoardActivity(allowed.db, allowed.workspaceId, boardId, body ?? {}, allowed.user.id, via)
-    if (!event) return c.json({ error: 'not an activity event' }, 400)
-    return c.json({ event })
+    const via = await tokenVia(allowed.db, allowed.tokenId)
+    const written = await writeBoardActivityDetailed(allowed.db, allowed.workspaceId, boardId, body ?? {}, allowed.user.id, via)
+    if (written.ok) return c.json({ event: written.event })
+    if (written.reason === 'conflict') return c.json({ error: 'an activity event with that id already exists' }, 409)
+    if (written.reason === 'not_found') return c.json({ error: 'no such item on this board' }, 404)
+    return c.json({ error: 'not an activity event' }, 400)
   })
 
   /**
@@ -368,8 +384,31 @@ export function workspaceRoutes(runtime: Runtime) {
       return c.json({ error: 'no such item' }, 404)
     }
     const body = (await c.req.json().catch(() => null)) as { entries?: unknown } | null
-    const entries = parseHistory(body?.entries)
-    if (!entries) return c.json({ error: '`entries` must be history entries' }, 400)
+    const parsed = parseHistory(body?.entries)
+    if (!parsed) return c.json({ error: '`entries` must be history entries' }, 400)
+    // This door exists for arrangement: a move appends its entry without taking a revision. Other
+    // event kinds belong to the operation that actually performs them, not to a client payload.
+    if (parsed.some((entry) => entry.kind !== 'moved')) {
+      return c.json({ error: 'only a move may append history here' }, 422)
+    }
+    const ids = new Set<string>()
+    for (const entry of parsed) {
+      if (ids.has(entry.id)) return c.json({ error: 'history entry ids must be unique' }, 422)
+      ids.add(entry.id)
+      if (entry.boardId) {
+        if (!(await boardExists(allowed.db, entry.boardId, allowed.workspaceId))) {
+          return c.json({ error: 'no such board' }, 404)
+        }
+      }
+    }
+    const via = await tokenVia(allowed.db, allowed.tokenId)
+    const entries = parsed.map((entry) => {
+      const written = { ...entry, by: allowed.user.id }
+      if (via) written.via = via
+      else delete written.via
+      delete written.mentions
+      return written
+    })
 
     await appendHistory(allowed.db, id, entries, allowed.workspaceId)
 
@@ -440,6 +479,8 @@ export function workspaceRoutes(runtime: Runtime) {
   routes.get('/changes', async (c) => {
     const allowed = await requireWorkspace(c, runtime, 'board.read')
     if (allowed instanceof Response) return allowed
+    // The poll is a read: reconcile a missing roster row once, and never write it on later ticks.
+    await ensurePersonRow(allowed.db, allowed.workspaceId, allowed.user)
 
     const asked = Number(c.req.query('since') ?? '0')
     const since = Number.isInteger(asked) && asked > 0 ? asked : 0
@@ -521,10 +562,24 @@ export function workspaceRoutes(runtime: Runtime) {
     }
 
     // A retry after a lost response carries the key of the change it is retrying. Answering with
-    // what is stored — rather than applying it again — is what makes a queue safe to flush twice.
+    // what is stored — rather than applying it again — is what makes a queue safe to flush twice,
+    // but only when the payload is the same change; a reused key with another body is refused.
     const key = typeof body?.key === 'string' && body.key ? body.key.slice(0, 100) : undefined
-    if (key && (await alreadyApplied(allowed.db, key))) {
-      return c.json({ item: (await readItem(allowed.db, id, allowed.workspaceId)) ?? null, applied: true })
+    const fingerprint = key
+      ? await requestFingerprint('workspace.item.write', {
+          baseRev,
+          item: body?.item,
+          parentId: body?.parentId,
+        })
+      : undefined
+    if (key) {
+      const applied = await appliedItemOf(allowed.db, key)
+      if (applied) {
+        if (applied.fingerprint !== fingerprint) {
+          return c.json({ error: 'this idempotency key was used for a different request' }, 409)
+        }
+        return c.json({ item: (await readItem(allowed.db, id, allowed.workspaceId)) ?? null, applied: true })
+      }
     }
 
     // A conflict is a disagreement about a version, so it only exists when there is one: an item the
@@ -550,6 +605,26 @@ export function workspaceRoutes(runtime: Runtime) {
       if (refused) return c.json(refused, 403)
     }
 
+    // The browser sends its whole card, including history and ticks it knows. On an ordinary write
+    // the caller is the author and creator; the server owns those fields instead of trusting the
+    // copy, and a rewritten existing entry is refused rather than applied.
+    const priorLog = new Set((current?.log ?? []).map((entry) => entry.id))
+    const needsUsers = (item.log ?? []).some(
+      (entry) => !priorLog.has(entry.id) && entry.kind === 'noted' && entry.note?.includes('@'),
+    )
+    if (!current || needsUsers) await ensurePersonRow(allowed.db, allowed.workspaceId, allowed.user)
+    const users = needsUsers ? await readUsers(allowed.db, allowed.workspaceId) : []
+    const via = await tokenVia(allowed.db, allowed.tokenId)
+    const attributed = attributeOrdinaryWrite({
+      incoming: item,
+      current,
+      actorId: allowed.user.id,
+      ...(via ? { via } : {}),
+      users,
+    })
+    if (!attributed.ok) return c.json({ error: attributed.message }, attributed.status)
+    const authored = attributed.item
+
     // A parent is an edge beside the item, so the write that changes it says which one it means.
     // `undefined` leaves the hierarchy alone; `null` detaches. The app sends it only on the acts
     // that change a parent, so an ordinary edit never touches the edges.
@@ -565,7 +640,7 @@ export function workspaceRoutes(runtime: Runtime) {
     // only thing this endpoint moves.
     const beforeGraph = await readGraph(allowed.db, allowed.workspaceId)
 
-    const stored = { ...item, rev: baseRev + 1 }
+    const stored = { ...authored, rev: baseRev + 1 }
     if (changesParent && parentId) {
       // A new card is not in the graph yet; the domain's rule is asked about the card being made.
       const known = current ? beforeGraph : { ...beforeGraph, items: [...beforeGraph.items, stored] }
@@ -574,19 +649,26 @@ export function workspaceRoutes(runtime: Runtime) {
       }
     }
 
-    await writeItem(allowed.db, stored, allowed.workspaceId, key)
-    if (changesParent) {
-      // One parent at most: the old edge goes with the new one, as it does in the app.
-      await allowed.db.run("DELETE FROM edges WHERE kind = 'decomposition' AND to_id = ?1 AND workspace_id = ?2", [
-        id,
-        allowed.workspaceId,
-      ])
-      if (parentId) {
-        await allowed.db.run(
-          "INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES (?1, 'decomposition', ?2, ?3, ?4)",
-          [crypto.randomUUID(), parentId, id, allowed.workspaceId],
-        )
+    const applied = await writeItemAndPlacements(allowed.db, stored, [], allowed.workspaceId, {
+      baseRev,
+      ...(key && fingerprint ? { key, fingerprint } : {}),
+      ...(changesParent ? { parentId: parentId ?? null } : {}),
+    })
+    if (!applied) {
+      if (key) {
+        const replay = await appliedItemOf(allowed.db, key)
+        if (replay) {
+          if (replay.fingerprint !== fingerprint) {
+            return c.json({ error: 'this idempotency key was used for a different request' }, 409)
+          }
+          return c.json({ item: (await readItem(allowed.db, id, allowed.workspaceId)) ?? null, applied: true })
+        }
       }
+      const latest = await readItem(allowed.db, id, allowed.workspaceId)
+      if (!latest && (await itemBelongsElsewhere(allowed.db, id, allowed.workspaceId))) {
+        return c.json({ error: 'no such item' }, 404)
+      }
+      return c.json({ error: 'moved past', item: latest ?? null }, 409)
     }
     // The change is announced only after it landed: a nudge for a write that failed would make a
     // second device read the feed for nothing.
@@ -621,6 +703,10 @@ function commentOnly(stored: Item | undefined, incoming: Item, byId: string): bo
   const keys = new Set([...Object.keys(stored), ...Object.keys(incoming)])
   keys.delete('log')
   keys.delete('rev')
+  // Creation metadata is never the commenter's to change: the write preserves what is stored, so
+  // a client that does not carry the server's copy does not make an ordinary note look like one.
+  keys.delete('createdById')
+  keys.delete('createdAt')
   for (const key of keys) {
     const field = key as keyof Item
     if (!same(stored[field], incoming[field])) return false

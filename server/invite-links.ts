@@ -17,13 +17,13 @@
 import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { requireUser } from './access'
-import { issueSession, sessionCookie, WORKSPACE_ID } from './auth/session'
+import { prepareSession, sessionCookie, WORKSPACE_ID } from './auth/session'
 import { MIN_LENGTH, acceptable, hash } from './auth/password'
 import { randomToken, sha256 } from './auth/oauth'
 import { salt } from './config'
 import { byToken, mask, stateOf } from './invites'
-import { record } from './audit'
-import type { Database, Statement } from './db'
+import { statement } from './audit'
+import { commitGuarded, type Database, type Statement } from './db'
 import type { Runtime } from './runtime'
 
 /** The client's address, hashed — the audit never holds an address, only its salted digest. */
@@ -80,28 +80,33 @@ export function inviteLinkRoutes(runtime: Runtime) {
         invite.email.split('@')[0].replace(/[._-]+/g, ' ')
       const now = new Date().toISOString()
       const ipHash = await addressHashOf(runtime, c.env, c.req.raw)
+      // Spent work happens before the claim: a hash or session preparation that fails must leave
+      // the invitation usable rather than accepting it with no account behind it.
+      const passwordHash = await hash(offered)
+      const session = await prepareSession(userId, { userAgent: c.req.header('user-agent'), ipHash })
 
-      // Claim the invitation before creating the account. Two racing accepts both read "valid" and
-      // both pass the account check; this conditional UPDATE is the one that wins, and the loser
-      // is answered 410 instead of racing the users.email unique index into a bare 500.
-      const claimed = await db.run('UPDATE invites SET accepted_at = ?1 WHERE id = ?2 AND accepted_at IS NULL', [now, invite.id])
-      if (claimed.changes === 0) return c.json({ error: 'this invitation is no longer available' }, 410)
-
+      // One guarded transaction: the conditional claim is the invitation, and its account, seats,
+      // audit rows and session all land with it or none do. Two racing accepts: one wins, the
+      // other changes no row and is answered 410 with nothing spent.
       const accepted: Statement[] = [
-        { sql: 'INSERT INTO users (id, name, email, password_hash) VALUES (?1, ?2, ?3, ?4)', params: [userId, name, invite.email, await hash(offered)] },
+        { sql: 'INSERT INTO users (id, name, email, password_hash) VALUES (?1, ?2, ?3, ?4)', params: [userId, name, invite.email, passwordHash] },
         { sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'member')", params: [userId] },
         {
           sql: 'INSERT INTO workspace_members (workspace_id, user_id, role, invited_by) VALUES (?1, ?2, ?3, ?4)',
           params: [WORKSPACE_ID, userId, invite.role, invite.invited_by],
         },
-        {
-          sql: `INSERT INTO audit_events (actor_id, action, target_type, target_id) VALUES (?1, 'invite.accepted', 'invite', ?2)`,
-          params: [userId, invite.id],
-        },
+        { sql: 'INSERT INTO people (id, workspace_id, name, avatar_url) VALUES (?1, ?2, ?3, NULL)', params: [userId, WORKSPACE_ID, name] },
+        statement({ actorId: userId, action: 'invite.accepted', targetType: 'invite', targetId: invite.id }),
+        session.statement,
+        statement({ actorId: userId, action: 'signin', targetType: 'password', ipHash }),
       ]
-      await db.batch(accepted)
+      const applied = await commitGuarded(
+        db,
+        { sql: 'UPDATE invites SET accepted_at = ?1 WHERE id = ?2 AND accepted_at IS NULL', params: [now, invite.id] },
+        accepted,
+      )
+      if (!applied) return c.json({ error: 'this invitation is no longer available' }, 410)
 
-      const session = await issueSession(db, userId, { userAgent: c.req.header('user-agent'), ipHash })
       const cookie = sessionCookie(c.env, c.req.raw)
       setCookie(c, cookie.name, session.token, {
         httpOnly: true,
@@ -110,7 +115,6 @@ export function inviteLinkRoutes(runtime: Runtime) {
         maxAge: session.maxAge,
         secure: cookie.secure,
       })
-      await record(db, { actorId: userId, action: 'signin', targetType: 'password', ipHash })
 
       return c.json({
         id: invite.id,
@@ -133,22 +137,30 @@ export function inviteLinkRoutes(runtime: Runtime) {
     }
 
     const now = new Date().toISOString()
-    await caller.db.batch([
-      {
-        sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'member') ON CONFLICT (user_id) DO NOTHING",
-        params: [caller.user.id],
-      },
-      {
-        sql: `INSERT INTO workspace_members (workspace_id, user_id, role, invited_by) VALUES (?1, ?2, ?3, ?4)
-              ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = excluded.role`,
-        params: [WORKSPACE_ID, caller.user.id, invite.role, invite.invited_by],
-      },
-      { sql: 'UPDATE invites SET accepted_at = ?1 WHERE id = ?2', params: [now, invite.id] },
-      {
-        sql: `INSERT INTO audit_events (actor_id, action, target_type, target_id) VALUES (?1, 'invite.accepted', 'invite', ?2)`,
-        params: [caller.user.id, invite.id],
-      },
-    ])
+    const applied = await commitGuarded(
+      caller.db,
+      { sql: 'UPDATE invites SET accepted_at = ?1 WHERE id = ?2 AND accepted_at IS NULL', params: [now, invite.id] },
+      [
+        {
+          sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'member') ON CONFLICT (user_id) DO NOTHING",
+          params: [caller.user.id],
+        },
+        {
+          sql: `INSERT INTO workspace_members (workspace_id, user_id, role, invited_by) VALUES (?1, ?2, ?3, ?4)
+                ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = excluded.role`,
+          params: [WORKSPACE_ID, caller.user.id, invite.role, invite.invited_by],
+        },
+        {
+          sql: `INSERT INTO people (id, workspace_id, name, avatar_url)
+                SELECT id, ?1, name, avatar_url FROM users WHERE id = ?2
+                ON CONFLICT (id) DO UPDATE SET name = excluded.name, avatar_url = excluded.avatar_url
+                WHERE people.name IS NOT excluded.name OR people.avatar_url IS NOT excluded.avatar_url`,
+          params: [WORKSPACE_ID, caller.user.id],
+        },
+        statement({ actorId: caller.user.id, action: 'invite.accepted', targetType: 'invite', targetId: invite.id }),
+      ],
+    )
+    if (!applied) return c.json({ error: 'this invitation is no longer available' }, 410)
 
     return c.json({ id: invite.id, workspaces: [{ id: WORKSPACE_ID, role: invite.role }] })
   })

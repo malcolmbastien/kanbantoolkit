@@ -37,29 +37,29 @@ describe('the Node filesystem backup runtime', () => {
     const copy = await backups.create(new Date('2026-10-30T02:00:00Z'))
     expect(copy.name).toMatch(/^kanbantoolkit-2026-10-30T02-00-00-000\.db$/)
     expect(copy.bytes).toBeGreaterThan(0)
-    expect(backups.list().map((entry) => entry.name)).toEqual([copy.name])
-    expect(backups.read(copy.name)?.byteLength).toBe(copy.bytes)
-    expect(backups.read('../kanbantoolkit.db')).toBeUndefined()
+    expect((await backups.list()).map((entry) => entry.name)).toEqual([copy.name])
+    expect((await backups.read(copy.name))?.byteLength).toBe(copy.bytes)
+    expect(await backups.read('../kanbantoolkit.db')).toBeUndefined()
   })
 
   it('verifies an upload and stages it, without touching the live database', async () => {
     const live = working()
     const backups = fileBackups(live)
     const copy = await backups.create(new Date('2026-10-30T02:00:00Z'))
-    const bytes = backups.read(copy.name)!
+    const bytes = (await backups.read(copy.name))!
     const before = readFileSync(live).byteLength
 
-    expect(backups.stageRestore(bytes)).toEqual({ boards: 1, items: 1, name: 'pending-restore.db' })
+    expect(await backups.stageRestore(bytes)).toEqual({ boards: 1, items: 1, name: 'pending-restore.db' })
     expect(readFileSync(live).byteLength).toBe(before)
     expect(existsSync(join(scratch!, 'pending-restore.db'))).toBe(true)
   })
 
-  it('refuses a file that is not a database', () => {
+  it('refuses a file that is not a database', async () => {
     const live = working()
     const backups = fileBackups(live)
     const junk = join(scratch!, 'not-a-database.db')
     writeFileSync(junk, 'not sqlite')
-    expect(() => backups.stageRestore(new Uint8Array(readFileSync(junk)))).toThrow()
+    await expect(backups.stageRestore(new Uint8Array(readFileSync(junk)))).rejects.toThrow()
     expect(existsSync(join(scratch!, 'pending-restore.db'))).toBe(false)
   })
 
@@ -73,7 +73,7 @@ describe('the Node filesystem backup runtime', () => {
     raw.exec("INSERT INTO schema_migrations (version, name) VALUES (999, 'from-the-future')")
     raw.close()
 
-    expect(() => backups.stageRestore(new Uint8Array(readFileSync(newer)))).toThrow(/newer version/)
+    await expect(backups.stageRestore(new Uint8Array(readFileSync(newer)))).rejects.toThrow(/newer version/)
     expect(existsSync(join(scratch!, 'pending-restore.db'))).toBe(false)
   })
 
@@ -87,7 +87,7 @@ describe('the Node filesystem backup runtime', () => {
     raw.exec('DELETE FROM schema_migrations')
     raw.close()
 
-    expect(() => backups.stageRestore(new Uint8Array(readFileSync(empty)))).toThrow(/no schema/)
+    await expect(backups.stageRestore(new Uint8Array(readFileSync(empty)))).rejects.toThrow(/no schema/)
     expect(existsSync(join(scratch!, 'pending-restore.db'))).toBe(false)
   })
 })

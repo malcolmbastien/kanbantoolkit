@@ -146,17 +146,11 @@ test('the initiative hierarchy has no barrier a machine can find', async ({ page
 
   await expect(panel.getByRole('heading', { name: 'Progress below' })).toBeVisible()
   await expect(panel.getByRole('heading', { name: 'Planned dates' })).toBeVisible()
-  // The bar is decoration; the counts are in text.
+  // The bar is decoration; the counts are in text. Progress below has no risk filter; the
+  // whole direct child list follows.
   await expect(panel.locator('[data-hierarchy-progress]')).toContainText('0 of 5 done')
-  const blocked = panel.locator('[data-hierarchy-flag="blocked"]')
-  await expect(blocked).toHaveAttribute('aria-pressed', 'false')
-  // The chips are keyboard buttons, and a second press resets the child list.
-  await blocked.focus()
-  await page.keyboard.press('Enter')
-  await expect(blocked).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel.getByRole('button', { name: 'All children' })).toBeVisible()
-  await page.keyboard.press('Enter')
-  await expect(blocked).toHaveAttribute('aria-pressed', 'false')
+  await expect(panel.locator('[data-hierarchy-flag]')).toHaveCount(0)
+  await expect(panel.locator('[data-hierarchy-child]')).toHaveCount(5)
 
   expect(await barriers(page, { nestedInteractive: true })).toEqual([])
 })

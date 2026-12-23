@@ -10,7 +10,7 @@
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app'
 import type { Database } from './db'
 import { fromSqlite } from './sqlite'
@@ -54,13 +54,27 @@ const cookieOf = (response: Response) =>
 
 type Init = RequestInit & { bearer?: string }
 
-async function world() {
-  const db = database()
-  await writeWorkspace(db, seeded(), 'workspace')
-  await db.run(
+/** A database whose batch fails at one chosen statement, after any earlier statements ran. */
+function failingAt(base: Database, shouldFail: (sql: string) => boolean): Database {
+  return {
+    ...base,
+    batch: async (statements) =>
+      base.batch(
+        statements.map((entry) =>
+          shouldFail(entry.sql) ? { sql: 'SELECT * FROM table_that_does_not_exist', params: [] } : entry,
+        ),
+      ),
+  }
+}
+
+async function world(wrap?: (db: Database) => Database) {
+  const base = database()
+  await writeWorkspace(base, seeded(), 'workspace')
+  await base.run(
     "INSERT INTO items (id, title, type_id, created_at, rev, workspace_id) VALUES ('i-1', 'A card', 't-card', 0, 1, 'workspace')",
   )
-  await db.run('UPDATE instance_settings SET allowed_domains = ?1', [JSON.stringify(['example.com'])])
+  await base.run('UPDATE instance_settings SET allowed_domains = ?1', [JSON.stringify(['example.com'])])
+  const db = wrap ? wrap(base) : base
 
   const app = createApp({ database: () => db, clientIp: () => '203.0.113.7' })
   const request = (path: string, init: Init = {}) => {
@@ -232,6 +246,69 @@ describe('a token is a credential with a ceiling', () => {
     })
     expect(after.status).toBe(403)
     expect(((await after.json()) as { error: string }).error).toBe('a viewer may not item.write')
+  })
+
+  it('rolls a minted token back when its audit row fails, and lets the mint retry', async () => {
+    let breakOn = ''
+    const { signIn, db } = await world((base) =>
+      failingAt(base, (sql) => Boolean(breakOn) && sql.includes(breakOn)),
+    )
+    await signIn('owner@example.com', 'instance')
+    const person = await signIn('person@example.com', 'editor')
+    const ask = () =>
+      person.call('/api/tokens', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'doomed first', scopes: ['boards:read'] }),
+      })
+
+    breakOn = 'INSERT INTO audit_events'
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failed: Response
+    try {
+      failed = await ask()
+    } finally {
+      logged.mockRestore()
+    }
+    expect(failed.status).toBe(500)
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM api_tokens')).toEqual({ n: 0 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'token.create'")).toEqual({ n: 0 })
+
+    breakOn = ''
+    const retried = await ask()
+    expect(retried.status).toBe(201)
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM api_tokens')).toEqual({ n: 1 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'token.create'")).toEqual({ n: 1 })
+  })
+
+  it('rolls an administrator-minted token back when its audit row fails', async () => {
+    let breakOn = ''
+    const { signIn, db } = await world((base) =>
+      failingAt(base, (sql) => Boolean(breakOn) && sql.includes(breakOn)),
+    )
+    const admin = await signIn('owner@example.com', 'instance')
+    const viewer = await signIn('viewer@example.com', 'viewer')
+
+    breakOn = 'INSERT INTO audit_events'
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failed: Response
+    try {
+      failed = await admin.call(`/api/admin/users/${viewer.id}/tokens`, {
+        method: 'POST',
+        body: JSON.stringify({ name: 'nightly', scopes: ['boards:read'] }),
+      })
+    } finally {
+      logged.mockRestore()
+    }
+    expect(failed.status).toBe(500)
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM api_tokens')).toEqual({ n: 0 })
+
+    breakOn = ''
+    const retried = await admin.call(`/api/admin/users/${viewer.id}/tokens`, {
+      method: 'POST',
+      body: JSON.stringify({ name: 'nightly', scopes: ['boards:read'] }),
+    })
+    expect(retried.status).toBe(201)
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM api_tokens')).toEqual({ n: 1 })
   })
 
   it('refuses a Viewer the writing scopes at mint time, and names them', async () => {
@@ -409,6 +486,91 @@ describe('the device flow: a tool asks, a person approves', () => {
   })
 })
 
+describe('device codes and token mint failures', () => {
+  const device = async (request: Awaited<ReturnType<typeof world>>['request'], body: unknown) =>
+    (await request('/api/tokens/device', { method: 'POST', body: JSON.stringify(body) })).json() as Promise<{
+      device_code: string
+      user_code: string
+    }>
+
+  it('rolls back an approval whose audit row fails, so the code can be approved again', async () => {
+    let breakOn = ''
+    const { request, signIn, db } = await world((base) =>
+      failingAt(base, (sql) => Boolean(breakOn) && sql.includes(breakOn)),
+    )
+    await signIn('owner@example.com', 'instance')
+    const person = await signIn('person@example.com', 'editor')
+    const asked = await device(request, { name: 'cli', scopes: ['boards:read'] })
+
+    breakOn = 'INSERT INTO audit_events'
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failed: Response
+    try {
+      failed = await person.call('/api/tokens/device/approve', {
+        method: 'POST',
+        body: JSON.stringify({ user_code: asked.user_code }),
+      })
+    } finally {
+      logged.mockRestore()
+    }
+    expect(failed.status).toBe(500)
+    expect(await db.get('SELECT approved_at FROM device_codes')).toEqual({ approved_at: null })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'token.approve'")).toEqual({ n: 0 })
+
+    breakOn = ''
+    const retried = await person.call('/api/tokens/device/approve', {
+      method: 'POST',
+      body: JSON.stringify({ user_code: asked.user_code }),
+    })
+    expect(retried.status).toBe(200)
+    expect(await db.get('SELECT approved_at FROM device_codes')).toMatchObject({ approved_at: expect.any(String) })
+  })
+
+  it('rolls back the spent code and token when the exchange audit fails, so the exchange retries', async () => {
+    let breakOn = ''
+    const { request, signIn, db } = await world((base) =>
+      failingAt(base, (sql) => Boolean(breakOn) && sql.includes(breakOn)),
+    )
+    await signIn('owner@example.com', 'instance')
+    const person = await signIn('person@example.com', 'editor')
+    const asked = await device(request, { name: 'cli', scopes: ['boards:read'] })
+    expect(
+      (
+        await person.call('/api/tokens/device/approve', {
+          method: 'POST',
+          body: JSON.stringify({ user_code: asked.user_code }),
+        })
+      ).status,
+    ).toBe(200)
+    const exchange = () =>
+      request('/api/tokens/device/token', {
+        method: 'POST',
+        body: JSON.stringify({ device_code: asked.device_code }),
+      })
+
+    breakOn = 'INSERT INTO audit_events'
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failed: Response
+    try {
+      failed = await exchange()
+    } finally {
+      logged.mockRestore()
+    }
+    expect(failed.status).toBe(500)
+    expect(await db.get('SELECT used_at FROM device_codes')).toEqual({ used_at: null })
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM api_tokens')).toEqual({ n: 0 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'token.create'")).toEqual({ n: 0 })
+
+    breakOn = ''
+    const retried = await exchange()
+    expect(retried.status).toBe(200)
+    const body = (await retried.json()) as { secret: string }
+    expect(body.secret.startsWith('ktk_')).toBe(true)
+    expect(await db.get('SELECT used_at FROM device_codes')).toMatchObject({ used_at: expect.any(String) })
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM api_tokens')).toEqual({ n: 1 })
+  })
+})
+
 describe('an administrator, for somebody else', () => {
   it('lists, mints within the owner’s role, and revokes with a trail entry', async () => {
     const { signIn, db, asToken } = await world()
@@ -467,5 +629,42 @@ describe('an administrator, for somebody else', () => {
         })
       ).status,
     ).toBe(403)
+  })
+
+  it('refuses an inactive owner’s token at every door, and accepts it again after reactivation', async () => {
+    const { db, signIn, asToken } = await world()
+    const admin = await signIn('owner@example.com', 'instance')
+    await db.run(
+      `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('workspace', ?1, 'admin')
+       ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = excluded.role`,
+      [admin.id],
+    )
+    const editor = await signIn('editor@example.com', 'editor')
+    const minted = await editor.call('/api/tokens', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'inactive-owner-test', scopes: ['boards:read'] }),
+    })
+    const { secret } = (await minted.json()) as { secret: string }
+    const tokenCall = asToken(secret)
+    expect((await tokenCall('/api/workspace')).status).toBe(200)
+    expect((await tokenCall('/api/v1/boards')).status).toBe(200)
+
+    expect((await admin.call(`/api/admin/users/${editor.id}/deactivate`, { method: 'POST' })).status).toBe(204)
+    expect((await tokenCall('/api/workspace')).status).toBe(401)
+    expect((await tokenCall('/api/v1/boards')).status).toBe(401)
+    const mcp = await tokenCall('/mcp', {
+      method: 'POST',
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    })
+    expect(mcp.status).toBe(401)
+
+    // A session whose row was not revoked follows the account’s live status too.
+    const suspended = await signIn('suspended@example.com', 'editor')
+    expect((await suspended.call('/api/workspace')).status).toBe(200)
+    await db.run("UPDATE users SET status = 'inactive' WHERE id = ?1", [suspended.id])
+    expect((await suspended.call('/api/workspace')).status).toBe(401)
+
+    expect((await admin.call(`/api/admin/users/${editor.id}/activate`, { method: 'POST' })).status).toBe(204)
+    expect((await tokenCall('/api/workspace')).status).toBe(200)
   })
 })

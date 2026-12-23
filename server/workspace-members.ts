@@ -11,14 +11,16 @@
 
 import { Hono } from 'hono'
 import { requireWorkspace } from './access'
-import { record, statement } from './audit'
+import { statement } from './audit'
 import { WORKSPACE_ID } from './auth/session'
+import { commitGuarded } from './db'
+import { canRemoveAdminOnUser, canRemoveWorkspaceAdmin } from './roster-sql'
 import { mintLink } from './auth/links'
 import { publicUrl } from './config'
 import { DEFAULT_WORKSPACE_NAME } from './config'
 import { mayAdminister } from '../src/domain/roster'
 import { accountRemovalStatements, isLastDeploymentAdministrator } from './workspace/account'
-import { effectiveRole, strongestGrant, workspaceAdminIds } from './groups'
+import { effectiveRole, strongestGrant, workspaceAdminIds } from './grants'
 import type { Roster, RosterOperation } from '../src/domain/roster'
 import { createInvite } from './invites'
 import type { Role } from '../src/domain/roles'
@@ -201,13 +203,22 @@ export function workspaceMembersRoutes(runtime: Runtime) {
     const refused = await judge(c, caller, id, 'demote')
     if (refused) return refused
 
-    await caller.db.batch([
+    const applied = await commitGuarded(
+      caller.db,
       {
-        sql: 'UPDATE workspace_members SET role = ?1 WHERE workspace_id = ?2 AND user_id = ?3',
-        params: [role, WORKSPACE_ID, id],
+        sql: `UPDATE users SET updated_at = updated_at
+               WHERE id = ?1 AND (?2 = 'admin' OR ${canRemoveWorkspaceAdmin('?3', 'users.id')})`,
+        params: [id, role, WORKSPACE_ID],
       },
-      statement({ actorId: caller.user.id, action: 'workspace.role', targetType: 'user', targetId: id, data: { role } }),
-    ])
+      [
+        {
+          sql: 'UPDATE workspace_members SET role = ?1 WHERE workspace_id = ?2 AND user_id = ?3',
+          params: [role, WORKSPACE_ID, id],
+        },
+        statement({ actorId: caller.user.id, action: 'workspace.role', targetType: 'user', targetId: id, data: { role } }),
+      ],
+    )
+    if (!applied) return c.json({ error: 'that change would leave no active workspace administrator' }, 409)
 
     return c.json({ id, role })
   })
@@ -228,12 +239,21 @@ export function workspaceMembersRoutes(runtime: Runtime) {
     if (refused) return refused
 
     const now = new Date().toISOString()
-    await caller.db.batch([
-      { sql: "UPDATE users SET status = 'inactive', updated_at = ?1 WHERE id = ?2", params: [now, id] },
-      // A deactivation that left a session working would be a door that looks shut and is not.
-      { sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL', params: [now, id] },
-      statement({ actorId: caller.user.id, action: 'user.deactivate', targetType: 'user', targetId: id }),
-    ])
+    const applied = await commitGuarded(
+      caller.db,
+      {
+        sql: `UPDATE users SET updated_at = updated_at
+               WHERE id = ?1 AND ${canRemoveAdminOnUser('?2', 'users.id')}`,
+        params: [id, WORKSPACE_ID],
+      },
+      [
+        { sql: "UPDATE users SET status = 'inactive', updated_at = ?1 WHERE id = ?2", params: [now, id] },
+        // A deactivation that left a session working would be a door that looks shut and is not.
+        { sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL', params: [now, id] },
+        statement({ actorId: caller.user.id, action: 'user.deactivate', targetType: 'user', targetId: id }),
+      ],
+    )
+    if (!applied) return c.json({ error: 'that change would leave no active administrator' }, 409)
 
     return c.body(null, 204)
   })
@@ -276,14 +296,15 @@ export function workspaceMembersRoutes(runtime: Runtime) {
     )
     if (!member) return c.json({ error: 'no such member' }, 404)
 
-    const { token, expiresAt } = await mintLink(caller.db, member.email, 'reset')
-    await record(caller.db, {
-      actorId: caller.user.id,
-      action: 'password.set',
-      targetType: 'user',
-      targetId: member.id,
-      data: { reset: 'minted' },
-    })
+    const { token, expiresAt } = await mintLink(caller.db, member.email, 'reset', undefined, [
+      statement({
+        actorId: caller.user.id,
+        action: 'password.set',
+        targetType: 'user',
+        targetId: member.id,
+        data: { reset: 'minted' },
+      }),
+    ])
     return c.json({ url: `${publicUrl(c.env, c.req.raw)}/app?link=${encodeURIComponent(token)}`, expiresAt })
   })
 
@@ -313,17 +334,26 @@ export function workspaceMembersRoutes(runtime: Runtime) {
     }
 
     const person = await caller.db.get<{ name: string }>('SELECT name FROM users WHERE id = ?1', [id])
-    await caller.db.batch([
-      statement({
-        actorId: caller.user.id,
-        action: 'workspace.member.remove',
-        targetType: 'user',
-        targetId: id,
-        // The name, because the row it points at is about to be gone.
-        data: { name: person?.name ?? 'somebody', account: true },
-      }),
-      ...accountRemovalStatements('id = ?1', [id]),
-    ])
+    const applied = await commitGuarded(
+      caller.db,
+      {
+        sql: `UPDATE users SET updated_at = updated_at
+               WHERE id = ?1 AND ${canRemoveAdminOnUser('?2', 'users.id')}`,
+        params: [id, WORKSPACE_ID],
+      },
+      [
+        statement({
+          actorId: caller.user.id,
+          action: 'workspace.member.remove',
+          targetType: 'user',
+          targetId: id,
+          // The name, because the row it points at is about to be gone.
+          data: { name: person?.name ?? 'somebody', account: true },
+        }),
+        ...accountRemovalStatements('id = ?1', [id]),
+      ],
+    )
+    if (!applied) return c.json({ error: 'that change would leave no active administrator' }, 409)
 
     return c.body(null, 204)
   })

@@ -106,6 +106,11 @@ is `ws/<workspace>/items/<card>/<attachment>` — ids only. The file's name stay
 comes back as the download's name. A database backup holds the list of files; the files themselves
 are in the bucket, so back that up too. Deleting a workspace removes its files from the bucket.
 
+Network calls to the bucket have a **5-second connect timeout** and a **10-second overall deadline**;
+an upload's staging, publish and cleanup share one deadline. A stalled store is cancelled with its
+socket closed, the attachment route answers the generic unavailable error, and no credentials are
+logged. Signed download addresses still expire after their five minutes.
+
 ```bash
 # .env, beside ERROR_SALT — placeholders, not values
 S3_ENDPOINT_URL=https://s3.eu-central-1.wasabisys.com

@@ -54,28 +54,37 @@ export function FilesView() {
   const user = useAuth((s) => s.user)
   const hosted = Boolean(user)
   const [files, setFiles] = useState<Attachment[]>([])
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [totalFiles, setTotalFiles] = useState(0)
+  const [totalSize, setTotalSize] = useState(0)
   const [loading, setLoading] = useState(Boolean(user))
+  const [loadingMore, setLoadingMore] = useState(false)
   const [loadError, setLoadError] = useState<string | undefined>(undefined)
   const [copyError, setCopyError] = useState<string | undefined>(undefined)
   const [q, setQ] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
+  const query = q.trim()
 
   useEffect(() => {
     let live = true
     setCopiedId(null)
     if (!hosted) {
       setFiles([])
+      setNextCursor(null)
       setLoadError(undefined)
       setLoading(false)
       return
     }
     setLoading(true)
     setLoadError(undefined)
-    fetchWorkspaceAttachments()
-      .then((list) => {
+    fetchWorkspaceAttachments({ q: query || undefined })
+      .then((page) => {
         if (!live) return
-        setFiles([...list].sort((left, right) => right.createdAt - left.createdAt || left.id.localeCompare(right.id)))
+        setFiles(page.data)
+        setNextCursor(page.nextCursor)
+        setTotalFiles(page.workspaceTotal)
+        setTotalSize(page.workspaceTotalSize)
       })
       .catch((problem: unknown) => {
         if (live) setLoadError(attachmentProblem(problem))
@@ -86,7 +95,21 @@ export function FilesView() {
     return () => {
       live = false
     }
-  }, [hosted, reload])
+  }, [hosted, reload, query])
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return
+    setLoadingMore(true)
+    try {
+      const page = await fetchWorkspaceAttachments({ cursor: nextCursor, q: query || undefined })
+      setFiles((current) => [...current, ...page.data.filter((file) => !current.some((entry) => entry.id === file.id))])
+      setNextCursor(page.nextCursor)
+    } catch (problem) {
+      setLoadError(attachmentProblem(problem))
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   const contexts = useMemo<FileContext[]>(() => {
     const itemsById = new Map(items.map((item) => [item.id, item]))
@@ -107,17 +130,8 @@ export function FilesView() {
     })
   }, [files, items, boards, placements])
 
-  const query = q.trim().toLowerCase()
-  const visible = contexts.filter(({ file, item, board }) => {
-    if (!query) return true
-    return (
-      file.fileName.toLowerCase().includes(query) ||
-      (item?.title.toLowerCase().includes(query) ?? false) ||
-      (board?.name.toLowerCase().includes(query) ?? false)
-    )
-  })
-  // Keep the total honest even while searching: it describes the workspace's stored files.
-  const totalSize = files.reduce((sum, file) => sum + file.size, 0)
+  // The server has already matched a search; the page arrives in its settled order.
+  const visible = contexts
   const unavailable = !hosted
     ? 'Files need a server; this workspace keeps its data in this browser.'
     : loadError
@@ -145,15 +159,13 @@ export function FilesView() {
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-300 bg-surface px-4 py-3 shadow-sm">
           <div>
             <h1 className="text-heading font-semibold text-slate-800">Files</h1>
-            <p className="mt-0.5 text-meta text-slate-600">
-              Every file uploaded to a card across the workspace. Read a file, open its card or board, or copy its link.
-            </p>
+            <p className="mt-0.5 text-meta text-slate-600">Every file uploaded to a card across the workspace.</p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {hosted && !loadError && (
               <span className="text-meta tabular-nums text-slate-600" data-files-summary>
-                {files.length} file{files.length === 1 ? '' : 's'}
-                {files.length > 0 ? ` · ${formatSize(totalSize)}` : ''}
+                {totalFiles} file{totalFiles === 1 ? '' : 's'}
+                {totalFiles > 0 ? ` · ${formatSize(totalSize)}` : ''}
               </span>
             )}
           </div>
@@ -313,9 +325,21 @@ export function FilesView() {
                     )
                   })}
                 </ul>
+                {nextCursor && (
+                  <div className="border-t border-slate-100 px-3 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => void loadMore()}
+                      disabled={loadingMore}
+                      className="tap rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-meta font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-50"
+                    >
+                      {loadingMore ? 'Loading…' : 'Load more files'}
+                    </button>
+                  </div>
+                )}
                 {query && (
                   <p className="border-t border-slate-100 px-3 py-2 text-micro text-slate-500" data-files-filter-count>
-                    Showing {visible.length} of {files.length} files.
+                    Showing {visible.length} of {totalFiles} files.
                   </p>
                 )}
               </section>

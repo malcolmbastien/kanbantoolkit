@@ -7,13 +7,16 @@
  */
 
 import { readFileSync, readdirSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { ServerResponse } from 'node:http'
+import type { Socket } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hash } from './auth/password'
 import type { Mail } from './mail'
 import { createApp } from './app'
 import { issueSession, revoke, userForToken } from './auth/session'
-import { sha256 } from './auth/oauth'
+import { OIDC_TIMEOUT_MS, sha256 } from './auth/oauth'
 import { providers } from './config'
 import type { Database } from './db'
 import { fromSqlite } from './sqlite'
@@ -46,6 +49,30 @@ function instance(env: Record<string, string> = {}, mail?: Mail) {
   }
 }
 
+/** A database whose batch fails at one chosen statement, after any earlier statements ran. */
+function failingAt(base: Database, shouldFail: (sql: string) => boolean): Database {
+  return {
+    ...base,
+    batch: async (statements) =>
+      base.batch(
+        statements.map((entry) =>
+          shouldFail(entry.sql) ? { sql: 'SELECT * FROM table_that_does_not_exist', params: [] } : entry,
+        ),
+      ),
+  }
+}
+
+/** Hold batches briefly so concurrent requests reach their writes from the same earlier read. */
+function delayed(db: Database, ms = 25): Database {
+  return {
+    ...db,
+    batch: async (statements) => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      return db.batch(statements)
+    },
+  }
+}
+
 /** The first cookie pair of a `Set-Cookie` header, as the browser would send it back. */
 function cookie(response: Response, name: string): string | undefined {
   const header = response.headers.get('set-cookie')
@@ -61,6 +88,39 @@ function fakeProvider(profile: Record<string, unknown>) {
     if (url.endsWith('/userinfo')) return new Response(JSON.stringify(profile), { status: 200 })
     return new Response('not this endpoint', { status: 404 })
   })
+}
+
+/** A local issuer whose replies a test controls, with its sockets counted so cleanup is visible. */
+async function issuerStub(handle: (path: string, res: ServerResponse) => void | Promise<void>) {
+  const sockets = new Set<Socket>()
+  const server = createServer((req, res) => {
+    req.resume()
+    void handle(new URL(req.url ?? '/', 'http://stub').pathname, res)
+  })
+  server.on('connection', (socket) => {
+    sockets.add(socket)
+    socket.on('close', () => sockets.delete(socket))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  const port = typeof address === 'object' && address ? address.port : 0
+  return {
+    base: `http://127.0.0.1:${port}`,
+    sockets,
+    async closed() {
+      while (sockets.size) {
+        const socket = [...sockets][0]!
+        await new Promise<void>((resolve) => {
+          if (!sockets.has(socket)) return resolve()
+          socket.once('close', () => resolve())
+        })
+      }
+    },
+    async close() {
+      for (const socket of sockets) socket.destroy()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    },
+  }
 }
 
 /** Walk the whole flow and hand back the session token, the way a browser would. */
@@ -88,6 +148,7 @@ async function signIn(
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -666,6 +727,51 @@ describe('the first run', () => {
     expect((await request('/api/auth/setup', { method: 'POST', headers, body })).status).toBe(409)
   })
 
+  it('lets only one concurrent setup request create the first administrator', async () => {
+    const base = database()
+    const db = delayed(base)
+    const app = createApp({ database: () => db, clientIp: () => '203.0.113.7' })
+    const setup = (name: string, email: string) =>
+      app.request(
+        '/api/auth/setup',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name, email, password: PASSWORD }),
+        },
+        {},
+      )
+
+    const answers = await Promise.all([setup('Ada', 'ada@example.com'), setup('Mallory', 'mallory@example.com')])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+    expect(await base.get('SELECT COUNT(*) AS n FROM users')).toEqual({ n: 1 })
+    expect(await base.get('SELECT COUNT(*) AS n FROM instance_members WHERE role = \'admin\'')).toEqual({ n: 1 })
+    expect(await base.get('SELECT COUNT(*) AS n FROM workspace_members WHERE role = \'admin\'')).toEqual({ n: 1 })
+  })
+
+  it('lets only one concurrent first identity become administrator', async () => {
+    const base = database()
+    await base.run('UPDATE instance_settings SET allowed_domains = ?1', [JSON.stringify(['example.com'])])
+    const db = delayed(base)
+    const app = createApp({ database: () => db, clientIp: () => '203.0.113.7' })
+    const dev = (email: string) =>
+      app.request(
+        '/api/auth/dev',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email }),
+        },
+        { AUTH_DEV: '1' },
+      )
+
+    const answers = await Promise.all([dev('first@example.com'), dev('second@example.com')])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 200])
+    expect(await base.get('SELECT COUNT(*) AS n FROM users')).toEqual({ n: 2 })
+    expect(await base.get('SELECT COUNT(*) AS n FROM instance_members WHERE role = \'admin\'')).toEqual({ n: 1 })
+    expect(await base.get('SELECT COUNT(*) AS n FROM workspace_members WHERE role = \'admin\'')).toEqual({ n: 1 })
+  })
+
   it('refuses a short password with a sentence, and makes nothing', async () => {
     const { request, db } = instance({})
     const refused = await request('/api/auth/setup', {
@@ -757,6 +863,59 @@ describe('an invitation with a password', () => {
     expect(await db.get("SELECT COUNT(*) AS n FROM users WHERE email = 'grace@example.com'")).toEqual({ n: 0 })
   })
 
+  it('rolls the invitation, account and session back when a later write fails, and a retry succeeds', async () => {
+    const base = database()
+    let breakOn = ''
+    const db = failingAt(base, (sql) => Boolean(breakOn) && sql.includes(breakOn))
+    const app = createApp({ database: () => db, clientIp: () => '203.0.113.7' })
+    const request = (path: string, init?: RequestInit) => app.request(path, init, {})
+
+    const setup = await request('/api/auth/setup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Ada', email: 'ada@example.com', password: PASSWORD }),
+    })
+    expect(setup.status).toBe(200)
+    const adminCookie = `fl_session=${cookie(setup, 'fl_session')}`
+    const issued = await request('/api/admin/workspace/invites', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie },
+      body: JSON.stringify({ email: 'grace@example.com', role: 'editor' }),
+    })
+    const { token: invitation } = (await issued.json()) as { token: string }
+
+    const accept = () =>
+      request(`/api/invite/${invitation}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ password: PASSWORD, name: 'Grace' }),
+      })
+
+    // Fail after the acceptance claim, account insert and session insert have run.
+    breakOn = 'INSERT INTO audit_events'
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failed: Response
+    try {
+      failed = await accept()
+    } finally {
+      logged.mockRestore()
+    }
+    expect(failed.status).toBe(500)
+    expect(await db.get("SELECT accepted_at FROM invites WHERE email = 'grace@example.com'")).toEqual({ accepted_at: null })
+    expect(await db.get("SELECT COUNT(*) AS n FROM users WHERE email = 'grace@example.com'")).toEqual({ n: 0 })
+    expect(await db.get("SELECT COUNT(*) AS n FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email = 'grace@example.com')")).toEqual({ n: 0 })
+    expect(await db.get("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'invite.accepted' AND target_id IN (SELECT id FROM invites WHERE email = 'grace@example.com')")).toEqual({ n: 0 })
+
+    breakOn = ''
+    const retried = await accept()
+    expect(retried.status).toBe(200)
+    expect(cookie(retried, 'fl_session')).toBeTruthy()
+    expect(await db.get("SELECT COUNT(*) AS n FROM users WHERE email = 'grace@example.com'")).toEqual({ n: 1 })
+    expect(await db.get("SELECT accepted_at FROM invites WHERE email = 'grace@example.com'")).toMatchObject({
+      accepted_at: expect.any(String),
+    })
+  })
+
   it('says so when the address already has an account', async () => {
     const { accept, token, request } = await invited()
     // The administrator themself has an account; an invitation for their address is a sign-in, not a
@@ -788,10 +947,10 @@ describe('sign-in links', () => {
   const PASSWORD = 'correct horse battery staple'
 
   /** A deployment with a mail relay, an administrator, and whatever the mailer was asked to send. */
-  async function withMail() {
+  async function withMail(env: Record<string, string> = {}) {
     const sent: Array<{ to: string; subject: string; text: string }> = []
     const mail: Mail = { send: async (message) => void sent.push(message) }
-    const world = instance({}, mail)
+    const world = instance(env, mail)
     await world.request('/api/auth/setup', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -821,6 +980,19 @@ describe('sign-in links', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('uses PUBLIC_URL, not a hostile request host, for a mail link', async () => {
+    const { request, sent } = await withMail({ PUBLIC_URL: 'https://atlas.example/' })
+    const answer = await request('https://evil.example/api/auth/link', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'ada@example.com' }),
+    })
+    expect(answer.status).toBe(204)
+    expect(sent).toHaveLength(1)
+    expect(sent[0].text).toContain('https://atlas.example/app?link=')
+    expect(sent[0].text).not.toContain('evil.example')
+  })
+
   it('signs the person in once, and refuses the second use', async () => {
     const { ask, spend, sent, request } = await withMail()
     await ask('ada@example.com')
@@ -833,6 +1005,55 @@ describe('sign-in links', () => {
     expect((await request('/api/auth/session', { headers: { cookie: `fl_session=${cookie}` } })).status).toBe(200)
 
     expect((await spend(token)).status).toBe(410)
+  })
+
+  it('leaves the link unused when its account is gone, and rolls back the claim when the session write fails', async () => {
+    const sent: Array<{ to: string; subject: string; text: string }> = []
+    const mail: Mail = { send: async (message) => void sent.push(message) }
+    const base = database()
+    let breakOn = ''
+    const db = failingAt(base, (sql) => Boolean(breakOn) && sql.includes(breakOn))
+    const app = createApp({ database: () => db, clientIp: () => '203.0.113.7', mail })
+    const request = (path: string, init?: RequestInit) => app.request(path, init, {})
+
+    await request('/api/auth/setup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Ada', email: 'ada@example.com', password: PASSWORD }),
+    })
+    await request('/api/auth/link', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'ada@example.com' }),
+    })
+    const token = new URL(sent[0].text.match(/https?:\/\/\S+/)![0]).searchParams.get('link')!
+    const spend = () => request(`/api/auth/link/${token}`, { method: 'POST' })
+
+    // An account lookup that finds nothing must not spend the link.
+    await db.run("UPDATE users SET status = 'inactive' WHERE email = 'ada@example.com'")
+    expect((await spend()).status).toBe(410)
+    expect(await db.get('SELECT used_at FROM magic_links')).toEqual({ used_at: null })
+    await db.run("UPDATE users SET status = 'active' WHERE email = 'ada@example.com'")
+
+    // Fail after the claim, sign-in row and session row have run: none of them may land.
+    breakOn = 'INSERT INTO audit_events'
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failed: Response
+    try {
+      failed = await spend()
+    } finally {
+      logged.mockRestore()
+    }
+    expect(failed.status).toBe(500)
+    expect(await db.get('SELECT used_at FROM magic_links')).toEqual({ used_at: null })
+    expect(await db.get("SELECT COUNT(*) AS n FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email = 'ada@example.com')")).toEqual({ n: 1 })
+    expect(await db.get("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'signin' AND target_type = 'link'")).toEqual({ n: 0 })
+
+    breakOn = ''
+    const retried = await spend()
+    expect(retried.status).toBe(200)
+    expect(cookie(retried, 'fl_session')).toBeTruthy()
+    expect(await db.get('SELECT used_at FROM magic_links')).toMatchObject({ used_at: expect.any(String) })
   })
 
   it('refuses an expired link and a made-up one, the same way', async () => {
@@ -904,5 +1125,148 @@ describe('sign-in links', () => {
       body: JSON.stringify({ email: 'ada@example.com', password: 'a completely new password' }),
     })
     expect(again.status).toBe(200)
+  })
+})
+
+
+describe('a provider that does not answer', () => {
+  it('times out the token exchange, answers a generic 502 and closes the socket', async () => {
+    let mark: () => void = () => {}
+    const requested = new Promise<void>((resolve) => {
+      mark = resolve
+    })
+    const issuer = await issuerStub((path) => {
+      if (path === '/token') mark()
+    })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const env = {
+        ...OIDC,
+        AUTH_OIDC_TOKEN_ENDPOINT: `${issuer.base}/token`,
+        AUTH_OIDC_USERINFO_ENDPOINT: `${issuer.base}/userinfo`,
+      }
+      const fake = instance(env)
+      const start = await fake.request('/api/auth/start?provider=oidc')
+      const state = cookie(start, 'fl_oauth')!
+
+      vi.useFakeTimers()
+      const pending = fake.request(`/api/auth/callback?code=code-1&state=${state}`, {
+        headers: { cookie: `fl_oauth=${state}` },
+      })
+      await requested
+      await vi.advanceTimersByTimeAsync(OIDC_TIMEOUT_MS + 1)
+      const answer = await pending
+      expect(answer.status).toBe(502)
+      expect(await answer.json()).toEqual({ error: 'sign-in failed' })
+      await vi.advanceTimersByTimeAsync(1)
+      await issuer.closed()
+      expect(issuer.sockets.size).toBe(0)
+      const lines = logged.mock.calls.map((call) => String(call[0])).join('\n')
+      expect(lines).not.toContain(OIDC.AUTH_OIDC_CLIENT_SECRET)
+    } finally {
+      logged.mockRestore()
+      vi.useRealTimers()
+      await issuer.close()
+    }
+  })
+
+  it('times out userinfo on the same deadline, answers a generic 502 and closes the socket', async () => {
+    let mark: () => void = () => {}
+    const requested = new Promise<void>((resolve) => {
+      mark = resolve
+    })
+    const issuer = await issuerStub((path, res) => {
+      if (path === '/token') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ access_token: 'access' }))
+      } else if (path === '/userinfo') {
+        mark()
+      }
+    })
+    try {
+      const env = {
+        ...OIDC,
+        AUTH_OIDC_TOKEN_ENDPOINT: `${issuer.base}/token`,
+        AUTH_OIDC_USERINFO_ENDPOINT: `${issuer.base}/userinfo`,
+      }
+      const fake = instance(env)
+      const start = await fake.request('/api/auth/start?provider=oidc')
+      const state = cookie(start, 'fl_oauth')!
+
+      vi.useFakeTimers()
+      const pending = fake.request(`/api/auth/callback?code=code-1&state=${state}`, {
+        headers: { cookie: `fl_oauth=${state}` },
+      })
+      await requested
+      await vi.advanceTimersByTimeAsync(OIDC_TIMEOUT_MS + 1)
+      const answer = await pending
+      expect(answer.status).toBe(502)
+      expect(await answer.json()).toEqual({ error: 'sign-in failed' })
+      await vi.advanceTimersByTimeAsync(1)
+      await issuer.closed()
+      expect(issuer.sockets.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+      await issuer.close()
+    }
+  })
+
+  it('lets a provider that answers slowly, but inside the deadline, complete the sign-in', async () => {
+    let releaseToken: () => void = () => {}
+    let releaseProfile: () => void = () => {}
+    const tokenGate = new Promise<void>((resolve) => {
+      releaseToken = resolve
+    })
+    const profileGate = new Promise<void>((resolve) => {
+      releaseProfile = resolve
+    })
+    let markToken: () => void = () => {}
+    let markProfile: () => void = () => {}
+    const tokenSeen = new Promise<void>((resolve) => {
+      markToken = resolve
+    })
+    const profileSeen = new Promise<void>((resolve) => {
+      markProfile = resolve
+    })
+    const issuer = await issuerStub(async (path, res) => {
+      if (path === '/token') {
+        markToken()
+        await tokenGate
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ access_token: 'access' }))
+      } else if (path === '/userinfo') {
+        markProfile()
+        await profileGate
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ sub: 'slow-1', email: 'slow@example.com', email_verified: true, name: 'Slow' }))
+      }
+    })
+    try {
+      const env = {
+        ...OIDC,
+        AUTH_OIDC_TOKEN_ENDPOINT: `${issuer.base}/token`,
+        AUTH_OIDC_USERINFO_ENDPOINT: `${issuer.base}/userinfo`,
+      }
+      const fake = instance(env)
+      const start = await fake.request('/api/auth/start?provider=oidc')
+      const state = cookie(start, 'fl_oauth')!
+
+      vi.useFakeTimers()
+      const pending = fake.request(`/api/auth/callback?code=code-1&state=${state}`, {
+        headers: { cookie: `fl_oauth=${state}` },
+      })
+      await tokenSeen
+      await vi.advanceTimersByTimeAsync(OIDC_TIMEOUT_MS / 2)
+      releaseToken()
+      await profileSeen
+      await vi.advanceTimersByTimeAsync(OIDC_TIMEOUT_MS / 2 - 100)
+      releaseProfile()
+      const answer = await pending
+      expect(answer.status).toBe(302)
+      expect(cookie(answer, 'fl_session')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+      await issuer.close()
+    }
   })
 })

@@ -143,8 +143,8 @@ A provider that is not configured does not appear in `/providers` and its start 
 | `GET /api/workspace/movements?boardId=<id>` | `board.read` | one board's moves — the stages and timestamps its flow reading charts; omit `boardId` for the whole workspace's moves (initiative planning) |
 | `GET /api/workspace/notes?q=<text>` | `board.read` | notes matching a query, or with `mention=me`, the notes that name the caller |
 | `GET /api/workspace/changes?since=<id>` | `board.read` | the change feed after a cursor, and the leases held |
-| `GET /api/workspace/attachments` | `board.read` | every attachment in this workspace, newest first — `{ data }` of attachment records; `503` without a blob store |
-| `GET /api/workspace/items/:id/attachments` | `board.read` | one card's attachments, oldest first; `503` without a blob store |
+| `GET /api/workspace/attachments` | `board.read` | every attachment in this workspace, newest first, cursor-paged (`limit`, `cursor`, `q` over file, card and board names) — `{ data, nextCursor, total, totalSize, workspaceTotal, workspaceTotalSize }`; `503` without a blob store |
+| `GET /api/workspace/items/:id/attachments` | `board.read` | one card's attachments, oldest first, cursor-paged (`limit`, `cursor`) — `{ data, nextCursor, total, totalSize }`; `503` without a blob store |
 | `POST /api/workspace/items/:id/attachments` | `item.write` | put a file on a card (`multipart/form-data` field `file`) |
 | `GET /api/workspace/attachments/:id` | `board.read` | redirect to a signed short-lived download address |
 | `DELETE /api/workspace/attachments/:id` | `item.write` | remove one file from a card |
@@ -219,9 +219,17 @@ Content-Type: application/json
 
 Creation is the same route: an item the server has never seen is created whatever `baseRev` says.
 
+The authenticated caller owns attribution: on a new item the server records `createdById` as the
+caller, and on every edit it keeps `createdById` and `createdAt` as first stored. Every new history
+entry is stamped with the caller as `by` (and a bearer token's name as `via`), and every new
+criterion tick with the caller as `by`; values sent by the client for those fields are not trusted.
+Historical authorship survives only through the administrator's whole-workspace import.
+
 `log` is append-only. The client may send the entries it knows rather than the whole history, and the
-server inserts only ids it does not already hold. An entry the server has is never rewritten. A
-Viewer may append only notes, and a `moved` entry is a change to the work rather than a comment.
+server inserts only ids it does not already hold. An entry the server has is never rewritten, and a
+new entry must be an event this edit can perform — a `moved` entry belongs to a move, not to this
+route. A Viewer may append only notes, and a `moved` entry is a change to the work rather than a
+comment.
 
 ### Reading history
 
@@ -284,10 +292,11 @@ Content-Type: application/json
 { "entries": [{ "id": "l-9", "at": 1760000000000, "kind": "moved", "toStage": "done", "boardId": "b-atlas" }] }
 ```
 
-A drag is arrangement: it changes the placement and the card's log, not the card's revision. Entries
-are written as they are, ids making a retry a no-op, and `{"appended": 1}` says how many were offered.
-A malformed entry refuses the whole body rather than storing half of one. Placement changes travel
-with the board's design, not here.
+A drag is arrangement: it changes the placement and the card's log, not the card's revision. This
+door accepts only `moved` entries; the server stamps each with the caller as author (and the token's
+name as `via`), refuses a board outside the workspace, and ids make a retry a no-op.
+`{"appended": 1}` says how many were offered. A malformed entry refuses the whole body rather than
+storing half of one. Placement changes travel with the board's design, not here.
 
 ### The change feed
 

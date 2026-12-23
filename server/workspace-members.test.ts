@@ -26,8 +26,18 @@ function database(): Database {
 const cookieOf = (response: Response | Promise<Response>) =>
   `fl_session=${((response as Response).headers.get('set-cookie') ?? '').match(/fl_session=([^;]+)/)?.[1] ?? ''}`
 
-async function world() {
-  const db = database()
+/** Hold batches briefly so concurrent requests pass their pre-checks before either writes. */
+function delayed(db: Database, ms = 40): Database {
+  return {
+    ...db,
+    batch: async (statements) => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      return db.batch(statements)
+    },
+  }
+}
+
+async function world(db = database()) {
   const app = createApp({ database: () => db, clientIp: () => '203.0.113.7' })
   const request = (path: string, init?: RequestInit) => app.request(path, init, { AUTH_DEV: '1' })
 
@@ -109,6 +119,30 @@ describe('workspace members', () => {
     const leave = await request(`/api/admin/workspace/members/${ada}`, { method: 'DELETE', headers: { cookie: adaCookie } })
     expect(leave.status).toBe(409)
     expect(((await leave.json()) as { error: string }).error).toContain('last administrator')
+  })
+
+  it('keeps one workspace administrator when two workspace admins demote each other', async () => {
+    const setup = await world(delayed(database()))
+    const ada = await setup.id('ada@example.com')
+    const grace = await setup.id('grace@example.com')
+    await setup.db.run(
+      "UPDATE workspace_members SET role = 'admin' WHERE workspace_id = 'workspace' AND user_id = ?1",
+      [grace],
+    )
+    const demote = (target: string, cookie: string) =>
+      setup.request(`/api/admin/workspace/members/${target}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ role: 'viewer' }),
+      })
+
+    const answers = await Promise.all([demote(grace, setup.adaCookie), demote(ada, setup.graceCookie)])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+    expect(
+      await setup.db.get(
+        "SELECT COUNT(*) AS n FROM workspace_members w JOIN users u ON u.id = w.user_id WHERE w.workspace_id = 'workspace' AND w.role = 'admin' AND u.status = 'active'",
+      ),
+    ).toEqual({ n: 1 })
   })
 
   it('is a door an editor cannot open', async () => {

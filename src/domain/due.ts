@@ -10,7 +10,7 @@
  * the no-estimate rule is about size, not deadlines.
  */
 
-import { DUE_SOON_DAYS, parseDay } from './filters'
+import { DUE_SOON_DAYS, parseDay } from './dates'
 import type { ChecklistEntry, Stage } from './types'
 
 export type DueTone = 'overdue' | 'soon' | 'later'

@@ -73,6 +73,72 @@ export function vocabularyDocument(): VocabularyDocument {
   }
 }
 
+const PENDING_KEY = 'kanbantoolkit-vocabulary-pending-v1'
+
+interface StoredPending {
+  userId?: string
+  rev: number
+  document: VocabularyDocument
+}
+
+function storage(): Storage | undefined {
+  try {
+    return typeof localStorage === 'undefined' ? undefined : localStorage
+  } catch {
+    return undefined
+  }
+}
+
+function isVocabularyDocument(value: unknown): value is VocabularyDocument {
+  if (!value || typeof value !== 'object') return false
+  const document = value as Record<string, unknown>
+  return ['issueTypes', 'boardTemplates', 'periods', 'objectives', 'keyResults'].every((key) =>
+    Array.isArray(document[key]),
+  )
+}
+
+function readPending(): StoredPending | undefined {
+  const store = storage()
+  if (!store) return undefined
+  try {
+    const raw = store.getItem(PENDING_KEY)
+    if (!raw) return undefined
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return undefined
+    const record = parsed as Record<string, unknown>
+    if (typeof record.rev !== 'number' || !isVocabularyDocument(record.document)) return undefined
+    if (record.userId !== undefined && typeof record.userId !== 'string') return undefined
+    return {
+      ...(typeof record.userId === 'string' ? { userId: record.userId } : {}),
+      rev: record.rev,
+      document: record.document,
+    }
+  } catch {
+    // Malformed storage cannot be trusted as an edit.
+    return undefined
+  }
+}
+
+function writePending(pending: StoredPending): void {
+  const store = storage()
+  if (!store) return
+  try {
+    store.setItem(PENDING_KEY, JSON.stringify(pending))
+  } catch {
+    // A full disk leaves the edit in the store; the next change tries again.
+  }
+}
+
+function clearPending(): void {
+  const store = storage()
+  if (!store) return
+  try {
+    store.removeItem(PENDING_KEY)
+  } catch {
+    // Nothing to clear if storage is unavailable.
+  }
+}
+
 /**
  * What was last known to be on the server.
  *
@@ -81,6 +147,23 @@ export function vocabularyDocument(): VocabularyDocument {
  * known to be there", which is also how a refusal asks for the next change to try again.
  */
 let lastSent: string | null = null
+
+/**
+ * Keep an edit that has not been acknowledged across a reload.
+ *
+ * The store already keeps the local document; this records that it is unsent and the revision it
+ * was based on. A reload that happens inside the debounce, or while the pagehide keepalive write
+ * is still in flight, can then tell a real local edit from stale cached words in adoption.
+ */
+function rememberPending(): void {
+  const user = useAuth.getState().user
+  const rev = useVocabulary.getState().rev
+  if (!user || rev === null) return
+  const document = vocabularyDocument()
+  const signature = JSON.stringify(document)
+  if (signature === lastSent) return
+  writePending({ userId: user.id, rev, document })
+}
 
 /** One write is on its way: a second would carry the revision the first is about to replace. */
 let inFlight = false
@@ -98,6 +181,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 export function noteVocabularyRev(rev: number | null, read?: VocabularyDocument): void {
   useVocabulary.setState({ rev, error: undefined, field: undefined })
   lastSent = rev === null ? null : JSON.stringify(read ?? vocabularyDocument())
+  if (rev !== null) clearPending()
 }
 
 /**
@@ -117,13 +201,23 @@ export function vocabularyChanged(): boolean {
  * Adoption asks this before it replaces the store: an edit whose write has not landed — still in
  * its debounce, or made while the adoption read was in flight — is about to be overwritten by the
  * server's older document, and then lost for good, because the next write would send the adopted
- * words back. `null` lastSent means this session has heard nothing from the server yet, so there
- * is no acknowledged baseline to measure an edit against: the account's words win, as they should
- * for a browser that was signed out.
+ * words back. After a reload the in-memory baseline is gone, so the persisted pending record is
+ * the answer; a record belonging to another account is not ours. `null` lastSent with nothing
+ * persisted means there is no acknowledged baseline to measure an edit against: the account's
+ * words win, as they should for a browser that was signed out.
  */
-export function pendingVocabularyDocument(): VocabularyDocument | undefined {
-  if (lastSent === null) return undefined
-  return vocabularyChanged() ? vocabularyDocument() : undefined
+export function pendingVocabularyDocument(userId = useAuth.getState().user?.id): VocabularyDocument | undefined {
+  const current = vocabularyDocument()
+  const signature = JSON.stringify(current)
+  // An edit made in this session since adoption is newer than the last acknowledged document.
+  if (lastSent !== null && signature !== lastSent) return current
+  // After a reload the module's baseline is gone, but the persisted pending write still says what
+  // was edited here and was not acknowledged. A different account's pending words are not ours.
+  const stored = readPending()
+  if (!stored) return undefined
+  if (userId && stored.userId && stored.userId !== userId) return undefined
+  if (lastSent !== null && signature === lastSent) return undefined
+  return stored.document
 }
 
 /**
@@ -133,11 +227,41 @@ export function pendingVocabularyDocument(): VocabularyDocument | undefined {
  * instead of racing it: what is sent is the document as it stands when the timer fires.
  */
 export function scheduleVocabularyWrite(delay = DEBOUNCE): void {
+  rememberPending()
   if (timer !== undefined) clearTimeout(timer)
   timer = setTimeout(() => {
     timer = undefined
     void send()
   }, delay)
+  listenForPageHide()
+}
+
+/**
+ * A pending write must not die with the page.
+ *
+ * The debounce is memory: reload or close the tab within the window and the edit is simply gone —
+ * the words were never sent, and the next load adopts the server's older document over them. The
+ * lease release uses the same signal for the same reason (see `lease.ts`): on `pagehide`, send what
+ * is pending with `keepalive`, which is the browser's promise to finish the request after unload.
+ * The persisted pending document is the second half of the promise: if the request arrives after
+ * the next load's read, that load can still re-send the edit against the adopted revision.
+ */
+let pageHideListening = false
+
+function listenForPageHide(): void {
+  if (pageHideListening || typeof window === 'undefined') return
+  pageHideListening = true
+  window.addEventListener('pagehide', () => flushVocabularyWrite())
+}
+
+/** Send a pending write now, for the page going away. Exported for tests. */
+export function flushVocabularyWrite(): void {
+  if (timer !== undefined) {
+    clearTimeout(timer)
+    timer = undefined
+  }
+  rememberPending()
+  void send({ keepalive: true })
 }
 
 /** Let a pending write go — what unmounting the watcher does, and what a test starts from. */
@@ -146,7 +270,7 @@ export function cancelVocabularyWrite(): void {
   timer = undefined
 }
 
-async function send(): Promise<void> {
+async function send(options: { keepalive?: boolean } = {}): Promise<void> {
   const rev = useVocabulary.getState().rev
   const user = useAuth.getState().user
   // With nobody signed in there is no server to keep the words on, and with no revision known (the
@@ -166,6 +290,7 @@ async function send(): Promise<void> {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ rev, ...document }),
+      ...(options.keepalive ? { keepalive: true } : {}),
     })
 
     if (response.status === 409) {
@@ -173,6 +298,7 @@ async function send(): Promise<void> {
       // ours over theirs. The local edit is dropped here — that is what "a refusal is not retried
       // blind" means — and the screen can say the words moved under it.
       lastSent = null
+      clearPending()
       useVocabulary.setState({ rev: null, error: 'Somebody else changed the workspace’s words — reading theirs.' })
       await reflectAccount(user.id)
       return
@@ -199,10 +325,13 @@ async function send(): Promise<void> {
     // Something landed while this write was in flight: the words are due again, and the revision is
     // the one just answered.
     lastSent = signature
+    clearPending()
     if (vocabularyChanged()) scheduleVocabularyWrite()
   } catch {
-    // A write that did not reach the server stays in this browser; the next change sends it again.
+    // A write that did not reach the server stays in this browser; the next change sends it again,
+    // and the persisted pending document keeps it across a reload too.
     lastSent = null
+    rememberPending()
   } finally {
     inFlight = false
   }
@@ -222,6 +351,24 @@ export function useVocabularySync(): void {
   const periods = useStore((s) => s.periods)
   const objectives = useStore((s) => s.objectives)
   const keyResults = useStore((s) => s.keyResults)
+
+  // Remember an edit synchronously as the store changes, before React's effect debounce runs: a
+  // reload can happen on the same tick as the click, and persistence must already be there.
+  useEffect(() => {
+    listenForPageHide()
+    return useStore.subscribe((state, previous) => {
+      if (
+        state.issueTypes === previous.issueTypes &&
+        state.boardTemplates === previous.boardTemplates &&
+        state.periods === previous.periods &&
+        state.objectives === previous.objectives &&
+        state.keyResults === previous.keyResults
+      ) {
+        return
+      }
+      rememberPending()
+    })
+  }, [])
 
   useEffect(() => {
     if (!signedIn || rev === null) return

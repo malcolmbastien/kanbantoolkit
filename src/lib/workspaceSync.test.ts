@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '@/store'
 import { useAuth } from './auth'
 import { queue } from './queue'
-import { noteVocabularyRev } from './vocabularySync'
+import {
+  cancelVocabularyWrite,
+  noteVocabularyRev,
+  pendingVocabularyDocument,
+  scheduleVocabularyWrite,
+  useVocabulary,
+} from './vocabularySync'
 import {
   copyToAccount,
   declineImport,
@@ -10,6 +16,8 @@ import {
   useWorkspaceSync,
   WORKSPACE_SCHEMA,
 } from './workspaceSync'
+
+const useVocabularyRev = () => useVocabulary.getState().rev
 
 const data = new Map<string, string>()
 vi.stubGlobal('localStorage', {
@@ -109,6 +117,93 @@ describe('what this browser should show, given the account', () => {
     expect(await reflectAccount('u_account')).toBe('adopted')
     expect(useStore.getState().boards.map((board) => board.id)).toEqual(['b-server'])
     expect(useStore.getState().issueTypes.map((type) => type.name)).toContain('Probe Type')
+  })
+
+  it('re-sends a word persisted before a reload against the adopted revision', async () => {
+    const user = { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }
+    useAuth.setState({ providers: [], user, dev: false, loaded: true })
+    // Let the sign-in subscriber's own account read settle before this test drives one directly.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    noteVocabularyRev(4)
+    useStore.getState().addIssueType('Reload Probe', '#123456')
+    scheduleVocabularyWrite()
+    cancelVocabularyWrite()
+    // Simulate the reload: the module loses its in-memory baseline; the store keeps the edit and
+    // storage keeps the pending document.
+    noteVocabularyRev(null)
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/workspace/vocabulary') return new Response(JSON.stringify({ rev: 8 }), { status: 200 })
+      return new Response(
+        JSON.stringify({ ...slice, schema: WORKSPACE_SCHEMA, vocabularyRev: 7 }),
+        { status: 200 },
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.useFakeTimers()
+    try {
+      expect(await reflectAccount('u_account')).toBe('adopted')
+      expect(useStore.getState().issueTypes.map((type) => type.name)).toContain('Reload Probe')
+
+      // The watcher sends the restored document based on the revision adoption just read.
+      await vi.advanceTimersByTimeAsync(700)
+      const writes = (fetchMock.mock.calls as unknown as Array<[string, RequestInit]>).filter(
+        ([input]) => String(input) === '/api/workspace/vocabulary',
+      )
+      expect(writes).toHaveLength(1)
+      const body = JSON.parse(String(writes[0][1].body)) as Record<string, unknown>
+      expect(body.rev).toBe(7)
+      expect((body.issueTypes as { name: string }[]).map((type) => type.name)).toContain('Reload Probe')
+      expect(useVocabularyRev()).toBe(8)
+      expect(pendingVocabularyDocument('u_account')).toBeUndefined()
+    } finally {
+      cancelVocabularyWrite()
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not re-send a persisted edit the server already received before adoption', async () => {
+    const user = { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }
+    useAuth.setState({ providers: [], user, dev: false, loaded: true })
+    // Let the sign-in subscriber's own account read settle before this test drives one directly.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The store's own migration gives every objective an order; do it before taking the snapshot so
+    // the fixture represents a workspace already in the current shape.
+    useStore.setState({
+      objectives: useStore.getState().objectives.map((objective, order) => ({ ...objective, order })),
+    })
+    noteVocabularyRev(4)
+    useStore.getState().addIssueType('Landed Probe', '#123456')
+    scheduleVocabularyWrite()
+    cancelVocabularyWrite()
+    const landed = pendingVocabularyDocument('u_account')!
+    noteVocabularyRev(null)
+
+    // The account's own copy already has the edit (as a server read would): objectives come back
+    // with their order, as the store's migration writes them.
+    const serverWords = {
+      ...landed,
+      objectives: landed.objectives.map((objective, order) => ({ ...objective, order })),
+    }
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
+      new Response(
+        JSON.stringify({ ...slice, ...serverWords, schema: WORKSPACE_SCHEMA, vocabularyRev: 5 }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    vi.useFakeTimers()
+    try {
+      expect(await reflectAccount('u_account')).toBe('adopted')
+      expect(useStore.getState().issueTypes.map((type) => type.name)).toContain('Landed Probe')
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(fetchMock.mock.calls.filter(([input]) => String(input) === '/api/workspace/vocabulary')).toHaveLength(0)
+      expect(useVocabularyRev()).toBe(5)
+      expect(pendingVocabularyDocument('u_account')).toBeUndefined()
+    } finally {
+      cancelVocabularyWrite()
+      vi.useRealTimers()
+    }
   })
 
   it('does not adopt over edits that have not been sent', async () => {

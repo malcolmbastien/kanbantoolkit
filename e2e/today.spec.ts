@@ -20,6 +20,14 @@ test('Today shows the personal pulse, my work, watched updates and recent boards
   await expect(page.getByRole('heading', { name: 'Boards needing attention' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Watched updates' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Recent boards' })).toBeVisible()
+  // The header and helper rows stay concise: no tagline, signal instruction or extra explanation.
+  for (const removed of [
+    'Your assigned and watched work in one reading.',
+    'Pick a signal to narrow the list.',
+    'by planned start',
+  ]) {
+    await expect(page.getByText(removed)).toHaveCount(0)
+  }
   // Recent boards leads the view, so busier sections never push it off the bottom.
   const recentHeading = (await page.getByRole('heading', { name: 'Recent boards' }).boundingBox())!
   const myWorkHeading = (await page.getByRole('heading', { name: 'My work' }).boundingBox())!
@@ -118,7 +126,10 @@ test('Today and Files are reachable from the workspace dashboard, not the top ba
 test('a watched card is managed in the watched table, and its activity feed row opens the card', async ({ page }) => {
   await page.goto('/app?view=today')
   await expect(page.getByRole('heading', { name: 'Watched cards', exact: true })).toBeVisible()
-  await expect(page.getByText(/Watch a card from its Overview panel/)).toBeVisible()
+  await expect(page.getByText('Watch a card from its Overview panel.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Watch a card or initiative.', { exact: true })).toBeVisible()
+  await expect(page.getByText(/it will appear here so you can see and manage what you follow/)).toHaveCount(0)
+  await expect(page.getByText(/activity on it will show up here/)).toHaveCount(0)
   await expect(page.locator('[data-today-watch-table]')).toHaveCount(0)
 
   await openBoard(page)
@@ -159,6 +170,50 @@ test('a watched card is managed in the watched table, and its activity feed row 
   await page.locator(`[data-today-unwatch="${id}"]`).click()
   await expect(page.locator(`[data-today-watched-card="${id}"]`)).toHaveCount(0)
   await expect(page.locator('[data-today-watch-row="item.moved"]')).toHaveCount(0)
+})
+
+test('Recent boards lists at most six boards with no header count or more row', async ({ page }) => {
+  await page.goto('/app?view=today')
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      return Boolean(raw && JSON.parse(raw).state?.boards?.length)
+    } catch {
+      return false
+    }
+  })
+  const seeded = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state: {
+        boards: Array<{ id: string; name: string; archived?: boolean }>
+        recentBoards: Array<{ boardId: string; at: number }>
+      }
+    }
+    const base = parsed.state.boards.find((board) => board.id === 'b-atlas')
+    if (!base) return false
+    // Seven valid recent boards, newest first: six fill Today, the seventh has no row or '+1'.
+    const boards = [...parsed.state.boards, { ...base, id: 'b-extra', name: 'Extra Board' }]
+    parsed.state.boards = boards
+    parsed.state.recentBoards = boards
+      .filter((board) => !board.archived)
+      .slice(0, 7)
+      .map((board, index) => ({ boardId: board.id, at: 100 - index }))
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return parsed.state.recentBoards.length
+  })
+  expect(seeded).toBe(7)
+  await page.reload()
+
+  const panel = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Recent boards' }) })
+    .first()
+  await expect(panel.locator('[data-today-recent-board]')).toHaveCount(6)
+  await expect(panel.locator('[data-today-count]')).toHaveCount(0)
+  await expect(panel).not.toContainText(/more recent/i)
 })
 
 test('recent boards open from Today and are absent from Workspace Home', async ({ page }) => {

@@ -86,10 +86,11 @@ server {
 
 ## The parts that bite
 
-**`PUBLIC_URL` must be the https address.** It builds the redirect URI and makes the session cookie
-`Secure`. Unset, the cookie is issued for whatever the request's origin was — usually `http` behind a
-proxy. A production instance with a non-loopback `http` address refuses to start rather than serve a
-cookie any network reader can replay; `http://localhost` is allowed for a trial on this machine.
+**`PUBLIC_URL` is required in production and must be the https origin.** It builds sign-in, invite,
+reset, device and SCIM links and makes the session cookie `Secure`. Unset, links would otherwise use
+the request's origin — which an attacker can choose in a Host header — and behind a proxy the cookie
+would be `http`. A production instance refuses to start without it or with a malformed, path-bearing
+or non-loopback `http` address; `http://localhost` is allowed for a trial on this machine.
 
 **The callback address must match exactly.** Register `https://kanbantoolkit.example/api/auth/callback`
 as written, no trailing slash or port; the provider compares it character for character.

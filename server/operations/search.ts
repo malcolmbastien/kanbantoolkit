@@ -10,7 +10,7 @@ import { can } from '../../src/domain/roles'
 import { itemBelongsElsewhere, readItem, readNotesMatching, readUsers, readWorkspace } from '../workspace/read'
 import { appendHistory } from '../workspace/write'
 import { emitItemChange } from '../events'
-import { auditWrite, boundedLimit, compactItem, itemBoardIds, newId, no, ok, pageOf, recordBoardActivity, type OpCaller } from './shared'
+import { auditWrite, boardActivityWrites, boundedLimit, compactItem, itemBoardIds, newId, no, ok, pageOf, type OpCaller } from './shared'
 import type { ItemLogEntry } from '../../src/domain/types'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
@@ -68,14 +68,14 @@ export async function addNote(caller: OpCaller, itemId: string, body: NoteInput)
     ...(mentions.length ? { mentions } : {}),
   }
 
-  await appendHistory(caller.db, itemId, [entry], caller.workspaceId)
-  // The same post-write reading every other change uses: a note emits `item.noted`, subscribes its
-  // author to the card, and reaches a receiver — without a second path that could drift.
+  // The note, its trail row and its board activity are one transaction. The same post-write
+  // reading every other change uses then emits `item.noted`, subscribes its author to the card,
+  // and reaches a receiver — without a second path that could drift.
+  await appendHistory(caller.db, itemId, [entry], caller.workspaceId, [
+    auditWrite(caller, 'item.note', itemId),
+    ...boardActivityWrites(caller, 'card.updated', itemId, await itemBoardIds(caller, itemId)),
+  ])
   await emitItemChange(caller.db, caller.workspaceId, current, { ...current, log: [...(current.log ?? []), entry] }, undefined, caller.user.id)
-  // One trail row for the call, written with the note: a token's act that left no audit row would
-  // be the one act the admin screen could not explain.
-  await caller.db.batch([auditWrite(caller, 'item.note', itemId)])
-  await recordBoardActivity(caller, 'card.updated', itemId, await itemBoardIds(caller, itemId))
   return ok({ item: compactItem(current), entry })
 }
 

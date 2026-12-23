@@ -153,10 +153,14 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'list_objectives',
     description:
-      'The objectives with the completeness their work gives them — the same rollup the app shows — and their key results. An objective nothing serves has `completeness: null`, which is not 0%: it says the coverage gap rather than a number.',
+      'The objectives with the completeness their work gives them — the same rollup the app shows — and their key results, in bounded pages. An objective nothing serves has `completeness: null`, which is not 0%: it says the coverage gap rather than a number.',
     scope: 'boards:read',
-    inputSchema: object({}),
-    run: (caller) => listObjectives(caller),
+    inputSchema: object({
+      limit: { type: 'integer', description: 'Default 50, at most 200.' },
+      cursor: text('The nextCursor of a previous answer.'),
+    }),
+    run: (caller, args) =>
+      listObjectives(caller, { limit: args.limit, cursor: typeof args.cursor === 'string' ? args.cursor : undefined }),
   },
   {
     name: 'get_vocabulary',
@@ -183,10 +187,14 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: 'list_people',
-    description: 'The people on this instance: id, name and avatar. Use an id here for an assignee; a name is not an id.',
+    description: 'The people on this instance, in bounded pages: id, name and avatar. Use an id here for an assignee; a name is not an id.',
     scope: 'people:read',
-    inputSchema: object({}),
-    run: (caller) => listPeople(caller),
+    inputSchema: object({
+      limit: { type: 'integer', description: 'Default 50, at most 200.' },
+      cursor: text('The nextCursor of a previous answer.'),
+    }),
+    run: (caller, args) =>
+      listPeople(caller, { limit: args.limit, cursor: typeof args.cursor === 'string' ? args.cursor : undefined }),
   },
   {
     name: 'workspace_summary',

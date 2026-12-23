@@ -18,6 +18,14 @@ const MAX_ATTEMPTS = 5
 const TIMEOUT_MS = 10_000
 /** A redirect chain longer than this is a loop or a tarpit, not a delivery. */
 const MAX_REDIRECTS = 3
+/**
+ * How long a worker owns a claimed delivery. The worst case attempt is four requests (the original
+ * and three redirect hops) each bounded by TIMEOUT_MS, so a minute keeps a live worker's claim
+ * alive and still bounds how long a crashed worker's row sits before another dispatch reclaims it.
+ */
+export const DELIVERY_LEASE_MS = 60_000
+/** Alias kept short for callers that only need the bound. */
+export const LEASE_MS = DELIVERY_LEASE_MS
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 /** After the first failure: one minute, then five, thirty, two hours, six. */
 export const BACKOFF_MS = [60_000, 300_000, 1_800_000, 7_200_000, 21_600_000] as const
@@ -68,6 +76,19 @@ const header = (eventType: string, eventId: string, timestamp: number, signature
   'x-kanban-signature': signature,
 })
 
+/** A delivering row whose claim timestamp is past its lease belongs to a dead worker; reclaim it. */
+async function reclaimExpired(db: Database, now: number): Promise<void> {
+  const cutoff = now - DELIVERY_LEASE_MS
+  await db.run(
+    `UPDATE webhook_deliveries
+        SET status = 'pending', claimed_at = NULL, updated_at = ?1,
+            next_attempt_at = CASE WHEN next_attempt_at > ?1 THEN ?1 ELSE next_attempt_at END,
+            error = COALESCE(error, 'delivery lease expired')
+      WHERE status = 'delivering' AND COALESCE(claimed_at, updated_at) <= ?2`,
+    [now, cutoff],
+  )
+}
+
 async function dueJobs(db: Database, now: number, limit: number): Promise<DeliveryJob[]> {
   const rows = await db.all<{
     delivery_id: string
@@ -112,13 +133,15 @@ export async function dispatchDue(
   options: { now?: number; limit?: number; fetchImpl?: typeof fetch; allowPrivate?: boolean } = {},
 ): Promise<DispatchResult> {
   const now = options.now ?? Date.now()
+  await reclaimExpired(db, now)
   const jobs = await dueJobs(db, now, Math.max(1, Math.min(options.limit ?? 25, 100)))
   const request = options.fetchImpl ?? fetch
   const result: DispatchResult = { delivered: 0, failed: 0, retried: 0 }
 
   for (const job of jobs) {
     const claimed = await db.run(
-      "UPDATE webhook_deliveries SET status = 'delivering', updated_at = ?1 WHERE id = ?2 AND status = 'pending'",
+      `UPDATE webhook_deliveries SET status = 'delivering', claimed_at = ?1, updated_at = ?1
+        WHERE id = ?2 AND status = 'pending' AND next_attempt_at <= ?1`,
       [now, job.deliveryId],
     )
     if (claimed.changes === 0) continue
@@ -130,11 +153,12 @@ export async function dispatchDue(
       // exactly the shape of an SSRF attempt.
       const destination = webhookDestinationProblem(job.url, { allowPrivate: options.allowPrivate })
       if (destination) {
-        await db.run(
-          "UPDATE webhook_deliveries SET status = 'failed', attempts = ?1, error = ?2, updated_at = ?3 WHERE id = ?4",
-          [job.attempts + 1, `refused destination: ${destination}`, now, job.deliveryId],
+        const refused = await db.run(
+          `UPDATE webhook_deliveries SET status = 'failed', attempts = ?1, error = ?2, updated_at = ?3, claimed_at = NULL
+            WHERE id = ?4 AND status = 'delivering' AND claimed_at = ?5`,
+          [job.attempts + 1, `refused destination: ${destination}`, now, job.deliveryId, now],
         )
-        result.failed++
+        if (refused.changes > 0) result.failed++
         continue
       }
 
@@ -166,36 +190,42 @@ export async function dispatchDue(
       await response.body?.cancel().catch(() => {})
       const attempts = job.attempts + 1
       if (response.ok) {
-        await db.run(
-          "UPDATE webhook_deliveries SET status = 'delivered', attempts = ?1, response_status = ?2, error = NULL, updated_at = ?3 WHERE id = ?4",
-          [attempts, response.status, now, job.deliveryId],
+        const delivered = await db.run(
+          `UPDATE webhook_deliveries
+              SET status = 'delivered', attempts = ?1, response_status = ?2, error = NULL, updated_at = ?3, claimed_at = NULL
+            WHERE id = ?4 AND status = 'delivering' AND claimed_at = ?5`,
+          [attempts, response.status, now, job.deliveryId, now],
         )
-        result.delivered++
+        if (delivered.changes > 0) result.delivered++
         continue
       }
 
       // The receiver is saying the endpoint itself is gone. A retry would only be noise.
       if (response.status === 410) {
-        await db.batch([
-          {
-            sql: "UPDATE webhook_endpoints SET active = 0, disabled_reason = 'endpoint answered 410 Gone' WHERE id = ?1",
-            params: [job.endpointId],
-          },
-          {
-            sql: "UPDATE webhook_deliveries SET status = 'failed', attempts = ?1, response_status = 410, error = 'endpoint answered 410 Gone', updated_at = ?2 WHERE id = ?3",
-            params: [attempts, now, job.deliveryId],
-          },
-        ])
-        result.failed++
+        const gone = await db.run(
+          `UPDATE webhook_deliveries
+              SET status = 'failed', attempts = ?1, response_status = 410,
+                  error = 'endpoint answered 410 Gone', updated_at = ?2, claimed_at = NULL
+            WHERE id = ?3 AND status = 'delivering' AND claimed_at = ?4`,
+          [attempts, now, job.deliveryId, now],
+        )
+        if (gone.changes > 0) {
+          await db.run(
+            "UPDATE webhook_endpoints SET active = 0, disabled_reason = 'endpoint answered 410 Gone' WHERE id = ?1",
+            [job.endpointId],
+          )
+          result.failed++
+        }
         continue
       }
 
       const exhausted = attempts >= MAX_ATTEMPTS
       const next = now + (BACKOFF_MS[Math.min(attempts - 1, BACKOFF_MS.length - 1)] ?? BACKOFF_MS[0])
-      await db.run(
+      const recorded = await db.run(
         `UPDATE webhook_deliveries
-            SET status = ?1, attempts = ?2, response_status = ?3, error = ?4, next_attempt_at = ?5, updated_at = ?6
-          WHERE id = ?7`,
+            SET status = ?1, attempts = ?2, response_status = ?3, error = ?4, next_attempt_at = ?5,
+                updated_at = ?6, claimed_at = NULL
+          WHERE id = ?7 AND status = 'delivering' AND claimed_at = ?8`,
         [
           exhausted ? 'failed' : 'pending',
           attempts,
@@ -204,23 +234,28 @@ export async function dispatchDue(
           next,
           now,
           job.deliveryId,
+          now,
         ],
       )
-      if (exhausted) result.failed++
-      else result.retried++
+      if (recorded.changes > 0) {
+        if (exhausted) result.failed++
+        else result.retried++
+      }
     } catch (error) {
       const attempts = job.attempts + 1
       const exhausted = attempts >= MAX_ATTEMPTS
       const next = now + (BACKOFF_MS[Math.min(attempts - 1, BACKOFF_MS.length - 1)] ?? BACKOFF_MS[0])
       const message = error instanceof Error ? error.message.slice(0, 500) : 'delivery failed'
-      await db.run(
+      const recorded = await db.run(
         `UPDATE webhook_deliveries
-            SET status = ?1, attempts = ?2, error = ?3, next_attempt_at = ?4, updated_at = ?5
-          WHERE id = ?6`,
-        [exhausted ? 'failed' : 'pending', attempts, message, next, now, job.deliveryId],
+            SET status = ?1, attempts = ?2, error = ?3, next_attempt_at = ?4, updated_at = ?5, claimed_at = NULL
+          WHERE id = ?6 AND status = 'delivering' AND claimed_at = ?7`,
+        [exhausted ? 'failed' : 'pending', attempts, message, next, now, job.deliveryId, now],
       )
-      if (exhausted) result.failed++
-      else result.retried++
+      if (recorded.changes > 0) {
+        if (exhausted) result.failed++
+        else result.retried++
+      }
     }
   }
   return result
@@ -280,7 +315,7 @@ export async function retryDelivery(db: Database, workspaceId: string, deliveryI
   )
   if (!row) return false
   await db.run(
-    "UPDATE webhook_deliveries SET status = 'pending', next_attempt_at = ?1, error = NULL, updated_at = ?1 WHERE id = ?2",
+    "UPDATE webhook_deliveries SET status = 'pending', next_attempt_at = ?1, error = NULL, updated_at = ?1, claimed_at = NULL WHERE id = ?2",
     [now, deliveryId],
   )
   return true

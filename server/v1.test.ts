@@ -15,7 +15,8 @@ import type { Database } from './db'
 import { fromSqlite } from './sqlite'
 import { writeWorkspace } from './workspace/write'
 import { readWorkspace } from './workspace/read'
-import { boardView, compactItem, listBoards, listItems, type ItemFilters } from './operations'
+import { addNote, boardView, compactItem, listBoards, listItems, listObjectives, listPeople, type ItemFilters, type OpCaller } from './operations'
+import { objectiveRollup } from '../src/domain/derive'
 import { searchHits } from '../src/domain/search'
 import { cardReferenceMarkdown } from '../src/domain/references'
 import { STRESS_BOARD_ID, stressBoard } from '../src/domain/stressBoard'
@@ -31,6 +32,17 @@ function database(): Database {
     db.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'))
   }
   return fromSqlite(db)
+}
+
+/** Hold every batch briefly, so two concurrent requests finish their reads before either commits. */
+function delayed(db: Database, ms = 40): Database {
+  return {
+    ...db,
+    batch: async (statements) => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      return db.batch(statements)
+    },
+  }
 }
 
 const CARDS = 'f-cards'
@@ -112,8 +124,12 @@ const cookieOf = (response: Response) =>
 
 type Init = RequestInit & { bearer?: string }
 
-async function world(env: Record<string, string> = {}, options: { empty?: boolean; workspace?: Workspace } = {}) {
-  const db = database()
+async function world(
+  env: Record<string, string> = {},
+  options: { empty?: boolean; workspace?: Workspace; delay?: number } = {},
+) {
+  const base = database()
+  const db = options.delay ? delayed(base, options.delay) : base
   const initial =
     options.workspace ?? (options.empty ? { ...seeded(), boards: [], flows: [], lanes: [], items: [], placements: [] } : seeded())
   await writeWorkspace(db, initial, 'workspace')
@@ -845,6 +861,145 @@ describe('writing', () => {
     expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM items WHERE title = 'Once'")).toEqual({ n: 1 })
   })
 
+  it('answers concurrent identical keyed creates once, with the same item', async () => {
+    const { signIn, token, db } = await world({}, { delay: 40 })
+    const person = await signIn('editor@example.com', 'editor')
+    const writer = await token(person, ['items:write', 'items:read', 'boards:read'], 'writer')
+    const send = () =>
+      writer.call('/items', {
+        method: 'POST',
+        headers: { 'idempotency-key': 'create-race-same' },
+        body: body({ boardId: 'b-1', title: 'Only once', typeId: 't-card' }),
+      })
+
+    const answers = await Promise.all([send(), send()])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 201])
+    const parsed = await Promise.all(
+      answers.map((answer) => answer.json() as Promise<{ item: { id: string; title: string; rev: number } }>),
+    )
+    expect(new Set(parsed.map((entry) => entry.item.id)).size).toBe(1)
+    const id = parsed[0].item.id
+    expect(parsed.map(({ item }) => ({ id: item.id, title: item.title, rev: item.rev }))).toEqual([
+      { id, title: 'Only once', rev: 1 },
+      { id, title: 'Only once', rev: 1 },
+    ])
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM items WHERE title = 'Only once'")).toEqual({ n: 1 })
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM changes WHERE item_id = ?1', [id])).toEqual({ n: 1 })
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM item_log WHERE item_id = ?1', [id])).toEqual({ n: 1 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM applied_writes WHERE key = 'create-race-same'")).toEqual({
+      n: 1,
+    })
+  })
+
+  it('refuses a different body racing under one create key, writes only the winner, and answers its retry', async () => {
+    const { signIn, token, db } = await world({}, { delay: 40 })
+    const person = await signIn('editor@example.com', 'editor')
+    const writer = await token(person, ['items:write', 'items:read', 'boards:read'], 'writer')
+    const key = 'create-race-different'
+    const send = (id: string, title: string) =>
+      writer.call('/items', {
+        method: 'POST',
+        headers: { 'idempotency-key': key },
+        body: body({ id, boardId: 'b-1', title, typeId: 't-card' }),
+      })
+
+    const answers = await Promise.all([send('race-left', 'Left'), send('race-right', 'Right')])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409])
+    const rows = await db.all<{ id: string; title: string }>(
+      "SELECT id, title FROM items WHERE id IN ('race-left', 'race-right')",
+    )
+    expect(rows).toHaveLength(1)
+    const stored = rows[0]
+    expect(['Left', 'Right']).toContain(stored.title)
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM changes WHERE item_id = ?1', [stored.id])).toEqual({ n: 1 })
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM item_log WHERE item_id = ?1', [stored.id])).toEqual({ n: 1 })
+    expect(await db.all('SELECT id FROM placements WHERE item_id = ?1', [stored.id])).toHaveLength(1)
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM applied_writes WHERE key = ?1', [key])).toEqual({ n: 1 })
+
+    const refused = answers.find((answer) => answer.status === 409)!
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe('idempotency_conflict')
+
+    const loser = stored.title === 'Left' ? ['race-right', 'Right'] : ['race-left', 'Left']
+    expect((await send(loser[0] as string, loser[1] as string)).status).toBe(409)
+    expect(await db.all("SELECT id, title FROM items WHERE id IN ('race-left', 'race-right')")).toEqual(rows)
+
+    const retry = await send(stored.id, stored.title)
+    expect(retry.status).toBe(200)
+    expect(((await retry.json()) as { item: { id: string } }).item.id).toBe(stored.id)
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM changes WHERE item_id = ?1', [stored.id])).toEqual({ n: 1 })
+  })
+
+  it('answers concurrent identical keyed updates once, with no second revision or history row', async () => {
+    const { signIn, token, db } = await world({}, { delay: 40 })
+    const person = await signIn('editor@example.com', 'editor')
+    const writer = await token(person, ['items:write', 'items:read', 'boards:read'], 'writer')
+    const send = () =>
+      writer.call('/items/i-1', {
+        method: 'PATCH',
+        headers: { 'idempotency-key': 'update-race-same' },
+        body: body({ baseRev: 1, title: 'Only once' }),
+      })
+
+    const answers = await Promise.all([send(), send()])
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200])
+    const parsed = await Promise.all(answers.map((answer) => answer.json() as Promise<{ item: { rev: number; title: string } }>))
+    expect(parsed.map(({ item }) => ({ rev: item.rev, title: item.title }))).toEqual([
+      { rev: 2, title: 'Only once' },
+      { rev: 2, title: 'Only once' },
+    ])
+    expect(await db.get("SELECT title, rev FROM items WHERE id = 'i-1'")).toEqual({ title: 'Only once', rev: 2 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM changes WHERE item_id = 'i-1' AND rev = 2")).toEqual({
+      n: 1,
+    })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM item_log WHERE item_id = 'i-1'")).toEqual({ n: 1 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM applied_writes WHERE key = 'update-race-same'")).toEqual({
+      n: 1,
+    })
+  })
+
+  it('refuses a different body under one update key, concurrently and after the winner, changing nothing', async () => {
+    const { signIn, token, db } = await world({}, { delay: 40 })
+    const person = await signIn('editor@example.com', 'editor')
+    const writer = await token(person, ['items:write', 'items:read', 'boards:read'], 'writer')
+    const key = 'update-race-different'
+    const send = (title: string) =>
+      writer.call('/items/i-1', {
+        method: 'PATCH',
+        headers: { 'idempotency-key': key },
+        body: body({ baseRev: 1, title }),
+      })
+
+    const answers = await Promise.all([send('Left'), send('Right')])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+    const stored = await db.get<{ title: string; rev: number }>("SELECT title, rev FROM items WHERE id = 'i-1'")
+    expect(stored?.rev).toBe(2)
+    expect(['Left', 'Right']).toContain(stored?.title)
+    const winner = stored!.title
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM changes WHERE item_id = 'i-1' AND rev = 2")).toEqual({
+      n: 1,
+    })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM item_log WHERE item_id = 'i-1'")).toEqual({ n: 1 })
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM applied_writes WHERE key = ?1', [key])).toEqual({ n: 1 })
+
+    const refused = answers.find((answer) => answer.status === 409)!
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe('idempotency_conflict')
+
+    const loser = winner === 'Left' ? 'Right' : 'Left'
+    expect((await send(loser)).status).toBe(409)
+    expect(await db.get("SELECT title, rev FROM items WHERE id = 'i-1'")).toEqual(stored)
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM item_log WHERE item_id = 'i-1'")).toEqual({ n: 1 })
+
+    const retry = await send(winner)
+    expect(retry.status).toBe(200)
+    expect(((await retry.json()) as { item: { rev: number; title: string } }).item).toMatchObject({
+      rev: 2,
+      title: winner,
+    })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM changes WHERE item_id = 'i-1' AND rev = 2")).toEqual({
+      n: 1,
+    })
+  })
+
   it('refuses a stale revision with the item, so a script can retry from the truth', async () => {
     const { signIn, token } = await world()
     const person = await signIn('editor@example.com', 'editor')
@@ -1303,5 +1458,144 @@ describe('the workspace vocabulary', () => {
     const stale = await writer.call('/vocabulary', { method: 'PUT', body: body({ ...document, rev: document.rev }) })
     expect(stale.status).toBe(409)
     expect(await stale.json()).toMatchObject({ error: { code: 'revision_conflict', details: { rev: 1 } } })
+  })
+})
+
+describe('compound operations roll back whole', () => {
+  it('rolls a note, its audit row and its board activity back together when the write fails', async () => {
+    const base = database()
+    await writeWorkspace(base, seeded(), 'workspace')
+    await base.run("INSERT INTO users (id, name, email) VALUES ('u-admin', 'Admin', 'admin@example.com')")
+    let breakOn = ''
+    const db: Database = {
+      ...base,
+      batch: async (statements) =>
+        base.batch(
+          statements.map((entry) =>
+            breakOn && entry.sql.includes(breakOn)
+              ? { sql: 'SELECT * FROM table_that_does_not_exist', params: [] }
+              : entry,
+          ),
+        ),
+    }
+    const caller = {
+      db,
+      workspaceId: 'workspace',
+      user: { id: 'u-admin', name: 'Admin', email: 'admin@example.com', role: 'admin', instanceRole: 'admin' },
+      tokenId: 'tok-test',
+      tokenName: 'agent',
+      scopes: ['items:write'],
+      role: 'admin',
+    } as unknown as OpCaller
+
+    // The board-activity insert runs after the note and its audit row; failing there must undo all.
+    breakOn = 'INSERT INTO board_activity'
+    await expect(addNote(caller, 'i-1', { text: 'Should roll back' })).rejects.toThrow()
+    expect(await base.get<{ n: number }>("SELECT COUNT(*) AS n FROM item_log WHERE item_id = 'i-1' AND kind = 'noted'")).toEqual({ n: 0 })
+    expect(await base.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'api.write' AND json_extract(data, '$.operation') = 'item.note'")).toEqual({ n: 0 })
+    expect(await base.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_activity')).toEqual({ n: 0 })
+
+    breakOn = ''
+    const retried = await addNote(caller, 'i-1', { text: 'Landed once' })
+    expect(retried.ok).toBe(true)
+    expect(await base.get<{ n: number }>("SELECT COUNT(*) AS n FROM item_log WHERE item_id = 'i-1' AND kind = 'noted'")).toEqual({ n: 1 })
+    expect(await base.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'api.write' AND json_extract(data, '$.operation') = 'item.note'")).toEqual({ n: 1 })
+    expect(await base.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_activity')).toEqual({ n: 1 })
+  })
+})
+
+describe('paged collections stay bounded', () => {
+  it('pages people and objectives in SQL, with objective completeness matching the full graph', async () => {
+    const base = database()
+    await writeWorkspace(base, seeded(), 'workspace')
+    await base.run("INSERT INTO users (id, name, email) VALUES ('u-admin', 'Admin', 'admin@example.com')")
+    await base.batch([
+      ...Array.from({ length: 120 }, (_, index) => ({
+        sql: "INSERT INTO people (id, workspace_id, name, avatar_url) VALUES (?1, 'workspace', ?2, NULL)",
+        params: [`p-${String(index).padStart(3, '0')}`, `Person ${index}`],
+      })),
+      { sql: "INSERT INTO periods (id, name, start, end, workspace_id) VALUES ('per-1', 'Q1', '2026-01-01', '2026-03-31', 'workspace')", params: [] },
+      ...Array.from({ length: 55 }, (_, index) => ({
+        sql: `INSERT INTO objectives (id, title, period_id, status, workspace_id, position)
+              VALUES (?1, ?2, 'per-1', 'active', 'workspace', ?3)`,
+        params: [`o-${String(index).padStart(2, '0')}`, `Objective ${index}`, index],
+      })),
+      {
+        sql: "INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES ('attr-1', 'attribution', 'o-00', 'i-1', 'workspace')",
+        params: [],
+      },
+    ])
+    let reads = 0
+    let rows = 0
+    const watched: Database = {
+      ...base,
+      all: async <T = Record<string, unknown>>(sql: string, params?: unknown[]) => {
+        reads++
+        const result = await base.all<T>(sql, params)
+        rows += result.length
+        return result
+      },
+      get: async <T = Record<string, unknown>>(sql: string, params?: unknown[]) => {
+        reads++
+        return base.get<T>(sql, params)
+      },
+    }
+    const caller = {
+      db: watched,
+      workspaceId: 'workspace',
+      user: { id: 'u-admin', name: 'Admin', email: 'admin@example.com', role: 'admin', instanceRole: 'admin' },
+      tokenId: 'tok-test',
+      scopes: ['boards:read', 'items:read', 'people:read'],
+      role: 'admin',
+    } as unknown as OpCaller
+
+    reads = 0
+    const firstPeople = await listPeople(caller, { limit: 10 })
+    expect(firstPeople.ok && firstPeople.value.data).toHaveLength(10)
+    expect(firstPeople.ok && firstPeople.value.nextCursor).toBeTruthy()
+    expect(reads).toBe(1)
+    const allPeople: string[] = []
+    let peopleCursor: string | null = firstPeople.ok ? firstPeople.value.nextCursor : null
+    allPeople.push(...(firstPeople.ok ? firstPeople.value.data.map((person) => person.id) : []))
+    while (peopleCursor) {
+      const next = await listPeople(caller, { limit: 10, cursor: peopleCursor })
+      if (!next.ok) throw new Error('expected people page')
+      allPeople.push(...next.value.data.map((person) => person.id))
+      peopleCursor = next.value.nextCursor
+    }
+    expect(allPeople).toHaveLength(120)
+    expect(new Set(allPeople).size).toBe(120)
+    expect(allPeople).toEqual([...allPeople].sort())
+
+    const full = await readWorkspace(base, 'workspace', { history: false })
+    const graph = { items: full.items, edges: full.edges, links: full.links, placements: full.placements, lanes: full.lanes }
+    reads = 0
+    rows = 0
+    const firstObjectives = await listObjectives(caller, { limit: 10 })
+    expect(firstObjectives.ok && firstObjectives.value.data).toHaveLength(10)
+    expect(firstObjectives.ok && firstObjectives.value.nextCursor).toBeTruthy()
+    expect(reads).toBeLessThanOrEqual(8)
+    expect(rows).toBeLessThanOrEqual(30)
+    if (!firstObjectives.ok) throw new Error('expected objective page')
+    const firstPage = firstObjectives.value
+    expect(firstPage.data[0]).toMatchObject({
+      id: 'o-00',
+      period: { id: 'per-1', name: 'Q1', start: '2026-01-01', end: '2026-03-31' },
+    })
+    expect((firstPage.data[0] as { completeness: unknown }).completeness).toEqual(objectiveRollup('o-00', graph))
+    expect((firstPage.data[1] as { completeness: unknown }).completeness).toBeNull()
+
+    const second = await listObjectives(caller, { limit: 10, cursor: firstPage.nextCursor! })
+    if (!second.ok) throw new Error('expected objective page')
+    expect(second.value.data[0]).toMatchObject({ id: 'o-10' })
+    const seen: string[] = []
+    let cursor: string | null = null
+    do {
+      const page = await listObjectives(caller, { limit: 10, ...(cursor ? { cursor } : {}) })
+      if (!page.ok) throw new Error('expected objective page')
+      seen.push(...page.value.data.map((objective) => (objective as { id: string }).id))
+      cursor = page.value.nextCursor
+    } while (cursor)
+    expect(seen).toEqual(Array.from({ length: 55 }, (_, index) => `o-${String(index).padStart(2, '0')}`))
   })
 })

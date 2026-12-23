@@ -377,6 +377,65 @@ describe('appending history without a revision', () => {
     expect((await db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?1', ['i-1']))!.rev).toBe(before)
   })
 
+  it('stamps the caller on an appended move, and refuses notes or other kinds from this door', async () => {
+    const db = database()
+    await writeWorkspace(db, seeded(), 'workspace')
+    const { cookie } = await signedIn(db)
+
+    const forged = entry('e-forged-move', 1_700_000_005_000, {
+      by: 'u-grace',
+      via: 'Fake Bot',
+      fromStage: 'backlog',
+      boardId: 'b-1',
+    })
+    expect((await append(db, cookie, 'i-1', [forged])).status).toBe(200)
+
+    const stored = (await readItemLog(db, 'i-1', 'workspace'))?.entries.find((e) => e.id === 'e-forged-move')
+    expect(stored).toMatchObject({ by: 'u-ada', toStage: 'done' })
+    expect(stored?.via).toBeUndefined()
+
+    const event = await db.get<{ actor_id: string; payload: string }>(
+      "SELECT actor_id, payload FROM outbound_events WHERE type = 'item.moved' ORDER BY seq DESC LIMIT 1",
+    )
+    expect(event?.actor_id).toBe('u-ada')
+    expect(JSON.parse(event!.payload).actorId).toBe('u-ada')
+
+    const outboxBefore = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM outbound_events'))!.n
+    const fakeNote = {
+      id: 'e-fake-note',
+      at: 1_700_000_006_000,
+      kind: 'noted',
+      note: '@Grace sees this',
+      by: 'u-grace',
+      mentions: ['u-grace'],
+    }
+    expect((await append(db, cookie, 'i-1', [fakeNote])).status).toBe(422)
+    expect(
+      (
+        await append(db, cookie, 'i-1', [
+          { id: 'e-fake-created', at: 1_700_000_007_000, kind: 'created', by: 'u-grace' },
+        ])
+      ).status,
+    ).toBe(422)
+
+    const page = await readItemLog(db, 'i-1', 'workspace')
+    expect(page?.entries.some((e) => e.id === 'e-fake-note' || e.id === 'e-fake-created')).toBe(false)
+    expect(await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM outbound_events')).toEqual({ n: outboxBefore })
+    expect(await readNotes(db, 'workspace', { q: '@Grace sees this' })).toEqual([])
+  })
+
+  it('refuses an appended move naming a board that belongs to another workspace', async () => {
+    const db = database()
+    await db.run("INSERT INTO workspaces (id, name) VALUES ('other', 'Other')")
+    await db.run(
+      "INSERT INTO boards (id, name, band, description, position, workspace_id) VALUES ('b-theirs', 'Theirs', 'team', '', 0, 'other')",
+    )
+    await writeWorkspace(db, seeded(), 'workspace')
+    const { cookie } = await signedIn(db)
+    expect((await append(db, cookie, 'i-1', [entry('e-foreign-board', 1_700_000_005_000, { boardId: 'b-theirs' })])).status).toBe(404)
+    expect((await readItemLog(db, 'i-1', 'workspace'))?.entries.some((e) => e.id === 'e-foreign-board')).toBe(false)
+  })
+
   it('refuses a malformed entry rather than storing half of one', async () => {
     const db = database()
     await writeWorkspace(db, seeded(), 'workspace')

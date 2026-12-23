@@ -1153,7 +1153,12 @@ the drawer on **Relationships** with the same scoped lens.
 
 ### Requirement: Summary initiative cards omit the item-count line
 
-At **Summary** detail an initiative card SHALL show its progress bar and percentage and SHALL NOT show a text line counting the items below it. The title SHALL share its row with the top-right marks, and the percentage SHALL sit beside the progress bar, so the face has no empty header row and no separate percentage row. The progress bar SHALL keep its accessible counts, and the drawer's hierarchy reading SHALL keep its item count.
+At **Summary** detail an initiative card SHALL show its progress bar and percentage and SHALL NOT
+show a text line counting the items below it. The title SHALL share its row with the top-right
+marks, and the percentage SHALL sit beside the progress bar, so the face has no empty header row
+and no separate percentage row. The progress bar SHALL keep its accessible counts, and the
+drawer's hierarchy reading SHALL keep percentage, done-of-total and stage counts without an
+item-count line.
 
 #### Scenario: An initiative card at Summary
 
@@ -1165,7 +1170,8 @@ At **Summary** detail an initiative card SHALL show its progress bar and percent
 #### Scenario: The drawer's hierarchy reading
 
 - **WHEN** the person opens that initiative's Relationships tab
-- **THEN** the hierarchy reading still states the count of items below it
+- **THEN** the hierarchy reading still shows the percentage, done-of-total and stage counts
+- **AND** it draws no separate “N items below it” line
 
 ### Requirement: Board actions live in the board's secondary bar
 
@@ -1861,11 +1867,11 @@ the meta top-level column names.
 
 ### Requirement: Coordination boards use the team board secondary-bar order
 
-On a wide window, a program or portfolio board's secondary bar SHALL order its controls like a
-team board: Detail and Connections first, then its design actions at the right, with **Save** and
-**Cancel** replacing those design actions during edit mode. Where offered, **Edit objectives**
-SHALL sit before **Board settings**. Permissions and the controls a board offers SHALL NOT
-change.
+On a wide window, a program board's secondary bar SHALL follow the team order: Detail and
+Connections first, then design actions, with **Save** and **Cancel** replacing them in edit mode.
+Where offered, **Edit objectives** precedes **Board settings**. A portfolio board SHALL order
+Detail, **Edit objectives** where offered and **Board settings**. Permissions and offers SHALL
+NOT change.
 
 #### Scenario: A program board
 
@@ -1876,7 +1882,8 @@ change.
 #### Scenario: A portfolio board
 
 - **WHEN** a person opens a portfolio board on a wide window
-- **THEN** Detail and Connections precede Edit objectives
+- **THEN** no Connections control is drawn
+- **AND** Detail precedes Edit objectives
 - **AND** Edit objectives precedes Board settings
 
 #### Scenario: Entering edit mode
@@ -2105,3 +2112,33 @@ targets SHALL keep their tap floor.
 
 - **WHEN** a person enters Edit layout
 - **THEN** Save and Cancel are the same height as the other bar controls
+
+### Requirement: The Linked boards header states only its roll-up count
+
+On a program board, the **Linked boards** header SHALL state only how many boards roll up there.
+It SHALL NOT repeat that each band is in its own initiatives flow; each linked band keeps its
+own **Initiatives flow** badge and **Open board** action.
+
+#### Scenario: Reading Linked boards
+
+- **WHEN** a person opens a program board with linked boards
+- **THEN** the Linked boards header counts the boards rolling up there
+- **AND** it does not say "each in its own initiatives flow"
+
+### Requirement: Relationships omits supplementary helper copy
+
+In the drawer's **Relationships** tab, planned dates, dependencies and card mentions SHALL show
+only their headings, counts and records. They SHALL NOT include explanatory paragraphs or
+instructional empty text about target windows, due dates, links not blocking, how waiting links
+are made, typing `#`, or mentions being context. An empty relationship group SHALL read **Nothing.**
+
+#### Scenario: Planned dates
+
+- **WHEN** a person opens Relationships for an initiative with planned dates
+- **THEN** the planned and actual date rows are shown without an explanatory paragraph below them
+
+#### Scenario: Empty dependencies and mentions
+
+- **WHEN** an item has no dependencies or card mentions
+- **THEN** each empty group shows **Nothing.**
+- **AND** no disclaimer or instruction sentence is drawn beneath the groups

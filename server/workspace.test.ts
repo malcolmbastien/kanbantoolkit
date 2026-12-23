@@ -18,7 +18,7 @@ import { readGraph, readWorkspace } from './workspace/read'
 import { acquire, LEASE_MS, lockOf, release } from './workspace/locks'
 import type { Board, BoardFlow, BoardTemplate, Item, Lane } from '../src/domain/types'
 import type { Workspace } from './workspace/types'
-import { writeWorkspace } from './workspace/write'
+import { writeItemAndPlacements, writeWorkspace } from './workspace/write'
 import { REQUIRED_SCHEMA } from './workspace/schema'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
@@ -49,6 +49,17 @@ async function signedIn(db: Database, id = 'u-ada', member = true): Promise<{ co
 function instance(db: Database) {
   const app = createApp({ database: () => db, clientIp: () => '203.0.113.7' })
   return (path: string, init?: RequestInit) => app.request(path, init, {})
+}
+
+/** Hold every batch briefly, so two concurrent requests read the same revision before either commits. */
+function delayed(db: Database, ms = 25): Database {
+  return {
+    ...db,
+    batch: async (statements) => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      return db.batch(statements)
+    },
+  }
 }
 
 /** A database that remembers every statement a request made, for counting reads. */
@@ -374,8 +385,7 @@ describe('writing the board design', () => {
     ...over,
   })
 
-  async function designer(role: 'admin' | 'editor' | 'viewer' = 'admin') {
-    const db = database()
+  async function designer(role: 'admin' | 'editor' | 'viewer' = 'admin', db = database()) {
     await writeWorkspace(db, { ...workspace, boards: [], flows: [], lanes: [], placements: [] }, 'workspace')
     const { cookie } = await signedIn(db)
     if (role !== 'admin') await db.run('UPDATE workspace_members SET role = ?1 WHERE user_id = ?2', [role, 'u-ada'])
@@ -503,6 +513,31 @@ describe('writing the board design', () => {
     expect(await stale.json()).toMatchObject({ rev: rev + 1 })
   })
 
+  it('commits one of two designs sharing a revision, and rolls the loser back', async () => {
+    const { put, request, cookie, rev } = await designer('admin', delayed(database()))
+    const design = (name: string) => ({
+      boards: [board({ name })],
+      flows: [flow()],
+      lanes: [lane()],
+      placements: [],
+    })
+    const answers = await Promise.all([
+      put({ rev, design: design('First') }),
+      put({ rev, design: design('Second') }),
+    ])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+    const loser = answers.find((answer) => answer.status === 409)!
+    expect(await loser.json()).toMatchObject({ rev: rev + 1 })
+
+    const body = (await (await request('/api/workspace', { headers: { cookie } })).json()) as Workspace & {
+      structureRev: number
+    }
+    expect(body.structureRev).toBe(rev + 1)
+    expect(body.boards.map((entry) => entry.name).sort()).toEqual(
+      [answers[0].status === 200 ? 'First' : 'Second'].sort(),
+    )
+  })
+
   it('skips a placement whose card the server has not met yet, and keeps the rest', async () => {
     const { put, rev } = await designer()
     const response = await put({
@@ -542,8 +577,7 @@ describe('writing one item', () => {
     ...over,
   })
 
-  async function writer() {
-    const db = database()
+  async function writer(db = database()) {
     const { cookie } = await signedIn(db)
     const request = instance(db)
     const patch = (id: string, body: unknown, signed = true) =>
@@ -840,9 +874,264 @@ describe('writing one item', () => {
     expect(stored.title).toBe('Once')
   })
 
+  it('lands one of two identical keyed updates racing under one key, and adds no second revision', async () => {
+    const { db, patch } = await writer(delayed(database()))
+    const created = { id: 'l-created', at: 1_700_000_000_001, kind: 'created' as const }
+    await patch('i-card', { baseRev: 0, item: card({ title: 'Initial', log: [created] }) })
+
+    const change = {
+      baseRev: 1,
+      item: card({
+        title: 'Once',
+        rev: 1,
+        log: [created, { id: 'l-edited', at: 1_700_000_000_002, kind: 'edited' as const }],
+      }),
+      key: 'same-key',
+    }
+    const answers = await Promise.all([patch('i-card', change), patch('i-card', change)])
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200])
+
+    expect(await db.get("SELECT title, rev FROM items WHERE id = 'i-card'")).toEqual({ title: 'Once', rev: 2 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM changes WHERE item_id = 'i-card' AND rev = 2")).toEqual({
+      n: 1,
+    })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM item_log WHERE item_id = 'i-card'")).toEqual({ n: 2 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM applied_writes WHERE key = 'same-key'")).toEqual({ n: 1 })
+  })
+
+  it('refuses a different payload under one key, concurrently and after the winner, changing nothing', async () => {
+    const { db, patch } = await writer(delayed(database()))
+    const created = { id: 'l-created', at: 1_700_000_000_001, kind: 'created' as const }
+    await patch('i-card', { baseRev: 0, item: card({ title: 'Initial', log: [created] }) })
+
+    const change = (title: string) => ({
+      baseRev: 1,
+      item: card({
+        title,
+        rev: 1,
+        log: [created, { id: `l-${title}`, at: 1_700_000_000_002, kind: 'edited' as const }],
+      }),
+      key: 'different-key',
+    })
+    const answers = await Promise.all([patch('i-card', change('Left')), patch('i-card', change('Right'))])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+
+    const stored = await db.get<{ title: string; rev: number }>("SELECT title, rev FROM items WHERE id = 'i-card'")
+    expect(stored?.rev).toBe(2)
+    expect(['Left', 'Right']).toContain(stored?.title)
+    const winner = stored!.title
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM changes WHERE item_id = 'i-card' AND rev = 2")).toEqual({
+      n: 1,
+    })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM item_log WHERE item_id = 'i-card'")).toEqual({ n: 2 })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM applied_writes WHERE key = 'different-key'")).toEqual({
+      n: 1,
+    })
+
+    // The winning payload replays without writing; the other stays refused and writes nothing.
+    const replay = await patch('i-card', change(winner))
+    expect(replay.status).toBe(200)
+    expect(((await replay.json()) as { item: Item }).item.rev).toBe(2)
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM changes WHERE item_id = 'i-card' AND rev = 2")).toEqual({
+      n: 1,
+    })
+
+    const loser = winner === 'Left' ? 'Right' : 'Left'
+    const refused = await patch('i-card', change(loser))
+    expect(refused.status).toBe(409)
+    expect(((await refused.json()) as { error: string }).error).toContain('idempotency key')
+    expect(await db.get("SELECT title, rev FROM items WHERE id = 'i-card'")).toEqual(stored)
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM item_log WHERE item_id = 'i-card'")).toEqual({ n: 2 })
+  })
+
+  it('attributes ordinary writes to the caller, and keeps creation metadata on edits', async () => {
+    const { db, patch } = await writer()
+    const created = await patch('i-card', {
+      baseRev: 0,
+      item: card({
+        title: 'Made',
+        createdAt: 111,
+        createdById: 'u-other',
+        criteriaChecks: [{ criterionId: 'k1', at: 11, by: 'u-other' }],
+        log: [
+          { id: 'l-created', at: 12, kind: 'created', by: 'u-other', via: 'Forged Bot' },
+          { id: 'l-note', at: 13, kind: 'noted', note: 'Written', by: 'u-other', via: 'Forged Bot', mentions: ['u-other'] },
+        ],
+      }),
+    })
+    expect(created.status).toBe(200)
+    const made = ((await created.json()) as { item: Item }).item
+    expect(made).toMatchObject({ createdById: 'u-ada', createdAt: 111 })
+    expect(made.criteriaChecks).toEqual([{ criterionId: 'k1', at: 11, by: 'u-ada' }])
+    expect(made.log).toEqual([
+      { id: 'l-created', at: 12, kind: 'created', by: 'u-ada' },
+      { id: 'l-note', at: 13, kind: 'noted', note: 'Written', by: 'u-ada' },
+    ])
+
+    const edited = await patch('i-card', {
+      baseRev: 1,
+      item: card({
+        rev: 1,
+        title: 'Edited',
+        createdAt: 999,
+        createdById: 'u-someone-else',
+        criteriaChecks: [
+          { criterionId: 'k1', at: 11, by: 'u-someone-else' },
+          { criterionId: 'k2', at: 14, by: 'u-someone-else' },
+        ],
+        log: [
+          { id: 'l-created', at: 12, kind: 'created', by: 'u-other' },
+          { id: 'l-note', at: 13, kind: 'noted', note: 'Written', by: 'u-ada' },
+          { id: 'l-note2', at: 15, kind: 'noted', note: 'Second', by: 'u-someone-else', via: 'Fake Bot', mentions: ['u-other'] },
+        ],
+      }),
+    })
+    expect(edited.status).toBe(200)
+    const changed = ((await edited.json()) as { item: Item }).item
+    expect(changed).toMatchObject({ createdById: 'u-ada', createdAt: 111 })
+    expect(changed.criteriaChecks).toEqual([
+      { criterionId: 'k1', at: 11, by: 'u-ada' },
+      { criterionId: 'k2', at: 14, by: 'u-ada' },
+    ])
+    expect(changed.log).toEqual([
+      { id: 'l-created', at: 12, kind: 'created', by: 'u-ada' },
+      { id: 'l-note', at: 13, kind: 'noted', note: 'Written', by: 'u-ada' },
+      { id: 'l-note2', at: 15, kind: 'noted', note: 'Second', by: 'u-ada' },
+    ])
+    expect(await db.get("SELECT created_by_id, created_at FROM items WHERE id = 'i-card'")).toEqual({
+      created_by_id: 'u-ada',
+      created_at: 111,
+    })
+    expect(await db.get("SELECT by_user, via, mentions FROM item_log WHERE item_id = 'i-card' AND id = 'l-note2'")).toEqual({
+      by_user: 'u-ada',
+      via: null,
+      mentions: null,
+    })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbound_events WHERE type = 'item.noted' AND actor_id = 'u-ada'")).toEqual({
+      n: 1,
+    })
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbound_events WHERE type = 'item.noted'")).toEqual({
+      n: 1,
+    })
+  })
+
+  it('refuses rewriting stored history, and keeps the original words and author', async () => {
+    const { db, patch } = await writer()
+    await patch('i-card', {
+      baseRev: 0,
+      item: card({
+        log: [
+          { id: 'l-created', at: 1, kind: 'created' },
+          { id: 'l-note', at: 2, kind: 'noted', note: 'Original' },
+        ],
+      }),
+    })
+    const rewrite = await patch('i-card', {
+      baseRev: 1,
+      item: card({ rev: 1, title: 'Edited', log: [{ id: 'l-note', at: 2, kind: 'noted', note: 'Rewritten' }] }),
+    })
+    expect(rewrite.status).toBe(409)
+    expect(await db.get("SELECT title, rev FROM items WHERE id = 'i-card'")).toEqual({ title: 'A card', rev: 1 })
+    expect(await db.get("SELECT note, by_user FROM item_log WHERE item_id = 'i-card' AND id = 'l-note'")).toEqual({
+      note: 'Original',
+      by_user: 'u-ada',
+    })
+  })
+
+  it('refuses a history event the edit did not perform, and emits no move', async () => {
+    const { db, patch } = await writer()
+    await patch('i-card', { baseRev: 0, item: card({ log: [{ id: 'l-created', at: 1, kind: 'created' }] }) })
+    const fake = await patch('i-card', {
+      baseRev: 1,
+      item: card({
+        rev: 1,
+        title: 'Edited',
+        log: [
+          { id: 'l-created', at: 1, kind: 'created' },
+          { id: 'l-move', at: 2, kind: 'moved', fromStage: 'backlog', toStage: 'done', toLaneId: 'l-done', boardId: 'b-1' },
+        ],
+      }),
+    })
+    expect(fake.status).toBe(422)
+    expect(await db.get("SELECT title, rev FROM items WHERE id = 'i-card'")).toEqual({ title: 'A card', rev: 1 })
+    expect(await db.all("SELECT id FROM item_log WHERE item_id = 'i-card' ORDER BY at, id")).toEqual([{ id: 'l-created' }])
+    expect(await db.all("SELECT id FROM outbound_events WHERE type = 'item.moved'")).toEqual([])
+
+    const fakeCreated = await patch('i-card', {
+      baseRev: 1,
+      item: card({
+        rev: 1,
+        title: 'Edited',
+        log: [
+          { id: 'l-created', at: 1, kind: 'created' },
+          { id: 'l-created-2', at: 2, kind: 'created' },
+        ],
+      }),
+    })
+    expect(fakeCreated.status).toBe(422)
+  })
+
   it('will not write without a session', async () => {
     const { patch } = await writer()
     expect((await patch('i-card', { baseRev: 0, item: card() }, false)).status).toBe(401)
+  })
+
+  it('commits one of two item edits sharing a base revision, and keeps one history entry', async () => {
+    const { db, patch } = await writer(delayed(database()))
+    const firstItem = card({
+      title: 'First',
+      log: [{ id: 'l-first', at: 1_700_000_000_001, kind: 'created' }],
+    })
+    const secondItem = card({
+      title: 'Second',
+      log: [{ id: 'l-second', at: 1_700_000_000_001, kind: 'created' }],
+    })
+    const answers = await Promise.all([
+      patch('i-card', { baseRev: 0, item: firstItem }),
+      patch('i-card', { baseRev: 0, item: secondItem }),
+    ])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+    const stored = await db.get<{ title: string; rev: number }>("SELECT title, rev FROM items WHERE id = 'i-card'")
+    expect(stored).toMatchObject({ rev: 1 })
+    expect(['First', 'Second']).toContain(stored?.title)
+    expect(await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM changes WHERE item_id = 'i-card'")).toEqual({ n: 1 })
+    expect(await db.all<{ id: string }>("SELECT id FROM item_log WHERE item_id = 'i-card'")).toEqual([
+      { id: stored?.title === 'First' ? 'l-first' : 'l-second' },
+    ])
+  })
+
+  it('rolls back an item and its old parent edge when the new edge cannot be written', async () => {
+    const base = database()
+    const { patch } = await writer(base)
+    expect((await patch('i-card', { baseRev: 0, item: card({ title: 'Original' }) })).status).toBe(200)
+    await base.run(
+      "INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES ('e-old', 'decomposition', 'i-old', 'i-card', 'workspace')",
+    )
+    const faulty: Database = {
+      ...base,
+      batch: (statements) =>
+        base.batch(
+          statements.map((statement) =>
+            statement.sql.startsWith('INSERT INTO edges')
+              ? { sql: 'SELECT * FROM table_that_does_not_exist', params: [] }
+              : statement,
+          ),
+        ),
+    }
+    const next: Item = {
+      id: 'i-card',
+      title: 'Changed',
+      typeId: 't-card',
+      createdAt: 1_700_000_000_000,
+      rev: 2,
+    }
+    await expect(
+      writeItemAndPlacements(faulty, next, [], 'workspace', { baseRev: 1, parentId: 'i-new-parent' }),
+    ).rejects.toThrow(/no such table/)
+    expect(await base.get("SELECT title, rev FROM items WHERE id = 'i-card'")).toEqual({ title: 'Original', rev: 1 })
+    expect(await base.all("SELECT id, from_id FROM edges WHERE to_id = 'i-card'")).toEqual([
+      { id: 'e-old', from_id: 'i-old' },
+    ])
   })
 })
 
@@ -897,6 +1186,42 @@ describe('the change feed', () => {
     const body = (await first.json()) as { changes: unknown[]; cursor: number }
     expect(body.changes).toHaveLength(50)
     expect(body.cursor).toBe(50)
+  })
+
+  it('does not rewrite the roster on repeated polls, and syncs a real profile change once', async () => {
+    const base = database()
+    const { cookie } = await signedIn(base)
+    const rosterWrites: string[] = []
+    const rosterSql = /\b(?:INSERT\s+INTO|UPDATE)\s+people\b/i
+    const db: Database = {
+      ...base,
+      run: async (sql, params) => {
+        if (rosterSql.test(sql)) rosterWrites.push(sql)
+        return base.run(sql, params)
+      },
+      batch: async (statements) => {
+        for (const statement of statements) if (rosterSql.test(statement.sql)) rosterWrites.push(statement.sql)
+        return base.batch(statements)
+      },
+    }
+    const request = instance(db)
+    const poll = () => request('/api/workspace/changes?since=0', { headers: { cookie } })
+
+    // The first read creates the member's missing roster row; identical polls after it write nothing.
+    expect((await poll()).status).toBe(200)
+    expect(rosterWrites).toHaveLength(1)
+    rosterWrites.length = 0
+    for (let index = 0; index < 3; index++) expect((await poll()).status).toBe(200)
+    expect(rosterWrites).toEqual([])
+
+    // A real name change reaches the roster on the next read, once, and later polls stay quiet.
+    await base.run("UPDATE users SET name = 'Ada Lovelace' WHERE id = 'u-ada'")
+    expect((await poll()).status).toBe(200)
+    expect(rosterWrites).toHaveLength(1)
+    expect(await base.get("SELECT name FROM people WHERE id = 'u-ada'")).toEqual({ name: 'Ada Lovelace' })
+    rosterWrites.length = 0
+    expect((await poll()).status).toBe(200)
+    expect(rosterWrites).toEqual([])
   })
 
   it('is behind the session', async () => {
@@ -958,6 +1283,41 @@ describe('importing a workspace', () => {
     expect(body.users.map((person) => person.id)).toContain('u-ada')
     expect(body.users.length).toBeGreaterThanOrEqual(1)
     expect(body.placements).toHaveLength(1)
+  })
+
+  it('keeps historical authorship from the administrator’s import', async () => {
+    const { db, import: send, read } = await importer()
+    const historic = {
+      ...slice,
+      items: [
+        {
+          id: 'i-hist',
+          title: 'From before',
+          typeId: 't-card',
+          createdAt: 123,
+          createdById: 'u-old',
+          criteriaChecks: [{ criterionId: 'k1', at: 5, by: 'u-old' }],
+          log: [
+            { id: 'l-old', at: 4, kind: 'created', by: 'u-old', via: 'Old Agent' },
+            { id: 'l-old-note', at: 6, kind: 'noted', note: 'Old words', by: 'u-old', via: 'Old Agent' },
+          ],
+        },
+      ],
+      placements: [{ id: 'p-hist', boardId: 'b-new', itemId: 'i-hist', laneId: 'l-new' }],
+    }
+    expect((await send(historic)).status).toBe(200)
+    const body = (await (await read()).json()) as Workspace
+    const stored = body.items.find((item) => item.id === 'i-hist')
+    expect(stored).toMatchObject({
+      createdById: 'u-old',
+      createdAt: 123,
+      criteriaChecks: [{ criterionId: 'k1', at: 5, by: 'u-old' }],
+    })
+    expect(await db.get("SELECT by_user, via, note FROM item_log WHERE item_id = 'i-hist' AND id = 'l-old-note'")).toEqual({
+      by_user: 'u-old',
+      via: 'Old Agent',
+      note: 'Old words',
+    })
   })
 
   it('will not replace a workspace that already has a board', async () => {
@@ -1308,8 +1668,7 @@ describe('writing the workspace vocabulary', () => {
     keyResults: [{ id: 'k-1', objectiveId: 'o-1', title: 'Every member can sign in' }],
   })
 
-  async function writer(role: 'admin' | 'editor' | 'viewer' = 'admin') {
-    const db = database()
+  async function writer(role: 'admin' | 'editor' | 'viewer' = 'admin', db = database()) {
     // Boards and placements are the design's business; only the words are written here.
     await writeWorkspace(db, { ...workspace, boards: [], flows: [], lanes: [], placements: [] }, 'workspace')
     const { cookie } = await signedIn(db)
@@ -1396,6 +1755,27 @@ describe('writing the workspace vocabulary', () => {
     const stale = await put({ rev, ...vocabulary() })
     expect(stale.status).toBe(409)
     expect(((await stale.json()) as { rev: number }).rev).toBe(rev + 1)
+  })
+
+  it('commits one of two vocabulary documents sharing a revision, and rolls the loser back', async () => {
+    const { put, read, rev } = await writer('admin', delayed(database()))
+    const first = vocabulary()
+    first.objectives = first.objectives.map((objective) => ({ ...objective, title: 'First objective' }))
+    const second = vocabulary()
+    second.objectives = second.objectives.map((objective) => ({ ...objective, title: 'Second objective' }))
+    const answers = await Promise.all([
+      put({ rev, ...first }),
+      put({ rev, ...second }),
+    ])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+    const loser = answers.find((answer) => answer.status === 409)!
+    expect(await loser.json()).toMatchObject({ rev: rev + 1 })
+
+    const body = await read()
+    expect(body.vocabularyRev).toBe(rev + 1)
+    expect(['First objective', 'Second objective']).toContain(
+      body.objectives.find((objective) => objective.id === 'o-1')?.title,
+    )
   })
 
   it('answers a document that changes nothing without writing, and without a new revision', async () => {

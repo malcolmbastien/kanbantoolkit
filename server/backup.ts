@@ -11,10 +11,10 @@
  * the workspace (R5), and it is what a drill compares against.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { REQUIRED_SCHEMA } from './workspace/schema'
+import { REQUIRED_SCHEMA } from './workspace/schema.ts'
 
 export interface Backup {
   path: string
@@ -54,6 +54,78 @@ export function prune(directory: string, keepDays: number, now = new Date()): st
   return removed
 }
 
+/** The sidecars a live WAL database keeps beside its main file. */
+const SIDECARS = ['-wal', '-shm'] as const
+
+function removeSidecars(path: string): void {
+  for (const suffix of SIDECARS) rmSync(`${path}${suffix}`, { force: true })
+}
+
+/**
+ * Make the existing database a standalone file before it is kept as the previous copy.
+ *
+ * A WAL database's newest committed pages live in `-wal` until a checkpoint. Copying only the main
+ * file would preserve a database older than the one that was actually running, so fold the WAL into
+ * the main file first; the copy then needs no sidecars of its own.
+ */
+function checkpointForKeep(path: string): void {
+  const db = new DatabaseSync(path)
+  try {
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * Replace one database file with another, consistently accounting for WAL sidecars.
+ *
+ * `keep` copies the outgoing database there first, checkpointed so the preserved copy is
+ * self-contained. The destination's old `-wal`/`-shm` files are then removed before the replacement
+ * arrives: leaving them behind would let SQLite replay the old database's pages over the new file.
+ * `move` renames the source (staging a restore) instead of copying it (restoring from a backup), so
+ * callers never leave two live copies of a staged file behind.
+ */
+export function replaceDatabase(input: { from: string; to: string; keep?: string; move?: boolean }): void {
+  if (!existsSync(input.from)) throw new Error(`no backup at ${input.from}`)
+  mkdirSync(dirname(input.to), { recursive: true })
+  if (input.keep && existsSync(input.to)) {
+    checkpointForKeep(input.to)
+    copyFileSync(input.to, input.keep)
+    removeSidecars(input.keep)
+  }
+  removeSidecars(input.to)
+  if (input.move) renameSync(input.from, input.to)
+  else copyFileSync(input.from, input.to)
+  removeSidecars(input.to)
+}
+
+/**
+ * Apply a restore staged beside the database, when the operator asked for it.
+ *
+ * The staged upload was verified when it was written. Applying it is a boot-time job because a
+ * restore replaces the open file; this helper only moves it into place through the same replacement
+ * path the CLI uses, preserving the outgoing database first.
+ */
+export function applyPendingRestore(
+  databasePath: string,
+  options: { confirm?: boolean; now?: Date } = {},
+): { applied: boolean; pending: string; previous?: string } {
+  const pending = join(dirname(databasePath), 'pending-restore.db')
+  if (databasePath === ':memory:' || !existsSync(pending)) return { applied: false, pending }
+  if (!options.confirm) return { applied: false, pending }
+
+  const now = options.now ?? new Date()
+  const previous = join(dirname(databasePath), `pre-restore-${stamp(now)}.db`)
+  replaceDatabase({
+    from: pending,
+    to: databasePath,
+    keep: existsSync(databasePath) ? previous : undefined,
+    move: true,
+  })
+  return { applied: true, pending, ...(existsSync(previous) ? { previous } : {}) }
+}
+
 export function backupDatabase(input: {
   from: string
   directory: string
@@ -91,12 +163,9 @@ export function restoreDatabase(input: { from: string; to: string; force?: boole
     throw new Error(`refusing to overwrite ${input.to} — pass --force if that is what you mean`)
   }
 
-  mkdirSync(dirname(input.to), { recursive: true })
-  // WAL keeps recent pages beside the database. A restore replaces the database itself, so the
-  // old sidecars must go with it — otherwise SQLite reads the previous write-ahead log over the
-  // new file and reports a schema that never existed together.
-  for (const suffix of ['-wal', '-shm']) rmSync(`${input.to}${suffix}`, { force: true })
-  copyFileSync(input.from, input.to)
+  // Replace through the one helper that clears stale WAL sidecars; a backup restore keeps the
+  // source backup file itself, so it copies rather than moving it.
+  replaceDatabase({ from: input.from, to: input.to })
 
   // Verify the file that was written, not the one that was read.
   const db = new DatabaseSync(input.to, { readOnly: true })

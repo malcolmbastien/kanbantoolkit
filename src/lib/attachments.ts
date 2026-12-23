@@ -46,12 +46,37 @@ export async function fetchAttachments(itemId: string): Promise<Attachment[]> {
   return body.data as Attachment[]
 }
 
-/** Every file in the workspace, newest first, for the read-only Files view. */
-export async function fetchWorkspaceAttachments(): Promise<Attachment[]> {
+export interface WorkspaceAttachmentPage {
+  data: Attachment[]
+  nextCursor: string | null
+  total: number
+  totalSize: number
+  workspaceTotal: number
+  workspaceTotalSize: number
+}
+
+/** A page of the workspace's files, newest first, with search done by the server. */
+export async function fetchWorkspaceAttachments(
+  options: { limit?: number; cursor?: string | null; q?: string } = {},
+): Promise<WorkspaceAttachmentPage> {
   if (!attachmentsHosted()) throw unavailable()
-  const body = await apiFetch<{ data?: unknown }>(`${base}/attachments`)
+  const params = new URLSearchParams()
+  if (options.limit !== undefined) params.set('limit', String(options.limit))
+  if (options.cursor) params.set('cursor', options.cursor)
+  if (options.q?.trim()) params.set('q', options.q.trim())
+  const query = params.toString()
+  const body = await apiFetch<Partial<WorkspaceAttachmentPage> & { data?: unknown }>(
+    `${base}/attachments${query ? `?${query}` : ''}`,
+  )
   if (!body || !Array.isArray(body.data)) throw unavailable()
-  return body.data as Attachment[]
+  return {
+    data: body.data as Attachment[],
+    nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null,
+    total: typeof body.total === 'number' ? body.total : body.data.length,
+    totalSize: typeof body.totalSize === 'number' ? body.totalSize : 0,
+    workspaceTotal: typeof body.workspaceTotal === 'number' ? body.workspaceTotal : body.data.length,
+    workspaceTotalSize: typeof body.workspaceTotalSize === 'number' ? body.workspaceTotalSize : 0,
+  }
 }
 
 export async function uploadAttachment(itemId: string, file: File): Promise<Attachment> {

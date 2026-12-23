@@ -109,8 +109,10 @@ published in a file anyone can read is not a secret. Without it `docker compose 
 prints the line that names the variable, then the container exits. Generate it once and keep it.
 Changing it corrupts nothing; the addresses already hashed stop matching.
 
-**Set `PUBLIC_URL` to the https address** when a proxy is in front — see [tls.md](tls.md). Without
-it, the session cookie is issued for whatever the request's origin was, which behind a proxy is http.
+**Set `PUBLIC_URL` to the https origin** when a proxy is in front — see [tls.md](tls.md). Production
+requires it (the Compose default is the loopback trial address); without a configured origin the
+process refuses to start rather than build authentication links from the request host or issue a
+non-Secure cookie behind a proxy.
 
 ## Upgrading
 

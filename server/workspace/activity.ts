@@ -9,7 +9,8 @@
  * was deleted without remembering which one.
  */
 
-import type { Database } from '../db'
+import type { Database, Statement } from '../db'
+import { commitGuarded } from '../db'
 import type { BoardActivityEvent, BoardActivityKind } from '../../src/domain/types'
 
 export const BOARD_ACTIVITY_PAGE = 50
@@ -17,7 +18,7 @@ export const BOARD_ACTIVITY_MAX = 100
 const SUMMARY_MAX = 300
 const ID_MAX = 100
 
-const KINDS = new Set<BoardActivityKind>([
+export const BOARD_ACTIVITY_KINDS = new Set<BoardActivityKind>([
   'card.created',
   'card.updated',
   'card.deleted',
@@ -108,6 +109,154 @@ export async function readBoardActivity(
   }
 }
 
+export interface BoardActivityInsert {
+  id: string
+  workspaceId: string
+  boardId: string
+  at: number
+  actorId: string
+  via?: string
+  kind: BoardActivityKind
+  itemId?: string
+  summary?: string
+}
+
+/**
+ * The one insert shape for a board event. `ignoreDuplicates` is the guarded claim's form: a chosen
+ * id that already exists changes no row, and the caller's unit rolls back rather than rewriting the
+ * original event. Server-derived rows use a plain insert so a collision fails the whole write.
+ */
+export function boardActivityInsertStatement(
+  input: BoardActivityInsert,
+  options: { ignoreDuplicates?: boolean } = {},
+): Statement {
+  return {
+    sql: `${options.ignoreDuplicates ? 'INSERT OR IGNORE' : 'INSERT'} INTO board_activity
+            (id, workspace_id, board_id, at, actor_id, via, kind, item_id, summary)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+    params: [
+      input.id.slice(0, ID_MAX),
+      input.workspaceId,
+      input.boardId,
+      input.at,
+      input.actorId,
+      input.via ?? null,
+      input.kind,
+      input.itemId ?? null,
+      input.summary ?? null,
+    ],
+  }
+}
+
+export type BoardActivityWriteResult =
+  | { ok: true; event: BoardActivityEvent }
+  | { ok: false; reason: 'invalid' | 'conflict' | 'not_found' }
+
+type Ownership = 'missing' | 'owned' | 'elsewhere'
+
+/** Whether an item id is in this workspace, and on this board when it has placements at all. */
+async function itemOwnership(db: Database, itemId: string, workspaceId: string, boardId: string): Promise<Ownership> {
+  const item = await db.get<{ workspace_id: string }>('SELECT workspace_id FROM items WHERE id = ?1', [itemId])
+  if (!item) return 'missing'
+  if (item.workspace_id !== workspaceId) return 'elsewhere'
+  const placements = await db.all<{ board_id: string }>(
+    'SELECT board_id FROM placements WHERE workspace_id = ?1 AND item_id = ?2',
+    [workspaceId, itemId],
+  )
+  if (placements.length === 0) return 'owned'
+  return placements.some((placement) => placement.board_id === boardId) ? 'owned' : 'elsewhere'
+}
+
+/**
+ * Validate and write one event, saying why when it is refused so the route can choose its status.
+ *
+ * The actor, clock and token name are the caller's arguments — never fields read from the event.
+ * A duplicate id is a conflict and changes nothing, including no redaction; the insert and the
+ * deletion's reference clearing are one guarded transaction.
+ */
+export async function writeBoardActivityDetailed(
+  db: Database,
+  workspaceId: string,
+  boardId: string,
+  input: { event?: unknown; redactItemId?: unknown },
+  actorId: string,
+  via?: string,
+): Promise<BoardActivityWriteResult> {
+  if (!(await boardExists(db, boardId, workspaceId))) return { ok: false, reason: 'not_found' }
+
+  const raw = input.event
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'invalid' }
+  const event = raw as Record<string, unknown>
+  const id = typeof event.id === 'string' ? event.id.slice(0, ID_MAX) : ''
+  const kind = typeof event.kind === 'string' ? (event.kind as BoardActivityKind) : undefined
+  if (!id || !kind || !BOARD_ACTIVITY_KINDS.has(kind)) return { ok: false, reason: 'invalid' }
+  if (event.boardId !== undefined && event.boardId !== boardId) return { ok: false, reason: 'invalid' }
+
+  // The client names the item, never a title or a snapshot. A deleted event may not name one at all.
+  let itemId: string | undefined
+  if (CARD_KINDS.has(kind) && kind !== 'card.deleted') {
+    itemId = typeof event.itemId === 'string' && event.itemId ? event.itemId.slice(0, ID_MAX) : undefined
+    if (!itemId) return { ok: false, reason: 'invalid' }
+    if ((await itemOwnership(db, itemId, workspaceId, boardId)) === 'elsewhere') return { ok: false, reason: 'not_found' }
+  }
+
+  const summary = kind === 'board.updated'
+    ? typeof event.summary === 'string'
+      ? event.summary.trim().slice(0, SUMMARY_MAX)
+      : ''
+    : undefined
+  if (kind === 'board.updated' && !summary) return { ok: false, reason: 'invalid' }
+
+  const supplied = input.redactItemId
+  if (supplied !== undefined && supplied !== null && typeof supplied !== 'string') {
+    return { ok: false, reason: 'invalid' }
+  }
+  const redactItemId = typeof supplied === 'string' && supplied ? supplied.slice(0, ID_MAX) : undefined
+  if (redactItemId && kind !== 'card.deleted') return { ok: false, reason: 'invalid' }
+  if (redactItemId && (await itemOwnership(db, redactItemId, workspaceId, boardId)) === 'elsewhere') {
+    return { ok: false, reason: 'not_found' }
+  }
+
+  const at = Date.now()
+  const claim = boardActivityInsertStatement(
+    {
+      id,
+      workspaceId,
+      boardId,
+      at,
+      actorId,
+      ...(via ? { via } : {}),
+      kind,
+      ...(itemId ? { itemId } : {}),
+      ...(summary ? { summary } : {}),
+    },
+    { ignoreDuplicates: true },
+  )
+  const following: Statement[] = []
+  if (kind === 'card.deleted' && redactItemId) {
+    following.push({
+      sql: 'UPDATE board_activity SET item_id = NULL WHERE workspace_id = ?1 AND board_id = ?2 AND item_id = ?3',
+      params: [workspaceId, boardId, redactItemId],
+    })
+  }
+
+  if (!(await commitGuarded(db, claim, following))) return { ok: false, reason: 'conflict' }
+
+  return {
+    ok: true,
+    event: {
+      id,
+      boardId,
+      at,
+      actorId,
+      ...(via ? { via } : {}),
+      kind,
+      ...(itemId ? { itemId } : {}),
+      ...(summary ? { summary } : {}),
+    },
+  }
+}
+
 /**
  * Write one event. `redactItemId` is the id of a card that has just been deleted: it is used only
  * to clear the reference from earlier rows, then forgotten. The deletion event itself stores no
@@ -121,63 +270,6 @@ export async function writeBoardActivity(
   actorId: string,
   via?: string,
 ): Promise<BoardActivityEvent | undefined> {
-  const raw = input.event
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
-  const event = raw as Record<string, unknown>
-  const id = typeof event.id === 'string' ? event.id.slice(0, ID_MAX) : ''
-  const kind = typeof event.kind === 'string' ? (event.kind as BoardActivityKind) : undefined
-  if (!id || !kind || !KINDS.has(kind)) return undefined
-  if (event.boardId !== undefined && event.boardId !== boardId) return undefined
-
-  // The client names the item, never a title or a snapshot. A deleted event may not name one at all.
-  const itemId = kind === 'card.deleted'
-    ? undefined
-    : typeof event.itemId === 'string' && event.itemId
-      ? event.itemId
-      : undefined
-  if (CARD_KINDS.has(kind) && kind !== 'card.deleted' && !itemId) return undefined
-
-  const summary = kind === 'board.updated'
-    ? typeof event.summary === 'string'
-      ? event.summary.trim().slice(0, SUMMARY_MAX)
-      : ''
-    : undefined
-  if (kind === 'board.updated' && !summary) return undefined
-
-  const at = Date.now()
-  const statements: { sql: string; params: unknown[] }[] = []
-  if (kind === 'card.deleted' && typeof input.redactItemId === 'string' && input.redactItemId) {
-    statements.push({
-      sql: 'UPDATE board_activity SET item_id = NULL WHERE workspace_id = ?1 AND board_id = ?2 AND item_id = ?3',
-      params: [workspaceId, boardId, input.redactItemId.slice(0, ID_MAX)],
-    })
-  }
-
-  statements.push({
-    sql: `INSERT INTO board_activity (id, workspace_id, board_id, at, actor_id, via, kind, item_id, summary)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-     ON CONFLICT (id) DO UPDATE SET
-       at = excluded.at,
-       actor_id = excluded.actor_id,
-       via = excluded.via,
-       kind = excluded.kind,
-       item_id = excluded.item_id,
-       summary = excluded.summary
-     WHERE board_activity.workspace_id = excluded.workspace_id
-       AND board_activity.board_id = excluded.board_id`,
-    params: [id, workspaceId, boardId, at, actorId, via ?? null, kind, itemId ?? null, summary ?? null],
-  })
-  // The redaction and the anonymous row land together: a crash between them would leave earlier
-  // events naming a card the stream now says was deleted.
-  await db.batch(statements)
-  return {
-    id,
-    boardId,
-    at,
-    actorId,
-    ...(via ? { via } : {}),
-    kind,
-    ...(itemId ? { itemId } : {}),
-    ...(summary ? { summary } : {}),
-  }
+  const result = await writeBoardActivityDetailed(db, workspaceId, boardId, input, actorId, via)
+  return result.ok ? result.event : undefined
 }

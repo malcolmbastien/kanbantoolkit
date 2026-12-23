@@ -153,7 +153,9 @@ judged before it is opened.*
 
 The **Connections** toggle in the secondary bar draws the board's relationships over the work.
 Turning it on or off is a reading of the board, not a click away from the card being read: it does
-not close the open drawer or clear a selection.
+not close the open drawer or clear a selection. A portfolio board never offers the toggle or the
+drawer's card-scoped button and draws no connections between initiatives: its focus is how
+initiatives roll up to objectives.
 
 - **Hierarchy** — a parent → child decomposition edge, as a solid blue string with a circle where
   it leaves the parent and an arrow at the child.
@@ -286,9 +288,10 @@ when it is long, and an untyped card leaves no blank band for the missing chip.
   edge. Relationships has no separate **Parent** section and no parent or objective controls: the
   **Parent** selector in Overview is where a parent or objective is chosen, and its **No parent**
   clears either. A card's selector lists initiatives only; an initiative's also lists objectives. The work below follows. For
-  an initiative it reads the work below — progress, the four stages, the risks the health and
-  attention rules find, and the planned and actual dates — before the direct children. A flag chip narrows the child
-  list to the branches that carry it, with **All children** to reset. A card's Relationships shows its
+  an initiative **Progress below** is a detailed view of the progress bar — its percentage, item
+  and stage counts and the waiting/working/finished split, followed by the planned and actual
+  dates — before the direct children; risks and warnings stay in the drawer's warning summary
+  rather than repeating as filters here. A card's Relationships shows its
   own chain and dependencies, and no **Breaks down into** section: only an initiative can be a parent,
   so a card never breaks down into anything. A dependency links two items and
   says one waits for the other. It runs **across** the hierarchy, never along it: a card cannot wait on
@@ -443,18 +446,14 @@ below is done.
 
 An initiative's **Relationships** tab reads its work below in this order:
 
-- **Progress below** shows the item count, the four stage counts, the percentage and the
-  `done of total` count, with a bar that carries no meaning on its own — the numbers beside it do.
-  **Waiting** is Backlog plus Not Started, **Working** is In Progress, and **Finished** is Done.
-- Risk chips under **Progress below** carry the risks among the items below without a heading:
-  blocked, waiting, unowned, stale, overdue, due soon, late start, still-uncommitted Backlog work,
-  and discarded work. They sit directly above the children they narrow; **All children** restores
-  the list. The counts are the rules' own counts, so the Overview warning row, the card badges and
-  this summary cannot disagree.
-- **Breaks down into** follows those chips immediately: the direct children as one flat list in
-  stage order, with no stage sub-sections or leading dots. Each row names its issue type and
-  wears a badge for its current status. A risk chip narrows this list to the branches that carry
-  it.
+- **Progress below** is the detailed view of the progress bar: the percentage, the `done of
+  total` count and the four stage counts, with a bar that carries no meaning on its own — the
+  numbers beside it do. It shows no separate item-count line, grouped waiting/working/finished
+  text, warning or risk chips, or child-list filter; risks stay in the drawer's warning summary
+  and on the cards themselves.
+- **Breaks down into** follows immediately: the direct children as one flat list in stage order,
+  with no stage sub-sections or leading dots. Each row puts its title above its issue type and
+  kind, matching the chain, and wears a badge for its current status. Every direct child is always listed.
 - **Planned dates** follows the children and is the envelope over their target windows: the
   earliest target start and the latest target finish, beside the initiative's own target start
   and end. If only some items carry a date the panel says so — `8 of 12 dated` — rather than
@@ -465,10 +464,10 @@ An initiative's **Relationships** tab reads its work below in this order:
   only when every item below is done and every one carries a resolved stamp; otherwise it says **Not
   finished**.
 
-<img src="img/guide/hierarchy-reading.webp" alt="An initiative's Relationships tab with Progress below, its risk chips, the flat direct-children list with status badges and Planned dates" width="420">
+<img src="img/guide/hierarchy-reading.webp" alt="An initiative's Relationships tab with Progress below, the flat direct-children list with status badges and Planned dates" width="420">
 
-*The hierarchy reading: the items' progress, the risks they carry, and the plan beside the work.
-The direct children stay below, and a flag narrows them to the branch that carries it.*
+*The hierarchy reading: the detailed progress reading, the whole direct-children list below, and
+the plan beside it.*
 
 ### Roll-up and automatic movement
 

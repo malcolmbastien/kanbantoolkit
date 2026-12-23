@@ -10,6 +10,7 @@
  */
 
 import type { Provider } from '../config'
+import { deadline } from '../deadline'
 
 /** An address the instance will not admit. Deliberately indistinguishable from an unknown one. */
 export class NotAdmitted extends Error {
@@ -28,6 +29,9 @@ export class AuthError extends Error {
     this.status = status
   }
 }
+
+/** How long the issuer has to answer the token exchange and userinfo, together, in milliseconds. */
+export const OIDC_TIMEOUT_MS = 10_000
 
 const encoder = new TextEncoder()
 
@@ -75,7 +79,7 @@ export function authorizeUrl(
 
 export async function exchangeCode(
   provider: Provider,
-  input: { code: string; verifier: string; redirectUri: string },
+  input: { code: string; verifier: string; redirectUri: string; signal?: AbortSignal },
 ): Promise<string> {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
@@ -86,18 +90,24 @@ export async function exchangeCode(
     code_verifier: input.verifier,
   })
 
-  const response = await fetch(provider.tokenEndpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-    body,
-  })
-  if (!response.ok) throw new AuthError('the provider refused the code')
+  const own = input.signal ? undefined : deadline(OIDC_TIMEOUT_MS)
+  try {
+    const response = await fetch(provider.tokenEndpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body,
+      signal: input.signal ?? own!.signal,
+    })
+    if (!response.ok) throw new AuthError('the provider refused the code')
 
-  const token = (await response.json()) as { access_token?: unknown }
-  if (typeof token.access_token !== 'string' || !token.access_token) {
-    throw new AuthError('the provider returned no access token')
+    const token = (await response.json()) as { access_token?: unknown }
+    if (typeof token.access_token !== 'string' || !token.access_token) {
+      throw new AuthError('the provider returned no access token')
+    }
+    return token.access_token
+  } finally {
+    own?.cancel()
   }
-  return token.access_token
 }
 
 export interface Profile {
@@ -118,25 +128,35 @@ function text(value: unknown): string {
  * provider that vouchsafes neither gives no address at all. An address the issuer will not vouch for
  * is not accepted, because the address is what joins two doors to one person.
  */
-export async function profile(provider: Provider, accessToken: string): Promise<Profile> {
-  const response = await fetch(provider.userinfoEndpoint, {
-    headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
-  })
-  if (!response.ok) throw new AuthError('the provider did not say who this is')
+export async function profile(
+  provider: Provider,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<Profile> {
+  const own = signal ? undefined : deadline(OIDC_TIMEOUT_MS)
+  try {
+    const response = await fetch(provider.userinfoEndpoint, {
+      headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
+      signal: signal ?? own!.signal,
+    })
+    if (!response.ok) throw new AuthError('the provider did not say who this is')
 
-  const raw = (await response.json()) as Record<string, unknown>
-  const subject = text(raw.sub)
-  const email = (text(raw.email) || text(raw.preferred_username)).toLowerCase()
-  if (!subject) throw new AuthError('the provider named nobody')
-  if (!email) throw new AuthError('the provider gave no address')
+    const raw = (await response.json()) as Record<string, unknown>
+    const subject = text(raw.sub)
+    const email = (text(raw.email) || text(raw.preferred_username)).toLowerCase()
+    if (!subject) throw new AuthError('the provider named nobody')
+    if (!email) throw new AuthError('the provider gave no address')
 
-  return {
-    subject,
-    email,
-    // A claim that is not there is not a promise. Linking by address, admitting a domain and
-    // matching an invitation all read this, so only an explicit `true` from the issuer counts;
-    // absent and `false` are both "not verified" (task 263).
-    emailVerified: raw.email_verified === true,
-    name: text(raw.name) || email,
+    return {
+      subject,
+      email,
+      // A claim that is not there is not a promise. Linking by address, admitting a domain and
+      // matching an invitation all read this, so only an explicit `true` from the issuer counts;
+      // absent and `false` are both "not verified" (task 263).
+      emailVerified: raw.email_verified === true,
+      name: text(raw.name) || email,
+    }
+  } finally {
+    own?.cancel()
   }
 }

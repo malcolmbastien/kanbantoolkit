@@ -29,8 +29,18 @@ function cookie(response: Response | Promise<Response>): string {
   return `fl_session=${header.match(/fl_session=([^;]+)/)?.[1] ?? ''}`
 }
 
-async function world() {
-  const db = database()
+/** Hold batches briefly so concurrent requests pass their pre-checks before either writes. */
+function delayed(db: Database, ms = 40): Database {
+  return {
+    ...db,
+    batch: async (statements) => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      return db.batch(statements)
+    },
+  }
+}
+
+async function world(db = database()) {
   const app = createApp({ database: () => db, clientIp: () => '203.0.113.7' })
   const request = (path: string, init?: RequestInit) => app.request(path, init, { AUTH_DEV: '1' })
 
@@ -51,6 +61,76 @@ async function world() {
 
   return { db, request, dev, adminCookie: cookie(admin), otherCookie: cookie(other), id }
 }
+
+async function twoAdmins() {
+  const setup = await world(delayed(database()))
+  const ada = await setup.id('ada@example.com')
+  const grace = await setup.id('grace@example.com')
+  await setup.db.run("UPDATE instance_members SET role = 'admin' WHERE user_id = ?1", [grace])
+  await setup.db.run(
+    `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('workspace', ?1, 'admin')
+     ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = 'admin'`,
+    [grace],
+  )
+  return { ...setup, ada, grace }
+}
+
+describe('concurrent administrator transitions', () => {
+  it('keeps one active administrator when two admins deactivate each other', async () => {
+    const { db, request, adminCookie, otherCookie, ada, grace } = await twoAdmins()
+    const deactivate = (target: string, cookie: string) =>
+      request(`/api/admin/users/${target}/deactivate`, { method: 'POST', headers: { cookie } })
+
+    const answers = await Promise.all([deactivate(grace, adminCookie), deactivate(ada, otherCookie)])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([204, 409])
+    expect(
+      await db.get(
+        "SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id WHERE m.role = 'admin' AND u.status = 'active'",
+      ),
+    ).toEqual({ n: 1 })
+    expect(
+      await db.get(
+        "SELECT COUNT(*) AS n FROM workspace_members w JOIN users u ON u.id = w.user_id WHERE w.workspace_id = 'workspace' AND w.role = 'admin' AND u.status = 'active'",
+      ),
+    ).toEqual({ n: 1 })
+  })
+
+  it('keeps one instance administrator when two admins demote each other', async () => {
+    const { db, request, adminCookie, otherCookie, ada, grace } = await twoAdmins()
+    const demote = (target: string, cookie: string) =>
+      request(`/api/admin/users/${target}/instance`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ role: 'member' }),
+      })
+
+    const answers = await Promise.all([demote(grace, adminCookie), demote(ada, otherCookie)])
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
+    expect(
+      await db.get(
+        "SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id WHERE m.role = 'admin' AND u.status = 'active'",
+      ),
+    ).toEqual({ n: 1 })
+  })
+
+  it('refuses a bulk deactivation that would leave no administrator, changing nothing', async () => {
+    const { db, request, adminCookie, ada, grace } = await twoAdmins()
+    const answer = await request('/api/admin/users/bulk', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie },
+      body: JSON.stringify({ ids: [ada, grace], operation: 'deactivate' }),
+    })
+    expect(answer.status).toBe(409)
+    expect(
+      await db.get(
+        "SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id WHERE m.role = 'admin' AND u.status = 'active'",
+      ),
+    ).toEqual({ n: 2 })
+    expect(
+      await db.get("SELECT COUNT(*) AS n FROM users WHERE id IN (?1, ?2) AND status = 'inactive'", [ada, grace]),
+    ).toEqual({ n: 0 })
+  })
+})
 
 describe('deactivating and reactivating a person', () => {
   it('ends every live session, and writes one event', async () => {
@@ -264,5 +344,39 @@ describe('the drawer', () => {
     expect(row?.email).toContain('@invalid')
     expect(row?.status).toBe('inactive')
     expect(await db.all('SELECT 1 FROM identities WHERE user_id = ?1', [grace])).toEqual([])
+  })
+
+  it('erases two accounts one after another with unique placeholders and audit records', async () => {
+    const { db, request, dev, adminCookie, id } = await world()
+    await dev('linus@example.com')
+    const ada = await id('ada@example.com')
+    const grace = await id('grace@example.com')
+    const linus = await id('linus@example.com')
+    const erase = (target: string) =>
+      request(`/api/admin/users/${target}/erase`, { method: 'POST', headers: { cookie: adminCookie } })
+
+    expect((await erase(grace)).status).toBe(204)
+    expect((await erase(linus)).status).toBe(204)
+
+    const rows = await db.all<{ id: string; name: string; email: string; status: string }>(
+      'SELECT id, name, email, status FROM users WHERE id IN (?1, ?2) ORDER BY id',
+      [grace, linus],
+    )
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      expect(row.name).toBe('Erased person')
+      expect(row.status).toBe('inactive')
+      expect(row.email).toMatch(/^erased\+[A-Za-z0-9_-]+@invalid$/)
+    }
+    expect(new Set(rows.map((row) => row.email)).size).toBe(2)
+    expect(rows.map((row) => row.email)).not.toContain('grace@example.com')
+    expect(rows.map((row) => row.email)).not.toContain('linus@example.com')
+
+    const audit = await db.all<{ actor_id: string; target_type: string; target_id: string }>(
+      "SELECT actor_id, target_type, target_id FROM audit_events WHERE action = 'user.erase' ORDER BY target_id",
+    )
+    expect(audit).toHaveLength(2)
+    expect(audit.every((event) => event.actor_id === ada && event.target_type === 'user')).toBe(true)
+    expect(audit.map((event) => event.target_id).sort()).toEqual([grace, linus].sort())
   })
 })

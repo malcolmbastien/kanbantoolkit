@@ -13,7 +13,8 @@ import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA } from '../../src/domain/exitCrit
 import { FLOW_DESCRIPTION_LIMIT, isFlowColor } from '../../src/domain/flows'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { ExitCriterion, Item, Lane, Placement, ItemLogEntry } from '../../src/domain/types'
-import type { Database, Statement } from '../db'
+import { commitGuarded, failedAssertion, type Database, type Statement } from '../db'
+import { requestFingerprint } from '../fingerprint'
 import type { Workspace } from './types'
 import type { Vocabulary } from './types'
 import { WORKSPACE_ROW } from './types'
@@ -241,72 +242,123 @@ export async function appendHistory(
   itemId: string,
   entries: ItemLogEntry[],
   workspaceId: string,
+  extra: Statement[] = [],
 ): Promise<void> {
-  if (!entries.length) return
-  await db.batch(entries.map((entry) => historyStatement(itemId, entry, workspaceId)))
+  const statements = entries.map((entry) => historyStatement(itemId, entry, workspaceId))
+  statements.push(...extra)
+  if (!statements.length) return
+  await db.batch(statements)
 }
 
-/** Update the item row in place, so its history and placements are not taken by a delete. */
-function updateItem(statements: Statement[], item: Item, workspaceId: string): void {
+/**
+ * The item's conditional claim: insert it when absent, or update it only while the row belongs to
+ * this workspace and still carries the revision the caller read. A stale claim changes no row;
+ * `commitGuarded` then rolls the whole unit back before checklist, edge, history or feed writes.
+ */
+function itemClaim(item: Item, workspaceId: string, baseRev: number): Statement {
   const row = itemRow(item)
-  const columns = Object.keys(row).filter((column) => column !== 'id')
-  statements.push({
-    // scoped by workspace_id in the WHERE below.
-    sql: `UPDATE items SET ${columns.map((column, index) => `${column} = ?${index + 1}`).join(', ')}
-           WHERE id = ?${columns.length + 1} AND workspace_id = ?${columns.length + 2}`,
-    params: [...columns.map((column) => row[column]), item.id, workspaceId],
+  const columns = Object.keys(row)
+  const updates = columns.filter((column) => column !== 'id')
+  return {
+    sql: `INSERT INTO items (${columns.join(', ')}, workspace_id)
+          VALUES (${columns.map((_, index) => `?${index + 1}`).join(', ')}, ?${columns.length + 1})
+          ON CONFLICT (id) DO UPDATE SET
+            ${updates.map((column) => `${column} = excluded.${column}`).join(',\n            ')}
+          WHERE items.workspace_id = excluded.workspace_id
+            AND COALESCE(items.rev, 0) = ?${columns.length + 2}`,
+    params: [...Object.values(row), workspaceId, baseRev],
+  }
+}
+
+export interface ItemWriteOptions {
+  /** The revision the caller read; a creation is based on 0. */
+  baseRev: number
+  key?: string
+  /** Canonical request identity the key claimed; required whenever `key` is set. */
+  fingerprint?: string
+  audit?: Statement
+  /** `undefined` leaves the parent alone; `null` detaches; a string replaces it. */
+  parentId?: string | null
+  /** Other statements that must land in the same unit, such as a dependency link. */
+  extra?: Statement[]
+}
+
+/**
+ * One item, saved whole, at a known revision.
+ *
+ * Direct callers in tests use this convenience form, where the item's own revision is the claim.
+ * The HTTP and API paths call `writeItemAndPlacements` with the base revision the person read.
+ */
+export async function writeItem(
+  db: Database,
+  item: Item,
+  workspaceId: string,
+  key?: string,
+  baseRev = item.rev ?? 0,
+): Promise<boolean> {
+  const fingerprint = key ? await requestFingerprint('item.write', { workspaceId, item }) : undefined
+  return writeItemAndPlacements(db, item, [], workspaceId, {
+    baseRev,
+    ...(key && fingerprint ? { key, fingerprint } : {}),
   })
 }
 
 /**
- * One item, saved whole.
+ * An item and everything that changes with it, as one guarded unit.
  *
- * The server owns the revision: it is given the one the change was based on, and stores that plus
- * one. The row is updated in place and the history is appended, so a save does not rewrite what
- * happened before it.
- */
-export async function writeItem(db: Database, item: Item, workspaceId: string, key?: string): Promise<void> {
-  return writeItemAndPlacements(db, item, [], workspaceId, key)
-}
-
-/**
- * An item and the placements a change touched, in one transaction.
+ * The revision claim is the first statement: absent cards are inserted, existing cards are updated
+ * only when their stored revision still equals `baseRev`. A refused claim rolls back the unit, so
+ * checklist, history, parent edge, placement, change-feed, idempotency and audit writes cannot land
+ * separately or after a lost update. The caller decides how to answer `false` (usually 409).
  *
- * A create is a card *and* its cell, and a move is the item's history *and* the arrangement — so the
- * two cannot be separate statements with a moment between them. Placements are upserted by id, so the
- * same writer serves a new placement and the renumbering of every card in the lane it landed in.
- *
- * This is the only place the API writes arrangement: the app's own moves are still the browser's
- * (task 118 never grew a placement route), which is why `/api/v1` is the first door that puts a move
- * in the database rather than in a cache.
- *
- * **An item write keeps the card where it is, and what happened to it.** The row is updated in
- * place, never deleted and reinserted: the history is append-only, and a delete would cascade
- * through the card's placements and its log. The caller's own placements are upserted after.
+ * Placements are upserted by id, so the same writer serves a new placement and the renumbering of
+ * every card in the lane it landed in. The item row is never deleted and reinserted: its history is
+ * append-only and a delete would cascade through its placements and log.
  */
 export async function writeItemAndPlacements(
   db: Database,
   item: Item,
   placements: Placement[],
   workspaceId: string,
-  key?: string,
-  audit?: Statement,
-): Promise<void> {
-  // The item row is updated in place, never deleted and reinserted: a delete would cascade through
-  // its placements and its history. The checklist is a small whole-set replacement; the history is
-  // append-only, so only entries that are not stored yet are inserted.
-  const stored = await db.get<{ id: string }>('SELECT id FROM items WHERE id = ?1 AND workspace_id = ?2', [item.id, workspaceId])
-  const statements: Statement[] = [
-    { sql: 'DELETE FROM item_checklist WHERE item_id = ?1', params: [item.id] },
-  ]
-  if (stored) updateItem(statements, item, workspaceId)
-  else add(statements, 'items', itemRow(item), workspaceId)
+  options: ItemWriteOptions,
+): Promise<boolean> {
+  if (options.key && !options.fingerprint) throw new Error('a keyed item write requires a request fingerprint')
+  const statements: Statement[] = []
+
+  if (options.key && options.fingerprint) {
+    // Claim the key immediately after the revision claim and before any dependent write. A key
+    // already present changes no row, the assertion aborts, and the whole unit rolls back so the
+    // caller can answer the replay or the conflicting payload.
+    statements.push({
+      sql: `INSERT OR IGNORE INTO applied_writes (key, item_id, rev, fingerprint)
+            VALUES (?1, ?2, ?3, ?4)`,
+      params: [options.key, item.id, item.rev ?? 0, options.fingerprint],
+    })
+    statements.push(failedAssertion('changes() = 0'))
+  }
+
+  if (options.parentId !== undefined) {
+    statements.push({
+      sql: "DELETE FROM edges WHERE kind = 'decomposition' AND to_id = ?1 AND workspace_id = ?2",
+      params: [item.id, workspaceId],
+    })
+    if (options.parentId) {
+      statements.push({
+        sql: 'INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)',
+        params: [crypto.randomUUID(), 'decomposition', options.parentId, item.id, workspaceId],
+      })
+    }
+  }
+
+  // The checklist is a small whole-set replacement; the history is append-only, so only entries
+  // that are not stored yet are inserted.
+  statements.push({ sql: 'DELETE FROM item_checklist WHERE item_id = ?1', params: [item.id] })
   addChecklist(statements, item, workspaceId)
   addItemHistory(statements, item, workspaceId, true)
 
   // The trail shares the transaction, as every other access change does: a write that landed must
   // be explainable, and one that failed must not leave a claim that it happened.
-  if (audit) statements.push(audit)
+  if (options.audit) statements.push(options.audit)
 
   for (const placement of placements) {
     statements.push({
@@ -332,14 +384,14 @@ export async function writeItemAndPlacements(
   // that is announced, and a batch that failed announced nothing.
   statements.push({ sql: 'INSERT INTO changes (item_id, rev, workspace_id) VALUES (?1, ?2, ?3)', params: [item.id, item.rev ?? 0, workspaceId] })
 
-  if (key) {
-    // The key is recorded in the same batch as the change it names: either both land or neither
-    // does, which is what makes a retry safe rather than merely likely to be safe.
-    statements.push({ sql: 'INSERT OR IGNORE INTO applied_writes (key, item_id, rev) VALUES (?1, ?2, ?3)', params: [key, item.id, item.rev ?? 0] })
+  if (options.key) {
+    // Keep the one-day retention promise without touching the newly claimed key.
     statements.push({ sql: "DELETE FROM applied_writes WHERE at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day')" })
   }
 
-  await db.batch(statements)
+  if (options.extra?.length) statements.push(...options.extra)
+
+  return commitGuarded(db, itemClaim(item, workspaceId, options.baseRev), statements)
 }
 
 /** Whether this change has already been applied, so a retry can be answered instead of redone. */
@@ -347,10 +399,16 @@ export async function alreadyApplied(db: Database, key: string): Promise<boolean
   return Boolean(await db.get('SELECT 1 AS applied FROM applied_writes WHERE key = ?1', [key]))
 }
 
-/** The item a keyed change wrote, so a replay can answer with it rather than with "done". */
-export async function appliedItemOf(db: Database, key: string): Promise<{ itemId: string; rev: number } | undefined> {
-  const row = await db.get<{ item_id: string; rev: number }>('SELECT item_id, rev FROM applied_writes WHERE key = ?1', [key])
-  return row ? { itemId: row.item_id, rev: row.rev } : undefined
+/** The item and fingerprint a keyed change claimed, so a retry can be compared before replayed. */
+export async function appliedItemOf(
+  db: Database,
+  key: string,
+): Promise<{ itemId: string; rev: number; fingerprint: string | null } | undefined> {
+  const row = await db.get<{ item_id: string; rev: number; fingerprint: string | null }>(
+    'SELECT item_id, rev, fingerprint FROM applied_writes WHERE key = ?1',
+    [key],
+  )
+  return row ? { itemId: row.item_id, rev: row.rev, fingerprint: row.fingerprint } : undefined
 }
 
 /** Types, templates, periods, objectives and key results, as rows — shared by the import and the document. */
@@ -432,18 +490,26 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
 }
 
 /**
- * Replace the workspace's vocabulary, in one transaction, and keep its revision honest.
+ * Replace the workspace's vocabulary, in one guarded transaction, and keep its revision honest.
  *
  * The document is the whole truth about these lists: a row the sender did not send is gone, the way
  * a board's design does not keep a lane it was not told about. The sender says which revision it
- * worked from; the route has already checked it, and this writes the next one.
+ * worked from; the claim changes `vocabulary_rev` only when that revision still holds, and a
+ * refused claim rolls back every list change with it. `false` means the caller should reread and
+ * answer the conflict.
  */
 export async function writeVocabulary(
   db: Database,
   workspaceId: string,
   vocabulary: Vocabulary,
   rev: number,
-): Promise<void> {
+): Promise<boolean> {
+  const claim: Statement = {
+    sql: `INSERT INTO workspace (id, vocabulary_rev) VALUES (?1, ?2)
+          ON CONFLICT (id) DO UPDATE SET vocabulary_rev = excluded.vocabulary_rev
+          WHERE COALESCE(workspace.vocabulary_rev, 0) = ?3`,
+    params: [workspaceId, rev + 1, rev],
+  }
   const statements: Statement[] = [
     // Children before parents, and only this workspace's rows.
     { sql: 'DELETE FROM template_lanes WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)', params: [workspaceId] },
@@ -456,14 +522,7 @@ export async function writeVocabulary(
     { sql: 'DELETE FROM key_results WHERE workspace_id = ?1', params: [workspaceId] },
   ]
   addVocabulary(statements, vocabulary, workspaceId)
-  // The revision lands together with the lists: a write that half-arrived could not be refused
-  // next time, because the number it left behind would say it had.
-  statements.push({
-    sql: `INSERT INTO workspace (id, vocabulary_rev) VALUES (?1, ?2)
-          ON CONFLICT (id) DO UPDATE SET vocabulary_rev = excluded.vocabulary_rev`,
-    params: [workspaceId, rev + 1],
-  })
-  await db.batch(statements)
+  return commitGuarded(db, claim, statements)
 }
 
 export async function writeWorkspace(

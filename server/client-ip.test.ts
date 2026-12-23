@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { clientIpFor } from './client-ip'
-import { devAuth, devAuthProblem, publicUrlProblem, trustProxy } from './config'
+import { devAuth, devAuthProblem, publicUrl, publicUrlProblem, trustProxy } from './config'
 
 describe('the client address', () => {
   it('is the socket peer when no proxy is configured, whatever the header says', () => {
@@ -48,15 +48,32 @@ describe('the public address', () => {
     expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'http://192.168.1.4:8787' })).toMatch(/https/)
   })
 
-  it('allows https, a loopback trial, and no configured address at all', () => {
+  it('allows https and a loopback trial, and refuses a missing production origin', () => {
     expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'https://kanban.example.com' })).toBeUndefined()
     expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'http://localhost:8787' })).toBeUndefined()
     expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'http://127.0.0.1:8787' })).toBeUndefined()
-    expect(publicUrlProblem({ NODE_ENV: 'production' })).toBeUndefined()
+    expect(publicUrlProblem({ NODE_ENV: 'production' })).toMatch(/PUBLIC_URL is required/)
     expect(publicUrlProblem({ NODE_ENV: 'development', PUBLIC_URL: 'http://kanban.example.com' })).toBeUndefined()
   })
 
-  it('says so when the value is not a URL', () => {
+  it('says so when the value is malformed, credential-bearing or not an origin', () => {
     expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'not a url' })).toMatch(/not a URL/)
+    expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'ftp://kanban.example.com' })).toMatch(/http or https/)
+    expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'https://user:pass@kanban.example.com' })).toMatch(/username or password/)
+    expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'https://kanban.example.com/team' })).toMatch(/no path/)
+    expect(publicUrlProblem({ NODE_ENV: 'production', PUBLIC_URL: 'https://kanban.example.com/?x=1' })).toMatch(/no path/)
+  })
+
+  it('builds outward links from the configured origin and never a production request host', () => {
+    const request = new Request('https://evil.example/api/auth/link')
+    expect(publicUrl({ NODE_ENV: 'production', PUBLIC_URL: 'https://kanban.example.com/' }, request)).toBe(
+      'https://kanban.example.com',
+    )
+    expect(publicUrl({}, request)).toBe('https://evil.example')
+    expect(() => publicUrl({ NODE_ENV: 'production' }, request)).toThrow(/PUBLIC_URL is required/)
+    // A malformed configured value is not a fallback in production.
+    expect(() => publicUrl({ NODE_ENV: 'production', PUBLIC_URL: 'https://kanban.example.com/path' }, request)).toThrow(
+      /PUBLIC_URL is required/,
+    )
   })
 })

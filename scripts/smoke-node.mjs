@@ -88,7 +88,7 @@ await refusesWithoutSalt()
 
 const child = spawn(process.execPath, ['dist/server.js'], {
   cwd: root,
-  env: { ...process.env, PORT: '0', DB_PATH: databasePath, STATIC_DIR: dist, ERROR_SALT: 'smoke' },
+  env: { ...process.env, AUTH_DEV: '1', PORT: '0', DB_PATH: databasePath, STATIC_DIR: dist, ERROR_SALT: 'smoke' },
   stdio: ['ignore', 'pipe', 'pipe'],
 })
 
@@ -154,6 +154,35 @@ try {
 
   const method = await fetch(`${base}/api/errors`)
   check('a method the endpoint does not have is refused', method.status === 405, String(method.status))
+
+  // The bundled Node entry carries its backup worker beside it. Take a copy, download it and stage
+  // a verified restore through the same HTTP routes Admin uses, proving the worker file shipped and
+  // ran without blocking the server.
+  const signIn = await fetch(`${base}/api/auth/dev`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'ada@example.com' }),
+  })
+  const session = signIn.headers.get('set-cookie')?.match(/fl_session=([^;]+)/)?.[1]
+  check('a development sign-in issues a session', signIn.status === 200 && Boolean(session), String(signIn.status))
+  if (session) {
+    const cookie = `fl_session=${session}`
+    const created = await fetch(`${base}/api/admin/backups`, { method: 'POST', headers: { cookie } })
+    const copy = created.status === 201 ? await created.json() : undefined
+    check('the bundled entry takes a backup in its worker', created.status === 201 && Boolean(copy?.name), String(created.status))
+    if (copy?.name) {
+      const download = await fetch(`${base}/api/admin/backups/${encodeURIComponent(copy.name)}`, { headers: { cookie } })
+      const bytes = await download.arrayBuffer()
+      check('the backup downloads', download.status === 200 && bytes.byteLength === copy.bytes, String(download.status))
+      const staged = await fetch(`${base}/api/admin/backups/restore`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream', cookie },
+        body: bytes,
+      })
+      const answer = staged.status === 200 ? await staged.json() : undefined
+      check('the backup verifies and stages', staged.status === 200 && answer?.staged === true, String(staged.status))
+    }
+  }
 
   const rows = new DatabaseSync(databasePath)
   const stored = rows.prepare('SELECT COUNT(*) AS n FROM errors').get()

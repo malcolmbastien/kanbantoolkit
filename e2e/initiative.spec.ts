@@ -283,16 +283,19 @@ test('a discarded child is out of the progress on the card and in the drawer', a
     '1 of 2 items done — 1 done, 1 in progress, 0 not started, 0 backlog',
   )
 
-  // The drawer reads the same two items, so the card and its hierarchy cannot disagree.
+  // The drawer reads the same two items, so the card and its hierarchy cannot disagree. The
+  // discarded warning stays in Overview; Progress below is only the detailed progress reading.
   await card.click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-card-warnings]')).toContainText('1 discarded')
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
   const progress = panel.locator('[data-hierarchy-progress]')
   await expect(progress).toContainText('50%')
   await expect(progress).toContainText('1 of 2 done')
-  await expect(progress).toContainText('2 items below it')
-  await expect(panel.locator('[data-hierarchy-flag="discarded"]')).toContainText('1 discarded')
+  await expect(progress).not.toContainText('items below it')
+  await expect(progress).not.toContainText('Waiting')
+  await expect(panel.locator('[data-hierarchy-flag]')).toHaveCount(0)
 })
 
 test('a card becomes an initiative from its menu, keeping the item and its history', async ({ page }) => {

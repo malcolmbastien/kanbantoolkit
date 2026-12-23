@@ -36,7 +36,9 @@ Daily, from cron:
 **Admin → Backups** takes the same copy, in `BACKUP_DIR` (beside the database by default), and lists
 the files with their size and time. **Download** saves one; **Restore from a file** verifies an
 uploaded database and stages it. It does **not** replace the live file while connections are open.
-The screen says what was verified and what to do next.
+The copy, download and verification run in a worker thread, so `/api/health` and the change feed keep
+answering while a large database is being copied or checked. The screen says what was verified and
+what to do next.
 
 <img src="img/guide/backups-admin.webp" alt="Admin → Backups: restore from a file, a list of database copies with size and time, and the confirmation that a copy was taken" width="1000">
 

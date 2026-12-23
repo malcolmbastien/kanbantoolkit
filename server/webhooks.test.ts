@@ -7,7 +7,7 @@ import { emitEvent, emitItemChange } from './events'
 import { writeItem, writeWorkspace } from './workspace/write'
 import { fromSqlite } from './sqlite'
 import { mapInitiative, type OpCaller } from './operations'
-import { dispatchDue, queueTestEvent, retryDelivery, sign } from './webhooks'
+import { DELIVERY_LEASE_MS, dispatchDue, queueTestEvent, retryDelivery, sign } from './webhooks'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
 
@@ -120,6 +120,70 @@ describe('outbound webhooks', () => {
       active: 0,
       disabled_reason: 'endpoint answered 410 Gone',
     })
+  })
+
+  it('reclaims a delivering row whose lease expired, while a fresh claim stays owned', async () => {
+    const db = database()
+    await endpoint(db, { id: 'old-claimed' })
+    await endpoint(db, { id: 'old-legacy' })
+    const now = Date.now() + 100
+    await emitEvent(db, 'workspace', 'item.created', { itemId: 'i-1' })
+    const old = now - DELIVERY_LEASE_MS * 2
+    await db.run(
+      "UPDATE webhook_deliveries SET status = 'delivering', claimed_at = ?1, updated_at = ?2 WHERE endpoint_id = 'old-claimed'",
+      [old, now - 1_000],
+    )
+    await db.run(
+      "UPDATE webhook_deliveries SET status = 'delivering', claimed_at = NULL, updated_at = ?1 WHERE endpoint_id = 'old-legacy'",
+      [old],
+    )
+
+    let calls = 0
+    const result = await dispatchDue(db, {
+      now,
+      fetchImpl: async () => {
+        calls++
+        return new Response('', { status: 200 })
+      },
+    })
+    expect(result).toEqual({ delivered: 2, retried: 0, failed: 0 })
+    expect(calls).toBe(2)
+    expect(await db.all('SELECT status, attempts, claimed_at FROM webhook_deliveries ORDER BY endpoint_id')).toEqual([
+      { status: 'delivered', attempts: 1, claimed_at: null },
+      { status: 'delivered', attempts: 1, claimed_at: null },
+    ])
+
+    // A fresh claim belongs to its active worker; another dispatch cannot claim it again.
+    await db.run("UPDATE webhook_endpoints SET active = 0 WHERE id <> 'old-claimed' AND id <> 'old-legacy'")
+    await endpoint(db, { id: 'fresh' })
+    await db.run("UPDATE webhook_endpoints SET active = 0 WHERE id <> 'fresh'")
+    await emitEvent(db, 'workspace', 'item.created', { itemId: 'i-2' })
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let active = 0
+    const first = dispatchDue(db, {
+      now: now + 1_000,
+      fetchImpl: async () => {
+        active++
+        await gate
+        return new Response('', { status: 200 })
+      },
+    })
+    while (active === 0) await new Promise((resolve) => setImmediate(resolve))
+    const second = await dispatchDue(db, {
+      now: now + 1_500,
+      fetchImpl: async () => {
+        active++
+        return new Response('', { status: 200 })
+      },
+    })
+    expect(second).toEqual({ delivered: 0, retried: 0, failed: 0 })
+    expect(active).toBe(1)
+    release()
+    expect(await first).toEqual({ delivered: 1, retried: 0, failed: 0 })
+    expect(active).toBe(1)
   })
 
   it('queues a test event regardless of the subscription, and retries a failed delivery', async () => {

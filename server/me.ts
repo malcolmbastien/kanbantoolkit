@@ -193,8 +193,8 @@ export function meRoutes(runtime: Runtime) {
     const columns = Object.keys(updates)
     const values = Object.values(updates)
     // The workspace roster is a copy of the account's name and picture, kept for assignees,
-    // authors and the people picker. A profile save writes both copies, so the new face is there
-    // before the next workspace read repairs it (`ensurePersonRow`).
+    // authors and the people picker. A profile save writes both copies in the same batch; a read
+    // does not have to repair them and an unchanged profile does not rewrite them.
     const personName = typeof updates.name === 'string' ? updates.name : caller.user.name
     const personAvatar = updates.avatar_url === undefined ? caller.user.avatarUrl ?? null : updates.avatar_url
     const workspace = await resolveWorkspace(
@@ -203,15 +203,23 @@ export function meRoutes(runtime: Runtime) {
       caller.instanceRole === 'admin',
       undefined,
     )
+    const rosterStatement = workspace
+      ? {
+          sql: `INSERT INTO people (id, workspace_id, name, avatar_url) VALUES (?1, ?2, ?3, ?4)
+                ON CONFLICT (id) DO UPDATE SET name = excluded.name, avatar_url = excluded.avatar_url
+                WHERE people.name IS NOT excluded.name OR people.avatar_url IS NOT excluded.avatar_url`,
+          params: [caller.user.id, workspace.id, personName, personAvatar],
+        }
+      : {
+          sql: 'UPDATE people SET name = ?1, avatar_url = ?2 WHERE id = ?3 AND workspace_id = ?4',
+          params: [personName, personAvatar, caller.user.id, ''],
+        }
     await caller.db.batch([
       {
         sql: `UPDATE users SET ${columns.map((column, index) => `${column} = ?${index + 1}`).join(', ')}, updated_at = ?${columns.length + 1} WHERE id = ?${columns.length + 2}`,
         params: [...values, new Date().toISOString(), caller.user.id],
       },
-      {
-        sql: 'UPDATE people SET name = ?1, avatar_url = ?2 WHERE id = ?3 AND workspace_id = ?4',
-        params: [personName, personAvatar, caller.user.id, workspace?.id ?? ''],
-      },
+      rosterStatement,
       {
         sql: 'INSERT INTO audit_events (actor_id, action, target_type, target_id, data) VALUES (?1, ?2, ?3, ?4, ?5)',
         // Field names only: the values of a picture are not something a trail should carry.

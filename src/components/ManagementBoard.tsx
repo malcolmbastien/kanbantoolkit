@@ -210,31 +210,35 @@ export function ManagementBoard({
           {handheld ? (
             <>
               <DetailButton boardId={board.id} editMode={editMode} />
-              <button
-                type="button"
-                data-board-actions
-                aria-label="Board actions"
-                title="Board actions"
-                aria-haspopup="dialog"
-                aria-expanded={actionsOpen}
-                onClick={() => setActionsOpen(true)}
-                className="tap flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              >
-                <MoreHorizontal size={18} aria-hidden />
-              </button>
-              <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="Board actions" menu>
-                <ConnectionsSheetItem
-                  boardId={board.id}
-                  then={(action) => {
-                    setActionsOpen(false)
-                    window.setTimeout(action, 0)
-                  }}
-                />
-              </Sheet>
+              {!portfolio && (
+                <>
+                  <button
+                    type="button"
+                    data-board-actions
+                    aria-label="Board actions"
+                    title="Board actions"
+                    aria-haspopup="dialog"
+                    aria-expanded={actionsOpen}
+                    onClick={() => setActionsOpen(true)}
+                    className="tap flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <MoreHorizontal size={18} aria-hidden />
+                  </button>
+                  <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="Board actions" menu>
+                    <ConnectionsSheetItem
+                      boardId={board.id}
+                      then={(action) => {
+                        setActionsOpen(false)
+                        window.setTimeout(action, 0)
+                      }}
+                    />
+                  </Sheet>
+                </>
+              )}
             </>
           ) : (
             <>
-              {barMode === 'full' && <ConnectionsLegend boardId={board.id} />}
+              {!portfolio && barMode === 'full' && <ConnectionsLegend boardId={board.id} />}
               {barMode === 'full' ? (
                 <DetailDial boardId={board.id} editMode={editMode} />
               ) : (
@@ -242,7 +246,7 @@ export function ManagementBoard({
                   <DetailButton boardId={board.id} editMode={editMode} labelClassName={barMode === 'icons' ? 'hidden' : undefined} />
                 </span>
               )}
-              <ConnectionsToggle boardId={board.id} showLabel={barMode !== 'icons'} />
+              {!portfolio && <ConnectionsToggle boardId={board.id} showLabel={barMode !== 'icons'} />}
               {editObjectivesButton}
               <BoardDesignActions
                 editMode={editMode}
@@ -365,7 +369,7 @@ export function ManagementBoard({
           false,
           'slate',
           <span className="text-micro text-slate-600">
-            {linked.length} board{linked.length === 1 ? '' : 's'} roll up here · each in its own initiatives flow
+            {linked.length} board{linked.length === 1 ? '' : 's'} roll up here
           </span>,
         )}
 
@@ -391,7 +395,9 @@ export function ManagementBoard({
             <Link2 size={13} /> Link a board
           </button>
         )}
-        <ConnectionsLinks contentRef={contentRef} boardId={board.id} />
+        {/* A portfolio focuses on how initiatives roll up to objectives; its work never draws
+            hierarchy or dependency strings. */}
+        {!portfolio && <ConnectionsLinks contentRef={contentRef} boardId={board.id} />}
         </div>
       </div>
 

@@ -25,12 +25,18 @@ export interface BackupFile {
  * route asks whether it is there rather than which runtime it is on — the same rule the live
  * channel and mail follow.
  */
+export interface RestoreStage {
+  boards: number
+  items: number
+  name: string
+}
+
 export interface BackupRuntime {
   create(now?: Date): BackupFile | Promise<BackupFile>
-  list(): BackupFile[]
-  read(name: string): Uint8Array | undefined
+  list(): BackupFile[] | Promise<BackupFile[]>
+  read(name: string): Uint8Array | undefined | Promise<Uint8Array | undefined>
   /** Verify an uploaded database and put it aside for the next boot. It does not replace live. */
-  stageRestore(bytes: Uint8Array): { boards: number; items: number; name: string }
+  stageRestore(bytes: Uint8Array): RestoreStage | Promise<RestoreStage>
 }
 
 export interface Runtime {

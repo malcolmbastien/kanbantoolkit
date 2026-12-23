@@ -6093,18 +6093,220 @@
         "description": "A vocabulary edit whose debounced write has not fired can still be lost when a workspace adoption (reflectAccount) replaces the store after a reload: the pending write is flushed on pagehide, but the adoption read on the next load can complete before the keepalive PUT is processed, and nothing re-reads the words afterwards. Vite 8.4.1 (held at 8.3.4 in PR #2) makes the vocabulary e2e fail deterministically on this.",
         "details": "Proper fix: persist the pending vocabulary document (or its acknowledgement revision) across reloads so adoption can tell unsent local edits from stale local state, re-send them against the adopted revision, and re-read when the server rev advances past the adopted one. Mitigations already on main: preserve unacknowledged edits across adoption (5290ef0, caddc71) and flush pending writes on pagehide (d93b5d6). Then bump vite to the latest 8.4.x.",
         "testStrategy": "Run e2e/vocabulary.spec.ts repeatedly under CI=1 with vite 8.4.x (including a forced reload inside the debounce window), plus src/lib/vocabularySync.test.ts and src/lib/workspaceSync.test.ts; confirm no lost type/template/objective after reload.",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [],
-        "updatedAt": "2026-12-10T03:16:23.536534Z"
+        "updatedAt": "2026-12-22T23:34:17.434Z"
+      },
+      {
+        "id": "278",
+        "title": "[Structure] Enforce revision checks and compound item writes atomically",
+        "description": "The route checks current.rev before calling the writer, then changes parent edges in separate statements after the item commit. The SQL update is unconditional by id/workspace and has no baseRev predicate, so two requests that read the same revision can both commit the same next revision and lose one update. The supplied structure revision is only described as already checked; rev+1 is written unconditionally after replacing the design. The vocabulary revision is checked before a whole-workspace read and later writes rev+1 without a database guard, allowing concurrent whole-document overwrites. A delayed-driver reproduction produced two 200 responses and two change rows at rev 2, with the second title silently replacing the first.",
+        "details": "Required fix:\n- Introduce a portable conditional-batch/unit-of-work result seam and enforce baseRev in SQL for items, workspace_structure, and vocabulary_rev. Roll back and return 409 with the current value when the guard matches zero rows. Put parent-edge replacement in the item’s atomic batch; use the same seam for downstream claim-and-write fixes without changing API shapes.\n\nAcceptance & test strategy:\n- Add delayed-database concurrency tests for two item patches, two structure writes, and two vocabulary writes sharing one baseRev: exactly one succeeds, the other gets 409, and no duplicate next revision appears. Inject a parent-edge failure and assert item and edge state both roll back. Run npx vitest run server/workspace.test.ts server/workspace-history.test.ts server/v1.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T21:26:56.493Z"
+      },
+      {
+        "id": "279",
+        "title": "[Structure] Discard stale WAL sidecars when applying a staged restore",
+        "description": "The boot path copies the live database and renames pending-restore.db over it without removing the old -wal and -shm files. The CLI already documents why stale sidecars replay old pages, but the staged boot path does not reuse that safeguard. A real SIGKILL/WAL reproduction left both sidecars in place and reopened the restored file with the post-backup table and rows present.",
+        "details": "Required fix:\n- Use one replacement helper for CLI and staged restores that removes or consistently archives the live database’s -wal and -shm files before opening the restored file, while preserving the previous database and any sidecars consistently. Verify the restored schema and counts before serving requests.\n\nAcceptance & test strategy:\n- Add a crash/WAL integration test: create a backup, leave uncheckpointed post-backup rows and a table in live-db-wal, then apply the staged restore. Assert those post-backup objects are absent and only staged rows remain, with the previous database preserved. Run npx vitest run server/backup-routes.test.ts server/file-backup.test.ts server/backup.test.ts and npm run smoke:node.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T21:29:05.986Z"
+      },
+      {
+        "id": "280",
+        "title": "[Security] Make administrator cardinality transitions atomic",
+        "description": "First-administrator status is decided by COUNT reads before the insert batch. Concurrent setup requests can both pass and create administrators. Last-admin checks run before independent writes, so two administrators can concurrently deactivate or demote each other and leave zero administrators. Equivalent last-admin group/grant removals also evaluate the count before their mutation batches rather than under one database guard. The real setup route reproduced two 200 responses and two instance administrator rows for distinct emails.",
+        "details": "Required fix:\n- Use the conditional transaction seam from task 278 to claim the first administrator and to verify the post-mutation administrator invariant in the same database operation as each demotion, deactivation, deletion, or grant removal. Cover direct and group-granted admins on Node and D1; do not rely on a process-local mutex.\n\nAcceptance & test strategy:\n- Race two setup requests and two first-identity arrivals: only one administrator may result. Race two admins demoting/deactivating each other and concurrent removal of the last two admin grants: at least one active administrator must remain and the loser receives 409. Run npx vitest run server/auth.test.ts server/admin.test.ts server/groups.test.ts server/acceptance.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [
+          "278"
+        ],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T21:45:31.785Z"
+      },
+      {
+        "id": "281",
+        "title": "[Security] Reject credentials owned by inactive accounts",
+        "description": "Token authentication checks expiry and revocation but never reads the owner’s status. The shared user projection omits status, so inactive users are returned as ordinary callers. Deactivation revokes only sessions, leaving API tokens usable through requireToken and requireUser.",
+        "details": "Required fix:\n- Check active account status at the shared credential boundary on every request and reject inactive owners with 401 before any role/scope handling. Apply it to /api/v1, /mcp, and session-based requireUser defensively; preserve reactivation behavior and never log the credential.\n\nAcceptance & test strategy:\n- Mint a token, deactivate its owner, and prove reads and writes through /api/v1 and /mcp return 401 with no mutation; cover requireUser as well. Reactivate and assert the documented credential behavior. Run npx vitest run server/tokens.test.ts server/v1.test.ts server/mcp.test.ts server/access.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T21:30:10.925Z"
+      },
+      {
+        "id": "282",
+        "title": "[Security] Require a canonical public origin for authentication links",
+        "description": "Unset PUBLIC_URL falls back to the request origin and is accepted in production; the validator also allows non-http(s) schemes. A magic-link email embeds that request-derived origin, so a hostile Host can place a valid account token on an attacker-controlled link. The device verification URI repeats the same untrusted-origin construction.",
+        "details": "Required fix:\n- Require and validate PUBLIC_URL for production authentication/mail flows, restricted to http(s), with HTTPS required outside loopback. Build every outward-facing sign-in, invite, reset, device, and SCIM link from that canonical value rather than the Host header; keep a request-derived fallback only for explicit local development.\n\nAcceptance & test strategy:\n- Request a magic link with a hostile absolute Host and assert the captured mail contains only the configured canonical origin. Add production startup tests for unset, non-http(s), and insecure remote values, plus Secure-cookie coverage behind a proxy. Run npx vitest run server/auth.test.ts server/config.test.ts server/sessions.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T21:32:53.017Z"
+      },
+      {
+        "id": "283",
+        "title": "[Security] Make activity provenance server-owned and append-only",
+        "description": "Regular item writes accept client-selected createdById and per-entry by values, letting an editor attribute creations, comments, and criterion ticks to another person. The append route accepts arbitrary event kinds and authors, then emits them as outbound events and inbox notices. ON CONFLICT(id) DO UPDATE lets a caller rewrite an existing board event; card.deleted plus redactItemId can erase earlier references without an actual deletion.",
+        "details": "Required fix:\n- Set creator/actor fields from the authenticated caller on ordinary writes, preserve immutable creation metadata on edits, and validate event kinds against the actual operation; retain historical authorship only on the administrator’s import path. Make board-event IDs conflict as a no-op or 409, verify item/board ownership and deletion authority, and use the atomic writer from task 278 for derived activity.\n\nAcceptance & test strategy:\n- Attempt forged createdById, forged comment authors, fake moved events, duplicate board-event IDs, and unauthorized redaction; assert originals and outbound notices remain truthful. Prove normal comments/moves/deletes and admin import retain behavior. Run npx vitest run server/workspace.test.ts server/workspace-history.test.ts server/activity.test.ts server/webhooks.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [
+          "278"
+        ],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:09:15.936Z"
+      },
+      {
+        "id": "284",
+        "title": "[Structure] Prevent attachment claim races from overwriting stored bytes",
+        "description": "Two uploads with one client id can both see no row, both put bytes under the same key, and only then race INSERT OR IGNORE. The loser can return checksum_conflict after its bytes have already replaced the winner’s object. The key is deterministic per attachment id, with no staging/no-overwrite operation to protect an existing object; a database failure after put also leaves an orphan. The delayed-driver reproduction returned checksum_conflict while the blob contained the losing request’s second contents and the row held the first checksum.",
+        "details": "Required fix:\n- Introduce a staged upload/claim protocol: claim the id atomically before any final-byte replacement, write to a unique staging key, clean staging on every failure, and publish the winning bytes/row together as far as the store permits. A losing writer must never alter the winning object, and failed inserts must leave no visible orphan.\n\nAcceptance & test strategy:\n- Race two different files with the same id: one consistent row/object must remain, the loser gets 409, and downloaded bytes match the stored SHA-256. Inject put and insert failures and assert cleanup and safe retry. Run npx vitest run server/attachments.test.ts and include both memory and filesystem blob stores.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [
+          "278"
+        ],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T21:49:04.189Z"
+      },
+      {
+        "id": "285",
+        "title": "[Structure] Bind idempotency claims to one payload atomically",
+        "description": "applied_writes is inserted with INSERT OR IGNORE after the mutation, but its result is never checked and no request fingerprint is stored. A pre-read cannot prevent two different writes from claiming one key concurrently. Replay logic compares at most itemId, not the payload, so different creates/updates with one key can be applied or answered as though they were identical.",
+        "details": "Required fix:\n- Store a canonical request fingerprint with each key and claim it atomically before applying the mutation. Identical retries return the original stored result; a different payload with the same key gets 409 and changes nothing. Include parent data and preserve the one-day retention contract.\n\nAcceptance & test strategy:\n- Send identical and different bodies concurrently with one key for create and update: exactly one mutation may land, identical retries add no revision/change row, and a mismatched key gets 409. Run npx vitest run server/workspace.test.ts server/v1.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [
+          "278"
+        ],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T21:53:45.374Z"
+      },
+      {
+        "id": "286",
+        "title": "[Structure] Roll back compound credential and audit writes on failure",
+        "description": "The invitation is marked accepted before password hashing and account creation; a later failure spends it without creating the account. The device code is marked used before token mint and audit writes, so a later failure strands the code. A magic link is consumed before account lookup and session issuance, allowing a transient later failure to make the link unusable. The note, its api.write audit row, and board activity are separate writes despite the comment promising the audit is written with the note.",
+        "details": "Required fix:\n- Use the transaction seam from task 278 to collect claim, creation, session, and audit statements into rollback-capable units, returning the existing conflict responses for lost claims. Never leave a consumed credential without its result or a mutation without its required audit row; preserve intentional best-effort outbound event behavior outside the database transaction.\n\nAcceptance & test strategy:\n- Inject a failure after each claim and after note creation, assert complete rollback, and verify the same invite/device/magic link can be retried successfully. Cover token-mint audit failures as well. Run npx vitest run server/auth.test.ts server/invites.test.ts server/tokens.test.ts server/v1.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [
+          "278"
+        ],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:16:29.057Z"
+      },
+      {
+        "id": "287",
+        "title": "[Structure] Reclaim webhook deliveries stranded by crashes",
+        "description": "A pending row is marked delivering before network I/O, and selection only reads pending rows. The code explicitly accepts that a process death leaves delivering state, but no timeout/reclaim path exists; only a manual retry can make it pending again.",
+        "details": "Required fix:\n- Add a bounded delivery lease/claim timestamp and reclaim expired delivering rows before selecting due work, without allowing a still-active worker to send duplicates. Keep the existing attempt cap/backoff and make crash recovery automatic on both Node and Worker schedules.\n\nAcceptance & test strategy:\n- Insert an old delivering row and prove the next dispatch retries it, while a fresh claim is not stolen. Simulate two dispatchers and assert at-most-one active attempt per delivery. Run npx vitest run server/webhooks.test.ts server/jobs.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:19:29.998Z"
+      },
+      {
+        "id": "288",
+        "title": "[Performance] Stop roster upserts on read-only request paths",
+        "description": "Every authorized workspace request calls ensurePersonRow, including reads. The unconditional ON CONFLICT DO UPDATE rewrites name/avatar even when unchanged. The polling fallback invokes the guarded change feed every two seconds per visible client, turning those upserts into continuous database writes.",
+        "details": "Required fix:\n- Make roster reconciliation insert-only when the row is unchanged and update only on actual profile changes, ideally moving synchronization to the profile/sign-in seam rather than every read. Keep live role checks on every request and preserve roster creation for new members.\n\nAcceptance & test strategy:\n- Instrument Database.run across repeated change-feed polls: the first may create a missing person, subsequent identical reads must issue no people INSERT/UPDATE and no WAL write. A real profile rename must still update the roster once. Run npx vitest run server/access.test.ts server/workspace.test.ts server/me.test.ts and a D1-shaped call-count benchmark.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:25:20.583Z"
+      },
+      {
+        "id": "289",
+        "title": "[Performance] Move collection filtering, paging, and membership validation into SQL",
+        "description": "SCIM loads all users/groups before filtering and slicing; each returned group then performs another member query sequentially. Membership writes validate users one at a time or compare every member against an array of every user, producing N+1 and O(users×members) work. The Files route and view fetch, sort, filter, and total every attachment without a cursor or SQL bound. These v1/MCP reads return entire objective/work-graph and people collections despite the bounded-read contract.",
+        "details": "Required fix:\n- Add shared bounded cursor pagination and apply SCIM filters/counts in SQL, fetch group members in bulk for the page, and validate membership through set-based IN/Set checks. Page Files, people, and objectives additively with nextCursor and move Files search/totals into bounded database reads or explicit paginated accumulation.\n\nAcceptance & test strategy:\n- Use a large fixture (at least 10k users, 500 groups, and attachment/objective pages) with query counting and EXPLAIN where appropriate: rows read and query count must be bounded per page with no per-member query. Add parity tests for filters/cursors and run npx vitest run server/scim.test.ts server/v1.test.ts plus the Files e2e.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:36:22.931Z"
+      },
+      {
+        "id": "290",
+        "title": "[Performance] Move backup and restore verification off the Node event loop",
+        "description": "Request handlers call synchronous backup and staging work inline. VACUUM INTO, integrity_check, schema reads, and filesystem calls are synchronous and scale with database size. Whole-file reads/writes, copy verification, and cleanup use blocking fs methods in the same request thread.",
+        "details": "Required fix:\n- Move filesystem/SQLite backup and restore staging into a worker thread or child process behind the existing BackupRuntime boundary, keeping VACUUM INTO consistency, schema checks, upload caps, and generic error bodies. Do not add Cloudflare-specific imports to portable server code.\n\nAcceptance & test strategy:\n- Benchmark a large database backup and restore while repeatedly requesting /api/health and the change feed; event-loop latency and response times must stay bounded. Reuse the existing backup/restore correctness tests and run npm run smoke:node.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:42:11.144Z"
+      },
+      {
+        "id": "291",
+        "title": "[Performance] Bound OIDC and object-store network calls with timeouts",
+        "description": "Both provider fetches have no abort signal or overall deadline, so a stalled issuer can keep sign-in requests open indefinitely. S3 put/get/remove calls have no request/connect timeout configured; attachment routes can wait indefinitely on a stalled store.",
+        "details": "Required fix:\n- Apply a documented connect/overall timeout and cancellation to OIDC token/userinfo and S3 operations, mapping expiry to the existing generic 502/503 behavior without secrets in logs. Preserve the existing webhook and SMTP timeout patterns and avoid changing signed-URL expiry semantics.\n\nAcceptance & test strategy:\n- Stub token, userinfo, and S3 endpoints that never answer and use fake timers to prove prompt cancellation, socket cleanup, and bounded route completion; successful slow-but-under-deadline calls must still pass. Run npx vitest run server/auth.test.ts server/attachments.test.ts server/blobs/fs.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:59:49.251Z"
+      },
+      {
+        "id": "292",
+        "title": "[Structure] Generate unique erased-account addresses",
+        "description": "The SQL literal 'erased+?1@invalid' does not bind ?1. Every erased account receives the same email, so the second erase collides with users_email and returns 500 instead of erasing. The case-insensitive unique email index makes the repeated literal a guaranteed second-request failure.",
+        "details": "Required fix:\n- Bind a per-user or random erased address as a parameter and keep the inactive status, identity removal, session revocation, and audit entry in the existing transaction. Do not retain the old address.\n\nAcceptance & test strategy:\n- Erase two different accounts sequentially and assert both return 204, have unique placeholder addresses, and leave valid audit records. Run npx vitest run server/admin.test.ts.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "low",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:59:51.112Z"
+      },
+      {
+        "id": "293",
+        "title": "[Structure] Break runtime import cycles in authorization and due-date rules",
+        "description": "access imports effectiveRole from groups while groups imports requireInstanceAdmin from access, coupling route wiring to grant queries in a runtime cycle. The three pure domain modules import one another’s runtime functions, forming derive → due → filters → derive and due ↔ filters cycles.",
+        "details": "Required fix:\n- Extract grant queries/strongestGrant into a route-free authorization module and date primitives/constants into a dependency-free module, leaving Hono routes and higher-level derivations as one-direction consumers. Preserve the store facade and do not change behavior or introduce a runtime-only package into src/domain.\n\nAcceptance & test strategy:\n- Add an import-graph guard that rejects these runtime cycles while ignoring import type. Run npx vitest run server/access.test.ts server/groups.test.ts src/domain/derive.test.ts src/domain/due.test.ts src/domain/filters.test.ts and npm run portable.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "low",
+        "subtasks": [],
+        "updatedAt": "2026-12-22T22:59:52.975Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-10T03:16:23.536534Z",
-      "taskCount": 276,
-      "completedCount": 245,
+      "lastModified": "2026-12-22T23:34:17.435Z",
+      "taskCount": 292,
+      "completedCount": 262,
       "tags": [
         "backlog"
       ]

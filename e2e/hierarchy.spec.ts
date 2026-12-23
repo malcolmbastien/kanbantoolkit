@@ -3,9 +3,9 @@ import { expect, test } from '@playwright/test'
 /**
  * An initiative's Hierarchy reading.
  *
- * The tab is no longer only a list of what sits below: it reads the items' progress, the risks
- * those same items carry, and the planned and actual window the work supports. The child list
- * stays the direct children, and a flag narrows it to the branch that carries it.
+ * The tab reads the detailed view of the progress bar — the items' progress, the planned and
+ * actual window the work supports — and lists the direct children whole. Risks and warnings live
+ * in the drawer's warning summary, not as a second filter over the children.
  */
 
 async function hierarchyOf(page: import('@playwright/test').Page, url: string) {
@@ -16,14 +16,15 @@ async function hierarchyOf(page: import('@playwright/test').Page, url: string) {
   return panel
 }
 
-test('an initiative reads its progress and risks above its children, with planned dates after them', async ({ page }) => {
+test('an initiative reads its progress above its children, with planned dates after them', async ({ page }) => {
   const panel = await hierarchyOf(page, '/app?board=b-atlas&item=init-billing')
 
   const progress = panel.locator('[data-hierarchy-progress]')
   await expect(progress).toContainText('0%')
   await expect(progress).toContainText('0 of 5 done')
-  await expect(progress).toContainText('5 items below it')
-  await expect(progress).toContainText('Waiting 3 · Working 2 · Finished 0')
+  await expect(progress).not.toContainText('items below it')
+  await expect(progress).not.toContainText('Waiting')
+  await expect(progress).not.toContainText('Finished')
   await expect(panel.locator('[data-hierarchy-stage="backlog"]')).toContainText('1')
   await expect(panel.locator('[data-hierarchy-stage="notStarted"]')).toContainText('2')
   await expect(panel.locator('[data-hierarchy-stage="inProgress"]')).toContainText('2')
@@ -44,23 +45,15 @@ test('an initiative reads its progress and risks above its children, with planne
     await bar.locator('[data-stage-segment]').evaluateAll((elements) => elements.map((element) => (element as HTMLElement).style.backgroundColor)),
   ).toEqual(['rgb(167, 139, 250)', 'rgb(96, 165, 250)', 'rgb(148, 163, 184)'])
 
-  // The flags are the work below, with the rules' own words and the count in the text.
-  for (const flag of ['blocked', 'unowned', 'overdue', 'dueSoon', 'lateStart', 'uncommitted']) {
-    await expect(panel.locator(`[data-hierarchy-flag="${flag}"]`)).toBeVisible()
-  }
-  await expect(panel.getByText('Needs attention', { exact: true })).toHaveCount(0)
-  // The demo's oldest open item is 11 days into its lane, under the 14-day staleness threshold.
-  await expect(panel.locator('[data-hierarchy-flag="stale"]')).toHaveCount(0)
-  const blockedChip = panel.locator('[data-hierarchy-flag="blocked"]')
-  await expect(blockedChip).toContainText('1 blocked')
+  // Progress below is only the detailed progress reading: no warning chips, no filter group.
+  await expect(panel.locator('[data-hierarchy-flag]')).toHaveCount(0)
+  await expect(panel.locator('[aria-label="Work below needing attention"]')).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'All children' })).toHaveCount(0)
 
-  // The risk chips sit directly above the child list they narrow; planned dates follow the children.
   const progressHeading = (await panel.getByRole('heading', { name: 'Progress below' }).boundingBox())!
   const childrenHeading = (await panel.getByRole('heading', { name: 'Breaks down into' }).boundingBox())!
   const plannedHeading = (await panel.getByRole('heading', { name: 'Planned dates' }).boundingBox())!
-  const blockedBox = (await blockedChip.boundingBox())!
-  expect(progressHeading.y).toBeLessThan(blockedBox.y)
-  expect(blockedBox.y + blockedBox.height).toBeLessThanOrEqual(childrenHeading.y)
+  expect(progressHeading.y).toBeLessThan(childrenHeading.y)
   expect(childrenHeading.y).toBeLessThan(plannedHeading.y)
 
   // The plan is the items' target window, beside the initiative's own. Actual dates appear only
@@ -75,7 +68,8 @@ test('an initiative reads its progress and risks above its children, with planne
   await expect(plan).toContainText('Oct 1')
   await expect(plan).toContainText('Not finished')
 
-  // The child list is the direct children, flat in stage order, each with its current-status badge.
+  // The child list is the direct children, flat in stage order, each with its current-status
+  // badge. Like a chain row, the title leads with the issue type beneath it, not a type badge.
   const children = panel.locator('[data-hierarchy-children] > [data-hierarchy-child]')
   await expect(children).toHaveCount(5)
   expect(await children.locator('[data-child-status]').allTextContents()).toEqual([
@@ -85,23 +79,35 @@ test('an initiative reads its progress and risks above its children, with planne
     'In Progress',
     'In Progress',
   ])
+  const child = children.filter({ hasText: 'Add usage-based billing events' }).first()
+  const childTitle = (await child.getByRole('button', { name: 'Add usage-based billing events' }).boundingBox())!
+  const childKind = child.locator('[data-child-kind]')
+  await expect(childKind).toHaveText('User Story')
+  const childKindBox = (await childKind.boundingBox())!
+  expect(childKindBox.y, 'the issue type sits beneath the title').toBeGreaterThanOrEqual(childTitle.y + childTitle.height - 1)
+  expect(Math.abs(childKindBox.x - childTitle.x), 'title and type align at the left edge').toBeLessThanOrEqual(1)
+  expect(await childKind.evaluate((el) => getComputedStyle(el).textTransform)).toBe('none')
   await expect(panel.getByRole('button', { name: 'Retire the legacy coupon service' })).toBeVisible()
+
+  // Relationships reads records and counts without supplementary explanations.
+  for (const extra of [
+    'Planned dates are the items',
+    'Actual dates appear only when the move history can support them',
+    'A link records a dependency',
+    'The link is made from the card that waits',
+    'Type # in the description to reference a card',
+    'No other card mentions this one yet',
+    'Card mentions are context, not a hierarchy or a dependency',
+  ]) {
+    await expect(panel).not.toContainText(extra)
+  }
 })
 
-test('a flag narrows the child list, and All children restores it', async ({ page }) => {
+test('the child list is always whole and opens a child', async ({ page }) => {
   const panel = await hierarchyOf(page, '/app?board=b-atlas&item=init-billing')
-  const blocked = panel.locator('[data-hierarchy-flag="blocked"]')
-  await expect(blocked).toHaveAttribute('aria-pressed', 'false')
-
-  await blocked.click()
-  await expect(blocked).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel.locator('[data-hierarchy-child]')).toHaveCount(1)
-  await expect(panel.locator('[data-hierarchy-child="st-coupon-retire"]')).toBeVisible()
-  await expect(panel.getByRole('button', { name: 'All children' })).toBeVisible()
-
-  await panel.getByRole('button', { name: 'All children' }).click()
-  await expect(blocked).toHaveAttribute('aria-pressed', 'false')
+  await expect(panel.locator('[data-hierarchy-flag]')).toHaveCount(0)
   await expect(panel.locator('[data-hierarchy-child]')).toHaveCount(5)
+  await expect(panel.getByRole('button', { name: 'All children' })).toHaveCount(0)
 
   // A child row is a way into that card, in the same drawer.
   await panel.getByRole('button', { name: 'Retire the legacy coupon service' }).click()

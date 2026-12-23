@@ -21,7 +21,7 @@ import { isScope, type Scope } from '../src/domain/scopes'
 import { randomToken, sha256 } from './auth/oauth'
 import { TOUCH_MS, userById } from './auth/session'
 import type { AuthUser } from './auth/session'
-import type { Database } from './db'
+import type { Database, Statement } from './db'
 
 /**
  * The prefix is a courtesy to every log, proxy and secret scanner on the way: a value beginning
@@ -112,10 +112,9 @@ export interface MintInput {
  * does not fetch); the row itself is written here so the hash, the prefix and the expiry arithmetic
  * exist in one place.
  */
-export async function mintToken(
-  db: Database,
+export async function prepareToken(
   input: MintInput,
-): Promise<{ secret: string; token: TokenRow }> {
+): Promise<{ secret: string; token: TokenRow; statement: Statement }> {
   const secret = `${TOKEN_PREFIX}${randomToken(32)}`
   const token: TokenRow = {
     id: `tok_${randomToken(12)}`,
@@ -129,11 +128,10 @@ export async function mintToken(
     origin: input.origin ?? 'self',
     minted_by: input.mintedBy ?? input.userId,
   }
-
-  await db.run(
-    `INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at, last_used_at, revoked_at, created_at, origin, minted_by)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
-    [
+  const statement: Statement = {
+    sql: `INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at, last_used_at, revoked_at, created_at, origin, minted_by)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+    params: [
       token.id,
       token.user_id,
       token.name,
@@ -146,9 +144,17 @@ export async function mintToken(
       token.origin,
       token.minted_by,
     ],
-  )
+  }
+  return { secret, token, statement }
+}
 
-  return { secret, token }
+export async function mintToken(
+  db: Database,
+  input: MintInput,
+): Promise<{ secret: string; token: TokenRow }> {
+  const prepared = await prepareToken(input)
+  await db.run(prepared.statement.sql, prepared.statement.params)
+  return { secret: prepared.secret, token: prepared.token }
 }
 
 /** This person's tokens, live first, newest first. Revoked and expired rows stay, marked. */
@@ -196,13 +202,20 @@ export async function callerForSecret(
  * Revoke one token. Zero means "no live token with that id" — for this owner when `userId` is given,
  * for anybody when it is not (the administrator's route, R5).
  */
+export function revokeTokenStatement(id: string, userId?: string, at = now()): Statement {
+  return userId
+    ? {
+        sql: 'UPDATE api_tokens SET revoked_at = ?1 WHERE id = ?2 AND user_id = ?3 AND revoked_at IS NULL',
+        params: [at, id, userId],
+      }
+    : {
+        sql: 'UPDATE api_tokens SET revoked_at = ?1 WHERE id = ?2 AND revoked_at IS NULL',
+        params: [at, id],
+      }
+}
+
 export async function revokeToken(db: Database, id: string, userId?: string): Promise<number> {
-  const result = userId
-    ? await db.run('UPDATE api_tokens SET revoked_at = ?1 WHERE id = ?2 AND user_id = ?3 AND revoked_at IS NULL', [
-        now(),
-        id,
-        userId,
-      ])
-    : await db.run('UPDATE api_tokens SET revoked_at = ?1 WHERE id = ?2 AND revoked_at IS NULL', [now(), id])
+  const statement = revokeTokenStatement(id, userId)
+  const result = await db.run(statement.sql, statement.params)
   return result.changes
 }

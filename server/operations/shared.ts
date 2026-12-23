@@ -17,7 +17,7 @@ import type { Database, Statement } from '../db'
 import { randomToken } from '../auth/oauth'
 import type { AuthUser } from '../auth/session'
 import { heldByOther } from '../workspace/locks'
-import { writeBoardActivity } from '../workspace/activity'
+import { boardActivityInsertStatement } from '../workspace/activity'
 import type { Role } from '../../src/domain/roles'
 import type { Scope } from '../../src/domain/scopes'
 import type { Board, BoardFlow, Item, ItemLogEntry, Lane, Placement } from '../../src/domain/types'
@@ -185,23 +185,37 @@ export const newId = (prefix = 'i') => `${prefix}_${randomToken(9)}`
  * token's name travels as `via`, which is what turns "Malcolm updated a card" into "Malcolm via
  * OpenCode updated a card" in the board's Activity drawer.
  */
+export function boardActivityWrites(
+  caller: OpCaller,
+  kind: 'card.created' | 'card.updated' | 'card.deleted',
+  itemId: string | undefined,
+  boardIds: Iterable<string>,
+): Statement[] {
+  const at = Date.now()
+  return [...new Set(boardIds)]
+    .filter(Boolean)
+    .map((boardId) =>
+      boardActivityInsertStatement({
+        id: newId('ba'),
+        workspaceId: caller.workspaceId,
+        boardId,
+        at,
+        actorId: caller.user.id,
+        ...(caller.tokenName ? { via: caller.tokenName } : {}),
+        kind,
+        ...(itemId ? { itemId } : {}),
+      }),
+    )
+}
+
 export async function recordBoardActivity(
   caller: OpCaller,
   kind: 'card.created' | 'card.updated' | 'card.deleted',
   itemId: string | undefined,
   boardIds: Iterable<string>,
 ): Promise<void> {
-  for (const boardId of new Set(boardIds)) {
-    if (!boardId) continue
-    await writeBoardActivity(
-      caller.db,
-      caller.workspaceId,
-      boardId,
-      { event: { id: newId('ba'), boardId, kind, ...(itemId ? { itemId } : {}) } },
-      caller.user.id,
-      caller.tokenName,
-    )
-  }
+  const statements = boardActivityWrites(caller, kind, itemId, boardIds)
+  if (statements.length) await caller.db.batch(statements)
 }
 
 /** The boards an item is placed on, for a board-activity row after a content change. */

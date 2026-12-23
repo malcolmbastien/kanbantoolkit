@@ -5,6 +5,7 @@ import { initiativeScope } from './filters'
 import type { Edge, Item, Lane, Placement } from './types'
 import type { Graph } from './derive'
 
+
 const card = (patch: Partial<Item> = {}): Item => ({ id: 'x', title: 'X', typeId: 't-story', createdAt: 0, ...patch })
 const with_ = (patch: Partial<CardFilters>): CardFilters => ({ ...NO_FILTERS, ...patch })
 /** A local 'YYYY-MM-DD' some days from a base date, so boundaries are stated in days. */
@@ -281,5 +282,109 @@ describe('column age', () => {
     // It composes with the rest, like every other category.
     const both = with_({ initiativeId: 'init-a', blocked: true })
     expect(activeFilterCount(both)).toBe(2)
+  })
+})
+
+/** Remove comments so a documentation sentence cannot look like an import declaration. */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+}
+
+/** Relative import specifiers that survive TypeScript's type erasure. */
+function runtimeSpecifiers(source: string): string[] {
+  const text = stripComments(source)
+  const out: string[] = []
+  const declarations = /^[ \t]*(?:import|export)\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/gm
+  for (const match of text.matchAll(declarations)) {
+    if (match[1]) continue
+    const clause = match[2]!.trim()
+    const brace = clause.indexOf('{')
+    let runtime: boolean
+    if (brace === -1) {
+      runtime = true
+    } else {
+      const before = clause.slice(0, brace).replace(/,\s*$/, '').trim()
+      if (before) {
+        runtime = true
+      } else {
+        const inner = clause.slice(brace + 1, clause.lastIndexOf('}'))
+        const parts = inner.split(',').map((part) => part.trim()).filter(Boolean)
+        runtime = parts.length === 0 || parts.some((part) => !/^type\s/.test(part))
+      }
+    }
+    if (runtime) out.push(match[3]!)
+  }
+  for (const match of text.matchAll(/^[ \t]*import\s+['"]([^'"]+)['"]/gm)) out.push(match[1]!)
+  for (const match of text.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) out.push(match[1]!)
+  return out
+}
+
+function findCycle(graph: Map<string, string[]>): string[] | undefined {
+  const state = new Map<string, 1 | 2>()
+  const stack: string[] = []
+  const visit = (node: string): string[] | undefined => {
+    state.set(node, 1)
+    stack.push(node)
+    for (const next of graph.get(node) ?? []) {
+      if (state.get(next) === 1) {
+        const start = stack.indexOf(next)
+        return [...stack.slice(start), next]
+      }
+      if (!state.has(next)) {
+        const found = visit(next)
+        if (found) return found
+      }
+    }
+    stack.pop()
+    state.set(node, 2)
+    return undefined
+  }
+  for (const node of graph.keys()) {
+    if (state.has(node)) continue
+    const found = visit(node)
+    if (found) return found
+  }
+  return undefined
+}
+
+
+describe('the domain import graph', () => {
+  // Vite reads the sources as text, so the guard needs no Node filesystem inside the pure domain.
+  const files = Object.fromEntries(
+    Object.entries(import.meta.glob('./*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).filter(
+      ([path]) => !path.endsWith('.test.ts'),
+    ),
+  )
+
+  function resolveRelative(from: string, specifier: string): string | undefined {
+    if (!specifier.startsWith('.')) return undefined
+    const parts = from.split('/').slice(0, -1)
+    for (const segment of specifier.split('/')) {
+      if (!segment || segment === '.') continue
+      if (segment === '..') parts.pop()
+      else parts.push(segment)
+    }
+    const base = parts.join('/')
+    for (const candidate of [base, `${base}.ts`, `${base}/index.ts`]) {
+      if (candidate in files) return candidate
+    }
+    return undefined
+  }
+
+  it('ignores type-only imports and keeps mixed imports', () => {
+    expect(runtimeSpecifiers("import type { A } from './a'\nimport { type B, type C } from './b'")).toEqual([])
+    expect(runtimeSpecifiers("import { type A, fn } from './c'\nexport { type B } from './d'")).toEqual(['./c'])
+  })
+
+  it('has no runtime import cycle in src/domain', () => {
+    const graph = new Map<string, string[]>()
+    for (const [path, source] of Object.entries(files)) {
+      const edges = runtimeSpecifiers(source)
+        .map((specifier) => resolveRelative(path, specifier))
+        .filter((target): target is string => Boolean(target))
+      graph.set(path, edges)
+    }
+    const cycle = findCycle(graph)
+    expect(cycle).toBeUndefined()
   })
 })

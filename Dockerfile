@@ -55,6 +55,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 # What the server reads: the bundle, the built client, the migrations, and `package.json` for the
 # version `/api/health` reports. The TypeScript source is not here at all.
 COPY --from=build /app/dist/server.js ./dist/server.js
+COPY --from=build /app/dist/backup-worker.js ./dist/backup-worker.js
 COPY --from=build /app/dist/app ./dist/app
 COPY --from=build /app/dist/assets ./dist/assets
 COPY --from=build /app/dist/favicon.svg ./dist/favicon.svg

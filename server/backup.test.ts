@@ -8,12 +8,12 @@
  * test cannot reach.
  */
 
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
-import { backupDatabase, latestBackup, prune, restoreDatabase } from './backup'
+import { applyPendingRestore, backupDatabase, latestBackup, prune, restoreDatabase } from './backup'
 import { fromSqlite, openSqlite } from './sqlite'
 import { readWorkspace } from './workspace/read'
 import { writeWorkspace } from './workspace/write'
@@ -136,6 +136,54 @@ describe('a backup of a self-hosted workspace', () => {
     expect(() => restoreDatabase({ from: copy.path, to: live })).toThrow(/refusing to overwrite/)
     // Told to, it does — a restore is run on a bad day, and the second mistake must not be this.
     expect(restoreDatabase({ from: copy.path, to: live, force: true })).toEqual({ boards: 1, items: 1 })
+  }, 20_000)
+
+  it('applies a staged restore without replaying the outgoing database’s WAL pages', () => {
+    const live = working()
+    const baseline = backupDatabase({ from: live, directory: join(scratch!, 'backups') })
+    const pending = join(scratch!, 'pending-restore.db')
+    copyFileSync(baseline.path, pending)
+
+    // Leave committed post-backup pages only in a live WAL, then snapshot the file set as a killed
+    // process would leave it on disk.
+    const writer = new DatabaseSync(live)
+    writer.exec('PRAGMA journal_mode = WAL')
+    writer.exec('PRAGMA wal_autocheckpoint = 0')
+    writer.exec('CREATE TABLE only_in_wal (id TEXT PRIMARY KEY)')
+    writer.exec("INSERT INTO only_in_wal (id) VALUES ('after-backup')")
+    writer.exec(
+      "INSERT INTO boards (id, name, band, description, position, workspace_id) VALUES ('b-after', 'After', 'team', '', 1, 'workspace')",
+    )
+    const target = join(scratch!, 'target.db')
+    copyFileSync(live, target)
+    for (const suffix of ['-wal', '-shm']) {
+      if (existsSync(`${live}${suffix}`)) copyFileSync(`${live}${suffix}`, `${target}${suffix}`)
+    }
+    writer.close()
+    expect(existsSync(`${target}-wal`)).toBe(true)
+
+    const staged = applyPendingRestore(target, { confirm: true, now: new Date('2026-10-30T02:00:00Z') })
+    expect(staged).toEqual({
+      applied: true,
+      pending,
+      previous: join(scratch!, 'pre-restore-2026-10-30T02-00-00-000.db'),
+    })
+    expect(existsSync(pending)).toBe(false)
+    expect(existsSync(`${target}-wal`)).toBe(false)
+    expect(existsSync(`${target}-shm`)).toBe(false)
+
+    const restored = new DatabaseSync(target)
+    expect(restored.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'only_in_wal'").get()).toBeUndefined()
+    expect(restored.prepare("SELECT id FROM boards WHERE id = 'b-after'").get()).toBeUndefined()
+    expect(restored.prepare('SELECT COUNT(*) AS n FROM boards').get()).toEqual({ n: 1 })
+    restored.close()
+
+    const previous = new DatabaseSync(staged.previous!)
+    expect(previous.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'only_in_wal'").get()).toEqual({
+      name: 'only_in_wal',
+    })
+    expect(previous.prepare("SELECT id FROM boards WHERE id = 'b-after'").get()).toEqual({ id: 'b-after' })
+    previous.close()
   }, 20_000)
 
   it('keeps a window, and forgets what is older than it', () => {

@@ -139,7 +139,7 @@ export function stageCount(progress: HierarchyProgress, stage: Stage): number {
   if (stage === 'backlog') return progress.backlog
   if (stage === 'notStarted') return progress.notStarted
   if (stage === 'inProgress') return progress.inProgress
-  return progress.finished
+  return progress.done
 }
 
 /** One row of the planned-date table: the label, this initiative's date and the children's. */

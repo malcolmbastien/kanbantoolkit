@@ -7,7 +7,10 @@
  */
 
 import { readFileSync, readdirSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -17,9 +20,9 @@ import type { Database } from './db'
 import { fromSqlite } from './sqlite'
 import { writeWorkspace } from './workspace/write'
 import type { Workspace } from './workspace/types'
-import { MEMORY_BLOB_URL, contentDisposition, memoryBlobs, type BlobStore } from './blobs/store'
+import { BLOB_TIMEOUT_MS, MEMORY_BLOB_URL, blobKey, contentDisposition, memoryBlobs, type BlobStore } from './blobs/store'
 import { fsBlobs } from './blobs/fs'
-import { s3ConfigFrom } from './blobs/s3'
+import { s3Blobs, s3ConfigFrom } from './blobs/s3'
 import type { Attachment } from '../src/domain/types'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
@@ -73,15 +76,35 @@ async function sha256(text: string): Promise<string> {
 }
 
 async function world(
-  options: { storage?: boolean; wrap?: (blobs: BlobStore) => BlobStore; store?: BlobStore; signingSecret?: string } = {},
+  options: {
+    storage?: boolean
+    wrap?: (blobs: BlobStore) => BlobStore
+    store?: BlobStore
+    signingSecret?: string
+    delayAttachments?: number
+    wrapDb?: (db: Database) => Database
+  } = {},
 ) {
-  const db = database()
-  await writeWorkspace(db, seeded(), 'workspace')
-  await db.run("UPDATE workspace SET name = 'Team Atlas' WHERE id = 'workspace'")
-  await db.run(
+  const base = database()
+  await writeWorkspace(base, seeded(), 'workspace')
+  await base.run("UPDATE workspace SET name = 'Team Atlas' WHERE id = 'workspace'")
+  await base.run(
     "INSERT INTO items (id, title, type_id, created_at, rev, workspace_id) VALUES ('i-1', 'A card', 't-card', 0, 1, 'workspace')",
   )
-  await db.run('UPDATE instance_settings SET allowed_domains = ?1', [JSON.stringify(['example.com'])])
+  await base.run('UPDATE instance_settings SET allowed_domains = ?1', [JSON.stringify(['example.com'])])
+
+  const wrapped = options.wrapDb ? options.wrapDb(base) : base
+  const db: Database = options.delayAttachments
+    ? {
+        ...wrapped,
+        run: async (sql, params) => {
+          if (sql.includes('INSERT OR IGNORE INTO attachments')) {
+            await new Promise((resolve) => setTimeout(resolve, options.delayAttachments))
+          }
+          return wrapped.run(sql, params)
+        },
+      }
+    : wrapped
 
   const blobs = memoryBlobs()
   const app = createApp({
@@ -142,6 +165,63 @@ async function world(
 
   return { db, blobs, request, signIn, operator, token }
 }
+
+/** A local S3-compatible endpoint whose replies a test controls, with sockets counted. */
+async function s3Stub(handle: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>) {
+  const sockets = new Set<Socket>()
+  const requests: Array<{ method: string; url: string }> = []
+  const waiters: Array<{ count: number; resolve: () => void }> = []
+  const server = createServer((req, res) => {
+    requests.push({ method: req.method ?? '', url: req.url ?? '' })
+    req.resume()
+    for (let index = waiters.length - 1; index >= 0; index--) {
+      const waiter = waiters[index]!
+      if (requests.length >= waiter.count) {
+        waiters.splice(index, 1)
+        waiter.resolve()
+      }
+    }
+    void handle(req, res)
+  })
+  server.on('connection', (socket) => {
+    sockets.add(socket)
+    socket.on('close', () => sockets.delete(socket))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  const port = typeof address === 'object' && address ? address.port : 0
+  return {
+    base: `http://127.0.0.1:${port}`,
+    sockets,
+    requests,
+    waitForRequests(count: number) {
+      if (requests.length >= count) return Promise.resolve()
+      return new Promise<void>((resolve) => waiters.push({ count, resolve }))
+    },
+    async closed() {
+      while (sockets.size) {
+        const socket = [...sockets][0]!
+        await new Promise<void>((resolve) => {
+          if (!sockets.has(socket)) return resolve()
+          socket.once('close', () => resolve())
+        })
+      }
+    },
+    async close() {
+      for (const socket of sockets) socket.destroy()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    },
+  }
+}
+
+const s3TestConfig = (endpoint: string) => ({
+  endpoint,
+  bucket: 'test-bucket',
+  accessKeyId: 'test-access-key',
+  secretAccessKey: 'test-secret-key',
+  region: 'us-east-1',
+  useSsl: false,
+})
 
 const KEY_SHAPE = /^ws\/[^/]+\/items\/[^/]+\/[^/]+$/
 
@@ -353,6 +433,76 @@ describe('attachments through the app', () => {
     expect([401, 403]).toContain(anonymous.status)
   })
 
+  it('pages workspace files with search and totals bounded to one page at a time', async () => {
+    const { db, signIn } = await world()
+    await db.run("INSERT INTO items (id, title, type_id, created_at, rev, workspace_id) VALUES ('i-2', 'Gateway card', 't-card', 0, 1, 'workspace')")
+    await db.run("INSERT INTO boards (id, name, band, description, position, workspace_id) VALUES ('b-1', 'Atlas', 'team', '', 0, 'workspace')")
+    await db.run("INSERT INTO board_flows (id, workspace_id, board_id, kind, name, position) VALUES ('f-1', 'workspace', 'b-1', 'cards', 'Cards', 0)")
+    await db.run("INSERT INTO lanes (id, board_id, parent_id, position, name, stage, flow_id, workspace_id) VALUES ('l-1', 'b-1', NULL, 0, 'Backlog', 'backlog', 'f-1', 'workspace')")
+    await db.run("INSERT INTO placements (id, board_id, item_id, lane_id, lane_entered_at, rank, workspace_id) VALUES ('p-1', 'b-1', 'i-1', 'l-1', 0, 0, 'workspace'), ('p-2', 'b-1', 'i-2', 'l-1', 0, 1, 'workspace')")
+    await db.batch(
+      Array.from({ length: 60 }, (_, index) => ({
+        sql: `INSERT INTO attachments (id, workspace_id, item_id, file_name, content_type, size, created_at)
+              VALUES (?1, 'workspace', ?2, ?3, 'text/plain', ?4, ?5)`,
+        params: [
+          `a-${String(index).padStart(3, '0')}`,
+          index < 30 ? 'i-1' : 'i-2',
+          `file-${String(index).padStart(3, '0')}.txt`,
+          index + 1,
+          1000 + index,
+        ],
+      })),
+    )
+    const viewer = await signIn('viewer@example.com', 'viewer')
+
+    const first = await viewer.call('/api/workspace/attachments?limit=10')
+    expect(first.status).toBe(200)
+    const page = (await first.json()) as {
+      data: Attachment[]
+      nextCursor: string | null
+      total: number
+      totalSize: number
+      workspaceTotal: number
+      workspaceTotalSize: number
+    }
+    expect(page.data).toHaveLength(10)
+    expect(page.data[0].id).toBe('a-059')
+    expect(page.data[1].id).toBe('a-058')
+    expect(page.nextCursor).toBeTruthy()
+    expect(page.total).toBe(60)
+    expect(page.workspaceTotal).toBe(60)
+    expect(page.workspaceTotalSize).toBe((60 * 61) / 2)
+    expect(page.totalSize).toBe((60 * 61) / 2)
+
+    // Following the cursor collects every file exactly once, newest first.
+    const ids = page.data.map((file) => file.id)
+    let cursor = page.nextCursor
+    while (cursor) {
+      const next = (await (await viewer.call(`/api/workspace/attachments?limit=10&cursor=${encodeURIComponent(cursor)}`)).json()) as {
+        data: Attachment[]
+        nextCursor: string | null
+      }
+      ids.push(...next.data.map((file) => file.id))
+      cursor = next.nextCursor
+    }
+    expect(ids).toEqual(Array.from({ length: 60 }, (_, index) => `a-${String(59 - index).padStart(3, '0')}`))
+
+    // Search runs in SQL over the file name, its card's title and the board the card sits on.
+    const byCard = (await (await viewer.call('/api/workspace/attachments?q=gateway&limit=100')).json()) as {
+      data: Attachment[]
+      total: number
+      workspaceTotal: number
+    }
+    expect(byCard.total).toBe(30)
+    expect(byCard.workspaceTotal).toBe(60)
+    expect(byCard.data.every((file) => file.itemId === 'i-2')).toBe(true)
+    const byBoard = (await (await viewer.call('/api/workspace/attachments?q=atlas&limit=100')).json()) as { total: number }
+    expect(byBoard.total).toBe(60)
+    const byName = (await (await viewer.call('/api/workspace/attachments?q=file-04&limit=100')).json()) as { total: number; data: Attachment[] }
+    expect(byName.total).toBe(10)
+    expect(byName.data.every((file) => file.fileName.includes('file-04'))).toBe(true)
+  })
+
   it('does not let a viewer upload or delete', async () => {
     const { blobs, signIn } = await world()
     const editor = await signIn('editor@example.com')
@@ -467,6 +617,127 @@ describe('a bucket that refuses', () => {
     } finally {
       logged.mockRestore()
     }
+  })
+})
+
+describe('staged attachment uploads', () => {
+  it('never lets a losing concurrent upload replace the winning bytes', async () => {
+    const { blobs, db, signIn, token } = await world({ delayAttachments: 40 })
+    const editor = await signIn('editor@example.com')
+    const v1 = await token(editor, ['items:read', 'items:write'])
+    const id = 'race-1'
+    const firstBytes = 'first contents'
+    const secondBytes = 'second contents'
+    const firstSha = await sha256(firstBytes)
+    const secondSha = await sha256(secondBytes)
+
+    const answers = await Promise.all([
+      v1('/items/i-1/attachments', {
+        method: 'POST',
+        body: upload(firstBytes, 'first.txt', 'text/plain', { id, sha256: firstSha }),
+      }),
+      v1('/items/i-1/attachments', {
+        method: 'POST',
+        body: upload(secondBytes, 'second.txt', 'text/plain', { id, sha256: secondSha }),
+      }),
+    ])
+
+    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409])
+    const row = await db.get<{ sha256: string }>('SELECT sha256 FROM attachments WHERE id = ?1', [id])
+    expect([firstSha, secondSha]).toContain(row?.sha256)
+    const winningText = row?.sha256 === firstSha ? firstBytes : secondBytes
+    const finalKey = blobKey('workspace', 'i-1', id)
+    expect(new TextDecoder().decode(await blobs.get(finalKey))).toBe(winningText)
+    expect(blobs.keys()).toEqual([finalKey])
+  })
+
+  it('cleans a staged object when the store fails before the row is claimed, and retries', async () => {
+    let fail = true
+    const { blobs, db, signIn, token } = await world({
+      wrap: (inner) => ({
+        ...inner,
+        put: async (key, body, contentType) => {
+          await inner.put(key, body, contentType)
+          if (fail) throw new Error('disk full')
+        },
+      }),
+    })
+    const editor = await signIn('editor@example.com')
+    const v1 = await token(editor, ['items:read', 'items:write'])
+    const id = 'put-fail'
+    const sent = () => upload('retry me', 'retry.txt', 'text/plain', { id })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect((await v1('/items/i-1/attachments', { method: 'POST', body: sent() })).status).toBe(503)
+    } finally {
+      logged.mockRestore()
+    }
+    expect(blobs.keys()).toEqual([])
+    expect(await db.get('SELECT COUNT(*) AS n FROM attachments')).toEqual({ n: 0 })
+
+    fail = false
+    expect((await v1('/items/i-1/attachments', { method: 'POST', body: sent() })).status).toBe(201)
+    expect(blobs.keys()).toEqual([blobKey('workspace', 'i-1', id)])
+  })
+
+  it('cleans a staged object when the claim fails unexpectedly, and retries', async () => {
+    let fail = true
+    const { blobs, db, signIn, token } = await world({
+      wrapDb: (inner) => ({
+        ...inner,
+        run: async (sql, params) => {
+          if (fail && sql.includes('INSERT OR IGNORE INTO attachments')) {
+            fail = false
+            throw new Error('database busy')
+          }
+          return inner.run(sql, params)
+        },
+      }),
+    })
+    const editor = await signIn('editor@example.com')
+    const v1 = await token(editor, ['items:read', 'items:write'])
+    const id = 'insert-fail'
+    const sent = () => upload('retry claim', 'claim.txt', 'text/plain', { id })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect((await v1('/items/i-1/attachments', { method: 'POST', body: sent() })).status).toBe(503)
+    } finally {
+      logged.mockRestore()
+    }
+    expect(blobs.keys()).toEqual([])
+    expect(await db.get('SELECT COUNT(*) AS n FROM attachments')).toEqual({ n: 0 })
+
+    expect((await v1('/items/i-1/attachments', { method: 'POST', body: sent() })).status).toBe(201)
+    expect(blobs.keys()).toEqual([blobKey('workspace', 'i-1', id)])
+  })
+
+  it('rolls back the claimed row and object when publishing fails, and retries', async () => {
+    let fail = true
+    const { blobs, db, signIn, token } = await world({
+      wrap: (inner) => ({
+        ...inner,
+        publish: async (from, to) => {
+          await inner.publish(from, to)
+          if (fail) throw new Error('publish failed')
+        },
+      }),
+    })
+    const editor = await signIn('editor@example.com')
+    const v1 = await token(editor, ['items:read', 'items:write'])
+    const id = 'publish-fail'
+    const sent = () => upload('retry publish', 'publish.txt', 'text/plain', { id })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect((await v1('/items/i-1/attachments', { method: 'POST', body: sent() })).status).toBe(503)
+    } finally {
+      logged.mockRestore()
+    }
+    expect(blobs.keys()).toEqual([])
+    expect(await db.get('SELECT COUNT(*) AS n FROM attachments')).toEqual({ n: 0 })
+
+    fail = false
+    expect((await v1('/items/i-1/attachments', { method: 'POST', body: sent() })).status).toBe(201)
+    expect(blobs.keys()).toEqual([blobKey('workspace', 'i-1', id)])
   })
 })
 
@@ -608,6 +879,42 @@ describe('the S3 configuration', () => {
 })
 
 describe('attachments from a filesystem store', () => {
+  it('keeps the winning object during a concurrent upload race', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'kanban-attachments-'))
+    try {
+      const { db, signIn, token } = await world({
+        store: fsBlobs(dir, 'test-secret'),
+        signingSecret: 'test-secret',
+        delayAttachments: 40,
+      })
+      const editor = await signIn('editor@example.com')
+      const v1 = await token(editor, ['items:read', 'items:write'])
+      const id = 'race-fs'
+      const first = 'filesystem first'
+      const second = 'filesystem second'
+      const firstSha = await sha256(first)
+      const secondSha = await sha256(second)
+      const answers = await Promise.all([
+        v1('/items/i-1/attachments', {
+          method: 'POST',
+          body: upload(first, 'first.txt', 'text/plain', { id, sha256: firstSha }),
+        }),
+        v1('/items/i-1/attachments', {
+          method: 'POST',
+          body: upload(second, 'second.txt', 'text/plain', { id, sha256: secondSha }),
+        }),
+      ])
+
+      expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409])
+      const row = await db.get<{ sha256: string }>('SELECT sha256 FROM attachments WHERE id = ?1', [id])
+      const winner = row?.sha256 === firstSha ? first : second
+      expect(await readFile(join(dir, 'ws', 'workspace', 'items', 'i-1', id), 'utf8')).toBe(winner)
+      expect(await readdir(join(dir, 'staging', 'workspace'))).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('serves a signed download itself, and refuses a tampered one', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'kanban-attachments-'))
     try {
@@ -637,6 +944,131 @@ describe('attachments from a filesystem store', () => {
       expect((await request(tampered)).status).toBe(403)
     } finally {
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+
+describe('a bucket that does not answer', () => {
+  it('bounds an upload through the API, closes the socket and logs no credentials', async () => {
+    let mark: () => void = () => {}
+    const requested = new Promise<void>((resolve) => {
+      mark = resolve
+    })
+    const stub = await s3Stub(() => mark())
+    const { db, signIn, token } = await world({ store: s3Blobs(s3TestConfig(stub.base)) })
+    const editor = await signIn('editor@example.com')
+    const v1 = await token(editor, ['items:write'])
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.useFakeTimers()
+      const pending = v1('/items/i-1/attachments', {
+        method: 'POST',
+        body: upload('stalled', 'stalled.txt', 'text/plain'),
+      })
+      await requested
+      await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS + 1)
+      const answer = await pending
+      expect(answer.status).toBe(503)
+      expect(await answer.json()).toEqual({
+        error: { code: 'internal', message: 'this request could not be completed' },
+      })
+      await vi.advanceTimersByTimeAsync(1)
+      await stub.closed()
+      expect(stub.sockets.size).toBe(0)
+      expect(stub.requests).toHaveLength(1)
+      expect(await db.get('SELECT COUNT(*) AS n FROM attachments')).toEqual({ n: 0 })
+      const lines = logged.mock.calls.map((call) => String(call[0])).join('\n')
+      expect(lines).not.toContain('test-secret-key')
+      expect(lines).not.toContain('test-access-key')
+      expect(lines).not.toContain('stalled.txt')
+    } finally {
+      logged.mockRestore()
+      vi.useRealTimers()
+      await stub.close()
+    }
+  })
+
+  it('times out stalled put, get and remove, and closes each socket', async () => {
+    const stub = await s3Stub(() => {})
+    const blobs = s3Blobs(s3TestConfig(stub.base))
+    const failed = (work: Promise<unknown>) =>
+      work.then(
+        () => {
+          throw new Error('expected the operation to time out')
+        },
+        (error: Error) => error,
+      )
+    try {
+      vi.useFakeTimers()
+      const put = failed(blobs.put('ws/w/items/i/a', new Uint8Array([1]), 'text/plain'))
+      await stub.waitForRequests(1)
+      await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS + 1)
+      expect((await put).message).toBe('the file store did not answer in time')
+      await stub.closed()
+
+      const get = failed(blobs.get('ws/w/items/i/a'))
+      await stub.waitForRequests(2)
+      await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS + 1)
+      expect((await get).message).toBe('the file store did not answer in time')
+      await stub.closed()
+
+      const remove = failed(blobs.remove('ws/w/items/i/a'))
+      await stub.waitForRequests(3)
+      await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS + 1)
+      expect((await remove).message).toBe('the file store did not answer in time')
+      await stub.closed()
+      expect(stub.sockets.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+      await stub.close()
+    }
+  })
+
+  it('lets calls that answer slowly, but inside the deadline, succeed', async () => {
+    const pending: Array<() => void> = []
+    const stub = await s3Stub((req, res) => {
+      pending.push(() => {
+        if (req.method === 'GET') {
+          res.writeHead(200, { 'content-type': 'text/plain', 'content-length': '5' })
+          res.end('hello')
+        } else if (req.method === 'DELETE') {
+          res.writeHead(204)
+          res.end()
+        } else {
+          res.writeHead(200, { etag: '"abc"' })
+          res.end()
+        }
+      })
+    })
+    const blobs = s3Blobs(s3TestConfig(stub.base))
+    const release = () => {
+      const next = pending.shift()
+      if (!next) throw new Error('no request was waiting for a reply')
+      next()
+    }
+    try {
+      vi.useFakeTimers()
+      const put = blobs.put('ws/w/items/i/a', new TextEncoder().encode('bytes'), 'text/plain')
+      await stub.waitForRequests(1)
+      await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS / 2)
+      release()
+      await expect(put).resolves.toBeUndefined()
+
+      const get = blobs.get('ws/w/items/i/a')
+      await stub.waitForRequests(2)
+      await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS / 2)
+      release()
+      expect(new TextDecoder().decode(await get)).toBe('hello')
+
+      const remove = blobs.remove('ws/w/items/i/a')
+      await stub.waitForRequests(3)
+      await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS / 2)
+      release()
+      await expect(remove).resolves.toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+      await stub.close()
     }
   })
 })

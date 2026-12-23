@@ -163,5 +163,18 @@ export const WORKSPACE_SCHEMA = 1
  * assignment change. A database without it cannot deliver a notification to someone who does not
  * watch the card, and an event write naming a target would fail — refused at the door like every
  * shape before it.
+ *
+ * 62 adds `write_guard`: the barrier a conditional unit of work uses to roll back a batch whose
+ * revision claim matched nothing. A database without it would let a guarded write fail as an
+ * unknown table instead of returning a conflict, so it is refused at the door like every shape
+ * before it.
+ *
+ * 63 adds `applied_writes.fingerprint`: the canonical request identity an idempotency key claimed.
+ * A database without it cannot tell a safe retry from a different body under the same key, so it
+ * is refused at the door like every shape before it.
+ *
+ * 64 adds `webhook_deliveries.claimed_at`: the lease stamp for a delivery a worker is sending. A
+ * database without it cannot bound a crashed claim's recovery, so it is refused at the door like
+ * every shape before it.
  */
-export const REQUIRED_SCHEMA = 61
+export const REQUIRED_SCHEMA = 64

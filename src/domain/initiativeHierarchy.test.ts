@@ -116,9 +116,6 @@ describe('an initiative’s hierarchy reading', () => {
       backlog: 1,
       notStarted: 1,
       inProgress: 2,
-      waiting: 2,
-      working: 2,
-      finished: 1,
     })
   })
 
@@ -127,7 +124,6 @@ describe('an initiative’s hierarchy reading', () => {
     const graph = { items: [root], edges: [], links: [], placements: [placement('p', 'i-alone', 'l-backlog')], lanes }
     const reading = initiativeHierarchyReading(root, graph, T, new Map())
     expect(reading.progress.total).toBe(0)
-    expect(reading.flags).toEqual([])
     expect(reading.plan).toMatchObject({ dated: 0, total: 0 })
     expect(reading.actual.startStatus).toBe('noLeaves')
     expect(reading.actual.finishStatus).toBe('noLeaves')
@@ -212,33 +208,6 @@ describe('an initiative’s hierarchy reading', () => {
     expect(initiativeHierarchyReading(root, allBacklog, T, new Map()).actual.startStatus).toBe('notStarted')
   })
 
-  it('reads the flags from the same rules the board’s attention uses', () => {
-    const { item: root, graph } = fixture()
-    const flags = initiativeHierarchyReading(root, graph, T, new Map()).flags
-    const byKey = Object.fromEntries(flags.map((flag) => [flag.key, flag]))
-    expect(byKey.blocked.items).toEqual(['i-blocked'])
-    expect(byKey.waiting.items).toEqual(['i-working'])
-    expect(byKey.unowned.items).toEqual(['i-working'])
-    expect(byKey.stale.items).toEqual(expect.arrayContaining(['i-working', 'i-blocked', 'i-nested-leaf']))
-    expect(byKey.overdue.items).toEqual(['i-blocked'])
-    expect(byKey.dueSoon.items).toEqual(['i-working'])
-    expect(byKey.lateStart.items).toEqual(['i-nested-leaf'])
-    expect(byKey.uncommitted.items).toEqual(['i-backlog'])
-    expect(byKey.discarded.items).toEqual(['i-discarded'])
-    // The labels carry the count, not only a colour.
-    expect(byKey.blocked.label).toBe('1 blocked')
-    expect(byKey.overdue.label).toBe('1 overdue')
-  })
-
-  it('takes every flag’s items from the work below, not from the initiative itself', () => {
-    const { item: root, graph } = fixture()
-    const reading = initiativeHierarchyReading(root, graph, T, new Map())
-    const below = new Set(graph.items.filter((entry) => entry.id !== root.id).map((entry) => entry.id))
-    for (const flag of reading.flags) {
-      for (const id of flag.items) expect(below.has(id), `${flag.key}: ${id}`).toBe(true)
-    }
-  })
-
   it('lets a child on another board be counted and read without moving it here', () => {
     const { item: root, graph } = fixture()
     const movedLanes = [...lanes, { id: 'l-other', boardId: 'b-2', parentId: null, order: 0, name: 'Other', flowId: 'f-2', stage: 'inProgress' as const }]
@@ -247,6 +216,6 @@ describe('an initiative’s hierarchy reading', () => {
     )
     const reading = initiativeHierarchyReading(root, { ...graph, lanes: movedLanes, placements }, T, new Map())
     expect(reading.progress.total).toBe(5)
-    expect(reading.flags.find((flag) => flag.key === 'waiting')?.items).toContain('i-working')
+    expect(reading.progress.inProgress).toBe(2)
   })
 })

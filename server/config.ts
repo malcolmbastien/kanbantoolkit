@@ -106,17 +106,46 @@ function randomSalt(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/** A configured origin, or why the value is not one. */
+function parsePublicOrigin(configured: string): { origin?: string; problem?: string } {
+  let url: URL
+  try {
+    url = new URL(configured)
+  } catch {
+    return { problem: `PUBLIC_URL is "${configured}", which is not a URL` }
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { problem: 'PUBLIC_URL must use http or https' }
+  }
+  if (url.username || url.password) {
+    return { problem: 'PUBLIC_URL must not carry a username or password' }
+  }
+  if (url.pathname !== '/' || url.search || url.hash) {
+    return { problem: 'PUBLIC_URL must be an origin with no path, query or fragment' }
+  }
+  return { origin: url.origin }
+}
+
 /**
  * Where this instance is, as the outside world sees it. A redirect URI has to match what was
  * registered with the provider, and behind a proxy the request's own origin is not that address.
+ * Only a valid origin counts; a malformed or path-bearing value is treated as unset.
  */
 export function publicBase(env: unknown): string | undefined {
   const configured = value(env, 'PUBLIC_URL')
-  return configured ? configured.replace(/\/+$/, '') : undefined
+  return configured ? parsePublicOrigin(configured).origin : undefined
 }
 
+/**
+ * The address outward links are built from. A production process uses only its configured origin:
+ * trusting the request host there lets a caller put its own domain in an email or redirect. The
+ * request-derived fallback is for local development and tests only.
+ */
 export function publicUrl(env: unknown, request: Request): string {
-  return publicBase(env) ?? new URL(request.url).origin
+  const configured = publicBase(env)
+  if (configured) return configured
+  if (isProduction(env)) throw new Error('PUBLIC_URL is required in production')
+  return new URL(request.url).origin
 }
 
 /**
@@ -125,7 +154,7 @@ export function publicUrl(env: unknown, request: Request): string {
  * issued for the browser.
  */
 export function httpsConfigured(env: unknown): boolean {
-  return (value(env, 'PUBLIC_URL') ?? '').toLowerCase().startsWith('https:')
+  return publicBase(env)?.startsWith('https://') ?? false
 }
 
 /**
@@ -174,17 +203,17 @@ function loopbackHost(host: string): boolean {
  */
 export function publicUrlProblem(env: unknown): string | undefined {
   if (!isProduction(env)) return undefined
-  const configured = publicBase(env)
-  if (!configured) return undefined
-
-  let url: URL
-  try {
-    url = new URL(configured)
-  } catch {
-    return `PUBLIC_URL is "${configured}", which is not a URL`
+  const raw = value(env, 'PUBLIC_URL')
+  if (!raw) {
+    return 'PUBLIC_URL is required in production so authentication, invitation and mail links have one canonical origin instead of the request host'
   }
-  if (url.protocol !== 'http:' || loopbackHost(url.hostname)) return undefined
-  return `PUBLIC_URL is "${configured}" over http, so the session cookie is not Secure. Serve it over https, or terminate TLS in front of this instance and set PUBLIC_URL to the https address`
+  const parsed = parsePublicOrigin(raw)
+  if (parsed.problem) return parsed.problem
+  const url = new URL(parsed.origin!)
+  if (url.protocol === 'http:' && !loopbackHost(url.hostname)) {
+    return `PUBLIC_URL is "${raw}" over http, so the session cookie is not Secure. Serve it over https, or terminate TLS in front of this instance and set PUBLIC_URL to the https address`
+  }
+  return undefined
 }
 
 /**

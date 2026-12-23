@@ -85,7 +85,7 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
   // the store wholesale, so they are captured before the import and put back on top of it (below):
   // overwriting them would lose the edit before its debounced write ever fires, and the next write
   // would then send the server's older words back over the server.
-  const pendingWords = () => pendingVocabularyDocument()
+  const pendingWords = () => pendingVocabularyDocument(userId)
 
   let body: Record<string, unknown>
   try {

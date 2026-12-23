@@ -1,18 +1,54 @@
 /**
  * The Node half of Admin's backups: a directory of copies, and a staged restore.
  *
- * This is deliberately outside `server/backup.ts`: that file is the command line's own and knows how
- * to copy and verify, while this one is the shape the HTTP route asks for. Keeping the filesystem
- * here is what lets `server/backup-routes.ts` stay free of Node imports and run unchanged on a
- * runtime that has no files.
+ * Every operation runs in a worker thread (`backup-worker.ts`). `VACUUM INTO`, `integrity_check`,
+ * schema reads and whole-file reads/writes are synchronous Node calls; run inline they stop the
+ * process answering health and change-feed requests for as long as the database takes. The worker
+ * is the same runtime seam the route already asked for — `BackupRuntime` — with promises instead of
+ * work on the request's thread.
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { backupDatabase, restoreDatabase } from './backup'
-import type { BackupFile, BackupRuntime } from './runtime'
+import { Worker } from 'node:worker_threads'
+import type { BackupAnswer, BackupWork } from './backup-worker.ts'
+import type { BackupFile, BackupRuntime, RestoreStage } from './runtime'
 
 const NAME = /^kanbantoolkit-[0-9T.-]+\.db$/
+
+/**
+ * The worker as it exists in this form of the program: TypeScript under Vitest/tsx, the bundled
+ * sibling beside `dist/server.js` in an installed runtime image.
+ */
+function workerUrl(): URL {
+  return new URL(import.meta.url.endsWith('.ts') ? './backup-worker.ts' : './backup-worker.js', import.meta.url)
+}
+
+function run<T>(work: BackupWork): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const worker = new Worker(workerUrl(), { workerData: work })
+    let settled = false
+    const fail = (error: Error) => {
+      if (settled) return
+      settled = true
+      reject(error)
+    }
+    worker.once('message', (answer: BackupAnswer) => {
+      if (settled) return
+      settled = true
+      if (answer.ok) resolve(answer.value as T)
+      else {
+        const error = new Error(answer.message)
+        if (answer.stack) error.stack = answer.stack
+        reject(error)
+      }
+    })
+    worker.once('error', fail)
+    worker.once('exit', (code) => {
+      if (code !== 0) fail(new Error(`the backup worker exited with code ${code}`))
+      else if (!settled) fail(new Error('the backup worker exited without an answer'))
+    })
+  })
+}
 
 /** A filesystem-backed `BackupRuntime` for a database at `path`. */
 export function fileBackups(path: string): BackupRuntime {
@@ -20,45 +56,19 @@ export function fileBackups(path: string): BackupRuntime {
   const keepDays = Number(process.env.BACKUP_KEEP_DAYS ?? 30) || 30
   const named = (name: string) => NAME.test(name) && basename(name) === name
 
-  const listing = (): BackupFile[] => {
-    if (!existsSync(directory)) return []
-    return readdirSync(directory)
-      .filter(named)
-      .map((name) => {
-        const file = join(directory, name)
-        return { name, bytes: statSync(file).size, createdAt: statSync(file).mtimeMs }
-      })
-      .sort((a, b) => b.createdAt - a.createdAt)
-  }
-
   return {
     create(now = new Date()) {
-      const copy = backupDatabase({ from: path, directory, keepDays, now })
-      return { name: basename(copy.path), bytes: copy.bytes, createdAt: statSync(copy.path).mtimeMs }
+      return run<BackupFile>({ op: 'create', path, directory, keepDays, now: now.getTime() })
     },
-    list: listing,
+    list() {
+      return run<BackupFile[]>({ op: 'list', directory })
+    },
     read(name) {
-      if (!named(name)) return undefined
-      const file = join(directory, name)
-      return existsSync(file) ? new Uint8Array(readFileSync(file)) : undefined
+      if (!named(name)) return Promise.resolve(undefined)
+      return run<Uint8Array | undefined>({ op: 'read', directory, name })
     },
     stageRestore(bytes: Uint8Array) {
-      mkdirSync(directory, { recursive: true })
-      const id = crypto.randomUUID()
-      const uploaded = join(directory, `.upload-${id}.db`)
-      const scratch = join(directory, `.verify-${id}.db`)
-      const pending = join(dirname(path), 'pending-restore.db')
-      writeFileSync(uploaded, bytes)
-      try {
-        // Verify the upload by putting it somewhere else and asking the same function the CLI uses.
-        const counts = restoreDatabase({ from: uploaded, to: scratch, force: true })
-        rmSync(pending, { force: true })
-        renameSync(uploaded, pending)
-        return { ...counts, name: basename(pending) }
-      } finally {
-        rmSync(uploaded, { force: true })
-        rmSync(scratch, { force: true })
-      }
+      return run<RestoreStage>({ op: 'stage', path, directory, bytes })
     },
   }
 }

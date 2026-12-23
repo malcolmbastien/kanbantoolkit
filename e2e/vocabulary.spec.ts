@@ -118,6 +118,27 @@ test('a type, a template and an objective outlive the browser', async ({ page })
   await expect(page.getByLabel('Title of A probe objective').first()).toHaveValue('A probe objective')
 })
 
+test('a word edited inside the debounce survives an immediate reload', async ({ page }) => {
+  await openInstanceBoard(page, ORIGIN, BOARD, MAYA)
+  await page.getByRole('button', { name: 'Board settings' }).click()
+  const settings = page.locator('[data-board-settings]')
+  await settings.getByRole('tab', { name: 'Cards', exact: true }).click()
+  await settings.getByRole('button', { name: 'New card type' }).click()
+  await settings.getByPlaceholder('Define a new card type…').fill('Reload Probe')
+  await settings.getByRole('button', { name: 'Add type' }).click()
+  // Reload immediately, inside the 700ms debounce: the write may be only in flight (or only
+  // persisted) when the next page reads the workspace.
+  await page.reload()
+
+  await expect(page.getByRole('button', { name: /Maya Blake/ })).toBeVisible()
+  await page.goto(`${ORIGIN}/app?view=boards`)
+  await page.getByRole('button', { name: BOARD, exact: true }).first().click()
+  await page.getByRole('button', { name: 'Board settings' }).click()
+  const reopened = page.locator('[data-board-settings]')
+  await reopened.getByRole('tab', { name: 'Cards', exact: true }).click()
+  await expect(reopened.getByText('Reload Probe').first()).toBeVisible()
+})
+
 test('a second device sees the type the first one made', async ({ page, browser }) => {
   await openInstanceBoard(page, ORIGIN, BOARD, MAYA)
 

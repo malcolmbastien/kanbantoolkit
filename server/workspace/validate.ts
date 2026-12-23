@@ -151,6 +151,8 @@ function log(value: unknown): ItemLogEntry[] | undefined {
       const line: ItemLogEntry = { id, at, kind: kind as ItemLogKind }
       const by = text(raw.by, LIMITS.id)
       if (by !== undefined) line.by = by
+      const via = text(raw.via, LIMITS.id)
+      if (via !== undefined) line.via = via
       const note = text(raw.note, LIMITS.text)
       if (note !== undefined) line.note = note
       const mentions = strings(raw.mentions)

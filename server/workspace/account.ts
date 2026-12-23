@@ -103,19 +103,35 @@ export async function lastAdministratorRefusal(db: Database, workspaceId: string
  * The workspace's roster (`people`) is what a card's assignee, a change's author and "my work" point
  * at, while the *account* lives in `users`. On an instance imported from a file the two arrive
  * together; on a fresh instance the account is made by signing in, and nothing had written the
- * person it is. This is that write: idempotent, by id, on every workspace call — so a member is on
- * the roster from the first thing they read, and an invitation that adds somebody needs no second
- * step to make them a person here.
+ * person it is. This is that reconciliation: a missing row is created, a profile change updates the
+ * row once, and an unchanged read issues no write — so the change-feed poll that runs every few
+ * seconds does not keep rewriting the roster or the WAL.
  */
 export async function ensurePersonRow(
   db: Database,
   workspaceId: string,
   user: { id: string; name: string; avatarUrl?: string },
 ): Promise<void> {
+  const avatarUrl = user.avatarUrl ?? null
+  const existing = await db.get<{ name: string; avatar_url: string | null }>(
+    'SELECT name, avatar_url FROM people WHERE id = ?1 AND workspace_id = ?2',
+    [user.id, workspaceId],
+  )
+  if (existing) {
+    if (existing.name === user.name && existing.avatar_url === avatarUrl) return
+    await db.run('UPDATE people SET name = ?1, avatar_url = ?2 WHERE id = ?3 AND workspace_id = ?4', [
+      user.name,
+      avatarUrl,
+      user.id,
+      workspaceId,
+    ])
+    return
+  }
   await db.run(
     `INSERT INTO people (id, workspace_id, name, avatar_url) VALUES (?1, ?2, ?3, ?4)
-     ON CONFLICT (id) DO UPDATE SET name = excluded.name, avatar_url = excluded.avatar_url`,
-    [user.id, workspaceId, user.name, user.avatarUrl ?? null],
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, avatar_url = excluded.avatar_url
+     WHERE people.name IS NOT excluded.name OR people.avatar_url IS NOT excluded.avatar_url`,
+    [user.id, workspaceId, user.name, avatarUrl],
   )
 }
 

@@ -77,6 +77,8 @@ test('a card file appears in Files, where you can search, copy its link and open
 test('the static demo explains that Files needs a server and offers no upload', async ({ page }) => {
   await page.goto('/app?view=files')
   await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible()
+  await expect(page.locator('[data-files-view] header')).toContainText('Every file uploaded to a card across the workspace.')
+  await expect(page.locator('[data-files-view]')).not.toContainText('Read a file, open its card or board, or copy its link.')
   await expect(page.locator('[data-files-unavailable]')).toContainText('Files need a server')
   await expect(page.locator('[data-files-view]').getByRole('button', { name: /upload/i })).toHaveCount(0)
 })

@@ -211,7 +211,19 @@ export async function writeVocabularyDocument(input: {
     }
   }
 
-  await writeVocabulary(input.db, input.workspaceId, vocabulary, current)
+  const applied = await writeVocabulary(input.db, input.workspaceId, vocabulary, current)
+  if (!applied) {
+    const latest = await readVocabularyRev(input.db, input.workspaceId)
+    return {
+      ok: false,
+      failure: {
+        status: 409,
+        code: 'revision_conflict',
+        message: 'the workspace vocabulary has changed since you read it',
+        details: { rev: latest },
+      },
+    }
+  }
   return {
     ok: true,
     value: {

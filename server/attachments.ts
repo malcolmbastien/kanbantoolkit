@@ -27,7 +27,11 @@ export function attachmentRoutes(runtime: Runtime) {
     if (allowed instanceof Response) return allowed
     if (!runtime.blobs) return notConfigured(c)
 
-    const result = await listWorkspaceAttachments(allowed)
+    const result = await listWorkspaceAttachments(allowed, {
+      limit: c.req.query('limit'),
+      cursor: c.req.query('cursor'),
+      q: c.req.query('q'),
+    })
     return result.ok ? c.json(result.value) : refused(c, result.error)
   })
 
@@ -36,7 +40,10 @@ export function attachmentRoutes(runtime: Runtime) {
     if (allowed instanceof Response) return allowed
     if (!runtime.blobs) return notConfigured(c)
 
-    const result = await listAttachments(allowed, c.req.param('id'))
+    const result = await listAttachments(allowed, c.req.param('id'), {
+      limit: c.req.query('limit'),
+      cursor: c.req.query('cursor'),
+    })
     return result.ok ? c.json(result.value) : refused(c, result.error)
   })
 

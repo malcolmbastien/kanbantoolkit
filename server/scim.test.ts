@@ -311,6 +311,97 @@ describe('groups', () => {
   })
 })
 
+describe('paging and filters in SQL', () => {
+  it('filters, counts and pages users and groups without losing group members', async () => {
+    const { signIn, scimToken } = await world()
+    const admin = await signIn('admin@example.com')
+    const scim = await scimToken(admin)
+    const made: string[] = []
+    for (const [index, name] of ['Ada', 'Grace', 'Linus'].entries()) {
+      const answer = await scim.call('/Users', {
+        method: 'POST',
+        body: body({
+          userName: `${name.toLowerCase()}@example.com`,
+          name: { formatted: `${name} ${index === 0 ? 'Lovelace' : 'Person'}` },
+          externalId: `dir-${index}`,
+          active: index !== 1,
+        }),
+      })
+      if (answer.status !== 201) throw new Error(`create failed: ${answer.status}`)
+      made.push(((await answer.json()) as { id: string }).id)
+    }
+
+    const active = (await (
+      await scim.call('/Users?filter=active%20eq%20true&count=1&startIndex=1')
+    ).json()) as {
+      totalResults: number
+      itemsPerPage: number
+      startIndex: number
+      Resources: Array<{ id: string; active: boolean }>
+    }
+    expect(active.totalResults).toBe(3)
+    expect(active.itemsPerPage).toBe(1)
+    expect(active.startIndex).toBe(1)
+    expect(active.Resources[0].active).toBe(true)
+    const second = (await (
+      await scim.call(`/Users?filter=active%20eq%20true&count=1&startIndex=2`)
+    ).json()) as { Resources: Array<{ id: string }>; totalResults: number }
+    expect(second.totalResults).toBe(3)
+    expect(second.Resources[0].id).not.toBe(active.Resources[0].id)
+    const inactive = (await (await scim.call('/Users?filter=active%20eq%20false')).json()) as {
+      totalResults: number
+      Resources: Array<{ id: string }>
+    }
+    expect(inactive.totalResults).toBe(1)
+    expect(inactive.Resources[0].id).toBe(made[1])
+
+    const named = (await (await scim.call('/Users?filter=displayName%20eq%20%22ada%20lovelace%22')).json()) as {
+      totalResults: number
+      Resources: Array<{ id: string }>
+    }
+    expect(named.totalResults).toBe(1)
+    expect(named.Resources[0].id).toBe(made[0])
+    const byId = (await (await scim.call('/Users?filter=externalId%20eq%20%22dir-2%22')).json()) as {
+      totalResults: number
+    }
+    expect(byId.totalResults).toBe(1)
+
+    const g1 = await scim.call('/Groups', { method: 'POST', body: body({ displayName: 'Platform', members: [{ value: made[0] }, { value: made[2] }] }) })
+    const g2 = await scim.call('/Groups', { method: 'POST', body: body({ displayName: 'Services', members: [{ value: made[1] }] }) })
+    expect(g1.status).toBe(201)
+    expect(g2.status).toBe(201)
+    const groupId = ((await g1.json()) as { id: string }).id
+    const groups = (await (await scim.call('/Groups?startIndex=1&count=1')).json()) as {
+      totalResults: number
+      itemsPerPage: number
+      startIndex: number
+      Resources: Array<{ displayName: string; members: Array<{ value: string }> }>
+    }
+    expect(groups.totalResults).toBe(2)
+    expect(groups.itemsPerPage).toBe(1)
+    expect(groups.startIndex).toBe(1)
+    // Order is lower(name), id: Platform before Services.
+    expect(groups.Resources[0].displayName).toBe('Platform')
+    expect(groups.Resources[0].members.map((member) => member.value).sort()).toEqual([made[0], made[2]].sort())
+    const filteredGroups = (await (await scim.call('/Groups?filter=displayName%20eq%20%22Services%22')).json()) as {
+      totalResults: number
+      Resources: Array<{ displayName: string; members: Array<{ value: string }> }>
+    }
+    expect(filteredGroups.totalResults).toBe(1)
+    expect(filteredGroups.Resources[0].displayName).toBe('Services')
+    expect(filteredGroups.Resources[0].members.map((member) => member.value)).toEqual([made[1]])
+
+    // A membership write naming an unknown person refuses the whole change.
+    const missing = await scim.call(`/Groups/${groupId}`, {
+      method: 'PATCH',
+      body: body({ Operations: [{ op: 'add', path: 'members', value: [{ value: 'no-such-person' }] }] }),
+    })
+    expect(missing.status).toBe(400)
+    const unchanged = (await (await scim.call(`/Groups/${groupId}`)).json()) as { members: Array<{ value: string }> }
+    expect(unchanged.members.map((member) => member.value).sort()).toEqual([made[0], made[2]].sort())
+  })
+})
+
 describe('the errors are SCIM’s', () => {
   it('answers every refusal with the Error schema and a matching status', async () => {
     const { signIn, scimToken } = await world()

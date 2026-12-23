@@ -174,7 +174,8 @@ test('program and portfolio boards follow the team board secondary-bar order', a
 
   await page.goto('/app?board=b-strategy')
   await expect(toolbar).toBeVisible()
-  expect(await ordered(['Connections', 'Edit objectives', 'Board settings']), 'portfolio follows the team order').toBe(true)
+  await expect(toolbar.getByRole('button', { name: 'Connections', exact: true })).toHaveCount(0)
+  expect(await ordered(['Edit objectives', 'Board settings']), 'portfolio keeps Detail and its design order').toBe(true)
 })
 
 test('the secondary bar stays one row when the side drawer narrows the board', async ({ page }) => {

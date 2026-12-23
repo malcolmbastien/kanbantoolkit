@@ -73,6 +73,13 @@ export function fsBlobs(root: string, signingSecret: string): BlobStore {
       }
       return signedDownloadPath(signingSecret, attachmentId, download.expiresIn)
     },
+    async publish(from, to) {
+      const source = pathFor(root, from)
+      const target = pathFor(root, to)
+      if (!source || !target) throw new Error(`invalid blob key: ${!source ? from : to}`)
+      await mkdir(dirname(target), { recursive: true })
+      await rename(source, target)
+    },
     async remove(key) {
       const path = pathFor(root, key)
       if (!path) return

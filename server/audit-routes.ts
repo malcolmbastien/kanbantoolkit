@@ -222,7 +222,7 @@ export function auditRoutes(runtime: Runtime) {
     const page = await caller.db.get<{ page_count: number }>('PRAGMA page_count').catch(() => undefined)
     const pageSize = await caller.db.get<{ page_size: number }>('PRAGMA page_size').catch(() => undefined)
     const databaseBytes = (page?.page_count ?? 0) * (pageSize?.page_size ?? 0)
-    const newestBackup = runtime.backups?.list().slice().sort((a, b) => b.createdAt - a.createdAt)[0]
+    const newestBackup = (await runtime.backups?.list())?.slice().sort((a, b) => b.createdAt - a.createdAt)[0]
 
     return c.json({
       schema: version,

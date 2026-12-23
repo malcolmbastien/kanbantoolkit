@@ -166,49 +166,20 @@ objective as a link. With no objective, the chain alone stands as **Rolls up to*
 - **WHEN** a person opens Relationships for any item
 - **THEN** no Choose an objective or Change objective control is drawn there
 
-### Requirement: Relationship rows name their kinds and risk chips carry no heading
-
-In **Relationships**, the objective row SHALL label itself **Objective · period**, and every
-**Rolls up to** chain row SHALL name its issue type and kind beneath its title, matching the
-direct parent row. The risk chips under **Progress below** SHALL appear without a visible
-**Needs attention** heading while keeping their accessible group name.
-
-#### Scenario: Reading the objective and chain rows
-
-- **WHEN** a person opens Relationships for an item whose chain serves an objective
-- **THEN** the objective row reads **Objective · period**
-- **AND** each chain row names its issue type and kind beneath the title
-
-#### Scenario: Reading the risk chips
-
-- **WHEN** the initiative below has work carrying risks
-- **THEN** the risk chips are shown under Progress below without a Needs attention heading
-
-### Requirement: Risk chips sit directly above the child list they narrow
-
-In an initiative's **Relationships** tab, the risk chips under **Progress below** SHALL sit
-immediately above **Breaks down into**. **Planned dates** SHALL follow **Breaks down into**,
-before **Dependencies**.
-
-#### Scenario: Reading the hierarchy below an initiative
-
-- **WHEN** a person opens Relationships for an initiative with work below it
-- **THEN** the risk chips sit immediately above Breaks down into
-- **AND** Planned dates follows the children
-
 ### Requirement: Relationships uses badges instead of decorative dots
 
 The **Relationships** tab SHALL NOT draw leading decorative dots on objective-chain rows,
 **Breaks down into** child rows or dependency/mention rows. **Breaks down into** SHALL be one
-flat list of direct children in stage order without stage sub-sections, and every child row
-SHALL show its issue-type badge and a current-status badge. Dependency and mention rows SHALL
-keep their status badge.
+flat list of direct children in stage order without stage sub-sections. Every child row SHALL put
+its title above its issue type and kind, matching the chain and objective rows, and SHALL show a
+current-status badge at the right. Dependency and mention rows SHALL keep their status badge.
 
 #### Scenario: The direct children list
 
 - **WHEN** a person opens Relationships for an initiative with direct children
 - **THEN** the children form one flat list in stage order with no stage sub-sections
-- **AND** each row shows its type badge and current-status badge
+- **AND** each row puts its title above its issue type and kind
+- **AND** each row shows its current-status badge at the right
 - **AND** no leading dot is drawn on the row
 
 #### Scenario: The objective chain and dependency rows
@@ -297,3 +268,36 @@ SHALL align at the same right edge. Changing a parent or objective happens in th
 - **THEN** the parent appears once in the ancestor chain
 - **AND** no Parent heading or Change parent control is drawn
 - **AND** all ancestor board links end at the same right edge
+
+### Requirement: Relationship rows name their kinds
+
+In **Relationships**, the objective row SHALL label itself **Objective · period**, and every
+**Rolls up to** chain row SHALL name its issue type and kind beneath its title, matching the
+direct parent row.
+
+#### Scenario: Reading the objective and chain rows
+
+- **WHEN** a person opens Relationships for an item whose chain serves an objective
+- **THEN** the objective row reads **Objective · period**
+- **AND** each chain row names its issue type and kind beneath the title
+
+### Requirement: Progress below shows only the progress detail
+
+In an initiative's **Relationships** tab, **Progress below** SHALL show only the detailed reading
+of the progress bar: the percentage, the `done of total` count, the four stage counts and the
+bar. It SHALL NOT render a separate item-count line, a Waiting/Working/Finished text line, risk
+or warning chips, a filter group or an All children control. **Breaks down into** SHALL always
+list every direct child in stage order, and **Planned dates** SHALL follow it.
+
+#### Scenario: Reading Progress below
+
+- **WHEN** a person opens Relationships for an initiative whose work carries risks
+- **THEN** Progress below shows the percentage, done-of-total, four stage counts and bar
+- **AND** no separate items-below line, Waiting/Working/Finished line, risk chips or filter group appear there
+- **AND** every direct child is listed under Breaks down into without needing a reset
+
+#### Scenario: The order below Progress below
+
+- **WHEN** a person reads an initiative's Relationships tab
+- **THEN** Breaks down into follows Progress below
+- **AND** Planned dates follows the children

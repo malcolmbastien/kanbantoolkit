@@ -16,7 +16,7 @@
  * lazily, on the next listing.
  */
 
-import type { Database } from '../db'
+import type { Database, Statement } from '../db'
 import { httpsConfigured } from '../config'
 import { randomToken, sha256 } from './oauth'
 
@@ -54,8 +54,15 @@ const USER_QUERY = `SELECT u.id, u.name, u.email, u.avatar_url AS avatarUrl,
   FROM users u
   LEFT JOIN instance_members i ON i.user_id = u.id
   LEFT JOIN workspace_members w ON w.user_id = u.id AND w.workspace_id = ?2
-  WHERE u.id = ?1`
+  WHERE u.id = ?1 AND u.status = 'active'`
 
+/**
+ * A person who may still act, or nothing.
+ *
+ * Every credential resolves through this read — a session, an API token, an MCP call and the live
+ * socket guard. Filtering `status = 'active'` here makes deactivation refuse all of them on the
+ * next request, whether or not their credential row was also revoked.
+ */
 export async function userById(db: Database, id: string): Promise<AuthUser | undefined> {
   return db.get<AuthUser>(USER_QUERY, [id, WORKSPACE_ID])
 }
@@ -86,28 +93,46 @@ export interface IssuedSession {
   maxAge: number
 }
 
+export interface PreparedSession extends IssuedSession {
+  /** The insert row, for the transaction that also creates or spends what the sign-in used. */
+  statement: Statement
+}
+
+/** Mint a session row without writing it, so the credential lands with its audit and claim. */
+export async function prepareSession(
+  userId: string,
+  details: { userAgent?: string; ipHash?: string; remember?: boolean } = {},
+): Promise<PreparedSession> {
+  const token = randomToken()
+  const now = Date.now()
+  const lifetime = details.remember ? REMEMBERED_DAYS * 86_400_000 : SESSION_HOURS * 3_600_000
+  return {
+    token,
+    maxAge: Math.floor(lifetime / 1000),
+    statement: {
+      sql: `INSERT INTO sessions (id, public_id, user_id, expires_at, user_agent, ip_hash, last_seen_at)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+      params: [
+        await sha256(token),
+        randomToken(9),
+        userId,
+        new Date(now + lifetime).toISOString(),
+        details.userAgent ?? null,
+        details.ipHash ?? null,
+        new Date(now).toISOString(),
+      ],
+    },
+  }
+}
+
 export async function issueSession(
   db: Database,
   userId: string,
   details: { userAgent?: string; ipHash?: string; remember?: boolean } = {},
 ): Promise<IssuedSession> {
-  const token = randomToken()
-  const now = Date.now()
-  const lifetime = details.remember ? REMEMBERED_DAYS * 86_400_000 : SESSION_HOURS * 3_600_000
-  await db.run(
-    `INSERT INTO sessions (id, public_id, user_id, expires_at, user_agent, ip_hash, last_seen_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
-    [
-      await sha256(token),
-      randomToken(9),
-      userId,
-      new Date(now + lifetime).toISOString(),
-      details.userAgent ?? null,
-      details.ipHash ?? null,
-      new Date(now).toISOString(),
-    ],
-  )
-  return { token, maxAge: Math.floor(lifetime / 1000) }
+  const prepared = await prepareSession(userId, details)
+  await db.run(prepared.statement.sql, prepared.statement.params)
+  return { token: prepared.token, maxAge: prepared.maxAge }
 }
 
 export async function userForToken(db: Database, token: string): Promise<AuthUser | undefined> {
@@ -124,12 +149,17 @@ export async function userForToken(db: Database, token: string): Promise<AuthUse
   if (session.revoked_at) return undefined
   if (session.expires_at <= now.toISOString()) return undefined
 
+  // The account is checked at the shared user boundary before any timestamp is touched or the
+  // caller is returned: deactivation closes existing credentials, not only future sign-ins.
+  const user = await userById(db, session.user_id)
+  if (!user) return undefined
+
   // Written at most hourly: a poll every two seconds must not be a write every two.
   if (!session.last_seen_at || now.getTime() - Date.parse(session.last_seen_at) > TOUCH_MS) {
     await db.run('UPDATE sessions SET last_seen_at = ?1 WHERE id = ?2', [now.toISOString(), id])
   }
 
-  return userById(db, session.user_id)
+  return user
 }
 
 export async function revoke(db: Database, token: string): Promise<void> {

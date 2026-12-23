@@ -30,6 +30,7 @@
     "../server/blobs/fs.ts",
     "../server/sqlite.ts",
     "../server/backup.ts",
+    "../server/backup-worker.ts",
     "../server/file-backup.ts",
     "../server/backup.test.ts",
     "../server/mail-smtp.ts",

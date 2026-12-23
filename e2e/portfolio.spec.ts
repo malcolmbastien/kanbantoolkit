@@ -85,23 +85,23 @@ test('a portfolio does not put connections doors on its cards', async ({ page })
   await expect(page.locator('[data-open-connections]')).toHaveCount(0)
 })
 
-test('a portfolio initiative offers the item-scoped connections reading', async ({ page }) => {
+test('a portfolio offers no Connections button in the bar or a drawer', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
+  await expect(page.locator('[data-board-toolbar]').getByRole('button', { name: 'Connections', exact: true })).toHaveCount(0)
+
   // A mapped outcome, drawn in its objective's flow but living on a programme board.
   await page.locator('[data-objective-group="Grow activation"]').getByText('Recurring revenue engine').click()
-
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
-  // The drawer narrows the same connections lens a team board offers.
-  await expect(panel.getByTitle(/Show this item.s connections/)).toBeVisible()
+  await expect(panel.locator('[data-item-connections]')).toHaveCount(0)
 })
 
-test('the connections lens draws between the initiatives a portfolio renders', async ({ page }) => {
+test('a portfolio draws no connection strings between the initiatives it renders', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   await expect(page.locator('[data-card-id="init-revenue"]')).toBeVisible()
 
-  // The demo has no dependency between two root outcomes, so give this reading one. Neither card
-  // is placed on the portfolio — both are drawn in its strategy map, from the boards they live on.
+  // Give two root outcomes a dependency. Neither card is placed on the portfolio — both are
+  // drawn in its strategy map — but the portfolio still never offers or draws the lens.
   const changed = await page.evaluate(() => {
     const key = 'kanbantoolkit-state-v3'
     const raw = localStorage.getItem(key)
@@ -118,14 +118,9 @@ test('the connections lens draws between the initiatives a portfolio renders', a
   expect(changed).toBe(true)
 
   await page.reload()
-  const toggle = page.locator('[data-connections-toggle]')
-  await expect(toggle).toBeVisible()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-
-  // The string joins the two rendered cards even though neither has a placement here.
-  await expect(page.locator('[data-connection-kind="dependency"]')).toHaveCount(1)
+  await expect(page.locator('[data-card-id="init-revenue"]')).toBeVisible()
+  await expect(page.locator('[data-connections-toggle]')).toHaveCount(0)
+  await expect(page.locator('[data-connection-kind]')).toHaveCount(0)
 })
 
 test('a portfolio board offers no card-shaped settings', async ({ page }) => {

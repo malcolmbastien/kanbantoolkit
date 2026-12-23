@@ -241,9 +241,6 @@ export function ItemPanel({ itemId }: Props) {
   // Which warning's affected work is open. Closed by default: the chip row is the summary, and
   // the cards behind a chip are what you ask for, not what you are given.
   const [openWarning, setOpenWarning] = useState<string | null>(null)
-  // Which hierarchy flag the child list is narrowed to. View state in this drawer, like the open
-  // warning; never written to the board's filters or the workspace.
-  const [hierarchyFlag, setHierarchyFlag] = useState<string | null>(null)
   const [blockReason, setBlockReason] = useState('')
   const [note, setNote] = useState('')
   const [noteCaret, setNoteCaret] = useState(0)
@@ -349,7 +346,6 @@ export function ItemPanel({ itemId }: Props) {
     setLinkError(undefined)
     setMoreOpen(false)
     setTypeOpen(false)
-    setHierarchyFlag(null)
   }, [itemId])
   // A menu that covers the fields below gets out of the way when the person goes elsewhere. The
   // trigger is inside the wrapper, so its own click still toggles rather than closing twice.
@@ -1022,26 +1018,14 @@ export function ItemPanel({ itemId }: Props) {
   const openWarningRow = shownWarnings.find((w) => w.key === openWarning)
 
   /**
-   * The hierarchy reading above the children: the rollup, the risks the health rules and the card
-   * rules find, and the planned and actual dates the leaves support. Memoised on the work, not on
-   * a keystroke in the description.
+   * The detailed reading of the progress bar above the children: the rollup and the planned and
+   * actual dates the leaves support. Memoised on the work, not on a keystroke in the description.
    */
   const hierarchy = useMemo(() => {
     if (!isInitiative || !item) return undefined
     const g: Graph = { items, edges, links, placements, lanes }
     return initiativeHierarchyReading(item, g, now, movesByItem)
   }, [isInitiative, item, items, edges, links, placements, lanes, now, movesByItem])
-
-  const activeHierarchyFlag = hierarchy?.flags.find((flag) => flag.key === hierarchyFlag)
-  // A flag's items may sit inside a nested initiative; the direct child that contains one is the
-  // row a reader has to see, so the filter keeps the branch rather than only a matching leaf.
-  const visibleChildren =
-    activeHierarchyFlag && activeHierarchyFlag.items.length > 0
-      ? children.filter((child) => {
-          const branch = new Set([child.id, ...descendants(child.id, graph)])
-          return activeHierarchyFlag.items.some((id) => branch.has(id))
-        })
-      : children
 
   /** A date a reader reads, or a dash — target dates are days, never inferred from anything else. */
   const planDate = (date: string | undefined) => (date ? dueDay(date) : '—')
@@ -1223,8 +1207,6 @@ export function ItemPanel({ itemId }: Props) {
    */
   const itemRow = (c: Item, onOpen: () => void, opts: { onRemove?: () => void } = {}) => {
     const bucket = model.rollup.get(c.id)?.bucket ?? 'backlog'
-    const type = issueTypes.find((entry) => entry.id === c.typeId) ?? { id: c.typeId, name: 'Item', color: '#64748b' }
-    const colors = chipColors(type.color)
     const there = boardOf(c.id)
     const away = there && there.id !== boardId
     const placement = placements.find((entry) => entry.itemId === c.id)
@@ -1241,23 +1223,16 @@ export function ItemPanel({ itemId }: Props) {
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span
-                className="shrink-0 rounded-md px-1 py-px text-micro font-semibold uppercase tracking-wide"
-                style={{ backgroundColor: colors.background, color: colors.color }}
-              >
-                {type.name}
-              </span>
-              <button onClick={onOpen} title={`Open ${c.title}`} className="min-w-0 flex-1 truncate text-left text-slate-700 transition hover:text-indigo-600 pointer-coarse:min-h-11">
-                {c.title}
-              </button>
-              <span
-                data-child-status={bucket}
-                className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(bucket))}
-              >
-                {STAGE_LABELS[bucket]}
-              </span>
-            </div>
+            <button
+              onClick={onOpen}
+              title={`Open ${c.title}`}
+              className="block w-full truncate text-left text-meta text-slate-700 transition hover:text-indigo-600 pointer-coarse:min-h-11"
+            >
+              {c.title}
+            </button>
+            <span data-child-kind className="mt-0.5 block truncate text-micro text-slate-600">
+              {itemKindLabel(c)}
+            </span>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
               {away && (
                 <span className="inline-flex min-w-0 items-center gap-1" title={`On ${there.name}`}>
@@ -1299,21 +1274,29 @@ export function ItemPanel({ itemId }: Props) {
               </div>
             )}
           </div>
-          {c.archived && (
-            <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
-              {archiveOutcome(c, graph) === 'discarded' ? 'discarded' : 'archived'}
-            </span>
-          )}
-          {opts.onRemove && (
-            <button
-              onClick={opts.onRemove}
-              className="tap flex shrink-0 items-center justify-center text-slate-500 transition hover:text-rose-600"
-              title="Remove this link"
-              aria-label={`Remove the link to ${c.title}`}
+          <div className="flex shrink-0 items-start gap-1">
+            <span
+              data-child-status={bucket}
+              className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(bucket))}
             >
-              <X size={12} />
-            </button>
-          )}
+              {STAGE_LABELS[bucket]}
+            </span>
+            {c.archived && (
+              <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
+                {archiveOutcome(c, graph) === 'discarded' ? 'discarded' : 'archived'}
+              </span>
+            )}
+            {opts.onRemove && (
+              <button
+                onClick={opts.onRemove}
+                className="tap flex shrink-0 items-center justify-center text-slate-500 transition hover:text-rose-600"
+                title="Remove this link"
+                aria-label={`Remove the link to ${c.title}`}
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     )
@@ -1775,7 +1758,7 @@ export function ItemPanel({ itemId }: Props) {
             >
               {watching ? <BellOff size={15} /> : <Bell size={15} />}
             </IconButton>
-            {!archived && (
+            {!archived && !onPortfolioBoard && (
               <button
                 type="button"
                 data-item-connections
@@ -2883,8 +2866,9 @@ export function ItemPanel({ itemId }: Props) {
               </Section>
             )}
 
-            {/* The reading of the work below: progress and its risk chips sit directly above the
-                direct children they narrow. Planned dates follow the children. */}
+            {/* The detailed reading of the progress bar only. Risks and warnings stay in the
+                drawer's warning summary and on the cards themselves. Planned dates follow the
+                children. */}
             {hierarchy && (
               <Section label="Progress below">
                   {hierarchy.progress.total === 0 ? (
@@ -2899,9 +2883,6 @@ export function ItemPanel({ itemId }: Props) {
                         </span>
                         <span className="text-meta text-slate-600">
                           {hierarchy.progress.done} of {hierarchy.progress.total} done
-                        </span>
-                        <span className="ml-auto text-micro text-slate-600">
-                          {hierarchy.progress.total} {hierarchy.progress.total === 1 ? 'item' : 'items'} below it
                         </span>
                       </div>
                       <StageProgressBar
@@ -2922,49 +2903,9 @@ export function ItemPanel({ itemId }: Props) {
                           </div>
                         ))}
                       </div>
-                      <p data-hierarchy-split className="mt-2 text-micro text-slate-600">
-                        Waiting {hierarchy.progress.waiting} · Working {hierarchy.progress.working} · Finished {hierarchy.progress.finished}
-                      </p>
                     </div>
                   )}
 
-                  {hierarchy.flags.length > 0 && (
-                    <div role="group" aria-label="Work below needing attention" className="mt-2 flex flex-wrap items-center gap-1">
-                      {hierarchy.flags.map((flag) => {
-                        const active = hierarchyFlag === flag.key
-                        const canFilter = flag.items.length > 0
-                        return (
-                          <button
-                            key={flag.key}
-                            type="button"
-                            data-hierarchy-flag={flag.key}
-                            aria-pressed={active}
-                            disabled={!canFilter}
-                            title={canFilter ? `${flag.why} Click to show the children that carry it.` : flag.why}
-                            onClick={() => setHierarchyFlag(active ? null : flag.key)}
-                            className={cn(
-                              'rounded-full border px-2 py-0.5 text-micro font-medium transition disabled:cursor-default disabled:opacity-75 pointer-coarse:min-h-11 pointer-coarse:px-3',
-                              flag.tone === 'risk'
-                                ? 'border-rose-200 bg-rose-50 text-rose-700'
-                                : 'border-amber-200 bg-amber-50 text-amber-800',
-                              active && 'ring-2 ring-indigo-400',
-                            )}
-                          >
-                            {flag.label}
-                          </button>
-                        )
-                      })}
-                      {activeHierarchyFlag && activeHierarchyFlag.items.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setHierarchyFlag(null)}
-                          className="rounded-full border border-slate-300 bg-surface px-2 py-0.5 text-micro font-medium text-slate-600 transition hover:bg-slate-50"
-                        >
-                          All children
-                        </button>
-                      )}
-                    </div>
-                  )}
               </Section>
             )}
 
@@ -2975,25 +2916,17 @@ export function ItemPanel({ itemId }: Props) {
             {isInitiative && (
               <Section
                 label="Breaks down into"
-                count={visibleChildren.length}
-                aside={
-                  activeHierarchyFlag ? (
-                    <span className="text-micro text-slate-600">Showing {activeHierarchyFlag.label}</span>
-                  ) : (
-                    doneBelow && <span className="text-micro text-slate-600">{doneBelow}</span>
-                  )
-                }
+                count={children.length}
+                aside={doneBelow && <span className="text-micro text-slate-600">{doneBelow}</span>}
               >
-                {visibleChildren.length === 0 ? (
+                {children.length === 0 ? (
                   <p className="text-meta text-slate-600">
-                    {activeHierarchyFlag
-                      ? 'No child carries that flag.'
-                      : <>Nothing under this yet. Add one with <span className="font-medium">+ Initiative</span> on the board.</>}
+                    Nothing under this yet. Add one with <span className="font-medium">+ Initiative</span> on the board.
                   </p>
                 ) : (
                   <div data-hierarchy-children className="space-y-1">
                     {STAGE_ORDER.flatMap((stage) =>
-                      visibleChildren
+                      children
                         .filter((c) => model.rollup.get(c.id)?.bucket === stage)
                         .map((c) => itemRow(c, () => close(c.id))),
                     )}
@@ -3029,9 +2962,6 @@ export function ItemPanel({ itemId }: Props) {
                       <PlanRow label="Actual start" own="—" children={actualStart} />
                       <PlanRow label="Actual finish" own="—" children={actualFinish} />
                     </div>
-                    <p className="border-t border-slate-100 px-2.5 py-1.5 text-micro text-slate-600">
-                      Planned dates are the items&apos; target windows; a due date is a promise and is not used here. Actual dates appear only when the move history can support them.
-                    </p>
                   </div>
                 )}
               </Section>
@@ -3069,10 +2999,9 @@ export function ItemPanel({ itemId }: Props) {
               {dependencyGroup(
                 'Waiting on this',
                 'Work that waits for this card to be done',
-                'Nothing yet. The link is made from the card that waits.',
+                'Nothing.',
                 dependents.map((dep) => linkRow(dep.dependent)),
               )}
-              <p className="text-micro text-slate-600">A link records a dependency; it does not block the card.</p>
             </Section>
 
             {/* Card mentions — context written where the reason lives, in the descriptions. Derived
@@ -3085,18 +3014,15 @@ export function ItemPanel({ itemId }: Props) {
               {dependencyGroup(
                 'Mentions',
                 'Cards named in this card’s description with #',
-                'None yet. Type # in the description to reference a card.',
+                'Nothing.',
                 referenceReading.references.map((c) => linkRow(c)),
               )}
               {dependencyGroup(
                 'Mentioned by',
                 'Cards whose descriptions mention this card',
-                'No other card mentions this one yet.',
+                'Nothing.',
                 referenceReading.referencedBy.map(({ item: c, context }) => linkRow(c, { context })),
               )}
-              <p className="text-micro text-slate-600">
-                Card mentions are context, not a hierarchy or a dependency; they do not affect status, rollup, WIP or flow.
-              </p>
             </Section>
 
             {/* Placements — the boards this item is on, and the cell in each. */}

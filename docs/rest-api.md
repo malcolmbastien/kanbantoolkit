@@ -82,16 +82,16 @@ A route that needs a scope your token does not have answers `403 scope_required`
 | `PATCH /items/{itemId}` | `items:write` | change its fields, or block and unblock it; `baseRev` is required |
 | `POST /items/{itemId}/dependencies` | `items:write` | make it wait on another item; the domain refuses a self-link, a parent or descendant, and a loop |
 | `DELETE /items/{itemId}/dependencies/{dependsOnId}` | `items:write` | remove the link |
-| `GET /items/{itemId}/attachments` | `items:read` | the files on the item, oldest first: `{ data }` with `id`, `itemId`, `fileName`, `contentType`, `size`, `sha256`, `createdAt` and `createdById` |
+| `GET /items/{itemId}/attachments` | `items:read` | the files on the item, oldest first, one cursor page at a time (`limit`, `cursor`): `{ data, nextCursor, total, totalSize }` with `id`, `itemId`, `fileName`, `contentType`, `size`, `sha256`, `createdAt` and `createdById` |
 | `POST /items/{itemId}/attachments` | `items:write` | put a file on the item, as `multipart/form-data` with the field `file`, and optionally `id`, `createdAt` and `sha256` |
 | `POST /boards/{boardId}/items/{itemId}/move` | `items:write` | move it into a cell, at a position |
 | `POST /boards/{boardId}/items/{itemId}/promote` | `items:write` | turn one card into an initiative: the same item, moved to the initiatives section of its stage |
-| `GET /objectives` | `boards:read` | objectives with their completeness and key results |
+| `GET /objectives` | `boards:read` | objectives with their completeness and key results, one cursor page at a time (`limit`, `cursor`); `{ data, nextCursor }` |
 | `POST /objectives/{objectiveId}/initiatives/{itemId}` | `items:write` | map a top-level initiative to an objective; one objective per initiative, so this moves it |
 | `DELETE /objectives/{objectiveId}/initiatives/{itemId}` | `items:write` | unmap it |
 | `GET /vocabulary` | `boards:read` | issue types, board templates, objectives and key results, with `rev` |
 | `PUT /vocabulary` | `boards:read`, then per list | replace the whole vocabulary; requires `rev`, and a list the token's scopes or the role do not allow refuses the document |
-| `GET /people` | `people:read` | names and ids, so an assignment names a person |
+| `GET /people` | `people:read` | names and ids, so an assignment names a person, one cursor page at a time (`limit`, `cursor`); `{ data, nextCursor }` |
 | `GET /search?q=` | `items:read` | the app's own search over titles, descriptions and notes, not a query language; each result carries the clipped matching line |
 | `GET /workspace` | `boards:read` | the workspace file, for a backup |
 | `POST /workspace` | `workspace:admin` | restore a file into an empty instance |
@@ -192,7 +192,10 @@ carry one and be refused the same way.
 
 **Idempotency.** `Idempotency-Key: <your key>` on `POST /items` and `PATCH /items/{id}` makes a retry
 safe: the key names the change, and a replay answers with what the change wrote instead of writing it
-twice. It lives in the same table the app's own queue uses, and is pruned after a day.
+twice. The key is bound to a canonical fingerprint of the request: the same body and operation replay
+the stored result, while a different payload or operation under that key is refused with
+`409 idempotency_conflict` and changes nothing. It lives in the same table the app's own queue uses,
+and is pruned after a day.
 
 **One error body.** Every refusal:
 
@@ -208,6 +211,7 @@ twice. It lives in the same table the app's own queue uses, and is pruned after 
 | `403` | `role_forbidden` | the owner's role does not allow the action |
 | `404` | `not_found` | no such board, item or cell |
 | `409` | `stale` | the revision moved; `details.item` is the truth |
+| `409` | `idempotency_conflict` | this key already claimed a different request |
 | `409` | `not_empty` | an import into a workspace that already has boards |
 | `422` | `exit_criteria_open` | a forward move out of the card's current cell has unticked exit criteria; `details` names the cell and `remaining` |
 | `422` | `wip_blocked` | the lane's policy is `block` and it is at its limit |

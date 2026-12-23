@@ -12,9 +12,10 @@ import { kindOf } from '../../src/domain/flows'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { itemFromRow, readItem, readWorkspace } from '../workspace/read'
 import { appliedItemOf, writeItemAndPlacements } from '../workspace/write'
+import { requestFingerprint } from '../fingerprint'
 import { emitItemChange, emitObjectiveMapping } from '../events'
 import { parseItem } from '../workspace/validate'
-import { auditWrite, boundedLimit, compactItem, decodeCursor, editedEntry, heldFromAgent, itemBoardIds, newId, no, ok, pageOf, recordBoardActivity, type Op, type OpCaller } from './shared'
+import { auditWrite, boardActivityWrites, boundedLimit, compactItem, decodeCursor, editedEntry, heldFromAgent, itemBoardIds, newId, no, ok, pageOf, type Op, type OpCaller } from './shared'
 import type { Item, ItemLogEntry, Placement } from '../../src/domain/types'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
@@ -236,10 +237,14 @@ export interface NewItemInput {
 }
 
 export async function createItem(caller: OpCaller, body: NewItemInput, key?: string) {
-  // A replayed create answers with what it created: the key names the change, not the attempt.
+  const fingerprint = key ? await requestFingerprint('item.create', body) : undefined
+  // A replayed create answers with what it created, but the same key with another body conflicts.
   if (key) {
     const applied = await appliedItemOf(caller.db, key)
     if (applied) {
+      if (applied.fingerprint !== fingerprint) {
+        return no(409, 'idempotency_conflict', 'this idempotency key was used for a different request')
+      }
       const existing = await readItem(caller.db, applied.itemId, caller.workspaceId)
       if (existing) return ok({ item: compactItem(existing), replayed: true })
     }
@@ -345,22 +350,25 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
     rank: state.placements.filter((p) => p.laneId === lane.id).length,
   }
 
-  await writeItemAndPlacements(
-    caller.db,
-    item,
-    [placement],
-    caller.workspaceId,
-    key,
-    auditWrite(caller, 'item.create', item.id, { boardId: board.id, laneId: lane.id }),
-  )
-  if (parentId) {
-    await caller.db.run('INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)', [
-      newId('e'),
-      'decomposition',
-      parentId,
-      item.id,
-      caller.workspaceId,
-    ])
+  const applied = await writeItemAndPlacements(caller.db, item, [placement], caller.workspaceId, {
+    baseRev: (item.rev ?? 1) - 1,
+    ...(key && fingerprint ? { key, fingerprint } : {}),
+    audit: auditWrite(caller, 'item.create', item.id, { boardId: board.id, laneId: lane.id }),
+    extra: boardActivityWrites(caller, 'card.created', item.id, [board.id]),
+    ...(parentId ? { parentId } : {}),
+  })
+  if (!applied) {
+    if (key) {
+      const replay = await appliedItemOf(caller.db, key)
+      if (replay) {
+        if (replay.fingerprint !== fingerprint) {
+          return no(409, 'idempotency_conflict', 'this idempotency key was used for a different request')
+        }
+        const existing = await readItem(caller.db, replay.itemId, caller.workspaceId)
+        if (existing) return ok({ item: compactItem(existing), replayed: true })
+      }
+    }
+    return no(409, 'conflict', 'an item with that id already exists')
   }
 
   await emitItemChange(
@@ -371,8 +379,6 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
     { items: state.items, edges: state.edges, links: state.links, placements: state.placements, lanes: state.lanes },
     caller.user.id,
   )
-  await recordBoardActivity(caller, 'card.created', item.id, [board.id])
-
   return ok({ item: compactItem(item, placement), ...(parentId ? { parentId } : {}) })
 }
 
@@ -396,6 +402,7 @@ export interface ItemPatch {
 }
 
 export async function updateItem(caller: OpCaller, itemId: string, body: ItemPatch, key?: string) {
+  const fingerprint = key ? await requestFingerprint('item.update', { itemId, body }) : undefined
   if (typeof body.baseRev !== 'number' || !Number.isInteger(body.baseRev) || body.baseRev < 0) {
     return no(422, 'invalid', '`baseRev` is required: read the item, then send the revision you read', { field: 'baseRev' })
   }
@@ -408,7 +415,10 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
 
   if (key) {
     const applied = await appliedItemOf(caller.db, key)
-    if (applied && applied.itemId === itemId) {
+    if (applied) {
+      if (applied.fingerprint !== fingerprint || applied.itemId !== itemId) {
+        return no(409, 'idempotency_conflict', 'this idempotency key was used for a different request')
+      }
       const existing = await readItem(caller.db, itemId, caller.workspaceId)
       if (existing) return ok({ item: compactItem(existing), replayed: true })
     }
@@ -592,19 +602,30 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
     rev: body.baseRev + 1,
   }
 
-  await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, key, auditWrite(caller, 'item.update', itemId, { fields: changes }))
-  if (body.parentId !== undefined) {
-    const parentId = body.parentId === null ? undefined : String(body.parentId)
-    await caller.db.run("DELETE FROM edges WHERE kind = 'decomposition' AND to_id = ?1 AND workspace_id = ?2", [itemId, caller.workspaceId])
-    if (parentId) {
-      await caller.db.run('INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)', [
-        newId('e'),
-        'decomposition',
-        parentId,
-        itemId,
-        caller.workspaceId,
-      ])
+  const activeBoards = state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId)
+  const applied = await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, {
+    baseRev: body.baseRev as number,
+    ...(key && fingerprint ? { key, fingerprint } : {}),
+    audit: auditWrite(caller, 'item.update', itemId, { fields: changes }),
+    ...(entries.length > 0
+      ? { extra: boardActivityWrites(caller, 'card.updated', itemId, activeBoards) }
+      : {}),
+    ...(body.parentId !== undefined ? { parentId: body.parentId === null ? null : String(body.parentId) } : {}),
+  })
+  if (!applied) {
+    if (key) {
+      const replay = await appliedItemOf(caller.db, key)
+      if (replay) {
+        if (replay.fingerprint !== fingerprint || replay.itemId !== itemId) {
+          return no(409, 'idempotency_conflict', 'this idempotency key was used for a different request')
+        }
+        const existing = await readItem(caller.db, itemId, caller.workspaceId)
+        if (existing) return ok({ item: compactItem(existing), replayed: true })
+      }
     }
+    const latest = await readItem(caller.db, itemId, caller.workspaceId)
+    if (!latest) return no(404, 'not_found', 'no such item')
+    return no(409, 'stale', 'this item has moved past the revision the change was based on', { item: compactItem(latest) })
   }
 
   await emitItemChange(
@@ -615,15 +636,6 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
     { items: state.items, edges: state.edges, links: state.links, placements: state.placements, lanes: state.lanes },
     caller.user.id,
   )
-  if (entries.length > 0) {
-    await recordBoardActivity(
-      caller,
-      'card.updated',
-      itemId,
-      state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
-    )
-  }
-
   return ok({ item: compactItem(stored) })
 }
 
@@ -674,27 +686,26 @@ export async function linkItems(caller: OpCaller, itemId: string, body: Dependen
     rev: (dependent.rev ?? 0) + 1,
   }
 
-  await caller.db.run('INSERT INTO links (id, from_id, to_id, reason, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)', [
-    newId('l'),
-    dependsOn,
-    itemId,
-    reason || null,
-    caller.workspaceId,
-  ])
-  await writeItemAndPlacements(
-    caller.db,
-    stored,
-    [],
-    caller.workspaceId,
-    undefined,
-    auditWrite(caller, 'item.link', itemId, { dependsOn }),
-  )
-  await recordBoardActivity(
-    caller,
-    'card.updated',
-    itemId,
-    state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
-  )
+  const applied = await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, {
+    baseRev: dependent.rev ?? 0,
+    audit: auditWrite(caller, 'item.link', itemId, { dependsOn }),
+    extra: [
+      {
+        sql: 'INSERT INTO links (id, from_id, to_id, reason, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)',
+        params: [newId('l'), dependsOn, itemId, reason || null, caller.workspaceId],
+      },
+      ...boardActivityWrites(
+        caller,
+        'card.updated',
+        itemId,
+        state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
+      ),
+    ],
+  })
+  if (!applied) {
+    const latest = await readItem(caller.db, itemId, caller.workspaceId)
+    return no(409, 'stale', 'this item has moved past the revision the change was based on', latest ? { item: compactItem(latest) } : undefined)
+  }
   return ok({ itemId, dependsOn, linked: true, item: compactItem(stored) })
 }
 
@@ -726,21 +737,23 @@ export async function unlinkItems(caller: OpCaller, itemId: string, dependsOn: s
     rev: (dependent.rev ?? 0) + 1,
   }
 
-  await caller.db.run('DELETE FROM links WHERE id = ?1 AND workspace_id = ?2', [link.id, caller.workspaceId])
-  await writeItemAndPlacements(
-    caller.db,
-    stored,
-    [],
-    caller.workspaceId,
-    undefined,
-    auditWrite(caller, 'item.unlink', itemId, { dependsOn }),
-  )
-  await recordBoardActivity(
-    caller,
-    'card.updated',
-    itemId,
-    state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
-  )
+  const applied = await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, {
+    baseRev: dependent.rev ?? 0,
+    audit: auditWrite(caller, 'item.unlink', itemId, { dependsOn }),
+    extra: [
+      { sql: 'DELETE FROM links WHERE id = ?1 AND workspace_id = ?2', params: [link.id, caller.workspaceId] },
+      ...boardActivityWrites(
+        caller,
+        'card.updated',
+        itemId,
+        state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
+      ),
+    ],
+  })
+  if (!applied) {
+    const latest = await readItem(caller.db, itemId, caller.workspaceId)
+    return no(409, 'stale', 'this item has moved past the revision the change was based on', latest ? { item: compactItem(latest) } : undefined)
+  }
   return ok({ itemId, dependsOn, linked: false, item: compactItem(stored) })
 }
 
@@ -750,6 +763,7 @@ export interface PromoteInputBody {
 }
 
 export async function promoteItem(caller: OpCaller, boardId: string, itemId: string, body: PromoteInputBody = {}, key?: string) {
+  const fingerprint = key ? await requestFingerprint('item.promote', { boardId, itemId, body }) : undefined
   const state = await readWorkspace(caller.db, caller.workspaceId)
   const current = state.items.find((item) => item.id === itemId)
   if (!current) return no(404, 'not_found', 'no such item')
@@ -760,7 +774,10 @@ export async function promoteItem(caller: OpCaller, boardId: string, itemId: str
   // because the first attempt landed.
   if (key) {
     const applied = await appliedItemOf(caller.db, key)
-    if (applied && applied.itemId === itemId) {
+    if (applied) {
+      if (applied.fingerprint !== fingerprint || applied.itemId !== itemId) {
+        return no(409, 'idempotency_conflict', 'this idempotency key was used for a different request')
+      }
       const existing = await readItem(caller.db, itemId, caller.workspaceId)
       if (existing) {
         return ok({
@@ -793,19 +810,40 @@ export async function promoteItem(caller: OpCaller, boardId: string, itemId: str
   if (outcome.kind === 'refused') return no(422, 'invalid', outcome.message)
 
   const stored: Item = { ...outcome.item, rev: (current.rev ?? 0) + 1 }
-  await writeItemAndPlacements(
-    caller.db,
-    stored,
-    [outcome.placement],
-    caller.workspaceId,
-    key,
-    auditWrite(caller, 'item.promote', itemId, {
+  const applied = await writeItemAndPlacements(caller.db, stored, [outcome.placement], caller.workspaceId, {
+    baseRev: typeof body.baseRev === 'number' ? body.baseRev : (current.rev ?? 0),
+    ...(key && fingerprint ? { key, fingerprint } : {}),
+    audit: auditWrite(caller, 'item.promote', itemId, {
       from: placementBefore?.laneId,
       to: outcome.toLaneId,
     }),
-  )
+    extra: boardActivityWrites(caller, 'card.updated', itemId, [boardId]),
+  })
+  if (!applied) {
+    if (key) {
+      const replay = await appliedItemOf(caller.db, key)
+      if (replay) {
+        if (replay.fingerprint !== fingerprint || replay.itemId !== itemId) {
+          return no(409, 'idempotency_conflict', 'this idempotency key was used for a different request')
+        }
+        const existing = await readItem(caller.db, itemId, caller.workspaceId)
+        if (existing) {
+          return ok({
+            item: compactItem(existing, state.placements.find((placement) => placement.itemId === itemId && placement.boardId === boardId)),
+            replayed: true,
+          })
+        }
+      }
+    }
+    const latest = await readItem(caller.db, itemId, caller.workspaceId)
+    return no(
+      409,
+      'stale',
+      'this card has moved past the revision the conversion was based on',
+      latest ? { item: compactItem(latest) } : undefined,
+    )
+  }
   await emitItemChange(caller.db, caller.workspaceId, current, stored, state, caller.user.id)
-  await recordBoardActivity(caller, 'card.updated', itemId, [boardId])
   return ok({ item: compactItem(stored, outcome.placement) })
 }
 
@@ -862,18 +900,19 @@ export async function moveItem(caller: OpCaller, boardId: string, itemId: string
 
   const changed = outcome.placements.filter((placement) => !state.placements.includes(placement))
   const moved = outcome.items.find((i) => i.id === itemId)!
-  await writeItemAndPlacements(
-    caller.db,
-    moved,
-    changed,
-    caller.workspaceId,
-    undefined,
-    auditWrite(caller, 'item.move', itemId, {
+  const applied = await writeItemAndPlacements(caller.db, moved, changed, caller.workspaceId, {
+    baseRev: item.rev ?? 0,
+    audit: auditWrite(caller, 'item.move', itemId, {
       boardId,
       laneId: intent.laneId,
       ...(outcome.justified ? { reason: intent.reason } : {}),
     }),
-  )
+    extra: boardActivityWrites(caller, 'card.updated', itemId, [boardId]),
+  })
+  if (!applied) {
+    const latest = await readItem(caller.db, itemId, caller.workspaceId)
+    return no(409, 'stale', 'this item has moved past the revision the move was based on', latest ? { item: compactItem(latest) } : undefined)
+  }
 
   await emitItemChange(
     caller.db,
@@ -883,8 +922,6 @@ export async function moveItem(caller: OpCaller, boardId: string, itemId: string
     { items: state.items, edges: state.edges, links: state.links, placements: state.placements, lanes: state.lanes },
     caller.user.id,
   )
-  await recordBoardActivity(caller, 'card.updated', itemId, [boardId])
-
   return ok({
     item: compactItem(moved, outcome.placement),
     placement: { boardId, laneId: outcome.placement.laneId, rank: outcome.placement.rank ?? 0 },
@@ -924,24 +961,21 @@ export async function setParentItem(caller: OpCaller, itemId: string, parentId: 
     rev: (current.rev ?? 0) + 1,
   }
 
-  await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, undefined, auditWrite(caller, 'item.parent', itemId, { parentId: parentId ?? null }))
-  await caller.db.run("DELETE FROM edges WHERE kind = 'decomposition' AND to_id = ?1 AND workspace_id = ?2", [itemId, caller.workspaceId])
-  if (parentId) {
-    await caller.db.run('INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)', [
-      newId('e'),
-      'decomposition',
-      parentId,
+  const applied = await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, {
+    baseRev: typeof baseRev === 'number' ? baseRev : (current.rev ?? 0),
+    audit: auditWrite(caller, 'item.parent', itemId, { parentId: parentId ?? null }),
+    extra: boardActivityWrites(
+      caller,
+      'card.updated',
       itemId,
-      caller.workspaceId,
-    ])
+      state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
+    ),
+    parentId: parentId ?? null,
+  })
+  if (!applied) {
+    const latest = await readItem(caller.db, itemId, caller.workspaceId)
+    return no(409, 'stale', 'this item has moved past the revision the change was based on', latest ? { item: compactItem(latest) } : undefined)
   }
-  await recordBoardActivity(
-    caller,
-    'card.updated',
-    itemId,
-    state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId),
-  )
-
   return ok({ item: compactItem(stored), parentId: parentId ?? null })
 }
 
@@ -961,27 +995,30 @@ export async function mapInitiative(caller: OpCaller, objectiveId: string, itemI
   if (held) return held
 
   const previous = state.edges.find((edge) => edge.kind === 'attribution' && edge.to === itemId && edge.from !== objectiveId)
-  const statements = mapped
-    ? [
-        // One objective per initiative: replacing the old attribution is the move.
-        {
-          sql: "DELETE FROM edges WHERE kind = 'attribution' AND to_id = ?1 AND workspace_id = ?2",
-          params: [itemId, caller.workspaceId],
-        },
-        {
-          sql: 'INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)',
-          params: [newId('e'), 'attribution', objectiveId, itemId, caller.workspaceId],
-        },
-      ]
-    : [
-        {
-          sql: "DELETE FROM edges WHERE kind = 'attribution' AND from_id = ?1 AND to_id = ?2 AND workspace_id = ?3",
-          params: [objectiveId, itemId, caller.workspaceId],
-        },
-      ]
+  const boardIds = await itemBoardIds(caller, itemId)
+  const statements = [
+    ...(mapped
+      ? [
+          // One objective per initiative: replacing the old attribution is the move.
+          {
+            sql: "DELETE FROM edges WHERE kind = 'attribution' AND to_id = ?1 AND workspace_id = ?2",
+            params: [itemId, caller.workspaceId],
+          },
+          {
+            sql: 'INSERT INTO edges (id, kind, from_id, to_id, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)',
+            params: [newId('e'), 'attribution', objectiveId, itemId, caller.workspaceId],
+          },
+        ]
+      : [
+          {
+            sql: "DELETE FROM edges WHERE kind = 'attribution' AND from_id = ?1 AND to_id = ?2 AND workspace_id = ?3",
+            params: [objectiveId, itemId, caller.workspaceId],
+          },
+        ]),
+    ...boardActivityWrites(caller, 'card.updated', itemId, boardIds),
+  ]
   await caller.db.batch(statements)
   await emitObjectiveMapping(caller.db, caller.workspaceId, objectiveId, itemId, mapped, caller.user.id)
-  await recordBoardActivity(caller, 'card.updated', itemId, await itemBoardIds(caller, itemId))
   return ok({
     objectiveId,
     itemId,

@@ -20,6 +20,7 @@ import { Hono } from 'hono'
 import { requireInstanceAdmin, requireUser, resolveWorkspace } from './access'
 import { randomToken, sha256 } from './auth/oauth'
 import { statement } from './audit'
+import { commitGuarded } from './db'
 import type { Role } from '../src/domain/roles'
 import { isScope, refusedScopes, type Scope } from '../src/domain/scopes'
 import { publicUrl, salt } from './config'
@@ -28,10 +29,10 @@ import type { Runtime } from './runtime'
 import {
   DEVICE_MINUTES,
   DEFAULT_DAYS,
-  mintToken,
   parseScopes,
+  prepareToken,
   publicToken,
-  revokeToken,
+  revokeTokenStatement,
   tokensOf,
 } from './tokens'
 
@@ -161,7 +162,7 @@ export function tokenRoutes(runtime: Runtime) {
     const { role, refused } = await refusedFor(caller.db, caller.user.id, asked.scopes)
     if (refused.length) return refusal(c, role, refused)
 
-    const { secret, token } = await mintToken(caller.db, {
+    const prepared = await prepareToken({
       userId: caller.user.id,
       name: asked.name,
       scopes: asked.scopes,
@@ -169,17 +170,18 @@ export function tokenRoutes(runtime: Runtime) {
       origin: 'self',
     })
 
-    await caller.db.run(
-      ...audit({
+    const applied = await commitGuarded(caller.db, prepared.statement, [
+      statement({
         actorId: caller.user.id,
         action: 'token.create',
         targetType: 'user',
         targetId: caller.user.id,
-        data: { name: token.name, scopes: token.scopes, origin: 'self' },
+        data: { name: prepared.token.name, scopes: prepared.token.scopes, origin: 'self' },
       }),
-    )
+    ])
+    if (!applied) throw new Error('the token could not be minted')
 
-    return c.json({ token: publicToken(token), secret }, 201)
+    return c.json({ token: publicToken(prepared.token), secret: prepared.secret }, 201)
   })
 
   /**
@@ -203,19 +205,17 @@ export function tokenRoutes(runtime: Runtime) {
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
-    const revoked = await revokeToken(caller.db, id, caller.user.id)
-    if (revoked === 0) return c.json({ error: 'no such token' }, 404)
-
-    await caller.db.run(
-      ...audit({
+    const applied = await commitGuarded(caller.db, revokeTokenStatement(id, caller.user.id), [
+      statement({
         actorId: caller.user.id,
         action: 'token.revoke',
         targetType: 'user',
         targetId: caller.user.id,
         data: { token: id },
       }),
-    )
-    return c.json({ revoked })
+    ])
+    if (!applied) return c.json({ error: 'no such token' }, 404)
+    return c.json({ revoked: 1 })
   })
 
   /* ---- The device flow: a tool asks, a person approves, the secret goes to the tool ---------- */
@@ -332,22 +332,25 @@ export function tokenRoutes(runtime: Runtime) {
     if (refused.length) return refusal(c, role, refused)
 
     // The pre-read above is a courtesy, not the guard: two approvers can both see an unapproved
-    // row. The conditional UPDATE is the claim, and the loser must not write a second trail row.
-    const claimed = await caller.db.run(
-      'UPDATE device_codes SET user_id = ?1, scopes = ?2, approved_at = ?3 WHERE id = ?4 AND approved_at IS NULL',
-      [caller.user.id, JSON.stringify(approved), new Date().toISOString(), row.id],
+    // row. The conditional UPDATE is the claim, and the loser must not write a second trail row;
+    // the approval and its audit row share one transaction so neither lands without the other.
+    const applied = await commitGuarded(
+      caller.db,
+      {
+        sql: 'UPDATE device_codes SET user_id = ?1, scopes = ?2, approved_at = ?3 WHERE id = ?4 AND approved_at IS NULL',
+        params: [caller.user.id, JSON.stringify(approved), new Date().toISOString(), row.id],
+      },
+      [
+        statement({
+          actorId: caller.user.id,
+          action: 'token.approve',
+          targetType: 'user',
+          targetId: caller.user.id,
+          data: { tool: row.name, scopes: approved },
+        }),
+      ],
     )
-    if (claimed.changes === 0) return c.json({ error: 'that code has already been approved' }, 409)
-
-    await caller.db.run(
-      ...audit({
-        actorId: caller.user.id,
-        action: 'token.approve',
-        targetType: 'user',
-        targetId: caller.user.id,
-        data: { tool: row.name, scopes: approved },
-      }),
-    )
+    if (!applied) return c.json({ error: 'that code has already been approved' }, 409)
 
     return c.json({ approved: true, name: row.name, scopes: approved })
   })
@@ -372,33 +375,37 @@ export function tokenRoutes(runtime: Runtime) {
     if (row.expires_at <= new Date().toISOString()) return c.json({ error: 'expired' }, 410)
     if (!row.approved_at || !row.user_id) return c.json({ error: 'authorization_pending' }, 428)
 
-    // Spent before it is minted: two exchanges racing must not make two credentials.
-    const spent = await db.run(
-      'UPDATE device_codes SET used_at = ?1 WHERE id = ?2 AND used_at IS NULL',
-      [new Date().toISOString(), row.id],
-    )
-    if (spent.changes === 0) return c.json({ error: 'expired' }, 410)
-
-    const { secret: token, token: record } = await mintToken(db, {
-      userId: row.user_id,
+    const userId = row.user_id
+    const prepared = await prepareToken({
+      userId,
       name: row.name,
       scopes: parseScopes(row.scopes),
       expiresInDays: DEFAULT_DAYS,
       origin: 'device',
-      mintedBy: row.user_id,
+      mintedBy: userId,
     })
-
-    await db.run(
-      ...audit({
-        actorId: row.user_id,
-        action: 'token.create',
-        targetType: 'user',
-        targetId: row.user_id,
-        data: { name: record.name, scopes: record.scopes, origin: 'device' },
-      }),
+    // The claim, the token row and its audit row are one unit: two exchanges racing cannot make
+    // two credentials, and a failure after the claim leaves the code spendable for its retry.
+    const applied = await commitGuarded(
+      db,
+      {
+        sql: 'UPDATE device_codes SET used_at = ?1 WHERE id = ?2 AND used_at IS NULL',
+        params: [new Date().toISOString(), row.id],
+      },
+      [
+        prepared.statement,
+        statement({
+          actorId: userId,
+          action: 'token.create',
+          targetType: 'user',
+          targetId: userId,
+          data: { name: prepared.token.name, scopes: prepared.token.scopes, origin: 'device' },
+        }),
+      ],
     )
+    if (!applied) return c.json({ error: 'expired' }, 410)
 
-    return c.json({ secret: token, token: publicToken(record) })
+    return c.json({ secret: prepared.secret, token: publicToken(prepared.token) })
   })
 
   return routes
@@ -454,7 +461,7 @@ export function tokenAdminRoutes(runtime: Runtime) {
     const { role, refused } = await refusedFor(caller.db, id, asked.scopes)
     if (refused.length) return refusal(c, role, refused)
 
-    const { secret, token } = await mintToken(caller.db, {
+    const prepared = await prepareToken({
       userId: id,
       name: asked.name,
       scopes: asked.scopes,
@@ -462,18 +469,18 @@ export function tokenAdminRoutes(runtime: Runtime) {
       origin: 'admin',
       mintedBy: caller.user.id,
     })
-
-    await caller.db.run(
-      ...audit({
+    const applied = await commitGuarded(caller.db, prepared.statement, [
+      statement({
         actorId: caller.user.id,
         action: 'token.create',
         targetType: 'user',
         targetId: id,
-        data: { name: token.name, scopes: token.scopes, origin: 'admin' },
+        data: { name: prepared.token.name, scopes: prepared.token.scopes, origin: 'admin' },
       }),
-    )
+    ])
+    if (!applied) throw new Error('the token could not be minted')
 
-    return c.json({ token: publicToken(token), secret }, 201)
+    return c.json({ token: publicToken(prepared.token), secret: prepared.secret }, 201)
   })
 
   routes.delete('/users/:id/tokens/:tokenId', async (c) => {
@@ -482,26 +489,20 @@ export function tokenAdminRoutes(runtime: Runtime) {
     const id = c.req.param('id')
     if (!(await person(caller.db, id))) return c.json({ error: 'no such person' }, 404)
 
-    const revoked = await revokeToken(caller.db, c.req.param('tokenId'), id)
-    if (revoked === 0) return c.json({ error: 'no such token' }, 404)
-
-    await caller.db.run(
-      ...audit({
+    const tokenId = c.req.param('tokenId')
+    const applied = await commitGuarded(caller.db, revokeTokenStatement(tokenId, id), [
+      statement({
         actorId: caller.user.id,
         action: 'token.revoke',
         targetType: 'user',
         targetId: id,
-        data: { token: c.req.param('tokenId') },
+        data: { token: tokenId },
       }),
-    )
-    return c.json({ revoked })
+    ])
+    if (!applied) return c.json({ error: 'no such token' }, 404)
+    return c.json({ revoked: 1 })
   })
 
   return routes
 }
 
-/** `statement`, narrowed to what `db.run` takes. The audit shape is the trail's, not this file's. */
-function audit(event: Parameters<typeof statement>[0]): [string, unknown[]] {
-  const { sql, params } = statement(event)
-  return [sql, params ?? []]
-}

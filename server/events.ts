@@ -316,7 +316,7 @@ export async function emitItemChange(
       const known = new Set((before.log ?? []).map((entry) => entry.id))
       for (const entry of after.log ?? []) {
         if (known.has(entry.id)) continue
-        const by = entry.by ?? actorId
+        const by = actorId ?? entry.by
         if (entry.kind === 'moved') {
           await emitEvent(
             db,

@@ -22,8 +22,7 @@ import { covers, type Scope } from '../src/domain/scopes'
 import { sessionCookie, sessionCookieName, userForToken, WORKSPACE_ID } from './auth/session'
 import type { AuthUser } from './auth/session'
 import type { Database } from './db'
-import { ensurePersonRow } from './workspace/account'
-import { effectiveRole } from './groups'
+import { effectiveRole } from './grants'
 import { schemaVersion } from './migrate'
 import type { Runtime } from './runtime'
 import { callerForSecret } from './tokens'
@@ -287,9 +286,7 @@ export async function requireWorkspace(
   const refused = refusalFor({ workspaceRole: resolved.role, scopes: caller.scopes }, action)
   if (refused) return fail(c, refused, 403)
 
-  // The account is one of this workspace's people: the roster is what an assignee, an author and
-  // "my work" point at, and on a fresh instance nothing else writes it.
-  await ensurePersonRow(caller.db, resolved.id, caller.user)
-
+  // The roster is reconciled at the sign-in, invite and profile seams where a person is made or
+  // renamed, not on every request: a read-only poll must not write the roster back on each tick.
   return { ...caller, workspaceId: resolved.id, workspaceRole: resolved.role, roleSource: resolved.source }
 }

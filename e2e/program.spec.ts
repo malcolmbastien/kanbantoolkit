@@ -4,9 +4,10 @@ test('a programme board names each linked band as another board’s initiatives 
   await page.goto('/app?board=b-delivery')
   await expect(page.getByText('Linked boards', { exact: true })).toBeVisible()
 
-  // The section explains the reading, and each band says whose flow it is without calling the
-  // cards read-only — they open and edit here.
-  await expect(page.getByText(/each in its own initiatives flow/)).toBeVisible()
+  // The section header counts the boards rolling up here without repeating the band label;
+  // each band says whose flow it is without calling the cards read-only — they open and edit here.
+  await expect(page.getByText('2 boards roll up here', { exact: true })).toBeVisible()
+  await expect(page.getByText(/each in its own initiatives flow/)).toHaveCount(0)
   const bands = page.getByText('Initiatives flow', { exact: true })
   await expect(bands).toHaveCount(2)
   await expect(bands.first()).toHaveAttribute('title', /Viewing .+’s initiatives flow from its own board/)

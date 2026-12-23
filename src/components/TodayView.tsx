@@ -243,7 +243,9 @@ export function TodayView() {
       ),
     [openAssigned],
   )
-  const recents = useMemo(() => recentBoardList(boards, recentBoards), [boards, recentBoards])
+  // Six boards fit the panel's three-column grid as two tidy rows; the stored history can keep
+  // older visits, but Today shows only these.
+  const recents = useMemo(() => recentBoardList(boards, recentBoards).slice(0, 6), [boards, recentBoards])
   const watchedRows = useMemo<WatchedRow[]>(() => {
     const itemsById = new Map(items.map((item) => [item.id, item]))
     const boardsById = new Map(boards.map((board) => [board.id, board]))
@@ -315,7 +317,7 @@ export function TodayView() {
   const countLabel = (n: number) => `${n} item${n === 1 ? '' : 's'}`
   const summary = pulseFilter
     ? `${PULSE_LABELS[pulseFilter]} · ${filteredAssigned.length} of ${countLabel(openAssigned.length)}`
-    : `All issues · ${countLabel(defaultRows.length)}, by planned start`
+    : `All issues · ${countLabel(defaultRows.length)}`
 
   return (
     <div data-today-view className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
@@ -323,9 +325,7 @@ export function TodayView() {
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-300 bg-surface px-4 py-3 shadow-sm">
           <div>
             <h1 className="text-heading font-semibold text-slate-800">Today</h1>
-            <p className="mt-0.5 text-meta text-slate-600">
-              <span>{dateLine}</span> · Your assigned and watched work in one reading.
-            </p>
+            <p className="mt-0.5 text-meta text-slate-600">{dateLine}</p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
@@ -338,13 +338,13 @@ export function TodayView() {
           </div>
         </header>
 
-        <Panel title="Recent boards" icon={<History size={12} />} count={recents.length}>
+        <Panel title="Recent boards" icon={<History size={12} />}>
           {recents.length === 0 ? (
             <EmptyLine>Open a board and it will appear here for quick access.</EmptyLine>
           ) : (
             <div className="p-2">
               <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
-                {recents.slice(0, 6).map((board) => (
+                {recents.map((board) => (
                   <button
                     key={board.id}
                     type="button"
@@ -358,7 +358,6 @@ export function TodayView() {
                   </button>
                 ))}
               </div>
-              {recents.length > 6 && <p className="px-2 pt-1 text-micro text-slate-500">+{recents.length - 6} more recent</p>}
             </div>
           )}
         </Panel>
@@ -369,7 +368,7 @@ export function TodayView() {
               <h2 id="today-my-work-title" className="text-heading font-semibold text-slate-800">
                 My work
               </h2>
-              <p className="text-meta text-slate-600">Your assigned work across boards. Pick a signal to narrow the list.</p>
+              <p className="text-meta text-slate-600">Your assigned work across boards.</p>
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {signedIn ? (
@@ -605,7 +604,7 @@ export function TodayView() {
           <div className="lg:col-span-2">
             <Panel title="Watched cards" icon={<Bell size={12} />} count={watchedRows.length}>
               {watchedRows.length === 0 ? (
-                <EmptyLine>Watch a card from its Overview panel — it will appear here so you can see and manage what you follow.</EmptyLine>
+                <EmptyLine>Watch a card from its Overview panel.</EmptyLine>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[720px] border-collapse text-left" data-today-watch-table>
@@ -672,7 +671,7 @@ export function TodayView() {
           <div className="space-y-3">
             <Panel title="Watched updates" icon={<Bell size={12} />} count={watchedUpdates.length}>
               {updates.length === 0 ? (
-                <EmptyLine>Watch a card or initiative — activity on it will show up here.</EmptyLine>
+                <EmptyLine>Watch a card or initiative.</EmptyLine>
               ) : (
                 <div>
                   {updates.map((row) => {

@@ -51,7 +51,7 @@ app/index.html           Vite's entry: the app, emitted to dist/app/
 ```
 
 `npm run build` is `tsc -b && vite build && node scripts/build-site.ts && npm run build:server`; the last step
-bundles the Node entry into `dist/server.js`. Node 26 strips types, so the
+bundles the Node entry into `dist/server.js` and its backup worker into `dist/backup-worker.js`. Node 26 strips types, so the
 build script is TypeScript and may import the existing markdown renderer (`src/lib/markdown.ts`)
 without a loader.
 

@@ -28,16 +28,16 @@ import { statement } from '../audit'
 import { randomToken } from '../auth/oauth'
 import { WORKSPACE_ID } from '../auth/session'
 import { publicUrl } from '../config'
-import type { Database, Statement } from '../db'
+import { commitGuarded, type Database, type Statement } from '../db'
 import { schemaVersion } from '../migrate'
 import { limitPerMinute, spend } from '../rate-limit'
 import type { Runtime } from '../runtime'
 import { REQUIRED_SCHEMA } from '../workspace/schema'
 import {
   SCIM_ROLES,
-  mintScimToken,
+  prepareScimToken,
   publicScimToken,
-  revokeScimToken,
+  revokeScimTokenStatement,
   scimCallerForSecret,
   scimTokensOf,
   type ScimTokenRow,
@@ -154,8 +154,7 @@ async function memberRows(db: Database, groupId: string): Promise<MemberRow[]> {
   )
 }
 
-async function groupResource(db: Database, row: GroupRow, base: string) {
-  const members = await memberRows(db, row.id)
+function groupResourceFrom(row: GroupRow, members: MemberRow[], base: string) {
   return {
     schemas: [GROUP_SCHEMA],
     id: row.id,
@@ -164,6 +163,10 @@ async function groupResource(db: Database, row: GroupRow, base: string) {
     members: members.map((member) => ({ value: member.user_id, display: member.name, type: 'User' })),
     meta: { resourceType: 'Group', created: row.created_at, lastModified: row.created_at, location: `${base}/Groups/${row.id}` },
   }
+}
+
+async function groupResource(db: Database, row: GroupRow, base: string) {
+  return groupResourceFrom(row, await memberRows(db, row.id), base)
 }
 
 const listResponse = (resources: unknown[], total: number, startIndex: number) => ({
@@ -178,9 +181,9 @@ const listResponse = (resources: unknown[], total: number, startIndex: number) =
  * silently ignored: an IdP that believes it filtered and got everybody does the wrong thing next. */
 function parseFilter(filter: string | undefined): { attribute: string; value: string } | undefined | 'invalid' {
   if (!filter) return undefined
-  const match = /^\s*(userName|externalId|active|displayName)\s+eq\s+"([^"]*)"\s*$/i.exec(filter)
+  const match = /^\s*(userName|externalId|active|displayName)\s+eq\s+(?:"([^"]*)"|(true|false))\s*$/i.exec(filter)
   if (!match) return 'invalid'
-  return { attribute: match[1], value: match[2] }
+  return { attribute: match[1], value: match[2] ?? match[3] }
 }
 
 function paging(c: Ctx): { startIndex: number; count: number } {
@@ -190,6 +193,46 @@ function paging(c: Ctx): { startIndex: number; count: number } {
     startIndex: Number.isFinite(start) && start >= 1 ? Math.floor(start) : 1,
     count: Number.isFinite(count) && count >= 0 ? Math.min(500, Math.floor(count)) : 100,
   }
+}
+
+/** The SCIM filter as a parameterised SQL predicate; the only attributes it names are these. */
+function filterSql(
+  filter: { attribute: string; value: string } | undefined,
+  kind: 'users' | 'groups',
+): { where: string; params: unknown[] } {
+  if (!filter) return { where: '1 = 1', params: [] }
+  const wanted = filter.value.toLowerCase()
+  if (kind === 'groups') {
+    return filter.attribute === 'displayName'
+      ? { where: 'lower(name) = ?1', params: [wanted] }
+      : { where: '1 = 0', params: [] }
+  }
+  switch (filter.attribute) {
+    case 'userName':
+      return { where: 'lower(email) = ?1', params: [wanted] }
+    case 'externalId':
+      return { where: "lower(coalesce(external_id, '')) = ?1", params: [wanted] }
+    case 'displayName':
+      return { where: 'lower(name) = ?1', params: [wanted] }
+    case 'active': {
+      const active = wanted === 'true'
+      return active
+        ? { where: "status = 'active'", params: [] }
+        : { where: "status <> 'active'", params: [] }
+    }
+    default:
+      return { where: '1 = 0', params: [] }
+  }
+}
+
+async function knownUserIds(db: Database, ids: readonly string[]): Promise<Set<string>> {
+  const unique = [...new Set(ids)]
+  if (!unique.length) return new Set()
+  const rows = await db.all<{ id: string }>(
+    'SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?1))',
+    [JSON.stringify(unique)],
+  )
+  return new Set(rows.map((row) => row.id))
 }
 
 /* ---- Users --------------------------------------------------------------------------------- */
@@ -340,21 +383,19 @@ export function scimRoutes(runtime: Runtime) {
     const filter = parseFilter(c.req.query('filter'))
     if (filter === 'invalid') return scimError(c, 400, 'this server filters on userName, externalId, active and displayName, with `eq`')
 
-    let rows = await door.db.all<UserRow>(
-      'SELECT id, name, email, status, external_id, created_at, updated_at FROM users ORDER BY lower(email)',
-    )
-    if (filter) {
-      const wanted = filter.value.toLowerCase()
-      if (filter.attribute === 'userName') rows = rows.filter((row) => row.email.toLowerCase() === wanted)
-      else if (filter.attribute === 'externalId') rows = rows.filter((row) => (row.external_id ?? '').toLowerCase() === wanted)
-      else if (filter.attribute === 'displayName') rows = rows.filter((row) => row.name.toLowerCase() === wanted)
-      else rows = rows.filter((row) => (row.status === 'active') === (filter.value.toLowerCase() === 'true'))
-    }
-
+    const predicate = filterSql(filter, 'users')
     const { startIndex, count } = paging(c)
-    const slice = rows.slice(startIndex - 1, startIndex - 1 + count)
+    const total = (await door.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE ${predicate.where}`, predicate.params))?.n ?? 0
+    const rows =
+      count > 0
+        ? await door.db.all<UserRow>(
+            `SELECT id, name, email, status, external_id, created_at, updated_at FROM users
+              WHERE ${predicate.where} ORDER BY lower(email), id LIMIT ?${predicate.params.length + 1} OFFSET ?${predicate.params.length + 2}`,
+            [...predicate.params, count, startIndex - 1],
+          )
+        : []
     const base = baseOf(c)
-    return c.json(listResponse(slice.map((row) => userResource(row, base)), rows.length, startIndex))
+    return c.json(listResponse(rows.map((row) => userResource(row, base)), total, startIndex))
   })
 
   routes.post('/Users', async (c) => {
@@ -390,6 +431,7 @@ export function scimRoutes(runtime: Runtime) {
         sql: 'INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?1, ?2, ?3)',
         params: [WORKSPACE_ID, id, door.token.default_role],
       },
+      { sql: 'INSERT INTO people (id, workspace_id, name, avatar_url) VALUES (?1, ?2, ?3, NULL)', params: [id, WORKSPACE_ID, read.name] },
       statement({
         action: 'scim.user.create',
         targetType: 'user',
@@ -435,6 +477,7 @@ export function scimRoutes(runtime: Runtime) {
         sql: 'UPDATE users SET name = ?1, email = ?2, external_id = ?3, status = ?4, updated_at = ?5 WHERE id = ?6',
         params: [read.name, read.userName.toLowerCase(), read.externalId ?? null, active ? 'active' : 'inactive', nowIso(), id],
       },
+      { sql: 'UPDATE people SET name = ?1 WHERE id = ?2 AND workspace_id = ?3', params: [read.name, id, WORKSPACE_ID] },
       ...(active ? [] : [{ sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL', params: [nowIso(), id] }]),
       statement({ action: 'scim.user.update', targetType: 'user', targetId: id, data: { token: door.token.id, replace: true, active } }),
     ])
@@ -515,6 +558,7 @@ export function scimRoutes(runtime: Runtime) {
         sql: 'UPDATE users SET name = ?1, email = ?2, external_id = ?3, status = ?4, updated_at = ?5 WHERE id = ?6',
         params: [name, email.toLowerCase(), externalId ?? null, active ? 'active' : 'inactive', nowIso(), id],
       },
+      { sql: 'UPDATE people SET name = ?1 WHERE id = ?2 AND workspace_id = ?3', params: [name, id, WORKSPACE_ID] },
       ...(active ? [] : [{ sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL', params: [nowIso(), id] }]),
       statement({
         action: 'scim.user.update',
@@ -559,19 +603,42 @@ export function scimRoutes(runtime: Runtime) {
     const filter = parseFilter(c.req.query('filter'))
     if (filter === 'invalid') return scimError(c, 400, 'this server filters groups on displayName, with `eq`')
 
-    let rows = await door.db.all<GroupRow>('SELECT id, name, description, active, created_at FROM groups ORDER BY lower(name)')
-    if (filter && filter.attribute === 'displayName') {
-      rows = rows.filter((row) => row.name.toLowerCase() === filter.value.toLowerCase())
-    } else if (filter) {
-      return scimError(c, 400, 'groups filter on displayName')
-    }
-
+    if (filter && filter.attribute !== 'displayName') return scimError(c, 400, 'groups filter on displayName')
+    const predicate = filterSql(filter, 'groups')
     const { startIndex, count } = paging(c)
-    const slice = rows.slice(startIndex - 1, startIndex - 1 + count)
+    const total = (await door.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM groups WHERE ${predicate.where}`, predicate.params))?.n ?? 0
+    const rows =
+      count > 0
+        ? await door.db.all<GroupRow>(
+            `SELECT id, name, description, active, created_at FROM groups
+              WHERE ${predicate.where} ORDER BY lower(name), id LIMIT ?${predicate.params.length + 1} OFFSET ?${predicate.params.length + 2}`,
+            [...predicate.params, count, startIndex - 1],
+          )
+        : []
+    // One member query for the whole page, not one per returned group.
+    const members =
+      rows.length > 0
+        ? await door.db.all<MemberRow & { group_id: string }>(
+            `SELECT m.group_id, m.user_id, u.name FROM group_members m JOIN users u ON u.id = m.user_id
+              WHERE m.group_id IN (SELECT value FROM json_each(?1))
+              ORDER BY m.group_id, u.name, u.id`,
+            [JSON.stringify(rows.map((row) => row.id))],
+          )
+        : []
+    const byGroup = new Map<string, MemberRow[]>()
+    for (const member of members) {
+      const bucket = byGroup.get(member.group_id)
+      if (bucket) bucket.push(member)
+      else byGroup.set(member.group_id, [member])
+    }
     const base = baseOf(c)
-    const resources = []
-    for (const row of slice) resources.push(await groupResource(door.db, row, base))
-    return c.json(listResponse(resources, rows.length, startIndex))
+    return c.json(
+      listResponse(
+        rows.map((row) => groupResourceFrom(row, byGroup.get(row.id) ?? [], base)),
+        total,
+        startIndex,
+      ),
+    )
   })
 
   routes.post('/Groups', async (c) => {
@@ -585,25 +652,23 @@ export function scimRoutes(runtime: Runtime) {
     if (clash) return scimError(c, 409, `a group named “${displayName}” already exists; it is the id of ${clash.id}`)
 
     const id = `g_${randomToken(9)}`
-    const members = Array.isArray(body?.members) ? body.members : []
+    const members = Array.isArray(body?.members)
+      ? [...new Set(body.members.map(memberId).filter((value): value is string => Boolean(value)))]
+      : []
+    const known = await knownUserIds(door.db, members)
+    const missing = members.find((member) => !known.has(member))
+    if (missing) return scimError(c, 400, `member ${missing} is not a person on this instance`)
     const statements: Statement[] = [
       {
         sql: 'INSERT INTO groups (id, name, description, active, created_by) VALUES (?1, ?2, ?3, 1, NULL)',
         params: [id, displayName, typeof body?.description === 'string' ? body.description : null],
       },
-    ]
-    for (const member of members) {
-      const userId = memberId(member)
-      if (!userId) continue
-      if (!(await door.db.get('SELECT 1 AS seen FROM users WHERE id = ?1', [userId]))) {
-        return scimError(c, 400, `member ${userId} is not a person on this instance`)
-      }
-      statements.push({
+      ...members.map((member) => ({
         sql: 'INSERT OR IGNORE INTO group_members (group_id, user_id, added_by) VALUES (?1, ?2, NULL)',
-        params: [id, userId],
-      })
-    }
-    statements.push(statement({ action: 'scim.group.create', targetType: 'group', targetId: id, data: { token: door.token.id, name: displayName } }))
+        params: [id, member],
+      })),
+      statement({ action: 'scim.group.create', targetType: 'group', targetId: id, data: { token: door.token.id, name: displayName } }),
+    ]
     await door.db.batch(statements)
 
     return c.json(await groupResource(door.db, (await groupOf(door.db, id))!, baseOf(c)), 201, { Location: `${baseOf(c)}/Groups/${id}` })
@@ -629,9 +694,12 @@ export function scimRoutes(runtime: Runtime) {
     const displayName = typeof body?.displayName === 'string' ? body.displayName.trim() : ''
     if (!displayName) return scimError(c, 400, '`displayName` is required')
 
-    const members = Array.isArray(body?.members) ? body.members.map(memberId).filter((value): value is string => Boolean(value)) : []
-    const known = await door.db.all<{ id: string }>('SELECT id FROM users')
-    const missing = members.find((member) => !known.some((user) => user.id === member))
+    const memberList = Array.isArray(body?.members)
+      ? body.members.map(memberId).filter((value): value is string => Boolean(value))
+      : []
+    const members = [...new Set(memberList)]
+    const known = await knownUserIds(door.db, members)
+    const missing = members.find((member) => !known.has(member))
     if (missing) return scimError(c, 400, `member ${missing} is not a person on this instance`)
 
     await door.db.batch([
@@ -666,6 +734,7 @@ export function scimRoutes(runtime: Runtime) {
     if (!Array.isArray(operations)) return scimError(c, 400, 'a PATCH body is `{ Operations: [{ op, path, value }] }`')
 
     const statements: Statement[] = []
+    const additions: string[] = []
     let renamed: string | undefined
     for (const operation of operations) {
       const op = String(operation.op ?? '').toLowerCase()
@@ -687,13 +756,14 @@ export function scimRoutes(runtime: Runtime) {
         if (op === 'remove') {
           statements.push({ sql: 'DELETE FROM group_members WHERE group_id = ?1 AND user_id = ?2', params: [id, member] })
         } else {
-          if (!(await door.db.get('SELECT 1 AS seen FROM users WHERE id = ?1', [member]))) {
-            return scimError(c, 400, `member ${member} is not a person on this instance`)
-          }
+          additions.push(member)
           statements.push({ sql: 'INSERT OR IGNORE INTO group_members (group_id, user_id, added_by) VALUES (?1, ?2, NULL)', params: [id, member] })
         }
       }
     }
+    const known = await knownUserIds(door.db, additions)
+    const missing = additions.find((member) => !known.has(member))
+    if (missing) return scimError(c, 400, `member ${missing} is not a person on this instance`)
 
     statements.push(statement({ action: 'scim.group.update', targetType: 'group', targetId: id, data: { token: door.token.id } }))
     await door.db.batch(statements)
@@ -756,41 +826,37 @@ export function scimAdminRoutes(runtime: Runtime) {
       return c.json({ error: 'the default role is viewer, editor or admin — a workspace role, never an instance one' }, 422)
     }
 
-    const { secret, token } = await mintScimToken(caller.db, { name, defaultRole: role, mintedBy: caller.user.id })
-    await caller.db.run(
-      ...auditStatement({
+    const prepared = await prepareScimToken({ name, defaultRole: role, mintedBy: caller.user.id })
+    const applied = await commitGuarded(caller.db, prepared.statement, [
+      statement({
         actorId: caller.user.id,
         action: 'scim.token.create',
         targetType: 'user',
         targetId: caller.user.id,
-        data: { token: token.id, name, defaultRole: role },
+        data: { token: prepared.token.id, name, defaultRole: role },
       }),
-    )
-    return c.json({ token: publicScimToken(token), secret }, 201)
+    ])
+    if (!applied) throw new Error('the SCIM token could not be minted')
+    return c.json({ token: publicScimToken(prepared.token), secret: prepared.secret }, 201)
   })
 
   routes.delete('/tokens/:id', async (c) => {
     const caller = await requireInstanceAdmin(c, runtime)
     if (caller instanceof Response) return caller
     const id = c.req.param('id') ?? ''
-    const revoked = await revokeScimToken(caller.db, id)
-    if (revoked === 0) return c.json({ error: 'no such token' }, 404)
-    await caller.db.run(
-      ...auditStatement({
+    const applied = await commitGuarded(caller.db, revokeScimTokenStatement(id), [
+      statement({
         actorId: caller.user.id,
         action: 'scim.token.revoke',
         targetType: 'user',
         targetId: caller.user.id,
         data: { token: id },
       }),
-    )
-    return c.json({ revoked })
+    ])
+    if (!applied) return c.json({ error: 'no such token' }, 404)
+    return c.json({ revoked: 1 })
   })
 
   return routes
 }
 
-function auditStatement(event: Parameters<typeof statement>[0]): [string, unknown[]] {
-  const { sql, params } = statement(event)
-  return [sql, params ?? []]
-}

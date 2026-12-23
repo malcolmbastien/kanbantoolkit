@@ -22,142 +22,12 @@ import { requireInstanceAdmin } from './access'
 import { statement } from './audit'
 import { WORKSPACE_ID } from './auth/session'
 import type { Role } from '../src/domain/roles'
-import type { Database } from './db'
+import { commitGuarded, type Database } from './db'
+import { effectiveRole, leavesNoAdmin, NO_ADMIN, RANK, ROLES } from './grants'
+import { otherWorkspaceAdminWithoutGroup, otherWorkspaceAdminWithoutGroupMember } from './roster-sql'
 import type { Runtime } from './runtime'
 
-const RANK: Record<Role, number> = { viewer: 1, editor: 2, admin: 3 }
-const ROLES: Role[] = ['viewer', 'editor', 'admin']
-
-export interface Grant {
-  role: Role
-  /** `direct`, `instance` (the administrator's bypass), or `group:<name>`. */
-  source: string
-  /** The group's name, when the grant came from one. */
-  groupName?: string
-}
-
-/**
- * The highest of a direct role and a set of group grants — the same rule `effectiveRole` applies,
- * for a list that has already read the rows in bulk.
- */
-export function strongestGrant(
-  direct: string | null | undefined,
-  grants: Array<{ role: string; name: string }>,
-): Grant | undefined {
-  const candidates: Array<{ role: Role; source: string; groupName?: string }> = []
-  if (direct && (ROLES as string[]).includes(direct)) candidates.push({ role: direct as Role, source: 'direct' })
-  for (const grant of grants) {
-    if (!(ROLES as string[]).includes(grant.role)) continue
-    candidates.push({ role: grant.role as Role, source: `group:${grant.name}`, groupName: grant.name })
-  }
-  return candidates.reduce<Grant | undefined>((winner, candidate) => {
-    if (!winner) return candidate
-    if (RANK[candidate.role] > RANK[winner.role]) return candidate
-    // A tie keeps the direct row, so "why am I an editor" has one answer rather than two.
-    if (RANK[candidate.role] === RANK[winner.role] && candidate.source === 'direct') return candidate
-    return winner
-  }, undefined)
-}
-
-/** Where a role came from, in words a screen can print. */
-export function describeGrant(grant: Grant): string {
-  if (grant.source === 'direct') return 'directly'
-  if (grant.source === 'instance') return 'as an instance administrator'
-  return `via ${grant.groupName ?? 'a group'}`
-}
-
-/**
- * The role a person has here, and where it came from.
- *
- * The union is read in one statement rather than assembled in the caller, so every path that asks
- * gets the same answer — the middleware, the member list, and the people screen.
- */
-export async function effectiveRole(db: Database, userId: string, workspaceId: string): Promise<Grant | undefined> {
-  const rows = await db.all<{ role: string; group_name: string | null }>(
-    `SELECT w.role AS role, NULL AS group_name
-       FROM workspace_members w
-      WHERE w.workspace_id = ?2 AND w.user_id = ?1
-     UNION ALL
-     SELECT r.role AS role, g.name AS group_name
-       FROM group_workspace_roles r
-       JOIN groups g ON g.id = r.group_id
-       JOIN group_members m ON m.group_id = g.id AND m.user_id = ?1
-      WHERE r.workspace_id = ?2 AND g.active = 1`,
-    [userId, workspaceId],
-  )
-
-  let best: Grant | undefined
-  for (const row of rows) {
-    const role = (ROLES as string[]).includes(row.role) ? (row.role as Role) : undefined
-    if (!role) continue
-    const candidate: Grant =
-      row.group_name === null ? { role, source: 'direct' } : { role, source: `group:${row.group_name}`, groupName: row.group_name }
-    // Highest wins; a tie keeps the direct row or the first group by name, so the answer is stable
-    // rather than whatever order the database happened to return.
-    if (!best || RANK[role] > RANK[best.role]) best = candidate
-    else if (RANK[role] === RANK[best.role] && best.source !== 'direct' && candidate.source === 'direct') best = candidate
-  }
-  return best
-}
-
-/**
- * Everybody who administers this workspace — directly, or through an active group.
- *
- * This is the count the last-administrator rule is written against. `except` simulates the change
- * being judged: a group losing its grant, or one person leaving one group, so the answer is "who
- * would be left" rather than "who is left now".
- */
-export async function workspaceAdminIds(
-  db: Database,
-  workspaceId: string,
-  except?: { groupId: string; userId?: string },
-): Promise<Set<string>> {
-  const params: unknown[] = [workspaceId]
-  // A group losing its grant (or being deactivated or deleted) stops counting entirely; one person
-  // leaving a group stops counting through *that* group, and may still count through another.
-  const withoutGroup = except && !except.userId ? `AND m.group_id <> ?${params.length + 1}` : ''
-  if (except && !except.userId) params.push(except.groupId)
-  const withoutMember =
-    except?.userId ? `AND NOT (m.group_id = ?${params.length + 1} AND m.user_id = ?${params.length + 2})` : ''
-  if (except?.userId) params.push(except.groupId, except.userId)
-
-  const rows = await db.all<{ id: string }>(
-    `SELECT u.id
-       FROM users u
-      WHERE u.status = 'active'
-        AND (
-          EXISTS (
-            SELECT 1 FROM workspace_members w
-             WHERE w.user_id = u.id AND w.workspace_id = ?1 AND w.role = 'admin'
-          )
-          OR EXISTS (
-            SELECT 1 FROM group_members m
-              JOIN groups g ON g.id = m.group_id AND g.active = 1
-              JOIN group_workspace_roles r
-                ON r.group_id = g.id AND r.workspace_id = ?1 AND r.role = 'admin'
-             WHERE m.user_id = u.id ${withoutGroup} ${withoutMember}
-          )
-        )`,
-    params,
-  )
-  return new Set(rows.map((row) => row.id))
-}
-
-/**
- * Would this change leave the workspace with nobody who can administer it?
- *
- * The same shape as the person-level rule, applied to the grant rather than to the person: a
- * workspace somebody cannot administer is one nobody can repair.
- */
-export async function leavesNoAdmin(
-  db: Database,
-  workspaceId: string,
-  except?: { groupId: string; userId?: string },
-): Promise<boolean> {
-  return (await workspaceAdminIds(db, workspaceId, except)).size === 0
-}
-
-export const NO_ADMIN = 'This would leave nobody able to administer this workspace. Give somebody the role first.'
+export { describeGrant, effectiveRole, leavesNoAdmin, NO_ADMIN, strongestGrant, workspaceAdminIds, type Grant } from './grants'
 
 interface GroupRow {
   id: string
@@ -284,19 +154,30 @@ export function groupsRoutes(runtime: Runtime) {
     if (!Object.keys(updates).length) return c.json({ error: 'nothing to change' }, 400)
 
     const columns = Object.keys(updates)
-    await caller.db.batch([
-      {
-        sql: `UPDATE groups SET ${columns.map((column, index) => `${column} = ?${index + 1}`).join(', ')} WHERE id = ?${columns.length + 1}`,
-        params: [...Object.values(updates), group.id],
-      },
-      statement({
-        actorId: caller.user.id,
-        action: 'group.edit',
-        targetType: 'group',
-        targetId: group.id,
-        data: { fields: columns, ...(typeof updates.active === 'number' ? { active: updates.active === 1 } : {}) },
-      }),
-    ])
+    const removesGrant = updates.active === 0 && group.active === 1
+    const applied = await commitGuarded(
+      caller.db,
+      removesGrant
+        ? {
+            sql: `UPDATE groups SET id = id WHERE id = ?1 AND (${otherWorkspaceAdminWithoutGroup('?2', '?1')})`,
+            params: [group.id, WORKSPACE_ID],
+          }
+        : { sql: 'UPDATE groups SET id = id WHERE id = ?1', params: [group.id] },
+      [
+        {
+          sql: `UPDATE groups SET ${columns.map((column, index) => `${column} = ?${index + 1}`).join(', ')} WHERE id = ?${columns.length + 1}`,
+          params: [...Object.values(updates), group.id],
+        },
+        statement({
+          actorId: caller.user.id,
+          action: 'group.edit',
+          targetType: 'group',
+          targetId: group.id,
+          data: { fields: columns, ...(typeof updates.active === 'number' ? { active: updates.active === 1 } : {}) },
+        }),
+      ],
+    )
+    if (!applied) return c.json({ error: NO_ADMIN }, 409)
 
     return c.json({ id: group.id })
   })
@@ -314,16 +195,26 @@ export function groupsRoutes(runtime: Runtime) {
       return c.json({ error: NO_ADMIN }, 409)
     }
 
-    await caller.db.batch([
-      { sql: 'DELETE FROM groups WHERE id = ?1', params: [group.id] },
-      statement({
-        actorId: caller.user.id,
-        action: 'group.delete',
-        targetType: 'group',
-        targetId: group.id,
-        data: { name: group.name },
-      }),
-    ])
+    const applied = await commitGuarded(
+      caller.db,
+      group.active === 1
+        ? {
+            sql: `UPDATE groups SET id = id WHERE id = ?1 AND (${otherWorkspaceAdminWithoutGroup('?2', '?1')})`,
+            params: [group.id, WORKSPACE_ID],
+          }
+        : { sql: 'UPDATE groups SET id = id WHERE id = ?1', params: [group.id] },
+      [
+        { sql: 'DELETE FROM groups WHERE id = ?1', params: [group.id] },
+        statement({
+          actorId: caller.user.id,
+          action: 'group.delete',
+          targetType: 'group',
+          targetId: group.id,
+          data: { name: group.name },
+        }),
+      ],
+    )
+    if (!applied) return c.json({ error: NO_ADMIN }, 409)
 
     return c.body(null, 204)
   })
@@ -372,16 +263,26 @@ export function groupsRoutes(runtime: Runtime) {
       return c.json({ error: NO_ADMIN }, 409)
     }
 
-    await caller.db.batch([
-      { sql: 'DELETE FROM group_members WHERE group_id = ?1 AND user_id = ?2', params: [group.id, userId] },
-      statement({
-        actorId: caller.user.id,
-        action: 'group.member',
-        targetType: 'group',
-        targetId: group.id,
-        data: { op: 'remove', userId },
-      }),
-    ])
+    const applied = await commitGuarded(
+      caller.db,
+      group.active === 1
+        ? {
+            sql: `UPDATE groups SET id = id WHERE id = ?1 AND (${otherWorkspaceAdminWithoutGroupMember('?2', '?1', '?3')})`,
+            params: [group.id, WORKSPACE_ID, userId],
+          }
+        : { sql: 'UPDATE groups SET id = id WHERE id = ?1', params: [group.id] },
+      [
+        { sql: 'DELETE FROM group_members WHERE group_id = ?1 AND user_id = ?2', params: [group.id, userId] },
+        statement({
+          actorId: caller.user.id,
+          action: 'group.member',
+          targetType: 'group',
+          targetId: group.id,
+          data: { op: 'remove', userId },
+        }),
+      ],
+    )
+    if (!applied) return c.json({ error: NO_ADMIN }, 409)
 
     return c.body(null, 204)
   })
@@ -418,22 +319,33 @@ export function groupsRoutes(runtime: Runtime) {
       if (await leavesNoAdmin(caller.db, workspaceId, { groupId: group.id })) return c.json({ error: NO_ADMIN }, 409)
     }
 
-    await caller.db.batch([
-      role
+    const removesGrant = group.active === 1 && current?.role === 'admin' && role !== 'admin'
+    const applied = await commitGuarded(
+      caller.db,
+      removesGrant
         ? {
-            sql: `INSERT INTO group_workspace_roles (group_id, workspace_id, role) VALUES (?1, ?2, ?3)
-                  ON CONFLICT (group_id, workspace_id) DO UPDATE SET role = excluded.role`,
-            params: [group.id, workspaceId, role],
+            sql: `UPDATE groups SET id = id WHERE id = ?1 AND (${otherWorkspaceAdminWithoutGroup('?2', '?1')})`,
+            params: [group.id, workspaceId],
           }
-        : { sql: 'DELETE FROM group_workspace_roles WHERE group_id = ?1 AND workspace_id = ?2', params: [group.id, workspaceId] },
-      statement({
-        actorId: caller.user.id,
-        action: 'group.role',
-        targetType: 'group',
-        targetId: group.id,
-        data: { workspaceId, role },
-      }),
-    ])
+        : { sql: 'UPDATE groups SET id = id WHERE id = ?1', params: [group.id] },
+      [
+        role
+          ? {
+              sql: `INSERT INTO group_workspace_roles (group_id, workspace_id, role) VALUES (?1, ?2, ?3)
+                    ON CONFLICT (group_id, workspace_id) DO UPDATE SET role = excluded.role`,
+              params: [group.id, workspaceId, role],
+            }
+          : { sql: 'DELETE FROM group_workspace_roles WHERE group_id = ?1 AND workspace_id = ?2', params: [group.id, workspaceId] },
+        statement({
+          actorId: caller.user.id,
+          action: 'group.role',
+          targetType: 'group',
+          targetId: group.id,
+          data: { workspaceId, role },
+        }),
+      ],
+    )
+    if (!applied) return c.json({ error: NO_ADMIN }, 409)
 
     return c.json({ id: group.id, workspaceId, role })
   })

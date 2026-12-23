@@ -40,6 +40,7 @@ async function server() {
     }),
   )
   const headers = { 'content-type': 'application/json', cookie: signedIn }
+  const me = (await db.get<{ id: string }>("SELECT id FROM users WHERE email = 'ada@example.com'"))!.id
 
   const workspace = async () => (await (await request('/api/workspace', { headers: { cookie: signedIn } })).json()) as Workspace & { structureRev: number }
   const cell = async () => (await workspace()).lanes.find((lane) => lane.id === 'l-cell')
@@ -109,7 +110,7 @@ async function server() {
     expect(response.status).toBe(200)
   }
 
-  return { cell, design, importLanes, card, read, readLog, write }
+  return { cell, design, importLanes, card, read, readLog, write, me }
 }
 
 describe('a cell’s kind and exit criteria', () => {
@@ -175,19 +176,19 @@ describe('a cell’s kind and exit criteria', () => {
 describe('criteria checks on a card', () => {
   const check = (n: number): CriterionCheck => ({ criterionId: `k${n}`, at: 1_700_000_000_000 + n, by: 'u1', note: `note ${n}` })
 
-  it('keeps criteria checks when only the title changes', async () => {
-    const { card, read, write } = await server()
+  it('keeps criteria checks when only the title changes, attributed to the caller', async () => {
+    const { card, read, write, me } = await server()
     await write(card('i1', { criteriaChecks: [check(1), { criterionId: 'k2', at: 5 }] }))
     const before = await read('i1')
-    expect(before?.criteriaChecks).toEqual([check(1), { criterionId: 'k2', at: 5 }])
+    expect(before?.criteriaChecks).toEqual([{ ...check(1), by: me }, { criterionId: 'k2', at: 5, by: me }])
     await write({ ...before!, title: 'Renamed' }, before!.rev ?? 0)
     const after = await read('i1')
     expect(after?.title).toBe('Renamed')
-    expect(after?.criteriaChecks).toEqual([check(1), { criterionId: 'k2', at: 5 }])
+    expect(after?.criteriaChecks).toEqual([{ ...check(1), by: me }, { criterionId: 'k2', at: 5, by: me }])
   })
 
   it('keeps one check per criterion and no more than 500', async () => {
-    const { card, read, write } = await server()
+    const { card, read, write, me } = await server()
     // Junk first, then a repeat of the first id, then 600 real ones: the ceiling counts what is kept.
     const sent = [
       'nope',
@@ -200,17 +201,17 @@ describe('criteria checks on a card', () => {
     await write(card('i1', { criteriaChecks: sent as unknown as CriterionCheck[] }))
     const stored = (await read('i1'))?.criteriaChecks
     expect(stored).toHaveLength(500)
-    expect(stored?.[0]).toEqual({ criterionId: 'k0', at: 1, by: 'first' })
+    expect(stored?.[0]).toEqual({ criterionId: 'k0', at: 1, by: me })
     expect(new Set(stored?.map((entry) => entry.criterionId)).size).toBe(500)
   })
 
-  it('keeps a criterion tick’s history entry through the card write', async () => {
-    const { card, read, readLog, write } = await server()
+  it('keeps a criterion tick’s history entry through the card write, attributed to the caller', async () => {
+    const { card, read, readLog, write, me } = await server()
     const entry = { id: 'l-tick', at: 1_700_000_000_000, kind: 'edited' as const, note: 'Ticked exit criterion “Ready for review”', by: 'u1' }
     await write(card('i1', { criteriaChecks: [{ criterionId: 'k1', at: entry.at, by: 'u1' }], log: [entry] }))
     const stored = await read('i1')
-    expect(stored?.criteriaChecks).toEqual([{ criterionId: 'k1', at: entry.at, by: 'u1' }])
-    expect(await readLog('i1')).toEqual([entry])
+    expect(stored?.criteriaChecks).toEqual([{ criterionId: 'k1', at: entry.at, by: me }])
+    expect(await readLog('i1')).toEqual([{ ...entry, by: me }])
   })
 
   it('stores nothing for a list with no real check', async () => {

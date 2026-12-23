@@ -9,10 +9,18 @@
 
 import { Hono } from 'hono'
 import { requireInstanceAdmin } from './access'
+import { commitGuarded, failedAssertion, type Statement } from './db'
+import {
+  canRemoveAdminOnUser,
+  canRemoveInstanceAdmin,
+  canRemoveWorkspaceAdmin,
+  instanceAdminMissing,
+  workspaceAdminMissing,
+} from './roster-sql'
 import { statement } from './audit'
 import type { Role } from '../src/domain/roles'
 import { normaliseDomain, setAllowedDomains, settings } from './instance'
-import { effectiveRole, strongestGrant, workspaceAdminIds } from './groups'
+import { effectiveRole, strongestGrant, workspaceAdminIds } from './grants'
 import { publicUrl } from './config'
 import { createInvite, liveFor, resendInvite, revokeInvite, stateOf } from './invites'
 import type { Invite } from './invites'
@@ -20,6 +28,7 @@ import { mayAdminister } from '../src/domain/roster'
 import type { Roster, RosterOperation } from '../src/domain/roster'
 import { WORKSPACE_ID } from './auth/session'
 import type { Database } from './db'
+import { randomToken } from './auth/oauth'
 import type { Runtime } from './runtime'
 
 export function adminRoutes(runtime: Runtime) {
@@ -145,17 +154,26 @@ export function adminRoutes(runtime: Runtime) {
     if (refused) return refused
 
     const now = new Date().toISOString()
-    await caller.db.batch([
-      { sql: "UPDATE users SET status = 'inactive', updated_at = ?1 WHERE id = ?2", params: [now, id] },
+    const applied = await commitGuarded(
+      caller.db,
       {
-        sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL',
-        params: [now, id],
+        sql: `UPDATE users SET updated_at = updated_at
+               WHERE id = ?1 AND ${canRemoveAdminOnUser('?2', 'users.id')}`,
+        params: [id, WORKSPACE_ID],
       },
-      {
-        sql: 'INSERT INTO audit_events (actor_id, action, target_type, target_id) VALUES (?1, ?2, ?3, ?4)',
-        params: [caller.user.id, 'user.deactivate', 'user', id],
-      },
-    ])
+      [
+        { sql: "UPDATE users SET status = 'inactive', updated_at = ?1 WHERE id = ?2", params: [now, id] },
+        {
+          sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL',
+          params: [now, id],
+        },
+        {
+          sql: 'INSERT INTO audit_events (actor_id, action, target_type, target_id) VALUES (?1, ?2, ?3, ?4)',
+          params: [caller.user.id, 'user.deactivate', 'user', id],
+        },
+      ],
+    )
+    if (!applied) return c.json({ error: 'that change would leave no active administrator' }, 409)
 
     return c.body(null, 204)
   })
@@ -517,6 +535,19 @@ export function adminRoutes(runtime: Runtime) {
         sql: `UPDATE users SET ${columns.map((column, index) => `${column} = ?${index + 1}`).join(', ')}, updated_at = ?${columns.length + 1} WHERE id = ?${columns.length + 2}`,
         params: [...Object.values(updates), new Date().toISOString(), id],
       },
+      ...(typeof updates.name === 'string'
+        ? [
+            {
+              sql: `INSERT OR IGNORE INTO people (id, workspace_id, name, avatar_url)
+                    SELECT id, ?1, name, avatar_url FROM users WHERE id = ?2`,
+              params: [WORKSPACE_ID, id],
+            },
+            {
+              sql: 'UPDATE people SET name = (SELECT name FROM users WHERE id = ?1) WHERE id = ?1 AND workspace_id = ?2',
+              params: [id, WORKSPACE_ID],
+            },
+          ]
+        : []),
       statement({
         actorId: caller.user.id,
         action: 'user.edit',
@@ -568,16 +599,32 @@ export function adminRoutes(runtime: Runtime) {
     if (id === caller.user.id) return c.json({ error: 'You cannot erase yourself.' }, 409)
 
     const now = new Date().toISOString()
-    await caller.db.batch([
+    // A fresh placeholder per erase: the unique, case-insensitive address index means one literal
+    // shared by every erased account collides on the second person.
+    const erasedEmail = `erased+${randomToken(12)}@invalid`
+    const applied = await commitGuarded(
+      caller.db,
       {
-        sql: `UPDATE users SET name = 'Erased person', email = 'erased+?1@invalid', avatar_url = NULL,
-                status = 'inactive', updated_at = ?2 WHERE id = ?1`,
-        params: [id, now],
+        sql: `UPDATE users SET updated_at = updated_at
+               WHERE id = ?1 AND ${canRemoveAdminOnUser('?2', 'users.id')}`,
+        params: [id, WORKSPACE_ID],
       },
-      { sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL', params: [now, id] },
-      { sql: 'DELETE FROM identities WHERE user_id = ?1', params: [id] },
-      statement({ actorId: caller.user.id, action: 'user.erase', targetType: 'user', targetId: id }),
-    ])
+      [
+        {
+          sql: `UPDATE users SET name = 'Erased person', email = ?3, avatar_url = NULL,
+                  status = 'inactive', updated_at = ?2 WHERE id = ?1`,
+          params: [id, now, erasedEmail],
+        },
+        {
+          sql: "UPDATE people SET name = 'Erased person', avatar_url = NULL WHERE id = ?1 AND workspace_id = ?2",
+          params: [id, WORKSPACE_ID],
+        },
+        { sql: 'UPDATE sessions SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL', params: [now, id] },
+        { sql: 'DELETE FROM identities WHERE user_id = ?1', params: [id] },
+        statement({ actorId: caller.user.id, action: 'user.erase', targetType: 'user', targetId: id }),
+      ],
+    )
+    if (!applied) return c.json({ error: 'that change would leave no active administrator' }, 409)
 
     return c.body(null, 204)
   })
@@ -612,20 +659,31 @@ export function adminRoutes(runtime: Runtime) {
       }
     }
 
-    await caller.db.batch([
+    const applied = await commitGuarded(
+      caller.db,
       {
-        sql: `INSERT INTO instance_members (user_id, role) VALUES (?1, ?2)
-              ON CONFLICT (user_id) DO UPDATE SET role = excluded.role`,
+        sql: `UPDATE users SET updated_at = updated_at
+               WHERE id = ?1 AND (?2 = 'admin' OR ${canRemoveInstanceAdmin('users.id')})`,
         params: [id, role],
       },
-      statement({
-        actorId: caller.user.id,
-        action: 'user.instance',
-        targetType: 'user',
-        targetId: id,
-        data: { instanceRole: role },
-      }),
-    ])
+      [
+        {
+          sql: `INSERT INTO instance_members (user_id, role) VALUES (?1, ?2)
+                ON CONFLICT (user_id) DO UPDATE SET role = excluded.role`,
+          params: [id, role],
+        },
+        statement({
+          actorId: caller.user.id,
+          action: 'user.instance',
+          targetType: 'user',
+          targetId: id,
+          data: { instanceRole: role },
+        }),
+      ],
+    )
+    if (!applied) {
+      return c.json({ error: 'this is the last administrator of the deployment. Appoint another one first.' }, 409)
+    }
 
     return c.json({ id, role })
   })
@@ -645,20 +703,29 @@ export function adminRoutes(runtime: Runtime) {
     const refused = await refuse(c, caller, id, 'demote')
     if (refused) return refused
 
-    await caller.db.batch([
+    const applied = await commitGuarded(
+      caller.db,
       {
-        sql: `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?1, ?2, ?3)
-              ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = excluded.role`,
-        params: [WORKSPACE_ID, id, role],
+        sql: `UPDATE users SET updated_at = updated_at
+               WHERE id = ?1 AND (?2 = 'admin' OR ${canRemoveWorkspaceAdmin('?3', 'users.id')})`,
+        params: [id, role, WORKSPACE_ID],
       },
-      statement({
-        actorId: caller.user.id,
-        action: 'user.role',
-        targetType: 'user',
-        targetId: id,
-        data: { workspaceRole: role },
-      }),
-    ])
+      [
+        {
+          sql: `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?1, ?2, ?3)
+                ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = excluded.role`,
+          params: [WORKSPACE_ID, id, role],
+        },
+        statement({
+          actorId: caller.user.id,
+          action: 'user.role',
+          targetType: 'user',
+          targetId: id,
+          data: { workspaceRole: role },
+        }),
+      ],
+    )
+    if (!applied) return c.json({ error: 'that change would leave no active workspace administrator' }, 409)
 
     return c.json({ id, role })
   })
@@ -713,7 +780,7 @@ export function adminRoutes(runtime: Runtime) {
     }
 
     const now = new Date().toISOString()
-    const statements = []
+    const statements: Statement[] = []
     for (const id of ids) {
       if (operation === 'role') {
         statements.push({
@@ -743,7 +810,21 @@ export function adminRoutes(runtime: Runtime) {
       }
     }
 
-    await caller.db.batch(statements)
+    const removesAdmins = operation === 'deactivate' || (operation === 'role' && role !== 'admin')
+    if (removesAdmins) {
+      statements.push(
+        failedAssertion(
+          `${instanceAdminMissing()} OR ${workspaceAdminMissing('?1')}`,
+          [WORKSPACE_ID],
+        ),
+      )
+    }
+    const applied = await commitGuarded(
+      caller.db,
+      { sql: 'UPDATE users SET updated_at = updated_at WHERE id = ?1', params: [ids[0]] },
+      statements,
+    )
+    if (!applied) return c.json({ error: 'that selection would leave no active administrator' }, 409)
     return c.json({ changed: ids.length })
   })
 
@@ -820,10 +901,19 @@ export function adminRoutes(runtime: Runtime) {
     const refused = await refuse(c, caller, id, 'delete')
     if (refused) return refused
 
-    await caller.db.batch([
-      { sql: 'DELETE FROM users WHERE id = ?1', params: [id] },
-      statement({ actorId: caller.user.id, action: 'user.delete', targetType: 'user', targetId: id }),
-    ])
+    const applied = await commitGuarded(
+      caller.db,
+      {
+        sql: `UPDATE users SET updated_at = updated_at
+               WHERE id = ?1 AND ${canRemoveAdminOnUser('?2', 'users.id')}`,
+        params: [id, WORKSPACE_ID],
+      },
+      [
+        { sql: 'DELETE FROM users WHERE id = ?1', params: [id] },
+        statement({ actorId: caller.user.id, action: 'user.delete', targetType: 'user', targetId: id }),
+      ],
+    )
+    if (!applied) return c.json({ error: 'that change would leave no active administrator' }, 409)
 
     return c.body(null, 204)
   })

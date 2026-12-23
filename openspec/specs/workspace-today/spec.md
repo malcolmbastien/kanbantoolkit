@@ -50,8 +50,7 @@ Today SHALL show an activity-feed-style list of updates for currently watched it
 with the actor, what changed, board/column context, time and rows that open the card on its board.
 It SHALL show only activity updates for currently watched items and SHALL NOT show inbox unread
 dots or a **Mark all read** control here. It SHALL show recent boards opened in this browser for
-quick access, including starred boards. When a section has no data, it SHALL say what will appear
-there.
+quick access, including starred boards. Empty sections SHALL say how to add one or what will appear there.
 
 #### Scenario: A watched card changes
 
@@ -74,7 +73,7 @@ there.
 #### Scenario: No watches or recent boards
 
 - **WHEN** there are no watched updates or recent boards
-- **THEN** each section explains how its rows will appear
+- **THEN** each section explains how to add one or what will appear
 
 ### Requirement: Today lists watched cards in a manageable table
 
@@ -97,14 +96,22 @@ be removable, and an empty list SHALL say how to watch a card.
 ### Requirement: Recent boards lead Today
 
 Today SHALL show its **Recent boards** panel above **My work**, directly under the Today header, so
-busier sections cannot push it off-screen. The panel SHALL keep its recent entries, count, open
-action and empty-state explanation, with entries laid out compactly across the available width.
+busier sections cannot push it off-screen. The panel SHALL list at most six recent boards, newest
+first, and SHALL NOT draw a count beside the heading or a “more recent” row for additional stored
+visits. It SHALL keep its open action and empty-state explanation, with entries laid out compactly
+across the available width.
 
 #### Scenario: Recent boards comes first
 
 - **WHEN** a person opens Today with recent boards recorded in this browser
 - **THEN** the Recent boards heading sits above the My work heading
 - **AND** choosing a recent board opens that board
+
+#### Scenario: More than six recent boards
+
+- **WHEN** a person has more than six valid recent boards recorded in this browser
+- **THEN** Recent boards lists only the six newest
+- **AND** no count pill beside Recent boards and no “more recent” row are drawn
 
 ### Requirement: My work review table shows planned start dates
 
@@ -192,3 +199,19 @@ board.
 
 - **WHEN** a person chooses an item or its Open control
 - **THEN** the item opens on its board
+
+### Requirement: Today's chrome stays concise
+
+Today's header SHALL show the date alone, without a tagline. The **My work** heading SHALL say
+only **Your assigned work across boards**, and the default review summary SHALL say **All issues ·
+N items** without naming the planned-start order. Empty **Watched cards** and **Watched updates**
+sections SHALL say only **Watch a card from its Overview panel** and **Watch a card or
+initiative**, with no trailing explanation.
+
+#### Scenario: Opening Today
+
+- **WHEN** a person opens Today with no watches
+- **THEN** the header shows the date without the one-reading tagline
+- **AND** the My work heading omits the signal instruction
+- **AND** the default summary omits "by planned start"
+- **AND** the watched empty states omit their trailing explanation sentences

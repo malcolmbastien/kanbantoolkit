@@ -56,7 +56,7 @@ export function backupRoutes(runtime: Runtime) {
     const caller = await callerOf(c)
     if (caller instanceof Response) return caller
     if (!runtime.backups) return c.json({ mode: 'provider', backups: [] })
-    return c.json({ mode: 'file', backups: runtime.backups.list() })
+    return c.json({ mode: 'file', backups: await runtime.backups.list() })
   })
 
   routes.post('/backups', async (c) => {
@@ -89,7 +89,7 @@ export function backupRoutes(runtime: Runtime) {
     if (!runtime.backups) return c.json({ error: 'this deployment has no file backups' }, 409)
     const name = c.req.param('name')
     if (!NAME.test(name)) return c.json({ error: 'no such backup' }, 404)
-    const file = runtime.backups.read(name)
+    const file = await runtime.backups.read(name)
     if (!file) return c.json({ error: 'no such backup' }, 404)
     await record(caller.db, {
       actorId: caller.user.id,
@@ -116,7 +116,7 @@ export function backupRoutes(runtime: Runtime) {
     if (!body || body.byteLength === 0) return c.json({ error: 'a database file is required' }, 400)
     if (body.byteLength > MAX_UPLOAD) return c.json({ error: 'that file is too large' }, 413)
     try {
-      const staged = runtime.backups.stageRestore(new Uint8Array(body))
+      const staged = await runtime.backups.stageRestore(new Uint8Array(body))
       await record(caller.db, {
         actorId: caller.user.id,
         action: 'backup.restore.stage',

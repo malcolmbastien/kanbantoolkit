@@ -17,7 +17,7 @@
 import type { Role } from '../../src/domain/roles'
 import { TOUCH_MS } from '../auth/session'
 import { randomToken, sha256 } from '../auth/oauth'
-import type { Database } from '../db'
+import type { Database, Statement } from '../db'
 
 /** Recognisable in a log, so a leak can be found and a redaction written. */
 export const SCIM_PREFIX = 'fls_'
@@ -54,11 +54,10 @@ export const publicScimToken = (row: ScimTokenRow): PublicScimToken => ({
   createdAt: row.created_at,
 })
 
-/** Mint, and answer the secret exactly once. */
-export async function mintScimToken(
-  db: Database,
+/** Mint without writing, so the token row and its audit row share one unit of work. */
+export async function prepareScimToken(
   input: { name: string; defaultRole: Role; mintedBy: string },
-): Promise<{ secret: string; token: ScimTokenRow }> {
+): Promise<{ secret: string; token: ScimTokenRow; statement: Statement }> {
   const secret = `${SCIM_PREFIX}${randomToken(32)}`
   const token: ScimTokenRow = {
     id: `sct_${randomToken(9)}`,
@@ -70,23 +69,41 @@ export async function mintScimToken(
     created_at: new Date().toISOString(),
     minted_by: input.mintedBy,
   }
-  await db.run(
-    `INSERT INTO scim_tokens (id, name, token_hash, default_role, last_used_at, revoked_at, created_at, minted_by)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
-    [token.id, token.name, token.token_hash, token.default_role, token.last_used_at, token.revoked_at, token.created_at, token.minted_by],
-  )
-  return { secret, token }
+  return {
+    secret,
+    token,
+    statement: {
+      sql: `INSERT INTO scim_tokens (id, name, token_hash, default_role, last_used_at, revoked_at, created_at, minted_by)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+      params: [token.id, token.name, token.token_hash, token.default_role, token.last_used_at, token.revoked_at, token.created_at, token.minted_by],
+    },
+  }
+}
+
+/** Mint, and answer the secret exactly once. */
+export async function mintScimToken(
+  db: Database,
+  input: { name: string; defaultRole: Role; mintedBy: string },
+): Promise<{ secret: string; token: ScimTokenRow }> {
+  const prepared = await prepareScimToken(input)
+  await db.run(prepared.statement.sql, prepared.statement.params)
+  return { secret: prepared.secret, token: prepared.token }
 }
 
 export async function scimTokensOf(db: Database): Promise<ScimTokenRow[]> {
   return db.all<ScimTokenRow>('SELECT * FROM scim_tokens ORDER BY (revoked_at IS NULL), created_at DESC')
 }
 
+export function revokeScimTokenStatement(id: string, at = new Date().toISOString()): Statement {
+  return {
+    sql: 'UPDATE scim_tokens SET revoked_at = ?1 WHERE id = ?2 AND revoked_at IS NULL',
+    params: [at, id],
+  }
+}
+
 export async function revokeScimToken(db: Database, id: string): Promise<number> {
-  const result = await db.run('UPDATE scim_tokens SET revoked_at = ?1 WHERE id = ?2 AND revoked_at IS NULL', [
-    new Date().toISOString(),
-    id,
-  ])
+  const claim = revokeScimTokenStatement(id)
+  const result = await db.run(claim.sql, claim.params)
   return result.changes
 }
 

@@ -9,8 +9,9 @@
 
 import type { Database } from '../db'
 import type { Attachment } from '../../src/domain/types'
-import { blobKey, type BlobStore } from '../blobs/store'
-import { no, ok, type Op } from './shared'
+import { BLOB_TIMEOUT_MS, blobKey, stagingBlobKey, type BlobStore } from '../blobs/store'
+import { deadline } from '../deadline'
+import { boundedLimit, decodeCursor, encodeCursor, no, ok, type Op } from './shared'
 
 /** The largest file a card takes: 25 MB. */
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
@@ -93,23 +94,138 @@ function repeated(row: Row, claimed: string | undefined): Op<{ attachment: Attac
   return ok({ attachment: attachmentFrom(row), created: false })
 }
 
-/** A card's files, oldest first. */
-export async function listAttachments(caller: AttachmentCaller, itemId: string): Promise<Op<{ data: Attachment[] }>> {
-  if (!(await itemHere(caller, itemId))) return noItem()
-  const rows = await caller.db.all<Row>(
-    'SELECT * FROM attachments WHERE workspace_id = ?1 AND item_id = ?2 ORDER BY created_at, id',
-    [caller.workspaceId, itemId],
-  )
-  return ok({ data: rows.map(attachmentFrom) })
+export interface AttachmentPage {
+  data: Attachment[]
+  nextCursor: string | null
+  /** Files matching the current query, across every page. */
+  total: number
+  /** Their combined size in bytes. */
+  totalSize: number
+  /** Every file in the workspace, matching or not — what the Files header summarises. */
+  workspaceTotal: number
+  workspaceTotalSize: number
 }
 
-/** Every file in the caller's workspace, newest first, for the workspace Files view. */
-export async function listWorkspaceAttachments(caller: AttachmentCaller): Promise<Op<{ data: Attachment[] }>> {
+interface PageOptions {
+  limit?: unknown
+  cursor?: string
+  q?: string
+}
+
+/** A cursor names the last row seen: `(created_at, id)` in the page's own order. */
+function cursorOf(cursor: string | undefined): { at: number; id: string } | undefined {
+  const decoded = decodeCursor(cursor)
+  if (!decoded) return undefined
+  const mark = decoded.indexOf('|')
+  if (mark < 1) return undefined
+  const at = Number(decoded.slice(0, mark))
+  const id = decoded.slice(mark + 1)
+  return Number.isFinite(at) && id ? { at, id } : undefined
+}
+
+const cursorFor = (row: Row) => encodeCursor(`${Number(row.created_at)}|${row.id}`)
+
+/** A card's files, oldest first, a bounded page at a time. */
+export async function listAttachments(
+  caller: AttachmentCaller,
+  itemId: string,
+  options: PageOptions = {},
+): Promise<Op<AttachmentPage>> {
+  if (!(await itemHere(caller, itemId))) return noItem()
+  const limit = boundedLimit(options.limit)
+  const cursor = cursorOf(options.cursor)
+  const where = ['workspace_id = ?1', 'item_id = ?2']
+  const params: unknown[] = [caller.workspaceId, itemId]
+  if (cursor) {
+    params.push(cursor.at, cursor.at, cursor.id)
+    where.push(`(created_at > ?${params.length - 2} OR (created_at = ?${params.length - 1} AND id > ?${params.length}))`)
+  }
+  params.push(limit + 1)
   const rows = await caller.db.all<Row>(
-    'SELECT * FROM attachments WHERE workspace_id = ?1 ORDER BY created_at DESC, id',
-    [caller.workspaceId],
+    `SELECT * FROM attachments WHERE ${where.join(' AND ')} ORDER BY created_at, id LIMIT ?${params.length}`,
+    params,
   )
-  return ok({ data: rows.map(attachmentFrom) })
+  const page = rows.slice(0, limit)
+  const last = page[page.length - 1]
+  const totals = await caller.db.get<{ total: number; total_size: number }>(
+    'SELECT COUNT(*) AS total, COALESCE(SUM(size), 0) AS total_size FROM attachments WHERE workspace_id = ?1 AND item_id = ?2',
+    [caller.workspaceId, itemId],
+  )
+  const total = Number(totals?.total ?? 0)
+  const totalSize = Number(totals?.total_size ?? 0)
+  return ok({
+    data: page.map(attachmentFrom),
+    nextCursor: rows.length > limit && last ? cursorFor(last) : null,
+    total,
+    totalSize,
+    workspaceTotal: total,
+    workspaceTotalSize: totalSize,
+  })
+}
+
+/**
+ * Every file in the caller's workspace, newest first, a cursor page at a time.
+ *
+ * Search matches the file's name, its card's title or any board carrying the card; totals are
+ * aggregate reads over the indexed workspace rows rather than a client holding every file.
+ */
+export async function listWorkspaceAttachments(
+  caller: AttachmentCaller,
+  options: PageOptions = {},
+): Promise<Op<AttachmentPage>> {
+  const limit = boundedLimit(options.limit)
+  const cursor = cursorOf(options.cursor)
+  const params: unknown[] = [caller.workspaceId]
+  let match = '1 = 1'
+  const query = options.q?.trim().toLowerCase()
+  if (query) {
+    params.push(query)
+    const needle = `?${params.length}`
+    match = `(instr(lower(a.file_name), ${needle}) > 0
+      OR instr(lower(coalesce(i.title, '')), ${needle}) > 0
+      OR EXISTS (
+        SELECT 1 FROM placements p JOIN boards b ON b.id = p.board_id AND b.workspace_id = p.workspace_id
+         WHERE p.workspace_id = a.workspace_id AND p.item_id = a.item_id
+           AND instr(lower(b.name), ${needle}) > 0
+      ))`
+  }
+  const joins = `FROM attachments a
+    LEFT JOIN items i ON i.id = a.item_id AND i.workspace_id = a.workspace_id`
+  const cursorClauses: string[] = []
+  if (cursor) {
+    params.push(cursor.at, cursor.at, cursor.id)
+    cursorClauses.push(`(a.created_at < ?${params.length - 2} OR (a.created_at = ?${params.length - 1} AND a.id > ?${params.length}))`)
+  }
+  const pageParams = [...params, limit + 1]
+  const rows = await caller.db.all<Row>(
+    `SELECT a.* ${joins}
+      WHERE a.workspace_id = ?1 AND ${match} ${cursorClauses.length ? `AND ${cursorClauses[0]}` : ''}
+      ORDER BY a.created_at DESC, a.id ASC LIMIT ?${pageParams.length}`,
+    pageParams,
+  )
+  const page = rows.slice(0, limit)
+  const last = page[page.length - 1]
+
+  const totals = await caller.db.get<{
+    workspace_total: number
+    workspace_total_size: number
+    matched: number
+    matched_size: number
+  }>(
+    `SELECT COUNT(*) AS workspace_total, COALESCE(SUM(a.size), 0) AS workspace_total_size,
+            COALESCE(SUM(CASE WHEN ${match} THEN 1 ELSE 0 END), 0) AS matched,
+            COALESCE(SUM(CASE WHEN ${match} THEN a.size ELSE 0 END), 0) AS matched_size
+       ${joins} WHERE a.workspace_id = ?1`,
+    params.slice(0, query ? 2 : 1),
+  )
+  return ok({
+    data: page.map(attachmentFrom),
+    nextCursor: rows.length > limit && last ? cursorFor(last) : null,
+    total: Number(totals?.matched ?? 0),
+    totalSize: Number(totals?.matched_size ?? 0),
+    workspaceTotal: Number(totals?.workspace_total ?? 0),
+    workspaceTotalSize: Number(totals?.workspace_total_size ?? 0),
+  })
 }
 
 /**
@@ -184,20 +300,49 @@ export async function addAttachment(
     createdById: caller.user.id,
   }
 
-  // The bytes first: a row that points at nothing would be a file the card shows and cannot serve.
-  await blobs.put(blobKey(caller.workspaceId, itemId, id), bytes, attachment.contentType)
-  const written = await caller.db.run(
-    `INSERT OR IGNORE INTO attachments (id, workspace_id, item_id, file_name, content_type, size, sha256, created_at, created_by_id)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
-    [id, caller.workspaceId, itemId, fileName, attachment.contentType, attachment.size, sha256, createdAt, caller.user.id],
-  )
-  if (!written.changes) {
-    // Two uploads with one id raced, and the other one landed first: its row is the answer.
-    const winner = await stored(caller, id)
-    if (winner && winner.item_id === itemId) return repeated(winner, sha256)
-    return no(409, 'conflict', 'that id is already used by another attachment', { field: 'id' })
+  // Stage under a unique key first. The final key is touched only after this attempt has won the
+  // row, so a losing concurrent upload can never overwrite the winner's bytes. Any failed or
+  // unclaimed attempt cleans its staging object in `finally`.
+  const stagingKey = stagingBlobKey(caller.workspaceId)
+  const finalKey = blobKey(caller.workspaceId, itemId, id)
+  // One deadline covers the upload, publish and cleanup; a stalled store cannot make one request
+  // wait for several timeouts in a row.
+  const limit = deadline(BLOB_TIMEOUT_MS)
+  let claimed = false
+  let published = false
+  try {
+    await blobs.put(stagingKey, bytes, attachment.contentType, { signal: limit.signal })
+    const written = await caller.db.run(
+      `INSERT OR IGNORE INTO attachments (id, workspace_id, item_id, file_name, content_type, size, sha256, created_at, created_by_id)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+      [id, caller.workspaceId, itemId, fileName, attachment.contentType, attachment.size, sha256, createdAt, caller.user.id],
+    )
+    if (!written.changes) {
+      // Two uploads with one id raced, and the other one landed first: its row is the answer.
+      const winner = await stored(caller, id)
+      if (winner && winner.item_id === itemId) {
+        return repeated(winner, sha256)
+      }
+      return no(409, 'conflict', 'that id is already used by another attachment', { field: 'id' })
+    }
+    claimed = true
+    await blobs.publish(stagingKey, finalKey, { signal: limit.signal })
+    published = true
+    return ok({ attachment, created: true })
+  } catch (error) {
+    if (claimed && !published) {
+      // The row was ours but its bytes never reached the final key: remove both before failing so
+      // no visible attachment points at nothing and a retry can start cleanly.
+      await caller.db
+        .run('DELETE FROM attachments WHERE id = ?1 AND workspace_id = ?2', [id, caller.workspaceId])
+        .catch(() => {})
+      await blobs.remove(finalKey, { signal: limit.signal }).catch(() => {})
+    }
+    throw error
+  } finally {
+    await blobs.remove(stagingKey, { signal: limit.signal }).catch(() => {})
+    limit.cancel()
   }
-  return ok({ attachment, created: true })
 }
 
 /** A short-lived address for one file, which serves it under its own name. */

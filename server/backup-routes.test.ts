@@ -36,6 +36,34 @@ function liveFile(): string {
   return path
 }
 
+/**
+ * A database large enough that a synchronous copy or verification would visibly stop the process.
+ * The schema is the real one; the cards are just bulk text.
+ */
+function largeLiveFile(): string {
+  scratch = mkdtempSync(join(tmpdir(), 'kanbantoolkit-backup-large-'))
+  const path = join(scratch, 'kanbantoolkit.db')
+  const raw = new DatabaseSync(path)
+  for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql')).sort()) {
+    raw.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'))
+  }
+  raw.exec(`
+    INSERT INTO boards (id, name, band, description, position, workspace_id)
+      VALUES ('b-1', 'Atlas', 'team', 'Kept.', 0, 'workspace');
+  `)
+  raw.exec('BEGIN')
+  const insert = raw.prepare(
+    'INSERT INTO items (id, title, type_id, description, created_at, rev, workspace_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  )
+  const body = 'A long description of work that has to survive a copy. '.repeat(70)
+  for (let index = 0; index < 12_000; index++) {
+    insert.run(`i-${index}`, `Card ${index}`, 't-card', `${body} ${index}`, 1_700_000_000_000 + index, 1, 'workspace')
+  }
+  raw.exec('COMMIT')
+  raw.close()
+  return path
+}
+
 afterEach(() => {
   if (scratch) rmSync(scratch, { recursive: true, force: true })
   scratch = undefined
@@ -44,9 +72,9 @@ afterEach(() => {
 const cookie = (response: Response) =>
   `fl_session=${(response.headers.get('set-cookie') ?? '').match(/fl_session=([^;]+)/)?.[1] ?? ''}`
 
-async function world(withFiles: boolean) {
+async function world(withFiles: boolean | string) {
   const db = database()
-  const live = withFiles ? liveFile() : undefined
+  const live = typeof withFiles === 'string' ? withFiles : withFiles ? liveFile() : undefined
   const app = createApp({
     database: () => db,
     clientIp: () => '203.0.113.9',
@@ -103,6 +131,69 @@ describe('backups from Admin', () => {
     expect(staged.status).toBe(200)
     expect(await staged.json()).toMatchObject({ staged: true, boards: 1, items: 1 })
   }, 20_000)
+
+  it('keeps health and the change feed answering while a large backup, read and restore verify run', async () => {
+    const { request, signed } = await world(largeLiveFile())
+
+    let probing = true
+    const statuses: number[] = []
+    const responseTimes: number[] = []
+    const probes = (async () => {
+      while (probing) {
+        const started = performance.now()
+        const [health, feed] = await Promise.all([
+          request('/api/health'),
+          request('/api/workspace/changes?since=0', { headers: { cookie: signed } }),
+        ])
+        responseTimes.push(performance.now() - started)
+        statuses.push(health.status, feed.status)
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+    })()
+
+    let lastTick = performance.now()
+    let maxLoopLag = 0
+    const ticker = setInterval(() => {
+      const now = performance.now()
+      maxLoopLag = Math.max(maxLoopLag, now - lastTick - 5)
+      lastTick = now
+    }, 5)
+
+    let started = performance.now()
+    const created = await request('/api/admin/backups', { method: 'POST', headers: { cookie: signed } })
+    const createMs = performance.now() - started
+    expect(created.status).toBe(201)
+    const copy = (await created.json()) as { name: string; bytes: number }
+
+    started = performance.now()
+    const download = await request(`/api/admin/backups/${copy.name}`, { headers: { cookie: signed } })
+    const bytes = new Uint8Array(await download.arrayBuffer())
+    const readMs = performance.now() - started
+    expect(download.status).toBe(200)
+    expect(bytes.byteLength).toBe(copy.bytes)
+
+    started = performance.now()
+    const staged = await request('/api/admin/backups/restore', {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', cookie: signed },
+      body: bytes,
+    })
+    const stageMs = performance.now() - started
+    expect(staged.status).toBe(200)
+    expect(await staged.json()).toMatchObject({ staged: true, boards: 1, items: 12_000 })
+
+    probing = false
+    await probes
+    clearInterval(ticker)
+
+    expect(statuses.length).toBeGreaterThan(4)
+    expect(statuses.every((status) => status === 200)).toBe(true)
+    const longestOperation = Math.max(createMs, readMs, stageMs)
+    const bound = Math.max(80, longestOperation / 2)
+    const slowestResponse = Math.max(...responseTimes)
+    expect(slowestResponse).toBeLessThan(bound)
+    expect(maxLoopLag).toBeLessThan(bound)
+  }, 60_000)
 
   it('answers a known failure in words, without the filesystem path', async () => {
     const { request, signed, live } = await world(true)

@@ -18,7 +18,7 @@
 import { FLOW_DESCRIPTION_LIMIT, isFlowColor } from '../../src/domain/flows'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { Board, BoardBand, BoardFlow, Lane, Placement } from '../../src/domain/types'
-import type { Database } from '../db'
+import { commitGuarded, type Database } from '../db'
 import { laneExtras } from './write'
 
 type Value = string | number | bigint | null | Uint8Array
@@ -146,9 +146,9 @@ export async function writeDesign(
   db: Database,
   workspaceId: string,
   design: { boards: Board[]; flows: BoardFlow[]; lanes: Lane[]; placements: Placement[] },
-  /** The revision the sender worked from, already checked against the stored one. */
+  /** The revision the sender worked from; the database still enforces it at commit time. */
   rev: number,
-): Promise<DesignWrite> {
+): Promise<DesignWrite | undefined> {
   // Items are their own records; a placement for one the server has never seen is skipped rather
   // than refused, because it is arriving behind its card, not instead of it.
   const known = new Set(
@@ -163,6 +163,12 @@ export async function writeDesign(
   const kept = new Set(design.boards.map((board) => board.id))
   const removed = before.filter((board) => !kept.has(board.id))
 
+  const claim = {
+    sql: `INSERT INTO workspace_structure (workspace_id, rev) VALUES (?1, ?2)
+          ON CONFLICT (workspace_id) DO UPDATE SET rev = excluded.rev
+          WHERE workspace_structure.rev = ?3`,
+    params: [workspaceId, rev + 1, rev] as Value[],
+  }
   const statements: { sql: string; params: Value[] }[] = [
     { sql: 'DELETE FROM placements WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM lanes WHERE workspace_id = ?1', params: [workspaceId] },
@@ -282,13 +288,8 @@ export async function writeDesign(
     })
   }
 
-  statements.push({
-    sql: `INSERT INTO workspace_structure (workspace_id, rev) VALUES (?1, ?2)
-          ON CONFLICT (workspace_id) DO UPDATE SET rev = excluded.rev`,
-    params: [workspaceId, rev + 1],
-  })
-
-  await db.batch(statements)
+  const applied = await commitGuarded(db, claim, statements)
+  if (!applied) return undefined
   return {
     boards: design.boards,
     flows: design.flows,
