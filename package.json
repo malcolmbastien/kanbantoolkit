@@ -65,12 +65,12 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@cloudflare/workers-types": "^5.20261211.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@fission-ai/openspec": "^2.4.1",
     "@mixmark-io/domino": "^2.3.0",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
-    "@tiptap/core": "^3.35.2",
+    "@tiptap/core": "^3.35.3",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.7",
@@ -92,7 +92,7 @@
     "typescript": "~6.0.2",
     "vite": "^8.4.5",
     "vitest": "^4.1.12",
-    "wrangler": "^4.173.1",
+    "wrangler": "^4.176.0",
     "zustand": "^5.1.0"
   },
   "overrides": {
