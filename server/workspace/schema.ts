@@ -183,5 +183,8 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 66 adds `rate_windows`: the per-credential minute windows that survive a restart. A database
  * without it would silently reset every token's budget on each open, so it is refused at the door.
+ *
+ * 67 adds `icon` to board and template initiative kinds: a kind's optional icon is part of its
+ * stored label, and a database without the column would refuse every design or vocabulary write.
  */
-export const REQUIRED_SCHEMA = 66
+export const REQUIRED_SCHEMA = 67

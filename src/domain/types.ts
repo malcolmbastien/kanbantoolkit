@@ -17,7 +17,7 @@ export interface IssueType {
 }
 
 /**
- * A board's own label for an initiative: a name and a colour, and nothing else. It says what kind
+ * A board's own label for an initiative: a name, a colour and an optional icon. It says what kind
  * of initiative this is — a bet, a programme, an experiment — and every kind behaves identically:
  * no lifecycle, no columns, no WIP, and no effect on rollup, health, dependencies or metrics.
  *
@@ -30,6 +30,8 @@ export interface InitiativeType {
   id: string
   name: string
   color: string
+  /** Optional key into the curated icon set; drawn in the kind's colour beside its name. */
+  icon?: string
 }
 
 /**

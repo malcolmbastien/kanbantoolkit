@@ -7,11 +7,12 @@
  * read the same shape without importing the card (task 270).
  */
 
-import { Check, ClipboardCheck, Link2, Tag as TagIcon, TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, TriangleAlert } from 'lucide-react'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeType, Item, Tag } from '@/domain/types'
-import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, tintOn } from '@/lib/colors'
+import { cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_COLOR, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { isTypeIconKey } from '@/domain/typeIcons'
 import { TypeIcon } from './TypeIcon'
@@ -97,21 +98,21 @@ export function CardPeople({
 }) {
   if (people.length === 0) return null
   return (
-    <span className={cn('flex shrink-0 items-center', small ? '-space-x-1' : '-space-x-0.5')}>
+    <span data-card-people className="flex shrink-0 items-center gap-1">
       {people.slice(0, 3).map((person) => (
         <PersonAvatar
           key={person.id}
           user={person}
           gone={person.gone}
           small={small}
-          className={small ? 'ring-1 ring-surface' : 'h-5 w-5 ring-2 ring-surface'}
+          className={small ? undefined : 'h-6 w-6'}
         />
       ))}
       {people.length > 3 && (
         <span
           className={cn(
-            'grid place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600 ring-surface',
-            small ? 'h-4 w-4 ring-1' : 'h-5 w-5 ring-2',
+            'grid place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-600',
+            small ? 'h-4 w-4' : 'h-6 w-6',
           )}
           title={people.map((person) => person.name).join(', ')}
         >
@@ -163,25 +164,142 @@ export function WarningBadge({ label, why, tone = 'watch' }: { label: string; wh
   )
 }
 
-/**
- * The initiative's kind, as a band across the top.
- *
- * **A header is drawn only when there is something to put in it.** An initiative wearing no kind
- * has no band — not a band saying "No kind" — because a header for an absence is a header for
- * nothing, and the app says the same thing everywhere else about a label nobody set.
- */
-export function KindBand({ kind }: { kind: InitiativeType }) {
-  const chip = chipColors(kind.color)
+/** The Unowned status pill, in the high-contrast amber wash the Soft Tint + Cap guide defines. */
+export function UnownedBadge({ why }: { why: string }) {
   return (
-    <div
-      style={{ backgroundColor: chip.background, color: chip.color }}
-      className="flex w-full select-none items-center gap-1.5 px-card-pad py-0.5 text-micro font-bold uppercase leading-4 tracking-wide"
-      title={`Kind: ${kind.name}`}
-      aria-label={`Kind: ${kind.name}`}
+    <span
+      data-card-warning-badge="unowned"
+      title={why}
+      className="inline-flex shrink-0 select-none items-center gap-1 rounded-md border px-1.5 text-micro font-bold leading-4"
+      style={UNOWNED_STATUS_STYLE}
     >
-      <span className="min-w-0 flex-1 truncate">{kind.name}</span>
+      <TriangleAlert size={10} className="shrink-0" aria-hidden />
+      Unowned
+    </span>
+  )
+}
+
+/**
+ * A card's identity header in the **Soft Tint + Cap** pattern: a full-width 4px saturated cap
+ * over a softly tinted strip (~30px) with the type icon and uppercase label on the left, and the
+ * status and priority marks on the right. The name wraps rather than truncating, and a card with
+ * no type and no right-hand marks draws no header at all.
+ *
+ * An initiative's kind, an external dependency card's type or kind and a regular card's type all
+ * use this one shape; `role` is only the accessible prefix and title.
+ */
+export function CardHeader({
+  label,
+  color,
+  icon,
+  role = 'Type',
+  right,
+  blocked = false,
+  attrs,
+  size = 'full',
+}: {
+  label?: string
+  color?: string
+  icon?: string
+  role?: 'Type' | 'Kind'
+  right?: ReactNode
+  blocked?: boolean
+  attrs?: Record<string, string>
+  /** Summary's strip is tighter than Full's; the cap stays the same. */
+  size?: 'full' | 'summary'
+}) {
+  if (!label && !right) return null
+  const tokens = label && color ? cardTypeColors(color) : null
+  return (
+    <div {...attrs} data-card-header>
+      {tokens && (
+        <span
+          aria-hidden
+          data-card-type-cap
+          className="block h-1 w-full"
+          style={{ backgroundColor: tokens.cap }}
+        />
+      )}
+      <div
+        data-card-type-strip={tokens ? '' : undefined}
+        className={cn(
+          'flex w-full items-center gap-2 px-3',
+          size === 'summary' ? 'min-h-[24px] py-0' : 'min-h-[28px] py-0.5',
+          tokens ? 'justify-between border-b' : 'justify-end',
+          tokens && blocked && 'border-rose-200',
+        )}
+        style={
+          tokens
+            ? {
+                backgroundColor: tokens.header,
+                ...(blocked ? {} : { borderBottomColor: tokens.headerBorder }),
+              }
+            : undefined
+        }
+      >
+        {label && tokens ? (
+          <span
+            className="flex min-w-0 items-center gap-1.5"
+            title={`${role}: ${label}`}
+            aria-label={`${role}: ${label}`}
+          >
+            {icon && <TypeIcon icon={icon} size={15} style={{ color: tokens.icon }} />}
+            <span
+              className="min-w-0 break-words text-micro font-bold uppercase leading-4 tracking-wider"
+              style={{ color: tokens.text }}
+            >
+              {label}
+            </span>
+          </span>
+        ) : null}
+        {right ? (
+          <span data-card-header-actions className="flex shrink-0 items-center gap-1.5">
+            {right}
+          </span>
+        ) : null}
+      </div>
     </div>
   )
+}
+
+/**
+ * A Compact row's type accent: the 4px saturated cap on the left edge plus the soft-tinted
+ * section that carries the type's coloured icon. It matches the Soft Tint + Cap header in a
+ * vertical slice: the icon sits inside the coloured section, not loose on the white row.
+ */
+export function CompactTypeAccent({
+  color,
+  icon,
+  attrs,
+}: {
+  color: string
+  icon: string
+  attrs?: Record<string, string>
+}) {
+  const tokens = cardTypeColors(color)
+  return (
+    <span
+      {...attrs}
+      aria-hidden
+      data-card-type-accent
+      className="relative flex w-6 shrink-0 items-center justify-center self-stretch border-r pl-1"
+      style={{ backgroundColor: tokens.header, borderRightColor: tokens.headerBorder }}
+    >
+      <span
+        aria-hidden
+        data-card-type-edge
+        className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]"
+        style={{ backgroundColor: tokens.cap }}
+      />
+      <span data-card-type-icon className="relative inline-flex shrink-0 items-center">
+        <TypeIcon icon={icon} size={14} style={{ color: tokens.icon }} />
+      </span>
+    </span>
+  )
+}
+
+export function KindBand({ kind }: { kind: InitiativeType }) {
+  return <CardHeader label={kind.name} color={kind.color} icon={kind.icon} role="Kind" />
 }
 
 /**
@@ -279,7 +397,7 @@ export function ExitCriteriaChecklist({
       data-card-exit-criteria-list
       data-exit-criteria={complete ? 'done' : 'open'}
       title={title}
-      className={cn('border-t border-slate-200 bg-surface px-card-pad py-1.5', className)}
+      className={cn('border-t border-slate-100 bg-surface px-3 pb-2 pt-1.5', className)}
     >
       <div className="flex items-center gap-1.5 text-micro font-semibold">
         <ClipboardCheck size={12} className={cn('shrink-0', complete ? 'text-emerald-700' : 'text-amber-700')} aria-hidden />
@@ -293,7 +411,7 @@ export function ExitCriteriaChecklist({
           {progress.done}/{progress.total}
         </span>
       </div>
-      <ul className="mt-1 space-y-0.5">
+      <ul className="mt-0.5 space-y-0.5">
         {criteria.map((criterion) => (
           <li key={criterion.id}>
             <button
@@ -356,7 +474,7 @@ export function ExternalLinkChip({ item, disabled = false }: { item: Item; disab
       <span
         title={label}
         className={cn(
-          'flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1.5 text-micro font-semibold text-slate-500 ring-1 ring-slate-200',
+          'flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1.5 text-micro font-semibold text-slate-600 ring-1 ring-slate-200',
           FOOT_CHIP,
         )}
       >
@@ -388,16 +506,48 @@ export function ExternalLinkChip({ item, disabled = false }: { item: Item; disab
   )
 }
 
+/** The sub-task progress pill, shared by the Full card's body row and an initiative's footer. */
+export function ChecklistPill({
+  done,
+  total,
+  pct,
+  className,
+}: {
+  done: number
+  total: number
+  pct: number
+  className?: string
+}) {
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 items-center gap-1 rounded-md bg-surface px-1.5 text-micro text-slate-600 ring-1 ring-slate-200',
+        className,
+      )}
+      title={`Sub-tasks: ${done} of ${total} done`}
+    >
+      <ListChecks size={12} className="shrink-0 text-indigo-600" />
+      <span className="font-semibold tabular-nums text-slate-700">
+        {done}/{total}
+      </span>
+      <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200" title={`${pct}% of the sub-tasks done`}>
+        <span
+          className="block h-full rounded-full transition-all"
+          style={{ width: `${pct}%`, backgroundColor: done === total ? STAGE_COLOR.done : STAGE_COLOR.inProgress }}
+        />
+      </span>
+    </span>
+  )
+}
+
 /**
  * The foot of a card: one band at the bottom for the facts a reader acts on.
  *
  * The promise, the link, the checklist, the finished stamp and the people sit there, so the same
- * information is found in the same place on every card, at every detail level. The band is opaque —
- * the drag layer renders the card's own markup, and a translucent card shows the lane through it
- * the moment it is lifted — and it is one step deeper than the card's own surface, so a blocked
- * card's foot is rose and a done card's is a shade of grey.
+ * information is found in the same place on every card, at every detail level. The band is opaque
+ * and sits on the card's own white surface with a quiet hairline; a blocked card's foot stays
+ * white too, its rose confined to the blocker callout.
  */
-export function footerSurface(blocked: boolean, done: boolean): string {
-  if (blocked) return 'border-rose-200 bg-rose-100'
-  return done ? 'border-slate-200 bg-slate-100' : 'border-slate-200 bg-slate-50'
+export function footerSurface(): string {
+  return 'border-slate-100 bg-surface'
 }

@@ -481,14 +481,14 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
           </button>
           {kinds.map((k) => (
             <button key={k.id} className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(k.id))}>
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: k.color }} />
+              <VocabularyMark icon={k.icon} color={k.color} size={13} dotClassName="h-2.5 w-2.5" />
               <span className="flex-1">{k.name}</span>
               {mark(k.id) && <Check size={12} className="shrink-0 text-indigo-600" />}
             </button>
           ))}
           {kindElsewhere && (
             <button className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(kind.id))}>
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: kind.color }} />
+              <VocabularyMark icon={kind.icon} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />
               <span className="flex-1">{kind.name}</span>
               <span className="shrink-0 text-micro text-slate-500">another board</span>
               {mark(kind.id) && <Check size={12} className="shrink-0 text-indigo-600" />}
@@ -629,7 +629,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
           {kinds.map((k) => (
             <SheetItem
               key={k.id}
-              icon={<span className="h-3 w-3 rounded-full" style={{ backgroundColor: k.color }} />}
+              icon={<VocabularyMark icon={k.icon} color={k.color} size={15} dotClassName="h-3 w-3" />}
               label={k.name}
               checked={mark(k.id)}
               onSelect={() => set(k.id)}
@@ -637,7 +637,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
           ))}
           {kindElsewhere && (
             <SheetItem
-              icon={<span className="h-3 w-3 rounded-full" style={{ backgroundColor: kind.color }} />}
+              icon={<VocabularyMark icon={kind.icon} color={kind.color} size={15} dotClassName="h-3 w-3" />}
               label={kind.name}
               hint="another board"
               checked={mark(kind.id)}

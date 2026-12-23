@@ -65,18 +65,18 @@ An initiative's size SHALL be the sum of the sizes of the items below it. An est
 
 ### Requirement: A card type may carry an icon beside its name
 
-A card type SHALL be a label and a colour, and MAY carry one icon from the app's curated set. When set, the icon SHALL stand beside the type's name in the type's colour on the card face and in the type menu. When absent or not recognised, nothing SHALL be drawn in its place. The icon SHALL be a label only: it SHALL NOT affect columns, status, rollup, WIP, filters or metrics. The built-in None type SHALL never carry one.
+A card type SHALL be a label and a colour, and MAY carry one icon from the app's curated set. When set, the icon SHALL stand beside the type's name in the type menu and in the header strip's icon tone on a card face. When absent or not recognised, nothing SHALL be drawn in its place. The icon SHALL be a label only: it SHALL NOT affect columns, status, rollup, WIP, filters or metrics. The built-in None type SHALL never carry one.
 
 #### Scenario: A bug beside its name
 
 - **WHEN** the Bug type carries the bug icon
-- **THEN** a bug card's face shows the icon beside **BUG**
+- **THEN** a bug card's face shows the icon beside **BUG** in the strip's icon tone
 - **AND** the drawer's type menu shows the same icon beside **Bug**
 
 #### Scenario: No icon, no mark
 
 - **WHEN** a type carries no icon
-- **THEN** its chip and menu row read exactly as they did before, name and colour only
+- **THEN** its header strip and menu row read exactly as before, only its name and colour
 
 #### Scenario: The icon is chosen where the type is
 
@@ -657,16 +657,17 @@ remove the badge; selection, connector strings and dependent highlighting SHALL 
 
 ### Requirement: A card's priority mark is legible at a glance
 
-A card's priority SHALL be drawn as a bold chevron mark with a strong tone: Urgent rose, High
-amber, Medium sky and Low slate, each at the seventh step of its hue. At Full, Summary, the Mini
-hover layer and pip previews the icon SHALL be 16px at stroke width 2.75. The Mini tile SHALL NOT
-draw a priority mark. The mark SHALL keep its accessible name and title and SHALL NOT change the
-card's fields, status, rollup, WIP or filters.
+A card's priority SHALL be a bold chevron with a strong tone: Urgent rose, High amber, Medium sky
+and Low slate, at the seventh step of its hue. At Full, Summary, the Mini hover layer and pip
+previews the icon SHALL be 16px at stroke width 2.75; at Full and Summary it sits in a 20px white
+square with a 1px border matching the header tint. Mini draws no mark. The mark keeps its
+accessible name and title and changes no field, status, rollup, WIP or filter.
 
 #### Scenario: A High card at Full or Summary
 
 - **WHEN** a High-priority card is drawn at Full or Summary detail
 - **THEN** its priority icon is 16px with a 2.75 stroke in the stronger amber tone
+- **AND** it sits in a 20px square bordered by the header tint
 - **AND** its accessible name reads `Priority: High`
 
 #### Scenario: A priority card at Mini
@@ -1456,7 +1457,7 @@ and existing wrapping and truncation rules SHALL stay unchanged.
 
 - **WHEN** a board is drawn at Full detail
 - **THEN** the card title's font size is 15 px on a wide window
-- **AND** the type chip remains smaller than the title
+- **AND** the header strip's type label remains smaller than the title
 
 #### Scenario: Summary and Compact
 
@@ -1564,7 +1565,7 @@ open row absorbs leftover height so a folded last row keeps the same inset at th
 At **Summary** and **Full** detail an initiative card SHALL show its assigned people in the footer
 band beneath the progress bar and percentage. When people are the only content in that footer, the
 band SHALL still be drawn. People SHALL appear once, in the footer, and never on the progress row.
-A regular card’s foot SHALL stay as it was.
+A regular Full card SHALL show its people in the body meta row with its tags and sub-task progress.
 
 #### Scenario: An initiative at Full
 
@@ -1582,6 +1583,11 @@ A regular card’s foot SHALL stay as it was.
 
 - **WHEN** an initiative has people but no due date, link, Done stamp or other footer content
 - **THEN** the footer band is still drawn and holds the people
+
+#### Scenario: A regular Full card
+
+- **WHEN** a regular Full card has assignees
+- **THEN** its people sit in the body meta row, not in the footer
 
 ### Requirement: A folded column or subcolumn releases its width to its parent
 
@@ -1891,23 +1897,24 @@ NOT change.
 - **WHEN** a person enters Edit layout on a program board
 - **THEN** Save and Cancel stand where the design actions sit, after the reading controls
 
-### Requirement: A Full card's tags sit at the left of its footer band
+### Requirement: A Full card's tags sit at the left of its meta row
 
-At **Full** detail, a card's tags SHALL sit at the left of its footer band, ahead of the other
-foot facts, on regular cards and initiative cards alike. A footer band whose only content is tags
-SHALL still be drawn. Tags SHALL appear once on the face, and **Summary** SHALL continue to show
-no tags.
+At **Full**, a regular card's tags SHALL sit at the left of its body meta row beside sub-task
+progress, with assignees at the right; tags alone still draw the row. A wide initiative's tags SHALL
+sit at the left of its footer band beneath progress. Tags appear once on the face; Summary shows
+none.
 
 #### Scenario: A card with tags and other foot facts
 
-- **WHEN** a Full card carries tags and a due date, sub-tasks or people
-- **THEN** its tags sit first on the left of the footer band
-- **AND** they appear nowhere else on the card face
+- **WHEN** a regular Full card carries tags, sub-task progress and people
+- **THEN** its tags sit first on the left of the body meta row with the progress pill
+- **AND** the people sit on the right of that row
+- **AND** the tags appear nowhere else on the card face
 
 #### Scenario: Tags are the only footer content
 
-- **WHEN** a Full card carries tags and no due date, link, Done stamp, sub-tasks or people
-- **THEN** the footer band is still drawn and holds the tags at its left
+- **WHEN** a regular Full card carries tags and no progress or people
+- **THEN** the body meta row is still drawn and holds the tags at its left
 
 #### Scenario: A wide initiative with tags
 
@@ -2142,3 +2149,161 @@ are made, typing `#`, or mentions being context. An empty relationship group SHA
 - **WHEN** an item has no dependencies or card mentions
 - **THEN** each empty group shows **Nothing.**
 - **AND** no disclaimer or instruction sentence is drawn beneath the groups
+
+### Requirement: A card's type is a soft-tint header strip under a 4px cap
+
+On Full and Summary a typed card SHALL draw a 4px cap above a soft-tinted header strip: 28px at
+Full, 24px at Summary. The strip carries its icon when present and bold uppercase name at the left
+in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On
+Full one status pill and one priority square sit right; Waiting on N sits on the parent row in the
+body. Type None and kindless initiatives draw none; initiative kinds and dependency
+identities share it.
+
+#### Scenario: The seeded card types
+
+- **WHEN** User Story, Task, Bug and Spike cards are drawn at Full in the light theme
+- **THEN** User Story has cap `#0284c7`, strip `#f0f9ff`, hairline `#e0f2fe`, text `#0c4a6e` and icon `#0369a1`
+- **AND** Task has cap `#64748b`, strip `#f2f6fa`, hairline `#e2e8f0` and text/icon `#334155`
+- **AND** Bug has cap `#e11d48`, strip `#fff1f2`, hairline `#ffe4e6`, text `#881337` and icon `#be123c`
+- **AND** Spike has cap `#d97706`, strip `#fffbeb`, hairline `#fef3c7`, text `#78350f` and icon `#b45309`
+
+#### Scenario: A card with several warning badges
+
+- **WHEN** a Full card with a type carries several warnings and waits on other work
+- **THEN** its full type name sits in the header strip and is not clipped or ellipsized
+- **AND** the strip's right holds at most one status pill and the priority square
+- **AND** any further warnings sit in a secondary row in the body
+- **AND** `Waiting on N` sits on the parent row in the body, not in the strip
+
+#### Scenario: Header heights at Full and Summary
+
+- **WHEN** the same typed card is shown at Full and then at Summary
+- **THEN** its header strip is 28px at Full and 24px at Summary
+- **AND** the 4px cap and the 20px priority square stay the same
+- **AND** the Summary header is visibly tighter than Full
+
+#### Scenario: A type None card and an initiative
+
+- **WHEN** a card has type None, or an initiative has no kind
+- **THEN** no cap or tinted strip is drawn
+- **WHEN** an initiative wears a kind
+- **THEN** its kind uses the same cap and header strip and wraps its name rather than truncating
+
+#### Scenario: External dependency cards
+
+- **WHEN** an external dependency card with a type or kind is drawn at Full or Summary
+- **THEN** its identity is the same cap and soft-tinted header strip
+- **AND** Compact keeps the left edge and Mini keeps the coloured tile
+
+### Requirement: A blocked card keeps its type channel and a white body
+
+On a card blocked and not complete, the 4px type cap and soft-tint strip SHALL keep the card's type
+colours. The outer border SHALL shift to rose-300 (`#fda4af`) and the header hairline to rose-200
+(`#fecdd3`), while the card body and footer stay white. The rose wash SHALL be confined to the
+**Blocked** pill and the blocker callout (rose-50 fill, rose-200 border), whose reason is meta step.
+
+#### Scenario: A blocked card
+
+- **WHEN** a typed card is blocked
+- **THEN** its cap and header strip keep their type colours
+- **AND** its outer border is rose-300 and its header hairline rose-200
+- **AND** its body and footer stay white, with the rose wash confined to the Blocked pill and the rose-50 blocker callout
+- **AND** no other warning is drawn on the card
+
+#### Scenario: An unblocked card
+
+- **WHEN** a typed card is not blocked
+- **THEN** its outer border is slate-200
+- **AND** its body is white with a slate-100 hairline above the footer
+
+### Requirement: A Compact card embeds its type icon in the tinted left accent
+
+At **Compact**, a card with a type icon SHALL draw a left accent of the 4px saturated cap and a
+soft-tinted slice carrying the icon in the header icon tone. An initiative SHALL use its kind's
+colour and icon in the same way; a kindless initiative draws no accent or icon. No label words
+appear on the row; the name stays in the reading. A type None or iconless type/kind draws no icon,
+keeping the 4px edge alone for a coloured one. Boundary cards follow the same rule.
+
+#### Scenario: A typed Compact card
+
+- **WHEN** a card with a type icon is drawn at Compact detail
+- **THEN** its tinted left accent slice carries the type icon in the type's icon tone
+- **AND** the 4px saturated cap sits on the accent's left edge
+- **AND** the type label words do not appear on the row
+- **AND** the type name remains in the row's accessible name and hover reading
+
+#### Scenario: An initiative at Compact
+
+- **WHEN** an initiative with a kind icon is drawn at Compact detail
+- **THEN** its tinted left accent slice uses the kind's colour tokens and carries the kind icon
+- **AND** a kindless initiative draws no accent or icon
+
+#### Scenario: A Compact card with no icon
+
+- **WHEN** a Compact card has type None or its type carries no icon
+- **THEN** no type icon is drawn beside the accent edge
+- **AND** an iconless coloured type or kind keeps the 4px accent edge alone
+
+#### Scenario: A boundary card at Compact
+
+- **WHEN** an external dependency card with a typed identity is drawn at Compact detail
+- **THEN** its type icon sits inside its tinted left accent slice
+- **AND** the 4px cap bounds that slice on the left
+
+### Requirement: Card body and footer spacing is compact
+
+On **Full** a card body SHALL use 8px top and bottom padding (12px sides) with a 6px vertical gap
+between its rows. Its blocker callout SHALL use 6px vertical padding; footer and exit-criteria
+sections SHALL use 6px top padding and 8px bottom padding. On **Summary** the title row SHALL use
+4px top and bottom padding so the title sits higher between the header and footer. Wide initiative
+cards at Full SHALL use the same tight body and footer spacing.
+
+#### Scenario: A Full card
+
+- **WHEN** a Full card is drawn
+- **THEN** its body has 8px top and bottom padding and a 6px vertical gap
+- **AND** its footer uses 6px top padding and 8px bottom padding
+- **AND** its blocker callout uses 6px vertical padding
+
+#### Scenario: A Summary card title
+
+- **WHEN** a card is drawn at Summary
+- **THEN** its title row has 4px top and bottom padding
+- **AND** the title sits higher between the header strip and the footer than before
+
+#### Scenario: A wide initiative at Full
+
+- **WHEN** a wide initiative card is drawn at Full
+- **THEN** its body and footer use the same tight spacing as a regular Full card
+
+### Requirement: An initiative kind may carry an icon beside its name
+
+An initiative kind SHALL carry an optional icon from the curated set, chosen and cleared beside
+its colour in Board settings' Initiatives tab (existing rows and the creation form) and carried by
+templates. Wherever a kind is shown with a colour mark — its card header strip, boundary identity,
+drawer Kind picker, card-menu Kind lists and template list — the icon SHALL draw in the kind's
+colour in place of the colour dot; absent or unknown draws the dot. The icon derives nothing.
+
+#### Scenario: Choosing a kind icon in Board settings
+
+- **WHEN** a person picks an icon for an initiative kind in Board settings' Initiatives tab and closes it
+- **THEN** the kind trigger shows that icon in the kind's colour
+- **AND** the kind header strip on every initiative that wears the kind shows the same icon in the kind's icon tone
+- **AND** the drawer Kind picker and card-menu Kind lists show the icon in place of the colour dot
+
+#### Scenario: Creating a kind with an icon
+
+- **WHEN** a person opens New initiative kind, picks an icon and creates the kind
+- **THEN** the new kind row shows the chosen icon
+- **AND** the icon is saved with the kind
+
+#### Scenario: Clearing a kind icon
+
+- **WHEN** a person clears an initiative kind's icon to None
+- **THEN** its card header strip draws no kind icon and its mark falls back to the colour dot
+- **AND** a kind with no icon keeps its colour dot wherever it is listed
+
+#### Scenario: A kind icon survives a round trip
+
+- **WHEN** a board with a kind icon is reloaded, saved as a template and copied into a new board
+- **THEN** the icon is still carried by the kind and drawn on the new board's initiative cards

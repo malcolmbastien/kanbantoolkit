@@ -91,6 +91,7 @@ async function readBoards(db: Database, workspaceId: string): Promise<Board[]> {
         id: text(kind.id),
         name: text(kind.name),
         color: text(kind.color),
+        ...(isTypeIconKey(kind.icon) ? { icon: text(kind.icon) } : {}),
       }))
     }
 
@@ -520,6 +521,7 @@ async function readTemplates(db: Database, workspaceId: string): Promise<BoardTe
         id: text(kind.id),
         name: text(kind.name),
         color: text(kind.color),
+        ...(isTypeIconKey(kind.icon) ? { icon: text(kind.icon) } : {}),
       }))
     }
     const cardType = maybeText(row.default_card_type_id)

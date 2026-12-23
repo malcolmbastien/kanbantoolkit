@@ -206,7 +206,7 @@ test('Backlog and Not Started default to Queue, and a lane may be marked Active'
   await expect(laneRegion(page, 'Not Started').getByRole('img', { name: 'Queue' })).toHaveCount(0)
 })
 
-test('a split In Progress column does not starve Backlog, and narrow chips truncate instead of overlapping', async ({ page }) => {
+test('a split In Progress column does not starve Backlog, and narrow cards keep their type header whole', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await openBoard(page, '/app?board=b-nova')
   await expect(laneRegion(page, 'Backlog')).toBeVisible()
@@ -245,11 +245,22 @@ test('a split In Progress column does not starve Backlog, and narrow chips trunc
   expect(narrow[2] / narrow[0]).toBeLessThan(2.3)
   const card = page.locator('[data-card-id="st-cost-attribution"]')
   await expect(card.getByText(/Waiting on/)).toBeVisible()
-  const overlap = await card.locator('[data-card-header]').evaluate((header) => {
-    const [chip, cluster] = [header.children[0], header.children[header.children.length - 1]]
-    return chip.getBoundingClientRect().right - cluster.getBoundingClientRect().left
+  const strip = card.locator('[data-card-type-strip]')
+  await expect(strip).toBeVisible()
+  const fit = await strip.evaluate((el) => {
+    const card = el.closest('[data-card-id]') as HTMLElement
+    const label = [...el.querySelectorAll('span')].find(
+      (span) => span.childElementCount === 0 && Boolean(span.textContent?.trim()),
+    ) as HTMLElement
+    return {
+      stripWidth: el.getBoundingClientRect().width,
+      cardWidth: card.getBoundingClientRect().width,
+      labelWidth: label.getBoundingClientRect().width,
+      labelScroll: label.scrollWidth,
+    }
   })
-  expect(overlap, 'the type chip does not overprint the badges').toBeLessThanOrEqual(2)
+  expect(fit.stripWidth, 'the type header spans the card').toBeGreaterThan(fit.cardWidth - 4)
+  expect(fit.labelScroll, 'the type name is not cut off at a narrow column').toBeLessThanOrEqual(Math.ceil(fit.labelWidth) + 1)
 })
 
 test('a column split into rows counts its widest row, and the flow keeps to 100% of the window', async ({ page }) => {

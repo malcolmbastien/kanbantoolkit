@@ -94,6 +94,9 @@ describe('card memo', () => {
       ),
     ).toBe(false)
     expect(cardPropsEqual(props(), props({ parent: { id: 'p', title: 'P', type } }))).toBe(false)
+    // A kind's icon is drawn in the header strip, so changing only it redraws the card.
+    const kind = { id: 'k-bet', name: 'Bet', color: '#0ea5e9' }
+    expect(cardPropsEqual(props({ kind }), props({ kind: { ...kind, icon: 'rocket' } }))).toBe(false)
     // A tag's icon is drawn on the chip, so changing only it redraws the card.
     const tag = { id: 'tag-1', name: 'security', color: '#f43f5e' }
     expect(cardPropsEqual(props({ tags: [tag] }), props({ tags: [{ ...tag, icon: 'shield' }] }))).toBe(false)
@@ -152,13 +155,14 @@ describe('card face — an initiative’s foot', () => {
     expect(bare).toContain('25%')
   })
 
-  it('puts tags at the left of the Full footer band, even when tags are the only foot content', () => {
+  it('puts a regular card’s tags in its meta row, and a wide initiative’s in its footer band', () => {
     const tag = { id: 'tag-1', name: 'security', color: '#f43f5e' }
     const standard = renderToStaticMarkup(
       createElement(Card, props({ tags: [tag], item: item(), summary: { ...summary, checklist: undefined, ageDays: undefined } })),
     )
-    expect(standard).toContain('data-card-footer')
-    expect(standard.indexOf('Tag: security')).toBeGreaterThan(standard.indexOf('data-card-footer'))
+    expect(standard).toContain('data-card-meta-row')
+    expect(standard.indexOf('Tag: security')).toBeGreaterThan(standard.indexOf('data-card-meta-row'))
+    expect(standard).not.toContain('data-card-footer')
     expect(standard.match(/Tag: security/g)).toHaveLength(1)
 
     const wide = draw({ tags: [tag], item: item(), summary: { ...summary, checklist: undefined } })
@@ -174,9 +178,11 @@ describe('card face — an initiative’s foot', () => {
     expect(row(html)).not.toContain('title="Ada Park"')
   })
 
-  it('leaves a card’s own foot as it was: people alone are still a band there', () => {
+  it('keeps a regular card’s people alone in its meta row, with no empty footer band', () => {
     const html = renderToStaticMarkup(createElement(Card, props({ users, item: owned(), summary: { ...summary, checklist: undefined, ageDays: undefined } })))
-    expect(band(html)).toContain('title="Ada Park"')
+    expect(html).toContain('data-card-meta-row')
+    expect(html).toContain('title="Ada Park"')
+    expect(html).not.toContain('data-card-footer')
   })
 })
 
@@ -190,6 +196,19 @@ describe('card face — Compact', () => {
     expect(html).toContain('data-card-detail="compact"')
     expect(html).toContain('A card')
     expect(html).not.toContain('data-card-footer')
+  })
+
+  it('puts the type’s coloured icon beside the left accent edge when it has one', () => {
+    const plain = draw({ detail: 'compact' })
+    expect(plain).toContain('data-card-type-edge')
+    expect(plain).not.toContain('data-card-type-icon')
+
+    const withIcon = draw({ detail: 'compact', type: { ...type, icon: 'book-open' } })
+    expect(withIcon).toContain('data-card-type-accent')
+    expect(withIcon).toContain('#f0f9ff')
+    expect(withIcon).toContain('data-card-type-icon')
+    expect(withIcon).toContain('#0369a1')
+    expect(withIcon).not.toContain('data-card-type-strip')
   })
 
   it('keeps a long title in the accessible name and cuts it with the line', () => {
@@ -208,6 +227,21 @@ describe('card face — Compact', () => {
   it('marks a warning on a card that is not blocked', () => {
     const html = draw({ detail: 'compact', lateStart: '12 Mar' })
     expect(html).toContain('data-card-warning-summary')
+  })
+
+  it('uses the initiative kind colour and icon in Compact', () => {
+    const kind = { id: 'k-signal', name: 'Signal', color: '#0ea5e9', icon: 'rocket' }
+    const html = draw({ detail: 'compact', wide: true, kind })
+    expect(html).toContain('data-card-initiative')
+    expect(html).toContain('data-card-kind-accent')
+    expect(html).toContain('data-card-type-icon')
+    expect(html).toContain('#f0f9ff')
+    expect(html).toContain('#0284c7')
+    expect(html).toContain('Signal')
+    // A kindless initiative has no identity accent at all.
+    const bare = draw({ detail: 'compact', wide: true })
+    expect(bare).not.toContain('data-card-kind-accent')
+    expect(bare).not.toContain('data-card-type-edge')
   })
 
   it('redraws when the level changes', () => {

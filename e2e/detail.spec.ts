@@ -94,27 +94,30 @@ test('a blocked card wears its state on the card, not only in the badge row', as
   // of a rounded box is a decoration idiom, a full edge is the state.
   expect(blockedBorder.leftWidth).toBe('1px')
   expect(normalBorder.leftWidth).toBe('1px')
+  await expect(blocked).toHaveClass(/border-rose-300/)
+  await expect(normal).toHaveClass(/border-slate-200/)
   expect(blockedBorder.leftColor).not.toBe(normalBorder.leftColor)
-  // Type is the top channel; the blocked surface, badge and footer are the detail channel.
-  await expect(blocked.locator('[data-card-type-stripe]')).toBeVisible()
+  // The type stays its own cap and tint; the blockage shifts the outer border and header hairline.
+  await expect(blocked.locator('[data-card-type-cap]')).toBeVisible()
+  await expect(blocked.locator('[data-card-type-strip]')).toHaveClass(/border-rose-200/)
   await expect(blocked).toContainText('Blocked')
   await expect(blocked).toContainText('Blocker reason:')
-  expect(
-    await blocked.evaluate((el) => getComputedStyle(el).backgroundColor),
-  ).not.toBe(await normal.evaluate((el) => getComputedStyle(el).backgroundColor))
-  // Opaque, not a tint over the lane: the drag layer renders the card's own markup, and a
-  // translucent blocked card lets the board show through it the moment it is lifted.
+  // The card body stays white; only the blocker callout takes the rose wash.
   const surface = await blocked.evaluate((el) => getComputedStyle(el).backgroundColor)
+  const normalSurface = await normal.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(surface).toBe(normalSurface)
+  expect(surface).toBe('rgb(255, 255, 255)')
+  const callout = blocked.locator('[title^="Blocked:"]').first()
+  await expect(callout).toHaveClass(/bg-rose-50/)
+  await expect(callout).toHaveClass(/border-rose-200/)
   const foot = await blocked.locator('[data-card-footer]').evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(surface).not.toContain('/')
   expect(foot).not.toContain('/')
-  expect(foot).not.toBe('rgba(0, 0, 0, 0)')
+  expect(foot).toBe('rgb(255, 255, 255)')
   // Every card's foot is a band, not only a blocked one's: the facts stay in one place to read.
   const normalFoot = normal.locator('[data-card-footer]')
   await expect(normalFoot).toBeVisible()
-  const normalBand = await normalFoot.evaluate((el) => getComputedStyle(el).backgroundColor)
-  expect(normalBand).not.toBe('rgba(0, 0, 0, 0)')
-  expect(normalBand).not.toBe(await normal.evaluate((el) => getComputedStyle(el).backgroundColor))
+  expect(await normalFoot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)')
 })
 
 test('changing the level of detail keeps an open card and an active selection', async ({ page }) => {
@@ -152,7 +155,7 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   // init-billing wears no kind: no Initiative badge and no accent stripe for an absence.
   // (An initiative that does wear a kind draws the kind band here instead, as at Full —
   // the program board's Kind band assertions cover that rendering.)
-  await expect(initiative.locator('[data-card-type-stripe]')).toHaveCount(0)
+  await expect(initiative.locator('[data-card-type-band]')).toHaveCount(0)
   await expect(initiative.getByText('Initiative', { exact: true })).toHaveCount(0)
 
   // Summary spends its space on what the initiative says: the title shares its row with the
@@ -171,7 +174,7 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   expect(progressBox.height, 'the progress reading is one compact line').toBeLessThanOrEqual(24)
   expect(Math.abs(percentBox.y + percentBox.height / 2 - (barBox.y + barBox.height / 2))).toBeLessThanOrEqual(2)
   const cardBox = (await initiative.boundingBox())!
-  expect(cardBox.height, 'an initiative Summary is close to a card Summary’s height').toBeLessThanOrEqual(80)
+  expect(cardBox.height, 'an initiative Summary is close to a card Summary’s height').toBeLessThanOrEqual(96)
 })
 
 test('an initiative keeps its people below the progress reading at Full and Summary', async ({ page }) => {
@@ -254,7 +257,7 @@ test('Summary keeps the title, type, due date and people, and drops the extras',
   await expect(page.getByRole('button', { name: 'Add card to Backlog' }).first()).toBeVisible()
   await expect(rebuilt).toHaveAttribute('data-card-detail', 'summary')
   await expect(rebuilt).toContainText('Rebuild the signup form')
-  await expect(rebuilt).toContainText('User Story')
+  await expect(rebuilt.locator('[data-card-type-band]')).toContainText('User Story')
   await expect(rebuilt.locator('[title="Maya Blake"]')).toBeVisible()
   // The dependency count is a fact, not a warning: it stays at Summary, beside the type.
   await expect(page.locator('[data-card-id="st-enterprise-sso"] [data-open-dependencies]')).toHaveAttribute(
@@ -533,6 +536,9 @@ test('boundary cards follow the board detail level too', async ({ page }) => {
   await expect(identity).toHaveAttribute('data-boundary-detail', 'compact')
   await expect(identity).toContainText('Identity platform')
   await expect(identity).toHaveAttribute('aria-label', /Identity platform/)
+  // A typed dependency card embeds its coloured icon in the same tinted left accent slice too.
+  const typed = page.locator('[data-boundary-card="st-identity-contract"]')
+  await expect(typed.locator('[data-boundary-accent] [data-card-type-icon]')).toBeVisible()
   // The reading layer replaces the native tooltip, which would overlap it.
   await expect(identity).not.toHaveAttribute('title')
 
@@ -591,8 +597,21 @@ test('Compact is one line per card, with its reading in the name', async ({ page
   // No native tooltip: it would overlap the reading layer on hover.
   await expect(card).not.toHaveAttribute('title')
   await expect(card.locator('[data-card-warning-summary]')).toHaveCount(0)
-  // The type is a colour edge on the row, not a chip with words.
+  // The type is a colour edge on the row with its coloured icon, not a chip with words.
   await expect(card.locator('[data-card-type-edge]')).toBeVisible()
+  const accent = card.locator('[data-card-type-accent]')
+  await expect(accent).toBeVisible()
+  await expect(accent).toHaveCSS('background-color', 'rgb(240, 249, 255)')
+  await expect(accent.locator('[data-card-type-edge]')).toBeVisible()
+  const icon = accent.locator('[data-card-type-icon]')
+  await expect(icon).toBeVisible()
+  await expect(icon.locator('svg')).toHaveCSS('color', 'rgb(3, 105, 161)')
+  const [accentBox, iconBox] = [(await accent.boundingBox())!, (await icon.boundingBox())!]
+  expect(iconBox.x, 'the icon sits inside the accent section').toBeGreaterThanOrEqual(accentBox.x)
+  expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(accentBox.x + accentBox.width)
+  expect(iconBox.y).toBeGreaterThanOrEqual(accentBox.y)
+  expect(iconBox.y + iconBox.height).toBeLessThanOrEqual(accentBox.y + accentBox.height)
+  expect(await card.innerText(), 'the Compact row shows the icon, not the type label').not.toContain('User Story')
   // The same cards are on the board, and a press still opens one.
   await card.click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()

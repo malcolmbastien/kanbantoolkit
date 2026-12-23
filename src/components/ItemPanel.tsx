@@ -234,8 +234,10 @@ export function ItemPanel({ itemId }: Props) {
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const [priorityOpen, setPriorityOpen] = useState(false)
   const [typeOpen, setTypeOpen] = useState(false)
+  const [kindOpen, setKindOpen] = useState(false)
   const priorityMenuRef = useRef<HTMLDivElement>(null)
   const typeMenuRef = useRef<HTMLDivElement>(null)
+  const kindMenuRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
   const [blockOpen, setBlockOpen] = useState(false)
   // Which warning's affected work is open. Closed by default: the chip row is the summary, and
@@ -346,6 +348,7 @@ export function ItemPanel({ itemId }: Props) {
     setLinkError(undefined)
     setMoreOpen(false)
     setTypeOpen(false)
+    setKindOpen(false)
   }, [itemId])
   // A menu that covers the fields below gets out of the way when the person goes elsewhere. The
   // trigger is inside the wrapper, so its own click still toggles rather than closing twice.
@@ -367,6 +370,24 @@ export function ItemPanel({ itemId }: Props) {
       document.removeEventListener('keydown', escape, true)
     }
   }, [typeOpen])
+  useEffect(() => {
+    if (!kindOpen) return
+    const away = (event: PointerEvent) => {
+      if (!kindMenuRef.current?.contains(event.target as Node)) setKindOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setKindOpen(false)
+    }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', escape, true)
+    }
+  }, [kindOpen])
   // Priority obeys the same dismissal rules, so it cannot sit open under Type.
   useEffect(() => {
     if (!priorityOpen) return
@@ -2189,6 +2210,7 @@ export function ItemPanel({ itemId }: Props) {
                     <button
                       onClick={() => {
                         setTypeOpen(false)
+                        setKindOpen(false)
                         setPriorityOpen((o) => !o)
                       }}
                       className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
@@ -2237,20 +2259,74 @@ export function ItemPanel({ itemId }: Props) {
 
                 {isInitiative && (
                   <Field label="Kind" bare>
-                    <select
-                      aria-label="Kind"
-                      value={item.initiativeTypeId ?? ''}
-                      onChange={(e) => setInitiativeKind(item.id, e.target.value || undefined)}
-                      className={cn(WELL, 'w-full font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
-                    >
-                      <option value="">None</option>
-                      {kinds.map((k) => (
-                        <option key={k.id} value={k.id}>{k.name}</option>
-                      ))}
-                      {/* A kind defined on another board still shows, so the control never lies
-                          about what the item says. */}
-                      {kind && !kinds.some((k) => k.id === kind.id) && <option value={kind.id}>{kind.name}</option>}
-                    </select>
+                    <div ref={kindMenuRef} className="relative w-full min-w-0">
+                      <button
+                        type="button"
+                        aria-label={`Kind: ${kind?.name ?? 'None'}`}
+                        aria-haspopup="listbox"
+                        aria-expanded={kindOpen}
+                        data-kind-id={item.initiativeTypeId ?? 'none'}
+                        onClick={() => {
+                          setPriorityOpen(false)
+                          setTypeOpen(false)
+                          setKindOpen((open) => !open)
+                        }}
+                        className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
+                      >
+                        {kind && <VocabularyMark icon={kind.icon} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />}
+                        <span className="min-w-0 truncate">{kind?.name ?? 'None'}</span>
+                        <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', kindOpen && 'rotate-180')} />
+                      </button>
+
+                      {kindOpen && (
+                        <div
+                          role="listbox"
+                          aria-label="Kind"
+                          className="absolute left-0 z-20 mt-1 w-max min-w-full max-w-[16rem] overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
+                        >
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={!item.initiativeTypeId}
+                            onClick={() => { setInitiativeKind(item.id, undefined); setKindOpen(false) }}
+                            className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
+                          >
+                            <span className="h-[13px] w-[13px] shrink-0" aria-hidden />
+                            <span className="flex-1 truncate">None</span>
+                            {!item.initiativeTypeId && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
+                          </button>
+                          {kinds.map((k) => (
+                            <button
+                              key={k.id}
+                              type="button"
+                              role="option"
+                              aria-selected={item.initiativeTypeId === k.id}
+                              data-kind-id={k.id}
+                              onClick={() => { setInitiativeKind(item.id, k.id); setKindOpen(false) }}
+                              className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
+                            >
+                              <VocabularyMark icon={k.icon} color={k.color} size={13} dotClassName="h-2.5 w-2.5" />
+                              <span className="flex-1 truncate">{k.name}</span>
+                              {item.initiativeTypeId === k.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
+                            </button>
+                          ))}
+                          {kind && !kinds.some((k) => k.id === kind.id) && (
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={item.initiativeTypeId === kind.id}
+                              onClick={() => { setInitiativeKind(item.id, kind.id); setKindOpen(false) }}
+                              className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
+                            >
+                              <VocabularyMark icon={kind.icon} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />
+                              <span className="flex-1 truncate">{kind.name}</span>
+                              <span className="shrink-0 text-micro text-slate-500">another board</span>
+                              {item.initiativeTypeId === kind.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </Field>
                 )}
 
@@ -2275,6 +2351,7 @@ export function ItemPanel({ itemId }: Props) {
                         data-type-id={item.typeId}
                         onClick={() => {
                           setPriorityOpen(false)
+                          setKindOpen(false)
                           setTypeOpen((open) => !open)
                         }}
                         className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}

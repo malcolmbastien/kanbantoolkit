@@ -5,6 +5,7 @@ import { softChipColors } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { PersonAvatar } from './PersonAvatar'
+import { VocabularyMark } from './TypeIcon'
 import { StageProgressBar, stageCountsOf } from './StageProgressBar'
 import type { Item } from '@/domain/types'
 
@@ -65,11 +66,12 @@ export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }
               <div className="flex items-start gap-1.5">
                 <span
                   className={cn(
-                    'shrink-0 rounded px-1 py-px text-micro font-bold uppercase tracking-wide',
+                    'inline-flex shrink-0 items-center gap-1 rounded px-1 py-px text-micro font-bold uppercase tracking-wide',
                     !chip && 'bg-slate-200 text-slate-600',
                   )}
                   style={chip ? { backgroundColor: chip.background, color: chip.color } : undefined}
                 >
+                  {kind && <VocabularyMark icon={kind.icon} color={chip?.color ?? kind.color} size={11} dotClassName="h-2 w-2" />}
                   {kind ? kind.name : 'No kind'}
                 </span>
                 <button

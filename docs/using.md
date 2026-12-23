@@ -90,7 +90,9 @@ a kind or a tag waits behind its **New card type**, **New initiative kind** or *
 the tabs open on the lists themselves. A card type can
 also carry an icon, picked from a popover beside its colour and cleared to none; it stands beside
 the type's name on every card that carries the type, and a type with none reads exactly as before.
-A tag may carry one too, from the same popover on the **Tags** tab, standing beside the tag's name
+An initiative kind carries its own icon the same way on the **Initiatives** tab, beside its colour:
+it stands in the kind's header on initiatives that wear it, and an iconless kind reads exactly as
+before. A tag may carry one too, from the same popover on the **Tags** tab, standing beside the tag's name
 on the card, in the drawer and in the tag picker. Wherever a card type, initiative kind or tag is
 listed or chosen with an icon, that icon is drawn in the entry’s colour in place of the colour dot —
 one mark, never both the dot and the icon. An entry with no icon keeps its colour dot. A tag is
@@ -106,7 +108,7 @@ you edit.
 
 The **Detail** control in the board’s secondary bar chooses how much of a card the board draws —
 **Mini**, **Compact**, **Summary** or **Full**. Compact is
-one line per card (title, colour edge, due day and first person), for reading a long column at a
+one line per card (title, tinted colour accent with the type icon, due day and first person), for reading a long column at a
 glance; Mini is a colour tile whose single top-right dot is orange-amber for a warning and red when
 blocked. On a wide window a Mini column is only as wide as its header needs, keeping the column name
 whole and wrapping its tiles, and the flow scrolls sideways if the columns together outgrow the
@@ -308,7 +310,12 @@ palette — for the full sheet, grouped by where each key works.
 
 ## A card
 
-On the card face priority is a bold chevron mark in the top-right corner: double up for **Urgent**,
+On Full and Summary a card's type sits in a `4px` coloured cap over a soft-tinted header strip,
+with its icon and uppercase name on the left and its status and priority marks on the right, so a
+long type name is never clipped. A **Blocked** card keeps that type cap and tint, shifts its outer
+border and header hairline to rose, and keeps its body white with the rose confined to the blocker
+callout; **Waiting on N** sits on the parent row in the body. A type None card draws no cap or strip.
+Priority is a bold chevron mark in the top-right corner: double up for **Urgent**,
 one up for **High**, a dash for **Medium**, one down for **Low**, in stronger tones at each step.
 The Mini tile draws no priority mark; hovering or focusing it shows the priority in the reading
 layer.
@@ -550,8 +557,8 @@ initiatives flow the cards roll up through. For a **program** board it keeps the
 its cells. A **portfolio** is never a template: its surface is its
 objectives, their coverage and the four typed columns that roll the work up. The four typed sections of the initiatives flow keep the app's names and order in every
 template — what a designer adds is the cells within them — and the initiatives flow is fixed at the
-top, above every cards flow. A team's template also carries its **initiative kinds**, so a board
-made from it starts with the same labels. **Edit** opens the design as a draft: **Save** keeps it,
+top, above every cards flow. A team's template also carries its **initiative kinds** — colour and
+icon included — so a board made from it starts with the same labels. **Edit** opens the design as a draft: **Save** keeps it,
 and **Cancel** (or closing the dialog) reverts to what was there. The app ships a collection: **Basic Kanban**, **Personal
 Kanban**, **Scrumban**, **Shape Up**, **Incident Response**, **Design Sprint**, **Feature Flow**,
 **Scrum** and **Upstream Kanban** (discovery and delivery as the four stages of one flow). A template is used from the **Templates**

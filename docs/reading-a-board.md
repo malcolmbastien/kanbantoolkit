@@ -48,21 +48,34 @@ becomes a button naming the current level, and the reading and design controls f
 icons with the same tooltip and accessible name; the create buttons keep their words. On a wide
 window the compact button opens a small anchored menu of the four levels, not a full-width sheet.
 
+On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `4px` saturated
+cap in the type's colour over a tinted strip (`28px` at Full, tighter at `24px` for Summary) with
+its optional `15px` icon and `11px` bold uppercase name on the left, and its status and priority
+marks on the right. The four seeded types
+carry the guide tokens (User Story sky, Task slate, Bug rose, Spike amber); any other type colour
+derives the same shape with contrast-safe text and icon tones. A type None card and a kindless
+initiative draw no cap or strip; an initiative with a kind wears the same header for it, including
+the kind's own optional icon. The name wraps rather than truncating, and Compact embeds the card's
+coloured type icon — or an initiative's kind icon — in a tinted left accent slice under its 4px cap
+(no words) while Mini keeps its colour tile.
+
 - **Full** is the card described on this page — every field, badge and control. Its title is set at
   the title step, the largest text on the face; Summary and Compact step it down to body scale.
   When its cell lists exit criteria — its own or a parent lane's — the checklist sits in a new
   section below the card footer; each row ticks its criterion directly without opening or dragging
   the card. A lane's info tooltip describes only that lane's own policy and own criteria, so a
   subcolumn that merely inherits its parent's gate does not repeat them there.
-- **Compact** is one line per card: a type-coloured edge, the title, a blocked badge or warning
-  triangle where needed, a compact exit-criteria chip (icon and ticked/total counts) when its cell
-  lists any, an initiative's percentage, the due chip (its words show where the row is wide
-  enough), and the first person with a `+N` count. Hovering or focusing the row opens the same
+- **Compact** is one line per card: a type-tinted left accent slice with its 4px cap and the type's
+  coloured icon (an initiative uses its kind's colour and icon; a kindless initiative draws no
+  accent), the title, a blocked badge or warning triangle where needed, a compact exit-criteria chip
+  (icon and ticked/total counts) when its cell lists any, an initiative's percentage, the due chip
+  (its words show where the row is wide enough), and the first person with a `+N` count. Hovering or focusing the row opens the same
   reading layer a Mini tile uses; the whole reading — type, parent, people, open dependencies, exit
   criteria and warnings — also sits in its accessible name. Long titles truncate; the card still
   opens, drags and takes the menu like any other.
-- **Summary** keeps the title, type, exit-criteria chip when its cell lists any, due date and
-  people, with the chip, due date and people in the same footer band Full uses. An initiative also
+- **Summary** keeps the title in a tight `4px`-padded row just beneath its type header strip, its
+  exit-criteria chip when its cell lists any, due date and people, with the chip, due date and
+  people in the same footer band Full uses. An initiative also
   keeps its **progress bar** and percentage, without the item-count line; its title shares a row
   with the top-right marks, and the percentage sits beside the bar, so the Summary stays close to
   a card's own height instead of leaving blank rows. It carries no **warning words**: a small red or amber triangle
@@ -86,25 +99,30 @@ window the compact button opens a small anchored menu of the four levels, not a 
 Changing the Detail dial redraws the cards; it does not close the open card drawer or clear an
 active card selection.
 
-At Full detail a team card's warning badges sit in that same top-right corner as **Blocked** — in the
-header, above the title and parent line. An initiative card draws no aggregate warning badges: its
-child pips carry each child's blocked or warning marker, and hovering a pip names its warnings. When
-the card itself is blocked, **Blocked** is the only badge there.
+At Full detail a team card's header strip keeps at most one status pill — **Unowned** or
+**Blocked**, or the first warning — and at most one priority square. The **Blocked** pill is solid
+rose with white bold uppercase text; **Unowned** is amber-100 with an amber-300 border and amber-900
+ink. Further warnings sit in a quiet secondary row inside the body. An initiative card draws no
+aggregate warning badges: its child pips carry each child's blocked or warning marker, and hovering
+a pip names its warnings. When the card itself is blocked, **Blocked** is the only status there.
 
-A card that waits on open work wears a **Waiting on N** door in its top row at Full detail; its title
-names up to two of the blockers. The count is open links only — a satisfied or closed link stays in
-the drawer and does not count. At Summary and Mini the same door keeps the compact icon and number.
-A blocker that is itself blocked or overdue gives the door an amber tone; the card's own **Blocked**
-badge remains the hard stop, because waiting and blocked are different facts.
+A card that waits on open work wears a **Waiting on N** pill on its parent row in the body at Full
+detail; its title names up to two of the blockers. The count is open links only — a satisfied or
+closed link stays in the drawer and does not count. At Summary and Mini the same door keeps the
+compact icon and number. A blocker that is itself blocked or overdue gives the door an amber tone;
+the card's own **Blocked** badge remains the hard stop, because waiting and blocked are different
+facts.
 
-Every card ends in a **footer band**, at Full and Summary alike: the promise (due date), the link,
-the checklist, the finished stamp and the people sit on one opaque strip at the foot. At Full the
-card's tags sit at the left of that band, ahead of the other foot facts, and a foot with only tags
-is still drawn. At Summary a cell's exit-criteria chip sits in that band; at Full the checklist is
-its own section below the band. The exit-criteria reading is amber while any criterion is unticked
-and emerald once all are ticked; its title names the counts and what remains. A blocked card's band
-is rose, like its surface; a done card's is grey; a card with nothing in its foot draws no band
-rather than an empty one.
+At Full the body's last row carries the card's tags and sub-task progress on the left and `24px`
+assignee avatars with a `4px` gap on the right. The **footer** is a white band under a quiet
+`border-slate-100` hairline: due date, external link, lane age and **Done** stamp sit there, with
+the tickable exit-criteria checklist as its own section below. At Summary the exit-criteria chip,
+due date and people sit in the footer band. The exit-criteria reading is amber while any criterion
+is unticked and emerald once all are ticked; its title names the counts and what remains. A
+blocked card keeps its type cap and tint, takes a rose-300 outer border and a rose-200 header
+hairline, and keeps its body and footer white — only the **Blocked** pill and the rose-50 blocker
+callout carry the rose wash. A card with nothing in its foot draws no band rather than an empty
+one.
 
 A forward move a card cannot make because its cell's exit criteria are unticked springs back and
 raises a visible notice above the board's foot — above the bulk bar while a selection is active —
@@ -433,9 +451,11 @@ as the **Cumulative Flow** diagram in the Flow view. The child pips beside it ke
 stage accents. At **Summary** the bar and percentage stand without an item-count line; the count
 stays in the bar's accessible name and in the drawer's reading.
 
-The due date, external link, **Done** stamp, tags and people sit in the footer band, as they do on a card.
-On an initiative the people sit below the progress bar at **Summary** and **Full** alike; a foot
-band is drawn when the people are the only thing in it.
+On an initiative the due date, external link, **Done** stamp, tags and people sit in the footer
+band; a regular Full card keeps its tags, sub-task progress and people in the body meta row and
+its due date, link, lane age and **Done** stamp in the footer. On an initiative the people sit
+below the progress bar at **Summary** and **Full** alike; a foot band is drawn when the people are
+the only thing in it.
 
 The denominator is all the items below, including those still in Backlog. A Backlog item does not drag the initiative's *status*
 backwards, but it does count in the percentage. An initiative with nothing below it has no
@@ -521,7 +541,9 @@ and the cards here that still wait on it are named beside it.*
   reading. Selecting a dependency card highlights its dependents.
 - External dependency cards follow the board's **Detail** level: **Full** names the dependent
   cards, **Summary** keeps the type, title, home board and dependent count, **Compact** is one line
-  with the title and home board, and **Mini** is a type-coloured tile. Selection and the **linked**
+  with the title and home board, and **Mini** is a type-coloured tile. On Full and Summary their
+  type or kind is the same `4px` cap and soft-tinted header strip as a card's, so its name is never
+  cut off. Selection and the **linked**
   badge work at every level; the badge wears the same connector icon as an initiative card's
   connections badge.
 - Selecting an external dependency card — the one wearing the **linked** badge — draws the same

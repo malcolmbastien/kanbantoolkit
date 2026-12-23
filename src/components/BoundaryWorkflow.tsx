@@ -3,7 +3,7 @@ import { ArrowLeftRight, ArrowUpRight, Link2, Rows3 } from 'lucide-react'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { boundaryInStage, boundaryEntries, type BoundaryEntry } from '@/domain/boundary'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
-import { softChipColors, STAGE_COLUMN, STAGE_DOT, tintOn, BOUNDARY_WORKFLOW_HEADER } from '@/lib/colors'
+import { cardTypeColors, softChipColors, STAGE_COLUMN, STAGE_DOT, tintOn, BOUNDARY_WORKFLOW_HEADER } from '@/lib/colors'
 import { detailFor, leafMinWidth, type BoardDetail } from '@/domain/boardDetail'
 import { activeFilterCount } from '@/domain/filters'
 import { announce } from '@/lib/announce'
@@ -16,6 +16,7 @@ import { initiativeTypeById, isInitiativeItem, NONE_TYPE_ID } from '@/domain/boa
 import { cellFloor, columnPage, LANE_COUNT, LANE_HEAD, laneName, LANE_TITLE, MINI_HEAD, MINI_ROW, PAGED_SCROLL } from './board/LaneBox'
 import { FlowStrip, StripScope } from './board/ColumnStrip'
 import { FlowScrollHint } from './board/FlowScrollHint'
+import { CardHeader, CompactTypeAccent } from './CardParts'
 import { MiniHoverCard } from './MiniHoverCard'
 import type { IssueType, Item } from '@/domain/types'
 
@@ -151,10 +152,12 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
   const identityOf = (item: Item) => {
     if (isInitiativeItem(item, issueTypes)) {
       const kind = initiativeTypeById(boards, item.initiativeTypeId)
-      return kind ? { name: kind.name, color: kind.color } : undefined
+      return kind ? { name: kind.name, color: kind.color, icon: kind.icon, role: 'Kind' as const } : undefined
     }
     const type = typeOf(item.typeId)
-    return type.id === NONE_TYPE_ID ? undefined : { name: type.name, color: type.color }
+    return type.id === NONE_TYPE_ID
+      ? undefined
+      : { name: type.name, color: type.color, icon: type.icon, role: 'Type' as const }
   }
 
   return (
@@ -288,8 +291,8 @@ function BoundaryCard({
 }: {
   entry: BoundaryEntry
   homeBoard: string
-  /** The badge's name and colour: the card's type or the initiative's kind; none when absent. */
-  identity?: { name: string; color: string }
+  /** The band's name, colour and icon: the card's type or the initiative's kind; none when absent. */
+  identity?: { name: string; color: string; icon?: string; role: 'Type' | 'Kind' }
   selected: boolean
   detail: BoardDetail
   /** A pick mode is open on the board; this card is not one of that edge's choices. */
@@ -308,12 +311,6 @@ function BoundaryCard({
   const chip = identity ? softChipColors(identity.color) : undefined
   const chipStyle = identity && chip ? { backgroundColor: chip.background, color: chip.color, borderColor: tintOn(identity.color, 0.32) } : undefined
   const namePart = identity ? ` — ${identity.name}` : ''
-  // The same recede a card wears when it is not a choice in a pick mode.
-  const dimCls = dimmed ? 'opacity-40 saturate-50' : ''
-  const cardBorder = 'border-slate-300/80'
-  const dependents = expanded ? entry.dependents : entry.dependents.slice(0, 3)
-  const hidden = entry.dependents.length - dependents.length
-
   const select = () => {
     // A pick mode is open and this card is not one of its choices: a press here is not a press.
     if (dimmed) return
@@ -328,6 +325,38 @@ function BoundaryCard({
     const first = entry.dependents[0]
     if (first) reveal(`[data-card-id="${first.id}"]`)
   }
+  const openAction = (
+    <>
+      {selected && <LinkedBadge />}
+      <button
+        onClick={(event) => {
+          event.stopPropagation()
+          if (dimmed) return
+          openItem(entry.dependency.id)
+        }}
+        className="ml-auto flex shrink-0 items-center gap-0.5 rounded-md px-1 py-px pointer-coarse:min-h-6 text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+        title={`Open ${entry.dependency.title} on ${homeBoard}`}
+      >
+        Open <ArrowUpRight size={11} className="shrink-0" />
+      </button>
+    </>
+  )
+  const identityHeader = identity ? (
+    <CardHeader
+      label={identity.name}
+      color={identity.color}
+      icon={identity.icon}
+      role={identity.role}
+      right={openAction}
+      attrs={{ 'data-boundary-type': '', 'data-boundary-accent': '' }}
+    />
+  ) : null
+  const identityCap = identity ? cardTypeColors(identity.color).cap : undefined
+  // The same recede a card wears when it is not a choice in a pick mode.
+  const dimCls = dimmed ? 'opacity-40 saturate-50' : ''
+  const cardBorder = 'border-slate-200'
+  const dependents = expanded ? entry.dependents : entry.dependents.slice(0, 3)
+  const hidden = entry.dependents.length - dependents.length
 
   const dependentCount = `${entry.dependents.length} card${entry.dependents.length === 1 ? '' : 's'}`
 
@@ -354,7 +383,7 @@ function BoundaryCard({
           <p className="mt-1 text-micro text-slate-600">On {homeBoard}</p>
 
           <div className="mt-2 border-t border-slate-200 pt-1.5">
-            <p className="text-micro font-semibold uppercase tracking-wide text-slate-500">
+            <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">
               Waited on by {dependentCount}
             </p>
             <p className="mt-0.5 text-micro text-slate-700">
@@ -434,7 +463,7 @@ function BoundaryCard({
         onBlur={dimmed ? undefined : closeHover}
         className={cn(
           '@container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border bg-surface pr-1.5 text-left shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 pointer-coarse:min-h-[40px]',
-          identity ? 'pl-3' : 'pl-2.5',
+          identity?.icon ? 'pl-0' : identity ? 'pl-3' : 'pl-2.5',
           cardBorder,
           selected
             ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -443,14 +472,20 @@ function BoundaryCard({
           dimCls,
         )}
       >
-        {identity && (
+        {identity?.icon ? (
+          <CompactTypeAccent
+            color={identity.color}
+            icon={identity.icon}
+            attrs={{ 'data-boundary-accent': '' }}
+          />
+        ) : identity ? (
           <span
             aria-hidden
             data-boundary-accent
             className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]"
-            style={{ backgroundColor: identity.color }}
+            style={{ backgroundColor: identityCap }}
           />
-        )}
+        ) : null}
         <span className="min-w-0 flex-1 truncate text-meta font-semibold leading-tight text-slate-900">
           {entry.dependency.title}
         </span>
@@ -471,7 +506,7 @@ function BoundaryCard({
         data-boundary-state={entry.state}
         onClick={select}
         className={cn(
-          'relative cursor-pointer overflow-hidden rounded-lg border bg-surface px-2 pb-2 pt-3 shadow-xs transition hover:shadow-sm',
+          'relative cursor-pointer overflow-hidden rounded-lg border bg-surface pb-2 shadow-xs transition hover:shadow-sm',
           cardBorder,
           selected
             ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -479,57 +514,30 @@ function BoundaryCard({
           dimCls,
         )}
       >
-        {identity && (
-          <span
-            aria-hidden
-            data-boundary-accent
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]"
-            style={{ backgroundColor: identity.color }}
-          />
-        )}
-        <div className="flex items-center gap-1.5">
-          {identity && (
-            <span
-              data-boundary-type
-              className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
-              style={chipStyle}
-            >
-              {identity.name}
-            </span>
-          )}
-          {selected && <LinkedBadge />}
+        {identityHeader}
+        <div className={cn('px-3', identity ? 'pt-2' : 'pt-2.5')}>
+          {!identity && <div className="flex items-center gap-1.5">{openAction}</div>}
+
           <button
             onClick={(event) => {
               event.stopPropagation()
-              if (dimmed) return
-              openItem(entry.dependency.id)
+              select()
             }}
-            className="ml-auto flex shrink-0 items-center gap-0.5 rounded-md px-1 py-px pointer-coarse:min-h-6 text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-            title={`Open ${entry.dependency.title} on ${homeBoard}`}
+            aria-pressed={selected}
+            className="mt-0.5 w-full rounded-md pointer-coarse:min-h-6 text-left text-meta font-semibold leading-snug text-slate-900 outline-none transition hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+            title={selected ? 'Clear the highlight' : 'Show the cards on this board that wait on it'}
           >
-            Open <ArrowUpRight size={11} className="shrink-0" />
+            <span className="line-clamp-2">{entry.dependency.title}</span>
           </button>
-        </div>
 
-        <button
-          onClick={(event) => {
-            event.stopPropagation()
-            select()
-          }}
-          aria-pressed={selected}
-          className="mt-0.5 w-full rounded-md pointer-coarse:min-h-6 text-left text-meta font-semibold leading-snug text-slate-900 outline-none transition hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
-          title={selected ? 'Clear the highlight' : 'Show the cards on this board that wait on it'}
-        >
-          <span className="line-clamp-2">{entry.dependency.title}</span>
-        </button>
-
-        <div className="mt-1 flex flex-wrap items-center gap-1">
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-700" title={`This dependency sits on ${homeBoard}`}>
-            {homeBoard}
-          </span>
-          <span className="rounded-full bg-surface px-2 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200" title={entry.dependents.map((d) => d.title).join(', ')}>
-            Waited on by {dependentCount}
-          </span>
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-700" title={`This dependency sits on ${homeBoard}`}>
+              {homeBoard}
+            </span>
+            <span className="rounded-full bg-surface px-2 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200" title={entry.dependents.map((d) => d.title).join(', ')}>
+              Waited on by {dependentCount}
+            </span>
+          </div>
         </div>
       </article>
     )
@@ -547,7 +555,7 @@ function BoundaryCard({
       // card that can only be selected with a pointer is half a control.
       onClick={select}
       className={cn(
-        'relative cursor-pointer overflow-hidden rounded-lg border bg-surface px-2.5 pb-2.5 pt-3 shadow-sm transition hover:shadow-md',
+        'relative cursor-pointer overflow-hidden rounded-lg border bg-surface pb-2.5 shadow-sm transition hover:shadow-md',
         cardBorder,
         selected
           ? 'outline-2 outline-solid outline-offset-[-2px] outline-slate-900 shadow-lg'
@@ -555,104 +563,78 @@ function BoundaryCard({
         dimCls,
       )}
     >
-      {identity && (
-        <span
-          aria-hidden
-          data-boundary-accent
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]"
-          style={{ backgroundColor: identity.color }}
-        />
-      )}
-      <div className="flex items-center gap-1.5">
-        {identity && (
-          <span
-            data-boundary-type
-            className="shrink-0 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
-            style={chipStyle}
-          >
-            {identity.name}
-          </span>
-        )}
-        {selected && <LinkedBadge />}
-        <button
-          onClick={(event) => {
-            event.stopPropagation()
-            openItem(entry.dependency.id)
-          }}
-          className="ml-auto flex shrink-0 items-center gap-0.5 rounded-md px-1 py-px pointer-coarse:min-h-6 text-micro font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-          title={`Open ${entry.dependency.title} on ${homeBoard}`}
-        >
-          Open <ArrowUpRight size={11} className="shrink-0" />
-        </button>
-      </div>
+      {identityHeader}
+      <div className={cn('px-3', identity ? 'pt-2' : 'pt-2.5')}>
+        {!identity && <div className="flex items-center gap-1.5">{openAction}</div>}
 
-      <h3 id={`boundary-${entry.dependency.id}`} className="mt-0.5">
-        <button
-          onClick={(event) => {
-            // The card's own click is the same act; stopping here would be pointless, but the
-            // button must not fire it twice.
-            event.stopPropagation()
-            select()
-          }}
-          aria-pressed={selected}
-          className="w-full rounded-md pointer-coarse:min-h-6 text-left text-meta font-semibold leading-snug text-slate-900 outline-none transition hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
-          title={selected ? 'Clear the highlight' : 'Show the cards on this board that wait on it'}
-        >
-          <span className="line-clamp-2">{entry.dependency.title}</span>
-        </button>
-      </h3>
-
-      <div className="mt-1 flex flex-wrap items-center gap-1">
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-700" title={`This dependency sits on ${homeBoard}`}>
-          {homeBoard}
-        </span>
-      </div>
-
-      {/* Which of this board's cards wait on it — named, each a way in. "opens/focuses that card". */}
-      <div className="mt-2 border-t border-slate-200 pt-1.5">
-        <p className="text-micro font-semibold uppercase tracking-wide text-slate-500">
-          {entry.dependents.length === 1 ? 'Waited on by' : `Waited on by ${entry.dependents.length} cards`}
-        </p>
-        <ul className="mt-1 space-y-0.5">
-          {dependents.map((dependent) => (
-            <li key={dependent.id}>
-              <button
-                onClick={(event) => {
-                  event.stopPropagation()
-                  if (dimmed) return
-                  openItem(dependent.id)
-                }}
-                className="flex w-full items-center gap-1 rounded-md pointer-coarse:min-h-6 text-left text-micro text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
-                title={`Open ${dependent.title}`}
-              >
-                <Rows3 size={10} className="shrink-0 text-slate-400" />
-                <span className="min-w-0 truncate">{dependent.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {hidden > 0 && (
+        <h3 id={`boundary-${entry.dependency.id}`} className="mt-0.5">
           <button
             onClick={(event) => {
+              // The card's own click is the same act; stopping here would be pointless, but the
+              // button must not fire it twice.
               event.stopPropagation()
-              if (dimmed) return
-              setExpanded(true)
+              select()
             }}
-            className="mt-0.5 text-micro font-medium text-indigo-700 hover:underline pointer-coarse:min-h-6"
+            aria-pressed={selected}
+            className="w-full rounded-md pointer-coarse:min-h-6 text-left text-meta font-semibold leading-snug text-slate-900 outline-none transition hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+            title={selected ? 'Clear the highlight' : 'Show the cards on this board that wait on it'}
           >
-            +{hidden} more
+            <span className="line-clamp-2">{entry.dependency.title}</span>
           </button>
-        )}
-      </div>
+        </h3>
 
-      <div className="mt-1.5 flex items-center gap-1 border-t border-slate-200 pt-1.5 text-micro text-slate-600">
-        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[entry.stage])} />
-        <span className="shrink-0 font-semibold text-slate-700">{STAGE_LABELS[entry.stage]}</span>
-        <span className="ml-auto">read-only</span>
-        {/* The affordance, not a second control: the card and its name are the control. */}
-        <span className={cn('shrink-0', selected ? 'font-semibold text-slate-900' : 'text-slate-500')}>
-          · {selected ? 'showing its cards' : 'click to show its cards'}
-        </span>
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-700" title={`This dependency sits on ${homeBoard}`}>
+            {homeBoard}
+          </span>
+        </div>
+
+        {/* Which of this board's cards wait on it — named, each a way in. "opens/focuses that card". */}
+        <div className="mt-2 border-t border-slate-200 pt-1.5">
+          <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">
+            {entry.dependents.length === 1 ? 'Waited on by' : `Waited on by ${entry.dependents.length} cards`}
+          </p>
+          <ul className="mt-1 space-y-0.5">
+            {dependents.map((dependent) => (
+              <li key={dependent.id}>
+                <button
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    if (dimmed) return
+                    openItem(dependent.id)
+                  }}
+                  className="flex w-full items-center gap-1 rounded-md pointer-coarse:min-h-6 text-left text-micro text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                  title={`Open ${dependent.title}`}
+                >
+                  <Rows3 size={10} className="shrink-0 text-slate-600" />
+                  <span className="min-w-0 truncate">{dependent.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {hidden > 0 && (
+            <button
+              onClick={(event) => {
+                event.stopPropagation()
+                if (dimmed) return
+                setExpanded(true)
+              }}
+              className="mt-0.5 text-micro font-medium text-indigo-700 hover:underline pointer-coarse:min-h-6"
+            >
+              +{hidden} more
+            </button>
+          )}
+        </div>
+
+        <div className="mt-1.5 flex items-center gap-1 border-t border-slate-200 pt-1.5 text-micro text-slate-600">
+          <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[entry.stage])} />
+          <span className="shrink-0 font-semibold text-slate-700">{STAGE_LABELS[entry.stage]}</span>
+          <span className="ml-auto">read-only</span>
+          {/* The affordance, not a second control: the card and its name are the control. */}
+          <span className={cn('shrink-0', selected ? 'font-semibold text-slate-900' : 'text-slate-600')}>
+            · {selected ? 'showing its cards' : 'click to show its cards'}
+          </span>
+        </div>
       </div>
     </article>
   )

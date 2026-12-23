@@ -181,6 +181,95 @@ export function softChipColors(hex: string): { background: string; color: string
 }
 
 /**
+ * Card type tokens for the **Soft Tint + Cap** card face.
+ *
+ * A card's type is a 4px saturated cap over a softly tinted header strip, not a solid dark
+ * band. The known workspace swatches carry the exact token values from the design guide; any
+ * other custom colour derives the same shape (a saturated cap, a pale wash, a hairline and
+ * contrast-safe text and icon) so a workspace can choose any hue without losing legibility.
+ */
+export interface CardTypeColors {
+  /** The 4px accent cap at the top edge. */
+  cap: string
+  /** The tinted header strip's background. */
+  header: string
+  /** The hairline at the bottom of the header strip. */
+  headerBorder: string
+  /** The uppercase type label. */
+  text: string
+  /** The type's optional icon. */
+  icon: string
+}
+
+interface CardTypeColorsHex {
+  cap: string
+  header: string
+  headerBorder: string
+  text: string
+  icon: string
+}
+
+const CARD_TYPE_TOKENS: Record<string, CardTypeColorsHex> = {
+  '#0ea5e9': { cap: '#0284c7', header: '#f0f9ff', headerBorder: '#e0f2fe', text: '#0c4a6e', icon: '#0369a1' },
+  '#64748b': { cap: '#64748b', header: '#f2f6fa', headerBorder: '#e2e8f0', text: '#334155', icon: '#334155' },
+  '#f43f5e': { cap: '#e11d48', header: '#fff1f2', headerBorder: '#ffe4e6', text: '#881337', icon: '#be123c' },
+  '#f59e0b': { cap: '#d97706', header: '#fffbeb', headerBorder: '#fef3c7', text: '#78350f', icon: '#b45309' },
+}
+
+/** Mix a hue toward ink or paper until its words clear the target contrast on a ground. */
+function readableOn(hex: string, ground: string, toward: string, target: number): string {
+  for (let amount = 0; amount <= 1; amount += 0.05) {
+    const color = mix(hex, toward, amount)
+    if (contrastRatio(color, ground) >= target) return color
+  }
+  return toward
+}
+
+function cardTypeLight(hex: string): CardTypeColorsHex {
+  const known = CARD_TYPE_TOKENS[hex.toLowerCase()]
+  if (known) return known
+  const header = tintOnHex(hex, 0.065)
+  return {
+    cap: chipColors(hex).background,
+    header,
+    headerBorder: tintOnHex(hex, 0.15),
+    text: readableOn(hex, header, '#000000', 7.5),
+    icon: readableOn(hex, header, '#000000', 4.8),
+  }
+}
+
+function cardTypeDark(hex: string): CardTypeColorsHex {
+  const header = tintOnHex(hex, 0.18, DARK_SURFACE)
+  return {
+    cap: mix(hex, '#ffffff', 0.08),
+    header,
+    headerBorder: tintOnHex(hex, 0.32, DARK_SURFACE),
+    text: readableOn(hex, header, '#ffffff', 7.5),
+    icon: readableOn(hex, header, '#ffffff', 4.8),
+  }
+}
+
+/** The Soft Tint + Cap colours for a card type, with a light and dark answer. */
+export function cardTypeColors(hex: string): CardTypeColors {
+  const light = cardTypeLight(hex)
+  const dark = cardTypeDark(hex)
+  return {
+    cap: themed(light.cap, dark.cap),
+    header: themed(light.header, dark.header),
+    headerBorder: themed(light.headerBorder, dark.headerBorder),
+    text: themed(light.text, dark.text),
+    icon: themed(light.icon, dark.icon),
+  }
+}
+
+/** The Unowned status pill: amber wash, stronger border and dark amber ink. */
+export const UNOWNED_STATUS_STYLE = {
+  backgroundColor: themed('#fef3c7', tintOnHex('#f59e0b', 0.22, DARK_SURFACE)),
+  borderColor: themed('#fcd34d', tintOnHex('#f59e0b', 0.5, DARK_SURFACE)),
+  color: themed('#78350f', '#fde68a'),
+}
+
+/**
  * The colours a tag is given when it is created from an item rather than from board settings.
  *
  * Somebody who types a new tag is mid-thought and should not have to choose a colour; but every

@@ -183,16 +183,52 @@ task-master list            # terminal 2
   start of a description line stays the heading shortcut. Search reads the chip labels, never the
   stored ids.
 - **Issue types are labels + colour + an optional icon.** The icon is a key into the curated set
-  (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour; absent or unknown draws
-  nothing, and it affects nothing derived. Columns come from a board's lane tree, never from
-  the type. Never add a lifecycle to `IssueType`. A vocabulary mark with an icon draws the icon in
-  its colour in place of the colour dot — card types, initiative kinds and tags never show both
-  the dot and the icon (`VocabularyMark`), and a missing or unknown icon falls back to the dot.
+  (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour in menus, or in the
+  header strip's icon tone on a card face; absent or unknown draws nothing, and it affects nothing
+  derived. Columns come from a board's lane tree, never from the type. Never add a lifecycle to
+  `IssueType`. A vocabulary mark with an icon draws the icon in its colour in place of the colour
+  dot — card types, initiative kinds and tags never show both the dot and the icon
+  (`VocabularyMark`), and a missing or unknown icon falls back to the dot.
 - **Vocabulary colours come from one named palette.** `VOCABULARY_SWATCHES` is the shared set of
   eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
   Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — offered for workflow marks, card types,
   initiative kinds and tags; `nextUnusedColor` walks it. A colour is a value only and never derives
   status, rollup or metrics.
+- **An initiative kind carries an optional icon like a card type.** `InitiativeType.icon` is a key
+  into the same curated set, chosen and cleared from the same `TypeIconSelect` beside the colour on
+  the **Initiatives** tab (row and creation form) and in a template's kind list. It is drawn in the
+  kind's colour in the kind header strip on initiative cards, in the Compact left accent slice, in
+  boundary identities, in the drawer's Kind picker and the card-menu Kind flyouts, replacing the
+  colour dot; absent or unknown draws the dot (a kindless initiative draws no Compact accent). It is carried through board templates and stored on both
+  `board_initiative_types.icon` and `template_initiative_types.icon`; it derives nothing.
+- **A card's type is a 4px cap over a soft-tinted header strip.** `cardTypeColors` turns a type
+  or kind colour into a saturated `4px` cap, a pale tinted strip background, a `1px` hairline,
+  and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
+  tokens: sky, slate, rose and amber). The strip carries the `15px` icon and `11px` bold uppercase
+  name on the left, wrapping rather than truncating. The strip is `28px` high at Full and `24px`
+  at Summary, keeping Summary tighter. On Full a card's right slot holds at most one
+  status pill (`Blocked` in solid rose-600 or `Unowned` in amber-100/amber-300/amber-900, or the
+  first warning) and one `20px` priority square with a border matching the header tint; any
+  further warnings sit in a secondary row in the body. `Waiting on N` sits on the parent row in
+  the body, never in the strip. Type None draws no cap or tint; a bare header row holds marks
+  if the card has any. Initiative kinds and external dependency identities use the same cap and
+  strip, while Compact embeds the card's coloured type icon (or an initiative's kind icon) in a
+  soft-tint left accent slice under its 4px cap (no words) and Mini keeps its colour tile.
+- **A blocked card keeps its type channel and a white body.** Blocked SHALL NOT replace the type
+  cap or tint: the outer border shifts to rose-300 (`#fda4af`) and the header hairline to rose-200
+  (`#fecdd3`), while the card body and footer stay white. Only the **BLOCKED** pill and the blocker
+  callout (rose-50 fill, rose-200 border, `px-2 py-1.5`) carry the rose tint; the callout header is bold
+  uppercase micro and its reason is meta step. No other warning pill is drawn on a blocked card.
+- **Full card body and foot.** The Full card body has `8px` top/bottom padding (`12px` sides) and
+  a `6px` vertical gap: title (`text-title` semibold), parent lineage with the right-aligned
+  dependency pill, blocker callout (`px-2 py-1.5`), secondary warnings, and a meta row with tags
+  and sub-task progress at the left and `24px` assignee avatars at `gap-1` (4px, never
+  overlapping) on the right. Its footer is a white hairline band (`border-t border-slate-100`,
+  `pt-1.5 pb-2`) for due date, link, lane age and Done; the tickable exit-criteria checklist stays
+  below the footer with the same `pt-1.5 pb-2` spacing. Summary's title row uses `4px` top and
+  bottom padding so the title sits higher between the header and footer. Wide initiative cards use
+  the same tight body and footer spacing and keep their tags and people in the footer band beneath
+  the progress reading. The drawer's own utility-row type chip is separate and stays.
 - **A board's lanes are recursive trees, one per flow.** A flow is a record (`BoardFlow`) — id,
   board, kind, name, order — and a lane names its flow (`flowId`). A board has **exactly one
   initiatives flow** and **one or more cards flows**; a lane belongs to exactly one of them. A

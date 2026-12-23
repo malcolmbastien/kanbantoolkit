@@ -709,7 +709,7 @@ export interface Actions {
    */
   promoteToInitiative: (itemId: string) => boolean
   /** A board's own vocabulary for its initiatives. None is not an entry here — it is absence. */
-  addInitiativeType: (boardId: string, name: string, color: string) => void
+  addInitiativeType: (boardId: string, name: string, color: string, icon?: string) => void
   updateInitiativeType: (boardId: string, id: string, patch: Partial<InitiativeType>) => void
   /**
    * Remove a kind. **Refused while any initiative still carries it** — refused rather than
@@ -2599,7 +2599,7 @@ export const useStore = create<Store>()(
         })
       },
 
-      addInitiativeType: (boardId, name, color) => {
+      addInitiativeType: (boardId, name, color, icon) => {
         const trimmed = name.trim()
         // Nothing may be called None: None is the *absence* of a kind, so a kind with that name
         // would be a second thing meaning the same, and the picker could not tell them apart.
@@ -2607,7 +2607,13 @@ export const useStore = create<Store>()(
         set({
           boards: get().boards.map((b) =>
             b.id === boardId
-              ? { ...b, initiativeTypes: [...(b.initiativeTypes ?? []), { id: uid(), name: trimmed, color }] }
+              ? {
+                  ...b,
+                  initiativeTypes: [
+                    ...(b.initiativeTypes ?? []),
+                    { id: uid(), name: trimmed, color, ...(icon ? { icon } : {}) },
+                  ],
+                }
               : b,
           ),
         })

@@ -36,7 +36,7 @@ import { useDialogFocus } from '@/lib/useDialogFocus'
 import type { BoardTemplate, InitiativeType, TemplateLane } from '@/domain/types'
 import { VocabularySaveError } from './VocabularySaveError'
 import { ColorSwatches } from './ColorSwatches'
-import { VocabularyMark } from './TypeIcon'
+import { TypeIconSelect, VocabularyMark } from './TypeIcon'
 
 /**
  * A template, read-only or editable.
@@ -81,6 +81,7 @@ export function TemplateEditor({
   const [newTypeColor, setNewTypeColor] = useState('#8b5cf6')
   const [newKindName, setNewKindName] = useState('')
   const [newKindColor, setNewKindColor] = useState('#0ea5e9')
+  const [newKindIcon, setNewKindIcon] = useState<string | undefined>(undefined)
   const dialogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -196,8 +197,9 @@ export function TemplateEditor({
   const addKind = () => {
     const name = newKindName.trim()
     if (!name || /^none$/i.test(name)) return
-    setKinds([...kinds, { id: uid(), name, color: newKindColor }])
+    setKinds([...kinds, { id: uid(), name, color: newKindColor, ...(newKindIcon ? { icon: newKindIcon } : {}) }])
     setNewKindName('')
+    setNewKindIcon(undefined)
   }
 
   const updateKind = (id: string, p: Partial<InitiativeType>) => {
@@ -425,6 +427,13 @@ export function TemplateEditor({
                         label={`${kind.name} colour`}
                         size="sm"
                       />
+                      <TypeIconSelect
+                        value={kind.icon}
+                        onChange={(icon) => updateKind(kind.id, { icon })}
+                        label={`${kind.name} kind`}
+                        accent={kind.color}
+                        size="sm"
+                      />
                       <InlineEdit
                         value={kind.name}
                         onSave={(name) => name.trim() && updateKind(kind.id, { name: name.trim() })}
@@ -444,6 +453,13 @@ export function TemplateEditor({
                   ))}
                   <div className="flex items-center gap-1 pt-0.5">
                     <ColorSwatches value={newKindColor} onChange={setNewKindColor} label="New kind colour" size="sm" />
+                    <TypeIconSelect
+                      value={newKindIcon}
+                      onChange={setNewKindIcon}
+                      label="New kind"
+                      accent={newKindColor}
+                      size="sm"
+                    />
                     <input
                       value={newKindName}
                       onChange={(e) => setNewKindName(e.target.value)}
@@ -473,7 +489,7 @@ export function TemplateEditor({
                       key={kind.id}
                       className="inline-flex items-center gap-1 rounded border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                     >
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: kind.color }} />
+                      <VocabularyMark icon={kind.icon} color={kind.color} size={11} dotClassName="h-2 w-2" />
                       {kind.name}
                     </span>
                   ))}

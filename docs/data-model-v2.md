@@ -8,6 +8,7 @@
 
 ```
 IssueType  { id, name, color, icon? }                       # custom card types, editable in-app
+InitiativeType { id, name, color, icon? }                   # a board's own initiative kinds
 Tag        { id, name, color, icon? }                       # board vocabulary, optional icon
 Board      { id, name, band: team|program|portfolio, description,
              linkedBoardIds?, initiativeTypes?, tags?, ... }

@@ -92,7 +92,7 @@ const GLYPHS: Record<string, LucideIcon> = {
 }
 
 /**
- * A card type's icon, beside its name.
+ * A vocabulary label's icon, beside its name.
  *
  * Absent or unknown draws nothing — no placeholder, no broken glyph — which is also the answer
  * for a workspace written by a build with a longer list: its label reads exactly as it did before.
@@ -177,7 +177,8 @@ const WIDTH = 190
 const HEIGHT = 252
 
 /**
- * The icon choice for a card type: none, or one glyph from the curated set, behind a popover.
+ * The icon choice for a card type, initiative kind or tag: none, or one glyph from the curated set,
+ * behind a popover.
  *
  * The trigger states the current choice — the glyph in the type's colour, or the dash that
  * already means "no icon" elsewhere — and the panel follows it in the DOM, as `ColorSwatches`

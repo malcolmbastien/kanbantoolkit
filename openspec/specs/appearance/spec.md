@@ -131,7 +131,7 @@ white on that fill.
 #### Scenario: A type and a tag
 
 - **WHEN** a card of a blue type with a red tag is drawn dark
-- **THEN** its type chip is blue and its tag is red, and both meet the contrast floor
+- **THEN** its type cap and header strip are blue and its tag is red, and both meet the contrast floor
 
 ### Requirement: The dark theme lifts cards clear of their columns
 

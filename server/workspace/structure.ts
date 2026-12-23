@@ -204,9 +204,17 @@ export async function writeDesign(
     })
     for (const [position, kind] of (board.initiativeTypes ?? []).entries()) {
       statements.push({
-        sql: `INSERT OR REPLACE INTO board_initiative_types (workspace_id, board_id, id, name, color, position)
-              VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
-        params: [workspaceId, board.id, kind.id, kind.name, kind.color, position],
+        sql: `INSERT OR REPLACE INTO board_initiative_types (workspace_id, board_id, id, name, color, icon, position)
+              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+        params: [
+          workspaceId,
+          board.id,
+          kind.id,
+          kind.name,
+          kind.color,
+          isTypeIconKey(kind.icon) ? kind.icon : null,
+          position,
+        ],
       })
     }
     for (const [position, tag] of (board.tags ?? []).entries()) {

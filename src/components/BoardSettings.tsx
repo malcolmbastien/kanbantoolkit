@@ -80,6 +80,7 @@ export function BoardSettings() {
   const [newTypeColor, setNewTypeColor] = useState(() => nextUnusedColor(issueTypes.map((t) => t.color)))
   const [newKindName, setNewKindName] = useState('')
   const [newKindColor, setNewKindColor] = useState(() => nextUnusedColor(kinds.map((k) => k.color)))
+  const [newKindIcon, setNewKindIcon] = useState<string | undefined>(undefined)
   const [newTagName, setNewTagName] = useState('')
   const [newTagColor, setNewTagColor] = useState('#64748b')
   const [newTagIcon, setNewTagIcon] = useState<string | undefined>(undefined)
@@ -185,14 +186,16 @@ export function BoardSettings() {
   const addKind = () => {
     const name = newKindName.trim()
     if (!name) return
-    addInitiativeType(board.id, name, newKindColor)
+    addInitiativeType(board.id, name, newKindColor, newKindIcon)
     setNewKindName('')
+    setNewKindIcon(undefined)
     setCreatingKind(false)
   }
 
   const cancelKind = () => {
     setCreatingKind(false)
     setNewKindName('')
+    setNewKindIcon(undefined)
   }
 
   const addType = () => {
@@ -594,6 +597,13 @@ export function BoardSettings() {
                         label={`${k.name} colour`}
                         size="md"
                       />
+                      <TypeIconSelect
+                        value={k.icon}
+                        onChange={(icon) => updateInitiativeType(board.id, k.id, { icon })}
+                        label={`${k.name} kind`}
+                        accent={k.color}
+                        size="md"
+                      />
                       <input
                         value={k.name}
                         onChange={(e) => updateInitiativeType(board.id, k.id, { name: e.target.value })}
@@ -624,6 +634,12 @@ export function BoardSettings() {
               {creatingKind ? (
                 <div className="mt-2 flex items-center gap-1">
                   <ColorSwatches value={newKindColor} onChange={setNewKindColor} label="New kind colour" />
+                  <TypeIconSelect
+                    value={newKindIcon}
+                    onChange={setNewKindIcon}
+                    label="New kind"
+                    accent={newKindColor}
+                  />
                   <input
                     value={newKindName}
                     onChange={(e) => setNewKindName(e.target.value)}

@@ -25,7 +25,10 @@ async function face(page: import('@playwright/test').Page, id: string) {
       title: box([...card.querySelectorAll('div')].find((d) => d.textContent?.trim() === 'Rebuild the signup form') ?? null),
       subtasks: box(card.querySelector('[title^="Sub-tasks"]')),
       age: box(card.querySelector('[title$="days in this lane"]')),
-      people: box(card.querySelector('[class*="-space-x-"]')),
+      people: box(card.querySelector('[data-card-people]')),
+      meta: box(card.querySelector('[data-card-meta-row]')),
+      cap: box(card.querySelector('[data-card-type-cap]')),
+      strip: box(card.querySelector('[data-card-type-strip]')),
       // Anything a reader could press *on the roll-up itself*: there must be nothing, and the line
       // itself must not be the control.
       control:
@@ -35,7 +38,7 @@ async function face(page: import('@playwright/test').Page, id: string) {
   })
 }
 
-test('the roll-up sits under the title, and the foot keeps its measurements', async ({ page }) => {
+test('the roll-up sits under the title, the meta row keeps progress and people, and the foot keeps its facts', async ({ page }) => {
   await openBoard(page)
 
   // The seeded card that has all of them: a parent, sub-tasks, a lane age and an assignee.
@@ -51,10 +54,10 @@ test('the roll-up sits under the title, and the foot keeps its measurements', as
   // …and nothing on it is a control.
   expect(shape.control, 'the roll-up holds nothing to press').toBeNull()
 
-  // The foot is one row: the three measurements line up with each other, and keep to themselves.
-  const tops = [shape.subtasks!.top, shape.age!.top, shape.people!.top]
-  expect(Math.max(...tops) - Math.min(...tops), 'the foot is one row of measurements').toBeLessThanOrEqual(8)
-  expect(shape.rollup!.bottom, 'the roll-up stays out of the foot row').toBeLessThanOrEqual(Math.min(...tops))
+  // Sub-task progress and people share the meta row; the lane age stays in the footer beneath it.
+  expect(Math.abs(shape.subtasks!.top - shape.people!.top), 'progress and people share a row').toBeLessThanOrEqual(8)
+  expect(shape.age!.top, 'the foot sits below the meta row').toBeGreaterThanOrEqual(shape.meta!.bottom)
+  expect(shape.rollup!.bottom, 'the roll-up stays above the meta row').toBeLessThanOrEqual(shape.meta!.top)
 })
 
 test('a card title is the largest text on the card face at every detail level', async ({ page }) => {
@@ -71,31 +74,31 @@ test('a card title is the largest text on the card face at every detail level', 
   await expect(title()).toHaveCSS('font-size', '13px')
 })
 
-test('tags sit at the left of the Full card footer', async ({ page }) => {
+test('tags sit at the left of the Full card’s meta row', async ({ page }) => {
   await openBoard(page)
   const card = page.locator('[data-card-id="st-enterprise-sso"]')
-  const footer = card.locator('[data-card-footer]')
-  const tags = footer.locator('[title^="Tag:"]')
+  const meta = card.locator('[data-card-meta-row]')
+  const tags = meta.locator('[title^="Tag:"]')
   await expect(tags).toHaveCount(2)
   await expect(card.locator('[title^="Tag:"]')).toHaveCount(2)
-  const footerBox = (await footer.boundingBox())!
+  const metaBox = (await meta.boundingBox())!
   const firstTag = (await tags.first().boundingBox())!
-  expect(firstTag.x, 'the first tag sits at the footer’s left edge').toBeGreaterThanOrEqual(footerBox.x)
-  expect(firstTag.x - footerBox.x).toBeLessThanOrEqual(16)
-  expect(firstTag.y).toBeGreaterThanOrEqual(footerBox.y)
-  expect(firstTag.y + firstTag.height).toBeLessThanOrEqual(footerBox.y + footerBox.height)
+  expect(firstTag.x, 'the first tag sits at the meta row’s left edge').toBeGreaterThanOrEqual(metaBox.x)
+  expect(firstTag.x - metaBox.x).toBeLessThanOrEqual(16)
+  expect(firstTag.y).toBeGreaterThanOrEqual(metaBox.y)
+  expect(firstTag.y + firstTag.height).toBeLessThanOrEqual(metaBox.y + metaBox.height)
 
-  // The wide initiative card puts its tags in the same left-foot slot.
+  // The wide initiative card still puts its tags in the left-foot slot.
   await page.goto('/app?board=b-nova')
   const initiative = page.locator('[data-workflow="initiatives"] [data-card-id="init-identity"]')
   await expect(initiative.locator('[data-card-footer] [title="Tag: security"]')).toBeVisible()
   await expect(initiative.locator('[title="Tag: security"]')).toHaveCount(1)
 })
 
-test('sub-tasks are the first fact in the card footer', async ({ page }) => {
+test('sub-tasks are the first fact in the Full card’s meta row', async ({ page }) => {
   await openBoard(page)
-  const footer = page.locator('[data-card-id="st-payment-retries"] [data-card-footer]')
-  const order = await footer.evaluate((el) => {
+  const meta = page.locator('[data-card-id="st-payment-retries"] [data-card-meta-row]')
+  const order = await meta.evaluate((el) => {
     const row = el.firstElementChild
     return row ? [...row.children].map((child) => child.getAttribute('title') ?? child.textContent?.trim() ?? '') : []
   })
@@ -209,18 +212,173 @@ test('a column header wears its stage colour', async ({ page }) => {
   expect(await dev.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
 })
 
-test('a Done card wears a thin green edge, a quiet ground and a footer band', async ({ page }) => {
+test('a Done card keeps its green edge and its type cap and tinted header strip', async ({ page }) => {
   await openBoard(page)
   const card = page.locator('[data-card-id="st-signup-screens"]')
   await expect(card).toHaveClass(/border-emerald-200/)
-  const background = (part: string) =>
-    card.locator(part).evaluate((el) => getComputedStyle(el).backgroundColor)
-  // The type is the top stripe; the header keeps the card's ground, and the foot is its own band.
-  expect(await background('[data-card-header]')).toBe('rgba(0, 0, 0, 0)')
-  const foot = await background('[data-card-footer]')
-  expect(foot).not.toBe('rgba(0, 0, 0, 0)')
-  expect(foot).not.toBe(await card.evaluate((el) => getComputedStyle(el).backgroundColor))
-  await expect(card.locator('[data-card-type-stripe]')).toBeVisible()
+  await expect(card.locator('[data-card-type-cap]')).toBeVisible()
+  await expect(card.locator('[data-card-type-strip]')).toHaveCSS('background-color', 'rgb(240, 249, 255)')
+  const foot = card.locator('[data-card-footer]')
+  await expect(foot).toHaveClass(/border-slate-100/)
+  expect(await foot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)')
+})
+
+test('a card type wears its soft tint and cap, and never truncates its name', async ({ page }) => {
+  await openBoard(page)
+
+  const tokens = async (id: string) => {
+    const card = page.locator(`[data-card-id="${id}"]`)
+    return card.evaluate((el) => {
+      const cap = el.querySelector('[data-card-type-cap]') as HTMLElement
+      const strip = el.querySelector('[data-card-type-strip]') as HTMLElement
+      const label = [...el.querySelectorAll('[data-card-type-strip] span')].find(
+        (span) => span.childElementCount === 0 && Boolean(span.textContent?.trim()),
+      ) as HTMLElement
+      const icon = el.querySelector('[data-card-type-strip] [data-type-icon] svg') as SVGElement | null
+      const style = getComputedStyle
+      return {
+        capHeight: cap.getBoundingClientRect().height,
+        capColor: style(cap).backgroundColor,
+        headerColor: style(strip).backgroundColor,
+        borderColor: style(strip).borderBottomColor,
+        textColor: style(label).color,
+        iconColor: icon ? style(icon).color : null,
+        labelWidth: label.getBoundingClientRect().width,
+        labelScroll: label.scrollWidth,
+      }
+    })
+  }
+
+  const story = await tokens('st-enterprise-sso')
+  expect(story.capHeight).toBe(4)
+  expect(story.capColor).toBe('rgb(2, 132, 199)')
+  expect(story.headerColor).toBe('rgb(240, 249, 255)')
+  await expect(page.locator('[data-card-id="st-enterprise-sso"] [data-card-type-strip]')).toHaveClass(/border-rose-200/)
+  expect(story.textColor).toBe('rgb(12, 74, 110)')
+  expect(story.iconColor).toBe('rgb(3, 105, 161)')
+  expect(story.labelScroll, 'the type name is not clipped or ellipsized').toBeLessThanOrEqual(Math.ceil(story.labelWidth) + 1)
+
+  const typicalStory = await tokens('st-signup-rebuild')
+  expect(typicalStory.borderColor).toBe('rgb(224, 242, 254)')
+  const bug = await tokens('st-signup-validation')
+  expect(bug.capColor).toBe('rgb(225, 29, 72)')
+  expect(bug.headerColor).toBe('rgb(255, 241, 242)')
+  expect(bug.borderColor).toBe('rgb(255, 228, 230)')
+  expect(bug.textColor).toBe('rgb(136, 19, 55)')
+  expect(bug.iconColor).toBe('rgb(190, 18, 60)')
+  const spike = await tokens('st-pricing-experiment')
+  expect(spike.capColor).toBe('rgb(217, 119, 6)')
+  expect(spike.headerColor).toBe('rgb(255, 251, 235)')
+  expect(spike.textColor).toBe('rgb(120, 53, 15)')
+  expect(spike.iconColor).toBe('rgb(180, 83, 9)')
+  const task = await tokens('st-pricing-cache')
+  expect(task.capColor).toBe('rgb(100, 116, 139)')
+  expect(task.headerColor).toBe('rgb(242, 246, 250)')
+  expect(task.borderColor).toBe('rgb(226, 232, 240)')
+  expect(task.textColor).toBe('rgb(51, 65, 85)')
+
+  // The dependency stays in the body on the parent row, not in the header strip.
+  const sso = page.locator('[data-card-id="st-enterprise-sso"]')
+  await expect(sso.locator('[data-card-header]')).toContainText('Blocked')
+  await expect(sso.locator('[data-card-header]')).not.toContainText('Waiting on 2')
+  await expect(sso.locator('[data-card-lineage]')).toContainText('Waiting on 2')
+})
+
+test('header status pills, the priority square and avatar spacing follow the Soft Tint + Cap guide', async ({ page }) => {
+  await openBoard(page)
+
+  // A blocked card keeps its status pill and priority square in the 28px Full header strip.
+  const blocked = page.locator('[data-card-id="st-enterprise-sso"]')
+  const strip = blocked.locator('[data-card-type-strip]')
+  const stripBox = (await strip.boundingBox())!
+  expect(Math.round(stripBox.height), 'the Full tinted header strip is 28px tall').toBe(28)
+  const actions = strip.locator('[data-card-header-actions]')
+  await expect(actions.locator(':scope > *')).toHaveCount(2)
+  const blockedPill = actions.getByText('Blocked', { exact: true })
+  await expect(blockedPill).toHaveClass(/bg-solid-rose-600/)
+  await expect(blockedPill).toHaveClass(/text-white/)
+  const square = actions.locator('[data-card-priority]')
+  const squareBox = (await square.boundingBox())!
+  expect(Math.round(squareBox.width)).toBe(20)
+  expect(Math.round(squareBox.height)).toBe(20)
+  const squareStyle = await square.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { border: style.borderColor, background: style.backgroundColor }
+  })
+  expect(squareStyle.border).toBe('rgb(224, 242, 254)')
+  expect(squareStyle.background).toBe('rgb(255, 255, 255)')
+
+  // High priority uses the amber-700 chevron in the same bordered square.
+  const high = page.locator('[data-card-id="st-signup-rebuild"] [data-card-priority]')
+  await expect(high.locator('svg')).toHaveClass(/text-amber-700/)
+  expect((await high.locator('svg').boundingBox())!.width).toBe(16)
+
+  // The Unowned pill uses amber-100 / amber-300 / amber-900.
+  const unowned = page.locator('[data-card-id="st-pricing-cache"] [data-card-warning-badge="unowned"]')
+  await expect(unowned).toBeVisible()
+  const unownedStyle = await unowned.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { background: style.backgroundColor, border: style.borderColor, color: style.color }
+  })
+  expect(unownedStyle).toEqual({
+    background: 'rgb(254, 243, 199)',
+    border: 'rgb(252, 211, 77)',
+    color: 'rgb(120, 53, 15)',
+  })
+
+  // 24px assignee faces with a 4px gap, not overlapping negative margins.
+  const people = page.locator('[data-card-id="st-signup-rebuild"] [data-card-people]')
+  await expect(people).toBeVisible()
+  const faces = await people.evaluate((el) => {
+    const nodes = [...el.children] as HTMLElement[]
+    return nodes.map((node) => {
+      const rect = node.getBoundingClientRect()
+      return { x: Math.round(rect.x), width: Math.round(rect.width), height: Math.round(rect.height) }
+    })
+  })
+  expect(faces).toHaveLength(2)
+  expect(faces.every((face) => face.width === 24 && face.height === 24)).toBe(true)
+  expect(faces[1].x - (faces[0].x + faces[0].width)).toBe(4)
+})
+
+test('the Full card header is compact and the Summary header is tighter still', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  const measure = () =>
+    card.evaluate((el) => {
+      const strip = el.querySelector('[data-card-type-strip]')!.getBoundingClientRect()
+      const header = el.querySelector('[data-card-header]')!.getBoundingClientRect()
+      const cap = el.querySelector('[data-card-type-cap]')!.getBoundingClientRect()
+      return { cap: Math.round(cap.height), strip: Math.round(strip.height), header: Math.round(header.height) }
+    })
+  expect(await measure()).toEqual({ cap: 4, strip: 28, header: 32 })
+
+  await page.getByRole('radio', { name: 'Summary' }).click()
+  await expect(card).toHaveAttribute('data-card-detail', 'summary')
+  expect(await measure()).toEqual({ cap: 4, strip: 24, header: 28 })
+})
+
+test('Full spacing is tight, and the Summary title sits higher between header and footer', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  const bodyStyle = await card.locator('[data-card-body]').evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { top: style.paddingTop, bottom: style.paddingBottom, gap: style.rowGap }
+  })
+  expect(bodyStyle).toEqual({ top: '8px', bottom: '8px', gap: '6px' })
+  const footerStyle = await card.locator('[data-card-footer]').evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { top: style.paddingTop, bottom: style.paddingBottom }
+  })
+  expect(footerStyle).toEqual({ top: '6px', bottom: '8px' })
+
+  await page.getByRole('radio', { name: 'Summary' }).click()
+  const summaryTitle = card.locator('[data-summary-title-row]')
+  const summaryStyle = await summaryTitle.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { top: style.paddingTop, bottom: style.paddingBottom }
+  })
+  expect(summaryStyle).toEqual({ top: '4px', bottom: '4px' })
 })
 
 test('the selected card outline sits inside the card, so a column edge cannot cut it', async ({ page }) => {
@@ -273,23 +431,21 @@ test('a card of type None puts its warning badges on one row, not two', async ({
   await page.reload()
   await expect(laneRegion(page, 'Dev')).toBeVisible()
 
-  // With no type chip to protect, the header's marks may use the whole row: the Unowned and
-  // late-sub-task badges sit side by side instead of wrapping into the empty left space.
+  // A type None card draws no cap or tinted strip; its header keeps the status pill and the
+  // priority square, and any further warnings sit on their own quiet row in the body.
   const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  await expect(card.locator('[data-card-type-cap]')).toHaveCount(0)
+  await expect(card.locator('[data-card-type-strip]')).toHaveCount(0)
   const header = card.locator('[data-card-header]')
   const unowned = header.getByText('Unowned')
-  const late = header.getByText(/late sub-task/)
   await expect(unowned).toBeVisible()
-  await expect(late).toBeVisible()
-  const a = (await unowned.boundingBox())!
-  const b = (await late.boundingBox())!
-  expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2)
-  // And the priority mark is the extreme top-right mark, after the warning badges — not
-  // wedged between the connections count and them, where badges push it left as they arrive.
   const priority = header.locator('[aria-label^="Priority"]')
   await expect(priority).toBeVisible()
   const p = (await priority.boundingBox())!
-  expect(p.x).toBeGreaterThan(b.x + b.width)
+  const u = (await unowned.boundingBox())!
+  expect(p.x).toBeGreaterThan(u.x + u.width)
+  const late = card.locator('[data-card-secondary-warnings]').getByText(/late sub-task/)
+  await expect(late).toBeVisible()
 })
 
 test('a new card is selected, with its title ready to type', async ({ page }) => {

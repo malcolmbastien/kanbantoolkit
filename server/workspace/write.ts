@@ -457,6 +457,7 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
         id: kind.id,
         name: kind.name,
         color: kind.color,
+        icon: value(isTypeIconKey(kind.icon) ? kind.icon : undefined),
         position,
       }, workspaceId)
     }
@@ -563,6 +564,7 @@ export async function writeWorkspace(
         id: kind.id,
         name: kind.name,
         color: kind.color,
+        icon: value(isTypeIconKey(kind.icon) ? kind.icon : undefined),
         position,
       }, workspaceId)
     }

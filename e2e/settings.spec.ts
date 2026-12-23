@@ -109,6 +109,88 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   await expect(page.locator('[data-card-id="st-signup-validation"] [data-type-icon]')).toBeVisible()
 })
 
+test('an initiative kind’s icon is chosen in Board settings and shows on its initiatives', async ({ page }) => {
+  await page.goto('/app?board=b-portfolio')
+  const card = page.locator('[data-workflow="initiatives"] [data-card-id="init-journey"]')
+  await expect(card).toBeVisible()
+  await expect(card.locator('[data-card-header]').getByLabel('Kind: Workstream')).toBeVisible()
+  await expect(card.locator('[data-card-header] [data-type-icon]')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  const dialog = page.locator('[data-board-settings]')
+  await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
+  const panel = dialog.locator('#board-settings-panel-initiatives')
+  const trigger = panel.getByRole('button', { name: /^Workstream kind:/ })
+  await expect(trigger).toHaveAttribute('data-type-icon-trigger', 'none')
+  await trigger.click()
+  const icons = panel.getByRole('group', { name: 'Workstream kind icon' })
+  await expect(icons).toBeVisible()
+  await icons.getByRole('button', { name: 'Launch icon' }).click()
+  await expect(trigger).toHaveAttribute('data-type-icon-trigger', 'rocket')
+  await expect(trigger).toHaveCSS('color', 'rgb(14, 165, 233)')
+  await expect(trigger.locator('svg').first()).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close board settings' }).click()
+
+  // The kind header on the initiative carries the icon in its kind icon tone.
+  const kindIcon = card.locator('[data-card-header] [data-type-icon]')
+  await expect(kindIcon).toBeVisible()
+  await expect(kindIcon).toHaveCSS('color', 'rgb(3, 105, 161)')
+
+  // Compact shows the same coloured icon embedded in the kind's tinted left accent slice.
+  await page.getByRole('radio', { name: 'Compact' }).click()
+  const compactAccent = card.locator('[data-card-kind-accent]')
+  await expect(compactAccent).toBeVisible()
+  await expect(compactAccent).toHaveCSS('background-color', 'rgb(240, 249, 255)')
+  await expect(compactAccent.locator('[data-card-type-edge]')).toBeVisible()
+  await expect(compactAccent.locator('[data-card-type-icon] svg')).toHaveCSS('color', 'rgb(3, 105, 161)')
+  await expect(card).toHaveAttribute('aria-label', /Onboarding journey.*Workstream/)
+  // A kindless initiative draws no kind accent or icon at Compact.
+  const kindless = page.locator('[data-workflow="initiatives"] [data-card-id="init-trust"]')
+  await expect(kindless.locator('[data-card-kind-accent]')).toHaveCount(0)
+  await expect(kindless.locator('[data-card-type-edge]')).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Full' }).click()
+
+  // The drawer's Kind picker shows the icon in the field and every option.
+  await card.click()
+  const itemPanel = page.locator('[data-item-panel]')
+  const kindButton = itemPanel.getByRole('button', { name: 'Kind: Workstream' })
+  await expect(kindButton.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(14, 165, 233)')
+  await kindButton.click()
+  const listbox = itemPanel.getByRole('listbox', { name: 'Kind' })
+  await expect(listbox.getByRole('option', { name: /Workstream/ }).locator('[data-type-icon]')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(itemPanel).toBeVisible()
+  await itemPanel.getByRole('button', { name: 'Close' }).click()
+
+  // Clearing the icon takes it off the card header and the trigger shows the dash again.
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
+  const clearTrigger = panel.getByRole('button', { name: /^Workstream kind:/ })
+  await clearTrigger.click()
+  await panel.getByRole('group', { name: 'Workstream kind icon' }).getByRole('button', { name: 'No icon' }).click()
+  await expect(clearTrigger).toHaveAttribute('data-type-icon-trigger', 'none')
+  await dialog.getByRole('button', { name: 'Close board settings' }).click()
+  await expect(card.locator('[data-card-header] [data-type-icon]')).toHaveCount(0)
+})
+
+test('a new initiative kind takes an icon from the creation row', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  const dialog = page.locator('[data-board-settings]')
+  await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
+  const panel = dialog.locator('#board-settings-panel-initiatives')
+  await panel.getByRole('button', { name: 'New initiative kind' }).click()
+  const newIcon = panel.getByRole('button', { name: /^New kind:/ })
+  await expect(newIcon).toHaveAttribute('data-type-icon-trigger', 'none')
+  await newIcon.click()
+  await panel.getByRole('group', { name: 'New kind icon' }).getByRole('button', { name: 'Feature icon' }).click()
+  await panel.getByPlaceholder('Define a new initiative kind…').fill('Probe kind')
+  await panel.getByRole('button', { name: 'Add kind' }).click()
+  const trigger = panel.getByRole('button', { name: /^Probe kind kind:/ })
+  await expect(trigger).toHaveAttribute('data-type-icon-trigger', 'star')
+  await expect(trigger.locator('svg').first()).toBeVisible()
+})
+
 test('a tag’s icon stands beside its name, and is picked in Board settings', async ({ page }) => {
   await openBoard(page)
 

@@ -443,7 +443,12 @@ const parseTemplate = (raw: Record<string, unknown>): BoardTemplate | null => {
       const kindName = requiredText(kind.name, LIMITS.title)
       if (!kindId || !kindName || seen.has(kindId) || /^none$/i.test(kindName)) return null
       seen.add(kindId)
-      initiativeTypes.push({ id: kindId, name: kindName, color: text(kind.color, 20) || '#64748b' })
+      initiativeTypes.push({
+        id: kindId,
+        name: kindName,
+        color: text(kind.color, 20) || '#64748b',
+        ...(isTypeIconKey(kind.icon) ? { icon: kind.icon } : {}),
+      })
     }
   }
 
@@ -536,6 +541,7 @@ export function canonicalTemplate(template: BoardTemplate): BoardTemplate {
             id: kind.id,
             name: kind.name,
             color: kind.color,
+            ...(isTypeIconKey(kind.icon) ? { icon: kind.icon } : {}),
           })),
         }
       : {}),

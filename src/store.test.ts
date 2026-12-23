@@ -2670,7 +2670,8 @@ describe('store actions', () => {
     expect(kinds()).toEqual([])
     expect(boardInitiativeTypes(s().boards.find((b) => b.id === 'b-atlas'))).toEqual([])
 
-    s().addInitiativeType('b-atlas', '  Bet  ', '#0ea5e9')
+    s().addInitiativeType('b-atlas', '  Bet  ', '#0ea5e9', 'rocket')
+    expect(kinds()[0]).toMatchObject({ name: 'Bet', color: '#0ea5e9', icon: 'rocket' })
     s().addInitiativeType('b-atlas', 'Programme', '#8b5cf6')
     expect(kinds().map((k) => k.name)).toEqual(['Bet', 'Programme']) // trimmed on the way in
     // Nothing may be called None — it would be a second thing meaning the same.
