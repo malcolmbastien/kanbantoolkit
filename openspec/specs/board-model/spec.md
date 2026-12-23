@@ -2201,7 +2201,8 @@ On a blocked card, the type cap, icon and name SHALL keep their type colours. Th
 card, body, footer and exit-criteria section — uses rose-50, while the header strip and blocker
 callout use rose-100. Hairlines and priority-square border are rose-200, outer border rose-300, and
 the **Blocked** pill solid rose. At Compact the blocked mark replaces the type/kind accent: a
-rose-100 slice, 4px solid-rose cap and Ban glyph; Mini keeps its tile.
+rose-200 slice with rose-300 divider, 4px solid-rose-700 cap and rose-800 Ban glyph; Mini keeps its
+tile.
 
 #### Scenario: A blocked card
 
@@ -2216,7 +2217,7 @@ rose-100 slice, 4px solid-rose cap and Ban glyph; Mini keeps its tile.
 #### Scenario: Blocked at Compact or Mini
 
 - **WHEN** a blocked card is drawn at Compact
-- **THEN** its row uses the rose-50 surface and its left accent is rose-100 with a 4px solid-rose cap and Ban glyph
+- **THEN** its row uses the rose-50 surface and its left accent is rose-200 with a rose-300 divider, 4px solid-rose-700 cap and rose-800 Ban glyph
 - **AND** the blocked accent replaces the type/kind accent and its icon
 - **AND** no separate Blocked pill is drawn, while the accessible name and hover reading keep Blocked, the reason and the type/kind name
 - **WHEN** a blocked card is drawn at Mini

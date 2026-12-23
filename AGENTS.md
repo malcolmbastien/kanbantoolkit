@@ -223,9 +223,9 @@ task-master list            # terminal 2
   are rose-200 (`#fecdd3`), the outer border is rose-300 (`#fda4af`), and the **BLOCKED** pill stays
   solid rose. The callout is `px-2 py-1.5` with a bold uppercase micro header and meta-step reason.
   A blocked Compact row takes the rose-50 surface and folds the blocked state into its left accent:
-  a rose-100 slice with a 4px `bg-solid-rose-600` cap and a `14px` rose-700 Ban glyph, replacing the
-  type/kind accent and its separate Blocked pill, while the type name stays in the reading. Mini
-  keeps its type tile and rose marker. No other warning pill is drawn on a blocked card.
+  a rose-200 slice with a rose-300 divider, a 4px `bg-solid-rose-700` cap and a `14px` rose-800 Ban
+  glyph, replacing the type/kind accent and its separate Blocked pill, while the type name stays in
+  the reading. Mini keeps its type tile and rose marker. No other warning pill is drawn on a blocked card.
 - **Full card body and foot.** The Full card body has `8px` top/bottom padding (`12px` sides) and
   a `6px` vertical gap: title (`text-title` semibold), parent lineage with the right-aligned
   dependency pill, blocker callout (`px-2 py-1.5`), secondary warnings, and a meta row with tags

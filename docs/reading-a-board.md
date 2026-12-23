@@ -76,8 +76,9 @@ blocked mark so state takes priority over type.
   truncate; the card still opens, drags and takes the menu like any other. A blocked row takes the
   rose-50 card surface and folds the blocked state into the left accent — the rose-100 slice, 4px
   solid-rose cap and Ban glyph replace the type accent, with no separate Blocked pill taking width
-  from the title. The accessible name and hover reading still carry Blocked, the reason and the
-  type name.
+  from the title. The accent uses the stronger rose-200 slice, rose-300 divider, rose-800 glyph and
+  solid-rose-700 cap so it stands out from the rose-50 row. The accessible name and hover reading
+  still carry Blocked, the reason and the type name.
 - **Summary** keeps the title in a tight `4px`-padded row just beneath its type header strip, its
   exit-criteria chip when its cell lists any, due date and people, with the chip, due date and
   people in the same footer band Full uses. An initiative also
@@ -128,9 +129,9 @@ blocked card keeps its type cap, icon and label ink, but takes the rose treatmen
 face: the card surface, body, footer and exit-criteria section are rose-50; the header strip and
 blocker callout use the stronger rose-100; hairlines and the priority-square border are rose-200;
 and the outer border is rose-300. The **Blocked** pill stays solid rose. A blocked Compact row takes
-the same rose-50 surface and folds the blocked state into its left accent — rose-100 slice, 4px
-solid-rose cap and Ban glyph replacing the type accent, with no separate Blocked pill. A card with
-nothing in its foot draws no band rather than an empty one.
+the same rose-50 surface and folds the blocked state into its left accent — rose-200 slice with a
+rose-300 divider, 4px solid-rose-700 cap and rose-800 Ban glyph replacing the type accent, with no
+separate Blocked pill. A card with nothing in its foot draws no band rather than an empty one.
 
 A forward move a card cannot make because its cell's exit criteria are unticked springs back and
 raises a visible notice above the board's foot — above the bulk bar while a selection is active —

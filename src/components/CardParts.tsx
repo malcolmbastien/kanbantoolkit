@@ -303,9 +303,9 @@ export function CompactTypeAccent({
 
 /**
  * A Compact row's blocked accent: blockage takes priority over the type, so the left accent
- * itself is the blocked mark — the same 4px cap over a tinted slice, in rose with a Ban glyph.
- * The type stays in the row's accessible name and hover reading; no separate Blocked pill takes
- * space from the title.
+ * itself is the blocked mark — the same 4px cap over a tinted slice, in a stronger rose with a
+ * Ban glyph so it stands out from the row's rose-50 surface. The type stays in the row's
+ * accessible name and hover reading; no separate Blocked pill takes space from the title.
  */
 export function CompactBlockedAccent({ attrs }: { attrs?: Record<string, string> }) {
   return (
@@ -313,15 +313,15 @@ export function CompactBlockedAccent({ attrs }: { attrs?: Record<string, string>
       {...attrs}
       aria-hidden
       data-card-blocked-accent
-      className="relative flex w-6 shrink-0 items-center justify-center self-stretch border-r border-rose-200 bg-rose-100 pl-1"
+      className="relative flex w-6 shrink-0 items-center justify-center self-stretch border-r border-rose-300 bg-rose-200 pl-1"
     >
       <span
         aria-hidden
         data-card-blocked-edge
-        className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px] bg-solid-rose-600"
+        className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px] bg-solid-rose-700"
       />
-      <span data-card-blocked-icon className="relative inline-flex shrink-0 items-center text-rose-700">
-        <Ban size={14} />
+      <span data-card-blocked-icon className="relative inline-flex shrink-0 items-center text-rose-800">
+        <Ban size={14} strokeWidth={2.25} />
       </span>
     </span>
   )
