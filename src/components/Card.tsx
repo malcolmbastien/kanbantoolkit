@@ -633,13 +633,24 @@ const BLOCKED_BADGE = cn('inline-flex shrink-0 items-center rounded-md bg-solid-
 const TYPE_CHIP = 'inline-flex h-4 shrink-0 items-center whitespace-nowrap rounded-md border px-1.5 text-micro font-bold uppercase leading-none tracking-normal'
 
 /** A priority chevron in its 20px square, with the border matching the header tint. */
-function PriorityMark({ priority, borderColor }: { priority?: Item['priority']; borderColor?: string }) {
+function PriorityMark({
+  priority,
+  borderColor,
+  blocked = false,
+}: {
+  priority?: Item['priority']
+  borderColor?: string
+  blocked?: boolean
+}) {
   if (!priority) return null
   return (
     <span
       data-card-priority
-      className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-slate-200 bg-surface"
-      style={borderColor ? { borderColor } : undefined}
+      className={cn(
+        'grid h-5 w-5 shrink-0 place-items-center rounded-md border border-slate-200 bg-surface',
+        blocked && 'border-rose-200',
+      )}
+      style={!blocked && borderColor ? { borderColor } : undefined}
     >
       <PriorityBadge priority={priority} />
     </span>
@@ -948,6 +959,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     const summaryPriority = (
       <PriorityMark
         priority={item.priority}
+        blocked={blocked && Boolean(summaryIdentity)}
         borderColor={summaryIdentity ? cardTypeColors(summaryIdentity.color).headerBorder : undefined}
       />
     )
@@ -1351,6 +1363,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     const widePriority = (
       <PriorityMark
         priority={item.priority}
+        blocked={blocked && Boolean(kind)}
         borderColor={kind ? cardTypeColors(kind.color).headerBorder : undefined}
       />
     )
@@ -1595,6 +1608,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   const headerPriority = (
     <PriorityMark
       priority={item.priority}
+      blocked={blocked && type.id !== NONE_TYPE_ID}
       borderColor={type.id !== NONE_TYPE_ID ? cardTypeColors(type.color).headerBorder : undefined}
     />
   )

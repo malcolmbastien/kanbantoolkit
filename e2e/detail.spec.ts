@@ -97,9 +97,10 @@ test('a blocked card wears its state on the card, not only in the badge row', as
   await expect(blocked).toHaveClass(/border-rose-300/)
   await expect(normal).toHaveClass(/border-slate-200/)
   expect(blockedBorder.leftColor).not.toBe(normalBorder.leftColor)
-  // The type stays its own cap and tint; the blockage shifts the outer border and header hairline.
+  // The type keeps its cap and ink; the blockage shifts the outer border, header tint and hairline.
   await expect(blocked.locator('[data-card-type-cap]')).toBeVisible()
   await expect(blocked.locator('[data-card-type-strip]')).toHaveClass(/border-rose-200/)
+  await expect(blocked.locator('[data-card-type-strip]')).toHaveClass(/bg-rose-50/)
   await expect(blocked).toContainText('Blocked')
   await expect(blocked).toContainText('Blocker reason:')
   // The card body stays white; only the blocker callout takes the rose wash.

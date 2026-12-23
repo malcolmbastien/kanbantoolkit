@@ -186,6 +186,38 @@ describe('card face — an initiative’s foot', () => {
   })
 })
 
+describe('card face — blocked header', () => {
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(createElement(Card, props({ detail: 'full', ...patch })))
+  const openingTag = (html: string, marker: string) => {
+    const at = html.indexOf(marker)
+    return at === -1 ? '' : html.slice(at, html.indexOf('>', at) + 1)
+  }
+
+  it('overrides the default type tint with the rose wash while keeping the type cap and ink', () => {
+    const blocked = draw({ item: item({ blocked: true, blockedReason: 'Waiting', priority: 'high' }) })
+    expect(blocked).toContain('data-card-blocked')
+    const strip = openingTag(blocked, 'data-card-type-strip')
+    expect(strip).toContain('bg-rose-50')
+    expect(strip).toContain('border-rose-200')
+    expect(strip).not.toContain('background-color')
+    // The 4px cap and type name keep the type's colour; only the strip wash and hairline turn rose.
+    expect(blocked).toContain('#0284c7')
+    expect(blocked).toContain('#0c4a6e')
+    expect(blocked).not.toContain('#f0f9ff')
+    // The priority square's border follows the overridden header tint.
+    const priority = openingTag(blocked, 'data-card-priority')
+    expect(priority).toContain('border-rose-200')
+    expect(priority).not.toContain('border-color')
+
+    const normal = draw({ item: item({ priority: 'high' }) })
+    const normalStrip = openingTag(normal, 'data-card-type-strip')
+    expect(normalStrip).toContain('background-color')
+    expect(normalStrip).toContain('#f0f9ff')
+    expect(normalStrip).not.toContain('bg-rose-50')
+  })
+})
+
 describe('card face — Compact', () => {
   const draw = (patch: Partial<CardProps> = {}) => renderToStaticMarkup(createElement(Card, props(patch)))
 

@@ -119,10 +119,10 @@ assignee avatars with a `4px` gap on the right. The **footer** is a white band u
 the tickable exit-criteria checklist as its own section below. At Summary the exit-criteria chip,
 due date and people sit in the footer band. The exit-criteria reading is amber while any criterion
 is unticked and emerald once all are ticked; its title names the counts and what remains. A
-blocked card keeps its type cap and tint, takes a rose-300 outer border and a rose-200 header
-hairline, and keeps its body and footer white — only the **Blocked** pill and the rose-50 blocker
-callout carry the rose wash. A card with nothing in its foot draws no band rather than an empty
-one.
+blocked card keeps its type cap, icon and label ink, but overrides its header strip to the rose-50
+red tint with a rose-200 hairline and priority-square border; it takes a rose-300 outer border and
+keeps its body and footer white — the header strip, **Blocked** pill and rose-50 blocker callout
+carry the rose wash. A card with nothing in its foot draws no band rather than an empty one.
 
 A forward move a card cannot make because its cell's exit criteria are unticked springs back and
 raises a visible notice above the board's foot — above the bulk bar while a selection is active —

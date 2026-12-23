@@ -252,7 +252,7 @@ test('a card type wears its soft tint and cap, and never truncates its name', as
   const story = await tokens('st-enterprise-sso')
   expect(story.capHeight).toBe(4)
   expect(story.capColor).toBe('rgb(2, 132, 199)')
-  expect(story.headerColor).toBe('rgb(240, 249, 255)')
+  await expect(page.locator('[data-card-id="st-enterprise-sso"] [data-card-type-strip]')).toHaveClass(/bg-rose-50/)
   await expect(page.locator('[data-card-id="st-enterprise-sso"] [data-card-type-strip]')).toHaveClass(/border-rose-200/)
   expect(story.textColor).toBe('rgb(12, 74, 110)')
   expect(story.iconColor).toBe('rgb(3, 105, 161)')
@@ -305,7 +305,8 @@ test('header status pills, the priority square and avatar spacing follow the Sof
     const style = getComputedStyle(el)
     return { border: style.borderColor, background: style.backgroundColor }
   })
-  expect(squareStyle.border).toBe('rgb(224, 242, 254)')
+  await expect(square).toHaveClass(/border-rose-200/)
+  expect(squareStyle.border).not.toBe('rgb(224, 242, 254)')
   expect(squareStyle.background).toBe('rgb(255, 255, 255)')
 
   // High priority uses the amber-700 chevron in the same bordered square.

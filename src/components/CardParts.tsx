@@ -186,7 +186,8 @@ export function UnownedBadge({ why }: { why: string }) {
  * no type and no right-hand marks draws no header at all.
  *
  * An initiative's kind, an external dependency card's type or kind and a regular card's type all
- * use this one shape; `role` is only the accessible prefix and title.
+ * use this one shape; `role` is only the accessible prefix and title. A blocked card keeps the
+ * type's cap, icon and label ink, but swaps the default type-tinted strip for the red rose wash.
  */
 export function CardHeader({
   label,
@@ -210,6 +211,7 @@ export function CardHeader({
 }) {
   if (!label && !right) return null
   const tokens = label && color ? cardTypeColors(color) : null
+  const blockedTint = Boolean(tokens && blocked)
   return (
     <div {...attrs} data-card-header>
       {tokens && (
@@ -226,13 +228,13 @@ export function CardHeader({
           'flex w-full items-center gap-2 px-3',
           size === 'summary' ? 'min-h-[24px] py-0' : 'min-h-[28px] py-0.5',
           tokens ? 'justify-between border-b' : 'justify-end',
-          tokens && blocked && 'border-rose-200',
+          blockedTint && 'border-rose-200 bg-rose-50',
         )}
         style={
-          tokens
+          tokens && !blockedTint
             ? {
                 backgroundColor: tokens.header,
-                ...(blocked ? {} : { borderBottomColor: tokens.headerBorder }),
+                borderBottomColor: tokens.headerBorder,
               }
             : undefined
         }

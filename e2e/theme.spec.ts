@@ -160,6 +160,13 @@ test('dark is composed: a card above its ground, readable, and a veil that darke
   expect(surface).toBeGreaterThan(ground)
   expect((title + 0.05) / (surface + 0.05)).toBeGreaterThanOrEqual(4.5)
 
+  // A blocked card overrides its header wash to the dark rose tint, and its type ink stays readable.
+  const blockedStrip = page.locator('[data-card-id="st-enterprise-sso"] [data-card-type-strip]')
+  await expect(blockedStrip).toHaveClass(/bg-rose-50/)
+  const blockedBg = await luminance(blockedStrip, 'backgroundColor')
+  const blockedInk = await luminance(blockedStrip.getByText('User Story', { exact: true }), 'color')
+  expect((Math.max(blockedBg, blockedInk) + 0.05) / (Math.min(blockedBg, blockedInk) + 0.05)).toBeGreaterThanOrEqual(4.5)
+
   // The column the card sits in is visibly darker than the card, even through its tinted wash.
   const scene = await card.evaluate((el) => {
     const canvas = document.createElement('canvas')
