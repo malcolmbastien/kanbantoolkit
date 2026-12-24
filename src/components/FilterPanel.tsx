@@ -115,6 +115,8 @@ export function FilterPanel() {
   const flowsHere = cardsFlows(flows, boardId)
   const panelRef = useRef<HTMLElement>(null)
   const layer = usePanelLayer(panelRef, toggleFilters)
+  const filtersActive = hasActiveFilters(filters)
+  const activeSaved = filtersActive ? presets.find((s) => sameFilters(s.filters, filters)) : undefined
 
   return (
     <aside
@@ -136,7 +138,45 @@ export function FilterPanel() {
         <PanelClose label="Close filters" onClick={toggleFilters} />
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 text-meta">
+      {filtersActive && (
+        <div
+          data-filter-active-bar
+          role="region"
+          aria-label="Active filter"
+          className="mx-4 mt-2 flex shrink-0 items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-meta shadow-sm"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="flex min-w-0 items-baseline gap-1.5 text-meta font-semibold text-indigo-900">
+              {activeSaved ? (
+                <>
+                  <span className="shrink-0 text-micro font-semibold uppercase tracking-wide text-indigo-600">Saved filter</span>
+                  <span data-filter-active-name={activeSaved.id} className="min-w-0 truncate" title={activeSaved.name}>
+                    {activeSaved.name}
+                  </span>
+                </>
+              ) : (
+                'Filters active'
+              )}
+            </p>
+            <p data-filter-count className="mt-0.5 text-micro leading-snug text-indigo-700">
+              {filterDisplay === 'dim'
+                ? `${matched} of ${boardCards.length} cards match · ${boardCards.length - matched} dimmed`
+                : `Showing ${matched} of ${boardCards.length} cards`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={clearFilters}
+            data-filter-panel-clear
+            title="Clear every active filter"
+            className="tap shrink-0 rounded-md border border-indigo-200 bg-surface px-2 py-0.5 text-micro font-semibold text-indigo-700 transition hover:bg-indigo-50"
+          >
+            Clear filters
+          </button>
+        </div>
+      )}
+
+      <div data-filters-scroll className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 text-meta">
         <div
           role="group"
           aria-label="Filter mode"
@@ -171,36 +211,9 @@ export function FilterPanel() {
           </span>
         </div>
 
-        <div
-          data-filter-summary
-          className={cn(
-            'flex flex-wrap items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-meta',
-            hasActiveFilters(filters) ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600',
-          )}
-        >
-          <span className="min-w-0">
-            {hasActiveFilters(filters)
-              ? filterDisplay === 'dim'
-                ? `${matched} of ${boardCards.length} cards match · ${boardCards.length - matched} dimmed`
-                : `Showing ${matched} of ${boardCards.length} cards`
-              : `${boardCards.length} cards on this board${flowsHere.length > 1 ? `, across ${flowsHere.length} flows` : ''}`}
-          </span>
-          {hasActiveFilters(filters) && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              data-filter-panel-clear
-              title="Clear every active filter"
-              className="tap shrink-0 rounded-md border border-indigo-200 bg-surface px-2 py-0.5 text-micro font-semibold text-indigo-700 transition hover:bg-indigo-50"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-
         <SavedSection
           saved={presets}
-          activeId={presets.find((s) => sameFilters(s.filters, filters))?.id}
+          activeId={activeSaved?.id}
           onApply={applySavedFilter}
           onRemove={(id) => {
             const saved = savedFilters.find((s) => s.id === id)

@@ -30,7 +30,8 @@ test('an active filter floats a notice with the shown count and a clear control 
 
   await page.locator('[data-filters-toggle]').click()
   await page.getByRole('checkbox', { name: /Late start/ }).check()
-  // With the filter drawer open, its own summary is the one place that speaks; no floating duplicate.
+  // With the filter drawer open, its own active-filter bar is the one place that speaks; no floating duplicate.
+  await expect(page.locator('[data-filter-active-bar]')).toBeVisible()
   await expect(notice).toHaveCount(0)
 
   // Closing the filter drawer puts the notice on the board, naming the narrow set.
@@ -62,6 +63,9 @@ test('choices with no current card stay selectable, can be saved, and still filt
   await openBoard(page)
   await page.getByRole('button', { name: 'Filters' }).click()
   const panel = page.locator('[data-filters-panel]')
+  // No filter means no count header or active-filter bar at all.
+  await expect(panel.locator('[data-filter-active-bar]')).toHaveCount(0)
+  await expect(panel).not.toContainText('cards on this board')
 
   // A type and a priority the board defines but no active card wears stay selectable, so a
   // filter can be made for work that has not arrived yet.
@@ -72,19 +76,21 @@ test('choices with no current card stay selectable, can be saved, and still filt
   const low = panel.getByRole('checkbox', { name: 'Low' })
   await expect(low).toBeEnabled()
   await low.check()
-  await expect(panel.locator('[data-filter-summary]')).toContainText('0 of')
+  await expect(panel.locator('[data-filter-active-bar]')).toContainText('0 of')
   await panel.getByPlaceholder('Name these filters').fill('Future epic low')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   const future = panel.locator('[data-saved-filter]').filter({ hasText: 'Future epic low' })
   await expect(future).toHaveAttribute('data-saved-filter-active', '')
-  await panel.locator('[data-filter-summary]').getByRole('button', { name: 'Clear filters' }).click()
+  await panel.locator('[data-filter-active-bar]').getByRole('button', { name: 'Clear filters' }).click()
   await expect(future).not.toHaveAttribute('data-saved-filter-active', '')
+  await expect(panel.locator('[data-filter-active-bar]')).toHaveCount(0)
 
   // Late start is a status filter, and the seeded board has one card that carries it.
   const late = page.getByRole('checkbox', { name: /Late start/ })
   await expect(late).toBeEnabled()
   await late.check()
-  const summary = page.locator('[data-filter-summary]')
+  const summary = panel.locator('[data-filter-active-bar]')
+  await expect(summary).toContainText('Filters active')
   await expect(summary).toContainText('1 of')
 
   const lateCard = page.locator('[data-card-id="st-invoice-numbering"]')
@@ -153,7 +159,7 @@ test('non-matching cards dim by default, and Hide narrows the board', async ({ p
   await expect(modes.getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-pressed', 'false')
 
   await page.getByPlaceholder(/Title or description contains/).fill('Migrate')
-  const summary = page.locator('[data-filter-summary]')
+  const summary = page.locator('[data-filter-active-bar]')
   await expect(summary).toContainText('dimmed')
   await expect(summary).toContainText('of')
 
@@ -202,7 +208,7 @@ test('date created filters by age since the card was made', async ({ page }) => 
   await expect(fresh).toHaveAttribute('data-filter-dimmed', '')
   const old = page.locator('[data-card-id="st-signup-rebuild"]')
   await expect(old).not.toHaveAttribute('data-filter-dimmed', '')
-  await expect(panel.locator('[data-filter-summary]')).toContainText('cards match')
+  await expect(panel.locator('[data-filter-active-bar]')).toContainText('cards match')
   // Saving it keeps the created choice.
   await panel.getByPlaceholder('Name these filters').fill('Older than a week')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
@@ -218,21 +224,26 @@ test('an active saved filter is clearly marked and can be cleared without deleti
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
 
   const row = panel.locator('[data-saved-filter]').filter({ hasText: 'Late starters' })
+  const bar = panel.locator('[data-filter-active-bar]')
   await expect(row).toHaveAttribute('data-saved-filter-active', '')
   await expect(row.locator('[data-saved-filter-active-label]')).toHaveText('Active')
-  await expect(panel.locator('[data-filter-summary]').getByRole('button', { name: 'Clear filters' })).toBeVisible()
+  await expect(bar).toContainText('Saved filter')
+  await expect(bar.locator('[data-filter-active-name]')).toContainText('Late starters')
+  await expect(bar.getByRole('button', { name: 'Clear filters' })).toBeVisible()
 
-  // The summary's Clear turns the filter off without deleting the saved entry.
-  await panel.locator('[data-filter-summary]').getByRole('button', { name: 'Clear filters' }).click()
+  // The bar's Clear turns the filter off without deleting the saved entry, and the bar goes away.
+  await bar.getByRole('button', { name: 'Clear filters' }).click()
   await expect(row).not.toHaveAttribute('data-saved-filter-active', '')
   await expect(row.locator('[data-saved-filter-active-label]')).toHaveCount(0)
   await expect(row).toContainText('Late starters')
   await expect(page.locator('[data-filter-notice]')).toHaveCount(0)
-  await expect(panel.locator('[data-filter-summary]')).toContainText('cards on this board')
+  await expect(panel.locator('[data-filter-active-bar]')).toHaveCount(0)
+  await expect(panel).not.toContainText('cards on this board')
 
   // Applying it marks the row again; deleting is a separate trash action behind confirmation.
   await row.getByRole('button', { name: 'Late starters', exact: true }).click()
   await expect(row).toHaveAttribute('data-saved-filter-active', '')
+  await expect(bar).toContainText('Saved filter')
   await row.getByRole('button', { name: 'Delete saved filter Late starters' }).click()
   const confirm = page.locator('[data-confirm-dialog]')
   await expect(confirm.getByRole('dialog', { name: 'Delete the saved filter “Late starters”?' })).toBeVisible()
@@ -242,6 +253,31 @@ test('an active saved filter is clearly marked and can be cleared without deleti
   await row.getByRole('button', { name: 'Delete saved filter Late starters' }).click()
   await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
   await expect(row).toHaveCount(0)
-  // Deleting the saved filter leaves the active filter alone.
-  await expect(panel.locator('[data-filter-summary]')).toContainText('of')
+  // Deleting the saved filter leaves the active filter alone, now as unsaved filters.
+  await expect(bar).toContainText('Filters active')
+  await expect(bar).not.toContainText('Saved filter')
+  await expect(bar).toContainText('of')
+})
+
+test('the active-filter bar stays pinned while the filter drawer scrolls', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-filters-toggle]').click()
+  const panel = page.locator('[data-filters-panel]')
+  await expect(panel.locator('[data-filter-active-bar]')).toHaveCount(0)
+  await expect(panel).not.toContainText('cards on this board')
+
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  const bar = panel.locator('[data-filter-active-bar]')
+  await expect(bar).toBeVisible()
+  await expect(bar).toContainText('Filters active')
+  const before = (await bar.boundingBox())!
+  const scroll = panel.locator('[data-filters-scroll]')
+  await scroll.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+  await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  await expect(bar).toBeVisible()
+  const after = (await bar.boundingBox())!
+  expect(Math.round(after.y)).toBe(Math.round(before.y))
+
+  await bar.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(bar).toHaveCount(0)
 })

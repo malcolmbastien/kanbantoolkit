@@ -1372,7 +1372,7 @@ cleared; with no active filter it SHALL NOT appear.
 #### Scenario: The drawer is open
 
 - **WHEN** a person opens the Card filters drawer while a filter is active
-- **THEN** the floating notice is hidden, leaving the drawer's own summary as the single count
+- **THEN** the floating notice is hidden, leaving the drawer's active-filter bar as the single count
 - **AND** closing the drawer shows the notice again
 
 #### Scenario: Switching to Hide
@@ -1393,7 +1393,7 @@ cleared; with no active filter it SHALL NOT appear.
 ### Requirement: An active saved filter is marked and cleared without deleting it
 
 A saved filter matching the active filters SHALL be highlighted with a check mark and an
-**Active** label. The filter summary above the saved list SHALL offer **Clear filters**, which
+**Active** label. The drawer's pinned active-filter bar SHALL offer **Clear filters**, which
 deactivates the filters without deleting the saved entry. Deleting a saved filter SHALL use a
 delete-labelled trash control behind a confirmation and SHALL leave active filters unchanged.
 
@@ -1401,13 +1401,13 @@ delete-labelled trash control behind a confirmation and SHALL leave active filte
 
 - **WHEN** a person applies a saved filter
 - **THEN** its row is highlighted with a check and **Active** label
-- **AND** the summary above the saved list offers **Clear filters**
+- **AND** the active-filter bar names the saved filter and offers **Clear filters**
 
 #### Scenario: Clearing the active saved filter
 
-- **WHEN** the person presses **Clear filters** in the summary
+- **WHEN** the person presses **Clear filters** in the active-filter bar
 - **THEN** the filters are cleared while the saved filter stays in the list
-- **AND** the row is no longer marked **Active**
+- **AND** the row is no longer marked **Active** and the bar disappears
 
 #### Scenario: Deleting a saved filter
 
@@ -1419,8 +1419,8 @@ delete-labelled trash control behind a confirmation and SHALL leave active filte
 
 The board's **Filters** control SHALL show its icon and label and its drawer-open state only. It
 SHALL NOT show a number of active filter categories, and its accessible name SHALL be **Filters**
-whether or not a filter is active. The filter drawer summary and the closed-drawer floating notice
-SHALL carry the card counts.
+whether or not a filter is active. The drawer's active-filter bar and the closed-drawer floating
+notice SHALL carry the card counts.
 
 #### Scenario: A filter is active
 
@@ -2524,3 +2524,34 @@ created filter. The Search view's filter block SHALL offer the same **Created** 
 
 - **WHEN** a person chooses a Created value in the board Search filter block
 - **THEN** it applies the same date-created filter and counts it with the other active filters
+
+### Requirement: The filter drawer pins an active-filter bar only when filtering
+
+While no card filter is active, the Card filters drawer SHALL NOT show a card-count summary or a
+header reading **N cards on this board**. When any card filter is active, the drawer SHALL show an
+active-filter bar pinned in its header and visible while the body scrolls: it SHALL name the
+matching saved filter when one matches, otherwise read **Filters active**, state how many cards
+match against the board's live cards (with the dimmed count in Dim mode), and offer **Clear
+filters**.
+
+#### Scenario: No filter is active
+
+- **WHEN** a person opens the Card filters drawer with no filter active
+- **THEN** no active-filter bar or card-count summary is drawn
+- **AND** the drawer does not read how many cards are on the board across its flows
+
+#### Scenario: A saved filter is active while scrolled
+
+- **WHEN** a person applies a saved filter and scrolls the drawer body to its end
+- **THEN** the active-filter bar stays visible in the drawer header and names the saved filter
+- **AND** it states the matching count and offers **Clear filters**
+
+#### Scenario: An unsaved filter is active
+
+- **WHEN** a person changes filter choices without matching a saved filter
+- **THEN** the active-filter bar reads **Filters active** and offers the matching count and **Clear filters**
+
+#### Scenario: Clearing from the bar
+
+- **WHEN** the person presses **Clear filters** in the active-filter bar
+- **THEN** the filters clear, the bar disappears, and saved filters remain

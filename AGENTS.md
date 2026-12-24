@@ -410,12 +410,16 @@ task-master list            # terminal 2
   When a card filter is active on a team board and the filter drawer is closed, a floating notice
   over the board reads **Filters active**, states how many cards are shown out of the board's live
   cards (and how many are dimmed in Dim mode), and offers **Clear filters** — the same count as the
-  filter drawer's summary; it hides while that drawer is open so the count is said once. The
-  **Filters** control carries no count badge; the drawer summary and closed-drawer notice carry the
-  counts. In Dim mode non-matching cards stay in their lanes as context only: they cannot be
-  opened, dragged, selected, focused, right-clicked, hover-previewed or ticked until cleared. In the
+  filter drawer's active-filter bar; it hides while that drawer is open so the count is said once.
+  The **Filters** control carries no count badge; the drawer's active-filter bar and closed-drawer
+  notice carry the counts. With no filter active the drawer shows no card-count summary. When any
+  filter is active, an active-filter bar is pinned in the drawer header above the scrolling body,
+  naming the matching saved filter (or **Filters active**), stating the matched count (and dimmed
+  count in Dim mode), and offering **Clear filters**, so context stays visible while scrolling.
+  In Dim mode non-matching cards stay in their lanes as context only: they cannot be opened,
+  dragged, selected, focused, right-clicked, hover-previewed or ticked until cleared. In the
   filter drawer a saved filter matching the active filters is highlighted with a check and an
-  **Active** label; the summary's **Clear filters** deactivates the filter without deleting saved
+  **Active** label; the bar's **Clear filters** deactivates the filter without deleting saved
   entries, while deleting a saved entry is a trash action behind confirmation that never clears the
   active filters. Card filter choices stay selectable even when no current card matches them —
   types, initiatives, priorities, tags, statuses, Date created and Time in lane buckets, and every

@@ -118,10 +118,13 @@ Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
 tag, date created, time in lane, blocked, overdue, due-soon, late start and unowned, plus saved
-sets. The **Filters** control itself opens the drawer and carries no count badge; the drawer
-summary and the board notice say what is filtered. Saved filters are applied from their row in
-the drawer; the row matching the current filters is highlighted with a check and an **Active**
-label. **Clear filters** beside the summary turns the filter off without deleting the saved set.
+sets. The **Filters** control itself opens the drawer and carries no count badge. With no filter
+active the drawer shows no card-count summary. When a filter is active, a pinned active-filter bar
+in the drawer header names the matching saved filter (or **Filters active**), states how many
+cards match (and how many are dimmed in Dim mode), and offers **Clear filters**; it stays visible
+while the drawer body scrolls. Saved filters are applied from their row in the drawer; the row
+matching the current filters is highlighted with a check and an **Active** label.
+**Clear filters** in the active-filter bar turns the filter off without deleting the saved set.
 Deleting a saved filter is a separate trash action behind confirmation and leaves the active
 filters alone. The filters narrow the cards workflow only; the initiatives and external-dependency
 workflows stay whole as context and say **Not filtered** in their headers while a filter is
@@ -139,7 +142,8 @@ resets on a reload; it is not written into the workspace or the URL.
 While a filter is active, a floating **Filters active** notice sits over the board, showing
 **Showing X of Y cards** (plus how many are dimmed in Dim mode), and a
 **Clear filters** control. It appears only while the filter drawer is closed — with the drawer open,
-its summary already does that job — so the narrowed board explains itself without repeating the
+its active-filter bar already does that job — so the narrowed board explains itself without
+repeating the
 drawer. **Clear filters** also sits beside **Filters** in the secondary bar. Opening
 **Filters** over an open card
 replaces the card drawer with the filter drawer; the press does not dismiss the card and move the
