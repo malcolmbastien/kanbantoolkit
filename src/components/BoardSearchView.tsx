@@ -12,7 +12,7 @@ import {
   type BoardSearchNote,
   type BoardSearchSort,
 } from '@/domain/boardSearch'
-import { activeFilterCount, hasActiveFilters, sameFilters, savedFiltersForBoard, type SavedFilter } from '@/domain/filters'
+import { hasActiveFilters, sameFilters, savedFiltersForBoard, type SavedFilter } from '@/domain/filters'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
 import { peopleOf } from '@/domain/users'
 import { fetchNoteHits } from '@/lib/history'
@@ -202,8 +202,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     }
   }
 
-  const filterCount = activeFilterCount({ ...filters, text: undefined }) + (stage !== 'all' ? 1 : 0)
-  const filtersOn = filterCount > 0
+  const filtersOn = hasActiveFilters({ ...filters, text: undefined }) || stage !== 'all'
   // On a phone the filters fold behind one row, so the results are what a search shows first. A
   // filter that is on keeps applying while the block is closed, and the row says how many are on.
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -287,7 +286,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             <SlidersHorizontal size={14} aria-hidden className="shrink-0 text-slate-500" />
             Filters
             <span className={cn('font-normal', filtersOn ? 'text-indigo-700' : 'text-slate-500')}>
-              {filtersOn ? `${filterCount} filter${filterCount === 1 ? '' : 's'}` : 'No filters'}
+              {filtersOn ? 'Filters active' : 'No filters'}
             </span>
             <ChevronDown size={14} aria-hidden className={cn('ml-auto shrink-0 text-slate-500 transition', filtersOpen && 'rotate-180')} />
           </button>
@@ -304,7 +303,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               Filters
             </h2>
             <span className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}>
-              {filtersOn ? `${filterCount} filter${filterCount === 1 ? '' : 's'}` : 'No filters'}
+              {filtersOn ? 'Filters active' : 'No filters'}
             </span>
             <SearchSavedFilters
               saved={presets}

@@ -102,12 +102,12 @@ test('the Search person filter searches a large directory and composes with Unas
   await listbox.getByRole('option', { name: 'Extra Person 00' }).click()
   await expect(filters.locator('[data-search-assignee="u-extra-0"]')).toContainText('Extra Person 00')
   await expect(listbox).toHaveCount(0)
-  await expect(filters).toContainText('1 filter')
+  await expect(filters).toContainText('Filters active')
 
   // Unassigned combines with the picked person; removing the chip leaves Unassigned active.
   const unassigned = filters.getByRole('checkbox', { name: 'Unassigned' })
   await unassigned.check()
-  await expect(filters).toContainText('2 filters')
+  await expect(filters).toContainText('Filters active')
   await filters.getByRole('button', { name: 'Remove Extra Person 00 from the assignee filter' }).click()
   await expect(filters.locator('[data-search-assignee]')).toHaveCount(0)
   await expect(unassigned).toBeChecked()
@@ -144,7 +144,8 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   await expect(savedPanel).toHaveCount(0)
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
-  await expect(filters).toContainText('1 filter')
+  await expect(filters).toContainText('Filters active')
+  await expect(filters).not.toContainText(/\b\d+ filters?\b/)
 
   // The reopened menu marks the applied row active.
   await savedButton.click()
@@ -163,7 +164,7 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   // Deleting from Search uses the same confirmation and leaves the active filters alone.
   await savedRow().getByRole('button', { name: 'Bug work', exact: true }).click()
   await expect(savedPanel).toHaveCount(0)
-  await expect(filters).toContainText('1 filter')
+  await expect(filters).toContainText('Filters active')
   await savedButton.click()
   await savedRow().getByRole('button', { name: 'Delete saved filter Bug work' }).click()
   const confirm = page.locator('[data-confirm-dialog]')
@@ -171,7 +172,7 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
   await savedButton.click()
   await expect(savedPanel.locator('[data-saved-filter]').filter({ hasText: 'Bug work' })).toHaveCount(0)
-  await expect(filters).toContainText('1 filter')
+  await expect(filters).toContainText('Filters active')
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
 })
 
@@ -215,7 +216,7 @@ test('a saved filter keeps the Search text alongside the property filters', asyn
     .getByRole('button', { name: 'Signup bugs', exact: true })
     .click()
   await expect(input).toHaveValue('signup')
-  await expect(filters).toContainText('1 filter')
+  await expect(filters).toContainText('Filters active')
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
 
@@ -264,7 +265,7 @@ test('a saved filter can be updated from the Search view', async ({ page }) => {
   await row().getByRole('button', { name: 'Billing stories', exact: true }).click()
   await expect(input).toHaveValue('invoice')
   await expect(filters.getByRole('button', { name: 'Filter by type: Bug' })).toBeVisible()
-  await expect(filters).toContainText('1 filter')
+  await expect(filters).toContainText('Filters active')
 })
 
 test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
@@ -301,18 +302,18 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   expect(stageBox!.y).toBeGreaterThan(fieldsBottom)
   expect(signalsBox!.y).toBeGreaterThan(stageBox!.y)
 
-  // Clear filters sits with the active count in the filter header.
+  // Clear filters sits in the filter header once a filter is active.
   await pickFilter(page, 'type', 'Bug')
-  await expect(filters).toContainText('1 filter')
+  await expect(filters).toContainText('Filters active')
   const clear = filters.getByRole('button', { name: 'Clear filters' })
   await expect(clear).toBeVisible()
   await clear.click()
   await expect(filters).toContainText('No filters')
   await expect(clear).toHaveCount(0)
 
-  // The Created field applies the same date-created filter and counts it once.
+  // The Created field applies the same date-created filter.
   await page.getByLabel('Filter by created').selectOption('7')
-  await expect(filters).toContainText('1 filter')
+  await expect(filters).toContainText('Filters active')
   await filters.getByRole('button', { name: 'Clear filters' }).click()
   await expect(filters).toContainText('No filters')
 })
@@ -360,7 +361,7 @@ test('the Search filter options wear their card, initiative, priority and tag st
   const signup = initiativeOptions.getByRole('option', { name: 'Signup redesign', exact: true })
   await expect(signup.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(99, 102, 241)')
   await signup.click()
-  await expect(filters).toContainText('4 filters')
+  await expect(filters).toContainText('Filters active')
 
   // A kind defined on a portfolio board replaces the fallback with the kind's own mark.
   await page.goto('/app?board=b-portfolio&view=search')
