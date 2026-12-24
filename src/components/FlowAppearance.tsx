@@ -10,7 +10,18 @@ import type { BoardBand, BoardFlow } from '@/domain/types'
  * have always worn. The colour is the same in both cases, so choosing an icon never changes what
  * the colour means.
  */
-export function FlowMark({ color, icon, size = 12 }: { color: string; icon?: string; size?: number }) {
+export function FlowMark({
+  color,
+  icon,
+  size = 12,
+  dot = 8,
+}: {
+  color: string
+  icon?: string
+  size?: number
+  /** The diameter of the fallback dot when there is no glyph. */
+  dot?: number
+}) {
   const glyph = isTypeIconKey(icon) ? icon : undefined
   return (
     <span
@@ -22,7 +33,11 @@ export function FlowMark({ color, icon, size = 12 }: { color: string; icon?: str
       {glyph ? (
         <TypeIcon icon={glyph} size={size} style={{ color }} />
       ) : (
-        <span aria-hidden className="block h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+        <span
+          aria-hidden
+          className="block rounded-full"
+          style={{ backgroundColor: color, width: dot, height: dot }}
+        />
       )}
     </span>
   )

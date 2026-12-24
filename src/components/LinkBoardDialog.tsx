@@ -210,7 +210,7 @@ export function LinkBoardDialog({ candidates, hostName, onLink, onClose }: Props
             )}
             {workflowRows.map(({ board, flow }) => {
               const kindLabel = flow.kind === 'initiatives' ? 'Initiatives flow' : 'Cards flow'
-              const style = BAND_STYLES[board.band] ?? BAND_STYLES.team
+              const color = flowColor(flow, board.band)
               return (
                 <button
                   key={flow.id}
@@ -220,8 +220,10 @@ export function LinkBoardDialog({ candidates, hostName, onLink, onClose }: Props
                   onClick={() => onLink(board.id, flow.id)}
                   className="group flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
                 >
-                  <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg', style.chip)}>
-                    <FlowMark color={flowColor(flow, board.band)} icon={flow.icon} size={16} />
+                  {/* A workflow's mark on a neutral tile: its own colour stays legible instead
+                      of sitting a same-hue dot or glyph on a board's solid band colour. */}
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-50">
+                    <FlowMark color={color} icon={flow.icon} size={16} dot={12} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-semibold text-slate-900">
