@@ -33,11 +33,13 @@ test('Overview opens with a structured Details summary and keeps the fields behi
   const panel = page.locator('[data-item-panel]')
   const details = panel.locator('[data-overview-details]')
   const summary = panel.locator('[data-overview-summary]')
+  const summaryContent = panel.locator('[data-overview-summary-content]')
   const fields = panel.locator('[data-overview-fields]')
 
   // The drawer opens with the summary and the content in view; the full fields start folded away.
   await expect(details).not.toHaveAttribute('open', '')
   await expect(summary).toBeVisible()
+  await expect(summaryContent).toBeVisible()
   await expect(fields).toBeHidden()
   await expect(summary.getByText('Status & column', { exact: true })).toBeVisible()
   await expect(summary.getByText('In Progress › Dev', { exact: true })).toBeVisible()
@@ -59,6 +61,7 @@ test('Overview opens with a structured Details summary and keeps the fields behi
 
   await summary.click()
   await expect(details).toHaveAttribute('open', '')
+  await expect(summaryContent).toBeHidden()
   await expect(fields).toBeVisible()
   await expect(fields.locator('[data-field="Priority"]')).toBeVisible()
   const open = (await toggle.boundingBox())!
@@ -69,6 +72,7 @@ test('Overview opens with a structured Details summary and keeps the fields behi
 
   await summary.click()
   await expect(details).not.toHaveAttribute('open', '')
+  await expect(summaryContent).toBeVisible()
   await expect(fields).toBeHidden()
 })
 

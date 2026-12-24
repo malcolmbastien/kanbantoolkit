@@ -2236,9 +2236,9 @@ export function ItemPanel({ itemId }: Props) {
             >
               <summary
                 data-overview-summary
-                className="block cursor-pointer list-none rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                className="block cursor-pointer list-none rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 pointer-coarse:min-h-11"
               >
-                <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div data-overview-summary-header className="mb-2.5 flex items-center justify-between gap-2">
                   <span className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Details</span>
                   <span
                     data-overview-toggle
@@ -2256,7 +2256,7 @@ export function ItemPanel({ itemId }: Props) {
                   </span>
                 </div>
 
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                <dl data-overview-summary-content className="grid grid-cols-2 gap-x-4 gap-y-2.5">
                   <div className={cn('min-w-0', !item.priority && 'col-span-2')}>
                     <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">
                       {summaryColumn ? 'Status & column' : 'Status'}

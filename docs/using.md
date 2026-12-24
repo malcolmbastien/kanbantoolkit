@@ -367,12 +367,12 @@ starts with its title, with no empty band where the type would be. **More** at t
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
 back to **More**. **Overview** opens with a compact **Details** summary — status and column,
 priority, parent, people and, when set, tags, target window, due date, external link and the
-creator — with **Expand** / **Collapse** revealing the full fields beneath it: status and column,
-then priority and type sharing one row, then **Parent**, then people, tags, **Target start** and
-**Target end** side by side, the **Due** row beneath them (its label and explanation on the left,
-the date and its due or overdue chip in the right column under **Target end**; a phone stacks it),
-an external link to where the work lives elsewhere and the creator (on an initiative, status spans
-the row and priority shares the next with its kind). The description (a rich editor with a
+creator — with **Expand** / **Collapse** replacing that summary with the full fields in place:
+status and column, then priority and type sharing one row, then **Parent**, then people, tags,
+**Target start** and **Target end** side by side, the **Due** row beneath them (its label and
+explanation on the left, the date and its due or overdue chip in the right column under **Target
+end**; a phone stacks it), an external link to where the work lives elsewhere and the creator (on
+an initiative, status spans the row and priority shares the next with its kind). The description (a rich editor with a
 formatting toolbar) follows directly below the Details card, then the sub-tasks, exit criteria and
 files. A tag or person chip is removed by its own
 X; pressing the chip's name leaves it in place. The creator is recorded and is not editable.

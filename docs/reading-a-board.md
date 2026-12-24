@@ -328,8 +328,9 @@ when it is long, and an untyped card leaves no blank band for the missing chip.
 
 - **Overview** opens with a compact **Details** summary at the top: status and column, priority,
   parent, people, and — when set — tags, target window, due date, external link and the creator.
-  The summary shows only populated facts; **Expand** / **Collapse** reveals the full properties
-  fields in place. The fields keep their order: status and column, priority and type sharing a
+  The summary shows only populated facts; **Expand** / **Collapse** replaces the summary with the
+  full editable properties fields in place, with no duplicate read-only values above them. The
+  fields keep their order: status and column, priority and type sharing a
   row, parent, people, tags, target start and target end, due date, external link and the
   creator. Description (a rich editor with a formatting toolbar and Markdown shortcuts),
   sub-tasks, exit criteria and files follow directly below the Details card. Chips, warning labels and other controls do not select their

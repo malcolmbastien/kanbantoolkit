@@ -432,6 +432,14 @@ body {
   visibility: hidden;
 }
 
+[data-overview-details][open] [data-overview-summary-content] {
+  display: none;
+}
+
+[data-overview-details][open] [data-overview-summary-header] {
+  margin-bottom: 0;
+}
+
 [data-overview-details][open] [data-overview-expand-label] {
   visibility: hidden;
 }
