@@ -2456,8 +2456,8 @@ describe('store actions', () => {
     expect(s().links.some((l) => l.from === 'st-sso' && l.to === 'st-email')).toBe(false)
   })
 
-  it('the load-test board is built on request, and rebuilt rather than doubled', () => {
-    s().addStressBoard(120)
+  it('the load-test board is built on request, and rebuilt rather than doubled', async () => {
+    await s().addStressBoard(120)
     const stressLanes = () => s().lanes.filter((l) => l.boardId === STRESS_BOARD_ID)
     expect(s().boards.filter((b) => b.id === STRESS_BOARD_ID)).toHaveLength(1)
     expect(s().boardId).toBe(STRESS_BOARD_ID)
@@ -2469,7 +2469,7 @@ describe('store actions', () => {
     expect([s().showDashboard, s().showTimeline, s().showMetrics, s().showBoards]).toEqual([false, false, false, false])
 
     // Asking for a different size replaces it — one board, and the old cards are gone.
-    s().addStressBoard(40)
+    await s().addStressBoard(40)
     expect(s().boards.filter((b) => b.id === STRESS_BOARD_ID)).toHaveLength(1)
     expect(s().items.filter((i) => i.id.startsWith(`${STRESS_PREFIX}card-`))).toHaveLength(40)
     expect(s().placements.filter((p) => p.boardId === STRESS_BOARD_ID)).toHaveLength(40 + 9) // cards and initiatives

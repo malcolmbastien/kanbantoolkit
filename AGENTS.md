@@ -367,9 +367,11 @@ task-master list            # terminal 2
   tags, due chips and other controls are `select-none` — the global base rule makes buttons and
   summaries unselectable too — while fields, card prose and the drawer body's copyable text keep
   `select-text`.
-- **A drawer chip's remove control is the only hit target for removal.** The **People** and **Tags**
-  fields are plain groups (`Field bare`), never `<label>` wrappers that forward a press: pressing
-  a tag or person chip's name, icon or background leaves it in place, and only its own X removes it.
+- **A drawer field with several controls is a plain group, and a chip is removed only by its remove
+  control.** **People**, **Tags** and **External link** are `Field bare` groups, never `<label>`
+  wrappers that forward a press: pressing a tag or person chip's name, icon or background leaves it
+  in place, only its own X removes it, and pressing the External link caption or its empty space
+  neither focuses an input nor invokes the clear control.
 - **A due date is one day and a promise; the target dates are the plan.** `Item.dueDate` is the
   single day a reader holds the work to, and the one "overdue" speaks about (the filters, the
   card chip, My work, the dashboard). `targetStartDate`/`targetEndDate` stay the window a management
@@ -427,7 +429,9 @@ task-master list            # terminal 2
   active filters. Card filter choices stay selectable even when no current card matches them —
   types, initiatives, priorities, tags, statuses, Date created and Time in lane buckets, and a
   searchable assignee picker with removable chips and capped results plus Unassigned — so a preset
-  can be saved for future work. **Date created**
+  can be saved for future work. The board Search view's person field is the same searchable picker
+  with removable chips, capped results and Unassigned, not a native list of every person.
+  **Date created**
   filters by whole days since `Item.createdAt` (`minCreatedDays`, `createdAgeDays`, link token
   `created:<days>`) and Search exposes the same Created choice.
 - **Placement is explicit**: a card's board + cell is a `Placement` record (one per board).
@@ -616,7 +620,7 @@ task-master list            # terminal 2
   most iterations don't need it. Before finishing any task (landing it), run the checks CI runs for
   code: `npm run typecheck`, `npm run lint`, `npm test`, `npm run spec:validate`, `npm run scan` and
   `npm run portable`. Changes to the build, the site, the docs or the Node entry also need
-  `npm run build`, `npm run site:check`, `npm run docs:check` and `npm run smoke:node`.
+  `npm run build`, `npm run size`, `npm run site:check`, `npm run docs:check` and `npm run smoke:node`.
 
 ## Persisted state (localStorage)
 
@@ -636,6 +640,7 @@ pattern: a board saved before bands existed falls back to `team`. A hard refresh
 ```bash
 npm run dev          # Vite dev server for the app
 npm run build        # typecheck, the client, the site and the Node server bundle
+npm run size         # gated first-download JS size, from the manifest
 npm run server       # the self-hosted server, from dist/server.js (run the build first)
 npm run typecheck    # tsc, no emit
 npm run lint         # oxlint

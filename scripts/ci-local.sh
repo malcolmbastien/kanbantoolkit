@@ -49,6 +49,7 @@ step 'Behaviour specs' npm run spec:validate
 step 'Dependency scan' npm run scan
 step 'Portable core' npm run portable
 step 'Build' npm run build
+step 'First download size' npm run size
 step 'Site' npm run site:check
 step 'Docs' npm run docs:check
 step 'Node entry' npm run smoke:node

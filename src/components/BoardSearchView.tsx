@@ -13,6 +13,7 @@ import {
 } from '@/domain/boardSearch'
 import { activeFilterCount } from '@/domain/filters'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
+import { peopleOf } from '@/domain/users'
 import { fetchNoteHits } from '@/lib/history'
 import { chipColors, STAGE_PILL } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -21,6 +22,7 @@ import { usePhone } from '@/lib/viewport'
 import type { Stage, Tag, User } from '@/domain/types'
 import { DueChip } from './DueChip'
 import { PersonAvatar } from './PersonAvatar'
+import { PersonPicker } from './PersonPicker'
 import { PriorityBadge } from './PriorityBadge'
 import { TypeIcon } from './TypeIcon'
 import { RowList, RowListItem } from './RowList'
@@ -84,6 +86,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     [boardId, graph, issueTypes],
   )
   const people = [...users].sort((a, b) => a.name.localeCompare(b.name))
+  const selectedAssignees = peopleOf(users, filters.assigneeIds)
   const tagsHere = [...new Map(boardItems.flatMap((item) => tagsOf(boards, item)).map((tag) => [tag.id, tag])).values()].sort(
     (a, b) => a.name.localeCompare(b.name),
   )
@@ -297,22 +300,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 ...types.map((type) => ({ value: type.id, label: type.name })),
               ]}
             />
-            <FilterSelect
-              label="Person"
-              value={filters.assigneeIds.length > 1 ? '__many__' : filters.unassigned ? '__unassigned__' : filters.assigneeIds[0] ?? ''}
-              onValue={(value) =>
-                setFilters(
-                  value === '__unassigned__'
-                    ? { unassigned: true, assigneeIds: [] }
-                    : { unassigned: false, assigneeIds: value && value !== '__many__' ? [value] : [] },
-                )
-              }
-              options={[
-                { value: '', label: 'Anyone' },
-                ...(filters.assigneeIds.length > 1 ? [{ value: '__many__', label: `${filters.assigneeIds.length} people` }] : []),
-                { value: '__unassigned__', label: 'Unassigned' },
-                ...people.map((user) => ({ value: user.id, label: user.name })),
-              ]}
+            <SearchPersonFilter
+              people={people}
+              selected={selectedAssignees}
+              excluded={filters.assigneeIds}
+              unassigned={filters.unassigned}
+              onAdd={(id) => setFilters({ assigneeIds: [...filters.assigneeIds, id] })}
+              onRemove={(id) => setFilters({ assigneeIds: filters.assigneeIds.filter((personId) => personId !== id) })}
+              onUnassigned={(unassigned) => setFilters({ unassigned })}
             />
             <FilterSelect
               label="Priority"
@@ -657,7 +652,10 @@ function FilterSelect({
   options: Array<{ value: string; label: string }>
 }) {
   return (
-    <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500">
+    <label
+      data-search-filter={label.toLowerCase()}
+      className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500"
+    >
       {label}
       <select
         aria-label={`Filter by ${label.toLowerCase()}`}
@@ -672,6 +670,86 @@ function FilterSelect({
         ))}
       </select>
     </label>
+  )
+}
+
+/**
+ * The Search view's person filter: the same selected chips, searchable workspace picker and
+ * **Unassigned** choice as the Card filters drawer, in one grid cell. A native select listed every
+ * workspace person permanently, which does not scale to a large directory.
+ */
+function SearchPersonFilter({
+  people,
+  selected,
+  excluded,
+  unassigned,
+  onAdd,
+  onRemove,
+  onUnassigned,
+}: {
+  people: User[]
+  selected: Array<{ id: string; name: string; avatarUrl?: string; gone: boolean }>
+  excluded: string[]
+  unassigned: boolean
+  onAdd: (id: string) => void
+  onRemove: (id: string) => void
+  onUnassigned: (unassigned: boolean) => void
+}) {
+  return (
+    <div
+      data-search-filter="person"
+      className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500"
+    >
+      <div className="flex min-h-0 items-center justify-between gap-1">
+        <span>Person</span>
+        <label className="flex cursor-pointer items-center gap-1 text-micro font-normal normal-case tracking-normal text-slate-600 pointer-coarse:min-h-11">
+          <input type="checkbox" checked={unassigned} onChange={(event) => onUnassigned(event.target.checked)} />
+          <span className="italic">Unassigned</span>
+        </label>
+      </div>
+      <div
+        data-dense
+        className="rounded-md border border-slate-300 bg-surface p-1 focus-within:ring-2 focus-within:ring-indigo-400 pointer-coarse:py-0.5"
+      >
+        {selected.length > 0 && (
+          <div data-search-assignees className="mb-1 flex flex-wrap items-center gap-1">
+            {selected.map((person) => (
+              <span
+                key={person.id}
+                data-search-assignee={person.id}
+                className="flex max-w-full select-none items-center gap-1 rounded-full bg-indigo-50 py-0.5 pl-0.5 pr-1 text-micro font-medium normal-case tracking-normal text-indigo-800 ring-1 ring-indigo-200"
+              >
+                <PersonAvatar user={person} gone={person.gone} small />
+                <span className="max-w-[8rem] truncate" title={person.name}>
+                  {person.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRemove(person.id)}
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-indigo-500 transition hover:bg-indigo-100 hover:text-rose-600 pointer-coarse:h-6 pointer-coarse:w-6"
+                  title={`Remove ${person.name} from the assignee filter`}
+                  aria-label={`Remove ${person.name} from the assignee filter`}
+                >
+                  <X size={11} aria-hidden />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <PersonPicker
+          users={people}
+          exclude={excluded}
+          onPick={(user) => onAdd(user.id)}
+          label="Add a person to the search filter"
+          placeholder="Search people…"
+          emptyLabel="Everyone in the workspace is already picked."
+          className="w-full"
+          bare
+          limit={20}
+          closeOnPick
+        />
+      </div>
+    </div>
   )
 }
 

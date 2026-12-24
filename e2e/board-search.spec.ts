@@ -42,11 +42,17 @@ test('the board search reads the work, its metadata and the filters', async ({ p
   await view.getByRole('button', { name: 'Clear filters' }).click()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
 
-  // A person narrows it too, and the query is unchanged.
-  await page.getByLabel('Filter by person').selectOption({ label: 'Riley Kim' })
+  // A person narrows it too, and the query is unchanged. The person filter searches the workspace
+  // and keeps the pick as a removable chip instead of listing everyone permanently.
+  await expect(page.getByLabel('Filter by person')).toHaveCount(0)
+  const person = view.getByRole('combobox', { name: 'Add a person to the search filter' })
+  await person.fill('Riley')
+  await view.getByRole('listbox', { name: 'People in this workspace' }).getByRole('option', { name: 'Riley Kim' }).click()
+  await expect(view.locator('[data-search-assignee="u-rk"]')).toContainText('Riley Kim')
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toHaveCount(0)
   await view.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(view.locator('[data-search-assignee]')).toHaveCount(0)
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
 
   // A row is a way in: the card opens beside the search, which stays where it was.
@@ -58,6 +64,49 @@ test('the board search reads the work, its metadata and the filters', async ({ p
   expect(page.url()).toContain('q=signup')
 })
 
+test('the Search person filter searches a large directory and composes with Unassigned', async ({ page }) => {
+  await page.goto('/app?board=b-atlas')
+  // Add a crowd to the browser's workspace, then reload so the Search filters see the directory.
+  await page.evaluate((key) => {
+    const raw = localStorage.getItem(key)
+    if (!raw) return
+    const stored = JSON.parse(raw)
+    for (let i = 0; i < 30; i++) {
+      stored.state.users.push({ id: `u-extra-${i}`, name: `Extra Person ${String(i).padStart(2, '0')}` })
+    }
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, 'kanbantoolkit-state-v3')
+  await page.goto('/app?board=b-atlas&view=search')
+  const view = page.locator('[data-board-search]')
+  const filters = page.locator('#board-search-filters')
+  await expect(filters).toBeVisible()
+  const picker = filters.getByRole('combobox', { name: 'Add a person to the search filter' })
+
+  await picker.fill('Extra Person')
+  const listbox = view.getByRole('listbox', { name: 'People in this workspace' })
+  await expect(listbox.getByRole('option')).toHaveCount(20)
+  await expect(view.locator('[data-picker-more]')).toContainText('10 more')
+
+  // Narrowing reaches the extra person; choosing adds a removable chip and closes the list.
+  await picker.fill('Extra Person 00')
+  await expect(listbox.getByRole('option')).toHaveCount(1)
+  await listbox.getByRole('option', { name: 'Extra Person 00' }).click()
+  await expect(filters.locator('[data-search-assignee="u-extra-0"]')).toContainText('Extra Person 00')
+  await expect(listbox).toHaveCount(0)
+  await expect(filters).toContainText('1 filter')
+
+  // Unassigned combines with the picked person; removing the chip leaves Unassigned active.
+  const unassigned = filters.getByRole('checkbox', { name: 'Unassigned' })
+  await unassigned.check()
+  await expect(filters).toContainText('2 filters')
+  await filters.getByRole('button', { name: 'Remove Extra Person 00 from the assignee filter' }).click()
+  await expect(filters.locator('[data-search-assignee]')).toHaveCount(0)
+  await expect(unassigned).toBeChecked()
+  await filters.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(unassigned).not.toBeChecked()
+  await expect(filters).toContainText('No filters')
+})
+
 test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
@@ -67,12 +116,13 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   await expect(filters).toContainText('No filters')
 
   // The seven fields share one equal-width row on a wide window.
-  const selects = filters.locator('select[aria-label^="Filter by"]')
-  await expect(selects).toHaveCount(7)
-  const boxes = await selects.evaluateAll((elements) =>
+  const fields = filters.locator('[data-search-filter]')
+  await expect(fields).toHaveCount(7)
+  await expect(filters.locator('select[aria-label^="Filter by"]')).toHaveCount(6)
+  const boxes = await fields.evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect()
-      return { y: Math.round(rect.y), width: Math.round(rect.width) }
+      return { y: Math.round(rect.y), width: Math.round(rect.width), bottom: rect.bottom }
     }),
   )
   expect(new Set(boxes.map((box) => box.y)).size).toBe(1)
@@ -83,9 +133,9 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   const signals = filters.getByRole('group', { name: 'Signals' })
   await expect(stage).toBeVisible()
   await expect(signals).toBeVisible()
-  const selectBottom = await selects.first().evaluate((element) => element.getBoundingClientRect().bottom)
+  const fieldsBottom = Math.max(...boxes.map((box) => box.bottom))
   const [stageBox, signalsBox] = await Promise.all([stage.boundingBox(), signals.boundingBox()])
-  expect(stageBox!.y).toBeGreaterThan(selectBottom)
+  expect(stageBox!.y).toBeGreaterThan(fieldsBottom)
   expect(signalsBox!.y).toBeGreaterThan(stageBox!.y)
 
   // Clear filters sits with the active count in the filter header.

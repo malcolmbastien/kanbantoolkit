@@ -6,7 +6,11 @@ import { ActiveFilterNotice } from './ActiveFilterNotice'
 import { DetailButton, DetailDial } from './DetailDial'
 import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
 import { Sheet, SheetItem } from './Sheet'
-import { ConnectionsLinks } from './ConnectionsLinks'
+// The connection strings are an overlay for a lens, not part of the first board: load them the
+// first time someone opens the lens or selects a boundary dependency.
+const ConnectionsLinks = lazy(() =>
+  import('./ConnectionsLinks').then((module) => ({ default: module.ConnectionsLinks })),
+)
 import { InlineEdit } from './InlineEdit'
 import { BoardSummary } from './BoardSummary'
 import { BoundaryWorkflow } from './BoundaryWorkflow'
@@ -79,6 +83,9 @@ export function BoardView({
   const showFilters = useStore((s) => s.showFilters)
   const showBoardActivity = useStore((s) => s.showBoardActivity)
   const toggleBoardActivity = useStore((s) => s.toggleBoardActivity)
+  const connectionsActive = useStore(
+    (s) => s.connectionsOn[boardId] === true || Boolean(s.connectionScopeId) || Boolean(s.boundaryId),
+  )
   const filters = useStore((s) => s.filters)
   const toggleFilters = useStore((s) => s.toggleFilters)
   const clearFilters = useStore((s) => s.clearFilters)
@@ -375,7 +382,11 @@ export function BoardView({
         className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto px-2 py-1.5', pan.panning ? 'cursor-grabbing select-none' : 'cursor-grab')}
       >
         <div ref={contentRef} className="relative space-y-board-gap">
-        <ConnectionsLinks contentRef={contentRef} boardId={boardId} />
+        {connectionsActive && (
+          <Suspense fallback={null}>
+            <ConnectionsLinks contentRef={contentRef} boardId={boardId} />
+          </Suspense>
+        )}
         {/* Initiatives workflow — this team's initiatives, by rollup. The strategic surface:
             a tinted band of its own, so a reader knows which workflow they are looking at
             before reading a single column. */}

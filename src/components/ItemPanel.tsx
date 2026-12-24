@@ -2606,6 +2606,7 @@ export function ItemPanel({ itemId }: Props) {
                 <Field
                   label="External link"
                   className="col-span-2"
+                  bare
                   hint="Where the work lives elsewhere: a ticket, design or page. Use http or https."
                 >
                   <div className="flex flex-wrap items-center gap-1.5">

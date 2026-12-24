@@ -25,7 +25,7 @@ npm test             # the domain, the store, and the server's routes
 npm run scan         # the dependency rule: no forbidden services
 ```
 
-CI runs those and the rest — `npm run build`, `npm run lint`, `npm run spec:validate`, `npm run test:e2e`, `npm run site:check`,
+CI runs those and the rest — `npm run build`, `npm run size`, `npm run lint`, `npm run spec:validate`, `npm run test:e2e`, `npm run site:check`,
 `npm run docs:check`, `npm run smoke:node`. Run the ones your change touches.
 
 To run the whole CI surface before pushing:

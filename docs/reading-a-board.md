@@ -164,9 +164,10 @@ board's work; a static deployment searches what it has. Archived work stays in t
 its own search — this view reads live work only.
 
 The board's filters narrow the result set in their own labelled block: a header naming the active
-count and **Clear filters** when anything is on, seven aligned fields for type, person (including
-**Unassigned**), priority, tag, initiative, age and created, then separate **Stage** and
-**Signals** rows.
+count and **Clear filters** when anything is on, seven aligned fields for type, person, priority,
+tag, initiative, age and created, then separate **Stage** and **Signals** rows. The person field
+searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the
+picker and results capped with a type-to-narrow hint — matching the Card filters drawer.
 **Signals** are blocked, overdue, due soon, late start and unowned. On a phone the whole block
 stays folded behind **Filters** until it is asked for. The table shows the title with a marked excerpt when the hit came from the description, link
 or comment, then type, status, people, priority, due, created and tags. **Relevance**, **Title** and

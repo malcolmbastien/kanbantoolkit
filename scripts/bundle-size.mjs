@@ -1,0 +1,70 @@
+// What the first download is, measured from the build's own manifest rather than guessed.
+//
+// Vite writes a manifest naming every file and what it imports. The app's first download is the
+// entry (`app/index.html`) and everything it imports synchronously; every other screen is a
+// dynamic import and is reported separately so an editor or view that quietly doubles is visible
+// without becoming a second ceiling. Sizes are gzipped, because that is what the browser
+// transfers.
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+
+const DIST = 'dist'
+
+/**
+ * The first download's JavaScript ceiling, compressed.
+ *
+ * Before these splits the entry measured 226.4 KB. Moving the connections overlay behind the
+ * connections lens, the column-properties popover behind its click and the stress-board generator
+ * behind its URL took it to about 220.2 KB; 222 KB leaves room for gzip variance between
+ * environments while catching a regression from a new eager import. A raise belongs in this
+ * comment with the reason, so the budget is a decision rather than drift.
+ */
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 222)
+
+const manifestFile = join(DIST, '.vite/manifest.json')
+if (!existsSync(manifestFile)) {
+  console.error('No build to measure: run `npm run build` first.')
+  process.exit(1)
+}
+const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+const entry = manifest['app/index.html']
+if (!entry) {
+  console.error('The manifest has no "app/index.html" entry — the build did not produce the app.')
+  process.exit(1)
+}
+
+/** The entry and its static imports. Dynamic imports are screens and editors, not the first load. */
+const files = new Set()
+const walk = (key) => {
+  const chunk = manifest[key]
+  if (!chunk || files.has(chunk.file)) return
+  files.add(chunk.file)
+  for (const imported of chunk.imports ?? []) walk(imported)
+}
+walk('app/index.html')
+
+const gz = (file) => gzipSync(readFileSync(join(DIST, file))).length
+const total = [...files].reduce((sum, file) => sum + gz(file), 0)
+// Compare at tenths of a KB: gzip output can move by a few bytes between environments, and a
+// byte-exact ceiling would fail a build printing the same tenth it checks.
+const kb = Math.round((total / 1024) * 10) / 10
+
+console.log(`First download: ${kb.toFixed(1)} KB compressed, in ${files.size} file(s)`)
+for (const file of files) console.log(`  ${(gz(file) / 1024).toFixed(1).padStart(6)} KB  ${file}`)
+
+const dynamic = Object.entries(manifest)
+  .filter(([, chunk]) => !files.has(chunk.file) && chunk.file.endsWith('.js'))
+  .map(([key, chunk]) => ({ key, file: chunk.file, kb: gz(chunk.file) / 1024 }))
+  .sort((a, b) => b.kb - a.kb)
+  .slice(0, 5)
+if (dynamic.length) {
+  console.log('Largest dynamic chunks (loaded when their screen opens):')
+  for (const chunk of dynamic) console.log(`  ${chunk.kb.toFixed(1).padStart(6)} KB  ${chunk.key}`)
+}
+
+if (kb > LIMIT_KB) {
+  console.error(`Over the ${LIMIT_KB} KB limit by ${(kb - LIMIT_KB).toFixed(1)} KB.`)
+  process.exit(1)
+}
+console.log(`Within the ${LIMIT_KB} KB limit.`)

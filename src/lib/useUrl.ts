@@ -170,7 +170,7 @@ export function useUrl() {
     // A load-test board, built on request: `?stress=300` (and `?stress` alone is 300). Asking
     // again replaces the one it built before, so the size is changed by asking, not by cleaning up.
     const stress = params.get('stress')
-    if (stress !== null) s().addStressBoard(Math.max(1, Math.min(2000, Number(stress) || 300)))
+    if (stress !== null) void s().addStressBoard(Math.max(1, Math.min(2000, Number(stress) || 300)))
 
     ready.current = true
   }, [applyFlowReading, applyPlanningReading, applyTimelineReading])

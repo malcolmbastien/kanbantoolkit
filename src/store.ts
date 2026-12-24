@@ -21,7 +21,6 @@ import {
 import { isTypeIconKey } from '@/domain/typeIcons'
 import { isIsoDay, targetWindowReversed } from '@/domain/dates'
 import { hasActiveFilters, NO_FILTERS, type CardFilters, type FilterDisplay, type SavedFilter } from '@/domain/filters'
-import { STRESS_PREFIX, stressBoard } from '@/domain/stressBoard'
 import { createSeed } from '@/domain/seed'
 import { templateAddFlow, withInitiatives } from '@/domain/template'
 import { workspaceVocabulary } from '@/domain/demo'
@@ -736,7 +735,7 @@ export interface Actions {
    * `stress-` prefix it carries — a real board is never touched, and Reset removes it with
    * everything else.
    */
-  addStressBoard: (cards: number) => void
+  addStressBoard: (cards: number) => Promise<void>
   /**
    * Copy a card: the same shape, none of the original's commitments. The copy carries the
    * title, type, description and a fresh checklist (new entry ids, nothing ticked) —
@@ -2729,7 +2728,10 @@ export const useStore = create<Store>()(
         recordBoardChange(boardId, `removed the tag “${tag.name}”`)
       },
 
-      addStressBoard: (cards) => {
+      addStressBoard: async (cards) => {
+        // The load-test generator is not part of the first download: it is a URL intention for
+        // profiling, and a normal workspace never asks for it.
+        const { STRESS_PREFIX, stressBoard } = await import('@/domain/stressBoard')
         const state = get()
         const made = stressBoard(cards, state.issueTypes, Date.now())
         const isStress = (id: string) => id.startsWith(STRESS_PREFIX)

@@ -7,7 +7,7 @@
  * so they agree (task 270).
  */
 
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDown, ChevronsRight, Hourglass, Plus } from 'lucide-react'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
@@ -28,7 +28,10 @@ import { Card, type CardParent } from '../Card'
 import { LaneEditControls } from '../LaneCtl'
 import { InlineEdit } from '../InlineEdit'
 import { DropColumn } from '../DropColumn'
-import { LaneInfo, LaneSettings } from '../LaneSettings'
+import { LaneInfo } from '../LaneInfo'
+// The column-properties popover is opened by a control, so its form code is not part of the first
+// board download. The lane header's info button stays static — it is on every lane.
+const LaneSettings = lazy(() => import('../LaneSettings').then((module) => ({ default: module.LaneSettings })))
 
 /** The lane header row: the name truly centred, with the edge controls pinned left and right. */
 export const HEAD_ROW = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1'
@@ -778,17 +781,19 @@ export function LaneBox({
           </span>
         </div>
         {settingsOpen && (
-          <LaneSettings
-            lane={lane}
-            anchorRef={settingsBtnRef}
-            onClose={() => setSettingsOpen(false)}
-            rename={(name) => ctx.renameLane(lane.id, name)}
-            setWip={(w) => ctx.setLaneWip(lane.id, w)}
-            setKind={(k) => ctx.setLaneKind(lane.id, k)}
-            effectiveKind={effectiveLaneKind(lanes, lane.id)}
-            setPolicy={(text) => ctx.setLaneDescription(lane.id, text)}
-            setCriteria={(criteria) => ctx.setLaneExitCriteria(lane.id, criteria)}
-          />
+          <Suspense fallback={null}>
+            <LaneSettings
+              lane={lane}
+              anchorRef={settingsBtnRef}
+              onClose={() => setSettingsOpen(false)}
+              rename={(name) => ctx.renameLane(lane.id, name)}
+              setWip={(w) => ctx.setLaneWip(lane.id, w)}
+              setKind={(k) => ctx.setLaneKind(lane.id, k)}
+              effectiveKind={effectiveLaneKind(lanes, lane.id)}
+              setPolicy={(text) => ctx.setLaneDescription(lane.id, text)}
+              setCriteria={(criteria) => ctx.setLaneExitCriteria(lane.id, criteria)}
+            />
+          </Suspense>
         )}
       </div>
     )

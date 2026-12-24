@@ -543,6 +543,29 @@ test('a link set in the drawer is on the card, and opens in a new tab', async ({
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 })
 
+test('the External link field is a control group, not a forwarding label', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const field = panel.locator('[data-field="External link"]')
+  await expect(field).toHaveJSProperty('tagName', 'DIV')
+  await expect(panel.locator('label', { hasText: 'External link' })).toHaveCount(0)
+
+  const labelInput = field.getByLabel('External link label')
+  await labelInput.fill('ATLAS-431')
+  await field.getByLabel('External link URL').fill('https://jira.example.com/browse/ATLAS-431')
+  await field.getByLabel('External link URL').blur()
+  const clear = field.getByRole('button', { name: 'Remove the external link' })
+  await expect(clear).toBeVisible()
+
+  // Pressing the caption is not forwarded to the first input, and the clear control stays its own.
+  await field.getByText('External link', { exact: true }).click()
+  await expect(labelInput).not.toBeFocused()
+  await clear.click()
+  await expect(clear).toHaveCount(0)
+  await expect(labelInput).toHaveValue('')
+})
+
 test('the type and priority menus colour their options and keep None bare', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-usage-billing"]').click()

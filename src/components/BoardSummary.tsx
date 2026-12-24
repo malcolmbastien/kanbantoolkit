@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useMemo, useRef, useState } from 'react'
 import { Card, type CardParent } from './Card'
 import { stageCountsOf } from './StageProgressBar'
 import { DragLayer } from './DragLayer'
@@ -8,7 +8,7 @@ import { useCardLift } from '@/lib/useCardLift'
 import { insertionIndex } from '@/lib/dropIndex'
 import { parentTargetUnder } from '@/lib/dropTarget'
 import { LaneEditControls } from './LaneCtl'
-import { LaneSettings } from './LaneSettings'
+const LaneSettings = lazy(() => import('./LaneSettings').then((module) => ({ default: module.LaneSettings })))
 import {
   checklistProgress,
   canPlaceInSection,
@@ -957,15 +957,17 @@ function Cell({
       ) : null}
 
       {settingsOpen && (
-        <LaneSettings
-          lane={lane}
-          anchorRef={btnRef}
-          onClose={() => setSettingsOpen(false)}
-          rename={(name) => renameLane(lane.id, name)}
-          setWip={(w) => setLaneWip(lane.id, w)}
-          wipHidden={!isSection}
-          setPolicy={(text) => setLaneDescription(lane.id, text)}
-        />
+        <Suspense fallback={null}>
+          <LaneSettings
+            lane={lane}
+            anchorRef={btnRef}
+            onClose={() => setSettingsOpen(false)}
+            rename={(name) => renameLane(lane.id, name)}
+            setWip={(w) => setLaneWip(lane.id, w)}
+            wipHidden={!isSection}
+            setPolicy={(text) => setLaneDescription(lane.id, text)}
+          />
+        </Suspense>
       )}
     </div>
   )
