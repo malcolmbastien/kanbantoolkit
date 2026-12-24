@@ -1162,6 +1162,154 @@ figcaption {
   margin-inline: auto;
 }
 
+/* The levels carousel: real program and portfolio captures in one framed track. The two radios
+   switch the track without a script, and the arrow labels are pointer conveniences — the radios
+   themselves keep the keyboard and screen-reader controls. */
+.board-carousel {
+  position: relative;
+  margin: 1.5rem auto 0;
+}
+
+.board-carousel > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.board-carousel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 0.8rem;
+  padding: 0.28rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-card);
+}
+
+.board-carousel-tabs label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.44rem 0.65rem;
+  border-radius: 0.55rem;
+  font-size: 0.71rem;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.board-carousel-tabs label:hover {
+  background: var(--blue-wash);
+  color: var(--ink);
+}
+
+.board-carousel-tabs .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+#levels-program:checked ~ .board-carousel-tabs label[for='levels-program'],
+#levels-portfolio:checked ~ .board-carousel-tabs label[for='levels-portfolio'] {
+  background: var(--blue);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(53, 37, 205, 0.28);
+}
+
+#levels-program:focus-visible ~ .board-carousel-tabs label[for='levels-program'],
+#levels-portfolio:focus-visible ~ .board-carousel-tabs label[for='levels-portfolio'] {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.board-carousel-frame {
+  position: relative;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--card);
+  box-shadow: var(--shadow-frame);
+  overflow: hidden;
+}
+
+.board-carousel-track {
+  display: flex;
+  align-items: stretch;
+  transition: transform 0.45s ease;
+}
+
+.board-carousel-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.board-carousel-slide img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.7rem;
+  background: var(--surface);
+}
+
+#levels-program:checked ~ .board-carousel-frame .board-carousel-track {
+  transform: translateX(0);
+}
+
+#levels-portfolio:checked ~ .board-carousel-frame .board-carousel-track {
+  transform: translateX(-100%);
+}
+
+.board-carousel-arrow {
+  position: absolute;
+  top: calc(50% - 1.15rem);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+
+.board-carousel-arrow:hover {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+
+.board-carousel-arrow .ico {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.board-carousel-arrow.prev {
+  left: 1rem;
+}
+
+.board-carousel-arrow.next {
+  right: 1rem;
+}
+
+#levels-program:checked ~ .board-carousel-frame .show-from-program,
+#levels-portfolio:checked ~ .board-carousel-frame .show-from-portfolio {
+  display: flex;
+}
+
 .points {
   padding-left: 1.1rem;
 }
@@ -1498,7 +1646,8 @@ main td {
     font-size: clamp(1.95rem, 9.5vw, 2.5rem);
   }
 
-  .showcase-tabs label {
+  .showcase-tabs label,
+  .board-carousel-tabs label {
     padding: 0.4rem 0.5rem;
     font-size: 0.66rem;
   }

@@ -21,9 +21,10 @@ test('the front page is the site, and it is readable with no JavaScript at all',
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expect(page.getByRole('contentinfo')).toBeVisible()
     await expect(page.locator('main').getByRole('link', { name: 'Open the demo', exact: true }).first()).toBeVisible()
-    // The six pictures the page is about (the board, a split column, the initiatives, the team
-    // dashboard, the Flow view and the portfolio) and the three levels of work it describes.
-    await expect(page.locator('main img')).toHaveCount(6)
+    // The seven pictures the page is about (the board, a split column, the initiatives, the team
+    // dashboard, the Flow view, and the program and portfolio levels in the carousel) and the
+    // three levels of work it describes.
+    await expect(page.locator('main img')).toHaveCount(7)
     await expect(page.getByText('Flow metrics', { exact: true })).toBeVisible()
     await expect(page.getByText('Team dashboard', { exact: true })).toBeVisible()
     await expect(
@@ -40,6 +41,34 @@ test('the front page is the site, and it is readable with no JavaScript at all',
     await expect(page.getByRole('link', { name: 'Pricing' })).toHaveCount(0)
     // The licence is decided and named where a person looks for it (task 165).
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'AGPL-3.0', exact: true }).first()).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+
+test('the levels carousel switches between program and portfolio without a script', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  try {
+    await page.goto('/')
+    const carousel = page.locator('#levels-carousel')
+    const images = carousel.locator('img')
+    await expect(images).toHaveCount(2)
+    await expect(images.nth(0)).toHaveAttribute('src', '/img/home-program.avif')
+    await expect(images.nth(0)).toHaveAttribute('width', '1440')
+    await expect(images.nth(1)).toHaveAttribute('src', '/img/home-portfolio.avif')
+    await expect(images.nth(1)).toHaveAttribute('width', '1440')
+
+    // The program board is shown first, and its tab selects the portfolio picture.
+    await expect(carousel.locator('#levels-program')).toBeChecked()
+    await carousel.locator('.board-carousel-tabs label[for="levels-portfolio"]').click()
+    await expect(carousel.locator('#levels-portfolio')).toBeChecked()
+    await expect(carousel.locator('#levels-program')).not.toBeChecked()
+
+    // The radios keep the keyboard path between the two pictures.
+    await carousel.locator('#levels-portfolio').focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(carousel.locator('#levels-program')).toBeChecked()
   } finally {
     await context.close()
   }

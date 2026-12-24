@@ -114,8 +114,10 @@ One screen must answer three questions: what is this, why is it different, and w
    blocked, waiting, stale and unowned work, derived from the cards below. Nothing is flagged by
    hand.
 7. **Every level of work** — team, program and portfolio boards side by side: the day-to-day work,
-   how teams coordinate to deliver, and how initiatives align to organisational goals and strategy.
-   A portfolio screenshot shows objectives, coverage and the initiatives mapped to them.
+   how teams coordinate to deliver, and how the initiatives align to organisational goals and
+   strategy. Below them a two-picture no-script carousel shows high-resolution captures of a program
+   board rolling linked team workflows up and a portfolio board whose objectives head the
+   initiatives mapped to them, with coverage gaps named.
 8. **Private by default** — the work stays on your own server, with no ads, analytics or third-party
    scripts; running it yourself is one process and one file; the light or dark appearance is a
    browser choice and never workspace data.

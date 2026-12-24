@@ -55,14 +55,14 @@ path: /
           </figcaption>
         </figure>
         <figure class="slide slide-1">
-          <img src="/img/home-lanes.webp" width="900" height="324" alt="A split column: its cells side by side, each with the name the team gave it, its card count, and the cards inside." />
+          <img src="/img/home-lanes.webp" width="900" height="355" alt="A split column: its cells side by side, each with the name the team gave it, its card count, and the cards inside." />
           <figcaption>
             <span class="dot" aria-hidden="true"></span>
             Shape each workflow with split columns, WIP limits, Queue or Active lanes, exit criteria and its own colour and icon.
           </figcaption>
         </figure>
         <figure class="slide slide-2">
-          <img src="/img/home-initiatives.webp" width="900" height="192" alt="The initiatives flow: four initiatives under their stage headings, each with its progress and the work beneath it." />
+          <img src="/img/home-initiatives.webp" width="900" height="207" alt="The initiatives flow: four initiatives under their stage headings, each with its progress and the work beneath it." />
           <figcaption>
             <span class="dot" aria-hidden="true"></span>
             Initiatives roll-up progress from the work beneath it, while also surfacing risks or blockers.
@@ -205,14 +205,55 @@ path: /
       </article>
     </div>
 
-    <figure class="shot">
-      <img src="/img/home-portfolio.webp" width="900" height="750" alt="A portfolio board: Portfolio at a glance with objective coverage, then each objective heading its own initiatives flow." />
-      <figcaption>
-        <span class="dot" aria-hidden="true"></span>
-        A portfolio reads by objective: what is covered, what has no initiative behind it, and how the
-        work beneath each outcome is doing.
-      </figcaption>
-    </figure>
+    <div class="board-carousel" id="levels-carousel">
+      <input type="radio" name="levels-board" id="levels-program" checked aria-label="Program board" />
+      <input type="radio" name="levels-board" id="levels-portfolio" aria-label="Portfolio board" />
+
+      <div class="board-carousel-tabs" role="group" aria-label="Choose a board picture">
+        <label for="levels-program">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/></svg>
+          Program board
+        </label>
+        <label for="levels-portfolio">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          Portfolio board
+        </label>
+      </div>
+
+      <div class="board-carousel-frame">
+        <div class="board-carousel-track">
+          <figure class="board-carousel-slide">
+            <img src="/img/home-program.avif" width="1440" height="1200" alt="A program board: Product Delivery's own initiatives above linked Team Atlas and Team Nova initiatives flows, with their health, progress and due-date readings in stage columns." />
+            <figcaption>
+              <span class="dot" aria-hidden="true"></span>
+              A program board rolls up the initiatives of the teams below it — their progress, health
+              and dates come from the same cards, not a second report.
+            </figcaption>
+          </figure>
+          <figure class="board-carousel-slide">
+            <img src="/img/home-portfolio.avif" width="1440" height="1200" alt="A portfolio board: Portfolio at a glance with objective coverage, then each objective heading its own initiatives flow." />
+            <figcaption>
+              <span class="dot" aria-hidden="true"></span>
+              A portfolio reads by objective: what is covered, what has no initiative behind it, and
+              how the work beneath each outcome is doing.
+            </figcaption>
+          </figure>
+        </div>
+
+        <label class="board-carousel-arrow prev show-from-program" for="levels-portfolio" aria-hidden="true" title="Show the portfolio board">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </label>
+        <label class="board-carousel-arrow next show-from-program" for="levels-portfolio" aria-hidden="true" title="Show the portfolio board">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </label>
+        <label class="board-carousel-arrow prev show-from-portfolio" for="levels-program" aria-hidden="true" title="Show the program board">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </label>
+        <label class="board-carousel-arrow next show-from-portfolio" for="levels-program" aria-hidden="true" title="Show the program board">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </label>
+      </div>
+    </div>
   </div>
 </section>
 

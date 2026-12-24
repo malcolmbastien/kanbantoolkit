@@ -95,6 +95,11 @@ const SHOTS: Shot[] = [
     path: '/app?board=b-strategy',
     // A portfolio leads with its strategy map; objectives heading their own initiatives flow.
   },
+  {
+    name: 'program',
+    path: '/app?board=b-delivery',
+    // A program board: its own initiatives above the team workflows it links and rolls up.
+  },
   { name: 'flow', path: '/app?board=b-atlas&view=flow' },
   // The program dashboard: the team boards rolled up, and what needs attention.
   { name: 'flights', path: '/app?board=b-delivery&view=dashboard' },
@@ -113,12 +118,19 @@ const SHOTS: Shot[] = [
 ]
 
 /**
- * The home page's showcase shows one picture per tab, so those are written twice: the full capture,
- * for a page where a single shot is the subject, and a narrower copy for the tabbed frame. The home
+ * The home page has two picture families.
+ *
+ * The hero showcase shows one picture per tab, so those are written twice: the full capture, for a
+ * page where a single shot is the subject, and a narrower 900px copy for the tabbed frame. The home
  * page's transfer budget counts every image it names, and a 1440px capture shown at 900 is bytes
  * nobody sees.
+ *
+ * The levels carousel shows a program board and a portfolio board at the full width of the page's
+ * column, so those are kept at the capture's 1440px width as AVIF. They are the wide screenshots a
+ * reader opens the section for, and downscaling them to 900 made their dense readings soft.
  */
-const SHOWCASE = ['board', 'lanes', 'initiatives', 'flow', 'dashboard', 'portfolio']
+const SHOWCASE = ['board', 'lanes', 'initiatives', 'flow', 'dashboard']
+const LEVELS = ['program', 'portfolio']
 
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true })
@@ -193,9 +205,9 @@ async function main(): Promise<void> {
     server.kill()
   }
 
-  // The same pictures at the width the home page's frame draws them. 900px is enough for a 58rem
+  // The hero showcase pictures at the width its frame draws them. 900px is enough for a 58rem
   // frame on a normal screen; quality 64 is the point where the board's column rules still read.
-  // Two more views share the budget, so the copies are narrower than they once were.
+  // Five views share the budget, so these are deliberately light.
   for (const name of SHOWCASE) {
     const file = join(OUT, `home-${name}.webp`)
     await sharp(join(OUT, `${name}.webp`))
@@ -204,6 +216,18 @@ async function main(): Promise<void> {
       .toFile(file)
     const meta = await sharp(file).metadata()
     console.log(`  home-${name}.webp — ${meta.width}px wide`)
+  }
+
+  // The levels carousel keeps the full 1440px capture; AVIF carries the dense board text at that
+  // size in fewer bytes than a lower-resolution WebP would.
+  for (const name of LEVELS) {
+    const file = join(OUT, `home-${name}.avif`)
+    await sharp(join(OUT, `${name}.webp`))
+      .resize({ width: 1440, withoutEnlargement: true })
+      .avif({ quality: 50, effort: 6 })
+      .toFile(file)
+    const meta = await sharp(file).metadata()
+    console.log(`  home-${name}.avif — ${meta.width}px wide`)
   }
 
   console.log(`shots: ${SHOTS.length} written to site/img/`)
