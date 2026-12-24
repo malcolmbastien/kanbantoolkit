@@ -157,6 +157,13 @@ type a word, see matches from every board, press Enter, land on the card. The **
 board's view switcher is a **reading**: it searches only the live work this board carries, keeps the
 result set in front of you, and shows the metadata a reader needs to judge a row without opening it.
 
+With no query, the board Search view lists that board's live cards and initiatives, paginated,
+without a summary line or match excerpts; the same filters, saved filters, and **Stage** control
+narrow that list. Typing a query narrows it further and brings back the result summary and match
+excerpts. A text search made on the board view — the Card filters drawer's **Text** field — or
+words typed in the top-bar finder become the Search query when the Search tab is opened. A board
+with no live work, or filters matching nothing, says so instead of drawing an empty table.
+
 The query searches titles, descriptions, external-link labels and comments — reading inline card
 and teammate references by their `#Title` / `@Name` labels, never their stored ids — in the same words the
 top-bar finder uses. A comment the browser does not hold is asked of the server, scoped to this

@@ -433,7 +433,10 @@ task-master list            # terminal 2
   with removable chips, capped results and Unassigned, not a native list of every person. The
   Search filter block lists and applies the same board and shared saved filters above its fields
   through the shared `SavedFiltersSection`, with the same active marker, save and delete
-  confirmation as the drawer.
+  confirmation as the drawer. With no query, the Search view lists the board's live items in board
+  order without a summary line or match excerpts; typed queries narrow that list. Opening Search
+  from a board text filter or typed global-search words carries that text as the Search query (and
+  clears the board text filter), so board-matched work is not lost behind an empty query.
   **Date created**
   filters by whole days since `Item.createdAt` (`minCreatedDays`, `createdAgeDays`, link token
   `created:<days>`) and Search exposes the same Created choice.

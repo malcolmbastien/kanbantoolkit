@@ -1703,8 +1703,22 @@ export const useStore = create<Store>()(
         else if (view === 'today') s.setToday(true)
         else if (view === 'files') s.setFiles(true)
         else if (view === 'admin') s.setAdmin(true)
-        else if (view === 'search') s.openBoardSearch(get().boardSearch)
-        else s.setBoard()
+        else if (view === 'search') {
+          // A text search made on the board view — the Card filters drawer's Text field, or words
+          // typed in the global finder — follows the person into Search as its query. Leaving it
+          // behind as a hidden board filter or a dismissed finder would show no matching work.
+          const boardText = s.filters.text?.trim()
+          const finderText = s.search.trim()
+          if (boardText) {
+            s.setFilters({ text: undefined })
+            s.openBoardSearch(boardText)
+          } else if (finderText) {
+            s.setSearch('')
+            s.openBoardSearch(finderText)
+          } else {
+            s.openBoardSearch(s.boardSearch)
+          }
+        } else s.setBoard()
       },
       setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showSearch: false } : {}) }),
       setTimeline: (v) => set({ showTimeline: v, ...(v ? { showDashboard: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showSearch: false } : {}) }),

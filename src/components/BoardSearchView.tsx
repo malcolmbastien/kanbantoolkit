@@ -35,7 +35,7 @@ const SORT_LABEL: Record<BoardSearchSort, string> = {
   newest: 'Newest',
 }
 
-const SEARCH_FIELD_LABEL: Record<BoardSearchHit['match']['field'], string> = {
+const SEARCH_FIELD_LABEL: Record<NonNullable<BoardSearchHit['match']>['field'], string> = {
   title: 'Title',
   description: 'Description',
   link: 'Link',
@@ -198,12 +198,12 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     setStage(NO_STAGE)
   }
 
-  const summary =
-    query.trim().length === 0
-      ? `${boardItems.length} live item${boardItems.length === 1 ? '' : 's'} on this board`
-      : `${shown.total} result${shown.total === 1 ? '' : 's'} for “${query.trim()}” · Sorted by ${SORT_LABEL[sort]}${
-          notesState === 'loading' ? ' · searching comments…' : ''
-        }`
+  const hasQuery = query.trim().length > 0
+  const summary = hasQuery
+    ? `${shown.total} result${shown.total === 1 ? '' : 's'} for “${query.trim()}” · Sorted by ${SORT_LABEL[sort]}${
+        notesState === 'loading' ? ' · searching comments…' : ''
+      }`
+    : ''
 
   return (
     <div data-board-search className="h-full min-h-0 overflow-auto bg-ground p-4" data-board-id={boardId}>
@@ -229,7 +229,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                   value={query}
                   onChange={(event) => setBoardSearch(event.target.value)}
                   onKeyDown={onKeyDown}
-                  aria-describedby="board-search-summary"
+                  aria-describedby={hasQuery ? 'board-search-summary' : undefined}
                   placeholder="Title, description, link or comment…"
                   className="tap w-full rounded-md border border-slate-300 bg-surface py-1.5 pl-8 pr-2.5 text-body text-slate-800 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-indigo-400"
                 />
@@ -250,10 +250,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             </label>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-slate-600">
-            <p id="board-search-summary" role="status" aria-live="polite" data-board-search-summary className="min-w-0 flex-1">
-              {summary}
-            </p>
-            <span className="text-micro text-slate-500 pointer-coarse:hidden">Press / to search · ↑↓ to move · Enter to open</span>
+            {hasQuery && (
+              <p id="board-search-summary" role="status" aria-live="polite" data-board-search-summary className="min-w-0 flex-1">
+                {summary}
+              </p>
+            )}
+            <span className={cn('text-micro text-slate-500 pointer-coarse:hidden', !hasQuery && 'ml-auto')}>
+              Press / to search · ↑↓ to move · Enter to open
+            </span>
           </div>
         </section>
 
@@ -434,15 +438,15 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
         </section>
         )}
 
-        {query.trim().length === 0 ? (
-          <EmptyState
-            title="Search this board’s live work"
-            body="Type a word from a title, description, external link or comment. The board’s filters can narrow the set; archived work lives in the Archive."
-          />
-        ) : boardItems.length === 0 ? (
+        {boardItems.length === 0 ? (
           <EmptyState title="Nothing live to search here" body="This board has no cards or initiatives in play. Filed-away work is in the Archive." />
         ) : shown.total === 0 ? (
-          notesState === 'loading' ? (
+          !hasQuery ? (
+            <EmptyState
+              title="No items match these filters"
+              body="Nothing on this board matches the active filters. Try clearing a filter."
+            />
+          ) : notesState === 'loading' ? (
             <EmptyState title="Searching comments…" body={`Looking for “${query.trim()}” beyond this browser’s copy of the cards.`} />
           ) : (
             <EmptyState
@@ -459,7 +463,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
         ) : (
           <div className="overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm">
             {phone ? (
-              <RowList label={`Search results for ${query.trim()}`}>
+              <RowList label={hasQuery ? `Search results for ${query.trim()}` : `Live items on ${board?.name ?? 'this board'}`}>
                 {shown.rows.map((hit, index) => {
                   const assignees = (hit.item.assignees ?? []).map((id) => users.find((user) => user.id === id))
                   const type = typeOf(hit.item.typeId)
@@ -469,7 +473,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                       key={hit.item.id}
                       id={`board-search-row-${hit.item.id}`}
                       data-search-row={hit.item.id}
-                      data-search-match={hit.match.field}
+                      data-search-match={hit.match?.field}
                       data-search-active={index === active ? '' : undefined}
                       selected={index === active}
                       onOpen={() => open(hit.item.id)}
@@ -516,7 +520,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] border-collapse text-left">
                 <caption className="sr-only">
-                  Search results for {query.trim()} on {board?.name ?? 'this board'}
+                  {hasQuery ? `Search results for ${query.trim()}` : 'Live items'} on {board?.name ?? 'this board'}
                 </caption>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-100 text-micro uppercase tracking-wide text-slate-600">
@@ -539,7 +543,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                         key={hit.item.id}
                         id={`board-search-row-${hit.item.id}`}
                         data-search-row={hit.item.id}
-                        data-search-match={hit.match.field}
+                        data-search-match={hit.match?.field}
                         data-search-active={index === active ? '' : undefined}
                         onClick={() => open(hit.item.id)}
                         className={cn(
@@ -635,9 +639,9 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             {(shown.pages > 1 || shown.total > 0) && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-meta text-slate-600">
                 <span data-search-page role="status" aria-live="polite">
-                  {shown.total} result{shown.total === 1 ? '' : 's'} · Page {shown.page} of {shown.pages}
+                  {shown.total} {hasQuery ? `result${shown.total === 1 ? '' : 's'}` : `item${shown.total === 1 ? '' : 's'}`} · Page {shown.page} of {shown.pages}
                 </span>
-                <nav aria-label="Search result pages" className="flex items-center gap-1">
+                <nav aria-label={hasQuery ? 'Search result pages' : 'Live item pages'} className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setPage((current) => Math.max(0, current - 1))}
@@ -877,8 +881,8 @@ function TagChips({ tags }: { tags: Tag[] }) {
 }
 
 /** Where a result matched, when it was not its title: the field named, the words marked. */
-function MatchSnippet({ match }: { match: BoardSearchHit['match'] }) {
-  if (match.field === 'title') return null
+function MatchSnippet({ match }: { match?: BoardSearchHit['match'] }) {
+  if (!match || match.field === 'title') return null
   return (
     <p data-search-match-text className="mt-1 line-clamp-2 text-meta leading-snug text-slate-600">
       <span className="font-semibold uppercase tracking-wide text-slate-500">{SEARCH_FIELD_LABEL[match.field]}</span>{' '}

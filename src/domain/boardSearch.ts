@@ -42,7 +42,10 @@ export interface BoardSearchInput {
   now?: number
 }
 
-export interface BoardSearchHit extends SearchHit {
+export interface BoardSearchHit {
+  item: Item
+  /** Where the query matched; absent when the view lists live work without a query. */
+  match?: SearchHit['match']
   /** The item's own placement on this board, when it has one. */
   placement?: Placement
   /** The leaf's stage, or an initiative's derived section. */
@@ -94,7 +97,7 @@ function statusOf(item: Item, placement: Placement | undefined, stage: Stage | u
 export function searchBoard(input: BoardSearchInput): BoardSearchHit[] {
   const { boardId, query, items, placements, lanes, edges, links, issueTypes, filters } = input
   const q = query.trim()
-  if (!q) return []
+  const needle = q.toLowerCase()
 
   const now = input.now ?? Date.now()
   const graph = { items, edges, links, placements, lanes }
@@ -124,8 +127,8 @@ export function searchBoard(input: BoardSearchInput): BoardSearchHit[] {
   const hits: BoardSearchHit[] = []
   const matched = new Set<string>()
   for (const { item, placement, boardIndex } of byId.values()) {
-    const match = matchOf(item, q, refs)
-    if (!match) continue
+    const match = needle ? matchOf(item, q, refs) : undefined
+    if (needle && !match) continue
     const itemStage = stageOfItem(item, placement, graph, issueTypes)
     if (input.stage && input.stage !== 'all' && itemStage !== input.stage) continue
     const resolved = isComplete(item.id, graph)
@@ -144,7 +147,7 @@ export function searchBoard(input: BoardSearchInput): BoardSearchHit[] {
     }
     hits.push({
       item,
-      match,
+      ...(match ? { match } : {}),
       placement,
       stage: itemStage,
       status: statusOf(item, placement, itemStage, issueTypes, lanes),
@@ -156,7 +159,7 @@ export function searchBoard(input: BoardSearchInput): BoardSearchHit[] {
 
   // A note read from the server is a result only when the card's own fields did not already match
   // it — the field order says a title is a better answer than a comment. The newest note wins.
-  for (const note of input.notes ?? []) {
+  for (const note of needle ? (input.notes ?? []) : []) {
     if (matched.has(note.itemId)) continue
     const row = byId.get(note.itemId)
     if (!row) continue
@@ -185,10 +188,11 @@ export function searchBoard(input: BoardSearchInput): BoardSearchHit[] {
 /** Order results by the chosen reading, with the board's own order breaking every tie. */
 export function sortBoardSearchHits(hits: readonly BoardSearchHit[], sort: BoardSearchSort): BoardSearchHit[] {
   const byBoard = (a: BoardSearchHit, b: BoardSearchHit) => a.boardIndex - b.boardIndex
+  const order = (hit: BoardSearchHit) => (hit.match ? SEARCH_FIELD_ORDER[hit.match.field] : -1)
   return [...hits].sort((a, b) => {
     if (sort === 'title') return a.item.title.localeCompare(b.item.title) || byBoard(a, b)
     if (sort === 'newest') return b.item.createdAt - a.item.createdAt || byBoard(a, b)
-    return SEARCH_FIELD_ORDER[a.match.field] - SEARCH_FIELD_ORDER[b.match.field] || byBoard(a, b)
+    return order(a) - order(b) || byBoard(a, b)
   })
 }
 

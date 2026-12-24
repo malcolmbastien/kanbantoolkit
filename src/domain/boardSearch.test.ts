@@ -79,9 +79,9 @@ describe('searching one board’s live work', () => {
   it('finds the title, description, link and note, and never another board’s card', () => {
     const hits = searchBoard(input())
     expect(ids(hits)).toEqual(['i-title', 'i-blocked', 'i-description', 'i-link', 'i-note'])
-    expect(hits.find((hit) => hit.item.id === 'i-description')?.match.field).toBe('description')
-    expect(hits.find((hit) => hit.item.id === 'i-link')?.match.field).toBe('link')
-    expect(hits.find((hit) => hit.item.id === 'i-note')?.match.field).toBe('note')
+    expect(hits.find((hit) => hit.item.id === 'i-description')?.match?.field).toBe('description')
+    expect(hits.find((hit) => hit.item.id === 'i-link')?.match?.field).toBe('link')
+    expect(hits.find((hit) => hit.item.id === 'i-note')?.match?.field).toBe('note')
     // Archived work is the Archive's, and another board's work is not this board's.
     expect(ids(hits)).not.toContain('i-other-board')
     expect(ids(hits)).not.toContain('i-archived')
@@ -100,7 +100,7 @@ describe('searching one board’s live work', () => {
         placements: [...placements, { id: 'p-remote', boardId: 'b-1', itemId: 'i-remote', laneId: 'l-dev', rank: 8 }],
       }),
     )
-    expect(hits.find((hit) => hit.item.id === 'i-remote')?.match.field).toBe('note')
+    expect(hits.find((hit) => hit.item.id === 'i-remote')?.match?.field).toBe('note')
     expect(ids(hits)).not.toContain('i-other-board')
   })
 
@@ -119,7 +119,7 @@ describe('searching one board’s live work', () => {
   })
 
   it('reads the title first, then the body, the link and the note', () => {
-    expect(searchBoard(input()).map((hit) => hit.match.field)).toEqual([
+    expect(searchBoard(input()).map((hit) => hit.match?.field)).toEqual([
       'title',
       'title',
       'description',
@@ -158,10 +158,14 @@ describe('searching one board’s live work', () => {
     expect(BOARD_SEARCH_PAGE_SIZE).toBe(50)
   })
 
-  it('returns nothing for a query with no match, an empty query, or a board with no work', () => {
+  it('lists the board’s live items in board order when there is no query, still narrowed by filters', () => {
+    const blank = searchBoard(input({ query: '   ' }))
+    expect(ids(blank)).toEqual(['i-title', 'i-description', 'i-link', 'i-note', 'i-blocked'])
+    expect(blank.every((hit) => hit.match === undefined)).toBe(true)
+    expect(ids(searchBoard(input({ query: '', filters: { ...NO_FILTERS, typeIds: ['t-bug'] } })))).toEqual(['i-blocked'])
+    expect(ids(searchBoard(input({ query: '', stage: 'done' })))).toEqual(['i-note'])
     expect(searchBoard(input({ query: 'nothing here' }))).toEqual([])
-    expect(searchBoard(input({ query: '   ' }))).toEqual([])
-    expect(searchBoard(input({ boardId: 'b-empty' }))).toEqual([])
+    expect(searchBoard(input({ boardId: 'b-empty', query: '' }))).toEqual([])
   })
 
   it('reads an initiative’s derived section rather than a lane', () => {

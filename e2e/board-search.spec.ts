@@ -221,11 +221,52 @@ test('the global finder hands its words to the board search, and history restore
   await expect(page.locator('[data-board-search-input]')).toHaveValue('signup')
 })
 
-test('no query, no matches and archived work are all said honestly', async ({ page }) => {
+test('a board text filter carries into the Search view as its query', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-filters-toggle]').click()
+  const drawer = page.locator('[data-filters-panel]')
+  await drawer.getByPlaceholder(/Title or description contains/).fill('Migrate')
+  await page.getByTitle('Close filters').click()
+
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  await expect(view).toBeVisible()
+  await expect(view.locator('[data-board-search-input]')).toHaveValue('Migrate')
+  await expect(view.locator('[data-search-row="st-invoice-numbering"]')).toBeVisible()
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
+  await expect(view.locator('[data-board-search-summary]')).toContainText('result')
+
+  // The board-only text filter moved into Search rather than staying behind hidden.
+  await page.getByRole('button', { name: 'Board', exact: true }).click()
+  await page.locator('[data-filters-toggle]').click()
+  await expect(page.locator('[data-filters-panel]').getByPlaceholder(/Title or description contains/)).toHaveValue('')
+
+  // Words typed in the top-bar workspace finder also carry into Search when its tab is opened.
+  await page.getByTitle('Close filters').click()
+  await page.getByLabel('Search the workspace').fill('pricing')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(view.locator('[data-board-search-input]')).toHaveValue('pricing')
+  await expect(view.locator('[data-search-row="st-pricing-cache"]')).toBeVisible()
+})
+
+test('no query lists live work without a summary, and no matches or archived work are said honestly', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=search')
   const view = page.locator('[data-board-search]')
   await expect(view).toBeVisible()
-  await expect(view).toContainText('Search this board’s live work')
+
+  // No query is the board's review list: live items, no summary and no match excerpts.
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
+  await expect(view.locator('[data-board-search-summary]')).toHaveCount(0)
+  await expect(view.locator('[data-search-match-text]')).toHaveCount(0)
+  await expect(view.locator('[data-search-empty]')).toHaveCount(0)
+  await expect(view.locator('[data-search-page]')).toContainText('Page 1 of')
+
+  // The same filters still narrow the default list, and an empty result says so.
+  await page.getByLabel('Filter by type').selectOption({ label: 'Bug' })
+  await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
+  await view.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
 
   const input = page.locator('[data-board-search-input]')
   await input.fill('no-such-word-anywhere')
