@@ -131,6 +131,28 @@ test('the Search results table splits Type and Name so titles align', async ({ p
   await expect(page.getByLabel('Title')).toHaveValue('Rebuild the signup form')
 })
 
+test('Search results keep Due to due dates and Blocked in the Status column', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  await expect(view.locator('tbody')).not.toContainText(/in lane/)
+
+  // A card with no due date shows a dash in Due, not its lane age.
+  const noDue = view.locator('[data-search-row="st-signup-rebuild"]')
+  await expect(noDue.locator('td').nth(5)).toHaveText('—')
+  await expect(noDue).not.toContainText('in lane')
+
+  // Blocked belongs in Status, not next to the title in Name.
+  const blocked = view.locator('[data-search-row="st-enterprise-sso"]')
+  await expect(blocked.locator('td').nth(1)).not.toContainText('Blocked')
+  await expect(blocked.locator('td').nth(2).getByText('Blocked', { exact: true })).toBeVisible()
+
+  // An overdue due chip stays on one line.
+  const overdue = view.locator('[data-due="overdue"]').first()
+  await expect(overdue).toBeVisible()
+  await expect(overdue).toHaveCSS('white-space', 'nowrap')
+})
+
 test('the Search person filter searches a large directory and composes with Unassigned', async ({ page }) => {
   await page.goto('/app?board=b-atlas')
   // Add a crowd to the browser's workspace, then reload so the Search filters see the directory.

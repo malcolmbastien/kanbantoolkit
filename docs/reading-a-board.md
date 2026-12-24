@@ -200,8 +200,10 @@ Deleting the active saved filter clears the active filters, Search query and sta
 another saved filter leaves them unchanged.
 The table splits **Type** and **Name** into separate columns, so every title starts at the same left
 edge whatever the type label's width; the Name column shows the title with a marked excerpt when
-the hit came from the description, link or comment. The remaining columns are status, people,
-priority, due, created and tags. Results are ordered by relevance with board order breaking ties,
+the hit came from the description, link or comment, while **Blocked** sits with **Status** ahead of
+the status pill rather than beside the title. The remaining columns are people, priority, due,
+created and tags. **Due** shows only a card's due date (or **—** when it has none), never days in
+lane; due chips stay on one line. Results are ordered by relevance with board order breaking ties,
 and there is no sort preference; a page holds 50 rows. The Search scroller reserves a stable
 scrollbar gutter so the filter card and table do not shift sideways when a query or filter changes
 between a short and a scrolling list. A row is a way in: the title opens the card

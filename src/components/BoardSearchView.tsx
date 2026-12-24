@@ -13,6 +13,7 @@ import {
   type BoardSearchNote,
 } from '@/domain/boardSearch'
 import { hasActiveFilters, sameFilters, savedFiltersForBoard, type SavedFilter } from '@/domain/filters'
+import { dueState } from '@/domain/due'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
 import { peopleOf } from '@/domain/users'
 import { fetchNoteHits } from '@/lib/history'
@@ -207,7 +208,6 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     }
     return counts
   }, [boardId, savedFilters, items, placements, lanes, edges, links, issueTypes])
-  const now = Date.now()
 
   useEffect(() => {
     if (!shown.rows[active]) return
@@ -624,16 +624,15 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                           >
                             {hit.status}
                           </span>
+                          {hit.item.blocked && <span className="rounded-md bg-rose-100 px-1 py-px text-micro font-bold text-rose-700">Blocked</span>}
                           <span
                             className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
                             style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
                           >
                             {type.name}
                           </span>
-                          {hit.item.blocked && <span className="rounded-md bg-rose-100 px-1 py-px text-micro font-bold text-rose-700">Blocked</span>}
                           {hit.item.priority && <PriorityBadge priority={hit.item.priority} />}
-                          <DueChip item={hit.item} complete={hit.resolved} />
-                          <LaneAge hit={hit} now={now} />
+                          <DueChip item={hit.item} complete={hit.resolved} className="whitespace-nowrap" />
                           {assignees.length > 0 && (
                             <span className="flex items-center">
                               <People assignees={assignees} />
@@ -708,20 +707,22 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                             >
                               {hit.item.title}
                             </button>
-                            {hit.item.blocked && <span className="rounded-md bg-rose-100 px-1 py-px text-micro font-bold text-rose-700">Blocked</span>}
                           </div>
                           <MatchSnippet match={hit.match} />
                         </td>
                         <td className="px-3 py-2.5">
-                          <span
-                            className={cn(
-                              'inline-block max-w-[150px] truncate rounded-md px-1.5 py-0.5 text-micro font-semibold',
-                              hit.stage ? STAGE_PILL[hit.stage] : 'bg-slate-100 text-slate-600',
-                            )}
-                            title={hit.status}
-                          >
-                            {hit.status}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {hit.item.blocked && <span className="rounded-md bg-rose-100 px-1 py-px text-micro font-bold text-rose-700">Blocked</span>}
+                            <span
+                              className={cn(
+                                'inline-block max-w-[150px] truncate rounded-md px-1.5 py-0.5 text-micro font-semibold',
+                                hit.stage ? STAGE_PILL[hit.stage] : 'bg-slate-100 text-slate-600',
+                              )}
+                              title={hit.status}
+                            >
+                              {hit.status}
+                            </span>
+                          </div>
                         </td>
                         <td className="px-3 py-2.5">
                           <People assignees={assignees} />
@@ -733,9 +734,12 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                             <span className="text-meta text-slate-500">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5">
-                          <DueChip item={hit.item} complete={hit.resolved} />
-                          <LaneAge hit={hit} now={now} />
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          {dueState(hit.item.dueDate, hit.resolved) ? (
+                            <DueChip item={hit.item} complete={hit.resolved} className="whitespace-nowrap" />
+                          ) : (
+                            <span className="text-meta text-slate-500">—</span>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-meta text-slate-600">
                           <Created at={hit.item.createdAt} />
@@ -1313,16 +1317,6 @@ function People({ assignees }: { assignees: Array<User | undefined> }) {
 }
 
 // The cell bodies the table and the phone's list share, so a result reads the same in both.
-
-/** How long an open result with no due date has sat in its lane — the Due column's fallback. */
-function LaneAge({ hit, now }: { hit: BoardSearchHit; now: number }) {
-  if (hit.resolved || hit.item.dueDate || !hit.placement?.laneEnteredAt) return null
-  return (
-    <span data-search-lane-age className="text-micro text-slate-600">
-      {Math.max(0, Math.floor((now - hit.placement.laneEnteredAt) / 86_400_000))}d in lane
-    </span>
-  )
-}
 
 function Created({ at }: { at: string | number }) {
   return <>{new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</>

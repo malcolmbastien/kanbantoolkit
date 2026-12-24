@@ -467,9 +467,11 @@ task-master list            # terminal 2
   holds under the current query, stage and other filters, ignoring that field's own filter; its
   **Any**/**All** choice counts every item matching the other filters, and counts are announced
   as item counts. Sub-task items are omitted from Search results and counts, and Sub-task is not
-  offered in the Type choices. The wide-window results table splits **Type** and **Name** into separate
-  columns so every title starts at the same left edge, with the match excerpt under its title; the
-  phone row list keeps the title and metadata layout.
+  offered in the Type choices. The wide-window results table splits **Type** and **Name** into
+  separate columns so every title starts at the same left edge, with the match excerpt under its
+  title; **Blocked** sits in the **Status** column ahead of the status pill, not beside the title.
+  The **Due** column shows only a due date (or **—**), never days-in-lane text, and due chips stay
+  on one line. The phone row list keeps its title and metadata layout without lane-age text.
   With no query, the Search view lists the board's live items in board
   order without a summary line or match excerpts; typed queries narrow that list. Opening Search
   from a board text filter or typed global-search words carries that text as the Search query (and
