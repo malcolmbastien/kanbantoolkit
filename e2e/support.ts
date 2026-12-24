@@ -10,6 +10,40 @@ export async function openBoard(page: Page, url = ATLAS): Promise<void> {
 }
 
 /**
+ * Add a crowd to the browser's seeded workspace. The demo writes its first workspace into
+ * localStorage on boot, which can land after `goto` returns, so wait for that seeded users list
+ * before changing it and fail loudly if the write was refused.
+ */
+export async function addExtraPeople(page: Page, count = 30): Promise<void> {
+  const key = 'kanbantoolkit-state-v3'
+  await page.waitForFunction((storageKey) => {
+    try {
+      const raw = localStorage.getItem(storageKey)
+      if (!raw) return false
+      const parsed = JSON.parse(raw) as { state?: { users?: Array<{ id: string }> } }
+      return Boolean(parsed.state?.users?.some((user) => user.id === 'u-mb'))
+    } catch {
+      return false
+    }
+  }, key)
+  const changed = await page.evaluate(
+    ({ storageKey, amount }) => {
+      const raw = localStorage.getItem(storageKey)
+      if (!raw) return false
+      const stored = JSON.parse(raw) as { state?: { users?: Array<{ id: string; name: string }> } }
+      if (!Array.isArray(stored.state?.users)) return false
+      for (let i = 0; i < amount; i++) {
+        stored.state.users.push({ id: `u-extra-${i}`, name: `Extra Person ${String(i).padStart(2, '0')}` })
+      }
+      localStorage.setItem(storageKey, JSON.stringify(stored))
+      return true
+    },
+    { storageKey: key, amount: count },
+  )
+  expect(changed, 'the seeded workspace accepted the extra people').toBe(true)
+}
+
+/**
  * One cards flow, by the name its header shows. With no name, the board's first flow — which is
  * what every test written before boards could carry several means by "the Backlog".
  */

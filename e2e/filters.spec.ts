@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addCardTo, openBoard } from './support'
+import { addCardTo, addExtraPeople, openBoard } from './support'
 
 /**
  * A filter is a reading, not always an erasure.
@@ -122,15 +122,7 @@ test('choices with no current card stay selectable, can be saved, and still filt
 test('the assignee filter searches people instead of listing everyone', async ({ page }) => {
   await openBoard(page)
   // Add a crowd to the browser's workspace, then reload so the filter sees the large directory.
-  await page.evaluate((key) => {
-    const raw = localStorage.getItem(key)
-    if (!raw) return
-    const stored = JSON.parse(raw)
-    for (let i = 0; i < 30; i++) {
-      stored.state.users.push({ id: `u-extra-${i}`, name: `Extra Person ${String(i).padStart(2, '0')}` })
-    }
-    localStorage.setItem(key, JSON.stringify(stored))
-  }, 'kanbantoolkit-state-v3')
+  await addExtraPeople(page)
   await openBoard(page)
   await page.getByRole('button', { name: 'Filters' }).click()
   const panel = page.locator('[data-filters-panel]')

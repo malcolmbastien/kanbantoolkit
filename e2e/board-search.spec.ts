@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openBoard } from './support'
+import { addExtraPeople, openBoard } from './support'
 
 /** Match one option by its label, ignoring the matching-item count appended for readers. */
 function optionName(label: string): RegExp {
@@ -156,15 +156,7 @@ test('Search results keep Due to due dates and Blocked in the Status column', as
 test('the Search person filter searches a large directory and composes with Unassigned', async ({ page }) => {
   await page.goto('/app?board=b-atlas')
   // Add a crowd to the browser's workspace, then reload so the Search filters see the directory.
-  await page.evaluate((key) => {
-    const raw = localStorage.getItem(key)
-    if (!raw) return
-    const stored = JSON.parse(raw)
-    for (let i = 0; i < 30; i++) {
-      stored.state.users.push({ id: `u-extra-${i}`, name: `Extra Person ${String(i).padStart(2, '0')}` })
-    }
-    localStorage.setItem(key, JSON.stringify(stored))
-  }, 'kanbantoolkit-state-v3')
+  await addExtraPeople(page)
   await page.goto('/app?board=b-atlas&view=search')
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
