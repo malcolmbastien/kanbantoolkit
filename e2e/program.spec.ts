@@ -8,9 +8,15 @@ test('a programme board names each linked band as another board’s initiatives 
   // each band says whose flow it is without calling the cards read-only — they open and edit here.
   await expect(page.getByText('2 workflows roll up here', { exact: true })).toBeVisible()
   await expect(page.getByText(/each in its own initiatives flow/)).toHaveCount(0)
-  const bands = page.getByText('Initiatives flow', { exact: true })
-  await expect(bands).toHaveCount(2)
-  await expect(bands.first()).toHaveAttribute('title', /Viewing .+’s initiatives flow from its own board/)
+  const labels = page.locator('[data-linked-workflow-label]')
+  await expect(labels).toHaveCount(2)
+  await expect(labels.first()).toHaveText('Initiatives flow')
+  await expect(labels.first()).toHaveAttribute('title', /Viewing .+’s initiatives flow from its own board/)
+
+  // The workflow reads as part of the board's own heading, not a separate badge.
+  const header = page.locator('[data-linked-workflow="flow-b-atlas-initiatives"] h2').first()
+  await expect(header).toContainText('Team Atlas')
+  await expect(header).toContainText('Initiatives flow')
 
   // The way to change a linked band's work is its own board, named by the action.
   await page.getByRole('button', { name: 'Open board' }).first().click()

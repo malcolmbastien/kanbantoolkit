@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Check, ExternalLink, Layers, Link2, MoreHorizontal, Pencil, X } from 'lucide-react'
+import { Check, ExternalLink, Link2, MoreHorizontal, Pencil, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BoardCanvas } from './BoardCanvas'
 import { BandBadge } from './BandBadge'
@@ -332,15 +332,17 @@ export function ManagementBoard({
                       <>
                         <BandBadge band={source.band} />
                         <span className="min-w-0 truncate px-1">{source.name}</span>
+                        <span aria-hidden className="shrink-0 px-0.5 font-normal text-slate-400">
+                          ·
+                        </span>
+                        <span
+                          data-linked-workflow-label
+                          className="min-w-0 truncate font-medium text-slate-600"
+                          title={`Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards open and edit here; open the board to move them.`}
+                        >
+                          {flowLabel}
+                        </span>
                       </>
-                    }
-                    description={
-                      <span
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200"
-                        title={`Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards open and edit here; open the board to move them.`}
-                      >
-                        <Layers size={9} aria-hidden /> {flowLabel}
-                      </span>
                     }
                     right={
                       <>
