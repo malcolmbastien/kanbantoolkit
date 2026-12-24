@@ -227,9 +227,9 @@ describe('searching one board’s live work', () => {
     const DAY = 86_400_000
     const ago = (days: number) => T - days * DAY
     const tagged = [
-      card('i-one', 'Gateway one', { createdAt: ago(10), tagIds: ['tag-a', 'tag-b'], assignees: ['u-ada'] }),
-      card('i-two', 'Gateway two', { typeId: 't-bug', createdAt: ago(20), tagIds: ['tag-a'] }),
-      card('i-three', 'Gateway three', { createdAt: ago(40) }),
+      card('i-one', 'Gateway one', { createdAt: ago(10), updatedAt: ago(2), tagIds: ['tag-a', 'tag-b'], assignees: ['u-ada'] }),
+      card('i-two', 'Gateway two', { typeId: 't-bug', createdAt: ago(20), updatedAt: ago(10), tagIds: ['tag-a'] }),
+      card('i-three', 'Gateway three', { createdAt: ago(40), updatedAt: ago(35) }),
       card('i-root', 'Gateway programme', { typeId: 't-initiative', createdAt: ago(2) }),
       card('i-child', 'Gateway child', { createdAt: ago(2) }),
     ]
@@ -255,6 +255,8 @@ describe('searching one board’s live work', () => {
     expect(BOARD_SEARCH_DAY_BUCKETS.map((days) => facets.age.byDays[days])).toEqual([3, 2, 1])
     expect(facets.created.all).toBe(5)
     expect(BOARD_SEARCH_DAY_BUCKETS.map((days) => facets.created.byDays[days])).toEqual([3, 2, 1])
+    expect(facets.updated.all).toBe(5)
+    expect(BOARD_SEARCH_DAY_BUCKETS.map((days) => facets.updated.byDays[days])).toEqual([2, 1, 1])
 
     const taggedOnly = facetsOf({ filters: { ...NO_FILTERS, tagIds: ['tag-b'] } })
     expect(taggedOnly.tag.all).toBe(5)
@@ -274,5 +276,10 @@ describe('searching one board’s live work', () => {
     const recentlyCreated = facetsOf({ filters: { ...NO_FILTERS, minCreatedDays: 14 } })
     expect(recentlyCreated.created.all).toBe(5)
     expect(recentlyCreated.type.all).toBe(2)
+
+    const recentlyUpdated = facetsOf({ filters: { ...NO_FILTERS, minUpdatedDays: 14 } })
+    expect(recentlyUpdated.updated.all).toBe(5)
+    expect(BOARD_SEARCH_DAY_BUCKETS.map((days) => recentlyUpdated.updated.byDays[days])).toEqual([2, 1, 1])
+    expect(recentlyUpdated.type.all).toBe(1)
   })
 })

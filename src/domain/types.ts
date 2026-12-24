@@ -503,6 +503,12 @@ export interface Item {
   externalUrl?: string
   createdAt: number
   /**
+   * When the item was last changed — creation, an edit, a move, a note, a tick, a file or restore.
+   * Optional so work written before this record reads without a migration; readers fall back to the
+   * newest history stamp or the creation day. Epoch milliseconds.
+   */
+  updatedAt?: number
+  /**
    * The item's revision: incremented once per accepted change to its own **content**. Optional,
    * so a workspace written before this existed reads without a migration — absent means "never
    * revised". A placement is arrangement, not content, and never moves it (see `store.ts`).

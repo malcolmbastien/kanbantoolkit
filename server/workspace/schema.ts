@@ -190,5 +190,8 @@ export const WORKSPACE_SCHEMA = 1
  * 68 adds `boards.linked_workflows`: a coordination board links specific workflows (a board and
  * flow pair) rather than whole boards. A database without it would drop workflow links on every
  * design write.
+ *
+ * 69 adds `items.updated_at`: when a card was last changed, backfilled from its history, creation,
+ * resolution and filing. A database without it would drop the Last updated filter's clock.
  */
-export const REQUIRED_SCHEMA = 68
+export const REQUIRED_SCHEMA = 69

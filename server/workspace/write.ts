@@ -149,6 +149,7 @@ function itemRow(item: Item): Row {
     external_label: value(item.externalLabel),
     external_url: value(item.externalUrl),
     created_at: item.createdAt,
+    updated_at: value(item.updatedAt),
     rev: value(item.rev),
     resolved_at: item.resolvedAt === undefined ? null : item.resolvedAt,
     last_move_reason: value(item.lastMoveReason),
@@ -244,9 +245,18 @@ export async function appendHistory(
   workspaceId: string,
   extra: Statement[] = [],
 ): Promise<void> {
+  if (!entries.length && !extra.length) return
   const statements = entries.map((entry) => historyStatement(itemId, entry, workspaceId))
+  if (entries.length) {
+    // A history append is still a change to the card's clock: a move or a note updates the card
+    // even though its content revision stays where it is.
+    const at = Math.max(...entries.map((entry) => entry.at))
+    statements.push({
+      sql: 'UPDATE items SET updated_at = MAX(COALESCE(updated_at, 0), ?1) WHERE id = ?2 AND workspace_id = ?3',
+      params: [at, itemId, workspaceId],
+    })
+  }
   statements.push(...extra)
-  if (!statements.length) return
   await db.batch(statements)
 }
 

@@ -334,6 +334,7 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
     title: typeof body.title === 'string' ? body.title : '',
     typeId,
     createdAt: now,
+    updatedAt: now,
     // Who made it is the caller, not a field in the body: the record of an act, written once.
     createdById: caller.user.id,
     ...(typeof body.description === 'string' ? { description: body.description } : {}),
@@ -627,6 +628,7 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
     ...next,
     ...(entries.length ? { log: [...(next.log ?? []), ...entries] } : {}),
     rev: body.baseRev + 1,
+    updatedAt: now,
   }
 
   const activeBoards = state.placements.filter((placement) => placement.itemId === itemId).map((placement) => placement.boardId)
@@ -711,6 +713,7 @@ export async function linkItems(caller: OpCaller, itemId: string, body: Dependen
       },
     ],
     rev: (dependent.rev ?? 0) + 1,
+    updatedAt: now,
   }
 
   const applied = await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, {
@@ -762,6 +765,7 @@ export async function unlinkItems(caller: OpCaller, itemId: string, dependsOn: s
       },
     ],
     rev: (dependent.rev ?? 0) + 1,
+    updatedAt: now,
   }
 
   const applied = await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, {
@@ -828,15 +832,16 @@ export async function promoteItem(caller: OpCaller, boardId: string, itemId: str
 
   const placementBefore = state.placements.find((placement) => placement.itemId === itemId && placement.boardId === boardId)
 
+  const now = Date.now()
   const outcome = promoteToInitiative(itemId, boardId, state, {
-    at: Date.now(),
+    at: now,
     by: caller.user.id,
     ...(caller.tokenName ? { via: caller.tokenName } : {}),
     id: () => newId(),
   })
   if (outcome.kind === 'refused') return no(422, 'invalid', outcome.message)
 
-  const stored: Item = { ...outcome.item, rev: (current.rev ?? 0) + 1 }
+  const stored: Item = { ...outcome.item, rev: (current.rev ?? 0) + 1, updatedAt: now }
   const applied = await writeItemAndPlacements(caller.db, stored, [outcome.placement], caller.workspaceId, {
     baseRev: typeof body.baseRev === 'number' ? body.baseRev : (current.rev ?? 0),
     ...(key && fingerprint ? { key, fingerprint } : {}),
@@ -986,6 +991,7 @@ export async function setParentItem(caller: OpCaller, itemId: string, parentId: 
       ),
     ],
     rev: (current.rev ?? 0) + 1,
+    updatedAt: now,
   }
 
   const applied = await writeItemAndPlacements(caller.db, stored, [], caller.workspaceId, {

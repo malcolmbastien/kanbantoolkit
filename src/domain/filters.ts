@@ -1,10 +1,10 @@
 import { descendants, type Graph } from './derive'
 import { lateStartDay } from './due'
 import { subtreeIds } from './lanes'
-import { ageDays, createdAgeDays, isDueSoon, isOverdue } from './dates'
+import { ageDays, createdAgeDays, isDueSoon, isOverdue, updatedAgeDays } from './dates'
 import type { Item, Lane, Placement, Stage } from './types'
 
-export { ageDays, createdAgeDays, DUE_SOON_DAYS, isDueSoon, isOverdue, parseDay, STALE_AFTER_DAYS } from './dates'
+export { ageDays, createdAgeDays, DUE_SOON_DAYS, isDueSoon, isOverdue, lastUpdatedAt, parseDay, STALE_AFTER_DAYS, updatedAgeDays } from './dates'
 
 /**
  * Card filters for the board view. Filters combine with AND across categories
@@ -44,6 +44,8 @@ export interface CardFilters {
   minAgeDays?: number
   /** Only cards created at least this many days ago. Undefined = any age since creation. */
   minCreatedDays?: number
+  /** Only cards last changed at least this many days ago. Undefined = any age since update. */
+  minUpdatedDays?: number
   /** Only cards whose title or description contains this text. Undefined/empty = any card. */
   text?: string
 }
@@ -111,6 +113,7 @@ export function activeFilterCount(f: CardFilters): number {
     (f.initiativeId !== undefined ? 1 : 0) +
     (f.minAgeDays !== undefined ? 1 : 0) +
     (f.minCreatedDays !== undefined ? 1 : 0) +
+    (f.minUpdatedDays !== undefined ? 1 : 0) +
     // An all-whitespace query narrows nothing, so it counts as nothing either.
     ((f.text ?? '').trim() ? 1 : 0)
   )
@@ -161,6 +164,11 @@ export function matchesFilters(
     const created = createdAgeDays(item, now)
     if (created === undefined || created < f.minCreatedDays) return false
   }
+  // Last updated counts from the latest recorded change, wherever that happened.
+  if (f.minUpdatedDays !== undefined) {
+    const updated = updatedAgeDays(item, now)
+    if (updated === undefined || updated < f.minUpdatedDays) return false
+  }
   // Text looks in the title and the description, case-insensitively. Whitespace alone
   // narrows nothing.
   const text = (f.text ?? '').trim().toLowerCase()
@@ -172,7 +180,7 @@ export function matchesFilters(
  * Read a `?filters=` parameter, so a narrowed board can be linked.
  *
  * Tokens are comma-separated: `blocked`, `overdue`, `unassigned`, and then the dimensions
- * that carry a value — `priority:urgent`, `assignee:<userId>`, `age:7`, `created:7`. An unknown
+ * that carry a value — `priority:urgent`, `assignee:<userId>`, `age:7`, `created:7`, `updated:7`. An unknown
  * token is ignored rather than guessed at, and a malformed value is dropped rather than defaulted.
  */
 export function filtersFromParam(param: string | null): CardFilters | undefined {
@@ -202,6 +210,9 @@ export function filtersFromParam(param: string | null): CardFilters | undefined 
     } else if (key === 'created' && rawValue) {
       const days = Number(rawValue)
       if (Number.isFinite(days) && days > 0) next.minCreatedDays = days
+    } else if (key === 'updated' && rawValue) {
+      const days = Number(rawValue)
+      if (Number.isFinite(days) && days > 0) next.minUpdatedDays = days
     }
   }
   return next
@@ -244,6 +255,7 @@ export function sameFilters(a: CardFilters, b: CardFilters): boolean {
     (a.unowned === true) === (b.unowned === true) &&
     a.minAgeDays === b.minAgeDays &&
     a.minCreatedDays === b.minCreatedDays &&
+    a.minUpdatedDays === b.minUpdatedDays &&
     a.initiativeId === b.initiativeId &&
     set(a.typeIds) === set(b.typeIds) &&
     set(a.assigneeIds) === set(b.assigneeIds) &&

@@ -48,6 +48,32 @@ export function createdAgeDays(item: Pick<Item, 'createdAt'>, now = Date.now()):
   return Math.floor((now - item.createdAt) / 86_400_000)
 }
 
+type UpdateStamps = Pick<Item, 'updatedAt' | 'createdAt' | 'log' | 'resolvedAt' | 'archivedAt'>
+
+/**
+ * When an item last changed. The stored stamp wins when present; a card written before the record
+ * existed reads its newest history entry, resolution, filing or creation day — never a guess.
+ */
+export function lastUpdatedAt(item: UpdateStamps): number | undefined {
+  if (item.updatedAt !== undefined) return Number.isFinite(item.updatedAt) ? item.updatedAt : undefined
+  let latest: number | undefined
+  const consider = (at: unknown) => {
+    if (typeof at === 'number' && Number.isFinite(at)) latest = latest === undefined ? at : Math.max(latest, at)
+  }
+  consider(item.createdAt)
+  for (const entry of item.log ?? []) consider(entry.at)
+  consider(item.resolvedAt)
+  consider(item.archivedAt)
+  return latest
+}
+
+/** How many whole days ago a card was last changed — or undefined when no stamp is usable. */
+export function updatedAgeDays(item: UpdateStamps, now = Date.now()): number | undefined {
+  const at = lastUpdatedAt(item)
+  if (at === undefined) return undefined
+  return Math.floor((now - at) / 86_400_000)
+}
+
 /**
  * A card is overdue when the day it is due is in the past and it isn't resolved.
  *

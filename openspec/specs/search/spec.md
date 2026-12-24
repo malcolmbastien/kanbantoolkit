@@ -52,17 +52,17 @@ workspace knows them, and SHALL NOT show the stored reference markup or target i
 
 ### Requirement: The board Search view groups its filters
 
-The board Search view SHALL keep its filters in one labelled block: a header with the **Filters**
-heading and **No filters** or **Filters active** grouped beside **Clear filters** when active;
-below it, a **Saved filters** row with its control; seven aligned fields for type, person,
-priority, tag, initiative, age and created; then **Stage** and **Signals** groups. The header and
-phone **Filters** toggle SHALL NOT count categories. On a phone the filters SHALL fold behind the
-toggle.
+The board Search view SHALL keep its filters in one block: a **Filters** header with **No filters**
+or **Filters active** beside **Clear filters** when active; a **Saved filters** row; eight aligned
+fields (type, person, priority, tag, initiative, time in lane, created, last updated); **Stage**
+and **Signals** groups. The lane-age field SHALL read **Time in lane**, empty choice **Any time in
+lane**. Header and phone toggle SHALL NOT count categories; phones fold filters behind the toggle.
 
 #### Scenario: Reading the filters on a wide window
 
 - **WHEN** a person opens the board Search view
-- **THEN** the seven fields share one aligned row of equal width
+- **THEN** the eight fields share one aligned row of equal width
+- **AND** the lane-age field reads **Time in lane** and its empty choice reads **Any time in lane**
 - **AND** Stage and Signals appear as separate labelled groups below them
 - **AND** the header says **No filters**
 - **AND** **Saved filters** sits in its own row below the header, above the fields
@@ -169,7 +169,7 @@ excerpts. A board with no live items, or filters matching nothing, SHALL show an
 The board Search view's Type, Priority, Tag and Initiative filters SHALL render each choice with
 the same mark used elsewhere: card types with their colour/icon (None bare), initiatives with
 their kind mark or Initiative type mark, priorities with their chevron and tone, and tags with
-their colour/icon. The selected trigger SHALL show the chosen mark and label. The seven filter
+their colour/icon. The selected trigger SHALL show the chosen mark and label. The eight filter
 fields SHALL stay aligned and the controls SHALL remain operable by keyboard and touch.
 
 #### Scenario: Opening a styled Search filter
@@ -253,7 +253,7 @@ count. **Any** or **All** choices count every item matching the other filters.
 
 #### Scenario: Counts on every dropdown
 
-- **WHEN** a person opens Person, Priority, Tag, Initiative, Age or Created
+- **WHEN** a person opens Person, Priority, Tag, Initiative, Time in lane, Created or Last updated
 - **THEN** its choices show matching-item counts for the current query, stage and other filters
 
 ### Requirement: Search omits Sub-task items and Type choice

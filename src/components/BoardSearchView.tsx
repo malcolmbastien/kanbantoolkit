@@ -395,7 +395,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           {(!phone || filtersOpen) && (
           <div id={phone ? 'board-search-filters' : undefined} className="mt-2">
             {phone && filterHeader}
-          <div className={cn('grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-7')}>
+          <div className={cn('grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-8')}>
             <SearchFilterMenu
               label="Type"
               value={filters.typeIds.length > 1 ? '__many__' : filters.typeIds[0] ?? ''}
@@ -512,14 +512,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               ]}
             />
             <FilterSelect
-              label="Age"
+              label="Time in lane"
               value={filters.minAgeDays === undefined ? '' : String(filters.minAgeDays)}
               onValue={(value) => setFilters({ minAgeDays: value ? Number(value) : undefined })}
               options={[
-                { value: '', label: `Any age (${facets.age.all})` },
+                { value: '', label: `Any time in lane (${facets.age.all})` },
                 ...BOARD_SEARCH_DAY_BUCKETS.map((days) => ({
                   value: String(days),
-                  label: `${days}+ days (${facets.age.byDays[days] ?? 0})`,
+                  label: `${days}+ days in lane (${facets.age.byDays[days] ?? 0})`,
                 })),
               ]}
             />
@@ -532,6 +532,18 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 ...BOARD_SEARCH_DAY_BUCKETS.map((days) => ({
                   value: String(days),
                   label: `${days}+ days old (${facets.created.byDays[days] ?? 0})`,
+                })),
+              ]}
+            />
+            <FilterSelect
+              label="Last updated"
+              value={filters.minUpdatedDays === undefined ? '' : String(filters.minUpdatedDays)}
+              onValue={(value) => setFilters({ minUpdatedDays: value ? Number(value) : undefined })}
+              options={[
+                { value: '', label: `Any time (${facets.updated.all})` },
+                ...BOARD_SEARCH_DAY_BUCKETS.map((days) => ({
+                  value: String(days),
+                  label: `${days}+ days old (${facets.updated.byDays[days] ?? 0})`,
                 })),
               ]}
             />

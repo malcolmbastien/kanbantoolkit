@@ -1350,6 +1350,7 @@ export const useStore = create<Store>()(
         }
         const stage = effectiveStage(state.lanes, lane.id)
         const at = nextRank(state.placements, lane.id)
+        const now = Date.now()
         set({
           // A move, not a copy: the card leaves the board it was on, because one card counted by
           // two boards is counted twice. Any placement it already had on the target goes too —
@@ -1364,16 +1365,17 @@ export const useStore = create<Store>()(
                 boardId: targetBoardId,
                 itemId: i.id,
                 laneId: lane.id,
-                laneEnteredAt: Date.now(),
+                laneEnteredAt: now,
                 rank: at + n,
               })),
           ],
           // Keep the auto-archive clock in step with the stage they land in.
           items: state.items.map((i) => {
             if (!ids.has(i.id)) return i
-            if (stage === 'done' && !i.resolvedAt) return { ...i, resolvedAt: Date.now() }
-            if (stage !== 'done' && i.resolvedAt) return { ...i, resolvedAt: null }
-            return i
+            let next = i
+            if (stage === 'done' && !i.resolvedAt) next = { ...next, resolvedAt: now }
+            if (stage !== 'done' && i.resolvedAt) next = { ...next, resolvedAt: null }
+            return { ...next, updatedAt: now }
           }),
           // They are not on this board any more, so they are not selected on it either.
           multiSelect: [],
@@ -3043,7 +3045,9 @@ export const useStore = create<Store>()(
         const entry =
           moving.laneId === laneId ? undefined : moved(state.lanes, boardId, moving.laneId, laneId)
         const items =
-          entry ? state.items.map((i) => (i.id === itemId ? { ...i, log: [...(i.log ?? []), entry] } : i)) : state.items
+          entry
+            ? state.items.map((i) => (i.id === itemId ? { ...i, updatedAt: entry.at, log: [...(i.log ?? []), entry] } : i))
+            : state.items
         placeCard(set, { ...state, items }, moving, laneId, () => index)
         if (entry) void appendHistory(itemId, [entry])
       },
@@ -3105,7 +3109,9 @@ export const useStore = create<Store>()(
         const entry =
           moving.laneId === laneId ? undefined : moved(state.lanes, boardId, moving.laneId, laneId)
         const items =
-          entry ? state.items.map((i) => (i.id === itemId ? { ...i, log: [...(i.log ?? []), entry] } : i)) : state.items
+          entry
+            ? state.items.map((i) => (i.id === itemId ? { ...i, updatedAt: entry.at, log: [...(i.log ?? []), entry] } : i))
+            : state.items
         placeCard(set, { ...state, items }, moving, laneId, () => index, { stampDone: false })
         if (entry) void appendHistory(itemId, [entry])
       },
@@ -3301,11 +3307,11 @@ export const useStore = create<Store>()(
         set({
           lanes: nodes,
           placements: state.placements.map((p) => (vanished.has(p.laneId) ? toLane(state.placements, p, to) : p)),
-          items: state.items.map((i) =>
-            from.has(i.id)
-              ? { ...i, log: [...(i.log ?? []), moved(state.lanes, lane.boardId, from.get(i.id), to, 'lane removed')] }
-              : i,
-          ),
+          items: state.items.map((i) => {
+            if (!from.has(i.id)) return i
+            const entry = moved(state.lanes, lane.boardId, from.get(i.id), to, 'lane removed')
+            return { ...i, updatedAt: entry.at, log: [...(i.log ?? []), entry] }
+          }),
         })
         // A retired cell's initiatives were moved beside it; those entries are facts about them.
         const after = get()

@@ -120,8 +120,8 @@ remembered in this browser per board. It changes only the drawing. **Edit layout
 Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
-tag, date created, time in lane, blocked, overdue, due-soon, late start and unowned, plus saved
-sets. The **Filters** control itself opens the drawer and carries no count badge. With no filter
+tag, date created, last updated, time in lane, blocked, overdue, due-soon, late start and unowned,
+plus saved sets. The **Filters** control itself opens the drawer and carries no count badge. With no filter
 active the drawer shows no card-count summary. When a filter is active, a pinned active-filter bar
 in the drawer header names the matching saved filter (or **Filters active**), states how many
 cards match (and how many are dimmed in Dim mode), and offers **Clear filters**; it stays visible
@@ -152,10 +152,14 @@ left out of Search. The filters narrow the cards workflow only; the initiatives 
 external-dependency
 workflows stay whole as context and say **Not filtered** in their headers while a filter is
 active. Every choice the board defines stays selectable even when no current card matches it —
-card types, initiatives, priorities, tags, statuses, date created and time-in-lane thresholds, and
-workspace people through a search picker of removable chips with Unassigned alongside — so a saved
-filter can be made for work that has not arrived yet. **Date created** filters by age since the
-card was made: Any time, 7+ days old, 14+ days old or 30+ days old. At the top, **Filter mode**
+card types, initiatives, priorities, tags, statuses, date created, last updated and time-in-lane
+thresholds, and workspace people through a search picker of removable chips with Unassigned
+alongside — so a saved filter can be made for work that has not arrived yet. **Date created**
+filters by age since the card was made: Any time, 7+ days old, 14+ days old or 30+ days old.
+**Last updated** filters by days since the card last changed — an edit, move, note, checklist or
+criterion change, block or filing — with the same choices. **Time in lane** filters by days since
+the card entered its current lane, and the Search view names that field **Time in lane** instead
+of Age. At the top, **Filter mode**
 chooses what
 happens to the cards outside the filter. **Dim** is the default: they stay in their lanes and recede
 visually as context only — they cannot be opened, dragged, selected, focused, right-clicked or

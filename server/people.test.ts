@@ -106,10 +106,15 @@ describe('the migration from one role column to two axes', () => {
     // ...and a board's links, whose column now names workflows rather than boards.
     const withoutBoardLinks = (rows: Array<Record<string, unknown>>) =>
       rows.map(({ linked_board_ids: _legacy, linked_workflows: _workflows, ...rest }) => rest)
+    // ...and each card's last-updated stamp, added by migration 69 and filled from its history.
+    const withoutUpdateStamp = (rows: Array<Record<string, unknown>>) =>
+      rows.map(({ updated_at: _updated, ...rest }) => rest)
 
     expect(
-      withoutMarks(withoutLink(withoutDue(withoutDisposition(withoutCreator(unscoped(await db.all('SELECT * FROM items'))))))),
-    ).toEqual(withoutEstimate(before))
+      withoutUpdateStamp(
+        withoutMarks(withoutLink(withoutDue(withoutDisposition(withoutCreator(unscoped(await db.all('SELECT * FROM items'))))))),
+      ),
+    ).toEqual(withoutEstimate(withoutUpdateStamp(before)))
     expect(withoutBoardLinks(unscoped(await db.all('SELECT * FROM boards')))).toEqual(withoutBoardLinks(boardsBefore))
     expect(unscoped(await db.all('SELECT * FROM placements'))).toEqual(placementsBefore)
     expect(before[0]).toMatchObject({ title: 'A card', rev: 3 })

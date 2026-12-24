@@ -443,7 +443,29 @@ export function FilterPanel() {
               )
             })}
           </div>
-          <p className="mt-1 text-micro text-slate-600">Age is days since the card was created.</p>
+          <p className="mt-1 text-micro text-slate-600">Days since the card was created.</p>
+        </section>
+
+        <section>
+          <SectionLabel>Last updated</SectionLabel>
+          <div className="flex flex-wrap gap-1">
+            {[undefined, 7, 14, 30].map((d) => {
+              const on = filters.minUpdatedDays === d
+              return (
+                <button
+                  key={String(d)}
+                  onClick={() => setFilters({ minUpdatedDays: d })}
+                  className={cn(
+                    'cursor-pointer rounded-lg border px-2 py-1 text-meta font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-3',
+                    on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                  )}
+                >
+                  {d === undefined ? 'Any time' : `${d}+ days old`}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-1 text-micro text-slate-600">Days since the card was last updated.</p>
         </section>
 
         <section>
@@ -460,13 +482,13 @@ export function FilterPanel() {
                     on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
                   )}
                 >
-                  {d === undefined ? 'Any age' : `${d}+ days`}
+                  {d === undefined ? 'Any time' : `${d}+ days`}
                 </button>
               )
             })}
           </div>
           <p className="mt-1 text-micro text-slate-600">
-            Age is time in the card's current lane. Cards older than the clock have no age.
+            Days since the card entered its current lane. Cards moved before the clock existed have no time recorded.
           </p>
         </section>
 

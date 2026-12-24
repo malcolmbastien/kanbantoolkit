@@ -323,6 +323,7 @@ export function moveCard(slice: MoveSlice, input: MoveInput, context: MoveContex
     }
     next = {
       ...next,
+      updatedAt: context.at,
       log: [...(next.log ?? []), movedEntry(slice.lanes, input.boardId, existing?.laneId, lane.id, context, slice.flows)],
     }
     return next
@@ -407,7 +408,11 @@ export function moveInitiative(slice: MoveSlice, input: MoveInput, context: Move
   const placements = placeAt(base, moving, lane.id, input.index, context)
   const items = slice.items.map((i) =>
     i.id === input.itemId
-      ? { ...i, log: [...(i.log ?? []), movedEntry(slice.lanes, input.boardId, existing?.laneId, lane.id, context, slice.flows)] }
+      ? {
+          ...i,
+          updatedAt: context.at,
+          log: [...(i.log ?? []), movedEntry(slice.lanes, input.boardId, existing?.laneId, lane.id, context, slice.flows)],
+        }
       : i,
   )
 

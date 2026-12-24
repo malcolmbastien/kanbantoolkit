@@ -266,6 +266,8 @@ function itemFrom(row: Row, checklist: Row[], log: Row[]): Item {
     if (externalUrl !== undefined) item.externalUrl = externalUrl
     const rev = maybeCount(row.rev)
     if (rev !== undefined) item.rev = rev
+    const updatedAt = maybeCount(row.updated_at)
+    if (updatedAt !== undefined) item.updatedAt = updatedAt
     if (row.resolved_at !== null) item.resolvedAt = maybeCount(row.resolved_at) ?? null
     const reason = maybeText(row.last_move_reason)
     if (reason !== undefined) item.lastMoveReason = reason

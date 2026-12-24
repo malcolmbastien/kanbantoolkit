@@ -249,7 +249,8 @@ test('date created filters by age since the card was made', async ({ page }) => 
   await expect(fresh).toBeVisible()
   await page.getByRole('button', { name: 'Filters' }).click()
   const panel = page.locator('[data-filters-panel]')
-  await panel.getByRole('button', { name: '7+ days old' }).click()
+  const section = panel.locator('section').filter({ hasText: 'Date created' })
+  await section.getByRole('button', { name: '7+ days old' }).click()
   await expect(fresh).toHaveAttribute('data-filter-dimmed', '')
   const old = page.locator('[data-card-id="st-signup-rebuild"]')
   await expect(old).not.toHaveAttribute('data-filter-dimmed', '')
@@ -259,6 +260,33 @@ test('date created filters by age since the card was made', async ({ page }) => 
   await panel.getByPlaceholder('Name these filters').fill('Older than a week')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Older than a week' })).toHaveAttribute('data-saved-filter-active', '')
+})
+
+test('last updated filters by days since the card last changed, not by creation', async ({ page }) => {
+  await openBoard(page)
+  // A new card is changed now; seeded work on the board last changed long before a week ago.
+  await addCardTo(page, 'Backlog')
+  const changedRecently = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last()
+  const unchanged = page.locator('[data-card-id="st-signup-rebuild"]')
+  await expect(changedRecently).toBeVisible()
+  await expect(unchanged).toBeVisible()
+  await page.getByRole('button', { name: 'Filters' }).click()
+  const panel = page.locator('[data-filters-panel]')
+  const section = panel.locator('section').filter({ hasText: 'Last updated' })
+  await expect(section).toBeVisible()
+  await section.getByRole('button', { name: '7+ days old' }).click()
+  await expect(changedRecently).toHaveAttribute('data-filter-dimmed', '')
+  await expect(unchanged).not.toHaveAttribute('data-filter-dimmed', '')
+  await expect(panel.locator('[data-filter-active-bar]')).toContainText('cards match')
+
+  // Saving it keeps the last-updated choice.
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Untouched a week')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Untouched a week' })).toHaveAttribute(
+    'data-saved-filter-active',
+    '',
+  )
 })
 
 test('the saved-filter name field appears only after choosing to save', async ({ page }) => {

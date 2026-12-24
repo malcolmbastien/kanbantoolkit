@@ -186,6 +186,33 @@ describe('the server schema', () => {
     expect(columns).not.toContain('linked_board_ids')
   })
 
+  it('stamps existing cards with their last change when adding the update clock', async () => {
+    const raw = new DatabaseSync(':memory:')
+    for (const migration of all.filter((candidate) => candidate.version < 69)) raw.exec(migration.sql)
+    raw.exec(`
+      INSERT INTO items (id, title, type_id, created_at, resolved_at, archived_at, workspace_id)
+      VALUES
+        ('i-fresh', 'Fresh', 't-card', 1000, NULL, NULL, 'workspace'),
+        ('i-moved', 'Moved', 't-card', 1000, NULL, NULL, 'workspace'),
+        ('i-done', 'Done', 't-card', 1000, 2000, NULL, 'workspace'),
+        ('i-filed', 'Filed', 't-card', 1000, NULL, 3000, 'workspace');
+      INSERT INTO item_log (item_id, id, at, kind, workspace_id)
+      VALUES ('i-moved', 'l-1', 1500, 'moved', 'workspace');
+    `)
+
+    const db = fromSqlite(raw)
+    await migrate(db, all)
+    const stamps = await db.all<{ id: string; updated_at: number }>(
+      'SELECT id, updated_at FROM items ORDER BY id',
+    )
+    expect(Object.fromEntries(stamps.map((row) => [row.id, row.updated_at]))).toEqual({
+      'i-done': 2000,
+      'i-filed': 3000,
+      'i-fresh': 1000,
+      'i-moved': 1500,
+    })
+  })
+
   it('leaves the version where it was when a file fails, so the next attempt starts it again', async () => {
     const db = fromSqlite(new DatabaseSync(':memory:'))
     await migrate(db, all)

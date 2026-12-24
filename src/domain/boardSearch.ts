@@ -1,6 +1,6 @@
 import { isInitiativeItem } from './board'
 import { isComplete, rollupOf } from './derive'
-import { ageDays, createdAgeDays, initiativeScope, matchesFilters, type CardFilters } from './filters'
+import { ageDays, createdAgeDays, initiativeScope, matchesFilters, updatedAgeDays, type CardFilters } from './filters'
 import { effectiveStage, lanePath, STAGE_LABELS } from './lanes'
 import { matchOf, noteMatch, SEARCH_FIELD_ORDER, type SearchHit } from './search'
 import type { Edge, Item, ItemLink, ItemLogEntry, IssueType, Lane, Placement, Stage } from './types'
@@ -23,7 +23,7 @@ export interface BoardSearchNote {
 /** How many rows one page of a board search holds. */
 export const BOARD_SEARCH_PAGE_SIZE = 50
 
-/** The day thresholds the Search Age and Created filters offer and count. */
+/** The day thresholds the Search Time in lane, Created and Last updated filters offer and count. */
 export const BOARD_SEARCH_DAY_BUCKETS = [7, 14, 30] as const
 
 export interface BoardSearchInput {
@@ -80,6 +80,7 @@ export interface BoardSearchFacetCounts {
   person: { all: number; byId: Record<string, number>; unassigned: number }
   age: { all: number; byDays: Record<number, number> }
   created: { all: number; byDays: Record<number, number> }
+  updated: { all: number; byDays: Record<number, number> }
 }
 
 /** The stage an item reads as: a card's leaf, or an initiative's derived section. */
@@ -222,6 +223,7 @@ export function searchFacetCounts(input: BoardSearchInput): BoardSearchFacetCoun
   const personHits = matches({ assigneeIds: [], unassigned: false })
   const ageHits = matches({ minAgeDays: undefined })
   const createdHits = matches({ minCreatedDays: undefined })
+  const updatedHits = matches({ minUpdatedDays: undefined })
 
   const tally = (hits: readonly BoardSearchHit[], add: (item: BoardSearchHit['item']) => void) => {
     for (const hit of hits) add(hit.item)
@@ -269,9 +271,11 @@ export function searchFacetCounts(input: BoardSearchInput): BoardSearchFacetCoun
 
   const ageByDays: Record<number, number> = {}
   const createdByDays: Record<number, number> = {}
+  const updatedByDays: Record<number, number> = {}
   for (const days of BOARD_SEARCH_DAY_BUCKETS) {
     ageByDays[days] = 0
     createdByDays[days] = 0
+    updatedByDays[days] = 0
   }
   for (const hit of ageHits) {
     const age = ageDays(hit.placement, now)
@@ -283,6 +287,11 @@ export function searchFacetCounts(input: BoardSearchInput): BoardSearchFacetCoun
     if (created === undefined) continue
     for (const days of BOARD_SEARCH_DAY_BUCKETS) if (created >= days) createdByDays[days] += 1
   }
+  for (const hit of updatedHits) {
+    const updated = updatedAgeDays(hit.item, now)
+    if (updated === undefined) continue
+    for (const days of BOARD_SEARCH_DAY_BUCKETS) if (updated >= days) updatedByDays[days] += 1
+  }
 
   return {
     type: { all: typeHits.length, byId: byType },
@@ -292,6 +301,7 @@ export function searchFacetCounts(input: BoardSearchInput): BoardSearchFacetCoun
     person: { all: personHits.length, byId: byAssignee, unassigned },
     age: { all: ageHits.length, byDays: ageByDays },
     created: { all: createdHits.length, byDays: createdByDays },
+    updated: { all: updatedHits.length, byDays: updatedByDays },
   }
 }
 

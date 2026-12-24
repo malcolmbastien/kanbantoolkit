@@ -417,13 +417,16 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   expect(savedBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
   expect(savedBox.y + savedBox.height).toBeLessThanOrEqual(searchBox.y)
 
-  // The seven fields share one equal-width row on a wide window.
+  // The eight fields share one equal-width row on a wide window.
   const fields = filters.locator('[data-search-filter]')
-  await expect(fields).toHaveCount(7)
-  await expect(filters.locator('select[aria-label^="Filter by"]')).toHaveCount(2)
+  await expect(fields).toHaveCount(8)
+  await expect(filters.locator('select[aria-label^="Filter by"]')).toHaveCount(3)
   for (const field of ['type', 'priority', 'tag', 'initiative']) {
     await expect(filters.getByRole('button', { name: `Filter by ${field}` })).toBeVisible()
   }
+  await expect(filters.getByLabel('Filter by time in lane')).toBeVisible()
+  await expect(filters.getByLabel('Filter by created')).toBeVisible()
+  await expect(filters.getByLabel('Filter by last updated')).toBeVisible()
   const boxes = await fields.evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect()
@@ -458,6 +461,12 @@ test('the search filters are grouped, aligned and clear from their header', asyn
 
   // The Created field applies the same date-created filter.
   await page.getByLabel('Filter by created').selectOption('7')
+  await expect(filters).toContainText('Filters active')
+  await filters.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(filters).toContainText('No filters')
+
+  // The Last updated field applies the same update-age filter.
+  await page.getByLabel('Filter by last updated').selectOption('7')
   await expect(filters).toContainText('Filters active')
   await filters.getByRole('button', { name: 'Clear filters' }).click()
   await expect(filters).toContainText('No filters')
@@ -617,8 +626,9 @@ test('Search filter dropdowns show how many matching items each choice holds', a
     view.getByRole('listbox', { name: 'People in this workspace' }).getByRole('option').first().locator('[data-picker-count]'),
   ).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByLabel('Filter by age').locator('option').first()).toContainText(`Any age (${queryTotal})`)
+  await expect(page.getByLabel('Filter by time in lane').locator('option').first()).toContainText(`Any time in lane (${queryTotal})`)
   await expect(page.getByLabel('Filter by created').locator('option').first()).toContainText(`Any time (${queryTotal})`)
+  await expect(page.getByLabel('Filter by last updated').locator('option').first()).toContainText(`Any time (${queryTotal})`)
 })
 
 test('saved filters show how many live items they match in Search', async ({ page }) => {

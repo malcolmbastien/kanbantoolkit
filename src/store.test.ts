@@ -2502,6 +2502,36 @@ describe('store actions', () => {
     expect(s().links.some((l) => l.from === 'st-sso' && l.to === 'st-email')).toBe(false)
   })
 
+  it('stamps last updated on creation and on every card change', () => {
+    const now = vi.spyOn(Date, 'now')
+    try {
+      const backlog = laneByName('b-atlas', 'Backlog')
+      now.mockReturnValue(1_700_000_000_000)
+      s().addCard({ boardId: 'b-atlas', typeId: 't-story', laneId: backlog.id, title: 'Updated clock' })
+      const made = s().items.find((i) => i.title === 'Updated clock')!
+      expect(made.updatedAt).toBe(1_700_000_000_000)
+
+      const updatedAt = (id = made.id) => s().items.find((i) => i.id === id)?.updatedAt
+      now.mockReturnValue(1_700_000_100_000)
+      s().setItemFields(made.id, { priority: 'high' })
+      expect(updatedAt()).toBe(1_700_000_100_000)
+
+      now.mockReturnValue(1_700_000_200_000)
+      s().moveCard(made.id, 'b-atlas', laneByName('b-atlas', 'Not Started').id)
+      expect(updatedAt()).toBe(1_700_000_200_000)
+
+      now.mockReturnValue(1_700_000_300_000)
+      s().addChecklistItem(made.id, 'First step')
+      expect(updatedAt()).toBe(1_700_000_300_000)
+
+      now.mockReturnValue(1_700_000_400_000)
+      s().addLogNote(made.id, 'A note')
+      expect(updatedAt()).toBe(1_700_000_400_000)
+    } finally {
+      now.mockRestore()
+    }
+  })
+
   it('the load-test board is built on request, and rebuilt rather than doubled', async () => {
     await s().addStressBoard(120)
     const stressLanes = () => s().lanes.filter((l) => l.boardId === STRESS_BOARD_ID)

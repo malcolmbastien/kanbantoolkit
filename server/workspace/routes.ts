@@ -658,7 +658,7 @@ export function workspaceRoutes(runtime: Runtime) {
     // only thing this endpoint moves.
     const beforeGraph = await readGraph(allowed.db, allowed.workspaceId)
 
-    const stored = { ...authored, rev: baseRev + 1 }
+    const stored = { ...authored, rev: baseRev + 1, updatedAt: Date.now() }
     if (changesParent && parentId) {
       // A new card is not in the graph yet; the domain's rule is asked about the card being made.
       const known = current ? beforeGraph : { ...beforeGraph, items: [...beforeGraph.items, stored] }
@@ -725,6 +725,7 @@ function commentOnly(stored: Item | undefined, incoming: Item, byId: string): bo
   // a client that does not carry the server's copy does not make an ordinary note look like one.
   keys.delete('createdById')
   keys.delete('createdAt')
+  keys.delete('updatedAt')
   for (const key of keys) {
     const field = key as keyof Item
     if (!same(stored[field], incoming[field])) return false

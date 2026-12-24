@@ -218,6 +218,8 @@ export function parseItem(input: unknown): Item | null {
   }
   const rev = number(raw.rev)
   if (rev !== undefined) item.rev = rev
+  const updatedAt = number(raw.updatedAt)
+  if (updatedAt !== undefined) item.updatedAt = updatedAt
   if (raw.resolvedAt === null) item.resolvedAt = null
   else if (number(raw.resolvedAt) !== undefined) item.resolvedAt = number(raw.resolvedAt)
   const lastMoveReason = text(raw.lastMoveReason, LIMITS.text)

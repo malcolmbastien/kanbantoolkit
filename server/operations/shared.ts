@@ -69,6 +69,7 @@ export const compactItem = (item: Item, placement?: Placement) => ({
   ...(placement ? { boardId: placement.boardId, laneId: placement.laneId, rank: placement.rank ?? 0 } : {}),
   rev: item.rev ?? 0,
   createdAt: item.createdAt,
+  ...(item.updatedAt !== undefined ? { updatedAt: item.updatedAt } : {}),
   ...(item.resolvedAt !== undefined ? { resolvedAt: item.resolvedAt } : {}),
   ...(item.archived ? { archived: true } : {}),
   // A filed-away item says whether its work was done; absence is the completed case.

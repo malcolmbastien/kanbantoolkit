@@ -58,26 +58,32 @@ export function placeCard(
   ordered.splice(at, 0, moving)
   const rankById = new Map(ordered.map((p, i) => [p.id, i]))
   const stage = effectiveStage(state.lanes, laneId)
+  const now = Date.now()
   set({
     placements: state.placements.map((p) => {
       if (p.id === moving.id) {
         // Arriving is entering a lane. A drop within the same lane is a position, not an arrival,
         // so its age keeps running — the warning it earned does not disappear because it moved a
         // few pixels.
-        return { ...p, laneId, ...(p.laneId === laneId ? {} : { laneEnteredAt: Date.now() }), rank: rankById.get(p.id) ?? 0 }
+        return { ...p, laneId, ...(p.laneId === laneId ? {} : { laneEnteredAt: now }), rank: rankById.get(p.id) ?? 0 }
       }
       return rankById.has(p.id) ? { ...p, rank: rankById.get(p.id)! } : p
     }),
     // The Done stamp belongs to leaf work only: an initiative's completion is derived from the
     // work beneath it, so landing one in a Done cell must never write resolvedAt onto it.
-    items: stampDone
-      ? state.items.map((i) => {
-          if (i.id !== moving.itemId) return i
-          if (stage === 'done' && !i.resolvedAt) return { ...i, resolvedAt: Date.now() }
-          if (stage !== 'done' && i.resolvedAt) return { ...i, resolvedAt: null }
-          return i
-        })
-      : state.items,
+    items:
+      stampDone || record
+        ? state.items.map((i) => {
+            if (i.id !== moving.itemId) return i
+            if (!stampDone && !record) return i
+            let next = i
+            if (stampDone) {
+              if (stage === 'done' && !i.resolvedAt) next = { ...next, resolvedAt: now }
+              if (stage !== 'done' && i.resolvedAt) next = { ...next, resolvedAt: null }
+            }
+            return record ? { ...next, updatedAt: now } : next
+          })
+        : state.items,
   })
   if (record) storeApi().getState().appendBoardActivity(activityEvent(moving.boardId, 'card.updated', moving.itemId))
 }
@@ -119,12 +125,13 @@ export function writeItems(
   const base = state.items
   const next = base.map(change)
   const sent: Array<{ item: Item; baseRev: number }> = []
+  const at = Date.now()
 
   // A map hands back the same object for everything it left alone, so "what changed" is a
   // reference comparison — exact, and cheap.
   const result = next.map((item, index) => {
     if (item === base[index]) return item
-    const updated = { ...item, rev: (base[index].rev ?? 0) + 1 }
+    const updated = { ...item, rev: (base[index].rev ?? 0) + 1, updatedAt: at }
     sent.push({
       item: updated,
       baseRev: base[index].rev ?? 0,
@@ -224,7 +231,7 @@ export function addedLog(before: Pick<Store, 'items'>, after: Pick<Store, 'items
  * the browser that made it, while the board it sat on went to the server.
  */
 export function createdItem(item: Item, parentId?: string | null): Item {
-  const first: Item = { ...item, rev: 1 }
+  const first: Item = { ...item, rev: 1, updatedAt: item.updatedAt ?? item.createdAt }
   enqueue([{ item: first, baseRev: 0, ...(parentId !== undefined ? { parentId } : {}) }])
   return first
 }

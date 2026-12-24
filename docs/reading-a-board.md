@@ -174,8 +174,8 @@ its own search — this view reads live work only.
 
 The board's filters and query share one labelled block: the header carries **No filters** or
 **Filters active** with **Clear filters** at the top, then the **Saved filters** row, the query
-field with its summary and hint, seven aligned fields for type, person, priority, tag, initiative,
-age and created, then separate **Stage** and **Signals** rows. The query is an active filter;
+field with its summary and hint, eight aligned fields for type, person, priority, tag, initiative,
+time in lane, created and last updated, then separate **Stage** and **Signals** rows. The query is an active filter;
 **Clear filters** clears the query, property filters and stage without deleting the saved entry. When a
 saved filter matches, the **Saved filters** control itself shows that filter's name (truncated if
 long) rather than drawing a second saved-filter label. Type, Priority, Tag and Initiative open styled lists showing card-type marks,

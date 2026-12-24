@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { laneAges, medianOf } from './filters'
-import { activeFilterCount, ageDays, createdAgeDays, filtersFromParam, hasActiveFilters, isDueSoon, isOverdue, matchesFilters, NO_FILTERS, parseDay, sameFilters, savedFiltersForBoard, type CardFilters } from './filters'
+import { activeFilterCount, ageDays, createdAgeDays, filtersFromParam, hasActiveFilters, isDueSoon, isOverdue, lastUpdatedAt, matchesFilters, NO_FILTERS, parseDay, sameFilters, savedFiltersForBoard, updatedAgeDays, type CardFilters } from './filters'
 import { initiativeScope } from './filters'
 import type { Edge, Item, Lane, Placement } from './types'
 import type { Graph } from './derive'
@@ -117,6 +117,32 @@ describe('card filters', () => {
     expect(matchesFilters(card(), NO_FILTERS, false, NOON)).toBe(true)
   })
 
+  it('filters by last updated, in whole days since the latest recorded change', () => {
+    const at = NOON - 10 * 86_400_000
+    const f = with_({ minUpdatedDays: 7 })
+    expect(matchesFilters(card({ createdAt: NOON - 30 * 86_400_000, updatedAt: at }), f, false, NOON)).toBe(true)
+    expect(matchesFilters(card({ createdAt: NOON - 30 * 86_400_000, updatedAt: NOON - 7 * 86_400_000 }), f, false, NOON)).toBe(true)
+    expect(matchesFilters(card({ createdAt: NOON - 30 * 86_400_000, updatedAt: NOON - 6 * 86_400_000 }), f, false, NOON)).toBe(false)
+    expect(updatedAgeDays(card({ updatedAt: at }), NOON)).toBe(10)
+
+    // A card written before the stamp existed reads its newest history entry, resolution or filing.
+    expect(
+      updatedAgeDays(
+        card({
+          createdAt: NOON - 30 * 86_400_000,
+          log: [{ id: 'l1', at: NOON - 12 * 86_400_000, kind: 'created' }, { id: 'l2', at: at, kind: 'edited' }],
+        }),
+        NOON,
+      ),
+    ).toBe(10)
+    expect(updatedAgeDays(card({ createdAt: at }), NOON)).toBe(10)
+    expect(updatedAgeDays(card({ createdAt: at, resolvedAt: NOON - 2 * 86_400_000 }), NOON)).toBe(2)
+    expect(lastUpdatedAt(card({ updatedAt: at, createdAt: NOON }))).toBe(at)
+    // A malformed explicit stamp is unknown, not silently replaced by another day.
+    expect(matchesFilters(card({ createdAt: NOON - 30 * 86_400_000, updatedAt: Number.NaN }), f, false, NOON)).toBe(false)
+    expect(matchesFilters(card(), NO_FILTERS, false, NOON)).toBe(true)
+  })
+
   it('ageDays reads the placement, and says nothing when the stamp is missing', () => {
     const day = 86_400_000
     const now = 1_000 * day
@@ -139,18 +165,20 @@ describe('card filters', () => {
     expect(filtersFromParam('')).toBeUndefined()
 
     expect(filtersFromParam('blocked,overdue,latestart,unowned')).toMatchObject({ blocked: true, overdue: true, lateStart: true, unowned: true, unassigned: false })
-    expect(filtersFromParam('priority:urgent,priority:high,assignee:u-1,age:7,created:14')).toMatchObject({
+    expect(filtersFromParam('priority:urgent,priority:high,assignee:u-1,age:7,created:14,updated:30')).toMatchObject({
       priorities: ['urgent', 'high'],
       assigneeIds: ['u-1'],
       minAgeDays: 7,
       minCreatedDays: 14,
+      minUpdatedDays: 30,
     })
     // Repeats collapse rather than duplicating.
     expect(filtersFromParam('assignee:u-1,assignee:u-1')!.assigneeIds).toEqual(['u-1'])
     // Unknown tokens and malformed values are ignored, not guessed at.
-    expect(filtersFromParam('nonsense,age:soon,priority:,created:later')).toMatchObject({ priorities: [] })
+    expect(filtersFromParam('nonsense,age:soon,priority:,created:later,updated:never')).toMatchObject({ priorities: [] })
     expect(filtersFromParam('nonsense,age:soon')!.minAgeDays).toBeUndefined()
-    expect(filtersFromParam('age:0,created:0')!.minCreatedDays).toBeUndefined()
+    expect(filtersFromParam('age:0,created:0,updated:0')!.minCreatedDays).toBeUndefined()
+    expect(filtersFromParam('age:0,created:0,updated:0')!.minUpdatedDays).toBeUndefined()
     // Case is not part of the contract.
     expect(filtersFromParam('BLOCKED,Priority:Urgent')).toMatchObject({ blocked: true, priorities: ['urgent'] })
   })
@@ -163,6 +191,7 @@ describe('card filters', () => {
     expect(activeFilterCount(with_({ unowned: true }))).toBe(1)
     expect(activeFilterCount(with_({ assigneeIds: ['u-1'], priorities: ['high'], minAgeDays: 7 }))).toBe(3)
     expect(activeFilterCount(with_({ minCreatedDays: 14 }))).toBe(1)
+    expect(activeFilterCount(with_({ minUpdatedDays: 14 }))).toBe(1)
   })
 
   it('isOverdue needs a past due date and an open card', () => {
@@ -211,6 +240,8 @@ describe('card filters', () => {
     expect(sameFilters(with_({ minCreatedDays: 7 }), with_({ minCreatedDays: 7 }))).toBe(true)
     expect(sameFilters(with_({ minCreatedDays: 7 }), with_({ minCreatedDays: 14 }))).toBe(false)
     expect(sameFilters(with_({ minCreatedDays: 7 }), NO_FILTERS)).toBe(false)
+    expect(sameFilters(with_({ minUpdatedDays: 7 }), with_({ minUpdatedDays: 7 }))).toBe(true)
+    expect(sameFilters(with_({ minUpdatedDays: 7 }), with_({ minUpdatedDays: 14 }))).toBe(false)
     // Whitespace in a text query is no narrowing, so neither is having it saved.
     expect(sameFilters(with_({ text: ' ' }), NO_FILTERS)).toBe(true)
     expect(sameFilters(with_({ text: 'x' }), with_({}))).toBe(false)

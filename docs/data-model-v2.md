@@ -20,7 +20,7 @@ Lane       { id, boardId, flowId, parentId, order, name,     # recursive tree, i
 Item       { id, title, description?, typeId, createdById?, initiativeTypeId?,
              tagIds?, assignees?, priority?, targetStartDate?, targetEndDate?,
              dueDate?, externalLabel?, externalUrl?, blocked?, blockedReason?,
-             archived?, discarded?, checklist?, criteriaChecks?, log? }  # no board/state/level field
+             archived?, discarded?, createdAt, updatedAt?, checklist?, criteriaChecks?, log? }  # no board/state/level field
 Edge       { decomposition | dependency | attribution }
 Placement  { id, boardId, itemId, laneId }                  # the card's board + cell
 Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, createdById? }
