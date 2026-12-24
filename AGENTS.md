@@ -431,13 +431,14 @@ task-master list            # terminal 2
   searchable assignee picker with removable chips and capped results plus Unassigned — so a preset
   can be saved for future work. The board Search view's person field is the same searchable picker
   with removable chips, capped results and Unassigned, not a native list of every person. The
-  Search filter header offers a compact **Saved filters** menu containing the same board and shared
-  saved filters through the shared `SavedFiltersSection`, with the same active marker, save and
-  delete confirmation as the drawer; the saved list is not a full-width block above the fields.
-  Its header shows **No filters** or **Filters active** unless a saved set matches; then the
-  Saved filters control itself shows that set's name (truncated with full title) with no separate
-  status label, and the phone Filters toggle names it too. Neither ever counts categories, so the
-  active saved filter is visible without opening its menu.
+  The Search filter block puts a compact **Saved filters** menu in its own row below the header,
+  containing the same board and shared saved filters through the shared `SavedFiltersSection` with
+  the same active marker, save and delete confirmation as the drawer; the saved list is not a
+  full-width block above the fields. **No filters** or **Filters active** sits beside **Clear
+  filters** at the right of the header unless a saved set matches; then the Saved filters control
+  itself shows that set's name (truncated with full title) with no separate status label, and the
+  phone Filters toggle names it too. Neither ever counts categories, so the active saved filter is
+  visible without opening its menu.
   **Save current filters** reveals the filter-name field, with Save and Cancel, in both surfaces.
   Saved filters store the current text filter too — the drawer's Text field or Search's query —
   and applying one in Search restores that query (or clears it when the set has none); a text-only

@@ -308,19 +308,32 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           aria-label="Search filters"
           className="rounded-lg border border-slate-300 bg-surface px-3 py-2 shadow-sm"
         >
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="flex items-center gap-1.5 text-meta font-semibold text-slate-800">
               <SlidersHorizontal size={13} aria-hidden className="text-slate-500" />
               Filters
             </h2>
-            {!activeSaved && (
-              <span
-                data-search-filter-status
-                className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}
-              >
-                {filtersOn ? 'Filters active' : 'No filters'}
-              </span>
-            )}
+            <div className="ml-auto flex items-center gap-2">
+              {!activeSaved && (
+                <span
+                  data-search-filter-status
+                  className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}
+                >
+                  {filtersOn ? 'Filters active' : 'No filters'}
+                </span>
+              )}
+              {filtersOn && (
+                <button
+                  type="button"
+                  onClick={clearEverything}
+                  className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  <X size={11} /> Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 pb-2">
             <SearchSavedFilters
               saved={presets}
               activeId={activeSaved?.id}
@@ -347,15 +360,9 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               canStartSave={hasSavableFilters}
               canUpdate={hasSavableFilters}
             />
-            {filtersOn && (
-              <button
-                type="button"
-                onClick={clearEverything}
-                className="tap ml-auto inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
-              >
-                <X size={11} /> Clear filters
-              </button>
-            )}
+            <span className="min-w-0 text-micro leading-snug text-slate-500">
+              Apply a saved set, or save and update the current filters.
+            </span>
           </div>
           <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-7">
             <SearchFilterMenu
@@ -1021,15 +1028,15 @@ function SearchSavedFilters({
         onClick={() => (open ? close() : show())}
         title={activeSaved ? `Saved filters · Active: ${activeSaved.name}` : 'Apply or save a filter'}
         className={cn(
-          'tap inline-flex max-w-[16rem] items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium transition',
+          'tap inline-flex max-w-[18rem] items-center gap-1.5 rounded-md border px-2.5 py-1 text-meta font-medium shadow-sm transition',
           activeSaved
             ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-            : 'border-slate-300 bg-surface text-slate-600 hover:bg-slate-50',
+            : 'border-slate-300 bg-surface text-slate-700 hover:border-indigo-300 hover:text-indigo-700',
         )}
       >
-        <Bookmark size={11} aria-hidden className="shrink-0" />
+        <Bookmark size={13} aria-hidden className="shrink-0" />
         <span className="min-w-0 truncate">{activeSaved ? activeSaved.name : 'Saved filters'}</span>
-        {activeSaved && <Check size={10} aria-hidden className="shrink-0" />}
+        {activeSaved && <Check size={11} aria-hidden className="shrink-0" />}
       </button>
       {open && at && (
         <div

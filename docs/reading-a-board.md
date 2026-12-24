@@ -170,9 +170,9 @@ top-bar finder uses. A comment the browser does not hold is asked of the server,
 board's work; a static deployment searches what it has. Archived work stays in the Archive, which has
 its own search — this view reads live work only.
 
-The board's filters narrow the result set in their own labelled block: a header with a **Saved
-filters** control, **No filters** or **Filters active** when no saved filter matches, and **Clear
-filters** when anything is on, seven
+The board's filters narrow the result set in their own labelled block: a header with **No filters**
+or **Filters active** grouped beside **Clear filters** when anything is on, then a **Saved filters**
+row below it, seven
 aligned fields for type, person, priority, tag, initiative, age and created, then separate
 **Stage** and **Signals** rows. When a saved filter matches, the **Saved filters** control itself
 shows that filter's name (truncated if long) rather than drawing a second saved-filter label. Type, Priority, Tag and Initiative open styled lists showing card-type marks,

@@ -275,8 +275,15 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const filters = page.locator('#board-search-filters')
   await expect(filters).toBeVisible()
-  await expect(filters.getByRole('heading', { name: 'Filters' })).toBeVisible()
+  const heading = filters.getByRole('heading', { name: 'Filters' })
+  await expect(heading).toBeVisible()
   await expect(filters).toContainText('No filters')
+
+  // Saved filters is its own row below the header, not squeezed into it.
+  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
+  const headingBox = (await heading.boundingBox())!
+  const savedBox = (await savedButton.boundingBox())!
+  expect(savedBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
 
   // The seven fields share one equal-width row on a wide window.
   const fields = filters.locator('[data-search-filter]')
@@ -304,11 +311,15 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   expect(stageBox!.y).toBeGreaterThan(fieldsBottom)
   expect(signalsBox!.y).toBeGreaterThan(stageBox!.y)
 
-  // Clear filters sits in the filter header once a filter is active.
+  // Clear filters sits in the filter header once a filter is active, beside the status text.
   await pickFilter(page, 'type', 'Bug')
   await expect(filters).toContainText('Filters active')
+  const status = filters.locator('[data-search-filter-status]')
   const clear = filters.getByRole('button', { name: 'Clear filters' })
   await expect(clear).toBeVisible()
+  const statusBox = (await status.boundingBox())!
+  const clearBox = (await clear.boundingBox())!
+  expect(clearBox.x - (statusBox.x + statusBox.width)).toBeLessThanOrEqual(12)
   await clear.click()
   await expect(filters).toContainText('No filters')
   await expect(clear).toHaveCount(0)
