@@ -11,7 +11,7 @@ import {
   type BoardSearchNote,
   type BoardSearchSort,
 } from '@/domain/boardSearch'
-import { activeFilterCount } from '@/domain/filters'
+import { activeFilterCount, hasActiveFilters, sameFilters, savedFiltersForBoard } from '@/domain/filters'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
 import { peopleOf } from '@/domain/users'
 import { fetchNoteHits } from '@/lib/history'
@@ -24,6 +24,7 @@ import { DueChip } from './DueChip'
 import { PersonAvatar } from './PersonAvatar'
 import { PersonPicker } from './PersonPicker'
 import { PriorityBadge } from './PriorityBadge'
+import { SavedFiltersSection } from './SavedFiltersSection'
 import { TypeIcon } from './TypeIcon'
 import { RowList, RowListItem } from './RowList'
 
@@ -67,6 +68,11 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   const query = useStore((s) => s.boardSearch)
   const setBoardSearch = useStore((s) => s.setBoardSearch)
   const openItem = useStore((s) => s.openItem)
+  const savedFilters = useStore((s) => s.savedFilters)
+  const saveFilter = useStore((s) => s.saveFilter)
+  const applySavedFilter = useStore((s) => s.applySavedFilter)
+  const removeSavedFilter = useStore((s) => s.removeSavedFilter)
+  const askConfirm = useStore((s) => s.askConfirm)
 
   const board = boards.find((b) => b.id === boardId)
   const graph = useMemo(() => ({ items, edges, links, placements, lanes }), [items, edges, links, placements, lanes])
@@ -93,8 +99,11 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
 
   const [stage, setStage] = useState<Stage | 'all'>(NO_STAGE)
   const [sort, setSort] = useState<BoardSearchSort>('relevance')
+  const [saveName, setSaveName] = useState('')
   const [page, setPage] = useState(0)
   const [active, setActive] = useState(-1)
+  const presets = savedFiltersForBoard(savedFilters, boardId)
+  const activeSaved = hasActiveFilters(filters) ? presets.find((saved) => sameFilters(saved.filters, filters)) : undefined
   const [notes, setNotes] = useState<BoardSearchNote[]>([])
   const [notesState, setNotesState] = useState<'idle' | 'loading' | 'ready'>('idle')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -271,7 +280,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           aria-label="Search filters"
           className="rounded-lg border border-slate-300 bg-surface px-3 py-2 shadow-sm"
         >
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2">
+          <div className="flex flex-wrap items-center gap-2 pb-2">
             <h2 className="flex items-center gap-1.5 text-meta font-semibold text-slate-800">
               <SlidersHorizontal size={13} aria-hidden className="text-slate-500" />
               Filters
@@ -288,6 +297,31 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 <X size={11} /> Clear filters
               </button>
             )}
+          </div>
+          <div className="border-b border-slate-100 pb-2">
+            <SavedFiltersSection
+              saved={presets}
+              activeId={activeSaved?.id}
+              onApply={applySavedFilter}
+              onRemove={(id) => {
+                const saved = savedFilters.find((entry) => entry.id === id)
+                if (!saved) return
+                askConfirm({
+                  title: `Delete the saved filter “${saved.name}”?`,
+                  body: 'This removes the saved filter from this browser. The active filters stay as they are.',
+                  confirmLabel: 'Delete saved filter',
+                  danger: true,
+                  onConfirm: () => removeSavedFilter(id),
+                })
+              }}
+              name={saveName}
+              onName={setSaveName}
+              onSave={() => {
+                saveFilter(saveName)
+                setSaveName('')
+              }}
+              canSave={saveName.trim().length > 0 && hasActiveFilters(filters)}
+            />
           </div>
           <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-7">
             <FilterSelect

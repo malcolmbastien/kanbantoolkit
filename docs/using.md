@@ -122,8 +122,10 @@ sets. The **Filters** control itself opens the drawer and carries no count badge
 active the drawer shows no card-count summary. When a filter is active, a pinned active-filter bar
 in the drawer header names the matching saved filter (or **Filters active**), states how many
 cards match (and how many are dimmed in Dim mode), and offers **Clear filters**; it stays visible
-while the drawer body scrolls. Saved filters are applied from their row in the drawer; the row
-matching the current filters is highlighted with a check and an **Active** label.
+while the drawer body scrolls. Saved filters are applied from their row in the drawer or the board
+Search view; the row matching the current filters is highlighted with a check and an **Active**
+label. Both surfaces list the same board and shared saved filters and offer the same save and
+delete confirmation controls.
 **Clear filters** in the active-filter bar turns the filter off without deleting the saved set.
 Deleting a saved filter is a separate trash action behind confirmation and leaves the active
 filters alone. The filters narrow the cards workflow only; the initiatives and external-dependency

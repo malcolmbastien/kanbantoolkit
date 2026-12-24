@@ -107,6 +107,50 @@ test('the Search person filter searches a large directory and composes with Unas
   await expect(filters).toContainText('No filters')
 })
 
+test('the Search filter block uses the same saved filters as the Card filters drawer', async ({ page }) => {
+  await openBoard(page)
+  // Save a preset in the drawer, then close it.
+  await page.locator('[data-filters-toggle]').click()
+  const drawer = page.locator('[data-filters-panel]')
+  await drawer.getByRole('checkbox', { name: 'Bug', exact: true }).check()
+  await drawer.getByPlaceholder('Name these filters').fill('Bug work')
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(drawer.locator('[data-saved-filter]').filter({ hasText: 'Bug work' })).toHaveAttribute('data-saved-filter-active', '')
+  await page.getByTitle('Close filters').click()
+
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const filters = page.locator('#board-search-filters')
+  await view.locator('[data-board-search-input]').fill('signup')
+  const saved = filters.locator('[data-saved-filter]').filter({ hasText: 'Bug work' })
+  await expect(saved).toBeVisible()
+
+  // Applying the same preset from Search narrows the results and marks the row active.
+  await saved.getByRole('button', { name: 'Bug work', exact: true }).click()
+  await expect(saved).toHaveAttribute('data-saved-filter-active', '')
+  await expect(saved.locator('[data-saved-filter-active-label]')).toHaveText('Active')
+  await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
+  await expect(filters).toContainText('1 filter')
+
+  // Clear deactivates without deleting the saved entry.
+  await filters.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(saved).not.toHaveAttribute('data-saved-filter-active', '')
+  await expect(saved).toContainText('Bug work')
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
+
+  // Deleting from Search uses the same confirmation and leaves the active filters alone.
+  await saved.getByRole('button', { name: 'Bug work', exact: true }).click()
+  await expect(saved).toHaveAttribute('data-saved-filter-active', '')
+  await saved.getByRole('button', { name: 'Delete saved filter Bug work' }).click()
+  const confirm = page.locator('[data-confirm-dialog]')
+  await expect(confirm.getByRole('dialog', { name: 'Delete the saved filter “Bug work”?' })).toBeVisible()
+  await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await expect(saved).toHaveCount(0)
+  await expect(filters).toContainText('1 filter')
+  await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
+})
+
 test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()

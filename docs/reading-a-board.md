@@ -164,8 +164,11 @@ board's work; a static deployment searches what it has. Archived work stays in t
 its own search — this view reads live work only.
 
 The board's filters narrow the result set in their own labelled block: a header naming the active
-count and **Clear filters** when anything is on, seven aligned fields for type, person, priority,
-tag, initiative, age and created, then separate **Stage** and **Signals** rows. The person field
+count and **Clear filters** when anything is on, the board's saved filters (and shared ones) above
+seven aligned fields for type, person, priority, tag, initiative, age and created, then separate
+**Stage** and **Signals** rows. Saved filters can be applied, marked **Active**, saved under a new
+name, or deleted with the same confirmation as in the Card filters drawer; **Clear filters** turns
+the active filter off without deleting the saved entry. The person field
 searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the
 picker and results capped with a type-to-narrow hint — matching the Card filters drawer.
 **Signals** are blocked, overdue, due soon, late start and unowned. On a phone the whole block

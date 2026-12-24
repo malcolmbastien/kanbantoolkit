@@ -430,7 +430,10 @@ task-master list            # terminal 2
   types, initiatives, priorities, tags, statuses, Date created and Time in lane buckets, and a
   searchable assignee picker with removable chips and capped results plus Unassigned — so a preset
   can be saved for future work. The board Search view's person field is the same searchable picker
-  with removable chips, capped results and Unassigned, not a native list of every person.
+  with removable chips, capped results and Unassigned, not a native list of every person. The
+  Search filter block lists and applies the same board and shared saved filters above its fields
+  through the shared `SavedFiltersSection`, with the same active marker, save and delete
+  confirmation as the drawer.
   **Date created**
   filters by whole days since `Item.createdAt` (`minCreatedDays`, `createdAgeDays`, link token
   `created:<days>`) and Search exposes the same Created choice.
