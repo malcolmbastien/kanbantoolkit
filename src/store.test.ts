@@ -4261,6 +4261,27 @@ describe('saved filters', () => {
     expect(blocked?.filters.blocked).toBe(true)
   })
 
+  it('updates a saved filter in place with the active filters and text, and refuses an empty update', () => {
+    s().clearFilters()
+    s().setFilters({ blocked: true, text: 'old' })
+    s().saveFilter('Editable')
+    const saved = s().savedFilters.find((entry) => entry.name === 'Editable')!
+    const original = { id: saved.id, boardId: saved.boardId }
+    s().setFilters({ blocked: false, overdue: true })
+    s().updateSavedFilter(saved.id, '  gateway  ')
+    const updated = s().savedFilters.find((entry) => entry.id === saved.id)!
+    expect(updated.name).toBe('Editable')
+    expect(updated.id).toBe(original.id)
+    expect(updated.boardId).toBe(original.boardId)
+    expect(updated.filters).toMatchObject({ blocked: false, overdue: true, text: 'gateway' })
+    expect(s().savedFilters).toHaveLength(1)
+
+    const before = JSON.stringify(s().savedFilters)
+    s().clearFilters()
+    s().updateSavedFilter(saved.id)
+    expect(JSON.stringify(s().savedFilters)).toBe(before)
+  })
+
   it('refuses an unnamed set and an unnamed empty set', () => {
     s().saveFilter('   ')
     expect(s().savedFilters).toHaveLength(0)

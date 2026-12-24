@@ -71,6 +71,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   const openItem = useStore((s) => s.openItem)
   const savedFilters = useStore((s) => s.savedFilters)
   const saveFilter = useStore((s) => s.saveFilter)
+  const updateSavedFilter = useStore((s) => s.updateSavedFilter)
   const applySavedFilter = useStore((s) => s.applySavedFilter)
   const removeSavedFilter = useStore((s) => s.removeSavedFilter)
   const askConfirm = useStore((s) => s.askConfirm)
@@ -309,6 +310,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               saved={presets}
               activeId={activeSaved?.id}
               onApply={applySearchSavedFilter}
+              onUpdate={(id) => updateSavedFilter(id, query.trim())}
               onRemove={(id) => {
                 const saved = savedFilters.find((entry) => entry.id === id)
                 if (!saved) return
@@ -328,6 +330,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               }}
               canSave={saveName.trim().length > 0 && hasSavableFilters}
               canStartSave={hasSavableFilters}
+              canUpdate={hasSavableFilters}
             />
             {filtersOn && (
               <button
@@ -903,22 +906,26 @@ function SearchSavedFilters({
   saved,
   activeId,
   onApply,
+  onUpdate,
   onRemove,
   name,
   onName,
   onSave,
   canSave,
   canStartSave,
+  canUpdate,
 }: {
   saved: SavedFilter[]
   activeId?: string
   onApply: (id: string) => void
+  onUpdate: (id: string) => void
   onRemove: (id: string) => void
   name: string
   onName: (n: string) => void
   onSave: () => void
   canSave: boolean
   canStartSave: boolean
+  canUpdate: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null)
@@ -1028,12 +1035,14 @@ function SearchSavedFilters({
               onApply(id)
               close(true)
             }}
+            onUpdate={onUpdate}
             onRemove={onRemove}
             name={name}
             onName={onName}
             onSave={onSave}
             canSave={canSave}
             canStartSave={canStartSave}
+            canUpdate={canUpdate}
           />
         </div>
       )}

@@ -437,7 +437,9 @@ task-master list            # terminal 2
   **Save current filters** reveals the filter-name field, with Save and Cancel, in both surfaces.
   Saved filters store the current text filter too — the drawer's Text field or Search's query —
   and applying one in Search restores that query (or clears it when the set has none); a text-only
-  set is savable.
+  set is savable. Each saved row's Update control replaces its stored filters and text with the
+  active ones (Search passes its query), preserving the name/id/board scope and marking it active;
+  it is disabled when no filter is active.
   Search's Type, Priority, Tag and Initiative fields use styled listbox menus for card-type marks,
   priority chevrons/tones, tag colour/icon marks and initiative kind marks (falling back to the
   Initiative type mark).

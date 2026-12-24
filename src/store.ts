@@ -465,6 +465,8 @@ export interface Actions {
   setFilterDisplay: (display: FilterDisplay) => void
   /** Save the active filters as a named set; `text` overrides the live text (the Search query). */
   saveFilter: (name: string, text?: string) => void
+  /** Replace a saved filter's filters with the active ones, keeping its name, id and board. */
+  updateSavedFilter: (id: string, text?: string) => void
   /** Apply a saved filter set in full — it replaces whatever is active. */
   applySavedFilter: (id: string) => void
   /** Forget a saved filter set. */
@@ -900,6 +902,18 @@ export function adoptWorkspace(state: Record<string, unknown>): void {
   useStore.setState(state as Partial<Store>)
 }
 
+/** A copy of a filter set that never aliases live arrays, with trimmed text. */
+function snapshotFilters(f: CardFilters): CardFilters {
+  return {
+    ...f,
+    text: f.text?.trim() || undefined,
+    typeIds: [...f.typeIds],
+    assigneeIds: [...f.assigneeIds],
+    priorities: [...f.priorities],
+    tagIds: [...f.tagIds],
+  }
+}
+
 export const useStore = create<Store>()(
   persist(
     (set, get) => ({
@@ -1172,18 +1186,19 @@ export const useStore = create<Store>()(
         const current = get().filters
         const f = text === undefined ? current : { ...current, text }
         if (!hasActiveFilters(f)) return
-        // Copy arrays as they go in: a saved set must never alias the live filter state, or
-        // toggling a checkbox later would edit the past.
-        const filters: CardFilters = {
-          ...f,
-          text: f.text?.trim() || undefined,
-          typeIds: [...f.typeIds],
-          assigneeIds: [...f.assigneeIds],
-          priorities: [...f.priorities],
-          tagIds: [...f.tagIds],
-        }
+        const filters = snapshotFilters(f)
         // Saved against the board it was built on: a preset is one board's way of reading itself.
         set({ savedFilters: [...get().savedFilters, { id: uid(), name: trimmed, boardId: get().boardId, filters }] })
+      },
+      updateSavedFilter: (id, text) => {
+        if (!get().savedFilters.some((s) => s.id === id)) return
+        const current = get().filters
+        const f = text === undefined ? current : { ...current, text }
+        if (!hasActiveFilters(f)) return
+        const filters = snapshotFilters(f)
+        set({
+          savedFilters: get().savedFilters.map((saved) => (saved.id === id ? { ...saved, filters } : saved)),
+        })
       },
       applySavedFilter: (id) => {
         const saved = get().savedFilters.find((s) => s.id === id)
@@ -1196,6 +1211,7 @@ export const useStore = create<Store>()(
             typeIds: [...saved.filters.typeIds],
             assigneeIds: [...saved.filters.assigneeIds],
             priorities: [...saved.filters.priorities],
+            tagIds: [...saved.filters.tagIds],
           },
         })
       },

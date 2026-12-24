@@ -232,6 +232,41 @@ test('a saved filter keeps the Search text alongside the property filters', asyn
   await expect(drawer.getByRole('checkbox', { name: 'Bug', exact: true })).toBeChecked()
 })
 
+test('a saved filter can be updated from the Search view', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const filters = page.locator('#board-search-filters')
+  const input = view.locator('[data-board-search-input]')
+  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
+  const panel = page.getByRole('group', { name: 'Saved filters' })
+
+  await input.fill('billing')
+  await pickFilter(page, 'type', 'User Story')
+  await savedButton.click()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Billing stories')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.keyboard.press('Escape')
+  const row = () => panel.locator('[data-saved-filter]').filter({ hasText: 'Billing stories' })
+
+  // Change both text and property filter, then update the existing saved filter in place.
+  await input.fill('invoice')
+  await pickFilter(page, 'type', 'Bug')
+  await savedButton.click()
+  await row().getByRole('button', { name: 'Update saved filter Billing stories' }).click()
+  await expect(row()).toHaveAttribute('data-saved-filter-active', '')
+  await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Billing stories' })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+
+  await input.fill('unrelated')
+  await savedButton.click()
+  await row().getByRole('button', { name: 'Billing stories', exact: true }).click()
+  await expect(input).toHaveValue('invoice')
+  await expect(filters.getByRole('button', { name: 'Filter by type: Bug' })).toBeVisible()
+  await expect(filters).toContainText('1 filter')
+})
+
 test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()

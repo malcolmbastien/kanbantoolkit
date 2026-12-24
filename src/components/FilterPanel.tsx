@@ -44,6 +44,7 @@ export function FilterPanel() {
   const clearFilters = useStore((s) => s.clearFilters)
   const savedFilters = useStore((s) => s.savedFilters)
   const saveFilter = useStore((s) => s.saveFilter)
+  const updateSavedFilter = useStore((s) => s.updateSavedFilter)
   const applySavedFilter = useStore((s) => s.applySavedFilter)
   const removeSavedFilter = useStore((s) => s.removeSavedFilter)
   const askConfirm = useStore((s) => s.askConfirm)
@@ -220,6 +221,7 @@ export function FilterPanel() {
           saved={presets}
           activeId={activeSaved?.id}
           onApply={applySavedFilter}
+          onUpdate={updateSavedFilter}
           onRemove={(id) => {
             const saved = savedFilters.find((s) => s.id === id)
             if (!saved) return
@@ -239,6 +241,7 @@ export function FilterPanel() {
           }}
           canSave={saveName.trim().length > 0 && hasActiveFilters(filters)}
           canStartSave={hasActiveFilters(filters)}
+          canUpdate={hasActiveFilters(filters)}
         />
         <section>
           <SectionLabel>Text</SectionLabel>

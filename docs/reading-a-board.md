@@ -177,8 +177,9 @@ for type, person, priority, tag, initiative, age and created, then separate **St
 priority chevrons and tones, tag colour/icon marks and initiative kind marks (or the Initiative
 type mark when a kind is absent), and the selected trigger wears the same mark. The **Saved
 filters** menu opens the board's saved filters (and shared ones):
-apply one, mark it **Active**, delete it with the same confirmation as the drawer, or choose
-**Save current filters** to reveal the name field and save the active set. A saved set includes the
+apply one, mark it **Active**, update it in place with the current filters, delete it with the same
+confirmation as the drawer, or choose **Save current filters** to reveal the name field and save
+the active set. A saved set includes the
 current Search query as its text filter, and applying it restores that query; sets saved before the
 query existed apply their property filters and clear the query. **Clear filters** turns the active
 filter off without deleting the saved entry. The person field

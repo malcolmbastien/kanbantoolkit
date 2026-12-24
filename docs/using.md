@@ -129,7 +129,9 @@ saved filters; **Save current filters** reveals the name field, with Save and Ca
 showing the name field all the time. A saved filter keeps the current text filter alongside its
 property filters: the **Text** field in the drawer and the Search query in Search, so applying a set
 from Search restores its query (or clears the query when the set has none) and applying it in the
-drawer restores the Text field. Deleting uses the same confirmation in both.
+drawer restores the Text field. Each saved row has an update control that replaces that saved set with
+the current filters — including the Search query when updated from Search — while keeping its
+name. Deleting uses the same confirmation in both.
 **Clear filters** in the active-filter bar turns the filter off without deleting the saved set.
 Deleting a saved filter is a separate trash action behind confirmation and leaves the active
 filters alone. The filters narrow the cards workflow only; the initiatives and external-dependency

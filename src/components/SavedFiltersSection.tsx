@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Plus, Trash2 } from 'lucide-react'
+import { Check, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import type { SavedFilter } from '@/domain/filters'
 import { cn } from '@/lib/utils'
 
@@ -12,24 +12,28 @@ export function SavedFiltersSection({
   saved,
   activeId,
   onApply,
+  onUpdate,
   onRemove,
   name,
   onName,
   onSave,
   canSave,
   canStartSave,
+  canUpdate,
 }: {
   saved: SavedFilter[]
   /** The saved set that matches what is currently active, if any. */
   activeId?: string
   onApply: (id: string) => void
+  onUpdate: (id: string) => void
   onRemove: (id: string) => void
   name: string
   onName: (n: string) => void
   onSave: () => void
   canSave: boolean
-  /** Whether there is at least one active filter to save. */
+  /** Whether there is at least one active filter to save or update. */
   canStartSave: boolean
+  canUpdate: boolean
 }) {
   const [naming, setNaming] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -104,6 +108,20 @@ export function SavedFiltersSection({
                     Active
                   </span>
                 )}
+                <button
+                  type="button"
+                  onClick={() => onUpdate(s.id)}
+                  disabled={!canUpdate}
+                  className="tap flex shrink-0 items-center justify-center rounded-md p-1 text-slate-400 transition hover:bg-indigo-50 hover:text-indigo-700 disabled:pointer-events-none disabled:opacity-40"
+                  title={
+                    canUpdate
+                      ? `Replace “${s.name}” with the current filters`
+                      : 'Apply a filter first to update this saved filter'
+                  }
+                  aria-label={`Update saved filter ${s.name}`}
+                >
+                  <RefreshCw size={12} aria-hidden />
+                </button>
                 <button
                   type="button"
                   onClick={() => onRemove(s.id)}

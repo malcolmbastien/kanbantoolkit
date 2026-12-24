@@ -295,6 +295,35 @@ test('the saved-filter name field appears only after choosing to save', async ({
   await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Late starters' })).toBeVisible()
 })
 
+test('a saved filter can be updated in place from the drawer', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-filters-toggle]').click()
+  const panel = page.locator('[data-filters-panel]')
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Watch list')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  const row = panel.locator('[data-saved-filter]').filter({ hasText: 'Watch list' })
+  const update = row.getByRole('button', { name: 'Update saved filter Watch list' })
+  const bar = panel.locator('[data-filter-active-bar]')
+
+  await panel.getByRole('checkbox', { name: /Late start/ }).uncheck()
+  await panel.getByRole('checkbox', { name: /Unowned/ }).check()
+  await expect(row).not.toHaveAttribute('data-saved-filter-active', '')
+  await expect(bar).toContainText('Filters active')
+  await update.click()
+  await expect(row).toHaveAttribute('data-saved-filter-active', '')
+  await expect(bar).toContainText('Saved filter')
+  await expect(bar.locator('[data-filter-active-name]')).toContainText('Watch list')
+
+  await bar.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(row).not.toHaveAttribute('data-saved-filter-active', '')
+  await expect(update).toBeDisabled()
+  await row.getByRole('button', { name: 'Watch list', exact: true }).click()
+  await expect(panel.getByRole('checkbox', { name: /Unowned/ })).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: /Late start/ })).not.toBeChecked()
+})
+
 test('an active saved filter is clearly marked and can be cleared without deleting it', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-filters-toggle]').click()
