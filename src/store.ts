@@ -20,7 +20,7 @@ import {
 } from '@/domain/flows'
 import { isTypeIconKey } from '@/domain/typeIcons'
 import { isIsoDay, targetWindowReversed } from '@/domain/dates'
-import { hasActiveFilters, NO_FILTERS, type CardFilters, type FilterDisplay, type SavedFilter } from '@/domain/filters'
+import { hasActiveFilters, NO_FILTERS, sameFilters, type CardFilters, type FilterDisplay, type SavedFilter } from '@/domain/filters'
 import { createSeed } from '@/domain/seed'
 import { templateAddFlow, withInitiatives } from '@/domain/template'
 import { workspaceVocabulary } from '@/domain/demo'
@@ -1216,7 +1216,18 @@ export const useStore = create<Store>()(
         })
       },
       removeSavedFilter: (id) => {
-        set({ savedFilters: get().savedFilters.filter((s) => s.id !== id) })
+        const s = get()
+        const saved = s.savedFilters.find((entry) => entry.id === id)
+        if (!saved) return
+        // Search carries its text in the query instead of the board's Text filter, so the set it
+        // shows active is compared against that query. Deleting that active set clears the reading
+        // it stood for; deleting any other set leaves the live filters alone.
+        const live = s.showSearch ? { ...s.filters, text: s.boardSearch.trim() || undefined } : s.filters
+        const active = hasActiveFilters(live) && sameFilters(saved.filters, live)
+        set({
+          savedFilters: s.savedFilters.filter((entry) => entry.id !== id),
+          ...(active ? { filters: NO_FILTERS, ...(s.showSearch ? { boardSearch: '' } : {}) } : {}),
+        })
       },
       setFilters: (patch) => set({ filters: { ...get().filters, ...patch } }),
       setFilterDisplay: (filterDisplay) => set({ filterDisplay }),

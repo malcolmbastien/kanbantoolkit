@@ -1393,9 +1393,10 @@ cleared; with no active filter it SHALL NOT appear.
 ### Requirement: An active saved filter is marked and cleared without deleting it
 
 A saved filter matching the active filters SHALL be highlighted with a check mark and an
-**Active** label. The drawer's pinned active-filter bar SHALL offer **Clear filters**, which
-deactivates the filters without deleting the saved entry. Deleting a saved filter SHALL use a
-delete-labelled trash control behind a confirmation and SHALL leave active filters unchanged.
+**Active** label. The drawer's active-filter bar SHALL offer **Clear filters**, which deactivates
+the filters without deleting the saved entry. Deleting a saved filter SHALL use a delete-labelled
+trash control and confirmation: deleting the active saved filter clears active filters; deleting
+an inactive one leaves them unchanged.
 
 #### Scenario: A saved filter is active
 
@@ -1411,9 +1412,16 @@ delete-labelled trash control behind a confirmation and SHALL leave active filte
 
 #### Scenario: Deleting a saved filter
 
-- **WHEN** the person presses the trash control for a saved filter
-- **THEN** a confirmation names the saved filter and says active filters stay as they are
-- **AND** cancelling keeps the filter, while confirming deletes it without clearing active filters
+- **WHEN** the person presses the trash control for the active saved filter and confirms
+- **THEN** the confirmation names the saved filter and says the active filters will be cleared
+- **AND** confirming deletes the saved filter and clears the active filters
+- **AND** cancelling keeps both the saved filter and the active filters
+
+#### Scenario: Deleting an inactive saved filter
+
+- **WHEN** the person confirms deletion of a saved filter that does not match the active filters
+- **THEN** the confirmation names the saved filter and says active filters stay as they are
+- **AND** confirming deletes it and leaves the active filters unchanged
 
 ### Requirement: The Filters control carries no count badge
 

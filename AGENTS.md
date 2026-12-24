@@ -425,8 +425,9 @@ task-master list            # terminal 2
   dragged, selected, focused, right-clicked, hover-previewed or ticked until cleared. In the
   filter drawer a saved filter matching the active filters is highlighted with a check and an
   **Active** label; the bar's **Clear filters** deactivates the filter without deleting saved
-  entries, while deleting a saved entry is a trash action behind confirmation that never clears the
-  active filters. Card filter choices stay selectable even when no current card matches them —
+  entries, while deleting a saved entry is a trash action behind confirmation. Deleting the active
+  saved entry clears the active filters it stood for; deleting any other entry leaves them alone.
+  Card filter choices stay selectable even when no current card matches them —
   types, initiatives, priorities, tags, statuses, Date created and Time in lane buckets, and a
   searchable assignee picker with removable chips and capped results plus Unassigned — so a preset
   can be saved for future work. The board Search view's person field is the same searchable picker
@@ -438,7 +439,8 @@ task-master list            # terminal 2
   filters** at the right of the header unless a saved set matches; then the Saved filters control
   itself shows that set's name (truncated with full title) with no separate status label, and the
   phone Filters toggle names it too. Neither ever counts categories, so the active saved filter is
-  visible without opening its menu.
+  visible without opening its menu. Deleting the active saved filter clears the active filters,
+  Search query and stage; deleting an inactive one leaves them unchanged.
   **Save current filters** reveals the filter-name field, with Save and Cancel, in both surfaces.
   Saved filters store the current text filter too — the drawer's Text field or Search's query —
   and applying one in Search restores that query (or clears it when the set has none); a text-only

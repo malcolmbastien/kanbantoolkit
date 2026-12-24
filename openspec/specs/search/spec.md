@@ -109,11 +109,12 @@ Card filters drawer.
 
 ### Requirement: The Search view offers the board's saved filters
 
-The board Search view's filter block SHALL offer a **Saved filters** control in its own row below
-the header, opening the same board-scoped and shared saved filters as the Card filters drawer with
-the same apply, active marker, delete confirmation and naming flow. The saved list SHALL NOT be a
-full-width block above the fields. Applying one SHALL narrow results through the shared Card
-filters; **Clear filters** SHALL deactivate it while leaving the saved entry.
+The Search view SHALL offer a **Saved filters** control in its own row under the header, opening
+the board and shared saved filters as the Card filters drawer with the apply, active marker,
+delete confirmation and naming flow. The saved list SHALL NOT sit above the fields. Applying one
+narrows results through the Card filters; **Clear filters** deactivates it but keeps the entry.
+Deleting the active filter SHALL clear Search filters, stage and query; deleting an inactive one
+SHALL leave them.
 
 #### Scenario: Applying a saved filter in Search
 
@@ -129,9 +130,16 @@ filters; **Clear filters** SHALL deactivate it while leaving the saved entry.
 
 #### Scenario: Deleting a saved filter from Search
 
-- **WHEN** a person deletes a saved filter from the Search **Saved filters** control
-- **THEN** the same confirmation names the saved filter and says active filters stay as they are
-- **AND** confirming removes it from the list without clearing the active filters
+- **WHEN** a person deletes the saved filter matching the active Search filters and confirms
+- **THEN** the confirmation names it and says the active filters will be cleared
+- **AND** confirming removes it and clears the active filters, Search stage and query
+- **AND** cancelling keeps the saved filter and the active filters, stage and query
+
+#### Scenario: Deleting an inactive saved filter from Search
+
+- **WHEN** a person deletes a saved filter that does not match the active Search filters and confirms
+- **THEN** the confirmation names it and says active filters stay as they are
+- **AND** confirming removes it and leaves the active filters, Search stage and query unchanged
 
 ### Requirement: The board Search view lists live work without a query
 

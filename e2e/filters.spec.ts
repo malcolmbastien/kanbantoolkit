@@ -357,16 +357,35 @@ test('an active saved filter is clearly marked and can be cleared without deleti
   await row.getByRole('button', { name: 'Delete saved filter Late starters' }).click()
   const confirm = page.locator('[data-confirm-dialog]')
   await expect(confirm.getByRole('dialog', { name: 'Delete the saved filter “Late starters”?' })).toBeVisible()
+  await expect(confirm).toContainText('clears the active filters')
   await confirm.getByRole('button', { name: 'Cancel' }).click()
   await expect(row).toHaveCount(1)
+  await expect(row).toHaveAttribute('data-saved-filter-active', '')
+  await expect(bar).toBeVisible()
 
   await row.getByRole('button', { name: 'Delete saved filter Late starters' }).click()
   await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
   await expect(row).toHaveCount(0)
-  // Deleting the saved filter leaves the active filter alone, now as unsaved filters.
-  await expect(bar).toContainText('Filters active')
-  await expect(bar).not.toContainText('Saved filter')
-  await expect(bar).toContainText('of')
+  // Deleting the active saved filter clears the filters it stood for.
+  await expect(bar).toHaveCount(0)
+  await expect(panel.getByRole('checkbox', { name: /Late start/ })).not.toBeChecked()
+  await expect(page.locator('[data-filter-notice]')).toHaveCount(0)
+
+  // Deleting an inactive set leaves the active filters alone.
+  await panel.getByRole('checkbox', { name: /Unowned/ }).check()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Unowned late')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  const other = panel.locator('[data-saved-filter]').filter({ hasText: 'Unowned late' })
+  await expect(other).toHaveAttribute('data-saved-filter-active', '')
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  await expect(other).not.toHaveAttribute('data-saved-filter-active', '')
+  await other.getByRole('button', { name: 'Delete saved filter Unowned late' }).click()
+  await expect(confirm).toContainText('stay as they are')
+  await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await expect(other).toHaveCount(0)
+  await expect(panel.getByRole('checkbox', { name: /Late start/ })).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: /Unowned/ })).toBeChecked()
 })
 
 test('the active-filter bar stays pinned while the filter drawer scrolls', async ({ page }) => {

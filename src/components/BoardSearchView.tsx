@@ -342,12 +342,19 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               onRemove={(id) => {
                 const saved = savedFilters.find((entry) => entry.id === id)
                 if (!saved) return
+                const active = activeSaved?.id === id
                 askConfirm({
                   title: `Delete the saved filter “${saved.name}”?`,
-                  body: 'This removes the saved filter from this browser. The active filters stay as they are.',
+                  body: active
+                    ? 'This removes the saved filter from this browser and clears the active filters that match it.'
+                    : 'This removes the saved filter from this browser. The active filters stay as they are.',
                   confirmLabel: 'Delete saved filter',
                   danger: true,
-                  onConfirm: () => removeSavedFilter(id),
+                  onConfirm: () => {
+                    removeSavedFilter(id)
+                    // The store clears the filters and query; the stage narrowing is this view's.
+                    if (active) setStage(NO_STAGE)
+                  },
                 })
               }}
               name={saveName}

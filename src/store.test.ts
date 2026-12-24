@@ -4241,11 +4241,43 @@ describe('saved filters', () => {
     // Clearing after applying lands on the empty set — no residue of either source.
     s().clearFilters()
     expect(s().filters).toEqual(NO_FILTERS)
-    // Forgetting a set leaves the active filters alone.
+    // Deleting the active saved filter clears the filters it was standing for.
     s().applySavedFilter(saved.id)
     s().removeSavedFilter(saved.id)
     expect(s().savedFilters).toHaveLength(0)
+    expect(s().filters).toEqual(NO_FILTERS)
+
+    // Deleting an inactive saved filter leaves the active filters alone.
+    s().setFilters({ blocked: true })
+    s().saveFilter('Blocked here')
+    s().setFilters({ overdue: true })
+    const inactive = s().savedFilters.find((entry) => entry.name === 'Blocked here')!
+    s().removeSavedFilter(inactive.id)
+    expect(s().savedFilters).toHaveLength(0)
     expect(s().filters.blocked).toBe(true)
+    expect(s().filters.overdue).toBe(true)
+  })
+
+  it('clears Search filters and query only when the deleted saved filter is active', () => {
+    s().clearFilters()
+    s().openBoardSearch('signup')
+    s().setFilters({ typeIds: ['t-bug'] })
+    s().saveFilter('Signup bugs', 'signup')
+    const active = s().savedFilters.find((entry) => entry.name === 'Signup bugs')!
+    s().removeSavedFilter(active.id)
+    expect(s().savedFilters).toHaveLength(0)
+    expect(s().filters).toEqual(NO_FILTERS)
+    expect(s().boardSearch).toBe('')
+
+    s().setFilters({ typeIds: ['t-bug'] })
+    s().setBoardSearch('billing')
+    s().saveFilter('Billing bugs', 'billing')
+    const inactive = s().savedFilters.find((entry) => entry.name === 'Billing bugs')!
+    s().setBoardSearch('invoice')
+    s().removeSavedFilter(inactive.id)
+    expect(s().savedFilters).toHaveLength(0)
+    expect(s().filters.typeIds).toEqual(['t-bug'])
+    expect(s().boardSearch).toBe('invoice')
   })
 
   it('keeps a Search text override in a saved filter, including text-only sets', () => {

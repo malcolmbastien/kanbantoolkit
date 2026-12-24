@@ -133,8 +133,9 @@ drawer restores the Text field. Each saved row has an update control that replac
 the current filters — including the Search query when updated from Search — while keeping its
 name. Deleting uses the same confirmation in both.
 **Clear filters** in the active-filter bar turns the filter off without deleting the saved set.
-Deleting a saved filter is a separate trash action behind confirmation and leaves the active
-filters alone. The filters narrow the cards workflow only; the initiatives and external-dependency
+Deleting a saved filter is a separate trash action behind confirmation: deleting the active saved
+filter clears the active filters it stood for, while deleting any other saved filter leaves them
+alone. The filters narrow the cards workflow only; the initiatives and external-dependency
 workflows stay whole as context and say **Not filtered** in their headers while a filter is
 active. Every choice the board defines stays selectable even when no current card matches it —
 card types, initiatives, priorities, tags, statuses, date created and time-in-lane thresholds, and

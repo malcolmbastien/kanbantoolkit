@@ -189,7 +189,10 @@ searches the workspace and keeps chosen people as removable chips — with **Una
 picker and results capped with a type-to-narrow hint — matching the Card filters drawer.
 **Signals** are blocked, overdue, due soon, late start and unowned. On a phone the whole block
 stays folded behind **Filters** until it is asked for; that toggle shows the same status and
-the active saved filter's name without opening the block. The table shows the title with a marked excerpt when the hit came from the description, link
+the active saved filter's name without opening the block. **Clear filters** turns the active
+filter off without deleting the saved entry; deleting the active saved filter clears the active
+filters, Search query and stage, while deleting another saved filter leaves them unchanged.
+The table shows the title with a marked excerpt when the hit came from the description, link
 or comment, then type, status, people, priority, due, created and tags. **Relevance**, **Title** and
 **Newest** sort it; a page holds 50 rows. A row is a way in: the title opens the card in the side
 drawer, and the search stays behind it.

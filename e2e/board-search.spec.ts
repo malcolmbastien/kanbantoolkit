@@ -163,7 +163,7 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   await expect(savedRow()).not.toHaveAttribute('data-saved-filter-active', '')
   await expect(savedRow()).toContainText('Bug work')
 
-  // Deleting from Search uses the same confirmation and leaves the active filters alone.
+  // Deleting the active saved filter clears the active filters it stood for.
   await savedRow().getByRole('button', { name: 'Bug work', exact: true }).click()
   await expect(savedPanel).toHaveCount(0)
   await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Bug work')
@@ -171,11 +171,64 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   await savedRow().getByRole('button', { name: 'Delete saved filter Bug work' }).click()
   const confirm = page.locator('[data-confirm-dialog]')
   await expect(confirm.getByRole('dialog', { name: 'Delete the saved filter “Bug work”?' })).toBeVisible()
+  await expect(confirm).toContainText('clears the active filters')
   await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await expect(filters).toContainText('No filters')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters')
   await savedButton.click()
   await expect(savedPanel.locator('[data-saved-filter]').filter({ hasText: 'Bug work' })).toHaveCount(0)
-  await expect(filters).toContainText('Filters active')
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
+})
+
+test('deleting the active saved filter clears Search filters, stage and query', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const filters = page.locator('#board-search-filters')
+  const input = view.locator('[data-board-search-input]')
+  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
+  const panel = page.getByRole('group', { name: 'Saved filters' })
+
+  // Save a text + type set, then a separate type-only set.
+  await input.fill('signup')
+  await pickFilter(page, 'type', 'Bug')
+  await savedButton.click()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Signup bugs')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await filters.getByRole('button', { name: 'Clear filters' }).click()
+  await input.fill('')
+  await pickFilter(page, 'type', 'User Story')
+  await savedButton.click()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Story only')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.keyboard.press('Escape')
+
+  // Apply the first set and narrow its stage; the second one is inactive.
+  await savedButton.click()
+  const rowFor = (name: string) => panel.locator('[data-saved-filter]').filter({ hasText: name })
+  await rowFor('Signup bugs').getByRole('button', { name: 'Signup bugs', exact: true }).click()
+  await expect(input).toHaveValue('signup')
+  await view.getByRole('group', { name: 'Stage' }).getByRole('button', { name: 'Done' }).click()
+  const confirm = page.locator('[data-confirm-dialog]')
+
+  await savedButton.click()
+  await rowFor('Story only').getByRole('button', { name: 'Delete saved filter Story only' }).click()
+  await expect(confirm).toContainText('stay as they are')
+  await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await expect(input).toHaveValue('signup')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Signup bugs')
+  await expect(view.getByRole('group', { name: 'Stage' }).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true')
+
+  await savedButton.click()
+  await rowFor('Signup bugs').getByRole('button', { name: 'Delete saved filter Signup bugs' }).click()
+  await expect(confirm).toContainText('clears the active filters')
+  await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await expect(input).toHaveValue('')
+  await expect(filters).toContainText('No filters')
+  await expect(view.getByRole('group', { name: 'Stage' }).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('a saved filter keeps the Search text alongside the property filters', async ({ page }) => {

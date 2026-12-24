@@ -225,9 +225,12 @@ export function FilterPanel() {
           onRemove={(id) => {
             const saved = savedFilters.find((s) => s.id === id)
             if (!saved) return
+            const active = activeSaved?.id === id
             askConfirm({
               title: `Delete the saved filter “${saved.name}”?`,
-              body: 'This removes the saved filter from this browser. The active filters stay as they are.',
+              body: active
+                ? 'This removes the saved filter from this browser and clears the active filters that match it.'
+                : 'This removes the saved filter from this browser. The active filters stay as they are.',
               confirmLabel: 'Delete saved filter',
               danger: true,
               onConfirm: () => removeSavedFilter(id),
