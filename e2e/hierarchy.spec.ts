@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openOverviewDetails } from './support'
 
 /**
  * An initiative's Hierarchy reading.
@@ -144,6 +145,7 @@ test('a parented item shows its parent once, with aligned board links, and edits
 
   // The parent is edited in Overview, below Priority, with the current parent named.
   await panel.getByRole('button', { name: 'Overview', exact: true }).click()
+  await openOverviewDetails(panel)
   const picker = panel.locator('[data-parent-picker]')
   await expect(picker).toHaveAccessibleName(/^Parent: Enterprise SSO/)
   await picker.click()
@@ -163,6 +165,7 @@ test('the parent chain shows an upward trail and leaves a None type blank', asyn
 
   // Set the current card to the built-in None type, then return to the chain.
   await panel.getByRole('button', { name: 'Overview', exact: true }).click()
+  await openOverviewDetails(panel)
   await panel.getByRole('button', { name: /^Type:/ }).click()
   await panel.getByRole('option', { name: 'None' }).click()
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()

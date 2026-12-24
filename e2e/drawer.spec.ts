@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cardsIn, openBoard } from './support'
+import { cardsIn, openBoard, openOverviewDetails } from './support'
 
 /**
  * The drawer's four edits, each asserted where it matters: **on the card**, after the drawer has
@@ -25,6 +25,78 @@ test('a title edited in the drawer is the card’s title', async ({ page }) => {
   await closeDrawer(page)
 
   await expect(card(page, id)).toContainText('Renamed where a person renames it')
+})
+
+test('Overview opens with a structured Details summary and keeps the fields behind Expand', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const details = panel.locator('[data-overview-details]')
+  const summary = panel.locator('[data-overview-summary]')
+  const fields = panel.locator('[data-overview-fields]')
+
+  // The drawer opens with the summary and the content in view; the full fields start folded away.
+  await expect(details).not.toHaveAttribute('open', '')
+  await expect(summary).toBeVisible()
+  await expect(fields).toBeHidden()
+  await expect(summary.getByText('Status & column', { exact: true })).toBeVisible()
+  await expect(summary.getByText('In Progress › Dev', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Priority', { exact: true })).toBeVisible()
+  await expect(summary.getByText('High', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Parent', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Signup redesign', { exact: true })).toBeVisible()
+  await expect(summary.getByText('People', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Riley Kim', { exact: true }).first()).toBeVisible()
+  await expect(summary.getByText('Maya Blake', { exact: true }).first()).toBeVisible()
+  await expect(summary.getByText('Due', { exact: true })).toHaveCount(0)
+  await expect(summary.getByText('Tags', { exact: true })).toHaveCount(0)
+
+  // The toggle keeps one width across Expand and Collapse.
+  const toggle = panel.locator('[data-overview-toggle]')
+  const closed = (await toggle.boundingBox())!
+  await expect(panel.getByText('Expand', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Collapse', { exact: true })).toBeHidden()
+
+  await summary.click()
+  await expect(details).toHaveAttribute('open', '')
+  await expect(fields).toBeVisible()
+  await expect(fields.locator('[data-field="Priority"]')).toBeVisible()
+  const open = (await toggle.boundingBox())!
+  expect(Math.abs(open.width - closed.width), 'the toggle keeps one width').toBeLessThanOrEqual(0.5)
+  expect(Math.abs(open.height - closed.height), 'the toggle keeps one height').toBeLessThanOrEqual(0.5)
+  await expect(panel.getByText('Collapse', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Expand', { exact: true })).toBeHidden()
+
+  await summary.click()
+  await expect(details).not.toHaveAttribute('open', '')
+  await expect(fields).toBeHidden()
+})
+
+test('the Details summary adds tags, dates, a due promise and a link only when they are set', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const summary = panel.locator('[data-overview-summary]')
+
+  // Seeded tags and a target window join the summary; an empty due date and link do not.
+  await expect(summary.locator('[data-overview-summary-tag]')).toHaveCount(2)
+  await expect(summary.getByText('Tags', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Target window', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Due', { exact: true })).toHaveCount(0)
+  await expect(summary.getByText('External link', { exact: true })).toHaveCount(0)
+
+  // Setting them in the expanded fields brings them into the summary when it folds again.
+  await openOverviewDetails(panel)
+  await panel.getByLabel('Due date', { exact: true }).fill('2030-01-02')
+  await panel.getByLabel('External link label').fill('ATLAS-431')
+  await panel.getByLabel('External link URL').fill('https://jira.example.com/browse/ATLAS-431')
+  await panel.getByLabel('External link URL').blur()
+  await summary.click()
+
+  await expect(summary.getByText('Due', { exact: true })).toBeVisible()
+  await expect(summary.locator('[data-due]')).toBeVisible()
+  await expect(summary.getByText('External link', { exact: true })).toBeVisible()
+  await expect(summary.getByText('ATLAS-431', { exact: true })).toBeVisible()
 })
 
 test('the drawer header keeps the type, title, controls and block action in two tidy rows', async ({ page }) => {
@@ -256,6 +328,7 @@ test('chips and controls do not select their text, while fields stay copyable', 
   await openBoard(page)
   await page.locator('[data-card-id="st-enterprise-sso"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   const priority = panel.locator('label', { hasText: 'Priority' }).getByRole('button').first()
   const tag = panel.getByText('security', { exact: true }).first()
   const title = panel.getByLabel('Title')
@@ -268,7 +341,7 @@ test('chips and controls do not select their text, while fields stay copyable', 
   await page.goto('/app?board=b-atlas&item=init-signup-redesign')
   const second = page.locator('[data-item-panel]')
   const warning = second.locator('[data-card-warnings] button[aria-expanded]').first()
-  const due = second.locator('[data-due="overdue"]')
+  const due = second.locator('[data-due="overdue"]').first()
   expect(await userSelect(warning), 'warning chip').toBe('none')
   expect(await userSelect(due), 'due chip').toBe('none')
   await warning.click()
@@ -278,6 +351,7 @@ test('chips and controls do not select their text, while fields stay copyable', 
 test('a tag added in the drawer is on the card', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
+  await openOverviewDetails(page)
 
   const tags = page.getByLabel('Add a tag')
   await tags.fill('security')
@@ -291,6 +365,7 @@ test('a tag or person chip is removed only by its remove control', async ({ page
   await openBoard(page)
   await page.locator('[data-card-id="st-enterprise-sso"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   const tags = panel.locator('[data-field="Tags"]')
   const security = tags.locator('[data-item-tag]', { hasText: 'security' })
   const customer = tags.locator('[data-item-tag]', { hasText: 'customer-facing' })
@@ -333,6 +408,7 @@ test('a field is as wide as what it holds, and its chips stay inside it', async 
   await page.locator('[data-card-id="st-payment-retries"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel.getByLabel('Title')).toBeVisible()
+  await openOverviewDetails(panel)
 
   // Priority and Type share one row under Status and Column, each half the field grid rather
   // than one spanning the whole drawer.
@@ -383,20 +459,22 @@ test('Target start and end share a row, and the Due row fills both columns', asy
   await openBoard(page)
   await page.locator('[data-card-id="init-signup-redesign"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
+  const fields = panel.locator('[data-overview-fields]')
   for (const label of ['Target start', 'Target end', 'Due']) {
-    await expect(panel.getByText(label, { exact: true })).toBeVisible()
+    await expect(fields.getByText(label, { exact: true })).toBeVisible()
   }
   await expect(panel.getByText('Target dates', { exact: true })).toHaveCount(0)
-  const explanation = panel.getByText('The day it is promised for, apart from the target window.')
+  const explanation = fields.getByText('The day it is promised for, apart from the target window.')
   await expect(explanation).toBeVisible()
 
-  const start = (await panel.getByLabel('Target start', { exact: true }).boundingBox())!
-  const end = (await panel.getByLabel('Target end', { exact: true }).boundingBox())!
-  const due = (await panel.getByLabel('Due date', { exact: true }).boundingBox())!
-  const dueWell = (await panel.getByLabel('Due date', { exact: true }).locator('..').boundingBox())!
-  const dueLabel = (await panel.getByText('Due', { exact: true }).boundingBox())!
+  const start = (await fields.getByLabel('Target start', { exact: true }).boundingBox())!
+  const end = (await fields.getByLabel('Target end', { exact: true }).boundingBox())!
+  const due = (await fields.getByLabel('Due date', { exact: true }).boundingBox())!
+  const dueWell = (await fields.getByLabel('Due date', { exact: true }).locator('..').boundingBox())!
+  const dueLabel = (await fields.getByText('Due', { exact: true }).boundingBox())!
   const hint = (await explanation.boundingBox())!
-  const chip = (await panel.locator('[data-due="overdue"]').boundingBox())!
+  const chip = (await fields.locator('[data-due="overdue"]').boundingBox())!
   const centre = (box: { x: number; width: number }) => box.x + box.width / 2
   const centreY = (box: { y: number; height: number }) => box.y + box.height / 2
 
@@ -420,6 +498,7 @@ test('the drawer refuses a backwards target window and warns when a promise prec
   await openBoard(page)
   await page.locator('[data-card-id="st-enterprise-sso"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   const start = panel.getByLabel('Target start', { exact: true })
   const end = panel.getByLabel('Target end', { exact: true })
   const due = panel.getByLabel('Due date', { exact: true })
@@ -488,6 +567,7 @@ test('the Column dropdown stays inside the window with a long column name', asyn
   await page.reload()
   await page.locator('[data-card-id="st-enterprise-sso"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   await panel.getByRole('button', { name: /^Column:/ }).click()
   const list = page.getByRole('listbox', { name: 'Column' })
   await expect(list).toBeVisible()
@@ -501,6 +581,7 @@ test('the Column dropdown stays inside the window with a long column name', asyn
 test('a due date set in the drawer is on the card, and says how late it is', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
+  await openOverviewDetails(page)
 
   // A day that has passed: the drawer records the promise, and the card is where it is read.
   await page.getByLabel('Due date', { exact: true }).fill('2020-01-02')
@@ -516,6 +597,7 @@ test('a due date set in the drawer is on the card, and says how late it is', asy
 test('a link set in the drawer is on the card, and opens in a new tab', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
+  await openOverviewDetails(page)
   // The target is never fetched by the app; the test does not fetch it either.
   await page.route('https://jira.example.com/**', (route) => route.abort())
 
@@ -547,6 +629,7 @@ test('the External link field is a control group, not a forwarding label', async
   await openBoard(page)
   await page.locator('[data-card-id="st-enterprise-sso"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   const field = panel.locator('[data-field="External link"]')
   await expect(field).toHaveJSProperty('tagName', 'DIV')
   await expect(panel.locator('label', { hasText: 'External link' })).toHaveCount(0)
@@ -570,6 +653,7 @@ test('the type and priority menus colour their options and keep None bare', asyn
   await openBoard(page)
   await page.locator('[data-card-id="st-usage-billing"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   const type = panel.getByRole('button', { name: /^Type:/ })
 
   // A type with an icon wears the icon in its own colour, not a dot beside it.
@@ -620,6 +704,7 @@ test('the type and priority menus colour their options and keep None bare', asyn
 test('a person added in the drawer is on the card', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
+  await openOverviewDetails(page)
 
   const people = page.getByPlaceholder('Add a person…')
   await people.fill('Maya Blake')
@@ -633,6 +718,7 @@ test('a person added in the drawer is on the card', async ({ page }) => {
 test('only an existing person can be added, and the list can be clicked', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
+  await openOverviewDetails(page)
 
   const people = page.getByPlaceholder('Add a person…')
   // Typing a name nobody has is a search, not a create: Enter adds nothing.
@@ -675,10 +761,11 @@ test('Overview puts the Parent field below Priority, with the parent named in a 
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
 
   await expect(panel.getByTitle('Parent and relationships')).toHaveCount(0)
-  const priority = (await panel.getByText('Priority', { exact: true }).boundingBox())!
-  const parent = (await panel.getByText('Parent', { exact: true }).boundingBox())!
+  const priority = (await panel.locator('[data-field="Priority"]').boundingBox())!
+  const parent = (await panel.locator('[data-field="Parent"]').boundingBox())!
   expect(parent.y, 'the Parent field sits below Priority').toBeGreaterThan(priority.y)
   const picker = panel.locator('[data-parent-picker]')
   await expect(picker).toHaveAccessibleName(/^Parent: Signup redesign/)
@@ -738,6 +825,7 @@ test('the drawer More menu pops up without moving the drawer', async ({ page }) 
 test('a parent chosen in Overview is the card’s lineage', async ({ page }) => {
   await openBoard(page)
   const id = await openFirstBacklogCard(page)
+  await openOverviewDetails(page)
 
   const picker = page.locator('[data-parent-picker]')
   await picker.click()
@@ -963,6 +1051,7 @@ test('New child card makes a card under the initiative, with the parent already 
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('New card')
+  await openOverviewDetails(panel)
   await expect(panel.locator('[data-parent-picker]')).toHaveAccessibleName(/^Parent: Billing migration/)
 
   // Name it and close: on the board it sits in the drop cell, saying what it rolls up to.

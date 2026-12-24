@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { addCardTo, laneRegion, openBoard } from './support'
+import { addCardTo, laneRegion, openBoard, openOverviewDetails } from './support'
 
 /**
  * The workspace as a file. The interesting question is not whether Export produces a download —
@@ -139,6 +139,7 @@ test('None is a card type, always offered', async ({ page }) => {
   await card.click()
 
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   const type = panel.getByRole('button', { name: /^Type:/ })
   await type.click()
   await panel.getByRole('option', { name: 'None' }).click()

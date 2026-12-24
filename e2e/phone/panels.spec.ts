@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openOverviewDetails } from '../support'
 import { board, smallFields, smallTargets } from './support'
 
 /**
@@ -252,6 +253,7 @@ test('targets and fields', async ({ page }) => {
   const card = await openCard(page)
   for (const tab of ['Overview', 'Comments', 'Relationships', 'Flow & History']) {
     await card.getByRole('button', { name: tab, exact: true }).tap()
+    if (tab === 'Overview') await openOverviewDetails(card)
     expect(await smallTargets(page, { within: '[data-panel="card"]' }), `card · ${tab}`).toEqual([])
     expect(await smallFields(page), `card · ${tab}`).toEqual([])
   }
@@ -370,6 +372,7 @@ test('a dialog opened from the card panel works above it', async ({ page }) => {
 
 test('Escape closes what is open inside the panel first, then the panel', async ({ page }) => {
   const card = await openCard(page)
+  await openOverviewDetails(card)
   const people = card.getByRole('combobox', { name: 'Add a person' })
   await people.focus()
   await page.keyboard.type('a')
@@ -388,6 +391,7 @@ test("Escape closes the Column list before the panel, on a phone's side", async 
   // 390 px tall is handheld, so the panel is a dialog that also answers Escape.
   await page.setViewportSize({ width: 844, height: 390 })
   const card = await openCard(page)
+  await openOverviewDetails(card)
   const column = card.getByRole('button', { name: /^Column: / })
   await column.tap()
   const list = page.getByRole('listbox', { name: 'Column' })

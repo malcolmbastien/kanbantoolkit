@@ -365,13 +365,16 @@ beside it; a long title wraps onto as many lines as it needs, and a card with no
 starts with its title, with no empty band where the type would be. **More** at the top of the drawer opens a small anchored menu for
 **Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
-back to **More**. **Overview** sits the fields — status and column, then priority and type sharing
-one row, then **Parent**, then people, tags, **Target start** and **Target end** side by side, the
-**Due** row beneath them (its label and explanation on the left, the date and its due or overdue
-chip in the right column under **Target end**; a phone stacks it) and an external link to where
-the work lives elsewhere (on an initiative, status spans the row and priority shares the next with
-its kind) — followed by the
-description (a rich editor with a formatting toolbar). A tag or person chip is removed by its own
+back to **More**. **Overview** opens with a compact **Details** summary — status and column,
+priority, parent, people and, when set, tags, target window, due date, external link and the
+creator — with **Expand** / **Collapse** revealing the full fields beneath it: status and column,
+then priority and type sharing one row, then **Parent**, then people, tags, **Target start** and
+**Target end** side by side, the **Due** row beneath them (its label and explanation on the left,
+the date and its due or overdue chip in the right column under **Target end**; a phone stacks it),
+an external link to where the work lives elsewhere and the creator (on an initiative, status spans
+the row and priority shares the next with its kind). The description (a rich editor with a
+formatting toolbar) follows directly below the Details card, then the sub-tasks, exit criteria and
+files. A tag or person chip is removed by its own
 X; pressing the chip's name leaves it in place. The creator is recorded and is not editable.
 **Target start** must be on or before **Target end**: only real calendar days are accepted, and a
 reversed pair is refused with a message beneath the fields while the previous value stays; the card
@@ -400,7 +403,7 @@ provider mark beside it. At the top of
 **Flow & History**, a **Flow** section reduces the card's own time to three numbers — open or lead, cycle, and the current
 cell or delivery day.
 
-<img src="img/guide/card-drawer.webp" alt="The card drawer for Rebuild the signup form: type, title, Overview, Comments, Relationships and Flow & History tabs, status, priority, people and the parent initiative" width="420">
+<img src="img/guide/card-drawer.webp" alt="The card drawer for Rebuild the signup form: type, title, Overview, Comments, Relationships and Flow & History tabs, and the collapsed Details summary with status and column, priority, parent, people and creator" width="420">
 
 *The side drawer, with the board still behind it: the fields in Overview, the conversation in
 Comments, the parent in Relationships, and the Flow reading and changes in Flow & History.*
@@ -473,7 +476,7 @@ Its **section** — Backlog, Not Started, In Progress, Done — is derived from 
 inside the section is where a person arranged it. Dragging an initiative moves it within its section.
 Another section — empty space or a card — shows the no-drop cursor, and a destination that accepts
 it shows the grabbing hand.
-Its parent or objective is set from the **Parent** selector below Priority in Overview, or an
+Its parent or objective is set from the **Parent** selector below Priority in Overview's expanded Details, or an
 initiative parent from **Set parent…** in the card menu. The Overview selector is a searchable
 dropdown grouped into **Objectives** and **Initiatives** for initiatives (a card lists only
 **Initiatives**, since cards cannot serve objectives), each naming what it is with its period and

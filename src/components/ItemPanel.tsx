@@ -1740,6 +1740,25 @@ export function ItemPanel({ itemId }: Props) {
           : 'A sub-task is a line of its card, not an item, so it has no type to change.'
         : undefined
 
+  // The collapsed Details summary reads the same facts the expanded fields edit. Only populated
+  // facts join it; the full properties grid in the disclosure still shows every field.
+  const summaryFlowId = boardPlacement ? lanes.find((lane) => lane.id === boardPlacement.laneId)?.flowId : undefined
+  const summaryColumn =
+    !isInitiative &&
+    !archived &&
+    boardPlacement &&
+    summaryFlowId &&
+    flows.find((flow) => flow.id === summaryFlowId)?.kind === 'cards'
+      ? moveTargets(lanes, summaryFlowId).find((column) => column.id === boardPlacement.laneId)?.name
+      : undefined
+  const summaryParentTitle = attributed[0]?.title ?? parent?.title
+  const summaryPeople = (item.assignees ?? []).map((id) => ({
+    id,
+    user: userById(id),
+    name: nameOfUser(users, id) ?? FORMER_MEMBER,
+  }))
+  const summaryTargetDates = Boolean(item.targetStartDate || item.targetEndDate)
+
   return (
     <aside
       ref={panelRef}
@@ -2207,10 +2226,161 @@ export function ItemPanel({ itemId }: Props) {
               </section>
             )}
 
-            {/* The properties, grouped the way they are read: what state it is in, who has it,
-                what it is worth, and when it is wanted. */}
-            <section data-overview-properties className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
-              <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+            {/* The Details card opens with a structured summary of what is set, then reveals
+                the full properties grid on Expand. Description and the work below stay in view
+                without scrolling past fields the card face already carries. */}
+            <details
+              data-overview-properties
+              data-overview-details
+              className="group rounded-xl bg-slate-50 ring-1 ring-slate-200"
+            >
+              <summary
+                data-overview-summary
+                className="block cursor-pointer list-none rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              >
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <span className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Details</span>
+                  <span
+                    data-overview-toggle
+                    className="inline-grid grid-cols-[auto_auto] items-center gap-1 rounded-md border border-slate-200 bg-surface px-1.5 py-0.5 text-micro font-semibold tracking-wide text-slate-600 uppercase transition group-hover:border-indigo-300 group-hover:text-indigo-700"
+                  >
+                    <span className="inline-grid">
+                      <span data-overview-expand-label className="col-start-1 row-start-1">
+                        Expand
+                      </span>
+                      <span data-overview-collapse-label className="col-start-1 row-start-1">
+                        Collapse
+                      </span>
+                    </span>
+                    <ChevronDown data-overview-chevron size={11} className="shrink-0 transition" aria-hidden />
+                  </span>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                  <div className={cn('min-w-0', !item.priority && 'col-span-2')}>
+                    <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">
+                      {summaryColumn ? 'Status & column' : 'Status'}
+                    </dt>
+                    <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-slate-700">
+                      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[stage])} />
+                      <span className="font-medium">{summaryColumn ?? STAGE_LABELS[stage]}</span>
+                    </dd>
+                  </div>
+
+                  {item.priority && (
+                    <div className="min-w-0">
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Priority</dt>
+                      <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
+                        {(() => {
+                          const Icon = PRIORITY_META[item.priority].icon
+                          return <Icon size={12} className={cn('shrink-0', PRIORITY_META[item.priority].dot)} />
+                        })()}
+                        <span className="font-medium">{PRIORITY_META[item.priority].label}</span>
+                      </dd>
+                    </div>
+                  )}
+
+                  {summaryParentTitle && (
+                    <div className={cn('min-w-0', summaryPeople.length === 0 && 'col-span-2')}>
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Parent</dt>
+                      <dd className="mt-0.5 min-w-0 text-meta text-slate-700">
+                        <span className="block truncate font-medium">{summaryParentTitle}</span>
+                      </dd>
+                    </div>
+                  )}
+
+                  {summaryPeople.length > 0 && (
+                    <div className={cn('min-w-0', !summaryParentTitle && 'col-span-2')}>
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">People</dt>
+                      <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-meta text-slate-700">
+                        {summaryPeople.map(({ id, user, name }) => (
+                          <span key={id} className="inline-flex min-w-0 items-center gap-1">
+                            {user ? (
+                              <PersonAvatar user={user} small />
+                            ) : (
+                              <PersonAvatar user={{ name }} gone small className="ring-1 ring-slate-200" />
+                            )}
+                            <span className="truncate font-medium">{name}</span>
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+
+                  {itemTags.length > 0 && (
+                    <div className="col-span-2 min-w-0">
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Tags</dt>
+                      <dd className="mt-0.5 flex flex-wrap items-center gap-1">
+                        {itemTags.map((tag) => {
+                          const chip = chipColors(tag.color)
+                          return (
+                            <span
+                              key={tag.id}
+                              data-overview-summary-tag={tag.id}
+                              className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium"
+                              style={{ backgroundColor: chip.background, color: chip.color }}
+                            >
+                              <TypeIcon icon={tag.icon} size={11} reserve />
+                              {tag.name}
+                            </span>
+                          )
+                        })}
+                      </dd>
+                    </div>
+                  )}
+
+                  {summaryTargetDates && (
+                    <div className={cn('min-w-0', !item.dueDate && 'col-span-2')}>
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Target window</dt>
+                      <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
+                        <CalendarDays size={12} className="shrink-0 text-slate-400" aria-hidden />
+                        <span className="truncate font-medium">
+                          {item.targetStartDate ? dueDay(item.targetStartDate) : '—'} →{' '}
+                          {item.targetEndDate ? dueDay(item.targetEndDate) : '—'}
+                        </span>
+                      </dd>
+                    </div>
+                  )}
+
+                  {item.dueDate && (
+                    <div className={cn('min-w-0', !summaryTargetDates && 'col-span-2')}>
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Due</dt>
+                      <dd className="mt-0.5">
+                        <DueChip item={item} complete={complete} />
+                      </dd>
+                    </div>
+                  )}
+
+                  {item.externalUrl && (
+                    <div className="col-span-2 min-w-0">
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">External link</dt>
+                      <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
+                        <Link2 size={12} className="shrink-0 text-slate-400" aria-hidden />
+                        <span className="truncate font-medium" title={item.externalUrl}>
+                          {item.externalLabel || item.externalUrl}
+                        </span>
+                      </dd>
+                    </div>
+                  )}
+
+                  {creator && (
+                    <div className="col-span-2 min-w-0">
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Created by</dt>
+                      <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5 text-meta text-slate-700">
+                        <PersonAvatar user={creator} small />
+                        <span className="truncate font-medium">{creator.name}</span>
+                        <span className="text-slate-400" aria-hidden>
+                          ·
+                        </span>
+                        <span className="truncate text-slate-600">{whenLabel(item.createdAt)}</span>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </summary>
+
+              <div data-overview-fields className="border-t border-slate-200 px-3 py-3">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-3">
                 <Field label="Status" className={archived || isInitiative ? 'col-span-2' : undefined}>
                   {/* Nothing here is typed in, so it wears no box and no chevron: a box means a
                       control everywhere else in this panel, and this is a fact about the work.
@@ -2675,8 +2845,9 @@ export function ItemPanel({ itemId }: Props) {
                     )}
                   </div>
                 </Field>
+                </div>
               </div>
-            </section>
+            </details>
 
             <Section label="Description">
               <Suspense

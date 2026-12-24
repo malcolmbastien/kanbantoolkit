@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openOverviewDetails } from '../support'
 import { board, hold, pageOverflow, smallTargets, type Point } from './support'
 
 /**
@@ -72,6 +73,8 @@ test.describe('a phone on its side', () => {
 
   test("the card panel's Column list is a finger tall", async ({ page }) => {
     await openAtlas(page, `${board()}&item=st-signup-rebuild`)
+    const card = page.locator('[data-panel="card"]')
+    await openOverviewDetails(card)
     await page.getByRole('button', { name: /^Column: / }).tap()
     await expect(page.getByRole('listbox', { name: 'Column' })).toBeVisible()
     expect(await smallTargets(page)).toEqual([])

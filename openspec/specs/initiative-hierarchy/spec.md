@@ -12,7 +12,7 @@ An initiative mapped to an objective SHALL NOT be given a parent initiative.
 
 #### Scenario: The drawer refuses a mapped initiative
 
-- **WHEN** a person opens Overview for an initiative that serves an objective
+- **WHEN** a person opens Overview for an initiative that serves an objective and expands Details
 - **THEN** the Parent field names that objective with its period and board
 - **AND** initiatives in the selector are disabled with a reason to choose No parent first
 
@@ -209,19 +209,20 @@ item's type is the built-in None, its chain row SHALL omit the type line rather 
 
 ### Requirement: Overview puts the Parent selector below Priority
 
-The card drawer's **Overview** SHALL place a **Parent** field directly below the Priority/Type
-row in the properties grid. It SHALL render a dropdown selector naming the current parent
-initiative or objective with its metadata, or **Choose a parent** when none is set.
+When the Overview **Details** are expanded, the card drawer's **Overview** SHALL place a **Parent**
+field directly below the Priority/Type row in the properties grid. It SHALL render a dropdown
+selector naming the current parent initiative or objective with its metadata, or **Choose a
+parent** when none is set.
 
 #### Scenario: A card or initiative with a parent
 
-- **WHEN** a person opens Overview for an item with a parent
+- **WHEN** a person opens Overview for an item with a parent and expands Details
 - **THEN** the Parent field sits below Priority
 - **AND** its selector names the parent initiative with its kind and board
 
 #### Scenario: A mapped initiative
 
-- **WHEN** a person opens Overview for an initiative that serves an objective
+- **WHEN** a person opens Overview for an initiative that serves an objective and expands Details
 - **THEN** the Parent selector names that objective with its period and board
 
 ### Requirement: The Parent selector unifies initiatives and objectives

@@ -326,10 +326,14 @@ header puts the type chip, when the item has one, on the utility row with watch,
 **More** and Close; the title sits below with **Mark blocked** beside it, wraps onto more lines
 when it is long, and an untyped card leaves no blank band for the missing chip.
 
-- **Overview** holds the fields: title, description (a rich editor with a formatting toolbar and
-  Markdown shortcuts), status, priority, type, people, tags, target start, target end, due date,
-  an external link and the checklist. Chips, warning labels and other controls do not select their
-  text, so pressing one never leaves a highlight, while field values and card prose stay copyable. On an initiative, status spans the row and priority shares
+- **Overview** opens with a compact **Details** summary at the top: status and column, priority,
+  parent, people, and — when set — tags, target window, due date, external link and the creator.
+  The summary shows only populated facts; **Expand** / **Collapse** reveals the full properties
+  fields in place. The fields keep their order: status and column, priority and type sharing a
+  row, parent, people, tags, target start and target end, due date, external link and the
+  creator. Description (a rich editor with a formatting toolbar and Markdown shortcuts),
+  sub-tasks, exit criteria and files follow directly below the Details card. Chips, warning labels and other controls do not select their
+  text, so pressing one never leaves a highlight, while field values and card prose stay copyable. In the expanded fields, on an initiative status spans the row and priority shares
   the next with its kind, just as priority and type do on a card. The description formats in place and still stores Markdown; typing `# `,
   `- `, `1. `, `**bold**` or `` `code` `` formats as it is typed. Typing `@` tags a teammate and
   `#` opens the card picker at once — with no query it lists the active cards on the board in view,
@@ -341,7 +345,7 @@ when it is long, and an untyped card leaves no blank band for the missing chip.
   derived stage — Backlog, Not Started, In Progress or Done — following moves and, for an
   initiative, its rollup; no status is stored on the reference. Clicking a card chip opens the
   referenced card on any board. A deleted target keeps its saved label and draws no status badge,
-  and a card archived later stays readable. **Target start** and **Target end** sit side by side as
+  and a card archived later stays readable. Inside the expanded fields, **Target start** and **Target end** sit side by side as
   the plan a management surface reads; their dates must be real days and start must be on or before
   end, with a reversed pair refused and explained beneath the fields. On the next row **Due** puts
   its label and explanation in the left column and its date, with the due-soon or overdue chip
@@ -363,7 +367,7 @@ when it is long, and an untyped card leaves no blank band for the missing chip.
   type line is left blank when its type is None. A parented item shows its parent once, as the
   last ancestor row of that chain, and every ancestor row's board link aligns at the same right
   edge. Relationships has no separate **Parent** section and no parent or objective controls: the
-  **Parent** selector in Overview is where a parent or objective is chosen, and its **No parent**
+  **Parent** selector in Overview's expanded Details is where a parent or objective is chosen, and its **No parent**
   clears either. A card's selector lists initiatives only; an initiative's also lists objectives. The work below follows. For
   an initiative **Progress below** is a detailed view of the progress bar — its percentage, item
   and stage counts and the waiting/working/finished split, followed by the planned and actual

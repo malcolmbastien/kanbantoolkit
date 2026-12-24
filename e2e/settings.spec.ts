@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { openBoard, openOverviewDetails } from './support'
 
 /**
  * A board's CSV export belongs with the board's settings, not among the controls a reader uses to
@@ -40,6 +40,7 @@ test('a card type’s icon stands beside its name on the card and in the type me
   // …in the drawer's type button, and again beside Bug in the open menu.
   await bug.click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   await expect(panel.locator('[data-type-icon]')).toHaveCount(1)
   // The button's own box is the hit target: pressing just outside it, on the properties ground,
   // must not open the menu or dismiss the drawer.
@@ -153,6 +154,7 @@ test('an initiative kind’s icon is chosen in Board settings and shows on its i
   // The drawer's Kind picker shows the icon in the field and every option.
   await card.click()
   const itemPanel = page.locator('[data-item-panel]')
+  await openOverviewDetails(itemPanel)
   const kindButton = itemPanel.getByRole('button', { name: 'Kind: Workstream' })
   await expect(kindButton.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(14, 165, 233)')
   await kindButton.click()
@@ -203,6 +205,7 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   // its rose colour with no colour dot beside it.
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   await panel.getByRole('combobox', { name: 'Add a tag' }).click()
   const securityOption = panel.getByRole('option', { name: /security/ })
   await expect(securityOption.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')

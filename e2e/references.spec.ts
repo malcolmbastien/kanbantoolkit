@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openBoard } from './support'
+import { openBoard, openOverviewDetails } from './support'
 
 /**
  * Inline references in a card's description: `@` tags a teammate and `#` references another card.
@@ -179,6 +179,7 @@ test('a card mention chip shows its card mark and follows the target’s current
   // Moving the referenced card updates the status badge the next time the source is read.
   await chips.nth(0).click()
   await expect(panel).toHaveAttribute('aria-label', 'Card details: Payment retries on soft decline')
+  await openOverviewDetails(panel)
   await panel.getByRole('button', { name: /^Column:/ }).click()
   await panel.getByRole('option', { name: 'Done', exact: true }).click()
   await panel.getByRole('button', { name: 'Close' }).click()

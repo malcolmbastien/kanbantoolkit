@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { laneRegion, openBoard } from './support'
+import { laneRegion, openBoard, openOverviewDetails } from './support'
 
 /**
  * The card face reads top-down: what the card *is* — its type and title, then the work it rolls up
@@ -131,6 +131,7 @@ test('priority keeps the top-right corner when the card has no type', async ({ p
   // its leading chip, and the weight a reader scans for must not move to where the chip was.
   await page.locator('[data-card-id="st-usage-billing"]').click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   await panel.getByRole('button', { name: /^Type:/ }).click()
   await panel.getByRole('option', { name: 'None' }).click()
   await panel.locator('label', { hasText: 'Priority' }).locator('button').first().click()

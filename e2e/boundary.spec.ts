@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardsIn, dropAtEnd, openBoard } from './support'
+import { cardsIn, dropAtEnd, openBoard, openOverviewDetails } from './support'
 
 /**
  * Boundary work is a workflow below the cards (task 174).
@@ -117,6 +117,7 @@ test('an external item with no type or kind wears no accent or type badge', asyn
   await page.goto('/app?board=b-nova&item=st-identity-contract')
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
+  await openOverviewDetails(panel)
   await panel.getByRole('button', { name: /^Type:/ }).click()
   await panel.getByRole('option', { name: 'None' }).click()
   await expect(panel.getByRole('button', { name: /^Type:/ })).toHaveAttribute('data-type-id', 't-none')

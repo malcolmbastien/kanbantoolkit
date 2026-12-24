@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { laneRegion, openBoard } from './support'
+import { laneRegion, openBoard, openOverviewDetails } from './support'
 
 /**
  * An initiative's progress is a count of issues (task 174's neighbour, and a rule of its own).
@@ -113,7 +113,7 @@ test('an initiative wears its due date and Done stamp in the footer, like a card
 
 test('warning chips stay on one row when expanding a warning brings up the scrollbar', async ({ page }) => {
   // At this height the drawer fits before the warning opens, then overflows once it expands.
-  await page.setViewportSize({ width: 1280, height: 1240 })
+  await page.setViewportSize({ width: 1280, height: 810 })
   await openBoard(page)
   await page.locator('[data-card-id="init-billing"]').click()
   const panel = page.locator('[data-item-panel]')
@@ -164,12 +164,14 @@ test('an initiative places Priority and Kind on one row beneath Status', async (
   await openBoard(page)
   await page.locator('[data-card-id="init-signup-redesign"]').click()
   const panel = page.locator('[data-item-panel]')
-  const priority = panel.locator('label', { hasText: 'Priority' }).getByRole('button').first()
-  const kind = panel.getByLabel('Kind')
+  await openOverviewDetails(panel)
+  const fields = panel.locator('[data-overview-fields]')
+  const priority = fields.locator('label', { hasText: 'Priority' }).getByRole('button').first()
+  const kind = fields.getByLabel('Kind')
   const priorityBox = (await priority.boundingBox())!
   const kindBox = (await kind.boundingBox())!
-  const statusBox = (await panel.getByText('Status', { exact: true }).boundingBox())!
-  const parentBox = (await panel.locator('[data-parent-picker]').boundingBox())!
+  const statusBox = (await fields.getByText('Status', { exact: true }).boundingBox())!
+  const parentBox = (await fields.locator('[data-parent-picker]').boundingBox())!
 
   // Status has no Column control beside it on an initiative, so it spans the row; Priority and
   // Kind then share the next row the way Priority and Type do on a card.
@@ -460,6 +462,7 @@ test('a mapped initiative keeps top-level in the Parent selector until its objec
   await expect(panel.getByRole('button', { name: 'Change parent' })).toHaveCount(0)
 
   await panel.getByRole('button', { name: 'Overview', exact: true }).click()
+  await openOverviewDetails(panel)
   const picker = panel.locator('[data-parent-picker]')
   await expect(picker).toHaveAccessibleName(/^Parent: Grow activation/)
   await expect(picker).toContainText('Objective · FY26 Q4 · Company Strategy')
@@ -487,6 +490,7 @@ test('a mapped initiative keeps top-level in the Parent selector until its objec
 test('the Parent selector lists objectives and initiatives with metadata', async ({ page }) => {
   await page.goto('/app?board=b-atlas&item=init-trust')
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   const picker = panel.locator('[data-parent-picker]')
   await expect(picker).toHaveAccessibleName('Choose a parent')
   await picker.click()

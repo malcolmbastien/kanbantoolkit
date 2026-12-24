@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openOverviewDetails } from './support'
 
 /**
  * A board arrives from another tool, through the dialog and into the store.
@@ -163,6 +164,7 @@ test('a Trello board is imported as one board and opens with its cards', async (
   // A source card with no type of ours is None, not the first real card type.
   await first.click()
   const panel = page.locator('[data-item-panel]')
+  await openOverviewDetails(panel)
   await expect(panel.getByRole('button', { name: /^Type:/ })).toHaveAttribute('data-type-id', 't-none')
   await page.keyboard.press('Escape')
 })

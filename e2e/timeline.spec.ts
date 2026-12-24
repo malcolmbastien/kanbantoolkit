@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openOverviewDetails } from './support'
 
 /**
  * The timeline: who is on a block, and how wide a day is drawn.
@@ -200,6 +201,7 @@ test('a Team board timeline expands an initiative to its child cards, where thei
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  await openOverviewDetails(panel)
   // Widen the plan before moving its start forward; both valid edits reach the row.
   await panel.getByLabel('Target end').fill('2026-12-15')
   await expect(child).toContainText('Dec 15')

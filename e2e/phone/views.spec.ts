@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openOverviewDetails } from '../support'
 import { board, pageOverflow, smallFields, smallTargets } from './support'
 
 /**
@@ -330,6 +331,7 @@ test('the pickers stay in the window', async ({ page }) => {
   await page.goto(`${board()}&item=st-signup-rebuild`)
   const card = page.locator('[data-panel="card"]')
   await expect(card).toBeVisible()
+  await openOverviewDetails(card)
   for (const name of ['Add a person', 'Add a tag']) {
     const field = card.getByRole('combobox', { name })
     await field.scrollIntoViewIfNeeded()
@@ -467,6 +469,7 @@ const SCREENS: Screen[] = [
       const id = await first.getAttribute('data-card-id')
       await page.goto(`${board()}&item=${id}`)
       const card = page.locator('[data-panel="card"]')
+      await openOverviewDetails(card)
       await card.getByRole('button', { name: /^Column/ }).tap()
       await page.getByRole('option', { name: /Not Started/ }).or(page.getByRole('menuitemradio', { name: /Not Started/ })).first().tap()
       await expect(page.locator('[data-reason-dialog]')).toBeVisible()

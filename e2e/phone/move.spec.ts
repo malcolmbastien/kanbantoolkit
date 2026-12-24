@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { cardsIn } from '../support'
+import { cardsIn, openOverviewDetails } from '../support'
 import { board, hold, holdThenCancel, smallTargets, swipe, touchDrag, type Point } from './support'
 
 /**
@@ -204,6 +204,7 @@ test('moving from the card panel', async ({ page }) => {
   const [first] = await cardsIn(page, 'Backlog')
   await card(page, first).tap({ position: { x: 12, y: 12 } })
   await expect(panel(page)).toBeVisible()
+  await openOverviewDetails(panel(page))
   const control = panel(page).getByRole('button', { name: /^Column/ })
   await expect(control).toContainText('Backlog')
   await control.tap()

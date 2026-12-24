@@ -10,6 +10,20 @@ export async function openBoard(page: Page, url = ATLAS): Promise<void> {
 }
 
 /**
+ * Reveal the Overview's full property fields. The drawer opens with the structured Details
+ * summary collapsed; any test editing a field expands it first.
+ */
+export async function openOverviewDetails(scope: Page | Locator): Promise<Locator> {
+  const details = scope.locator('[data-overview-details]').first()
+  await expect(details).toBeVisible()
+  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
+    await details.locator('summary').click()
+  }
+  await expect(details).toHaveAttribute('open', '')
+  return details
+}
+
+/**
  * Add a crowd to the browser's seeded workspace. The demo writes its first workspace into
  * localStorage on boot, which can land after `goto` returns, so wait for that seeded users list
  * before changing it and fail loudly if the write was refused.

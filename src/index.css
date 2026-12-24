@@ -414,3 +414,32 @@ body {
   clip-path: none;
   white-space: nowrap;
 }
+
+/*
+ * The Overview's Details disclosure. Native `<details>` keeps the control accessible; these
+ * rules hide the browser marker and keep the Expand/Collapse pill one width across both labels
+ * by stacking them in the same grid cell and toggling only visibility.
+ */
+[data-overview-details] > summary {
+  list-style: none;
+}
+
+[data-overview-details] > summary::-webkit-details-marker {
+  display: none;
+}
+
+[data-overview-details] [data-overview-collapse-label] {
+  visibility: hidden;
+}
+
+[data-overview-details][open] [data-overview-expand-label] {
+  visibility: hidden;
+}
+
+[data-overview-details][open] [data-overview-collapse-label] {
+  visibility: visible;
+}
+
+[data-overview-details][open] [data-overview-chevron] {
+  transform: rotate(180deg);
+}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cardsIn, dropAtEnd, openBoard } from './support'
+import { cardsIn, dropAtEnd, openBoard, openOverviewDetails } from './support'
 
 /**
  * The bell, from the card to the inbox.
@@ -98,6 +98,7 @@ test('assignment and removal reach the named person’s inbox', async ({ page })
   await page.locator('[data-card-id="st-signup-validation"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
+  await openOverviewDetails(panel)
   const pick = panel.getByLabel('Add a person')
   await pick.click()
   await pick.fill('Riley')
@@ -114,6 +115,7 @@ test('assignment and removal reach the named person’s inbox', async ({ page })
   await bePerson(page, 'Maya Blake')
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-validation"]').click()
+  await openOverviewDetails(page.locator('[data-item-panel]'))
   await page.locator('[data-item-panel]').getByRole('button', { name: 'Remove Riley Kim' }).click()
   await closeDrawer(page)
 
