@@ -695,32 +695,54 @@ test('the global finder hands its words to the board search, and history restore
   await expect(page.locator('[data-board-search-input]')).toHaveValue('signup')
 })
 
-test('a board text filter carries into the Search view as its query', async ({ page }) => {
+test('navigating between board views clears active filters and the Search query', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-filters-toggle]').click()
   const drawer = page.locator('[data-filters-panel]')
+  await drawer.getByRole('checkbox', { name: /Late start/ }).check()
   await drawer.getByPlaceholder(/Title or description contains/).fill('Migrate')
   await page.getByTitle('Close filters').click()
 
+  // Board filters and text do not follow into Search.
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const view = page.locator('[data-board-search]')
+  const searchFilters = page.locator('#board-search-filters')
+  const input = view.locator('[data-board-search-input]')
   await expect(view).toBeVisible()
-  await expect(view.locator('[data-board-search-input]')).toHaveValue('Migrate')
-  await expect(view.locator('[data-search-row="st-invoice-numbering"]')).toBeVisible()
-  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
-  await expect(view.locator('[data-board-search-summary]')).toContainText('result')
+  await expect(input).toHaveValue('')
+  await expect(searchFilters).toContainText('No filters')
+  await expect(view.locator('[data-board-search-summary]')).toHaveCount(0)
 
-  // The board-only text filter moved into Search rather than staying behind hidden.
+  // Search query and filters do not follow back to the Board.
+  await input.fill('signup')
+  await pickFilter(page, 'type', 'Bug')
+  await expect(searchFilters).toContainText('Filters active')
+  await page.getByRole('button', { name: 'Board', exact: true }).click()
+  await expect(view).toHaveCount(0)
+  await page.locator('[data-filters-toggle]').click()
+  const panel = page.locator('[data-filters-panel]')
+  await expect(panel.locator('[data-filter-active-bar]')).toHaveCount(0)
+  await expect(panel.getByRole('checkbox', { name: /Late start/ })).not.toBeChecked()
+  await expect(panel.getByPlaceholder(/Title or description contains/)).toHaveValue('')
+  await page.getByTitle('Close filters').click()
+
+  // Moving through another top-nav section clears filters and the Search query too.
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(input).toHaveValue('')
+  await expect(searchFilters).toContainText('No filters')
+  await input.fill('signup')
+  await page.getByRole('button', { name: 'Dashboard' }).click()
+  await expect(page.getByRole('button', { name: 'Dashboard' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(input).toHaveValue('')
+  await expect(searchFilters).toContainText('No filters')
+
+  // Returning to Board after another section is clean as well.
   await page.getByRole('button', { name: 'Board', exact: true }).click()
   await page.locator('[data-filters-toggle]').click()
-  await expect(page.locator('[data-filters-panel]').getByPlaceholder(/Title or description contains/)).toHaveValue('')
-
-  // Words typed in the top-bar workspace finder also carry into Search when its tab is opened.
-  await page.getByTitle('Close filters').click()
-  await page.getByLabel('Search the workspace').fill('pricing')
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(view.locator('[data-board-search-input]')).toHaveValue('pricing')
-  await expect(view.locator('[data-search-row="st-pricing-cache"]')).toBeVisible()
+  const drawerAgain = page.locator('[data-filters-panel]')
+  await expect(drawerAgain.locator('[data-filter-active-bar]')).toHaveCount(0)
+  await expect(drawerAgain.getByPlaceholder(/Title or description contains/)).toHaveValue('')
 })
 
 test('no query lists live work without a summary, and no matches or archived work are said honestly', async ({ page }) => {

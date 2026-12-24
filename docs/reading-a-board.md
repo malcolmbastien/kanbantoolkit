@@ -160,9 +160,11 @@ result set in front of you, and shows the metadata a reader needs to judge a row
 With no query, the board Search view lists that board's live cards and initiatives, paginated,
 without a summary line or match excerpts; the same filters, saved filters, and **Stage** control
 narrow that list. Typing a query narrows it further and brings back the result summary and match
-excerpts. A text search made on the board view — the Card filters drawer's **Text** field — or
-words typed in the top-bar finder become the Search query when the Search tab is opened. A board
-with no live work, or filters matching nothing, says so instead of drawing an empty table.
+excerpts. Navigating between a board's top-nav views clears every active card filter and the
+Search query, so filters never follow between the Board view and Search or another section, and
+switching boards clears them as well. The top-bar finder's **Search this board** action still
+opens Search with its words and no active card filters. A board with no live work, or filters
+matching nothing, says so instead of drawing an empty table.
 
 The query searches titles, descriptions, external-link labels and comments — reading inline card
 and teammate references by their `#Title` / `@Name` labels, never their stored ids — in the same words the

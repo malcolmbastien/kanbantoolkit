@@ -68,7 +68,10 @@ the workspace, so an export does not carry it and resetting the demo does not ch
 
 The top-bar field is a **jump**. **Search** in the board's view switcher is the **reading**: the same
 words, but scoped to this board's live work. A row opens the card and leaves the results behind it. The
-query is in the URL, so back and a shared link restore it. [Reading a board](reading-a-board.md#search-a-jump-and-a-reading)
+query is in the URL, so back and a shared link restore it. Navigating between a board's views clears
+active card filters and the Search query so each section opens fresh, and switching boards clears
+them too; the top-bar finder's **Search this board** action still opens Search with its words and no
+card filters. [Reading a board](reading-a-board.md#search-a-jump-and-a-reading)
 explains both.
 
 ## A board

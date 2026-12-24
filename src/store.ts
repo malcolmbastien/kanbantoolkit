@@ -64,7 +64,7 @@ import { useSync } from '@/lib/sync'
 import { onFeedExpired, onLiveItem, startLive, stopLive } from '@/lib/live'
 import { reflectAccount } from '@/lib/workspaceSync'
 import type { ImportPlan } from '@/domain/import'
-import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE, type ViewName } from '@/lib/url'
+import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE, viewOf, type ViewName } from '@/lib/url'
 import type { FlowWindow } from '@/domain/flowWindow'
 import { isPlanningWindow, type PlanningWindow } from '@/domain/planningWindow'
 import type { ServiceBasis } from '@/domain/metrics'
@@ -976,6 +976,8 @@ export const useStore = create<Store>()(
           boardId,
           selectedItemId: null,
           titleFocusItemId: null,
+          filters: NO_FILTERS,
+          boardSearch: '',
           showDashboard: false,
           showTimeline: false,
           showArchive: false,
@@ -1117,6 +1119,7 @@ export const useStore = create<Store>()(
         set({
           showSearch: true,
           boardSearch: q,
+          filters: NO_FILTERS,
           showDashboard: false,
           showTimeline: false,
           showArchive: false,
@@ -1721,7 +1724,14 @@ export const useStore = create<Store>()(
        */
       setView: (view) => {
         const s = get()
-        set({ showBoardActivity: false, moveBlocked: null })
+        const changed = viewOf(s) !== view
+        set({
+          showBoardActivity: false,
+          moveBlocked: null,
+          // Navigating a board's top nav is a fresh reading: active card filters and the Search
+          // query stay with the view they were made on rather than following the person.
+          ...(changed ? { filters: NO_FILTERS, boardSearch: '' } : {}),
+        })
         if (view === 'dashboard') s.setDashboard(true)
         else if (view === 'timeline') s.setTimeline(true)
         else if (view === 'flow') s.setMetrics(true)
@@ -1732,20 +1742,7 @@ export const useStore = create<Store>()(
         else if (view === 'files') s.setFiles(true)
         else if (view === 'admin') s.setAdmin(true)
         else if (view === 'search') {
-          // A text search made on the board view — the Card filters drawer's Text field, or words
-          // typed in the global finder — follows the person into Search as its query. Leaving it
-          // behind as a hidden board filter or a dismissed finder would show no matching work.
-          const boardText = s.filters.text?.trim()
-          const finderText = s.search.trim()
-          if (boardText) {
-            s.setFilters({ text: undefined })
-            s.openBoardSearch(boardText)
-          } else if (finderText) {
-            s.setSearch('')
-            s.openBoardSearch(finderText)
-          } else {
-            s.openBoardSearch(s.boardSearch)
-          }
+          if (changed) s.openBoardSearch('')
         } else s.setBoard()
       },
       setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showSearch: false } : {}) }),

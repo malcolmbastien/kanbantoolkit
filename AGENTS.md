@@ -474,10 +474,11 @@ task-master list            # terminal 2
   The **Due** column shows only a due date (or **—**), never days-in-lane text, and due chips stay
   on one line. The phone row list keeps its title and metadata layout without lane-age text.
   With no query, the Search view lists the board's live items in board
-  order without a summary line or match excerpts; typed queries narrow that list. Opening Search
-  from a board text filter or typed global-search words carries that text as the Search query (and
-  clears the board text filter), so board-matched work is not lost behind an empty query.
-  **Date created**
+  order without a summary line or match excerpts; typed queries narrow that list. Switching a
+  board's top-nav view clears every active card filter and the Search query, so filters never
+  follow between Board and Search or another section; switching boards clears them too. The
+  global finder's **Search this board** bridge still opens Search with its explicit words and no
+  active card filters. **Date created**
   filters by whole days since `Item.createdAt` (`minCreatedDays`, `createdAgeDays`, link token
   `created:<days>`) and Search exposes the same Created choice.
 - **Placement is explicit**: a card's board + cell is a `Placement` record (one per board).

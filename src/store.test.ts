@@ -2585,10 +2585,47 @@ describe('store actions', () => {
     expect(s().showSearch).toBe(true)
     expect(s().selectedItemId).toBe('st-signup-rebuild')
 
-    // The Board tab is the way out, and it leaves the last words for the next visit.
+    // The Board tab is the way out, and navigating away clears the Search query.
     s().setView('board')
     expect(s().showSearch).toBe(false)
+    expect(s().boardSearch).toBe('')
+  })
+
+  it('clears active filters and the Search query when navigating board views', () => {
+    s().selectBoard('b-atlas')
+    s().setFilters({ blocked: true, text: 'onboarding' })
+    s().setView('search')
+    expect(viewOf(s())).toBe('search')
+    expect(s().filters).toEqual(NO_FILTERS)
+    expect(s().boardSearch).toBe('')
+
+    s().setFilters({ priorities: ['urgent'] })
+    s().setBoardSearch('gateway')
+    s().setView('dashboard')
+    expect(s().filters).toEqual(NO_FILTERS)
+    expect(s().boardSearch).toBe('')
+    s().setView('board')
+    expect(s().filters).toEqual(NO_FILTERS)
+    expect(s().boardSearch).toBe('')
+
+    // A filter set on the current section stays while that section remains current.
+    s().setFilters({ blocked: true })
+    s().setView('board')
+    expect(s().filters.blocked).toBe(true)
+    s().setView('timeline')
+    expect(s().filters).toEqual(NO_FILTERS)
+
+    // The global finder bridge opens Search with its words and no carried card filters.
+    s().setFilters({ overdue: true })
+    s().openBoardSearch('signup')
     expect(s().boardSearch).toBe('signup')
+    expect(s().filters).toEqual(NO_FILTERS)
+
+    // Switching boards also opens the next board with clean filters.
+    s().setFilters({ blocked: true })
+    s().selectBoard('b-nova')
+    expect(s().filters).toEqual(NO_FILTERS)
+    expect(s().boardSearch).toBe('')
   })
 
   it('a coordination board offers no Flow view, and a Flow link stays on the board', () => {

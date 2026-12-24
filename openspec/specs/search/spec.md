@@ -164,29 +164,6 @@ excerpts. A board with no live items, or filters matching nothing, SHALL show an
 - **WHEN** the board has no live items, or the active filters match none
 - **THEN** the view shows an empty state explaining the situation
 
-### Requirement: A board text search carries into the Search view
-
-When the board's Card filters drawer has a text filter or the global finder has typed words, and
-a person opens the Search view from its tab, that text SHALL become the Search query and the
-board-only text filter or finder words SHALL clear, so matching board items are shown. The global
-finder bridge SHALL keep using the words it passes explicitly.
-
-#### Scenario: Opening Search after a board text filter
-
-- **WHEN** a person filters the board with the Cards text filter and then opens Search
-- **THEN** the Search input contains that text and the matching board items are listed
-- **AND** the board-only text filter is no longer active
-
-#### Scenario: Opening Search after typing in the global finder
-
-- **WHEN** a person types words in the top-bar workspace finder and opens the Search tab
-- **THEN** the Search input contains those words and the matching board items are listed
-
-#### Scenario: Global finder bridge
-
-- **WHEN** a person opens Search from the global finder's bridge
-- **THEN** Search uses the bridge's words as its query
-
 ### Requirement: Search filter choices carry their vocabulary styling
 
 The board Search view's Type, Priority, Tag and Initiative filters SHALL render each choice with
@@ -382,3 +359,30 @@ or the saved filter changes, and show 0 when nothing matches.
 
 - **WHEN** a saved filter's stored text and filters match no live items in Search
 - **THEN** its row shows 0
+
+### Requirement: Navigating board views clears active filters
+
+Switching between a board's top-nav views SHALL clear every active card filter and the Search
+query, so card filters never follow from the Board view to Search or back, or between any other
+sections of the board. The global finder's Search this board action SHALL still open Search with
+its explicit words and no active card filters.
+
+#### Scenario: Board filters do not follow into Search
+
+- **WHEN** a person has active card filters or a Text filter on the Board view and opens Search
+- **THEN** Search opens with an empty query, **No filters**, no summary line and the unfiltered live list
+
+#### Scenario: Search filters do not follow back to the Board
+
+- **WHEN** a person has a query or filters in Search and returns to the Board view
+- **THEN** the Board opens with no active filters or active-filter bar and an empty Text field
+
+#### Scenario: Moving between other board sections
+
+- **WHEN** a person leaves a filtered Board or Search view for another top-nav section and returns
+- **THEN** the active filters and Search query are cleared
+
+#### Scenario: The global finder bridge
+
+- **WHEN** a person opens Search from the global finder's bridge
+- **THEN** Search uses the bridge's words as its query and no card filters are active
