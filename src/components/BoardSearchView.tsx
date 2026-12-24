@@ -275,7 +275,45 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           className="rounded-lg border border-slate-300 bg-surface px-3 py-2 shadow-sm"
         >
           {!phone && filterHeader}
-          <div className={cn(!phone && 'mt-2')}>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 pb-2">
+            <SearchSavedFilters
+              saved={presets}
+              activeId={activeSaved?.id}
+              onApply={applySearchSavedFilter}
+              onUpdate={(id) => updateSavedFilter(id, query.trim())}
+              onRemove={(id) => {
+                const saved = savedFilters.find((entry) => entry.id === id)
+                if (!saved) return
+                const active = activeSaved?.id === id
+                askConfirm({
+                  title: `Delete the saved filter “${saved.name}”?`,
+                  body: active
+                    ? 'This removes the saved filter from this browser and clears the active filters that match it.'
+                    : 'This removes the saved filter from this browser. The active filters stay as they are.',
+                  confirmLabel: 'Delete saved filter',
+                  danger: true,
+                  onConfirm: () => {
+                    removeSavedFilter(id)
+                    // The store clears the filters and query; the stage narrowing is this view's.
+                    if (active) setStage(NO_STAGE)
+                  },
+                })
+              }}
+              name={saveName}
+              onName={setSaveName}
+              onSave={() => {
+                saveFilter(saveName, query.trim())
+                setSaveName('')
+              }}
+              canSave={saveName.trim().length > 0 && hasSavableFilters}
+              canStartSave={hasSavableFilters}
+              canUpdate={hasSavableFilters}
+            />
+            <span className="min-w-0 text-micro leading-snug text-slate-500">
+              Apply a saved set, or save and update the current filters.
+            </span>
+          </div>
+          <div className="mt-2">
             <label
               htmlFor="board-search-field"
               className="text-micro font-semibold uppercase tracking-wide text-slate-500"
@@ -338,45 +376,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           {(!phone || filtersOpen) && (
           <div id={phone ? 'board-search-filters' : undefined} className="mt-2">
             {phone && filterHeader}
-            <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 pb-2', phone && 'mt-2')}>
-            <SearchSavedFilters
-              saved={presets}
-              activeId={activeSaved?.id}
-              onApply={applySearchSavedFilter}
-              onUpdate={(id) => updateSavedFilter(id, query.trim())}
-              onRemove={(id) => {
-                const saved = savedFilters.find((entry) => entry.id === id)
-                if (!saved) return
-                const active = activeSaved?.id === id
-                askConfirm({
-                  title: `Delete the saved filter “${saved.name}”?`,
-                  body: active
-                    ? 'This removes the saved filter from this browser and clears the active filters that match it.'
-                    : 'This removes the saved filter from this browser. The active filters stay as they are.',
-                  confirmLabel: 'Delete saved filter',
-                  danger: true,
-                  onConfirm: () => {
-                    removeSavedFilter(id)
-                    // The store clears the filters and query; the stage narrowing is this view's.
-                    if (active) setStage(NO_STAGE)
-                  },
-                })
-              }}
-              name={saveName}
-              onName={setSaveName}
-              onSave={() => {
-                saveFilter(saveName, query.trim())
-                setSaveName('')
-              }}
-              canSave={saveName.trim().length > 0 && hasSavableFilters}
-              canStartSave={hasSavableFilters}
-              canUpdate={hasSavableFilters}
-            />
-            <span className="min-w-0 text-micro leading-snug text-slate-500">
-              Apply a saved set, or save and update the current filters.
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-7">
+          <div className={cn('grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-7')}>
             <SearchFilterMenu
               label="Type"
               value={filters.typeIds.length > 1 ? '__many__' : filters.typeIds[0] ?? ''}

@@ -397,10 +397,11 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   const searchBox = (await input.boundingBox())!
   expect(searchBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
 
-  // Saved filters is its own row below the header, not squeezed into it.
+  // Saved filters sits above the query field, in its own row below the header.
   const savedButton = filters.getByRole('button', { name: 'Saved filters' })
   const savedBox = (await savedButton.boundingBox())!
   expect(savedBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
+  expect(savedBox.y + savedBox.height).toBeLessThanOrEqual(searchBox.y)
 
   // The seven fields share one equal-width row on a wide window.
   const fields = filters.locator('[data-search-filter]')

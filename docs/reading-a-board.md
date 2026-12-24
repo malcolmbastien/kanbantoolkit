@@ -171,10 +171,10 @@ board's work; a static deployment searches what it has. Archived work stays in t
 its own search — this view reads live work only.
 
 The board's filters and query share one labelled block: the header carries **No filters** or
-**Filters active** with **Clear filters** at the top, then the query field, its summary and hint,
-a **Saved filters** row, seven aligned fields for type, person, priority, tag, initiative, age and
-created, then separate **Stage** and **Signals** rows. The query is an active filter; **Clear
-filters** clears the query, property filters and stage without deleting the saved entry. When a
+**Filters active** with **Clear filters** at the top, then the **Saved filters** row, the query
+field with its summary and hint, seven aligned fields for type, person, priority, tag, initiative,
+age and created, then separate **Stage** and **Signals** rows. The query is an active filter;
+**Clear filters** clears the query, property filters and stage without deleting the saved entry. When a
 saved filter matches, the **Saved filters** control itself shows that filter's name (truncated if
 long) rather than drawing a second saved-filter label. Type, Priority, Tag and Initiative open styled lists showing card-type marks,
 priority chevrons and tones, tag colour/icon marks and initiative kind marks (or the Initiative
@@ -190,9 +190,10 @@ current Search query as its text filter, and applying it restores that query; se
 query existed apply their property filters and clear the query. The person field
 searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the
 picker and results capped with a type-to-narrow hint — matching the Card filters drawer.
-**Signals** are blocked, overdue, due soon, late start and unowned. On a phone the query stays
-visible while the filter controls stay folded behind **Filters** until it is asked for; that
-toggle shows the same status and the active saved filter's name without opening the controls.
+**Signals** are blocked, overdue, due soon, late start and unowned. On a phone the saved filters
+row and query stay visible while the filter controls stay folded behind **Filters** until it is
+asked for; that toggle shows the same status and the active saved filter's name without opening
+the controls.
 Deleting the active saved filter clears the active filters, Search query and stage, while deleting
 another saved filter leaves them unchanged.
 The table splits **Type** and **Name** into separate columns, so every title starts at the same left

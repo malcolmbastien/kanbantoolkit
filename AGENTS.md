@@ -434,13 +434,13 @@ task-master list            # terminal 2
   with removable chips, capped results and Unassigned, not a native list of every person. The
   The Search filter card puts the query field, its result summary and the keyboard hint inside the
   same labelled block as the search properties: on a wide window the header with **No filters** /
-  **Filters active** and **Clear filters** sits at the top above the query, then the **Saved
-  filters** row, the seven fields, and **Stage** and **Signals**. The query counts as an active
+  **Filters active** and **Clear filters** sits at the top, then the **Saved filters** row, the
+  query field, the seven fields, and **Stage** and **Signals**. The query counts as an active
   filter; **Clear filters** clears the query, property filters and stage while leaving saved
-  filters stored. On a phone the query stays visible while the filter controls fold behind the
-  **Filters** toggle. Results are always ordered by relevance, with the board order breaking ties,
-  and there is no sort preference. The compact **Saved filters** menu sits in its own row below
-  the query, containing the same board and shared saved filters through the shared
+  filters stored. On a phone the saved filters row and query stay visible while the filter controls
+  fold behind the **Filters** toggle. Results are always ordered by relevance, with the board order
+  breaking ties, and there is no sort preference. The compact **Saved filters** menu sits in its own
+  row above the query, containing the same board and shared saved filters through the shared
   `SavedFiltersSection` with the same active marker, save and delete confirmation as the drawer;
   the saved list is not a full-width block above the fields. **No filters** or **Filters active**
   sits beside **Clear filters** at the right of the header unless a saved set matches; then the
