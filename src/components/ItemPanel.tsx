@@ -2434,7 +2434,7 @@ export function ItemPanel({ itemId }: Props) {
                   <ParentPicker value={parentValue} options={parentOptions} onChange={chooseParent} />
                 </Field>
 
-                <Field label="People" className="col-span-2">
+                <Field label="People" className="col-span-2" bare>
                   {/* One field holds the people and the way to add one: the chips wrap inside the
                       well, and the search keeps a workable width on the last line. Before, the
                       picker and the chips shared a bare row, so each person added squeezed the
@@ -2482,6 +2482,7 @@ export function ItemPanel({ itemId }: Props) {
                 <Field
                   label="Tags"
                   className="col-span-2"
+                  bare
                   hint={boardTagList.length === 0 ? 'No tags on this board yet.' : undefined}
                 >
                   {/* The shape People wears: one well, its chips inside, and the way to add one
@@ -2493,6 +2494,7 @@ export function ItemPanel({ itemId }: Props) {
                       return (
                         <span
                           key={t.id}
+                          data-item-tag={t.id}
                           className="flex select-none items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium"
                           style={{ backgroundColor: chip.background, color: chip.color }}
                         >

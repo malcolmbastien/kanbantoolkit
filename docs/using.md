@@ -344,7 +344,8 @@ one row, then **Parent**, then people, tags, **Target start** and **Target end**
 chip in the right column under **Target end**; a phone stacks it) and an external link to where
 the work lives elsewhere (on an initiative, status spans the row and priority shares the next with
 its kind) — followed by the
-description (a rich editor with a formatting toolbar). The creator is recorded and is not editable.
+description (a rich editor with a formatting toolbar). A tag or person chip is removed by its own
+X; pressing the chip's name leaves it in place. The creator is recorded and is not editable.
 **Target start** must be on or before **Target end**: only real calendar days are accepted, and a
 reversed pair is refused with a message beneath the fields while the previous value stays; the card
 menu and bulk bar apply the same rule. A due date before the plan is a warning, not an error:

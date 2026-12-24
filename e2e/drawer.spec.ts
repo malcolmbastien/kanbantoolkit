@@ -287,6 +287,47 @@ test('a tag added in the drawer is on the card', async ({ page }) => {
   await expect(card(page, id)).toContainText('security')
 })
 
+test('a tag or person chip is removed only by its remove control', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const tags = panel.locator('[data-field="Tags"]')
+  const security = tags.locator('[data-item-tag]', { hasText: 'security' })
+  const customer = tags.locator('[data-item-tag]', { hasText: 'customer-facing' })
+  await expect(security).toBeVisible()
+  await expect(customer).toBeVisible()
+
+  // Pressing a chip's words is not its remove control — even though a field wrapper used to
+  // forward that press to the first remove button, clearing the wrong tag.
+  const pressChipBody = async (chip: typeof security) => {
+    const box = (await chip.boundingBox())!
+    await chip.click({ position: { x: Math.min(12, box.width / 4), y: box.height / 2 } })
+  }
+  await pressChipBody(customer)
+  await expect(security).toBeVisible()
+  await expect(customer).toBeVisible()
+  await pressChipBody(security)
+  await expect(security).toBeVisible()
+  await expect(customer).toBeVisible()
+
+  // Its own X still removes the tag.
+  await panel.getByRole('button', { name: 'Remove security' }).click()
+  await expect(security).toHaveCount(0)
+  await expect(customer).toBeVisible()
+
+  // The People field behaves the same way.
+  const people = panel.locator('[data-field="People"]')
+  const jonah = people.locator('[data-dense] > span[title="Jonah Tran"]')
+  await expect(jonah).toBeVisible()
+  await pressChipBody(jonah)
+  await expect(jonah).toBeVisible()
+  await panel.getByRole('button', { name: 'Remove Jonah Tran' }).click()
+  await expect(jonah).toHaveCount(0)
+
+  await closeDrawer(page)
+  await expect(card(page, 'st-enterprise-sso')).not.toContainText('security')
+})
+
 test('a field is as wide as what it holds, and its chips stay inside it', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-payment-retries"]').click()
@@ -314,7 +355,7 @@ test('a field is as wide as what it holds, and its chips stay inside it', async 
 
   // People and tags are fields: the chips live inside the well, and adding several wraps them
   // within it instead of shrinking the way to add another.
-  const people = panel.locator('label', { hasText: 'People' }).locator('div').first()
+  const people = panel.locator('[data-field="People"]').locator('div').first()
   const picker = panel.getByRole('combobox', { name: 'Add a person' })
   for (let i = 0; i < 4; i++) {
     await picker.click()
@@ -327,7 +368,7 @@ test('a field is as wide as what it holds, and its chips stay inside it', async 
   }
   await page.keyboard.press('Escape')
   const well = (await people.boundingBox())!
-  const chips = panel.locator('label', { hasText: 'People' }).locator('span[title]')
+  const chips = panel.locator('[data-field="People"] span[title]')
   expect(await chips.count()).toBeGreaterThan(1)
   for (const chip of await chips.all()) {
     const box = (await chip.boundingBox())!

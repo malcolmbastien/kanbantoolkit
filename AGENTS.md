@@ -367,6 +367,9 @@ task-master list            # terminal 2
   tags, due chips and other controls are `select-none` — the global base rule makes buttons and
   summaries unselectable too — while fields, card prose and the drawer body's copyable text keep
   `select-text`.
+- **A drawer chip's remove control is the only hit target for removal.** The **People** and **Tags**
+  fields are plain groups (`Field bare`), never `<label>` wrappers that forward a press: pressing
+  a tag or person chip's name, icon or background leaves it in place, and only its own X removes it.
 - **A due date is one day and a promise; the target dates are the plan.** `Item.dueDate` is the
   single day a reader holds the work to, and the one "overdue" speaks about (the filters, the
   card chip, My work, the dashboard). `targetStartDate`/`targetEndDate` stay the window a management
