@@ -130,9 +130,10 @@ filters alone. The filters narrow the cards workflow only; the initiatives and e
 workflows stay whole as context and say **Not filtered** in their headers while a filter is
 active. Every choice the board defines stays selectable even when no current card matches it —
 card types, initiatives, priorities, tags, statuses, date created and time-in-lane thresholds, and
-every workspace person — so a saved filter can be made for work that has not arrived yet. **Date
-created** filters by age since the card was made: Any time, 7+ days old, 14+ days old or 30+ days
-old. At the top, **Filter mode** chooses what
+workspace people through a search picker of removable chips with Unassigned alongside — so a saved
+filter can be made for work that has not arrived yet. **Date created** filters by age since the
+card was made: Any time, 7+ days old, 14+ days old or 30+ days old. At the top, **Filter mode**
+chooses what
 happens to the cards outside the filter. **Dim** is the default: they stay in their lanes and recede
 visually as context only — they cannot be opened, dragged, selected, focused, right-clicked or
 ticked until the filter is cleared or they match; counts and WIP continue to describe the whole

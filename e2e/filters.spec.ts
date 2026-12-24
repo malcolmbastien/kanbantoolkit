@@ -118,6 +118,58 @@ test('choices with no current card stay selectable, can be saved, and still filt
   await expect(other).toHaveAttribute('data-filter-dimmed', '')
 })
 
+test('the assignee filter searches people instead of listing everyone', async ({ page }) => {
+  await openBoard(page)
+  // Add a crowd to the browser's workspace, then reload so the filter sees the large directory.
+  await page.evaluate((key) => {
+    const raw = localStorage.getItem(key)
+    if (!raw) return
+    const stored = JSON.parse(raw)
+    for (let i = 0; i < 30; i++) {
+      stored.state.users.push({ id: `u-extra-${i}`, name: `Extra Person ${String(i).padStart(2, '0')}` })
+    }
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, 'kanbantoolkit-state-v3')
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Filters' }).click()
+  const panel = page.locator('[data-filters-panel]')
+
+  // People are not a permanent checklist in the drawer.
+  await expect(panel.getByRole('checkbox', { name: /Maya Blake|Extra Person 00/ })).toHaveCount(0)
+  const picker = panel.getByRole('combobox', { name: 'Add an assignee to the filter' })
+  await picker.fill('Extra Person')
+  const listbox = page.getByRole('listbox', { name: 'People in this workspace' })
+  await expect(listbox.getByRole('option')).toHaveCount(20)
+  await expect(page.locator('[data-picker-more]')).toContainText('10 more')
+
+  // Narrowing finds one; choosing adds a removable chip and activates the filter.
+  await picker.fill('Extra Person 00')
+  await expect(listbox.getByRole('option')).toHaveCount(1)
+  await listbox.getByRole('option', { name: 'Extra Person 00' }).click()
+  await expect(panel.locator('[data-filter-assignee="u-extra-0"]')).toContainText('Extra Person 00')
+  await expect(panel.locator('[data-filter-active-bar]')).toContainText('Filters active')
+
+  // The field opens again for another pick and closes after one, so Unassigned stays reachable.
+  await picker.fill('Maya')
+  await listbox.getByRole('option', { name: 'Maya Blake' }).click()
+  await expect(panel.locator('[data-filter-assignee="u-mb"]')).toContainText('Maya Blake')
+  await expect(listbox).toHaveCount(0)
+  const unassigned = panel.getByRole('checkbox', { name: 'Unassigned' })
+  await unassigned.check()
+  await expect(panel.locator('[data-filter-active-bar]')).toBeVisible()
+
+  // Chips remove people without clearing the filter; Clear filters resets the rest.
+  await panel.getByRole('button', { name: 'Remove Extra Person 00 from the assignee filter' }).click()
+  await expect(panel.locator('[data-filter-assignee="u-extra-0"]')).toHaveCount(0)
+  await expect(panel.locator('[data-filter-assignee="u-mb"]')).toBeVisible()
+  await panel.getByRole('button', { name: 'Remove Maya Blake from the assignee filter' }).click()
+  await expect(panel.locator('[data-filter-assignee]')).toHaveCount(0)
+  await expect(unassigned).toBeChecked()
+  await panel.locator('[data-filter-active-bar]').getByRole('button', { name: 'Clear filters' }).click()
+  await expect(unassigned).not.toBeChecked()
+  await expect(panel.locator('[data-filter-active-bar]')).toHaveCount(0)
+})
+
 test('card filters leave the other workflows whole, and say so', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Filters' }).click()

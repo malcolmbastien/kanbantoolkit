@@ -1,6 +1,7 @@
-import { Check, Minus, Plus, Trash2 } from 'lucide-react'
+import { Check, Minus, Plus, Trash2, X } from 'lucide-react'
 import { PANEL_LAYER, PanelClose, usePanelLayer } from './item-panel/parts'
 import { boardInitiatives, boardTags, cardTypes, initiativeTypeId, NONE_TYPE_ID, tagsOf } from '@/domain/board'
+import { peopleOf } from '@/domain/users'
 import { lineageOf, statusOf, type Graph } from '@/domain/derive'
 import { effectiveStage } from '@/domain/lanes'
 import { cardsFlows } from '@/domain/flows'
@@ -13,6 +14,8 @@ import { useStore } from '@/store'
 import { useRef, useState } from 'react'
 import type { Item, Tag } from '@/domain/types'
 import { VocabularyMark } from './TypeIcon'
+import { PersonAvatar } from './PersonAvatar'
+import { PersonPicker } from './PersonPicker'
 
 const OPTION_CLS =
   'flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11'
@@ -74,8 +77,9 @@ export function FilterPanel() {
 
   // Options are the board's vocabulary, not a snapshot of matches: every choice stays selectable
   // even when no card currently carries it, so a saved filter can be built for work that has not
-  // arrived yet. The assignee list names everyone in the workspace, with Unassigned alongside.
+  // arrived yet. The assignee filter searches the workspace instead of listing everyone.
   const people = [...users].sort((a, b) => a.name.localeCompare(b.name))
+  const selectedAssignees = peopleOf(users, filters.assigneeIds)
 
   // A board's own presets, plus any saved before presets belonged to a board — those stay
   // available everywhere rather than being claimed for one board after the fact.
@@ -290,36 +294,61 @@ export function FilterPanel() {
 
         <section>
           <SectionLabel>Assignee</SectionLabel>
-          <div className="space-y-1">
-            {people.map((u) => {
-              const on = filters.assigneeIds.includes(u.id)
-              return (
-                <label key={u.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11">
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() =>
-                      setFilters({
-                        assigneeIds: on ? filters.assigneeIds.filter((x) => x !== u.id) : [...filters.assigneeIds, u.id],
-                      })
-                    }
-                  />
-                  <span className="flex-1 text-slate-700">{u.name}</span>
-                </label>
-              )
-            })}
-            {/* "No one" is a pseudo-entry in the same list, not a separate switch: one concept,
-                one control — and it composes, so picking a person and it shows both. */}
-            <label className={OPTION_CLS}>
-              <input
-                type="checkbox"
-                checked={filters.unassigned}
-                onChange={(e) => setFilters({ unassigned: e.target.checked })}
-              />
-              <span className="flex-1 italic text-slate-600">Unassigned</span>
-            </label>
+          <div
+            data-dense
+            className="rounded-md border border-slate-300 bg-surface p-1.5 focus-within:ring-2 focus-within:ring-indigo-400 pointer-coarse:py-0.5"
+          >
+            {selectedAssignees.length > 0 && (
+              <div data-filter-assignees className="mb-1 flex flex-wrap items-center gap-1">
+                {selectedAssignees.map((person) => (
+                  <span
+                    key={person.id}
+                    data-filter-assignee={person.id}
+                    className="flex max-w-full select-none items-center gap-1 rounded-full bg-indigo-50 py-0.5 pl-0.5 pr-1 text-micro font-medium text-indigo-800 ring-1 ring-indigo-200"
+                  >
+                    <PersonAvatar user={person} gone={person.gone} small />
+                    <span className="max-w-[10rem] truncate" title={person.name}>
+                      {person.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFilters({ assigneeIds: filters.assigneeIds.filter((id) => id !== person.id) })}
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-indigo-500 transition hover:bg-indigo-100 hover:text-rose-600 pointer-coarse:h-6 pointer-coarse:w-6"
+                      title={`Remove ${person.name} from the assignee filter`}
+                      aria-label={`Remove ${person.name} from the assignee filter`}
+                    >
+                      <X size={11} aria-hidden />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <PersonPicker
+              users={people}
+              exclude={filters.assigneeIds}
+              onPick={(user) => setFilters({ assigneeIds: [...filters.assigneeIds, user.id] })}
+              label="Add an assignee to the filter"
+              placeholder={filters.assigneeIds.length > 0 ? 'Add another person…' : 'Search people…'}
+              emptyLabel="Everyone in the workspace is already picked."
+              className="w-full"
+              bare
+              limit={20}
+              closeOnPick
+            />
           </div>
-          <p className="mt-1 text-micro text-slate-600">Everyone in the workspace is listed. Unassigned adds to the people picked.</p>
+          {/* "No one" composes with the picked people as a union. */}
+          <label className={cn(OPTION_CLS, 'mt-1')}>
+            <input
+              type="checkbox"
+              checked={filters.unassigned}
+              onChange={(e) => setFilters({ unassigned: e.target.checked })}
+            />
+            <span className="flex-1 italic text-slate-600">Unassigned</span>
+          </label>
+          <p className="mt-1 text-micro text-slate-600">
+            Search the workspace's people and pick any number. Picked people combine as any of them; Unassigned adds
+            ownerless cards.
+          </p>
         </section>
 
         <section>

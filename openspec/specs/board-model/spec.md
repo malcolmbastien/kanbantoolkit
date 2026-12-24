@@ -2473,11 +2473,11 @@ present. A card's type label, priority marks, title and details SHALL align to t
 
 ### Requirement: Card filter choices stay selectable before matching work exists
 
-Every defined card filter choice SHALL stay selectable whether or not a card currently matches it:
-card types, initiatives, workspace people, Unassigned, priorities, tags, Date created and Time in
-lane choices, and status toggles SHALL NOT be dimmed or disabled for a zero count. The assignee
-list SHALL name the workspace's people, and a filter whose choices match no current card SHALL
-still be savable as a named preset for later work.
+Every defined card filter choice SHALL stay selectable whether or not a card matches it: card types,
+initiatives, priorities, tags, Date created, Time in lane and status choices SHALL NOT be dimmed or
+disabled for a zero count. The assignee filter SHALL be a searchable picker of workspace people with
+removable chips and **Unassigned**, not a permanent checklist; results SHALL cap and ask for typing
+to narrow when more match. A filter matching no current card SHALL still be savable as a preset.
 
 #### Scenario: A type with no active cards
 
@@ -2493,7 +2493,13 @@ still be savable as a named preset for later work.
 #### Scenario: A workspace person with no card here
 
 - **WHEN** the workspace has a person with no card on the current board
-- **THEN** that person is listed and selectable in the assignee filter
+- **THEN** searching the assignee filter offers that person and choosing them adds a removable chip
+- **AND** no permanent list of every workspace person is drawn in the drawer
+
+#### Scenario: A large directory
+
+- **WHEN** more workspace people match the assignee search than the picker shows at once
+- **THEN** the list caps its first page and tells the person to type to narrow the rest
 
 ### Requirement: Cards can be filtered by date created
 

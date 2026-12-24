@@ -422,8 +422,9 @@ task-master list            # terminal 2
   **Active** label; the bar's **Clear filters** deactivates the filter without deleting saved
   entries, while deleting a saved entry is a trash action behind confirmation that never clears the
   active filters. Card filter choices stay selectable even when no current card matches them —
-  types, initiatives, priorities, tags, statuses, Date created and Time in lane buckets, and every
-  workspace person plus Unassigned — so a preset can be saved for future work. **Date created**
+  types, initiatives, priorities, tags, statuses, Date created and Time in lane buckets, and a
+  searchable assignee picker with removable chips and capped results plus Unassigned — so a preset
+  can be saved for future work. **Date created**
   filters by whole days since `Item.createdAt` (`minCreatedDays`, `createdAgeDays`, link token
   `created:<days>`) and Search exposes the same Created choice.
 - **Placement is explicit**: a card's board + cell is a `Placement` record (one per board).
