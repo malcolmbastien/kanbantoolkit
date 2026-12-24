@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { boundaryEntries } from '@/domain/boundary'
 import { boardConnections, type ConnectionEdge } from '@/domain/connections'
 import { isOpen } from '@/domain/derive'
@@ -94,7 +94,11 @@ export function ConnectionsLinks({
   // this same lens: selecting it asks for the dependency strings that touch it.
   const boundaryId = useStore((s) => s.boundaryId)
   const active = on || Boolean(connectionScopeId) || Boolean(boundaryId)
-  const arrowId = `connection-arrow-${useId().replace(/:/g, '')}`
+  // The overlay can mount, leave when the lens closes and mount again when a boundary card is
+  // selected. A per-mount React id would change the marker URL even though the drawn string is the
+  // same reading; key the markers to the board instead, so every way of asking for an edge draws
+  // the same arrow definition.
+  const arrowId = `connection-arrow-${boardId.replace(/[^a-zA-Z0-9_-]/g, '_')}`
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [lines, setLines] = useState<Line[]>([])
   const [reflow, setReflow] = useState(0)
