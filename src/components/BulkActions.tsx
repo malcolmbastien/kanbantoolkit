@@ -272,7 +272,7 @@ const PARENT_REFUSAL: Record<ParentRefusal, string> = {
  */
 export function BulkActions() {
   const multiSelect = useStore((s) => s.multiSelect)
-  const boardId = useStore((s) => s.boardId)
+  const currentBoardId = useStore((s) => s.boardId)
   const lanes = useStore((s) => s.lanes)
   const flows = useStore((s) => s.flows)
   const users = useStore((s) => s.users)
@@ -333,6 +333,9 @@ export function BulkActions() {
 
   if (multiSelect.length === 0) return null
 
+  // The selection's board is the one it is drawn on, or the source board behind a linked band.
+  const placedOn = (id: string) => multiSelect.every((itemId) => placements.some((p) => p.itemId === itemId && p.boardId === id))
+  const boardId = placedOn(currentBoardId) ? currentBoardId : boards.find((b) => placedOn(b.id))?.id ?? currentBoardId
   const leaves = cardsFlows(flows, boardId).flatMap((flow) => leafLanes(lanes, flow.id))
   // The boards this one can hand work to, each labelled with the cell it would land in — the
   // destination is not a mystery to be discovered after the move.
@@ -484,7 +487,7 @@ export function BulkActions() {
       <BulkField label="Lane" field="lane" className="min-w-[8rem] flex-1">
         <select
           value=""
-          onChange={(e) => e.target.value && moveCardsToLane(multiSelect, e.target.value)}
+          onChange={(e) => e.target.value && moveCardsToLane(multiSelect, e.target.value, undefined, boardId)}
           className={SELECT_CLS}
           aria-label="Move to lane"
           title="Move every selected card to a lane"
@@ -533,7 +536,7 @@ export function BulkActions() {
             <button
               disabled={!targetBoard}
               onClick={() => {
-                moveCardsToBoard(multiSelect, targetBoard)
+                moveCardsToBoard(multiSelect, targetBoard, boardId)
                 setTargetBoard('')
               }}
               className={PRIMARY_CLS}

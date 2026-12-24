@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react'
 import { Card, type CardParent } from './Card'
 import { stageCountsOf } from './StageProgressBar'
 import { DragLayer } from './DragLayer'
@@ -278,7 +278,7 @@ export function BoardSummary({
       if (refusal) announce(refusal.announcement)
     },
     // Held by touch and let go in place: the initiative's menu, as on the cards flow.
-    onHoldRelease: (itemId, x, y) => useStore.getState().openCardMenu(itemId, x, y),
+    onHoldRelease: (itemId, x, y) => useStore.getState().openCardMenu(itemId, x, y, boardId),
   })
   const [dropCell, setDropCell] = useState<{ cellId: string; index: number } | null>(null)
   // Measure before the lift's first render, while the card is still in its cell.
@@ -353,6 +353,10 @@ export function BoardSummary({
   const cancelParentPick = useStore((s) => s.cancelParentPick)
   const childPickId = useStore((s) => s.childPickId)
   const openCardMenu = useStore((s) => s.openCardMenu)
+  const openMenuForBand = useCallback(
+    (itemId: string, x: number, y: number) => openCardMenu(itemId, x, y, boardId),
+    [openCardMenu, boardId],
+  )
 
   // A board with no typed columns says so — but only here, after every hook. The guard used to sit
   // above them, which made a board that gained its first column render *more* hooks than the render
@@ -463,7 +467,7 @@ export function BoardSummary({
         onLift={interactive ? beginLift : undefined}
         locked={editMode}
         // The menu is new here: initiative cards never had one.
-        onContextMenu={openCardMenu}
+        onContextMenu={openMenuForBand}
         onOpenDependencies={openItemDependencies}
         connectionsOpen={connectionScopeId === c.id}
         openDependencies={model.openDependencies.get(c.id)?.size ?? 0}
@@ -498,7 +502,7 @@ export function BoardSummary({
             cancelParentPick()
             return
           }
-          openItem(id)
+          openItem(id, boardId)
         }}
         summary={{
           childCount: model.childrenOf.get(c.id)?.length ?? 0,

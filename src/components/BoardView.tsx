@@ -143,6 +143,7 @@ export function BoardView({
       <Suspense fallback={<div className="min-h-[24rem]" aria-busy="true" />}>
         <ManagementBoard
           boardId={boardId}
+          requestMove={requestMove}
           cardFlows={cardFlows}
           onAddCard={onAddCard}
           onAddInitiative={onAddInitiative}

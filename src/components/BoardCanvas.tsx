@@ -123,6 +123,11 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
   // Drag empty workflow space to move the board. See usePanScroll.
   const pan = usePanScroll<HTMLDivElement>()
   const openCardMenu = useStore((s) => s.openCardMenu)
+  // A card menu opened from a linked band acts on that band's source board, not the host board.
+  const openMenuForBoard = useCallback(
+    (itemId: string, x: number, y: number) => openCardMenu(itemId, x, y, boardId),
+    [openCardMenu, boardId],
+  )
 
   // The board's placements in rank order: a fact about the data, so it is found when the data
   // changes rather than on every selection, drag or hover.
@@ -253,14 +258,14 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
       if (group.length > 1) {
         // The group lands as a block, the grabbed card first. The gap already counts the cards
         // that are staying, so the index is the block's own starting place.
-        moveCardsToLane([itemId, ...group.filter((id) => id !== itemId)], gap.laneId, gap.index)
+        moveCardsToLane([itemId, ...group.filter((id) => id !== itemId)], gap.laneId, gap.index, boardId)
         return
       }
       dropCardAt(itemId, gap.laneId, gap.index)
     },
     // A card held by touch and let go where it lifted asks for its menu: the long press a finger
     // has instead of a right click.
-    onHoldRelease: (itemId, x, y) => openCardMenu(itemId, x, y),
+    onHoldRelease: (itemId, x, y) => openMenuForBoard(itemId, x, y),
   })
   const lifting = lift !== null
   // Measure before the lift's first render, while the card is still in its lane.
@@ -357,7 +362,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
         toggleMultiSelect(itemId)
         return
       }
-      openItem(itemId)
+      openItem(itemId, boardId)
     },
     openItem, splitLane, addLane, insertLaneAfter, duplicateLane, toggleCollapse, collapsedLanes, moveLane, setLaneOrientation, setLaneWip, setLaneKind, setLaneDescription, setLaneExitCriteria, removeLane, renameLane,
     openDependencies: openItemDependencies,
@@ -365,7 +370,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
       const typeId = boardCardTypeId(boards.find((b) => b.id === boardId), issueTypes)
       if (typeId) addCard({ boardId, typeId, laneId, title: 'New card' })
     },
-    openCardMenu,
+    openCardMenu: openMenuForBoard,
   }
 
   const canvas = (

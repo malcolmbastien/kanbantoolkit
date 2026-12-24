@@ -7,7 +7,7 @@ made; it is fixed from then on, and the board settings name it without offering 
 | --- | --- | --- | --- |
 | **What it holds** | Its team's cards, and the initiatives they roll up into | Its own initiatives, plus a band for each linked workflow | Objectives and the initiatives mapped to them, wherever those live |
 | **What it shows** | Cards flows, the initiatives flow, dashboard, timeline, planning, flow metrics, archive | The initiatives flow and bands of linked workflows — a team's initiatives or cards flow, another program's initiatives flow; dashboard, timeline and planning | A strategy map: objectives, key results, coverage gaps |
-| **Cards** | Yes — a card belongs to a team board | No cards flow of its own; a linked team cards flow draws read-only | No cards flow |
+| **Cards** | Yes — a card belongs to a team board | No cards flow of its own; a linked team cards flow is editable there | No cards flow |
 | **Flow metrics** | Yes | Not offered | Not offered |
 | **Initiative planning** | Yes | Yes | Not offered |
 | **Used for** | Doing the work | Coordinating teams and rolling work up | Deciding and communicating what the work is for |
@@ -31,8 +31,8 @@ the cards below it.
 A coordination board; the app's label for this level is **Program**. A program board has its own
 initiatives flow, which holds the outcomes the program owns, and a **band for each linked workflow**:
 a linked initiatives flow shows the initiatives from the team or program beneath it, and a linked
-cards flow shows that workflow's lanes and cards read-only. It carries no cards flow of its own: the
-work belongs to the team that does it.
+cards flow shows that workflow's lanes and cards as an editable cards workflow. It carries no cards
+flow of its own: the work belongs to the team that does it.
 
 A program answers what a single team cannot: which initiatives are moving, which are blocked or
 waiting, which teams depend on each other, and how another team's chosen cards flow is running.
@@ -60,10 +60,13 @@ derived range is its bar. A due date is a rose diamond on the row, separate from
 Work with neither a target date nor a due date is counted on the lane rather than given an invented
 day, and a top-level initiative with no dated work at all stays in the unscheduled tray.
 
-Each linked band is **read-only** in place: an initiatives flow is a rollup of that board's
-initiatives, and a cards flow draws its lanes and cards without moving them. The band names its
-board and workflow at its header. Cards open here; to move work or change a workflow's design, use
-**Open board** — the work and its flow stay on the board that owns them.
+An initiatives linked band is **read-only** in place: it is a rollup of that board's initiatives, and
+the band says so at its header. To move an initiative or change its details, use **Open board**. The
+work stays on the board that owns it.
+
+A cards linked band is **editable** in place: its cards can be opened, edited, added and moved between
+lanes under the owning board's WIP policy and exit criteria. In **Edit layout** its workflow colour,
+icon and lanes can also be changed, saving to the workflow that owns them on the team board.
 
 ## Portfolio boards
 

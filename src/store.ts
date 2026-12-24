@@ -160,6 +160,8 @@ export interface CardMenuState {
   itemId: string
   x: number
   y: number
+  /** The board the card was right-clicked on, when it is a linked band from another board. */
+  boardId?: string
 }
 
 /** Whose browser this is: My work reads it. Persisted with the workspace like the users it points into. */
@@ -194,6 +196,11 @@ export type ItemPanelTab = 'overview' | 'comments' | 'hierarchy' | 'history'
 export interface ViewState {
   boardId: string
   selectedItemId: string | null
+  /**
+   * The board the open drawer's controls act on, when a card was opened from a linked band on
+   * another board. Absent falls back to `boardId`.
+   */
+  itemPanelBoardId?: string
   /**
    * The face of the open drawer. It is view state: another item opens on Overview, while the
    * dependency badge opens Hierarchy with the item's own connections showing.
@@ -374,9 +381,10 @@ export interface Actions {
   /** Keep a board on the home, or take it off. This browser's shortcut, not the workspace's. */
   toggleFavouriteBoard: (id: string) => void
   /**
-   * Open an item's drawer. Reading an item does not change the board behind it.
+   * Open an item's drawer. Reading an item does not change the board behind it. `boardId` names
+   * the board its controls act on when the card was opened from another board's linked band.
    */
-  openItem: (id: string | null) => void
+  openItem: (id: string | null, boardId?: string) => void
   /**
    * Open a card, navigating to it: select its board when it is elsewhere, unfold its workflow band
    * and every folded column above its cell, then open the drawer. The board's reveal hook scrolls
@@ -488,7 +496,7 @@ export interface Actions {
    * group that would breach a lane is refused as a whole rather than half-applied. `index` is
    * where the block starts among the cards that stay; absent means the end of the lane.
    */
-  moveCardsToLane: (itemIds: string[], laneId: string, index?: number) => boolean
+  moveCardsToLane: (itemIds: string[], laneId: string, index?: number, boardId?: string) => boolean
   setItemsType: (itemIds: string[], typeId: string) => void
   /** Set or clear priority across a selection. */
   setItemsPriority: (itemIds: string[], priority: Item['priority']) => void
@@ -543,8 +551,8 @@ export interface Actions {
   cancelWipPrompt: () => void
   /** Dismiss the visible notice about a move refused by exit criteria. */
   dismissMoveBlocked: () => void
-  /** Open/close the card context menu. */
-  openCardMenu: (itemId: string, x: number, y: number) => void
+  /** Open/close the card context menu. `boardId` scopes it to a linked band's source board. */
+  openCardMenu: (itemId: string, x: number, y: number, boardId?: string) => void
   closeCardMenu: () => void
 
   addObjective: (title: string, periodId: string) => void
@@ -657,7 +665,7 @@ export interface Actions {
    * Move a selection to another board. It lands in that board's default drop column — the same
    * cell a new card would go to, which is what that setting is for.
    */
-  moveCardsToBoard: (itemIds: string[], boardId: string) => void
+  moveCardsToBoard: (itemIds: string[], boardId: string, sourceBoardId?: string) => void
   /** The cell new cards land in, and where a card moved onto this board lands. */
   setBoardDefaultDropLane: (id: string, laneId: string | undefined) => void
   /** Set which card types are allowed on a board (empty = every card type). */
@@ -751,7 +759,7 @@ export interface Actions {
    * placement on the current board creates nothing and answers `undefined`, and the caller
    * says why rather than the copy landing somewhere nobody chose.
    */
-  duplicateCard: (itemId: string) => string | undefined
+  duplicateCard: (itemId: string, boardId?: string) => string | undefined
   /**
    * Move a card between lanes — the one seam a board's WIP policy can intercept, because every
    * path into a lane goes through it: a drop, the card menu, the bulk bar.
@@ -979,6 +987,7 @@ export const useStore = create<Store>()(
         set({
           boardId,
           selectedItemId: null,
+          itemPanelBoardId: undefined,
           titleFocusItemId: null,
           filters: NO_FILTERS,
           boardSearch: '',
@@ -1058,10 +1067,11 @@ export const useStore = create<Store>()(
           collapsedWorkflows: { ...get().collapsedWorkflows, [key]: !get().collapsedWorkflows[key] },
         }),
 
-      openItem: (selectedItemId) => {
+      openItem: (selectedItemId, boardId) => {
         const s = get()
         set({
           selectedItemId,
+          itemPanelBoardId: selectedItemId ? boardId : undefined,
           // Every door opens on the same face unless it says otherwise; the dependency badge is
           // the one that asks for Hierarchy below.
           panelTab: 'overview',
@@ -1293,22 +1303,23 @@ export const useStore = create<Store>()(
       },
       cancelWipPrompt: () => set({ wipPrompt: null }),
       dismissMoveBlocked: () => set({ moveBlocked: null }),
-      openCardMenu: (itemId, x, y) => {
+      openCardMenu: (itemId, x, y, boardId) => {
         const state = get()
         // A pick mode owns the next click: the board is asking for a parent or a child, so a
         // context menu would cover the choice and compete with the task. It stays closed until
         // the mode ends by picking, Escape or Cancel.
         if (state.parentPickId || state.childPickId) return
-        set({ cardMenu: { itemId, x, y } })
+        set({ cardMenu: { itemId, x, y, ...(boardId ? { boardId } : {}) } })
       },
       closeCardMenu: () => set({ cardMenu: null }),
 
-      moveCardsToBoard: (itemIds, targetBoardId) => {
+      moveCardsToBoard: (itemIds, targetBoardId, sourceBoardId) => {
         const state = get()
+        const fromBoardId = sourceBoardId ?? state.boardId
         const ids = new Set(itemIds)
         // A board with nowhere to put them cannot take them, and doing nothing is better than
         // dropping the cards on the floor. Moving a board to itself is not a move.
-        if (targetBoardId === state.boardId) return
+        if (targetBoardId === fromBoardId) return
         const lane = defaultDropLane(state.boards.find((b) => b.id === targetBoardId), state.flows, state.lanes, targetBoardId)
         if (!lane) return
         // Handing cards to another board asks for exit criteria only when it moves them forward;
@@ -1317,7 +1328,7 @@ export const useStore = create<Store>()(
         const blocked = state.items
           .filter((item) => ids.has(item.id))
           .map((item) => {
-            const placement = state.placements.find((p) => p.itemId === item.id && p.boardId === state.boardId)
+            const placement = state.placements.find((p) => p.itemId === item.id && p.boardId === fromBoardId)
             const source = placement ? state.lanes.find((l) => l.id === placement.laneId) : undefined
             return {
               item,
@@ -1339,7 +1350,7 @@ export const useStore = create<Store>()(
           set({
             moveBlocked: {
               id: uid(),
-              boardId: state.boardId,
+              boardId: fromBoardId,
               headline,
               message: blocked.refusal.message,
               criteria: open,
@@ -1357,7 +1368,7 @@ export const useStore = create<Store>()(
           // one per board — and one is written for every card, so a card that had no placement
           // at all still arrives.
           placements: [
-            ...state.placements.filter((p) => !(ids.has(p.itemId) && (p.boardId === state.boardId || p.boardId === targetBoardId))),
+            ...state.placements.filter((p) => !(ids.has(p.itemId) && (p.boardId === fromBoardId || p.boardId === targetBoardId))),
             ...state.items
               .filter((i) => ids.has(i.id))
               .map((i, n) => ({
@@ -1383,8 +1394,9 @@ export const useStore = create<Store>()(
         })
       },
 
-      moveCardsToLane: (itemIds, laneId, index) => {
+      moveCardsToLane: (itemIds, laneId, index, boardId) => {
         const state = get()
+        const sourceBoardId = boardId ?? state.boardId
         const ids = itemIds.filter((id, position) => itemIds.indexOf(id) === position)
         if (ids.length === 0) return false
         // One snapshot, advanced by each accepted move, is the whole transaction. Nothing is
@@ -1402,10 +1414,10 @@ export const useStore = create<Store>()(
         let atIndex = index
         const movedIds: string[] = []
         for (const id of ids) {
-          if (!slice.placements.some((p) => p.boardId === state.boardId && p.itemId === id)) continue
+          if (!slice.placements.some((p) => p.boardId === sourceBoardId && p.itemId === id)) continue
           const outcome = moveCardOperation(
             slice,
-            { itemId: id, boardId: state.boardId, laneId, ...(atIndex === undefined ? {} : { index: atIndex }) },
+            { itemId: id, boardId: sourceBoardId, laneId, ...(atIndex === undefined ? {} : { index: atIndex }) },
             { at, by: currentAuthor(), id: uid },
           )
           if (outcome.kind === 'refused') {
@@ -1422,7 +1434,7 @@ export const useStore = create<Store>()(
               set({
                 moveBlocked: {
                   id: uid(),
-                  boardId: state.boardId,
+                  boardId: sourceBoardId,
                   headline,
                   message: refusal.message,
                   criteria: open,
@@ -1445,7 +1457,7 @@ export const useStore = create<Store>()(
         const after = get()
         for (const id of movedIds) {
           void appendHistory(id, addedLog(state, after, id))
-          get().appendBoardActivity(activityEvent(state.boardId, 'card.updated', id))
+          get().appendBoardActivity(activityEvent(sourceBoardId, 'card.updated', id))
         }
         const count = movedIds.length
         announce(`${count} card${count === 1 ? '' : 's'} moved to ${lanePath(state.lanes, laneId).join(' / ') || 'another lane'}.`)
@@ -2646,7 +2658,7 @@ export const useStore = create<Store>()(
         get().appendBoardActivity(activityEvent(boardId, 'card.created', item.id))
         // A card just made is the card in front: open it and ask its title field for the caret, so
         // the placeholder name can be replaced in one gesture.
-        get().openItem(item.id)
+        get().openItem(item.id, boardId)
         set({ titleFocusItemId: item.id })
         // The creator watches what they made, the same rule the server applies to a token's create.
         if (currentAuthor()) get().setWatching(item.id, true)
@@ -2850,10 +2862,11 @@ export const useStore = create<Store>()(
         })
       },
 
-      duplicateCard: (itemId) => {
+      duplicateCard: (itemId, boardId) => {
         const state = get()
+        const sourceBoardId = boardId ?? state.boardId
         const src = state.items.find((i) => i.id === itemId)
-        const at = placementOn(state.placements, itemId, state.boardId)
+        const at = placementOn(state.placements, itemId, sourceBoardId)
         // No cell, no copy. A card read inside another board's band, or opened from a surface
         // that has no board behind it, has nowhere here to land — and a record put down
         // somewhere nobody chose is worse than a refusal that can be explained.
@@ -2883,7 +2896,7 @@ export const useStore = create<Store>()(
         })
         const placement: Placement = {
           id: uid(),
-          boardId: state.boardId,
+          boardId: sourceBoardId,
           itemId: item.id,
           laneId: at.laneId,
           laneEnteredAt: Date.now(),
@@ -2902,7 +2915,7 @@ export const useStore = create<Store>()(
           { stampDone: false, record: false },
         )
         // A copy is made, not moved: the stream says created, once.
-        get().appendBoardActivity(activityEvent(state.boardId, 'card.created', item.id))
+        get().appendBoardActivity(activityEvent(sourceBoardId, 'card.created', item.id))
         return item.id
       },
 

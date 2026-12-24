@@ -43,6 +43,8 @@ interface Props {
   /** The right-clicked card, for 'Open'. */
   x: number
   y: number
+  /** The board the card was clicked on, when it is a linked band from another board. */
+  boardId?: string
   onClose: () => void
 }
 
@@ -65,11 +67,12 @@ const DATE_REFUSAL = {
  * with a Back rather than a flyout: there is no side to fly out to. Moving leads it there, because
  * moving a card is most of what a phone is for and a drag is the hardest way to do it with a thumb.
  */
-export function CardMenu({ itemIds, x, y, onClose }: Props) {
+export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Props) {
   const items = useStore((s) => s.items)
   const placements = useStore((s) => s.placements)
   const setItemFields = useStore((s) => s.setItemFields)
-  const boardId = useStore((s) => s.boardId)
+  const storeBoardId = useStore((s) => s.boardId)
+  const boardId = contextBoardId ?? storeBoardId
   const duplicateCard = useStore((s) => s.duplicateCard)
   const boards = useStore((s) => s.boards)
   const board = boards.find((b) => b.id === boardId)
@@ -168,7 +171,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
    */
   const moveTo = (laneId: string) => {
     if (single && only) moveCard(only.id, boardId, laneId)
-    else moveCardsToLane(itemIds, laneId)
+    else moveCardsToLane(itemIds, laneId, undefined, boardId)
   }
   // The touch sheet starts a selection with this card, the way Shift+click does on a wide window:
   // a finger has no Shift. A card already in the selection has nothing to start.
@@ -835,7 +838,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
             label="Duplicate"
             hint={cell ? undefined : 'Not in a cell on this board'}
             disabled={!cell}
-            onSelect={() => act(() => duplicateCard(only.id))}
+            onSelect={() => act(() => duplicateCard(only.id, boardId))}
           />
         )}
         <SheetItem
@@ -986,7 +989,7 @@ export function CardMenu({ itemIds, x, y, onClose }: Props) {
             locked card opens nothing, and the store refuses a copy then regardless.) */}
         {single && only && !isInitiativeItem(only, issueTypes) && (
           cell ? (
-            <button className={ITEM} onClick={() => run(() => duplicateCard(only.id))}>
+            <button className={ITEM} onClick={() => run(() => duplicateCard(only.id, boardId))}>
               <span className="shrink-0 text-slate-600">
                 <Copy size={13} />
               </span>

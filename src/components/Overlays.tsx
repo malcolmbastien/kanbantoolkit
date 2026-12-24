@@ -125,6 +125,7 @@ export function Overlays() {
             itemIds={multiSelect.includes(cardMenu.itemId) ? multiSelect : [cardMenu.itemId]}
             x={cardMenu.x}
             y={cardMenu.y}
+            boardId={cardMenu.boardId}
             onClose={closeCardMenu}
           />
         </Suspense>

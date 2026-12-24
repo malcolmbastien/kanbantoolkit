@@ -38,6 +38,7 @@ const LinkBoardDialog = lazy(() =>
  */
 export function ManagementBoard({
   boardId,
+  requestMove,
   cardFlows,
   onAddCard,
   onAddInitiative,
@@ -48,6 +49,7 @@ export function ManagementBoard({
   onOpenBoardSettings,
 }: {
   boardId: string
+  requestMove: (itemId: string, boardId: string, laneId: string, index?: number) => boolean
   cardFlows: Array<{ id: string; name: string }>
   onAddCard: (flowId?: string) => void
   onAddInitiative: () => void
@@ -64,6 +66,7 @@ export function ManagementBoard({
   const selectBoard = useStore((s) => s.selectBoard)
   const editMode = useStore((s) => s.editMode)
   const may = useMay()
+  const editable = may('item.write')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [linkOpen, setLinkOpen] = useState(false)
   const [editingObjectives, setEditingObjectives] = useState(false)
@@ -328,6 +331,9 @@ export function ManagementBoard({
                     onToggle={() => setCollapsed((c) => ({ ...c, [`${collapsedKey}`]: !c[`${collapsedKey}`] }))}
                     color={flowColor(flow, source.band)}
                     icon={flow.icon}
+                    appearanceEditor={
+                      editMode && editable ? <FlowAppearancePicker flow={flow} band={source.band} /> : undefined
+                    }
                     title={
                       <>
                         <BandBadge band={source.band} />
@@ -338,7 +344,11 @@ export function ManagementBoard({
                         <span
                           data-linked-workflow-label
                           className="min-w-0 truncate font-medium text-slate-600"
-                          title={`Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards open and edit here; open the board to move them.`}
+                          title={
+                            flow.kind === 'cards'
+                              ? `Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards move, open and edit here; its lanes are designed in Edit layout.`
+                              : `Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards open and edit here; open the board to move them.`
+                          }
                         >
                           {flowLabel}
                         </span>
@@ -376,7 +386,8 @@ export function ManagementBoard({
                         boardId={source.id}
                         flowId={flow.id}
                         viewedBoardId={board.id}
-                        interactive={false}
+                        interactive={editable}
+                        onMove={requestMove}
                       />
                     ))}
                   </StripScope>

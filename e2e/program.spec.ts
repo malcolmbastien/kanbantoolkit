@@ -1,4 +1,21 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { dragCardTo } from './support'
+
+/** Link Team Atlas's Support cards workflow into the delivery program from Board settings. */
+async function linkSupport(page: Page) {
+  await page.goto('/app?board=b-delivery')
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  const dialog = page.locator('[data-board-settings]')
+  await dialog.getByRole('tab', { name: 'Boards', exact: true }).click()
+  await dialog.locator('[data-settings-workflow="flow-b-atlas-support"] input').check()
+  await dialog.getByRole('button', { name: 'Close board settings' }).click()
+  return page.locator('[data-linked-workflow="flow-b-atlas-support"]')
+}
+
+/** The drop column of one named lane inside a linked workflow band. */
+function linkedLane(band: ReturnType<Page['locator']>, name: string) {
+  return band.locator('[data-lane-cell]').filter({ hasText: name }).last().locator('[data-lane-id]')
+}
 
 test('a programme board names each linked band as another board’s initiatives flow', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
@@ -82,6 +99,77 @@ test('a programme board links a workflow from the foot of the board, in edit mod
   )
 })
 
+test('a linked cards workflow is editable from the program board', async ({ page }) => {
+  const band = await linkSupport(page)
+  await band.scrollIntoViewIfNeeded()
+  await expect(band.locator('[data-card-id="st-reproduce-report"]')).toBeVisible()
+
+  // A card moves between the linked workflow's lanes through the owning board's move seam.
+  const done = await linkedLane(band, 'Done').boundingBox()
+  await dragCardTo(page, 'st-reproduce-report', {
+    x: done!.x + done!.width / 2,
+    y: done!.y + done!.height - 10,
+  })
+  await expect(
+    linkedLane(band, 'Done').locator('[data-card-id="st-reproduce-report"]'),
+  ).toBeVisible()
+
+  // The card menu acts on the source board: its flows and lanes are the team's, not the program's.
+  const queued = band.locator('[data-card-id="st-triage-request"]')
+  await queued.click({ button: 'right' })
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  await menu.getByRole('button', { name: 'Move to lane' }).hover()
+  const flyout = page.locator('[data-card-flyout]')
+  await expect(flyout.getByRole('group', { name: 'Support' })).toBeVisible()
+  await flyout.getByRole('group', { name: 'Support' }).getByRole('button', { name: 'In Progress' }).click()
+  await expect(
+    linkedLane(band, 'In Progress').locator('[data-card-id="st-triage-request"]'),
+  ).toBeVisible()
+
+  // New work can be added from the linked workflow's own Backlog.
+  await band.getByRole('button', { name: 'Add card to Backlog' }).click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('New card')
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(linkedLane(band, 'Backlog').locator('[data-card-id]')).toHaveCount(1)
+  await expect(linkedLane(band, 'Backlog')).toContainText('New card')
+
+  // A card opened from the band uses its own board's fields while staying on the program board.
+  await band.locator('[data-card-id="st-triage-request"]').click()
+  await expect(page.locator('[data-item-panel]')).toContainText('On Team Atlas')
+  await page.locator('[data-item-panel]').getByRole('button', { name: 'Close' }).click()
+
+  // Moves, added work and menu edits survive a reload.
+  await page.reload()
+  const reloaded = page.locator('[data-linked-workflow="flow-b-atlas-support"]')
+  await expect(reloaded.locator('[data-card-id="st-reproduce-report"]')).toBeVisible()
+  await expect(
+    linkedLane(reloaded, 'In Progress').locator('[data-card-id="st-triage-request"]'),
+  ).toBeVisible()
+})
+
+test('a linked cards workflow’s lanes are editable in Edit layout and save to its board', async ({ page }) => {
+  const band = await linkSupport(page)
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await band.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(100)
+
+  // The band's workflow appearance and lane design controls are available here.
+  await expect(band.getByRole('button', { name: 'Support colour:' })).toBeVisible()
+  const backlog = band.locator('[data-lane-cell]').filter({ hasText: 'Backlog' }).last()
+  await backlog.getByRole('button', { name: 'Layout options' }).click()
+  await page.getByRole('menuitem', { name: 'Split into columns', exact: true }).click()
+  await expect(band.getByText('Column 1', { exact: true })).toBeVisible()
+  await expect(band.getByText('Column 2', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  await page.reload()
+  const saved = page.locator('[data-linked-workflow="flow-b-atlas-support"]')
+  await expect(saved.getByText('Column 1', { exact: true })).toBeVisible()
+  await expect(saved.getByText('Column 2', { exact: true })).toBeVisible()
+})
+
 test('the link picker searches boards first, then scopes workflows to the chosen board, and can go back', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
   await page.getByRole('button', { name: 'Edit layout' }).click()
@@ -109,7 +197,7 @@ test('the link picker searches boards first, then scopes workflows to the chosen
   await expect(dialog.locator('[data-link-workflow]')).toHaveCount(0)
 })
 
-test('a programme links a team cards workflow and draws it read-only', async ({ page }) => {
+test('a programme links a team cards workflow and edits it from the band', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
   await page.getByRole('button', { name: 'Edit layout' }).click()
   await page.getByRole('button', { name: 'Link a workflow' }).click()
@@ -125,6 +213,7 @@ test('a programme links a team cards workflow and draws it read-only', async ({ 
   await expect(row).toContainText('Cards flow')
   await row.click()
   await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save' }).click()
 
   const band = page.locator('[data-linked-workflow="flow-b-atlas-support"]')
   await expect(band).toHaveCount(1)
@@ -134,14 +223,16 @@ test('a programme links a team cards workflow and draws it read-only', async ({ 
   await expect(band.locator('[data-card-id="st-reproduce-report"]')).toBeVisible()
   await expect(band.locator('[data-card-id="init-signup-redesign"]')).toHaveCount(0)
 
-  // Cards open in the drawer here; moving them stays on the owning board.
+  // Cards open and edit in the drawer from the band, under the owning board's fields.
   await band.locator('[data-card-id="st-reproduce-report"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
+  await expect(panel).toContainText('On Team Atlas')
   await expect(panel.getByLabel('Title')).toHaveValue('Reproduce the customer report')
   await panel.getByRole('button', { name: 'Close' }).click()
 
   // Unlinking removes only that workflow's band.
+  await page.getByRole('button', { name: 'Edit layout' }).click()
   await band.getByTitle('Unlink this workflow').click()
   await expect(page.locator('[data-linked-workflow="flow-b-atlas-support"]')).toHaveCount(0)
   await expect(page.locator('[data-linked-workflow="flow-b-atlas-initiatives"]')).toHaveCount(1)

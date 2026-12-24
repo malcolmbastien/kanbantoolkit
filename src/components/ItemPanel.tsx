@@ -208,11 +208,12 @@ export function ItemPanel({ itemId }: Props) {
   const askConfirm = useStore((s) => s.askConfirm)
   const boardSurface = useStore(isBoardSurface)
   const addAssignee = useStore((s) => s.addAssignee)
-  const boardId = useStore((s) => s.boardId)
+  const boardId = useStore((s) => s.itemPanelBoardId ?? s.boardId)
+  const viewedBoardId = useStore((s) => s.boardId)
   const flowWindow = useStore((s) => s.flowWindow)
   const metricsFlowId = useStore((s) => s.metricsFlowId)
   const metricsTypeId = useStore((s) => s.metricsTypeId)
-  const portfolioBoard = useStore((s) => portfolioBoardFor(s.boards, s.boardId))
+  const portfolioBoard = useStore((s) => portfolioBoardFor(s.boards, s.itemPanelBoardId ?? s.boardId))
   const onPortfolioBoard = Boolean(portfolioBoard && portfolioBoard.id === boardId)
   const selectBoard = useStore((s) => s.selectBoard)
   const connectionScopeId = useStore((s) => s.connectionScopeId)
@@ -883,7 +884,7 @@ export function ItemPanel({ itemId }: Props) {
    */
   const goTo = (id: string) => {
     const there = boardOf(id)
-    if (there && there.id !== boardId) selectBoard(there.id)
+    if (there && there.id !== viewedBoardId) selectBoard(there.id)
     setView('board')
     close(id)
   }
@@ -895,7 +896,7 @@ export function ItemPanel({ itemId }: Props) {
    */
   const openOrGo = (id: string) => {
     const there = boardOf(id)
-    if (there && there.id !== boardId) goTo(id)
+    if (there && there.id !== viewedBoardId) goTo(id)
     else close(id)
   }
 
@@ -1119,7 +1120,7 @@ export function ItemPanel({ itemId }: Props) {
   useEffect(() => () => void dropLease(itemId), [itemId])
 
   // A board to go to only when it is not the one already in front of us.
-  const somewhereToGo = boardSurface === false || boardOf(item.id)?.id !== boardId
+  const somewhereToGo = boardSurface === false || boardOf(item.id)?.id !== viewedBoardId
   /** How many of a warning's cards are named before the rest are counted. */
   const WARN_CARDS = 4
 
@@ -1688,7 +1689,7 @@ export function ItemPanel({ itemId }: Props) {
       icon: <Copy size={13} aria-hidden />,
       title: canDuplicate ? 'Copy into the same cell, below this one' : duplicateReason,
       disabled: !canDuplicate,
-      onSelect: () => duplicateCard(item.id),
+      onSelect: () => duplicateCard(item.id, boardId),
     })
   }
   if (item.archived) {
@@ -1789,7 +1790,7 @@ export function ItemPanel({ itemId }: Props) {
             )}
             {/* A chip that repeats the board behind the panel says nothing, so it is not drawn.
                 When the card is somewhere else, it is the first thing worth saying. */}
-            {itemBoard && itemBoard.id !== boardId && (
+            {itemBoard && itemBoard.id !== viewedBoardId && (
               <span
                 className="min-w-0 truncate rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-600"
                 title={`This card is on ${itemBoard.name}.`}
