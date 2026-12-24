@@ -390,12 +390,6 @@ export function ManagementBoard({
           </span>,
         )}
 
-        {!portfolio && (
-          <div className="flex items-center gap-1 px-1 text-micro text-slate-600">
-            <Layers size={11} /> Each band is a linked workflow on its own board — its lanes are the team’s own. Cards open and edit here; open the board to move its work or change its flows.
-          </div>
-        )}
-
         {/* A link is part of the board's design, so it is made in Edit layout — at the foot of the
             board, where a team adds a cards flow, rather than in the section header where it
             competed with reading the bands. */}
