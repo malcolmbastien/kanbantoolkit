@@ -143,6 +143,7 @@ describe('initiative health', () => {
     expect(flags[2]).toMatchObject({ label: 'Late start', tone: 'watch' })
     expect(flags[3].label).toBe('Due before target')
     expect(flags[3].why).toContain('falls before its planned finish')
+    expect(flags[3].why).not.toContain('plan would finish')
     expect(flags[4]).toMatchObject({ label: '1 depends on it', tone: 'watch', items: ['dependent'] })
     expect(initiativeHealth('init', graph, NOW).level).toBe('atRisk')
 

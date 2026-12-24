@@ -172,7 +172,7 @@ export function dueBeforeTargetWarning(item: {
     key: 'dueBeforeTarget',
     label: 'Due before target',
     why: early.finish
-      ? `Its due date (${dueDay(item.dueDate)}) falls before its planned finish (${early.target}) — the plan would finish after the promise`
+      ? `Its due date (${dueDay(item.dueDate)}) falls before its planned finish (${early.target})`
       : `Its due date (${dueDay(item.dueDate)}) falls before its planned start (${early.target})`,
     tone: 'watch',
   }

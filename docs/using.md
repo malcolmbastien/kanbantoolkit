@@ -119,10 +119,7 @@ Full and disables the dial.
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
 tag, date created, time in lane, blocked, overdue, due-soon, late start and unowned, plus saved
 sets. The **Filters** control itself opens the drawer and carries no count badge; the drawer
-summary and the board notice say what is filtered. When the board has any applicable saved filter
-(its own, or a shared legacy one), a **Saved filters** control appears beside **Filters**: its
-menu lists them with a check on the one matching the active filters, applies one in a click, and
-its **Manage filters…** item opens the drawer. Saved filters are also applied from their row in
+summary and the board notice say what is filtered. Saved filters are applied from their row in
 the drawer; the row matching the current filters is highlighted with a check and an **Active**
 label. **Clear filters** beside the summary turns the filter off without deleting the saved set.
 Deleting a saved filter is a separate trash action behind confirmation and leaves the active
@@ -465,8 +462,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   the row and is named beside the target dates; an item with only a due date is placed on that day.
   When the promise falls before the plan's finish — or before its only target date when there is no
   end — the diamond carries an amber ring, the block wears an amber outline and the row reads its
-  dates and **due before target** in amber — the plan would finish after the promise. A block too
-  narrow to show its title still carries the outline, and the same words travel in its tooltip.
+  dates and **due before target** in amber. A block too narrow to show its title still carries the
+  outline, and the same words travel in its tooltip.
   The grid is one line per day with the weeks and months a shade stronger. The axis begins on the
   earliest dated work and ends on the latest, so it does not open on blank days before the plan; the
   first and last month headers cover only the days inside that span, and a milestone on the final day

@@ -42,8 +42,7 @@ restores the share. At Mini the four top-level stage columns keep their equal sh
 ## Level of detail
 
 Every board has a **Detail** dial in its secondary bar, beside **New card**, **New initiative**,
-**Edit layout**, **Board settings**, **Activity** and **Filters**, with a **Saved filters** control
-beside **Filters** when the board has an applicable preset: **Mini**, **Compact**,
+**Edit layout**, **Board settings**, **Activity** and **Filters**: **Mini**, **Compact**,
 **Summary** and **Full**. The bar stays on one row when a side drawer narrows the board: the dial
 becomes a button naming the current level, and the reading and design controls fall back to their
 icons with the same tooltip and accessible name; the create buttons keep their words. The **Card**
