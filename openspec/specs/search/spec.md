@@ -52,11 +52,12 @@ workspace knows them, and SHALL NOT show the stored reference markup or target i
 
 ### Requirement: The board Search view groups its filters
 
-The board Search view SHALL keep its filters in one labelled block: a header with **No filters** or
-**Filters active** and **Clear filters** when any is active, seven aligned fields for type, person,
-priority, tag, initiative, age and created, then separate **Stage** and **Signals** groups. The
-header and the phone **Filters** toggle SHALL NOT count active filter categories. On a phone the
-filters SHALL remain folded behind the toggle until opened.
+The board Search view SHALL keep its filters in one labelled block: a header with **No filters**,
+**Filters active**, or **Saved filter: <name>** for a saved match, and **Clear filters**
+when active; seven aligned fields for type, person, priority, tag, initiative, age and created;
+then **Stage** and **Signals** groups. The header and phone **Filters** toggle SHALL name the
+active saved filter without opening its menu and SHALL NOT count categories. On a phone they
+SHALL fold behind the toggle.
 
 #### Scenario: Reading the filters on a wide window
 
@@ -67,14 +68,20 @@ filters SHALL remain folded behind the toggle until opened.
 
 #### Scenario: Narrowing the results
 
-- **WHEN** a person chooses a filter, including applying a saved filter
+- **WHEN** a person chooses a filter without matching a saved set
 - **THEN** the header says **Filters active** and offers **Clear filters**
 - **AND** clearing them restores **No filters** and removes the clear control
+
+#### Scenario: Applying a saved filter
+
+- **WHEN** a person applies a saved filter in Search
+- **THEN** the header and the phone Filters toggle say **Saved filter: <name>** while the Saved filters menu is closed
+- **AND** opening the menu still shows that row marked **Active**
 
 #### Scenario: On a phone
 
 - **WHEN** the Search view opens on a phone
-- **THEN** the filter block stays behind the **Filters** toggle, which says **Filters active** when active
+- **THEN** the filter block stays behind the **Filters** toggle until it is opened
 
 ### Requirement: The Search view's person filter searches the workspace
 

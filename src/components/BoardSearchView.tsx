@@ -203,8 +203,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   }
 
   const filtersOn = hasActiveFilters({ ...filters, text: undefined }) || stage !== 'all'
+  const statusActive = filtersOn || Boolean(activeSaved)
+  const filterStatus = activeSaved
+    ? `Saved filter: ${activeSaved.name}`
+    : filtersOn
+      ? 'Filters active'
+      : 'No filters'
   // On a phone the filters fold behind one row, so the results are what a search shows first. A
-  // filter that is on keeps applying while the block is closed, and the row says how many are on.
+  // filter that is on keeps applying while the block is closed, and the row names any saved set.
   const [filtersOpen, setFiltersOpen] = useState(false)
   const clearEverything = () => {
     clearFilters()
@@ -285,8 +291,13 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           >
             <SlidersHorizontal size={14} aria-hidden className="shrink-0 text-slate-500" />
             Filters
-            <span className={cn('font-normal', filtersOn ? 'text-indigo-700' : 'text-slate-500')}>
-              {filtersOn ? 'Filters active' : 'No filters'}
+            <span
+              data-search-filter-status
+              data-search-active-saved={activeSaved?.name}
+              title={activeSaved?.name}
+              className={cn('min-w-0 truncate font-normal', statusActive ? 'text-indigo-700' : 'text-slate-500')}
+            >
+              {filterStatus}
             </span>
             <ChevronDown size={14} aria-hidden className={cn('ml-auto shrink-0 text-slate-500 transition', filtersOpen && 'rotate-180')} />
           </button>
@@ -302,8 +313,17 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               <SlidersHorizontal size={13} aria-hidden className="text-slate-500" />
               Filters
             </h2>
-            <span className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}>
-              {filtersOn ? 'Filters active' : 'No filters'}
+            <span
+              data-search-filter-status
+              data-search-active-saved={activeSaved?.name}
+              title={activeSaved?.name}
+              className={cn(
+                'inline-flex min-w-0 items-center gap-1 truncate text-micro',
+                statusActive ? 'font-medium text-indigo-700' : 'text-slate-500',
+              )}
+            >
+              {activeSaved && <Bookmark size={11} aria-hidden className="shrink-0" />}
+              <span className="truncate">{filterStatus}</span>
             </span>
             <SearchSavedFilters
               saved={presets}

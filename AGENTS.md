@@ -434,8 +434,9 @@ task-master list            # terminal 2
   Search filter header offers a compact **Saved filters** menu containing the same board and shared
   saved filters through the shared `SavedFiltersSection`, with the same active marker, save and
   delete confirmation as the drawer; the saved list is not a full-width block above the fields.
-  Its header and the phone Filters toggle say **No filters** or **Filters active**, never a count
-  of categories.
+  Its header and the phone Filters toggle say **No filters**, **Filters active**, or
+  **Saved filter: <name>** when a saved set matches, never a count of categories, so the active
+  saved filter is visible without opening its menu.
   **Save current filters** reveals the filter-name field, with Save and Cancel, in both surfaces.
   Saved filters store the current text filter too — the drawer's Text field or Search's query —
   and applying one in Search restores that query (or clears it when the set has none); a text-only

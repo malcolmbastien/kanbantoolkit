@@ -170,8 +170,9 @@ top-bar finder uses. A comment the browser does not hold is asked of the server,
 board's work; a static deployment searches what it has. Archived work stays in the Archive, which has
 its own search — this view reads live work only.
 
-The board's filters narrow the result set in their own labelled block: a header with **No filters**
-or **Filters active** and **Clear filters** when anything is on, a **Saved filters** menu, seven
+The board's filters narrow the result set in their own labelled block: a header with **No filters**,
+**Filters active**, or **Saved filter: <name>** when the current filters match a saved filter, and
+**Clear filters** when anything is on, a **Saved filters** menu, seven
 aligned fields for type, person, priority, tag, initiative, age and created, then separate
 **Stage** and **Signals** rows. Type, Priority, Tag and Initiative open styled lists showing card-type marks,
 priority chevrons and tones, tag colour/icon marks and initiative kind marks (or the Initiative
@@ -186,7 +187,8 @@ filter off without deleting the saved entry. The person field
 searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the
 picker and results capped with a type-to-narrow hint — matching the Card filters drawer.
 **Signals** are blocked, overdue, due soon, late start and unowned. On a phone the whole block
-stays folded behind **Filters** until it is asked for. The table shows the title with a marked excerpt when the hit came from the description, link
+stays folded behind **Filters** until it is asked for; that toggle shows the same status and
+the active saved filter's name without opening the block. The table shows the title with a marked excerpt when the hit came from the description, link
 or comment, then type, status, people, priority, due, created and tags. **Relevance**, **Title** and
 **Newest** sort it; a page holds 50 rows. A row is a way in: the title opens the card in the side
 drawer, and the search stays behind it.

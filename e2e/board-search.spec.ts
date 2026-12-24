@@ -144,7 +144,7 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   await expect(savedPanel).toHaveCount(0)
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
-  await expect(filters).toContainText('Filters active')
+  await expect(filters).toContainText('Saved filter: Bug work')
   await expect(filters).not.toContainText(/\b\d+ filters?\b/)
 
   // The reopened menu marks the applied row active.
@@ -164,7 +164,7 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   // Deleting from Search uses the same confirmation and leaves the active filters alone.
   await savedRow().getByRole('button', { name: 'Bug work', exact: true }).click()
   await expect(savedPanel).toHaveCount(0)
-  await expect(filters).toContainText('Filters active')
+  await expect(filters).toContainText('Saved filter: Bug work')
   await savedButton.click()
   await savedRow().getByRole('button', { name: 'Delete saved filter Bug work' }).click()
   const confirm = page.locator('[data-confirm-dialog]')
@@ -216,7 +216,7 @@ test('a saved filter keeps the Search text alongside the property filters', asyn
     .getByRole('button', { name: 'Signup bugs', exact: true })
     .click()
   await expect(input).toHaveValue('signup')
-  await expect(filters).toContainText('Filters active')
+  await expect(filters).toContainText('Saved filter: Signup bugs')
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
 
@@ -265,7 +265,7 @@ test('a saved filter can be updated from the Search view', async ({ page }) => {
   await row().getByRole('button', { name: 'Billing stories', exact: true }).click()
   await expect(input).toHaveValue('invoice')
   await expect(filters.getByRole('button', { name: 'Filter by type: Bug' })).toBeVisible()
-  await expect(filters).toContainText('Filters active')
+  await expect(filters).toContainText('Saved filter: Billing stories')
 })
 
 test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
