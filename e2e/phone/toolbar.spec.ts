@@ -102,6 +102,32 @@ test('targets', async ({ page }) => {
   expect(await smallTargets(page, { within: '[data-board-toolbar]' })).toEqual([])
 })
 
+test('saved filters open from the toolbar in a menu sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await openAtlas(page)
+  await page.locator('[data-filters-toggle]').tap()
+  const panel = page.locator('[data-panel="filters"]')
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  await panel.getByPlaceholder('Name these filters').fill('Late starters')
+  await panel.getByRole('button', { name: 'Save', exact: true }).tap()
+  await panel.getByRole('button', { name: 'Close', exact: true }).tap()
+
+  const saved = page.locator('[data-saved-filters-toggle]')
+  await expect(saved).toBeVisible()
+  await expect(saved).toHaveAccessibleName('Saved filters')
+  expect(await smallTargets(page, { within: '[data-board-toolbar]' })).toEqual([])
+  const { scroll, client } = await toolbar(page).evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+  expect(scroll).toBeLessThanOrEqual(client)
+  await saved.tap()
+  const sheet = page.getByRole('dialog', { name: 'Saved filters' })
+  await expect(sheet).toBeVisible()
+  const preset = sheet.getByRole('menuitemradio', { name: 'Late starters' })
+  await expect(preset).toHaveAttribute('aria-checked', 'true')
+  await sheet.getByRole('menuitem', { name: /Manage filters/ }).tap()
+  await expect(sheet).toHaveCount(0)
+  await expect(panel).toBeVisible()
+})
+
 test('a program board follows the same rule', async ({ page }) => {
   await openAtlas(page, 'b-lob')
   const box = (await toolbar(page).boundingBox())!

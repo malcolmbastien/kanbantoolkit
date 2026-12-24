@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { addCardTo, openBoard } from './support'
 
 /**
  * A filter is a reading, not always an erasure.
@@ -58,14 +58,27 @@ test('an active filter floats a notice with the shown count and a clear control 
   await expect(page.locator('[data-filter-clear]')).toHaveCount(0)
 })
 
-test('status includes late start, and choices with no active card are dimmed', async ({ page }) => {
+test('choices with no current card stay selectable, can be saved, and still filter status', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Filters' }).click()
+  const panel = page.locator('[data-filters-panel]')
 
-  // A type the board defines but no active card wears stays in the vocabulary, visibly disabled.
-  const epic = page.getByRole('checkbox', { name: 'Epic' })
-  await expect(epic).toBeDisabled()
-  expect(await epic.evaluate((el) => el.closest('label')?.className)).toContain('opacity-40')
+  // A type and a priority the board defines but no active card wears stay selectable, so a
+  // filter can be made for work that has not arrived yet.
+  const epic = panel.getByRole('checkbox', { name: 'Epic' })
+  await expect(epic).toBeEnabled()
+  expect(await epic.evaluate((el) => el.closest('label')?.className)).not.toContain('opacity-40')
+  await epic.check()
+  const low = panel.getByRole('checkbox', { name: 'Low' })
+  await expect(low).toBeEnabled()
+  await low.check()
+  await expect(panel.locator('[data-filter-summary]')).toContainText('0 of')
+  await panel.getByPlaceholder('Name these filters').fill('Future epic low')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  const future = panel.locator('[data-saved-filter]').filter({ hasText: 'Future epic low' })
+  await expect(future).toHaveAttribute('data-saved-filter-active', '')
+  await panel.locator('[data-filter-summary]').getByRole('button', { name: 'Clear filters' }).click()
+  await expect(future).not.toHaveAttribute('data-saved-filter-active', '')
 
   // Late start is a status filter, and the seeded board has one card that carries it.
   const late = page.getByRole('checkbox', { name: /Late start/ })
@@ -175,6 +188,74 @@ test('non-matching cards dim by default, and Hide narrows the board', async ({ p
   await other.click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
   await expect(page.getByLabel('Title')).toHaveValue('Add usage-based billing events')
+})
+
+test('the Saved filters control applies a preset without opening the drawer, and Manage opens it', async ({ page }) => {
+  await openBoard(page)
+  const bar = page.locator('[data-board-toolbar]')
+  await expect(bar.locator('[data-saved-filters-toggle]')).toHaveCount(0)
+
+  await page.locator('[data-filters-toggle]').click()
+  const panel = page.locator('[data-filters-panel]')
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  await panel.getByPlaceholder('Name these filters').fill('Late starters')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByTitle('Close filters').click()
+
+  const savedToggle = bar.getByRole('button', { name: 'Saved filters' })
+  await expect(savedToggle).toBeVisible()
+  await expect(savedToggle).toContainText('Saved filters')
+  await savedToggle.click()
+  const menu = page.locator('[data-saved-filters-menu]')
+  await expect(menu).toBeVisible()
+  const preset = menu.getByRole('menuitemradio', { name: 'Late starters' })
+  await expect(preset).toHaveAttribute('aria-checked', 'true')
+
+  // Escape closes the menu and returns focus to the control.
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(savedToggle).toBeFocused()
+
+  // Clear the active filter, then apply the saved one from the menu.
+  await bar.getByRole('button', { name: 'Clear filters' }).click()
+  await savedToggle.click()
+  await expect(preset).toHaveAttribute('aria-checked', 'false')
+  await preset.click()
+  await expect(menu).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: 'Clear filters' })).toBeVisible()
+
+  // Reopen: the applied preset is checked; Manage filters… opens the Card filters drawer.
+  await savedToggle.click()
+  await expect(preset).toHaveAttribute('aria-checked', 'true')
+  await menu.getByRole('menuitem', { name: /Manage filters/ }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(panel).toBeVisible()
+
+  // A preset belongs to its board: Team Nova does not show Team Atlas' button.
+  await page.goto('/app?board=b-nova')
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+  await expect(page.locator('[data-saved-filters-toggle]')).toHaveCount(0)
+})
+
+test('date created filters by age since the card was made', async ({ page }) => {
+  await openBoard(page)
+  // A new card is created now; seeded work on the board is older than a week.
+  await addCardTo(page, 'Backlog')
+  const fresh = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last()
+  await expect(fresh).toBeVisible()
+  await page.getByRole('button', { name: 'Filters' }).click()
+  const panel = page.locator('[data-filters-panel]')
+  await panel.getByRole('button', { name: '7+ days old' }).click()
+  await expect(fresh).toHaveAttribute('data-filter-dimmed', '')
+  const old = page.locator('[data-card-id="st-signup-rebuild"]')
+  await expect(old).not.toHaveAttribute('data-filter-dimmed', '')
+  await expect(panel.locator('[data-filter-summary]')).toContainText('cards match')
+  // Saving it keeps the created choice; the preset is available from the quick menu.
+  await panel.getByPlaceholder('Name these filters').fill('Older than a week')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Older than a week' })).toHaveAttribute('data-saved-filter-active', '')
+  await page.getByTitle('Close filters').click()
+  await expect(page.locator('[data-saved-filters-toggle]')).toBeVisible()
 })
 
 test('an active saved filter is clearly marked and can be cleared without deleting it', async ({ page }) => {

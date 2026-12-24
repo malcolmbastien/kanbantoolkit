@@ -4215,13 +4215,14 @@ describe('saved filters', () => {
   beforeEach(() => resetToFixture())
 
   it('saves the active set, replaces the live filters on apply, and clears without residue', () => {
-    s().setFilters({ blocked: true, text: ' onboarding ' })
+    s().setFilters({ blocked: true, text: ' onboarding ', minCreatedDays: 14 })
     s().saveFilter('Blocked onboarding')
     const saved = s().savedFilters[0]
     // The name is trimmed, the text query normalised on the way in.
     expect(saved.name).toBe('Blocked onboarding')
     expect(saved.filters.blocked).toBe(true)
     expect(saved.filters.text).toBe('onboarding')
+    expect(saved.filters.minCreatedDays).toBe(14)
     // Editing the live filters must never write into the past.
     s().setFilters({ overdue: true })
     expect(saved.filters.overdue).toBe(false)
@@ -4232,6 +4233,7 @@ describe('saved filters', () => {
     const f = s().filters
     expect(f.blocked).toBe(true)
     expect(f.text).toBe('onboarding')
+    expect(f.minCreatedDays).toBe(14)
     // A full replacement, not a merge: the overdue toggle that came after saving is gone.
     expect(f.overdue).toBe(false)
     expect(f.priorities).toEqual([])

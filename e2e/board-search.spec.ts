@@ -66,9 +66,9 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   await expect(filters.getByRole('heading', { name: 'Filters' })).toBeVisible()
   await expect(filters).toContainText('No filters')
 
-  // The six fields share one equal-width row on a wide window.
+  // The seven fields share one equal-width row on a wide window.
   const selects = filters.locator('select[aria-label^="Filter by"]')
-  await expect(selects).toHaveCount(6)
+  await expect(selects).toHaveCount(7)
   const boxes = await selects.evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect()
@@ -96,6 +96,12 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   await clear.click()
   await expect(filters).toContainText('No filters')
   await expect(clear).toHaveCount(0)
+
+  // The Created field applies the same date-created filter and counts it once.
+  await page.getByLabel('Filter by created').selectOption('7')
+  await expect(filters).toContainText('1 filter')
+  await filters.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(filters).toContainText('No filters')
 })
 
 test('the global finder hands its words to the board search, and history restores them', async ({ page }) => {

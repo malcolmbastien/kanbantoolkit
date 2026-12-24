@@ -42,7 +42,8 @@ restores the share. At Mini the four top-level stage columns keep their equal sh
 ## Level of detail
 
 Every board has a **Detail** dial in its secondary bar, beside **New card**, **New initiative**,
-**Edit layout**, **Board settings**, **Activity** and **Filters**: **Mini**, **Compact**,
+**Edit layout**, **Board settings**, **Activity** and **Filters**, with a **Saved filters** control
+beside **Filters** when the board has an applicable preset: **Mini**, **Compact**,
 **Summary** and **Full**. The bar stays on one row when a side drawer narrows the board: the dial
 becomes a button naming the current level, and the reading and design controls fall back to their
 icons with the same tooltip and accessible name; the create buttons keep their words. The **Card**
@@ -164,8 +165,9 @@ board's work; a static deployment searches what it has. Archived work stays in t
 its own search — this view reads live work only.
 
 The board's filters narrow the result set in their own labelled block: a header naming the active
-count and **Clear filters** when anything is on, six aligned fields for type, person (including
-**Unassigned**), priority, tag, initiative and age, then separate **Stage** and **Signals** rows.
+count and **Clear filters** when anything is on, seven aligned fields for type, person (including
+**Unassigned**), priority, tag, initiative, age and created, then separate **Stage** and
+**Signals** rows.
 **Signals** are blocked, overdue, due soon, late start and unowned. On a phone the whole block
 stays folded behind **Filters** until it is asked for. The table shows the title with a marked excerpt when the hit came from the description, link
 or comment, then type, status, people, priority, due, created and tags. **Relevance**, **Title** and

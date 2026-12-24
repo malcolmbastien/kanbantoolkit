@@ -3,9 +3,8 @@ import { PANEL_LAYER, PanelClose, usePanelLayer } from './item-panel/parts'
 import { boardInitiatives, boardTags, cardTypes, initiativeTypeId, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import { lineageOf, statusOf, type Graph } from '@/domain/derive'
 import { effectiveStage } from '@/domain/lanes'
-import { lateStartDay } from '@/domain/due'
 import { cardsFlows } from '@/domain/flows'
-import { ageDays, hasActiveFilters, initiativeScope, isDueSoon, isOverdue, matchesFilters, sameFilters, type SavedFilter } from '@/domain/filters'
+import { ageDays, hasActiveFilters, initiativeScope, matchesFilters, sameFilters, savedFiltersForBoard, type SavedFilter } from '@/domain/filters'
 import { PRIORITY_META, PRIORITY_ORDER, type Priority } from './PriorityBadge'
 import { chipColors } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -14,6 +13,9 @@ import { useStore } from '@/store'
 import { useRef, useState } from 'react'
 import type { Item, Tag } from '@/domain/types'
 import { VocabularyMark } from './TypeIcon'
+
+const OPTION_CLS =
+  'flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11'
 
 /**
  * The board filter panel — a right-side panel (like the item panel) with a few
@@ -70,48 +72,14 @@ export function FilterPanel() {
   ).length
   const users = useStore((s) => s.users)
 
-  // What each choice would find among the cards this board actually carries. A choice with no
-  // active card stays visible but dimmed, so a reader can see the vocabulary without being offered
-  // a filter that can only empty the board. Assignees are the exception: only people already on
-  // this board's work are listed, because the whole directory would be noise.
-  const typeCounts = new Map<string, number>()
-  const priorityCounts = new Map<string, number>()
-  const tagCounts = new Map<string, number>()
-  const assigneeCounts = new Map<string, number>()
-  const ageCounts = new Map<number, number>()
-  let blockedCount = 0
-  let overdueCount = 0
-  let dueSoonCount = 0
-  let lateStartCount = 0
-  let unassignedCount = 0
-  let unownedCount = 0
-  for (const info of cardInfo) {
-    const { item } = info
-    typeCounts.set(item.typeId, (typeCounts.get(item.typeId) ?? 0) + 1)
-    if (item.priority) priorityCounts.set(item.priority, (priorityCounts.get(item.priority) ?? 0) + 1)
-    for (const tagId of item.tagIds ?? []) tagCounts.set(tagId, (tagCounts.get(tagId) ?? 0) + 1)
-    const assignees = item.assignees ?? []
-    if (assignees.length === 0) unassignedCount += 1
-    for (const id of assignees) assigneeCounts.set(id, (assigneeCounts.get(id) ?? 0) + 1)
-    if (item.blocked) blockedCount += 1
-    if (isOverdue(item, info.resolved, now)) overdueCount += 1
-    if (isDueSoon(item, info.resolved, now)) dueSoonCount += 1
-    if (lateStartDay(item.targetStartDate, info.stage, now)) lateStartCount += 1
-    if (info.stage === 'inProgress' && assignees.length === 0) unownedCount += 1
-    if (info.age !== undefined) {
-      for (const days of [7, 14, 30]) if (info.age >= days) ageCounts.set(days, (ageCounts.get(days) ?? 0) + 1)
-    }
-  }
-  const assignedHere = users.filter((u) => (assigneeCounts.get(u.id) ?? 0) > 0)
-  const optionCls = (available: boolean) =>
-    cn(
-      'flex items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 pointer-coarse:min-h-11',
-      available ? 'cursor-pointer hover:bg-slate-50' : 'cursor-not-allowed opacity-40',
-    )
+  // Options are the board's vocabulary, not a snapshot of matches: every choice stays selectable
+  // even when no card currently carries it, so a saved filter can be built for work that has not
+  // arrived yet. The assignee list names everyone in the workspace, with Unassigned alongside.
+  const people = [...users].sort((a, b) => a.name.localeCompare(b.name))
 
   // A board's own presets, plus any saved before presets belonged to a board — those stay
   // available everywhere rather than being claimed for one board after the fact.
-  const presets = savedFilters.filter((s) => !s.boardId || s.boardId === boardId)
+  const presets = savedFiltersForBoard(savedFilters, boardId)
 
   // The initiatives this board's cards roll up to, with how many cards each holds, so the
   // choice shows what it will narrow to before it is made.
@@ -134,7 +102,7 @@ export function FilterPanel() {
   })()
 
   // A board's own tags are the vocabulary; tags carried by its work are included too, so a tag
-  // defined elsewhere but worn here can still narrow. Zero-use tags stay visible and dimmed.
+  // defined elsewhere but worn here can still narrow. Every choice stays selectable.
   const tagsHere = (() => {
     const found = new Map<string, Tag>()
     for (const tag of boardTags(boards.find((b) => b.id === boardId))) found.set(tag.id, tag)
@@ -269,15 +237,9 @@ export function FilterPanel() {
           <div className="space-y-1">
             {types.map((t) => {
               const on = filters.typeIds.includes(t.id)
-              const count = typeCounts.get(t.id) ?? 0
-              const available = count > 0 || on
               return (
-                <label
-                  key={t.id}
-                  title={available ? undefined : 'No active card has this type'}
-                  className={optionCls(available)}
-                >
-                  <input type="checkbox" checked={on} disabled={!available} onChange={() => toggleFilterType(t.id)} />
+                <label key={t.id} className={OPTION_CLS}>
+                  <input type="checkbox" checked={on} onChange={() => toggleFilterType(t.id)} />
                   {t.id === NONE_TYPE_ID ? (
                     <Minus size={13} className="shrink-0 text-slate-400" />
                   ) : (
@@ -303,7 +265,7 @@ export function FilterPanel() {
               >
                 <option value="">Any initiative</option>
                 {initiativesHere.map((i) => (
-                  <option key={i.id} value={i.id} disabled={i.count === 0 && filters.initiativeId !== i.id}>
+                  <option key={i.id} value={i.id}>
                     {i.name} ({i.count})
                   </option>
                 ))}
@@ -316,7 +278,7 @@ export function FilterPanel() {
         <section>
           <SectionLabel>Assignee</SectionLabel>
           <div className="space-y-1">
-            {assignedHere.map((u) => {
+            {people.map((u) => {
               const on = filters.assigneeIds.includes(u.id)
               return (
                 <label key={u.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11">
@@ -335,20 +297,16 @@ export function FilterPanel() {
             })}
             {/* "No one" is a pseudo-entry in the same list, not a separate switch: one concept,
                 one control — and it composes, so picking a person and it shows both. */}
-            <label
-              title={unassignedCount > 0 || filters.unassigned ? undefined : 'Every active card has an owner'}
-              className={optionCls(unassignedCount > 0 || filters.unassigned)}
-            >
+            <label className={OPTION_CLS}>
               <input
                 type="checkbox"
                 checked={filters.unassigned}
-                disabled={unassignedCount === 0 && !filters.unassigned}
                 onChange={(e) => setFilters({ unassigned: e.target.checked })}
               />
               <span className="flex-1 italic text-slate-600">Unassigned</span>
             </label>
           </div>
-          <p className="mt-1 text-micro text-slate-600">Only people already on this board are listed. Unassigned adds to the people picked.</p>
+          <p className="mt-1 text-micro text-slate-600">Everyone in the workspace is listed. Unassigned adds to the people picked.</p>
         </section>
 
         <section>
@@ -356,19 +314,12 @@ export function FilterPanel() {
           <div className="space-y-1">
             {PRIORITY_ORDER.map((p) => {
               const on = filters.priorities.includes(p)
-              const count = priorityCounts.get(p) ?? 0
-              const available = count > 0 || on
               const { label, icon: Icon, dot } = PRIORITY_META[p as Priority]
               return (
-                <label
-                  key={p}
-                  title={available ? undefined : 'No active card has this priority'}
-                  className={optionCls(available)}
-                >
+                <label key={p} className={OPTION_CLS}>
                   <input
                     type="checkbox"
                     checked={on}
-                    disabled={!available}
                     onChange={() =>
                       setFilters({ priorities: on ? filters.priorities.filter((x) => x !== p) : [...filters.priorities, p] })
                     }
@@ -390,18 +341,11 @@ export function FilterPanel() {
             <div className="space-y-1">
               {tagsHere.map((t) => {
                 const on = filters.tagIds.includes(t.id)
-                const count = tagCounts.get(t.id) ?? 0
-                const available = count > 0 || on
                 return (
-                  <label
-                    key={t.id}
-                    title={available ? undefined : 'No active card carries this tag'}
-                    className={optionCls(available)}
-                  >
+                  <label key={t.id} className={OPTION_CLS}>
                     <input
                       type="checkbox"
                       checked={on}
-                      disabled={!available}
                       onChange={() =>
                         setFilters({ tagIds: on ? filters.tagIds.filter((x) => x !== t.id) : [...filters.tagIds, t.id] })
                       }
@@ -423,20 +367,38 @@ export function FilterPanel() {
         </section>
 
         <section>
+          <SectionLabel>Date created</SectionLabel>
+          <div className="flex flex-wrap gap-1">
+            {[undefined, 7, 14, 30].map((d) => {
+              const on = filters.minCreatedDays === d
+              return (
+                <button
+                  key={String(d)}
+                  onClick={() => setFilters({ minCreatedDays: d })}
+                  className={cn(
+                    'cursor-pointer rounded-lg border px-2 py-1 text-meta font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-3',
+                    on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                  )}
+                >
+                  {d === undefined ? 'Any time' : `${d}+ days old`}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-1 text-micro text-slate-600">Age is days since the card was created.</p>
+        </section>
+
+        <section>
           <SectionLabel>Time in lane</SectionLabel>
           <div className="flex flex-wrap gap-1">
             {[undefined, 7, 14, 30].map((d) => {
               const on = filters.minAgeDays === d
-              const available = d === undefined || (ageCounts.get(d) ?? 0) > 0 || on
               return (
                 <button
                   key={String(d)}
-                  disabled={!available}
-                  title={available ? undefined : 'No active card is that old in its lane'}
                   onClick={() => setFilters({ minAgeDays: d })}
                   className={cn(
-                    'rounded-lg border px-2 py-1 text-meta font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-3',
-                    available ? 'cursor-pointer' : 'cursor-not-allowed opacity-40',
+                    'cursor-pointer rounded-lg border px-2 py-1 text-meta font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-3',
                     on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
                   )}
                 >
@@ -453,41 +415,11 @@ export function FilterPanel() {
         <section>
           <SectionLabel>Status</SectionLabel>
           <div className="space-y-1">
-            <ToggleRow
-              label="Blocked"
-              hint="explicitly blocked cards"
-              checked={filters.blocked}
-              disabled={blockedCount === 0 && !filters.blocked}
-              onChange={(v) => setFilters({ blocked: v })}
-            />
-            <ToggleRow
-              label="Overdue"
-              hint="past due date, not done"
-              checked={filters.overdue}
-              disabled={overdueCount === 0 && !filters.overdue}
-              onChange={(v) => setFilters({ overdue: v })}
-            />
-            <ToggleRow
-              label="Due soon"
-              hint="due date within a week, not done"
-              checked={filters.dueSoon}
-              disabled={dueSoonCount === 0 && !filters.dueSoon}
-              onChange={(v) => setFilters({ dueSoon: v })}
-            />
-            <ToggleRow
-              label="Late start"
-              hint="planned start passed, not begun"
-              checked={filters.lateStart}
-              disabled={lateStartCount === 0 && !filters.lateStart}
-              onChange={(v) => setFilters({ lateStart: v })}
-            />
-            <ToggleRow
-              label="Unowned"
-              hint="in progress with no owner"
-              checked={filters.unowned}
-              disabled={unownedCount === 0 && !filters.unowned}
-              onChange={(v) => setFilters({ unowned: v })}
-            />
+            <ToggleRow label="Blocked" hint="explicitly blocked cards" checked={filters.blocked} onChange={(v) => setFilters({ blocked: v })} />
+            <ToggleRow label="Overdue" hint="past due date, not done" checked={filters.overdue} onChange={(v) => setFilters({ overdue: v })} />
+            <ToggleRow label="Due soon" hint="due date within a week, not done" checked={filters.dueSoon} onChange={(v) => setFilters({ dueSoon: v })} />
+            <ToggleRow label="Late start" hint="planned start passed, not begun" checked={filters.lateStart} onChange={(v) => setFilters({ lateStart: v })} />
+            <ToggleRow label="Unowned" hint="in progress with no owner" checked={filters.unowned} onChange={(v) => setFilters({ unowned: v })} />
           </div>
         </section>
 
@@ -500,24 +432,16 @@ function ToggleRow({
   label,
   hint,
   checked,
-  disabled = false,
   onChange,
 }: {
   label: string
   hint: string
   checked: boolean
-  disabled?: boolean
   onChange: (v: boolean) => void
 }) {
   return (
-    <label
-      title={disabled ? 'No active card carries this state' : undefined}
-      className={cn(
-        'flex items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 pointer-coarse:min-h-11',
-        disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:bg-slate-50',
-      )}
-    >
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className="flex-1 text-slate-700">
         {label}
         <span className="ml-1 text-micro text-slate-600">{hint}</span>

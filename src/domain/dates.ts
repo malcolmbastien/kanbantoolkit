@@ -42,6 +42,12 @@ export function ageDays(placement: Placement | undefined, now = Date.now()): num
   return Math.floor((now - placement.laneEnteredAt) / 86_400_000)
 }
 
+/** How many whole days ago a card was created — or undefined when it carries no usable stamp. */
+export function createdAgeDays(item: Pick<Item, 'createdAt'>, now = Date.now()): number | undefined {
+  if (!Number.isFinite(item.createdAt)) return undefined
+  return Math.floor((now - item.createdAt) / 86_400_000)
+}
+
 /**
  * A card is overdue when the day it is due is in the past and it isn't resolved.
  *

@@ -117,16 +117,22 @@ remembered in this browser per board. It changes only the drawing. **Edit layout
 Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
-tag, age, blocked, overdue, due-soon, late start and unowned, plus saved sets. The **Filters**
-control itself opens the drawer and carries no count badge; the drawer summary and the board notice
-say what is filtered. Saved filters are applied from their row; the row matching the current
-filters is highlighted with a check and an **Active** label. **Clear filters** beside the summary
-turns the filter off without deleting the saved set. Deleting a saved filter is a separate trash
-action behind confirmation and leaves the active filters alone. The filters narrow the
-cards workflow only; the initiatives and external-dependency workflows stay whole as context and say
-**Not filtered** in their headers while a filter is active. Choices with no active card on this board
-stay visible but dimmed; the assignee list is the exception and names only people already on this board’s work. At
-the top, **Filter mode** chooses what
+tag, date created, time in lane, blocked, overdue, due-soon, late start and unowned, plus saved
+sets. The **Filters** control itself opens the drawer and carries no count badge; the drawer
+summary and the board notice say what is filtered. When the board has any applicable saved filter
+(its own, or a shared legacy one), a **Saved filters** control appears beside **Filters**: its
+menu lists them with a check on the one matching the active filters, applies one in a click, and
+its **Manage filters…** item opens the drawer. Saved filters are also applied from their row in
+the drawer; the row matching the current filters is highlighted with a check and an **Active**
+label. **Clear filters** beside the summary turns the filter off without deleting the saved set.
+Deleting a saved filter is a separate trash action behind confirmation and leaves the active
+filters alone. The filters narrow the cards workflow only; the initiatives and external-dependency
+workflows stay whole as context and say **Not filtered** in their headers while a filter is
+active. Every choice the board defines stays selectable even when no current card matches it —
+card types, initiatives, priorities, tags, statuses, date created and time-in-lane thresholds, and
+every workspace person — so a saved filter can be made for work that has not arrived yet. **Date
+created** filters by age since the card was made: Any time, 7+ days old, 14+ days old or 30+ days
+old. At the top, **Filter mode** chooses what
 happens to the cards outside the filter. **Dim** is the default: they stay in their lanes and recede
 visually as context only — they cannot be opened, dragged, selected, focused, right-clicked or
 ticked until the filter is cleared or they match; counts and WIP continue to describe the whole

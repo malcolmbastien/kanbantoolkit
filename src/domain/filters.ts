@@ -1,10 +1,10 @@
 import { descendants, type Graph } from './derive'
 import { lateStartDay } from './due'
 import { subtreeIds } from './lanes'
-import { ageDays, isDueSoon, isOverdue } from './dates'
+import { ageDays, createdAgeDays, isDueSoon, isOverdue } from './dates'
 import type { Item, Lane, Placement, Stage } from './types'
 
-export { ageDays, DUE_SOON_DAYS, isDueSoon, isOverdue, parseDay, STALE_AFTER_DAYS } from './dates'
+export { ageDays, createdAgeDays, DUE_SOON_DAYS, isDueSoon, isOverdue, parseDay, STALE_AFTER_DAYS } from './dates'
 
 /**
  * Card filters for the board view. Filters combine with AND across categories
@@ -42,6 +42,8 @@ export interface CardFilters {
   initiativeId?: string
   /** Only cards that have sat in their lane at least this many days. Undefined = any age. */
   minAgeDays?: number
+  /** Only cards created at least this many days ago. Undefined = any age since creation. */
+  minCreatedDays?: number
   /** Only cards whose title or description contains this text. Undefined/empty = any card. */
   text?: string
 }
@@ -108,6 +110,7 @@ export function activeFilterCount(f: CardFilters): number {
     (f.tagIds.length > 0 ? 1 : 0) +
     (f.initiativeId !== undefined ? 1 : 0) +
     (f.minAgeDays !== undefined ? 1 : 0) +
+    (f.minCreatedDays !== undefined ? 1 : 0) +
     // An all-whitespace query narrows nothing, so it counts as nothing either.
     ((f.text ?? '').trim() ? 1 : 0)
   )
@@ -153,6 +156,11 @@ export function matchesFilters(
   if (f.tagIds.length > 0 && !f.tagIds.some((id) => (item.tagIds ?? []).includes(id))) return false
   // An age filter excludes cards whose age is unknown, rather than pretending they are old.
   if (f.minAgeDays !== undefined && (age === undefined || age < f.minAgeDays)) return false
+  // Date created counts from the card's own creation stamp, wherever it sits today.
+  if (f.minCreatedDays !== undefined) {
+    const created = createdAgeDays(item, now)
+    if (created === undefined || created < f.minCreatedDays) return false
+  }
   // Text looks in the title and the description, case-insensitively. Whitespace alone
   // narrows nothing.
   const text = (f.text ?? '').trim().toLowerCase()
@@ -164,8 +172,8 @@ export function matchesFilters(
  * Read a `?filters=` parameter, so a narrowed board can be linked.
  *
  * Tokens are comma-separated: `blocked`, `overdue`, `unassigned`, and then the dimensions
- * that carry a value — `priority:urgent`, `assignee:<userId>`, `age:7`. An unknown token is
- * ignored rather than guessed at, and a malformed value is dropped rather than defaulted.
+ * that carry a value — `priority:urgent`, `assignee:<userId>`, `age:7`, `created:7`. An unknown
+ * token is ignored rather than guessed at, and a malformed value is dropped rather than defaulted.
  */
 export function filtersFromParam(param: string | null): CardFilters | undefined {
   if (!param) return undefined
@@ -191,6 +199,9 @@ export function filtersFromParam(param: string | null): CardFilters | undefined 
     } else if (key === 'age' && rawValue) {
       const days = Number(rawValue)
       if (Number.isFinite(days) && days > 0) next.minAgeDays = days
+    } else if (key === 'created' && rawValue) {
+      const days = Number(rawValue)
+      if (Number.isFinite(days) && days > 0) next.minCreatedDays = days
     }
   }
   return next
@@ -212,6 +223,14 @@ export interface SavedFilter {
   filters: CardFilters
 }
 
+/**
+ * The saved filters that apply to one board: its own presets plus any saved before presets
+ * belonged to a board, which stay shared everywhere.
+ */
+export function savedFiltersForBoard(saved: SavedFilter[], boardId: string): SavedFilter[] {
+  return saved.filter((s) => !s.boardId || s.boardId === boardId)
+}
+
 /** Whether two filter sets would narrow the board the same way, whatever order they were built in. */
 export function sameFilters(a: CardFilters, b: CardFilters): boolean {
   const set = (ids: string[]) => [...ids].sort().join()
@@ -224,6 +243,7 @@ export function sameFilters(a: CardFilters, b: CardFilters): boolean {
     a.unassigned === b.unassigned &&
     (a.unowned === true) === (b.unowned === true) &&
     a.minAgeDays === b.minAgeDays &&
+    a.minCreatedDays === b.minCreatedDays &&
     a.initiativeId === b.initiativeId &&
     set(a.typeIds) === set(b.typeIds) &&
     set(a.assigneeIds) === set(b.assigneeIds) &&

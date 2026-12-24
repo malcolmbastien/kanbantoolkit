@@ -416,7 +416,16 @@ task-master list            # terminal 2
   filter drawer a saved filter matching the active filters is highlighted with a check and an
   **Active** label; the summary's **Clear filters** deactivates the filter without deleting saved
   entries, while deleting a saved entry is a trash action behind confirmation that never clears the
-  active filters.
+  active filters. A **Saved filters** control sits immediately beside **Filters** whenever the
+  current board has an applicable preset (its own plus legacy shared boardless ones, via
+  `savedFiltersForBoard`); it opens an anchored menu on wide and a menu sheet on a phone, checks
+  the matching preset (`sameFilters`), applies a set and closes, and offers **Manage filters…** to
+  open the drawer without duplicating save/delete UI. It carries no count badge. Card filter
+  choices stay selectable even when no current card matches them — types, initiatives, priorities,
+  tags, statuses, Date created and Time in lane buckets, and every workspace person plus
+  Unassigned — so a preset can be saved for future work. **Date created** filters by whole days
+  since `Item.createdAt` (`minCreatedDays`, `createdAgeDays`, link token `created:<days>`) and
+  Search exposes the same Created choice.
 - **Placement is explicit**: a card's board + cell is a `Placement` record (one per board).
 - **Boards show initiatives**: a board's flow renders items of the **Initiative** issue type,
   placed by rollup (card children are drill-in). **Only a board that renders cards flows makes

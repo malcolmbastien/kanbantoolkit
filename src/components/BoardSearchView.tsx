@@ -83,7 +83,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     () => boardInitiatives(graph, boardId, issueTypes).sort((a, b) => a.title.localeCompare(b.title)),
     [boardId, graph, issueTypes],
   )
-  const assignedHere = users.filter((user) => boardItems.some((item) => (item.assignees ?? []).includes(user.id)))
+  const people = [...users].sort((a, b) => a.name.localeCompare(b.name))
   const tagsHere = [...new Map(boardItems.flatMap((item) => tagsOf(boards, item)).map((tag) => [tag.id, tag])).values()].sort(
     (a, b) => a.name.localeCompare(b.name),
   )
@@ -286,7 +286,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               </button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-7">
             <FilterSelect
               label="Type"
               value={filters.typeIds.length > 1 ? '__many__' : filters.typeIds[0] ?? ''}
@@ -311,7 +311,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 { value: '', label: 'Anyone' },
                 ...(filters.assigneeIds.length > 1 ? [{ value: '__many__', label: `${filters.assigneeIds.length} people` }] : []),
                 { value: '__unassigned__', label: 'Unassigned' },
-                ...assignedHere.map((user) => ({ value: user.id, label: user.name })),
+                ...people.map((user) => ({ value: user.id, label: user.name })),
               ]}
             />
             <FilterSelect
@@ -355,6 +355,17 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 { value: '7', label: '7+ days' },
                 { value: '14', label: '14+ days' },
                 { value: '30', label: '30+ days' },
+              ]}
+            />
+            <FilterSelect
+              label="Created"
+              value={filters.minCreatedDays === undefined ? '' : String(filters.minCreatedDays)}
+              onValue={(value) => setFilters({ minCreatedDays: value ? Number(value) : undefined })}
+              options={[
+                { value: '', label: 'Any time' },
+                { value: '7', label: '7+ days old' },
+                { value: '14', label: '14+ days old' },
+                { value: '30', label: '30+ days old' },
               ]}
             />
           </div>

@@ -5,6 +5,7 @@ import { BoardCanvas } from './BoardCanvas'
 import { ActiveFilterNotice } from './ActiveFilterNotice'
 import { DetailButton, DetailDial } from './DetailDial'
 import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
+import { SavedFiltersMenu } from './SavedFiltersMenu'
 import { Sheet, SheetItem } from './Sheet'
 import { ConnectionsLinks } from './ConnectionsLinks'
 import { InlineEdit } from './InlineEdit'
@@ -235,6 +236,7 @@ export function BoardView({
             </>
           )}
           <DetailButton boardId={boardId} editMode={editMode} />
+          <SavedFiltersMenu boardId={boardId} showLabel={!phone} disabled={editMode} />
           <button
             type="button"
             onClick={toggleFilters}
@@ -325,6 +327,7 @@ export function BoardView({
           >
             <Activity size={12} aria-hidden /> {barMode !== 'icons' && <span>Activity</span>}
           </button>
+          <SavedFiltersMenu boardId={boardId} showLabel={barMode !== 'icons'} disabled={editMode} />
           <button
             onClick={toggleFilters}
             data-filters-toggle
