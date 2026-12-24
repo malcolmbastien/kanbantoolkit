@@ -50,6 +50,11 @@ and **Initiative** create buttons lead with a prominent plus icon as the add cue
 naming what is added and no separate subject glyph. On a wide window the compact button opens a
 small anchored menu of the four levels, not a full-width sheet.
 
+**Filters** is a split control in that bar: its main button opens the filter drawer with no count
+badge, and its embedded chevron opens a **Quick filters** menu for blocked, overdue, due soon, late
+start and unowned. Quick choices toggle the same status filters as the drawer and keep the menu
+open for several; Escape, an outside click or opening the drawer closes it.
+
 On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `4px` saturated
 cap in the type's colour over a tinted strip (`28px` at Full, tighter at `24px` for Summary) with
 its optional `15px` icon and `11px` bold uppercase name on the left, and its status and priority

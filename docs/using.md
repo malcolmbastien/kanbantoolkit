@@ -121,8 +121,13 @@ Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
 tag, date created, last updated, time in lane, blocked, overdue, due-soon, late start and unowned,
-plus saved sets. The **Filters** control itself opens the drawer and carries no count badge. With no filter
-active the drawer shows no card-count summary. When a filter is active, a pinned active-filter bar
+plus saved sets. The **Filters** control is a split control: its main button opens the drawer and
+carries no count badge, while the chevron embedded beside it opens a **Quick filters** menu of the
+common status filters — **Blocked**, **Overdue**, **Due soon**, **Late start** and **Unowned**.
+Each item is checkable and uses the same filter state as the drawer; toggling one applies it and
+keeps the menu open for another, while Escape, an outside click, scrolling or opening the drawer
+closes the menu. Opening Quick filters from an open filter drawer closes the drawer first. With no
+filter active the drawer shows no card-count summary. When a filter is active, a pinned active-filter bar
 in the drawer header names the matching saved filter (or **Filters active**), states how many
 cards match (and how many are dimmed in Dim mode), and offers **Clear filters**; it stays visible
 while the drawer body scrolls. Saved filters are applied from their row in the drawer or the
@@ -240,7 +245,9 @@ head.
 The board's own actions live just below, in its **secondary bar**: **New card** (with its workflow
 chooser when the board has more than one cards flow), **New initiative**, **Edit layout** and
 **Board settings** sit beside **Detail**, **Connections**, **Activity** and **Filters** (a
-portfolio board omits **Connections**). In
+portfolio board omits **Connections**). **Filters** carries a chevron inside the control for a
+quick menu of the common status filters — blocked, overdue, due soon, late start and unowned —
+beside the main button that opens the filter drawer. In
 **Edit layout**, **Save** and **Cancel** replace them there. The create buttons keep their words
 instead of shrinking to icons and lead with a prominent plus icon as the add cue, with **Card**
 and **Initiative** naming what is added. Every action shares

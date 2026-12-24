@@ -9,7 +9,7 @@ import { addCardTo, addExtraPeople, openBoard } from './support'
  */
 test('a filter is cleared from the sub-nav without losing the board', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await page.getByPlaceholder(/Title or description contains/).fill('Migrate')
   await page.getByTitle('Close filters').click()
 
@@ -20,6 +20,95 @@ test('a filter is cleared from the sub-nav without losing the board', async ({ p
   await expect(bar.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
   await expect(page.locator('[data-filter-notice]')).toHaveCount(0)
   await expect(page.locator('[data-filter-dimmed]')).toHaveCount(0)
+})
+
+test('the Filters chevron opens quick status filters from the secondary bar', async ({ page }) => {
+  await openBoard(page)
+  const control = page.locator('[data-filters-control]')
+  const main = control.locator('[data-filters-toggle]')
+  const quick = control.locator('[data-quick-filters-toggle]')
+  await expect(control).toBeVisible()
+  await expect(main).toHaveText('Filters')
+  await expect(quick).toHaveAttribute('aria-haspopup', 'menu')
+  await expect(quick).toHaveAttribute('aria-expanded', 'false')
+
+  await quick.click()
+  const menu = page.locator('[data-quick-filters-menu]')
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveAttribute('aria-label', 'Quick filters')
+  await expect(quick).toHaveAttribute('aria-expanded', 'true')
+  const menuBox = (await menu.boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(menuBox.x).toBeGreaterThanOrEqual(0)
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width)
+  expect(menuBox.y).toBeGreaterThanOrEqual(0)
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(viewport.height)
+
+  const names = ['Blocked', 'Overdue', 'Due soon', 'Late start', 'Unowned']
+  for (const name of names) {
+    const item = menu.getByRole('menuitemcheckbox', { name, exact: true })
+    await expect(item).toBeVisible()
+    await expect(item).toHaveAttribute('aria-checked', 'false')
+  }
+  const blocked = menu.getByRole('menuitemcheckbox', { name: 'Blocked', exact: true })
+  await expect(blocked).toBeFocused()
+  const late = menu.getByRole('menuitemcheckbox', { name: 'Late start', exact: true })
+
+  // Toggling one quick filter applies it and leaves the menu open for another.
+  await late.click()
+  await expect(late).toHaveAttribute('aria-checked', 'true')
+  await expect(menu).toBeVisible()
+  await expect(page.locator('[data-card-id="st-invoice-numbering"]')).not.toHaveAttribute('data-filter-dimmed', '')
+  await expect(page.locator('[data-card-id="st-usage-billing"]')).toHaveAttribute('data-filter-dimmed', '')
+  const unowned = menu.getByRole('menuitemcheckbox', { name: 'Unowned', exact: true })
+  await unowned.click()
+  await expect(unowned).toHaveAttribute('aria-checked', 'true')
+  await expect(menu).toBeVisible()
+
+  // Escape closes the menu and gives focus back to the chevron.
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(quick).toHaveAttribute('aria-expanded', 'false')
+  await expect(quick).toBeFocused()
+
+  // The drawer reads the same filter state as the quick menu.
+  await main.click()
+  const drawer = page.locator('[data-filters-panel]')
+  await expect(drawer).toBeVisible()
+  await expect(drawer.getByRole('checkbox', { name: /Late start/ })).toBeChecked()
+  await expect(drawer.getByRole('checkbox', { name: /Unowned/ })).toBeChecked()
+})
+
+test('quick filters answer the keyboard and close on an outside click', async ({ page }) => {
+  await openBoard(page)
+  const quick = page.locator('[data-quick-filters-toggle]')
+  await quick.focus()
+  await page.keyboard.press('Enter')
+  const menu = page.locator('[data-quick-filters-menu]')
+  await expect(menu).toBeVisible()
+  const blocked = menu.getByRole('menuitemcheckbox', { name: 'Blocked', exact: true })
+  await expect(blocked).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(menu.getByRole('menuitemcheckbox', { name: 'Overdue', exact: true })).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(menu.getByRole('menuitemcheckbox', { name: 'Unowned', exact: true })).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(blocked).toBeFocused()
+
+  await page.mouse.click(600, 500)
+  await expect(menu).toHaveCount(0)
+  await expect(quick).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('opening the quick filter menu while the drawer is open closes the drawer', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-filters-toggle]').click()
+  await expect(page.locator('[data-filters-panel]')).toBeVisible()
+  await page.locator('[data-quick-filters-toggle]').click()
+  await expect(page.locator('[data-filters-panel]')).toHaveCount(0)
+  await expect(page.locator('[data-quick-filters-menu]')).toBeVisible()
+  await page.locator('[data-quick-filters-toggle]').click()
+  await expect(page.locator('[data-quick-filters-menu]')).toHaveCount(0)
 })
 
 test('an active filter floats a notice with the shown count and a clear control on the board', async ({ page }) => {
@@ -61,7 +150,7 @@ test('an active filter floats a notice with the shown count and a clear control 
 
 test('choices with no current card stay selectable, can be saved, and still filter status', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   const panel = page.locator('[data-filters-panel]')
   // No filter means no count header or active-filter bar at all.
   await expect(panel.locator('[data-filter-active-bar]')).toHaveCount(0)
@@ -124,7 +213,7 @@ test('the assignee filter searches people instead of listing everyone', async ({
   // Add a crowd to the browser's workspace, then reload so the filter sees the large directory.
   await addExtraPeople(page)
   await openBoard(page)
-  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   const panel = page.locator('[data-filters-panel]')
 
   // People are not a permanent checklist in the drawer.
@@ -165,7 +254,7 @@ test('the assignee filter searches people instead of listing everyone', async ({
 
 test('card filters leave the other workflows whole, and say so', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await expect(page.getByText('Card filters', { exact: true })).toBeVisible()
 
   await page.getByPlaceholder(/Title or description contains/).fill('Migrate')
@@ -188,7 +277,7 @@ test('opening Filters from an open card replaces the drawer with the filter pane
 
   // The filter toggle is excluded from the drawer's outside-click close, so the press does not
   // dismiss the drawer and move the button out from under the pointer before the click lands.
-  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await expect(page.getByPlaceholder(/Title or description contains/)).toBeVisible()
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
   // It replaces the drawer in the same column, at the same width.
@@ -197,7 +286,7 @@ test('opening Filters from an open card replaces the drawer with the filter pane
 
 test('non-matching cards dim by default, and Hide narrows the board', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
 
   const modes = page.getByRole('group', { name: 'Filter mode' })
   await expect(modes.getByRole('button', { name: 'Dim' })).toHaveAttribute('aria-pressed', 'true')
@@ -247,7 +336,7 @@ test('date created filters by age since the card was made', async ({ page }) => 
   await addCardTo(page, 'Backlog')
   const fresh = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last()
   await expect(fresh).toBeVisible()
-  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   const panel = page.locator('[data-filters-panel]')
   const section = panel.locator('section').filter({ hasText: 'Date created' })
   await section.getByRole('button', { name: '7+ days old' }).click()
@@ -270,7 +359,7 @@ test('last updated filters by days since the card last changed, not by creation'
   const unchanged = page.locator('[data-card-id="st-signup-rebuild"]')
   await expect(changedRecently).toBeVisible()
   await expect(unchanged).toBeVisible()
-  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   const panel = page.locator('[data-filters-panel]')
   const section = panel.locator('section').filter({ hasText: 'Last updated' })
   await expect(section).toBeVisible()

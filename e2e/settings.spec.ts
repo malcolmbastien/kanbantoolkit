@@ -26,7 +26,7 @@ test('a board exports its cards from Board settings, not the working toolbar', a
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
   await expect(dialog).toHaveCount(0)
   // The working bar still carries the board's reading controls.
-  await expect(page.getByRole('button', { name: 'Filters' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible()
 })
 
 test('a card type’s icon stands beside its name on the card and in the type menu', async ({ page }) => {

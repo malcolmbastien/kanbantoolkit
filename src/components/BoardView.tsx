@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Activity, ChevronDown, ChevronUp, CopyPlus, MoreHorizontal, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { Activity, ChevronDown, ChevronUp, CopyPlus, MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BoardCanvas } from './BoardCanvas'
 import { ActiveFilterNotice } from './ActiveFilterNotice'
 import { DetailButton, DetailDial } from './DetailDial'
+import { FiltersControl } from './FiltersControl'
 import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
 import { Sheet, SheetItem } from './Sheet'
 // The connection strings are an overlay for a lens, not part of the first board: load them the
@@ -80,14 +81,12 @@ export function BoardView({
   const copyCardsFlow = useStore((s) => s.copyCardsFlow)
   const removeFlow = useStore((s) => s.removeFlow)
   const askConfirm = useStore((s) => s.askConfirm)
-  const showFilters = useStore((s) => s.showFilters)
   const showBoardActivity = useStore((s) => s.showBoardActivity)
   const toggleBoardActivity = useStore((s) => s.toggleBoardActivity)
   const connectionsActive = useStore(
     (s) => s.connectionsOn[boardId] === true || Boolean(s.connectionScopeId) || Boolean(s.boundaryId),
   )
   const filters = useStore((s) => s.filters)
-  const toggleFilters = useStore((s) => s.toggleFilters)
   const clearFilters = useStore((s) => s.clearFilters)
 
   const issueTypes = useStore((s) => s.issueTypes)
@@ -243,24 +242,7 @@ export function BoardView({
             </>
           )}
           <DetailButton boardId={boardId} editMode={editMode} />
-          <button
-            type="button"
-            onClick={toggleFilters}
-            data-filters-toggle
-            disabled={editMode}
-            aria-expanded={showFilters}
-            title="Narrow the cards on this board"
-            className="tap group flex shrink-0 items-center justify-center disabled:pointer-events-none disabled:opacity-40"
-          >
-            <span
-              className={cn(
-                'flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition',
-                showFilters ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-700 group-hover:text-slate-900',
-              )}
-            >
-              <SlidersHorizontal size={14} aria-hidden /> Filters
-            </span>
-          </button>
+          <FiltersControl editMode={editMode} iconSize={14} />
           <button
             type="button"
             data-board-actions
@@ -333,19 +315,7 @@ export function BoardView({
           >
             <Activity size={12} aria-hidden /> {barMode !== 'icons' && <span>Activity</span>}
           </button>
-          <button
-            onClick={toggleFilters}
-            data-filters-toggle
-            aria-label="Filters"
-            disabled={editMode}
-            className={cn(
-              'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
-              showFilters ?'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
-            )}
-            title="Narrow the cards on this board"
-          >
-            <SlidersHorizontal size={12} aria-hidden /> {barMode !== 'icons' && <span>Filters</span>}
-          </button>
+          <FiltersControl editMode={editMode} showLabel={barMode !== 'icons'} />
           {filtersActive && !editMode && (
             <button
               onClick={clearFilters}
