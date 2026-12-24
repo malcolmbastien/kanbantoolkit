@@ -4248,6 +4248,19 @@ describe('saved filters', () => {
     expect(s().filters.blocked).toBe(true)
   })
 
+  it('keeps a Search text override in a saved filter, including text-only sets', () => {
+    s().clearFilters()
+    s().saveFilter('Words', '  gateway  ')
+    expect(s().savedFilters).toHaveLength(1)
+    expect(s().savedFilters[0].filters.text).toBe('gateway')
+    expect(s().savedFilters[0].filters.typeIds).toEqual([])
+    s().setFilters({ blocked: true })
+    s().saveFilter('Blocked only', '')
+    const blocked = s().savedFilters.find((entry) => entry.name === 'Blocked only')
+    expect(blocked?.filters.text).toBeUndefined()
+    expect(blocked?.filters.blocked).toBe(true)
+  })
+
   it('refuses an unnamed set and an unnamed empty set', () => {
     s().saveFilter('   ')
     expect(s().savedFilters).toHaveLength(0)

@@ -178,8 +178,10 @@ priority chevrons and tones, tag colour/icon marks and initiative kind marks (or
 type mark when a kind is absent), and the selected trigger wears the same mark. The **Saved
 filters** menu opens the board's saved filters (and shared ones):
 apply one, mark it **Active**, delete it with the same confirmation as the drawer, or choose
-**Save current filters** to reveal the name field and save the active set. **Clear filters** turns
-the active filter off without deleting the saved entry. The person field
+**Save current filters** to reveal the name field and save the active set. A saved set includes the
+current Search query as its text filter, and applying it restores that query; sets saved before the
+query existed apply their property filters and clear the query. **Clear filters** turns the active
+filter off without deleting the saved entry. The person field
 searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the
 picker and results capped with a type-to-narrow hint — matching the Card filters drawer.
 **Signals** are blocked, overdue, due soon, late start and unowned. On a phone the whole block

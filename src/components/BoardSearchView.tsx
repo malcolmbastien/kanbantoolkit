@@ -104,7 +104,19 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   const [page, setPage] = useState(0)
   const [active, setActive] = useState(-1)
   const presets = savedFiltersForBoard(savedFilters, boardId)
-  const activeSaved = hasActiveFilters(filters) ? presets.find((saved) => sameFilters(saved.filters, filters)) : undefined
+  // The Search box is this view's text filter: it is saved with the property filters, marks a
+  // matching saved filter active, and is restored when one is applied.
+  const savableFilters = { ...filters, text: query.trim() || undefined }
+  const hasSavableFilters = hasActiveFilters(savableFilters)
+  const activeSaved = hasSavableFilters ? presets.find((saved) => sameFilters(saved.filters, savableFilters)) : undefined
+  const applySearchSavedFilter = (id: string) => {
+    const saved = savedFilters.find((entry) => entry.id === id)
+    if (!saved) return
+    applySavedFilter(id)
+    // Search has no visible board Text field; its query carries the saved text instead.
+    setFilters({ text: undefined })
+    setBoardSearch(saved.filters.text?.trim() ?? '')
+  }
   const [notes, setNotes] = useState<BoardSearchNote[]>([])
   const [notesState, setNotesState] = useState<'idle' | 'loading' | 'ready'>('idle')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -296,7 +308,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             <SearchSavedFilters
               saved={presets}
               activeId={activeSaved?.id}
-              onApply={applySavedFilter}
+              onApply={applySearchSavedFilter}
               onRemove={(id) => {
                 const saved = savedFilters.find((entry) => entry.id === id)
                 if (!saved) return
@@ -311,11 +323,11 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               name={saveName}
               onName={setSaveName}
               onSave={() => {
-                saveFilter(saveName)
+                saveFilter(saveName, query.trim())
                 setSaveName('')
               }}
-              canSave={saveName.trim().length > 0 && hasActiveFilters(filters)}
-              canStartSave={hasActiveFilters(filters)}
+              canSave={saveName.trim().length > 0 && hasSavableFilters}
+              canStartSave={hasSavableFilters}
             />
             {filtersOn && (
               <button

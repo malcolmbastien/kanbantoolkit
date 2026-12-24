@@ -126,7 +126,10 @@ while the drawer body scrolls. Saved filters are applied from their row in the d
 **Saved filters** menu in the board Search view; the row matching the current filters is
 highlighted with a check and an **Active** label. Both surfaces list the same board and shared
 saved filters; **Save current filters** reveals the name field, with Save and Cancel, rather than
-showing the name field all the time. Deleting uses the same confirmation in both.
+showing the name field all the time. A saved filter keeps the current text filter alongside its
+property filters: the **Text** field in the drawer and the Search query in Search, so applying a set
+from Search restores its query (or clears the query when the set has none) and applying it in the
+drawer restores the Text field. Deleting uses the same confirmation in both.
 **Clear filters** in the active-filter bar turns the filter off without deleting the saved set.
 Deleting a saved filter is a separate trash action behind confirmation and leaves the active
 filters alone. The filters narrow the cards workflow only; the initiatives and external-dependency

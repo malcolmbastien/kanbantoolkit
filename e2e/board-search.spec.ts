@@ -175,6 +175,63 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
 })
 
+test('a saved filter keeps the Search text alongside the property filters', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const filters = page.locator('#board-search-filters')
+  const input = view.locator('[data-board-search-input]')
+  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
+  const panel = page.getByRole('group', { name: 'Saved filters' })
+
+  await input.fill('signup')
+  // A query alone is savable text.
+  await savedButton.click()
+  await expect(panel.getByRole('button', { name: 'Save current filters' })).toBeEnabled()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Signup words')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Signup words' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // Save the query and a property filter together, then clear and apply the saved set.
+  await pickFilter(page, 'type', 'Bug')
+  await savedButton.click()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Signup bugs')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Signup bugs' })).toHaveAttribute(
+    'data-saved-filter-active',
+    '',
+  )
+  await page.keyboard.press('Escape')
+
+  await input.fill('billing')
+  await filters.getByRole('button', { name: 'Clear filters' }).click()
+  await savedButton.click()
+  await panel
+    .locator('[data-saved-filter]')
+    .filter({ hasText: 'Signup bugs' })
+    .getByRole('button', { name: 'Signup bugs', exact: true })
+    .click()
+  await expect(input).toHaveValue('signup')
+  await expect(filters).toContainText('1 filter')
+  await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
+
+  // The same saved set restores its text and property filter in the drawer.
+  await page.getByRole('button', { name: 'Board', exact: true }).click()
+  await page.locator('[data-filters-toggle]').click()
+  const drawer = page.locator('[data-filters-panel]')
+  await drawer
+    .locator('[data-saved-filter]')
+    .filter({ hasText: 'Signup bugs' })
+    .getByRole('button', { name: 'Signup bugs', exact: true })
+    .click()
+  await expect(drawer.getByPlaceholder(/Title or description contains/)).toHaveValue('signup')
+  await expect(drawer.getByRole('checkbox', { name: 'Bug', exact: true })).toBeChecked()
+})
+
 test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()

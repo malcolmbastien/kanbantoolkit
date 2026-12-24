@@ -463,8 +463,8 @@ export interface Actions {
   setFilters: (patch: Partial<CardFilters>) => void
   /** Read non-matching cards dimmed or hide them. */
   setFilterDisplay: (display: FilterDisplay) => void
-  /** Save the active filters as a named set. */
-  saveFilter: (name: string) => void
+  /** Save the active filters as a named set; `text` overrides the live text (the Search query). */
+  saveFilter: (name: string, text?: string) => void
   /** Apply a saved filter set in full — it replaces whatever is active. */
   applySavedFilter: (id: string) => void
   /** Forget a saved filter set. */
@@ -1166,10 +1166,11 @@ export const useStore = create<Store>()(
           }),
         })
       },
-      saveFilter: (name) => {
+      saveFilter: (name, text) => {
         const trimmed = name.trim()
         if (!trimmed) return
-        const f = get().filters
+        const current = get().filters
+        const f = text === undefined ? current : { ...current, text }
         if (!hasActiveFilters(f)) return
         // Copy arrays as they go in: a saved set must never alias the live filter state, or
         // toggling a checkbox later would edit the past.
