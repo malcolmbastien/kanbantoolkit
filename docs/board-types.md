@@ -37,6 +37,9 @@ work belongs to the team that does it.
 A program answers what a single team cannot: which initiatives are moving, which are blocked or
 waiting, which teams depend on each other, and how another team's chosen cards flow is running.
 
+**Link a workflow** opens a two-step picker: choose the board whose workflow to read, then choose
+one of that board's workflows still available to link. A back control returns to the board list.
+
 On the **Dashboard**, the Initiatives table is the program's own tracked work; **Needs attention**
 reads the initiatives from the boards it links, names the board that carries each one, and opens that
 board when a row is chosen. In place of a cards-flow reading, **Linked work** summarises each linked

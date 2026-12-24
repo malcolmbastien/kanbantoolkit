@@ -55,19 +55,52 @@ test('a programme board links a workflow from the foot of the board, in edit mod
   const dialog = page.locator('[data-link-board-dialog]')
   await expect(dialog).toBeVisible()
 
-  // The menu names the board and its workflow, with the badge that carries the board type's colour and icon.
-  const row = dialog.locator('[data-link-workflow="flow-b-lob-initiatives"]')
-  await expect(row).toContainText('Digital line of business')
-  await expect(row).toContainText('Initiatives flow')
-  const badge = row.getByTitle('Board type: Program')
+  // The first part chooses a board: its name, type badge and the workflows still open to link.
+  const board = dialog.locator('[data-link-board="b-lob"]')
+  await expect(board).toContainText('Digital line of business')
+  await expect(board).toContainText('1 workflow available')
+  const badge = board.getByTitle('Board type: Program')
   await expect(badge).toBeVisible()
   await expect(badge.locator('svg')).toHaveCount(1)
+  await expect(dialog.locator('[data-link-workflow]')).toHaveCount(0)
+  await board.click()
 
+  // The second part chooses one of that board's workflows.
+  const row = dialog.locator('[data-link-workflow="flow-b-lob-initiatives"]')
+  await expect(row).toContainText('Initiatives')
+  await expect(row).toContainText('Initiatives flow')
   await row.click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('[data-linked-workflow="flow-b-lob-initiatives"]')).toContainText(
     'Digital line of business',
   )
+})
+
+test('the link picker searches boards first, then scopes workflows to the chosen board, and can go back', async ({ page }) => {
+  await page.goto('/app?board=b-delivery')
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await page.getByRole('button', { name: 'Link a workflow' }).click()
+  const dialog = page.locator('[data-link-board-dialog]')
+  await expect(dialog).toBeVisible()
+
+  const findBoard = dialog.getByRole('textbox', { name: 'Find a board' })
+  await findBoard.fill('Nova')
+  await expect(dialog.locator('[data-link-board]')).toHaveCount(1)
+  await expect(dialog.locator('[data-link-board="b-nova"]')).toContainText('Team Nova')
+  await findBoard.fill('')
+  await dialog.locator('[data-link-board="b-atlas"]').click()
+
+  // Only Team Atlas's remaining workflows are offered; its initiatives flow is already linked.
+  await expect(dialog).toContainText('Choose a workflow from Team Atlas')
+  await expect(dialog.locator('[data-link-workflow]')).toHaveCount(2)
+  await expect(dialog.locator('[data-link-workflow="flow-b-atlas-cards"]')).toBeVisible()
+  await expect(dialog.locator('[data-link-workflow="flow-b-atlas-support"]')).toBeVisible()
+  await expect(dialog.locator('[data-link-workflow="flow-b-atlas-initiatives"]')).toHaveCount(0)
+
+  await dialog.getByRole('button', { name: 'Back to boards' }).click()
+  await expect(dialog.getByRole('textbox', { name: 'Find a board' })).toBeVisible()
+  await expect(dialog.locator('[data-link-board="b-atlas"]')).toBeVisible()
+  await expect(dialog.locator('[data-link-workflow]')).toHaveCount(0)
 })
 
 test('a programme links a team cards workflow and draws it read-only', async ({ page }) => {
@@ -77,11 +110,11 @@ test('a programme links a team cards workflow and draws it read-only', async ({ 
   const dialog = page.locator('[data-link-board-dialog]')
   await expect(dialog).toBeVisible()
 
-  // Search names workflows by their own workflow name as well as their board.
+  // After choosing the board, workflow search narrows that board's workflows.
+  await dialog.locator('[data-link-board="b-atlas"]').click()
   await dialog.getByRole('textbox', { name: 'Find a workflow' }).fill('Support')
   const row = dialog.locator('[data-link-workflow="flow-b-atlas-support"]')
   await expect(row).toBeVisible()
-  await expect(row).toContainText('Team Atlas')
   await expect(row).toContainText('Support')
   await expect(row).toContainText('Cards flow')
   await row.click()
