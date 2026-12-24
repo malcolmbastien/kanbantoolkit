@@ -466,7 +466,8 @@ task-master list            # terminal 2
   Initiative type mark). Every Search filter dropdown shows how many matching items each choice
   holds under the current query, stage and other filters, ignoring that field's own filter; its
   **Any**/**All** choice counts every item matching the other filters, and counts are announced
-  as item counts. Sub-task items are omitted from Search results and counts, and Sub-task is not
+  as item counts in one right-aligned column with a reserved check slot so selecting an option
+  never moves its count. Sub-task items are omitted from Search results and counts, and Sub-task is not
   offered in the Type choices. The wide-window results table splits **Type** and **Name** into
   separate columns so every title starts at the same left edge, with the match excerpt under its
   title; **Blocked** sits in the **Status** column ahead of the status pill, not beside the title.

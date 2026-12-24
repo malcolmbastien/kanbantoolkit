@@ -571,8 +571,17 @@ test('Search filter dropdowns show how many matching items each choice holds', a
   await typeOptions.getByRole('option', { name: optionName('User Story') }).click()
   await expect(rows.first()).toBeVisible()
   await typeButton.click()
+  await expect(typeOptions.getByRole('option', { name: optionName('User Story') })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
   expect(await optionCount(typeOptions, 'All types')).toBe(total)
   expect(await optionCount(typeOptions, 'Task')).toBe(byType['Task'])
+  // The selected check mark sits in a reserved slot, so every count still ends at one right edge.
+  const countRights = await typeOptions.locator('[data-search-option-count]').evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().right),
+  )
+  expect(Math.max(...countRights) - Math.min(...countRights)).toBeLessThanOrEqual(1)
   await page.keyboard.press('Escape')
   await filters.getByRole('button', { name: 'Clear filters' }).click()
 

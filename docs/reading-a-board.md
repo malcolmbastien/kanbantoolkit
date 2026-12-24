@@ -181,7 +181,8 @@ priority chevrons and tones, tag colour/icon marks and initiative kind marks (or
 type mark when a kind is absent), and the selected trigger wears the same mark. Every filter
 dropdown shows how many matching items each choice holds under the current query, stage and other
 filters, ignoring that field's own filter; its **Any** or **All** choice counts every item
-matching the other filters. Sub-task items are left out of Search and its Type choices. The **Saved
+matching the other filters, and counts align in one right-aligned column with a reserved check
+slot so selection never moves them. Sub-task items are left out of Search and its Type choices. The **Saved
 filters** menu opens the board's saved filters (and shared ones):
 apply one, mark it **Active**, update it in place with the current filters, delete it with the same
 confirmation as the drawer, or choose **Save current filters** to reveal the name field and save

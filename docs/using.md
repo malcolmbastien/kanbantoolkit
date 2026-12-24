@@ -143,7 +143,8 @@ hint sit in the same filter block as the search properties; the query counts as 
 deleting saved entries. Results are always ordered by relevance with no sort preference, and a
 stable scrollbar gutter keeps the filter card and table from shifting when results scroll. Every
 filter dropdown shows how many matching items each choice holds under the current query, stage and
-other filters, ignoring that field's own filter; Sub-task items and the Sub-task Type choice are
+other filters, ignoring that field's own filter, right-aligned in one column with a reserved check
+slot so selection never moves a count; Sub-task items and the Sub-task Type choice are
 left out of Search. The filters narrow the cards workflow only; the initiatives and
 external-dependency
 workflows stay whole as context and say **Not filtered** in their headers while a filter is

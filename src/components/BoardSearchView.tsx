@@ -983,7 +983,9 @@ function SearchFilterMenu({
                       <span className="sr-only"> {option.count === 1 ? 'item' : 'items'}</span>
                     </span>
                   )}
-                  {chosen && <Check size={12} className="shrink-0 text-indigo-600" aria-hidden />}
+                  <span className="flex h-3 w-3 shrink-0 items-center justify-center" aria-hidden>
+                    {chosen && <Check size={12} className="text-indigo-600" />}
+                  </span>
                 </button>
               )
             })}
