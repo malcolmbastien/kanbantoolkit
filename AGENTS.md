@@ -449,7 +449,9 @@ task-master list            # terminal 2
   it is disabled when no filter is active.
   Search's Type, Priority, Tag and Initiative fields use styled listbox menus for card-type marks,
   priority chevrons/tones, tag colour/icon marks and initiative kind marks (falling back to the
-  Initiative type mark).
+  Initiative type mark). The wide-window results table splits **Type** and **Name** into separate
+  columns so every title starts at the same left edge, with the match excerpt under its title; the
+  phone row list keeps the title and metadata layout.
   With no query, the Search view lists the board's live items in board
   order without a summary line or match excerpts; typed queries narrow that list. Opening Search
   from a board text filter or typed global-search words carries that text as the Search query (and

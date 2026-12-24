@@ -73,6 +73,55 @@ test('the board search reads the work, its metadata and the filters', async ({ p
   expect(page.url()).toContain('q=signup')
 })
 
+test('the Search results table splits Type and Name so titles align', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const table = view.getByRole('table', { name: /Live items/ })
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Type',
+    'Name',
+    'Status',
+    'People',
+    'Priority',
+    'Due',
+    'Created',
+    'Tags',
+  ])
+  await expect(table.getByRole('columnheader', { name: 'Item' })).toHaveCount(0)
+
+  // Rows whose type labels have different widths still start their titles on one edge.
+  const rows = [
+    view.locator('[data-search-row="st-signup-rebuild"]'),
+    view.locator('[data-search-row="st-signup-validation"]'),
+    view.locator('[data-search-row="init-billing"]'),
+    view.locator('[data-search-row="st-pricing-cache"]'),
+  ]
+  for (const row of rows) await expect(row).toBeVisible()
+  await expect(rows[0].locator('td').first()).toHaveText('User Story')
+  await expect(rows[1].locator('td').first()).toHaveText('Bug')
+  await expect(rows[2].locator('td').first()).toHaveText('Initiative')
+  await expect(rows[3].locator('td').first()).toHaveText('Task')
+  const boxes = await Promise.all(
+    rows.map(async (row) => ({
+      type: (await row.locator('td').first().locator('span').first().boundingBox())!,
+      name: (await row.locator('[data-search-open]').boundingBox())!,
+    })),
+  )
+  for (const key of ['type', 'name'] as const) {
+    const xs = boxes.map((box) => box[key].x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(1)
+  }
+
+  // A match excerpt sits under the title in the Name cell, and the title still opens the card.
+  await view.locator('[data-board-search-input]').fill('acceptance')
+  const matchRow = view.locator('[data-search-row="st-signup-rebuild"]')
+  await expect(matchRow.locator('td').nth(1).locator('[data-search-match-text]')).toContainText('Acceptance')
+  await matchRow.locator('[data-search-open]').click()
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  await expect(page.getByLabel('Title')).toHaveValue('Rebuild the signup form')
+})
+
 test('the Search person filter searches a large directory and composes with Unassigned', async ({ page }) => {
   await page.goto('/app?board=b-atlas')
   // Add a crowd to the browser's workspace, then reload so the Search filters see the directory.

@@ -192,8 +192,10 @@ stays folded behind **Filters** until it is asked for; that toggle shows the sam
 the active saved filter's name without opening the block. **Clear filters** turns the active
 filter off without deleting the saved entry; deleting the active saved filter clears the active
 filters, Search query and stage, while deleting another saved filter leaves them unchanged.
-The table shows the title with a marked excerpt when the hit came from the description, link
-or comment, then type, status, people, priority, due, created and tags. **Relevance**, **Title** and
+The table splits **Type** and **Name** into separate columns, so every title starts at the same left
+edge whatever the type label's width; the Name column shows the title with a marked excerpt when
+the hit came from the description, link or comment. The remaining columns are status, people,
+priority, due, created and tags. **Relevance**, **Title** and
 **Newest** sort it; a page holds 50 rows. A row is a way in: the title opens the card in the side
 drawer, and the search stays behind it.
 

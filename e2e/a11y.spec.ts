@@ -133,7 +133,9 @@ test('the board search has no barrier a machine can find', async ({ page }) => {
   await expect(page.getByLabel('Search Team Atlas')).toHaveValue('signup')
   // The results are a real table, with a caption and column headings.
   await expect(page.getByRole('table', { name: /Search results for signup/ })).toBeVisible()
-  await expect(page.getByRole('columnheader', { name: 'Item' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Type' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Name' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Item' })).toHaveCount(0)
   await expect(page.locator('[data-board-search-summary]')).toContainText('result')
   expect(await barriers(page, { nestedInteractive: true })).toEqual([])
 })

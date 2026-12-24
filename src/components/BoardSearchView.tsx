@@ -608,13 +608,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               </RowList>
             ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] border-collapse text-left">
+              <table className="w-full min-w-[900px] border-collapse text-left">
                 <caption className="sr-only">
                   {hasQuery ? `Search results for ${query.trim()}` : 'Live items'} on {board?.name ?? 'this board'}
                 </caption>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-100 text-micro uppercase tracking-wide text-slate-600">
-                    <th scope="col" className="px-4 py-2 font-semibold">Item</th>
+                    <th scope="col" className="w-[124px] px-4 py-2 font-semibold">Type</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Name</th>
                     <th scope="col" className="px-3 py-2 font-semibold">Status</th>
                     <th scope="col" className="px-3 py-2 font-semibold">People</th>
                     <th scope="col" className="px-3 py-2 font-semibold">Priority</th>
@@ -641,14 +642,16 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                           index === active ? 'bg-indigo-50' : 'hover:bg-slate-50',
                         )}
                       >
-                        <td className="max-w-[420px] px-4 py-2.5">
+                        <td className="w-[124px] whitespace-nowrap px-4 py-2.5">
+                          <span
+                            className="inline-block rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
+                            style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
+                          >
+                            {type.name}
+                          </span>
+                        </td>
+                        <td className="max-w-[420px] px-3 py-2.5">
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span
-                              className="shrink-0 rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
-                              style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
-                            >
-                              {type.name}
-                            </span>
                             <button
                               type="button"
                               onClick={(event) => {
