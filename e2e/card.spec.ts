@@ -373,12 +373,12 @@ test('Full spacing is tight, and the Summary title sits higher between header an
       gap: style.rowGap,
     }
   })
-  expect(bodyStyle).toEqual({ top: '8px', bottom: '8px', left: '8px', right: '8px', gap: '6px' })
+  expect(bodyStyle).toEqual({ top: '6px', bottom: '6px', left: '6px', right: '6px', gap: '4px' })
   const stripSide = await card.locator('[data-card-type-strip]').evaluate((el) => {
     const style = getComputedStyle(el)
     return { left: style.paddingLeft, right: style.paddingRight }
   })
-  expect(stripSide).toEqual({ left: '8px', right: '8px' })
+  expect(stripSide).toEqual({ left: '6px', right: '6px' })
   const footerStyle = await card.locator('[data-card-footer]').evaluate((el) => {
     const style = getComputedStyle(el)
     return {
@@ -388,7 +388,7 @@ test('Full spacing is tight, and the Summary title sits higher between header an
       right: style.paddingRight,
     }
   })
-  expect(footerStyle).toEqual({ top: '6px', bottom: '8px', left: '8px', right: '8px' })
+  expect(footerStyle).toEqual({ top: '4px', bottom: '4px', left: '6px', right: '6px' })
 
   await page.getByRole('radio', { name: 'Summary' }).click()
   const summaryTitle = card.locator('[data-summary-title-row]')
@@ -401,12 +401,12 @@ test('Full spacing is tight, and the Summary title sits higher between header an
       right: style.paddingRight,
     }
   })
-  expect(summaryStyle).toEqual({ top: '4px', bottom: '4px', left: '8px', right: '8px' })
+  expect(summaryStyle).toEqual({ top: '4px', bottom: '4px', left: '6px', right: '6px' })
   const summaryFooterStyle = await card.locator('[data-card-footer]').evaluate((el) => {
     const style = getComputedStyle(el)
     return { left: style.paddingLeft, right: style.paddingRight }
   })
-  expect(summaryFooterStyle).toEqual({ left: '8px', right: '8px' })
+  expect(summaryFooterStyle).toEqual({ left: '6px', right: '6px' })
 })
 
 test('the selected card outline sits inside the card, so a column edge cannot cut it', async ({ page }) => {

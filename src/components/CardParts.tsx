@@ -215,7 +215,7 @@ export function CardHeader({
       <div
         data-card-type-strip={tokens ? '' : undefined}
         className={cn(
-          'flex w-full items-center gap-2 px-2',
+          'flex w-full items-center gap-2 px-1.5',
           size === 'summary' ? 'min-h-[24px] py-0' : 'min-h-[28px] py-0.5',
           tokens ? 'justify-between border-b' : 'justify-end',
           blockedTint && 'border-rose-200 bg-rose-100',
@@ -419,7 +419,7 @@ export function ExitCriteriaChecklist({
       data-exit-criteria={complete ? 'done' : 'open'}
       title={title}
       className={cn(
-        'border-t px-2 pb-2 pt-1.5',
+        'border-t px-1.5 pb-1 pt-1',
         blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
         className,
       )}
@@ -459,7 +459,7 @@ export function ExitCriteriaChecklist({
               onPointerDown={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
               className={cn(
-                'flex w-full items-start gap-1.5 rounded-md px-1 py-0.5 text-left text-meta leading-snug transition pointer-coarse:min-h-6',
+                'flex w-full items-start gap-1.5 rounded-md px-1 py-px text-left text-meta leading-snug transition pointer-coarse:min-h-6',
                 onToggle ? (blocked ? 'hover:bg-rose-100' : 'hover:bg-slate-50') : 'cursor-default',
               )}
             >

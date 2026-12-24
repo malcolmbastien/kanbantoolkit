@@ -112,7 +112,7 @@ test('an external item with no type or kind wears no accent or type badge', asyn
       bodyRight: body.paddingRight,
     }
   })
-  expect(sides).toEqual({ stripLeft: '8px', stripRight: '8px', bodyLeft: '8px', bodyRight: '8px' })
+  expect(sides).toEqual({ stripLeft: '6px', stripRight: '6px', bodyLeft: '6px', bodyRight: '6px' })
 
   await page.goto('/app?board=b-nova&item=st-identity-contract')
   const panel = page.locator('[data-item-panel]')

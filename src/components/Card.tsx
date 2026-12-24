@@ -1060,7 +1060,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             size="summary"
           />
         )}
-        <div data-summary-title-row className="flex items-start gap-1.5 px-2 pb-1 pt-1">
+        <div data-summary-title-row className="flex items-start gap-1.5 px-1.5 pb-1 pt-1">
           <div
             className={cn(
               'min-w-0 flex-1 line-clamp-2 break-words text-body font-semibold leading-snug',
@@ -1073,7 +1073,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         </div>
 
         {summaryStages && (
-          <div data-summary-progress className="flex items-center gap-2 px-2 pt-1">
+          <div data-summary-progress className="flex items-center gap-2 px-1.5 pt-1">
             <StageProgressBar counts={summaryStages} className="min-w-0 flex-1" />
             {summaryPercent !== undefined && (
               <span
@@ -1091,7 +1091,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           <div
             data-card-footer
             className={cn(
-              'mt-auto flex items-center justify-between gap-2 border-t px-2 pb-2 pt-2',
+              'mt-auto flex items-center justify-between gap-2 border-t px-1.5 pb-2 pt-2',
               blocked ? 'border-rose-200' : 'border-slate-100',
             )}
           >
@@ -1181,7 +1181,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // flow; and the row can ask how wide it is, so a narrow one gives its words to the title
           // and keeps the due day as a toned icon.
           'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pr-1.5 text-left shadow-xs pointer-coarse:min-h-[40px]',
-          compactHasIcon || blocked ? 'pl-0' : 'pl-2',
+          compactHasIcon || blocked ? 'pl-0' : 'pl-1.5',
           cardSurface,
           cardEdges,
           FOCUS_RING,
@@ -1503,7 +1503,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           />
         )}
 
-        <div data-card-body className="flex flex-1 flex-col gap-1.5 px-2 pb-2 pt-2">
+        <div data-card-body className="flex flex-1 flex-col gap-1 px-1.5 pb-1.5 pt-1.5">
           {/* The title, at the size the reading happens at. */}
           <div className="flex items-start gap-2">
             <span className={cn('min-w-0 flex-1 line-clamp-3 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
@@ -1592,7 +1592,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           <div
             data-card-footer
             className={cn(
-              'mt-auto flex items-center justify-between gap-2 border-t px-2 pb-2 pt-1.5',
+              'mt-auto flex items-center justify-between gap-2 border-t px-1.5 pb-1 pt-1',
               blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
             )}
           >
@@ -1732,7 +1732,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
 
         {/* The body: title, parent and dependency pill, blocker callout, secondary warnings and
             the tags / progress / assignees row. */}
-        <div data-card-body className="flex flex-1 flex-col gap-1.5 px-2 pb-2 pt-2">
+        <div data-card-body className="flex flex-1 flex-col gap-1 px-1.5 pb-1.5 pt-1.5">
           <div className={cn('line-clamp-2 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
             {item.title}
           </div>

@@ -50,6 +50,21 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(checklist).toHaveAttribute('title', /0 of 1 ticked.*1 remaining before this card can move forward/)
   const criterion = checklist.getByRole('button', { name: 'Ready for review' })
   await expect(criterion).toHaveAttribute('aria-pressed', 'false')
+  const checklistStyle = await checklist.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return {
+      top: style.paddingTop,
+      bottom: style.paddingBottom,
+      left: style.paddingLeft,
+      right: style.paddingRight,
+    }
+  })
+  expect(checklistStyle).toEqual({ top: '4px', bottom: '4px', left: '6px', right: '6px' })
+  const criterionStyle = await criterion.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { top: style.paddingTop, bottom: style.paddingBottom }
+  })
+  expect(criterionStyle).toEqual({ top: '1px', bottom: '1px' })
 
   // With the criterion still open the card cannot move forward out of Backlog. While it is dragged over
   // Done the drop preview itself refuses — amber/rose blocked gap, no-drop lane and cursor —
