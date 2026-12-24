@@ -177,7 +177,10 @@ aligned fields for type, person, priority, tag, initiative, age and created, the
 **Stage** and **Signals** rows. When a saved filter matches, the **Saved filters** control itself
 shows that filter's name (truncated if long) rather than drawing a second saved-filter label. Type, Priority, Tag and Initiative open styled lists showing card-type marks,
 priority chevrons and tones, tag colour/icon marks and initiative kind marks (or the Initiative
-type mark when a kind is absent), and the selected trigger wears the same mark. The **Saved
+type mark when a kind is absent), and the selected trigger wears the same mark. Every filter
+dropdown shows how many matching items each choice holds under the current query, stage and other
+filters, ignoring that field's own filter; its **Any** or **All** choice counts every item
+matching the other filters. Sub-task items are left out of Search and its Type choices. The **Saved
 filters** menu opens the board's saved filters (and shared ones):
 apply one, mark it **Active**, update it in place with the current filters, delete it with the same
 confirmation as the drawer, or choose **Save current filters** to reveal the name field and save

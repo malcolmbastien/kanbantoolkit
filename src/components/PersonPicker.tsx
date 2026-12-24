@@ -24,6 +24,8 @@ interface Props {
    * them. A person is added into a field, not into a control of its own that competes with it.
    */
   bare?: boolean
+  /** Optional matching-item count shown beside a person, when the picker is a search filter. */
+  countOf?: (user: User) => number | undefined
 }
 
 /**
@@ -34,7 +36,7 @@ interface Props {
  * confirmed — and every row carries the person's face, photo or initials, because a name is a label
  * and a face is recognition.
  */
-export function PersonPicker({ users, exclude = [], onPick, label, placeholder = 'Add a person…', emptyLabel, limit, closeOnPick = false, className, bare = false }: Props) {
+export function PersonPicker({ users, exclude = [], onPick, label, placeholder = 'Add a person…', emptyLabel, limit, closeOnPick = false, className, bare = false, countOf }: Props) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const [open, setOpen] = useState(false)
@@ -146,31 +148,43 @@ export function PersonPicker({ users, exclude = [], onPick, label, placeholder =
           )}
         >
           <div id={listId} role="listbox" aria-label="People in this workspace" className="max-h-64 overflow-y-auto py-1">
-            {matches.map((user, index) => (
-              <button
-                key={user.id}
-                id={`${listId}-${user.id}`}
-                type="button"
-                role="option"
-                aria-selected={index === current}
-                onMouseDown={(event) => {
-                  // The press chooses a person; it does not leave the field, so the list can be used
-                  // again for the next one. Stopped here because the row leaves the DOM as it is
-                  // chosen — an outside-press guard must not read a detached row as a press elsewhere.
-                  event.preventDefault()
-                  event.stopPropagation()
-                  pick(user)
-                }}
-                onMouseEnter={() => setActive(index)}
-                className={cn(
-                  'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition',
-                  index === current ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-50',
-                )}
-              >
-                <PersonAvatar user={user} />
-                <span className="min-w-0 flex-1 truncate">{user.name}</span>
-              </button>
-            ))}
+            {matches.map((user, index) => {
+              const count = countOf?.(user)
+              return (
+                <button
+                  key={user.id}
+                  id={`${listId}-${user.id}`}
+                  type="button"
+                  role="option"
+                  aria-selected={index === current}
+                  onMouseDown={(event) => {
+                    // The press chooses a person; it does not leave the field, so the list can be used
+                    // again for the next one. Stopped here because the row leaves the DOM as it is
+                    // chosen — an outside-press guard must not read a detached row as a press elsewhere.
+                    event.preventDefault()
+                    event.stopPropagation()
+                    pick(user)
+                  }}
+                  onMouseEnter={() => setActive(index)}
+                  className={cn(
+                    'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition',
+                    index === current ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-50',
+                  )}
+                >
+                  <PersonAvatar user={user} />
+                  <span className="min-w-0 flex-1 truncate">{user.name}</span>
+                  {count !== undefined && (
+                    <span
+                      data-picker-count
+                      className="ml-auto shrink-0 text-micro font-medium tabular-nums text-slate-500"
+                    >
+                      {count}
+                      <span className="sr-only"> {count === 1 ? 'item' : 'items'}</span>
+                    </span>
+                  )}
+                </button>
+              )
+            })}
             {matches.length === 0 && (
               <p className="px-2.5 py-1.5 text-meta text-slate-600">
                 {needle ? `No one in this workspace matches “${query.trim()}”.` : (emptyLabel ?? 'No one left to add.')}

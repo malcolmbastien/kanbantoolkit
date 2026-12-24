@@ -449,7 +449,11 @@ task-master list            # terminal 2
   it is disabled when no filter is active.
   Search's Type, Priority, Tag and Initiative fields use styled listbox menus for card-type marks,
   priority chevrons/tones, tag colour/icon marks and initiative kind marks (falling back to the
-  Initiative type mark). The wide-window results table splits **Type** and **Name** into separate
+  Initiative type mark). Every Search filter dropdown shows how many matching items each choice
+  holds under the current query, stage and other filters, ignoring that field's own filter; its
+  **Any**/**All** choice counts every item matching the other filters, and counts are announced
+  as item counts. Sub-task items are omitted from Search results and counts, and Sub-task is not
+  offered in the Type choices. The wide-window results table splits **Type** and **Name** into separate
   columns so every title starts at the same left edge, with the match excerpt under its title; the
   phone row list keeps the title and metadata layout.
   With no query, the Search view lists the board's live items in board

@@ -1,12 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openBoard } from './support'
 
+/** Match one option by its label, ignoring the matching-item count appended for readers. */
+function optionName(label: string): RegExp {
+  return new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`)
+}
+
 /** Pick a value from one of the Search view's styled filter menus. */
 async function pickFilter(page: Page, field: string, option: string) {
   await page.getByRole('button', { name: `Filter by ${field}` }).click()
   await page
     .getByRole('listbox', { name: `${field[0]!.toUpperCase()}${field.slice(1)} filter options` })
-    .getByRole('option', { name: option, exact: true })
+    .getByRole('option', { name: optionName(option) })
     .click()
 }
 
@@ -441,9 +446,9 @@ test('the Search filter options wear their card, initiative, priority and tag st
   // Card types carry their vocabulary colour/icon (None keeps the bare minus).
   await filters.getByRole('button', { name: 'Filter by type' }).click()
   const typeOptions = page.getByRole('listbox', { name: 'Type filter options' })
-  const bug = typeOptions.getByRole('option', { name: 'Bug', exact: true })
+  const bug = typeOptions.getByRole('option', { name: optionName('Bug') })
   await expect(bug.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
-  await expect(typeOptions.getByRole('option', { name: 'None', exact: true }).locator('svg')).toHaveCount(1)
+  await expect(typeOptions.getByRole('option', { name: optionName('None') }).locator('svg')).toHaveCount(1)
   await bug.click()
   await expect(filters.getByRole('button', { name: 'Filter by type' }).locator('[data-type-icon]')).toHaveCSS(
     'color',
@@ -453,7 +458,7 @@ test('the Search filter options wear their card, initiative, priority and tag st
   // Priorities carry their chevron and tone.
   await filters.getByRole('button', { name: 'Filter by priority' }).click()
   const priorityOptions = page.getByRole('listbox', { name: 'Priority filter options' })
-  const urgent = priorityOptions.getByRole('option', { name: 'Urgent', exact: true })
+  const urgent = priorityOptions.getByRole('option', { name: optionName('Urgent') })
   await expect(urgent.locator('[data-priority-icon] svg')).toHaveClass(/text-rose-700/)
   await urgent.click()
   await expect(filters.getByRole('button', { name: 'Filter by priority' }).locator('[data-priority-icon] svg')).toHaveClass(
@@ -463,17 +468,17 @@ test('the Search filter options wear their card, initiative, priority and tag st
   // Tags carry their icon in colour or their colour dot.
   await filters.getByRole('button', { name: 'Filter by tag' }).click()
   const tagOptions = page.getByRole('listbox', { name: 'Tag filter options' })
-  await expect(tagOptions.getByRole('option', { name: 'security', exact: true }).locator('[data-type-icon]')).toHaveCSS(
+  await expect(tagOptions.getByRole('option', { name: optionName('security') }).locator('[data-type-icon]')).toHaveCSS(
     'color',
     'rgb(244, 63, 94)',
   )
-  await expect(tagOptions.getByRole('option', { name: 'customer-facing', exact: true }).locator('[data-tag-swatch]')).toBeVisible()
-  await tagOptions.getByRole('option', { name: 'security', exact: true }).click()
+  await expect(tagOptions.getByRole('option', { name: optionName('customer-facing') }).locator('[data-tag-swatch]')).toBeVisible()
+  await tagOptions.getByRole('option', { name: optionName('security') }).click()
 
   // Initiatives carry their kind, falling back to the Initiative type mark when they have none.
   await filters.getByRole('button', { name: 'Filter by initiative' }).click()
   const initiativeOptions = page.getByRole('listbox', { name: 'Initiative filter options' })
-  const signup = initiativeOptions.getByRole('option', { name: 'Signup redesign', exact: true })
+  const signup = initiativeOptions.getByRole('option', { name: optionName('Signup redesign') })
   await expect(signup.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(99, 102, 241)')
   await signup.click()
   await expect(filters).toContainText('Filters active')
@@ -484,8 +489,90 @@ test('the Search filter options wear their card, initiative, priority and tag st
   await portfolioFilters.getByRole('button', { name: 'Filter by initiative' }).click()
   const journey = page
     .getByRole('listbox', { name: 'Initiative filter options' })
-    .getByRole('option', { name: 'Onboarding journey', exact: true })
+    .getByRole('option', { name: optionName('Onboarding journey') })
   await expect(journey.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(14, 165, 233)')
+})
+
+test('Search filter dropdowns show how many matching items each choice holds', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const filters = page.locator('#board-search-filters')
+  const rows = view.locator('tbody tr')
+  const groupByType = () =>
+    rows.evaluateAll((trs) => {
+      const counts: Record<string, number> = {}
+      for (const tr of trs) {
+        const type = tr.querySelector('td')?.textContent?.trim() ?? ''
+        counts[type] = (counts[type] ?? 0) + 1
+      }
+      return counts
+    })
+  const typeButton = filters.getByRole('button', { name: 'Filter by type' })
+  const typeOptions = page.getByRole('listbox', { name: 'Type filter options' })
+  const optionCount = async (list: typeof typeOptions, label: string) =>
+    Number(
+      (await list.getByRole('option', { name: optionName(label) }).locator('[data-search-option-count]').innerText())
+        .replace(/\D/g, ''),
+    )
+
+  await expect(rows.first()).toBeVisible()
+  const total = await rows.count()
+  const byType = await groupByType()
+  expect(byType['User Story']).toBeGreaterThan(0)
+  expect(byType['Task']).toBeGreaterThan(0)
+
+  await typeButton.click()
+  expect(await optionCount(typeOptions, 'All types')).toBe(total)
+  for (const [type, count] of Object.entries(byType)) {
+    expect(await optionCount(typeOptions, type)).toBe(count)
+  }
+  // Sub-task is not a Search choice.
+  await expect(typeOptions.getByRole('option', { name: optionName('Sub-task') })).toHaveCount(0)
+
+  // Selecting User Story ignores Type for its own counts, so Task still reports its group count.
+  await typeOptions.getByRole('option', { name: optionName('User Story') }).click()
+  await expect(rows.first()).toBeVisible()
+  await typeButton.click()
+  expect(await optionCount(typeOptions, 'All types')).toBe(total)
+  expect(await optionCount(typeOptions, 'Task')).toBe(byType['Task'])
+  await page.keyboard.press('Escape')
+  await filters.getByRole('button', { name: 'Clear filters' }).click()
+
+  // Counts follow the current query, and a group with no matches reads 0.
+  await view.locator('[data-board-search-input]').fill('signup')
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
+  const queryTotal = await rows.count()
+  const queryTypes = await groupByType()
+  await typeButton.click()
+  expect(await optionCount(typeOptions, 'All types')).toBe(queryTotal)
+  for (const [type, count] of Object.entries(queryTypes)) {
+    expect(await optionCount(typeOptions, type)).toBe(count)
+  }
+  const absent = Object.keys(byType).find((type) => !(type in queryTypes))
+  expect(absent).toBeTruthy()
+  expect(await optionCount(typeOptions, absent!)).toBe(0)
+  await page.keyboard.press('Escape')
+
+  // Every other dropdown carries counts too: menus, the person picker and the native selects.
+  for (const [label, anyLabel] of [
+    ['priority', 'Any priority'],
+    ['tag', 'Any tag'],
+    ['initiative', 'Any initiative'],
+  ] as const) {
+    await filters.getByRole('button', { name: `Filter by ${label}` }).click()
+    const options = page.getByRole('listbox', { name: `${label[0]!.toUpperCase()}${label.slice(1)} filter options` })
+    expect(await optionCount(options, anyLabel)).toBe(queryTotal)
+    await page.keyboard.press('Escape')
+  }
+  const person = filters.getByRole('combobox', { name: 'Add a person to the search filter' })
+  await person.focus()
+  await expect(
+    view.getByRole('listbox', { name: 'People in this workspace' }).getByRole('option').first().locator('[data-picker-count]'),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByLabel('Filter by age').locator('option').first()).toContainText(`Any age (${queryTotal})`)
+  await expect(page.getByLabel('Filter by created').locator('option').first()).toContainText(`Any time (${queryTotal})`)
 })
 
 test('the global finder hands its words to the board search, and history restores them', async ({ page }) => {

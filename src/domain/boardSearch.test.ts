@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BOARD_SEARCH_DAY_BUCKETS,
   BOARD_SEARCH_PAGE_SIZE,
   pageOf,
   searchBoard,
+  searchFacetCounts,
   sortBoardSearchHits,
   type BoardSearchInput,
   type BoardSearchNote,
@@ -181,5 +183,109 @@ describe('searching one board’s live work', () => {
       input({ items: withInitiative, placements: withPlacements, query: 'Gateway programme' }),
     )
     expect(hits[0]).toMatchObject({ status: 'In Progress', stage: 'inProgress' })
+  })
+
+  it('omits Sub-task items from search and facet counts', () => {
+    const subtype: IssueType = { id: 't-subtask', name: 'Sub-task', color: '#94a3b8' }
+    const withSubtask = [...items, card('i-subtask', 'Gateway sub-task', { typeId: 't-subtask' })]
+    const withSubtaskPlacements = [
+      ...placements,
+      { id: 'p-sub', boardId: 'b-1', itemId: 'i-subtask', laneId: 'l-dev', rank: 9 },
+    ]
+    const allTypes = [...types, subtype]
+    const hits = searchBoard(input({ items: withSubtask, placements: withSubtaskPlacements, issueTypes: allTypes }))
+    expect(ids(hits)).not.toContain('i-subtask')
+    const facets = searchFacetCounts(
+      input({ items: withSubtask, placements: withSubtaskPlacements, issueTypes: allTypes }),
+    )
+    expect(facets.type.all).toBe(5)
+    expect(facets.type.byId).toEqual({ 't-card': 4, 't-bug': 1 })
+  })
+
+  it('counts each filter choice under the other filters, ignoring its own criterion', () => {
+    const all = searchFacetCounts(input())
+    expect(all.type.all).toBe(5)
+    expect(all.type.byId).toEqual({ 't-card': 4, 't-bug': 1 })
+    expect(all.priority.all).toBe(5)
+    expect(all.priority.byId).toEqual({ urgent: 1 })
+    expect(all.person.all).toBe(5)
+    expect(all.person.byId).toEqual({ 'u-ada': 1 })
+    expect(all.person.unassigned).toBe(4)
+
+    const typed = searchFacetCounts(input({ filters: { ...NO_FILTERS, typeIds: ['t-bug'] } }))
+    // Type ignores its own filter; every other group respects it.
+    expect(typed.type.all).toBe(5)
+    expect(typed.type.byId).toEqual({ 't-card': 4, 't-bug': 1 })
+    expect(typed.priority.all).toBe(1)
+    expect(typed.priority.byId).toEqual({ urgent: 1 })
+    expect(typed.person.all).toBe(1)
+
+    const prioritized = searchFacetCounts(input({ filters: { ...NO_FILTERS, priorities: ['urgent'] } }))
+    expect(prioritized.priority.all).toBe(5)
+    expect(prioritized.priority.byId).toEqual({ urgent: 1 })
+    expect(prioritized.type.all).toBe(1)
+    expect(prioritized.type.byId).toEqual({ 't-bug': 1 })
+
+    const assigned = searchFacetCounts(input({ filters: { ...NO_FILTERS, assigneeIds: ['u-ada'] } }))
+    expect(assigned.person.all).toBe(5)
+    expect(assigned.person.byId).toEqual({ 'u-ada': 1 })
+    expect(assigned.person.unassigned).toBe(4)
+    expect(assigned.type.all).toBe(1)
+
+    const done = searchFacetCounts(input({ stage: 'done' }))
+    expect(done.type.all).toBe(1)
+  })
+
+  it('counts tags, initiative subtrees and age and created day thresholds', () => {
+    const DAY = 86_400_000
+    const ago = (days: number) => T - days * DAY
+    const tagged = [
+      card('i-one', 'Gateway one', { createdAt: ago(10), tagIds: ['tag-a', 'tag-b'], assignees: ['u-ada'] }),
+      card('i-two', 'Gateway two', { typeId: 't-bug', createdAt: ago(20), tagIds: ['tag-a'] }),
+      card('i-three', 'Gateway three', { createdAt: ago(40) }),
+      card('i-root', 'Gateway programme', { typeId: 't-initiative', createdAt: ago(2) }),
+      card('i-child', 'Gateway child', { createdAt: ago(2) }),
+    ]
+    const agedPlacements: Placement[] = [
+      { id: 'ap-1', boardId: 'b-1', itemId: 'i-one', laneId: 'l-dev', rank: 0, laneEnteredAt: ago(8) },
+      { id: 'ap-2', boardId: 'b-1', itemId: 'i-two', laneId: 'l-dev', rank: 1, laneEnteredAt: ago(15) },
+      { id: 'ap-3', boardId: 'b-1', itemId: 'i-three', laneId: 'l-dev', rank: 2, laneEnteredAt: ago(31) },
+      { id: 'ap-4', boardId: 'b-1', itemId: 'i-root', laneId: 'l-dev', rank: 3 },
+      { id: 'ap-5', boardId: 'b-1', itemId: 'i-child', laneId: 'l-dev', rank: 4, laneEnteredAt: ago(1) },
+    ]
+    const decomposition: Edge[] = [{ id: 'e-root-child', kind: 'decomposition', from: 'i-root', to: 'i-child' }]
+    const facetsOf = (patch: Partial<BoardSearchInput> = {}) =>
+      searchFacetCounts(
+        input({ query: 'gateway', items: tagged, placements: agedPlacements, edges: decomposition, ...patch }),
+      )
+
+    const facets = facetsOf()
+    expect(facets.tag.all).toBe(5)
+    expect(facets.tag.byId).toEqual({ 'tag-a': 2, 'tag-b': 1 })
+    expect(facets.initiative.all).toBe(5)
+    expect(facets.initiative.byId).toEqual({ 'i-root': 2 })
+    expect(facets.age.all).toBe(5)
+    expect(BOARD_SEARCH_DAY_BUCKETS.map((days) => facets.age.byDays[days])).toEqual([3, 2, 1])
+    expect(facets.created.all).toBe(5)
+    expect(BOARD_SEARCH_DAY_BUCKETS.map((days) => facets.created.byDays[days])).toEqual([3, 2, 1])
+
+    const taggedOnly = facetsOf({ filters: { ...NO_FILTERS, tagIds: ['tag-b'] } })
+    expect(taggedOnly.tag.all).toBe(5)
+    expect(taggedOnly.tag.byId).toEqual({ 'tag-a': 2, 'tag-b': 1 })
+    expect(taggedOnly.type.all).toBe(1)
+
+    const scoped = facetsOf({ filters: { ...NO_FILTERS, initiativeId: 'i-root' } })
+    expect(scoped.initiative.all).toBe(5)
+    expect(scoped.initiative.byId).toEqual({ 'i-root': 2 })
+    expect(scoped.type.all).toBe(2)
+
+    const old = facetsOf({ filters: { ...NO_FILTERS, minAgeDays: 14 } })
+    expect(old.age.all).toBe(5)
+    expect(BOARD_SEARCH_DAY_BUCKETS.map((days) => old.age.byDays[days])).toEqual([3, 2, 1])
+    expect(old.type.all).toBe(2)
+
+    const recentlyCreated = facetsOf({ filters: { ...NO_FILTERS, minCreatedDays: 14 } })
+    expect(recentlyCreated.created.all).toBe(5)
+    expect(recentlyCreated.type.all).toBe(2)
   })
 })

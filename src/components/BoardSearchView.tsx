@@ -4,9 +4,11 @@ import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Search,
 import { indexIssueTypes, noIssueType } from '@/domain/lookups'
 import { boardInitiatives, initiativeTypeById, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import {
+  BOARD_SEARCH_DAY_BUCKETS,
   BOARD_SEARCH_PAGE_SIZE,
   pageOf,
   searchBoard,
+  searchFacetCounts,
   sortBoardSearchHits,
   type BoardSearchHit,
   type BoardSearchNote,
@@ -78,15 +80,19 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
 
   const board = boards.find((b) => b.id === boardId)
   const graph = useMemo(() => ({ items, edges, links, placements, lanes }), [items, edges, links, placements, lanes])
+  const subtaskTypeId = issueTypes.find((type) => type.name === 'Sub-task')?.id
   const boardItems = useMemo(
-    () => itemsOnBoard(boardId, placements, items).filter((item) => !item.archived),
-    [boardId, placements, items],
+    () =>
+      itemsOnBoard(boardId, placements, items).filter(
+        (item) => !item.archived && item.typeId !== subtaskTypeId,
+      ),
+    [boardId, placements, items, subtaskTypeId],
   )
   // Search reads initiatives as well as cards, so its type filter offers the workspace's whole
-  // vocabulary — None first, then the order the workspace keeps.
-  const types = [...issueTypes].sort((a, b) =>
-    a.id === NONE_TYPE_ID ? -1 : b.id === NONE_TYPE_ID ? 1 : 0,
-  )
+  // vocabulary except Sub-task — None first, then the order the workspace keeps.
+  const types = issueTypes
+    .filter((type) => type.name !== 'Sub-task')
+    .sort((a, b) => (a.id === NONE_TYPE_ID ? -1 : b.id === NONE_TYPE_ID ? 1 : 0))
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
   const typeOf = (typeId: string) => typeIndex.get(typeId) ?? noIssueType(typeId)
   const initiativesHere = useMemo(
@@ -177,6 +183,23 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   )
   const ordered = useMemo(() => sortBoardSearchHits(hits, sort), [hits, sort])
   const shown = useMemo(() => pageOf(ordered, page, BOARD_SEARCH_PAGE_SIZE), [ordered, page])
+  const facets = useMemo(
+    () =>
+      searchFacetCounts({
+        boardId,
+        query,
+        items,
+        placements,
+        lanes,
+        edges,
+        links,
+        issueTypes,
+        filters,
+        notes,
+        stage,
+      }),
+    [boardId, query, items, placements, lanes, edges, links, issueTypes, filters, notes, stage],
+  )
   const now = Date.now()
 
   useEffect(() => {
@@ -377,15 +400,24 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               value={filters.typeIds.length > 1 ? '__many__' : filters.typeIds[0] ?? ''}
               onValue={(value) => setFilters({ typeIds: value && value !== '__many__' ? [value] : [] })}
               options={[
-                { value: '', label: 'All types' },
-                ...(filters.typeIds.length > 1 ? [{ value: '__many__', label: `${filters.typeIds.length} types` }] : []),
+                { value: '', label: 'All types', count: facets.type.all },
+                ...(filters.typeIds.length > 1
+                  ? [{ value: '__many__', label: `${filters.typeIds.length} types`, count: hits.length }]
+                  : []),
                 ...types.map((type) => {
+                  const count = facets.type.byId[type.id] ?? 0
                   if (type.id === NONE_TYPE_ID) {
-                    return { value: type.id, label: type.name, leading: <Minus size={12} className="text-slate-400" /> }
+                    return {
+                      value: type.id,
+                      label: type.name,
+                      count,
+                      leading: <Minus size={12} className="text-slate-400" />,
+                    }
                   }
                   return {
                     value: type.id,
                     label: type.name,
+                    count,
                     leading: <VocabularyMark icon={type.icon} color={type.color} size={12} swatch="type" />,
                   }
                 }),
@@ -396,6 +428,8 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               selected={selectedAssignees}
               excluded={filters.assigneeIds}
               unassigned={filters.unassigned}
+              countOf={(user) => facets.person.byId[user.id] ?? 0}
+              unassignedCount={facets.person.unassigned}
               onAdd={(id) => setFilters({ assigneeIds: [...filters.assigneeIds, id] })}
               onRemove={(id) => setFilters({ assigneeIds: filters.assigneeIds.filter((personId) => personId !== id) })}
               onUnassigned={(unassigned) => setFilters({ unassigned })}
@@ -405,14 +439,17 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               value={filters.priorities.length > 1 ? '__many__' : filters.priorities[0] ?? ''}
               onValue={(value) => setFilters({ priorities: value && value !== '__many__' ? [value] : [] })}
               options={[
-                { value: '', label: 'Any priority' },
-                ...(filters.priorities.length > 1 ? [{ value: '__many__', label: `${filters.priorities.length} priorities` }] : []),
+                { value: '', label: 'Any priority', count: facets.priority.all },
+                ...(filters.priorities.length > 1
+                  ? [{ value: '__many__', label: `${filters.priorities.length} priorities`, count: hits.length }]
+                  : []),
                 ...PRIORITY_ORDER.map((priority) => {
                   const meta = PRIORITY_META[priority]
                   const Icon = meta.icon
                   return {
                     value: priority,
                     label: meta.label,
+                    count: facets.priority.byId[priority] ?? 0,
                     leading: (
                       <span data-priority-icon className="flex items-center justify-center">
                         <Icon size={12} className={meta.dot} aria-hidden />
@@ -427,11 +464,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               value={filters.tagIds.length > 1 ? '__many__' : filters.tagIds[0] ?? ''}
               onValue={(value) => setFilters({ tagIds: value && value !== '__many__' ? [value] : [] })}
               options={[
-                { value: '', label: 'Any tag' },
-                ...(filters.tagIds.length > 1 ? [{ value: '__many__', label: `${filters.tagIds.length} tags` }] : []),
+                { value: '', label: 'Any tag', count: facets.tag.all },
+                ...(filters.tagIds.length > 1
+                  ? [{ value: '__many__', label: `${filters.tagIds.length} tags`, count: hits.length }]
+                  : []),
                 ...tagsHere.map((tag) => ({
                   value: tag.id,
                   label: tag.name,
+                  count: facets.tag.byId[tag.id] ?? 0,
                   leading: (
                     <VocabularyMark
                       icon={tag.icon}
@@ -449,13 +489,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               value={filters.initiativeId ?? ''}
               onValue={(value) => setFilters({ initiativeId: value || undefined })}
               options={[
-                { value: '', label: 'Any initiative' },
+                { value: '', label: 'Any initiative', count: facets.initiative.all },
                 ...initiativesHere.map((initiative) => {
                   const kind = initiativeTypeById(boards, initiative.initiativeTypeId)
                   const mark = kind ?? typeOf(initiative.typeId)
                   return {
                     value: initiative.id,
                     label: initiative.title,
+                    count: facets.initiative.byId[initiative.id] ?? 0,
                     leading: (
                       <VocabularyMark
                         icon={mark.icon}
@@ -474,10 +515,11 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               value={filters.minAgeDays === undefined ? '' : String(filters.minAgeDays)}
               onValue={(value) => setFilters({ minAgeDays: value ? Number(value) : undefined })}
               options={[
-                { value: '', label: 'Any age' },
-                { value: '7', label: '7+ days' },
-                { value: '14', label: '14+ days' },
-                { value: '30', label: '30+ days' },
+                { value: '', label: `Any age (${facets.age.all})` },
+                ...BOARD_SEARCH_DAY_BUCKETS.map((days) => ({
+                  value: String(days),
+                  label: `${days}+ days (${facets.age.byDays[days] ?? 0})`,
+                })),
               ]}
             />
             <FilterSelect
@@ -485,10 +527,11 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               value={filters.minCreatedDays === undefined ? '' : String(filters.minCreatedDays)}
               onValue={(value) => setFilters({ minCreatedDays: value ? Number(value) : undefined })}
               options={[
-                { value: '', label: 'Any time' },
-                { value: '7', label: '7+ days old' },
-                { value: '14', label: '14+ days old' },
-                { value: '30', label: '30+ days old' },
+                { value: '', label: `Any time (${facets.created.all})` },
+                ...BOARD_SEARCH_DAY_BUCKETS.map((days) => ({
+                  value: String(days),
+                  label: `${days}+ days old (${facets.created.byDays[days] ?? 0})`,
+                })),
               ]}
             />
           </div>
@@ -774,6 +817,8 @@ function EmptyState({ title, body }: { title: string; body: string }) {
 type SearchFilterOption = {
   value: string
   label: string
+  /** How many items this choice would match under the other active Search filters. */
+  count?: number
   /** The card type, initiative kind, priority or tag mark shown before the label. */
   leading?: React.ReactNode
 }
@@ -923,6 +968,15 @@ function SearchFilterMenu({
                     {option.leading ?? null}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  {option.count !== undefined && (
+                    <span
+                      data-search-option-count
+                      className="ml-auto shrink-0 text-micro font-medium tabular-nums text-slate-500"
+                    >
+                      {option.count}
+                      <span className="sr-only"> {option.count === 1 ? 'item' : 'items'}</span>
+                    </span>
+                  )}
                   {chosen && <Check size={12} className="shrink-0 text-indigo-600" aria-hidden />}
                 </button>
               )
@@ -1126,6 +1180,8 @@ function SearchPersonFilter({
   selected,
   excluded,
   unassigned,
+  countOf,
+  unassignedCount,
   onAdd,
   onRemove,
   onUnassigned,
@@ -1134,6 +1190,8 @@ function SearchPersonFilter({
   selected: Array<{ id: string; name: string; avatarUrl?: string; gone: boolean }>
   excluded: string[]
   unassigned: boolean
+  countOf?: (user: User) => number | undefined
+  unassignedCount?: number
   onAdd: (id: string) => void
   onRemove: (id: string) => void
   onUnassigned: (unassigned: boolean) => void
@@ -1148,6 +1206,12 @@ function SearchPersonFilter({
         <label className="flex cursor-pointer items-center gap-1 text-micro font-normal normal-case tracking-normal text-slate-600 pointer-coarse:min-h-11">
           <input type="checkbox" checked={unassigned} onChange={(event) => onUnassigned(event.target.checked)} />
           <span className="italic">Unassigned</span>
+          {unassignedCount !== undefined && (
+            <span data-search-option-count className="tabular-nums text-slate-500">
+              {unassignedCount}
+              <span className="sr-only"> {unassignedCount === 1 ? 'item' : 'items'}</span>
+            </span>
+          )}
         </label>
       </div>
       <div
@@ -1190,6 +1254,7 @@ function SearchPersonFilter({
           bare
           limit={20}
           closeOnPick
+          countOf={countOf}
         />
       </div>
     </div>
