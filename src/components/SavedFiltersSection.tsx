@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
  */
 export function SavedFiltersSection({
   saved,
+  counts,
   activeId,
   onApply,
   onUpdate,
@@ -22,6 +23,8 @@ export function SavedFiltersSection({
   canUpdate,
 }: {
   saved: SavedFilter[]
+  /** Matching-item count for each saved set, keyed by its id. */
+  counts?: Readonly<Record<string, number>>
   /** The saved set that matches what is currently active, if any. */
   activeId?: string
   onApply: (id: string) => void
@@ -66,6 +69,7 @@ export function SavedFiltersSection({
         <div className="space-y-1">
           {saved.map((s) => {
             const active = s.id === activeId
+            const count = counts?.[s.id]
             return (
               <div
                 key={s.id}
@@ -106,6 +110,19 @@ export function SavedFiltersSection({
                     className="shrink-0 rounded-full bg-indigo-100 px-1.5 py-px text-micro font-semibold text-indigo-800 ring-1 ring-indigo-200"
                   >
                     Active
+                  </span>
+                )}
+                {count !== undefined && (
+                  <span
+                    data-saved-filter-count={count}
+                    className={cn(
+                      'shrink-0 rounded-full px-1.5 py-px text-micro font-medium tabular-nums',
+                      active ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-600',
+                    )}
+                    title={`${count} matching ${count === 1 ? 'item' : 'items'}`}
+                  >
+                    {count}
+                    <span className="sr-only"> {count === 1 ? 'item' : 'items'}</span>
                   </span>
                 )}
                 <button

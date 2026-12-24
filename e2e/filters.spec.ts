@@ -388,6 +388,38 @@ test('an active saved filter is clearly marked and can be cleared without deleti
   await expect(panel.getByRole('checkbox', { name: /Unowned/ })).toBeChecked()
 })
 
+test('saved filters show how many cards each saved set matches', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-filters-toggle]').click()
+  const panel = page.locator('[data-filters-panel]')
+  const bar = panel.locator('[data-filter-active-bar]')
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  const matched = Number((await bar.locator('[data-filter-count]').innerText()).match(/(\d+)/)![1])
+  expect(matched).toBeGreaterThan(0)
+
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Late starters')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  const row = panel.locator('[data-saved-filter]').filter({ hasText: 'Late starters' })
+  const count = row.locator('[data-saved-filter-count]')
+  await expect(count).toHaveAttribute('data-saved-filter-count', String(matched))
+
+  // Changing the live filters leaves the saved set's own count steady; applying restores it.
+  await panel.getByRole('checkbox', { name: /Unowned/ }).check()
+  await expect(row).not.toHaveAttribute('data-saved-filter-active', '')
+  await expect(count).toHaveAttribute('data-saved-filter-count', String(matched))
+  await row.getByRole('button', { name: 'Late starters', exact: true }).click()
+  await expect(row).toHaveAttribute('data-saved-filter-active', '')
+  await expect(bar.locator('[data-filter-count]')).toContainText(`${matched} of`)
+
+  // Updating the saved set to one that matches nothing shows 0.
+  await panel.getByRole('checkbox', { name: /Late start/ }).uncheck()
+  await panel.getByRole('checkbox', { name: 'Epic' }).check()
+  await expect(bar.locator('[data-filter-count]')).toContainText('0 of')
+  await row.getByRole('button', { name: 'Update saved filter Late starters' }).click()
+  await expect(count).toHaveAttribute('data-saved-filter-count', '0')
+})
+
 test('the active-filter bar stays pinned while the filter drawer scrolls', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-filters-toggle]').click()

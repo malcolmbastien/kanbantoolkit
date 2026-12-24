@@ -189,6 +189,24 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
       }),
     [boardId, query, items, placements, lanes, edges, links, issueTypes, filters, notes, stage],
   )
+  const savedCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const saved of savedFiltersForBoard(savedFilters, boardId)) {
+      counts[saved.id] = searchBoard({
+        boardId,
+        query: saved.filters.text?.trim() ?? '',
+        items,
+        placements,
+        lanes,
+        edges,
+        links,
+        issueTypes,
+        filters: { ...saved.filters, text: undefined },
+        stage: NO_STAGE,
+      }).length
+    }
+    return counts
+  }, [boardId, savedFilters, items, placements, lanes, edges, links, issueTypes])
   const now = Date.now()
 
   useEffect(() => {
@@ -278,6 +296,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 pb-2">
             <SearchSavedFilters
               saved={presets}
+              counts={savedCounts}
               activeId={activeSaved?.id}
               onApply={applySearchSavedFilter}
               onUpdate={(id) => updateSavedFilter(id, query.trim())}
@@ -973,6 +992,7 @@ function SearchFilterMenu({
 
 function SearchSavedFilters({
   saved,
+  counts,
   activeId,
   onApply,
   onUpdate,
@@ -985,6 +1005,7 @@ function SearchSavedFilters({
   canUpdate,
 }: {
   saved: SavedFilter[]
+  counts?: Readonly<Record<string, number>>
   activeId?: string
   onApply: (id: string) => void
   onUpdate: (id: string) => void
@@ -1100,6 +1121,7 @@ function SearchSavedFilters({
         >
           <SavedFiltersSection
             saved={saved}
+            counts={counts}
             activeId={activeId}
             onApply={(id) => {
               onApply(id)

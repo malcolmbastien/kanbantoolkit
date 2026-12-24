@@ -598,6 +598,57 @@ test('Search filter dropdowns show how many matching items each choice holds', a
   await expect(page.getByLabel('Filter by created').locator('option').first()).toContainText(`Any time (${queryTotal})`)
 })
 
+test('saved filters show how many live items they match in Search', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const filters = page.locator('#board-search-filters')
+  const input = view.locator('[data-board-search-input]')
+  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
+  const panel = page.getByRole('group', { name: 'Saved filters' })
+  const rowFor = (name: string) => panel.locator('[data-saved-filter]').filter({ hasText: name })
+
+  // Save a query + type set and read its count against the matching rows.
+  await input.fill('signup')
+  await pickFilter(page, 'type', 'Bug')
+  await savedButton.click()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Signup bugs')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  const matched = await view.locator('tbody tr').count()
+  expect(matched).toBeGreaterThan(0)
+  const count = rowFor('Signup bugs').locator('[data-saved-filter-count]')
+  await expect(count).toHaveAttribute('data-saved-filter-count', String(matched))
+
+  // Changing the current query and filters leaves the saved set's own count steady.
+  await page.keyboard.press('Escape')
+  await input.fill('billing')
+  await pickFilter(page, 'type', 'Task')
+  await savedButton.click()
+  await expect(count).toHaveAttribute('data-saved-filter-count', String(matched))
+
+  // Applying the saved set restores its query, type and matching row count.
+  await rowFor('Signup bugs').getByRole('button', { name: 'Signup bugs', exact: true }).click()
+  await expect(input).toHaveValue('signup')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Signup bugs')
+  await expect(view.locator('tbody tr')).toHaveCount(matched)
+  await savedButton.click()
+  await expect(count).toHaveAttribute('data-saved-filter-count', String(matched))
+
+  // A saved set matching nothing reads 0.
+  await page.keyboard.press('Escape')
+  await filters.getByRole('button', { name: 'Clear filters' }).click()
+  await input.fill('no-such-word-anywhere')
+  await savedButton.click()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
+  await panel.getByPlaceholder('Name these filters').fill('Empty set')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(rowFor('Empty set').locator('[data-saved-filter-count]')).toHaveAttribute(
+    'data-saved-filter-count',
+    '0',
+  )
+})
+
 test('the global finder hands its words to the board search, and history restores them', async ({ page }) => {
   await openBoard(page)
   const global = page.getByLabel('Search the workspace')

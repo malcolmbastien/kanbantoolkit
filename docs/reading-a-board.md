@@ -185,7 +185,9 @@ matching the other filters. Sub-task items are left out of Search and its Type c
 filters** menu opens the board's saved filters (and shared ones):
 apply one, mark it **Active**, update it in place with the current filters, delete it with the same
 confirmation as the drawer, or choose **Save current filters** to reveal the name field and save
-the active set. A saved set includes the
+the active set. Each saved-filter row shows how many cards the saved filter itself matches (and in
+Search, how many live items its stored text and filters match, independent of the current query,
+filters and stage), reading 0 when nothing matches. A saved set includes the
 current Search query as its text filter, and applying it restores that query; sets saved before the
 query existed apply their property filters and clear the query. The person field
 searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the

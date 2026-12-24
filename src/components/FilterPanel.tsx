@@ -116,6 +116,13 @@ export function FilterPanel() {
     return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
   })()
 
+  const savedCounts: Record<string, number> = {}
+  for (const saved of presets) {
+    const savedScope = initiativeScope(saved.filters, graph)
+    savedCounts[saved.id] = cardInfo.filter((info) =>
+      matchesFilters(info.item, saved.filters, info.resolved, now, info.age, savedScope, info.stage),
+    ).length
+  }
   const [saveName, setSaveName] = useState('')
   const flows = useStore((s) => s.flows)
   const flowsHere = cardsFlows(flows, boardId)
@@ -219,6 +226,7 @@ export function FilterPanel() {
 
         <SavedFiltersSection
           saved={presets}
+          counts={savedCounts}
           activeId={activeSaved?.id}
           onApply={applySavedFilter}
           onUpdate={updateSavedFilter}

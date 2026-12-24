@@ -131,7 +131,9 @@ property filters: the **Text** field in the drawer and the Search query in Searc
 from Search restores its query (or clears the query when the set has none) and applying it in the
 drawer restores the Text field. Each saved row has an update control that replaces that saved set with
 the current filters — including the Search query when updated from Search — while keeping its
-name. Deleting uses the same confirmation in both.
+name. Each saved row shows how many cards the saved filter itself matches in the drawer, and how
+many live items its stored text and filters match in Search, independent of the live filters,
+query and stage; it reads 0 when nothing matches. Deleting uses the same confirmation in both.
 **Clear filters** in the active-filter bar turns the filter off without deleting the saved set.
 Deleting a saved filter is a separate trash action behind confirmation: deleting the active saved
 filter clears the active filters it stood for, while deleting any other saved filter leaves them
