@@ -41,7 +41,8 @@ test('the board search reads the work, its metadata and the filters', async ({ p
   await expect(row).toContainText('In Progress')
   await expect(row.locator('[aria-label="Priority: High"]')).toBeVisible()
   await expect(view.getByRole('status').first()).toContainText('result')
-  await expect(view.getByRole('status').first()).toContainText('Sorted by Relevance')
+  await expect(view.getByRole('status').first()).toContainText('for “signup”')
+  await expect(view.locator('select[aria-label="Sort search results"]')).toHaveCount(0)
 
   // The board's own filters narrow the same result set.
   await pickFilter(page, 'type', 'Bug')
@@ -53,11 +54,13 @@ test('the board search reads the work, its metadata and the filters', async ({ p
   await expect(view.locator('[data-search-empty]')).toContainText('No results for')
   await expect(view.locator('[data-search-empty]')).toContainText('Try clearing a filter')
 
+  // Clear filters clears the query and every filter, not just the ones below the query.
   await view.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(input).toHaveValue('')
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
 
-  // A person narrows it too, and the query is unchanged. The person filter searches the workspace
-  // and keeps the pick as a removable chip instead of listing everyone permanently.
+  // A person narrows it too. The person filter searches the workspace and keeps the pick as a
+  // removable chip instead of listing everyone permanently.
   await expect(page.getByLabel('Filter by person')).toHaveCount(0)
   const person = view.getByRole('combobox', { name: 'Add a person to the search filter' })
   await person.fill('Riley')
@@ -70,6 +73,7 @@ test('the board search reads the work, its metadata and the filters', async ({ p
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
 
   // A row is a way in: the card opens beside the search, which stays where it was.
+  await input.fill('signup')
   await view.locator('[data-search-row="st-signup-rebuild"] [data-search-open]').click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
   await expect(page.getByLabel('Title')).toHaveValue('Rebuild the signup form')
@@ -385,10 +389,16 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   const heading = filters.getByRole('heading', { name: 'Filters' })
   await expect(heading).toBeVisible()
   await expect(filters).toContainText('No filters')
+  const headingBox = (await heading.boundingBox())!
+
+  // The query field lives in the same filter block as the properties, not in a separate card.
+  const input = filters.locator('[data-board-search-input]')
+  await expect(input).toBeVisible()
+  const searchBox = (await input.boundingBox())!
+  expect(searchBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
 
   // Saved filters is its own row below the header, not squeezed into it.
   const savedButton = filters.getByRole('button', { name: 'Saved filters' })
-  const headingBox = (await heading.boundingBox())!
   const savedBox = (await savedButton.boundingBox())!
   expect(savedBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
 
@@ -436,6 +446,18 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   await expect(filters).toContainText('Filters active')
   await filters.getByRole('button', { name: 'Clear filters' }).click()
   await expect(filters).toContainText('No filters')
+
+  // A query is a filter too: Clear filters sits above the query field and clears it.
+  await input.fill('signup')
+  await expect(filters).toContainText('Filters active')
+  const clearQuery = filters.getByRole('button', { name: 'Clear filters' })
+  const clearQueryBox = (await clearQuery.boundingBox())!
+  const queryBox = (await input.boundingBox())!
+  expect(clearQueryBox.y).toBeLessThan(queryBox.y)
+  await clearQuery.click()
+  await expect(input).toHaveValue('')
+  await expect(filters).toContainText('No filters')
+  await expect(filters.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
 })
 
 test('the Search filter options wear their card, initiative, priority and tag styling', async ({ page }) => {

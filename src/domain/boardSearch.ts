@@ -20,8 +20,6 @@ export interface BoardSearchNote {
   entry: ItemLogEntry
 }
 
-export type BoardSearchSort = 'relevance' | 'title' | 'newest'
-
 /** How many rows one page of a board search holds. */
 export const BOARD_SEARCH_PAGE_SIZE = 50
 
@@ -205,7 +203,10 @@ export function searchBoard(input: BoardSearchInput): BoardSearchHit[] {
     matched.add(item.id)
   }
 
-  return sortBoardSearchHits(hits, 'relevance')
+  // Relevance is the reading: the field the match was found in, with the board's own order
+  // breaking every tie.
+  const order = (hit: BoardSearchHit) => (hit.match ? SEARCH_FIELD_ORDER[hit.match.field] : -1)
+  return hits.sort((a, b) => order(a) - order(b) || a.boardIndex - b.boardIndex)
 }
 
 /** Count how many matching items each Search filter choice holds, ignoring that field's own filter. */
@@ -292,17 +293,6 @@ export function searchFacetCounts(input: BoardSearchInput): BoardSearchFacetCoun
     age: { all: ageHits.length, byDays: ageByDays },
     created: { all: createdHits.length, byDays: createdByDays },
   }
-}
-
-/** Order results by the chosen reading, with the board's own order breaking every tie. */
-export function sortBoardSearchHits(hits: readonly BoardSearchHit[], sort: BoardSearchSort): BoardSearchHit[] {
-  const byBoard = (a: BoardSearchHit, b: BoardSearchHit) => a.boardIndex - b.boardIndex
-  const order = (hit: BoardSearchHit) => (hit.match ? SEARCH_FIELD_ORDER[hit.match.field] : -1)
-  return [...hits].sort((a, b) => {
-    if (sort === 'title') return a.item.title.localeCompare(b.item.title) || byBoard(a, b)
-    if (sort === 'newest') return b.item.createdAt - a.item.createdAt || byBoard(a, b)
-    return order(a) - order(b) || byBoard(a, b)
-  })
 }
 
 /** One page of a result set, clamped to a page that exists. */

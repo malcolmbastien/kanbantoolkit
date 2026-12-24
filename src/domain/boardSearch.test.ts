@@ -5,7 +5,6 @@ import {
   pageOf,
   searchBoard,
   searchFacetCounts,
-  sortBoardSearchHits,
   type BoardSearchInput,
   type BoardSearchNote,
 } from './boardSearch'
@@ -130,22 +129,10 @@ describe('searching one board’s live work', () => {
     ])
   })
 
-  it('sorts by relevance, title or newest, with board order breaking ties', () => {
+  it('breaks relevance ties by the board order, with no sort preference', () => {
     const hits = searchBoard(input())
-    expect(ids(sortBoardSearchHits(hits, 'title'))).toEqual([
-      'i-description',
-      'i-blocked',
-      'i-note',
-      'i-link',
-      'i-title',
-    ])
-    expect(ids(sortBoardSearchHits(hits, 'newest'))).toEqual([
-      'i-title',
-      'i-description',
-      'i-link',
-      'i-note',
-      'i-blocked',
-    ])
+    expect(ids(hits)).toEqual(['i-title', 'i-blocked', 'i-description', 'i-link', 'i-note'])
+    expect(hits[0].boardIndex).toBeLessThan(hits[1].boardIndex)
   })
 
   it('pages a result set, clamping a page beyond the end', () => {

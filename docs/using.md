@@ -135,10 +135,13 @@ name. Deleting uses the same confirmation in both.
 **Clear filters** in the active-filter bar turns the filter off without deleting the saved set.
 Deleting a saved filter is a separate trash action behind confirmation: deleting the active saved
 filter clears the active filters it stood for, while deleting any other saved filter leaves them
-alone. In Search, every filter dropdown shows how many matching items each choice holds under the
-current query, stage and other filters, ignoring that field's own filter; Sub-task items and the
-Sub-task Type choice are left out of Search. The filters narrow the cards workflow only; the
-initiatives and external-dependency
+alone. In Search, the query field, its summary and hint sit in the same filter block as the search
+properties, and the query counts as an active filter: **Clear filters** sits at the top and clears
+the query, property filters and stage without deleting saved entries. Results are always ordered
+by relevance with no sort preference. Every filter dropdown shows how many matching items each
+choice holds under the current query, stage and other filters, ignoring that field's own filter;
+Sub-task items and the Sub-task Type choice are left out of Search. The filters narrow the cards
+workflow only; the initiatives and external-dependency
 workflows stay whole as context and say **Not filtered** in their headers while a filter is
 active. Every choice the board defines stays selectable even when no current card matches it —
 card types, initiatives, priorities, tags, statuses, date created and time-in-lane thresholds, and

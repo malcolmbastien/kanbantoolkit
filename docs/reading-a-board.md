@@ -170,12 +170,13 @@ top-bar finder uses. A comment the browser does not hold is asked of the server,
 board's work; a static deployment searches what it has. Archived work stays in the Archive, which has
 its own search — this view reads live work only.
 
-The board's filters narrow the result set in their own labelled block: a header with **No filters**
-or **Filters active** grouped beside **Clear filters** when anything is on, then a **Saved filters**
-row below it, seven
-aligned fields for type, person, priority, tag, initiative, age and created, then separate
-**Stage** and **Signals** rows. When a saved filter matches, the **Saved filters** control itself
-shows that filter's name (truncated if long) rather than drawing a second saved-filter label. Type, Priority, Tag and Initiative open styled lists showing card-type marks,
+The board's filters and query share one labelled block: the header carries **No filters** or
+**Filters active** with **Clear filters** at the top, then the query field, its summary and hint,
+a **Saved filters** row, seven aligned fields for type, person, priority, tag, initiative, age and
+created, then separate **Stage** and **Signals** rows. The query is an active filter; **Clear
+filters** clears the query, property filters and stage without deleting the saved entry. When a
+saved filter matches, the **Saved filters** control itself shows that filter's name (truncated if
+long) rather than drawing a second saved-filter label. Type, Priority, Tag and Initiative open styled lists showing card-type marks,
 priority chevrons and tones, tag colour/icon marks and initiative kind marks (or the Initiative
 type mark when a kind is absent), and the selected trigger wears the same mark. Every filter
 dropdown shows how many matching items each choice holds under the current query, stage and other
@@ -186,21 +187,20 @@ apply one, mark it **Active**, update it in place with the current filters, dele
 confirmation as the drawer, or choose **Save current filters** to reveal the name field and save
 the active set. A saved set includes the
 current Search query as its text filter, and applying it restores that query; sets saved before the
-query existed apply their property filters and clear the query. **Clear filters** turns the active
-filter off without deleting the saved entry. The person field
+query existed apply their property filters and clear the query. The person field
 searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the
 picker and results capped with a type-to-narrow hint — matching the Card filters drawer.
-**Signals** are blocked, overdue, due soon, late start and unowned. On a phone the whole block
-stays folded behind **Filters** until it is asked for; that toggle shows the same status and
-the active saved filter's name without opening the block. **Clear filters** turns the active
-filter off without deleting the saved entry; deleting the active saved filter clears the active
-filters, Search query and stage, while deleting another saved filter leaves them unchanged.
+**Signals** are blocked, overdue, due soon, late start and unowned. On a phone the query stays
+visible while the filter controls stay folded behind **Filters** until it is asked for; that
+toggle shows the same status and the active saved filter's name without opening the controls.
+Deleting the active saved filter clears the active filters, Search query and stage, while deleting
+another saved filter leaves them unchanged.
 The table splits **Type** and **Name** into separate columns, so every title starts at the same left
 edge whatever the type label's width; the Name column shows the title with a marked excerpt when
 the hit came from the description, link or comment. The remaining columns are status, people,
-priority, due, created and tags. **Relevance**, **Title** and
-**Newest** sort it; a page holds 50 rows. A row is a way in: the title opens the card in the side
-drawer, and the search stays behind it.
+priority, due, created and tags. Results are ordered by relevance with board order breaking ties,
+and there is no sort preference; a page holds 50 rows. A row is a way in: the title opens the card
+in the side drawer, and the search stays behind it.
 
 The query is part of the link (`?view=search&q=…`), so back, forward and a shared URL all restore the
 words. <kbd>/</kbd> focuses the search field while the view is open; <kbd>↑</kbd>/<kbd>↓</kbd> move

@@ -9,10 +9,8 @@ import {
   pageOf,
   searchBoard,
   searchFacetCounts,
-  sortBoardSearchHits,
   type BoardSearchHit,
   type BoardSearchNote,
-  type BoardSearchSort,
 } from '@/domain/boardSearch'
 import { hasActiveFilters, sameFilters, savedFiltersForBoard, type SavedFilter } from '@/domain/filters'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
@@ -30,13 +28,6 @@ import { PRIORITY_META, PRIORITY_ORDER, PriorityBadge } from './PriorityBadge'
 import { SavedFiltersSection } from './SavedFiltersSection'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
 import { RowList, RowListItem } from './RowList'
-
-/** What the sort control says, and what the result summary announces. */
-const SORT_LABEL: Record<BoardSearchSort, string> = {
-  relevance: 'Relevance',
-  title: 'Title',
-  newest: 'Newest',
-}
 
 const SEARCH_FIELD_LABEL: Record<NonNullable<BoardSearchHit['match']>['field'], string> = {
   title: 'Title',
@@ -106,7 +97,6 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   )
 
   const [stage, setStage] = useState<Stage | 'all'>(NO_STAGE)
-  const [sort, setSort] = useState<BoardSearchSort>('relevance')
   const [saveName, setSaveName] = useState('')
   const [page, setPage] = useState(0)
   const [active, setActive] = useState(-1)
@@ -133,7 +123,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   useEffect(() => {
     setPage(0)
     setActive(-1)
-  }, [query, filtersKey, stage, sort, boardId])
+  }, [query, filtersKey, stage, boardId])
 
   // A page is a new set of rows; a highlighted row from the previous page is not on this one.
   useEffect(() => setActive(-1), [page])
@@ -181,8 +171,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     () => searchBoard({ boardId, query, items, placements, lanes, edges, links, issueTypes, filters, notes, stage }),
     [boardId, query, items, placements, lanes, edges, links, issueTypes, filters, notes, stage],
   )
-  const ordered = useMemo(() => sortBoardSearchHits(hits, sort), [hits, sort])
-  const shown = useMemo(() => pageOf(ordered, page, BOARD_SEARCH_PAGE_SIZE), [ordered, page])
+  const shown = useMemo(() => pageOf(hits, page, BOARD_SEARCH_PAGE_SIZE), [hits, page])
   const facets = useMemo(
     () =>
       searchFacetCounts({
@@ -225,138 +214,131 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     }
   }
 
-  const filtersOn = hasActiveFilters({ ...filters, text: undefined }) || stage !== 'all'
+  const filtersOn = hasSavableFilters || stage !== NO_STAGE
   const statusActive = filtersOn || Boolean(activeSaved)
   const filterStatus = activeSaved
     ? `Saved filter: ${activeSaved.name}`
     : filtersOn
       ? 'Filters active'
       : 'No filters'
-  // On a phone the filters fold behind one row, so the results are what a search shows first. A
-  // filter that is on keeps applying while the block is closed, and the row names any saved set.
+  // On a phone the filter controls fold behind one row, so the results are what a search shows
+  // first. The query stays visible with the card; a filter that is on keeps applying while the
+  // controls are closed, and the row names any saved set.
   const [filtersOpen, setFiltersOpen] = useState(false)
   const clearEverything = () => {
     clearFilters()
+    setBoardSearch('')
     setStage(NO_STAGE)
   }
 
   const hasQuery = query.trim().length > 0
   const summary = hasQuery
-    ? `${shown.total} result${shown.total === 1 ? '' : 's'} for “${query.trim()}” · Sorted by ${SORT_LABEL[sort]}${
+    ? `${shown.total} result${shown.total === 1 ? '' : 's'} for “${query.trim()}”${
         notesState === 'loading' ? ' · searching comments…' : ''
       }`
     : ''
 
+  const filterHeader = (
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 className="flex items-center gap-1.5 text-meta font-semibold text-slate-800">
+        <SlidersHorizontal size={13} aria-hidden className="text-slate-500" />
+        Filters
+      </h2>
+      <div className="ml-auto flex items-center gap-2">
+        {!activeSaved && (
+          <span
+            data-search-filter-status
+            className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}
+          >
+            {filtersOn ? 'Filters active' : 'No filters'}
+          </span>
+        )}
+        {filtersOn && (
+          <button
+            type="button"
+            onClick={clearEverything}
+            className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
+          >
+            <X size={11} /> Clear filters
+          </button>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <div data-board-search className="h-full min-h-0 overflow-auto bg-ground p-4" data-board-id={boardId}>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
-        <section className="rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm">
-          <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-            {/* The label heads the whole row, and the icon sits inside the field: one box to read. */}
-            <div className="min-w-[260px] flex-1 phone:min-w-0 phone:basis-full">
-              <label htmlFor="board-search-field" className="text-meta font-semibold text-slate-800">
-                Search {board?.name ?? 'this board'}
-              </label>
-              <div className="relative mt-1">
-                <Search
-                  size={16}
-                  aria-hidden
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-indigo-600"
-                />
-                <input
-                  id="board-search-field"
-                  ref={inputRef}
-                  data-board-search-input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setBoardSearch(event.target.value)}
-                  onKeyDown={onKeyDown}
-                  aria-describedby={hasQuery ? 'board-search-summary' : undefined}
-                  placeholder="Title, description, link or comment…"
-                  className="tap w-full rounded-md border border-slate-300 bg-surface py-1.5 pl-8 pr-2.5 text-body text-slate-800 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-indigo-400"
-                />
-              </div>
-            </div>
-            <label className="flex items-center gap-1.5 text-meta text-slate-600">
-              Sort
-              <select
-                aria-label="Sort search results"
-                value={sort}
-                onChange={(event) => setSort(event.target.value as BoardSearchSort)}
-                className="tap rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta text-slate-700"
-              >
-                <option value="relevance">Relevance</option>
-                <option value="title">Title</option>
-                <option value="newest">Newest</option>
-              </select>
-            </label>
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-slate-600">
-            {hasQuery && (
-              <p id="board-search-summary" role="status" aria-live="polite" data-board-search-summary className="min-w-0 flex-1">
-                {summary}
-              </p>
-            )}
-            <span className={cn('text-micro text-slate-500 pointer-coarse:hidden', !hasQuery && 'ml-auto')}>
-              Press / to search · ↑↓ to move · Enter to open
-            </span>
-          </div>
-        </section>
-
-        {phone && (
-          <button
-            type="button"
-            data-search-filters-toggle
-            aria-expanded={filtersOpen}
-            aria-controls="board-search-filters"
-            onClick={() => setFiltersOpen((open) => !open)}
-            className="tap flex w-full items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-left text-meta font-semibold text-slate-700 shadow-sm"
-          >
-            <SlidersHorizontal size={14} aria-hidden className="shrink-0 text-slate-500" />
-            Filters
-            <span
-              data-search-filter-status
-              data-search-active-saved={activeSaved?.name}
-              title={activeSaved?.name}
-              className={cn('min-w-0 truncate font-normal', statusActive ? 'text-indigo-700' : 'text-slate-500')}
-            >
-              {filterStatus}
-            </span>
-            <ChevronDown size={14} aria-hidden className={cn('ml-auto shrink-0 text-slate-500 transition', filtersOpen && 'rotate-180')} />
-          </button>
-        )}
-        {(!phone || filtersOpen) && (
         <section
-          id="board-search-filters"
+          id={phone ? undefined : 'board-search-filters'}
           aria-label="Search filters"
           className="rounded-lg border border-slate-300 bg-surface px-3 py-2 shadow-sm"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="flex items-center gap-1.5 text-meta font-semibold text-slate-800">
-              <SlidersHorizontal size={13} aria-hidden className="text-slate-500" />
-              Filters
-            </h2>
-            <div className="ml-auto flex items-center gap-2">
-              {!activeSaved && (
-                <span
-                  data-search-filter-status
-                  className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}
-                >
-                  {filtersOn ? 'Filters active' : 'No filters'}
-                </span>
+          {!phone && filterHeader}
+          <div className={cn(!phone && 'mt-2')}>
+            <label
+              htmlFor="board-search-field"
+              className="text-micro font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Search {board?.name ?? 'this board'}
+            </label>
+            <div className="relative mt-1">
+              <Search
+                size={16}
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-indigo-600"
+              />
+              <input
+                id="board-search-field"
+                ref={inputRef}
+                data-board-search-input
+                type="search"
+                value={query}
+                onChange={(event) => setBoardSearch(event.target.value)}
+                onKeyDown={onKeyDown}
+                aria-describedby={hasQuery ? 'board-search-summary' : undefined}
+                placeholder="Title, description, link or comment…"
+                className="tap w-full rounded-md border border-slate-300 bg-surface py-1.5 pl-8 pr-2.5 text-body text-slate-800 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-indigo-400"
+              />
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-slate-600">
+              {hasQuery && (
+                <p id="board-search-summary" role="status" aria-live="polite" data-board-search-summary className="min-w-0 flex-1">
+                  {summary}
+                </p>
               )}
-              {filtersOn && (
-                <button
-                  type="button"
-                  onClick={clearEverything}
-                  className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
-                >
-                  <X size={11} /> Clear filters
-                </button>
-              )}
+              <span className={cn('text-micro text-slate-500 pointer-coarse:hidden', !hasQuery && 'ml-auto')}>
+                Press / to search · ↑↓ to move · Enter to open
+              </span>
             </div>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 pb-2">
+
+          {phone && (
+            <button
+              type="button"
+              data-search-filters-toggle
+              aria-expanded={filtersOpen}
+              aria-controls="board-search-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+              className="tap mt-2 flex w-full items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-left text-meta font-semibold text-slate-700 shadow-sm"
+            >
+              <SlidersHorizontal size={14} aria-hidden className="shrink-0 text-slate-500" />
+              Filters
+              <span
+                data-search-filter-status
+                data-search-active-saved={activeSaved?.name}
+                title={activeSaved?.name}
+                className={cn('min-w-0 truncate font-normal', statusActive ? 'text-indigo-700' : 'text-slate-500')}
+              >
+                {filterStatus}
+              </span>
+              <ChevronDown size={14} aria-hidden className={cn('ml-auto shrink-0 text-slate-500 transition', filtersOpen && 'rotate-180')} />
+            </button>
+          )}
+          {(!phone || filtersOpen) && (
+          <div id={phone ? 'board-search-filters' : undefined} className="mt-2">
+            {phone && filterHeader}
+            <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 pb-2', phone && 'mt-2')}>
             <SearchSavedFilters
               saved={presets}
               activeId={activeSaved?.id}
@@ -568,8 +550,9 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               </div>
             </div>
           </div>
+          </div>
+          )}
         </section>
-        )}
 
         {boardItems.length === 0 ? (
           <EmptyState title="Nothing live to search here" body="This board has no cards or initiatives in play. Filed-away work is in the Archive." />
