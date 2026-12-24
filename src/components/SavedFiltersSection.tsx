@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { Check, Plus, Trash2 } from 'lucide-react'
 import type { SavedFilter } from '@/domain/filters'
 import { cn } from '@/lib/utils'
@@ -16,6 +17,7 @@ export function SavedFiltersSection({
   onName,
   onSave,
   canSave,
+  canStartSave,
 }: {
   saved: SavedFilter[]
   /** The saved set that matches what is currently active, if any. */
@@ -26,7 +28,31 @@ export function SavedFiltersSection({
   onName: (n: string) => void
   onSave: () => void
   canSave: boolean
+  /** Whether there is at least one active filter to save. */
+  canStartSave: boolean
 }) {
+  const [naming, setNaming] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (naming) inputRef.current?.focus()
+  }, [naming])
+
+  useEffect(() => {
+    if (!canStartSave) setNaming(false)
+  }, [canStartSave])
+
+  const cancel = () => {
+    setNaming(false)
+    onName('')
+  }
+
+  const save = () => {
+    if (!canSave) return
+    onSave()
+    setNaming(false)
+  }
+
   return (
     <section>
       <div className="mb-1.5 text-meta font-semibold uppercase tracking-wide text-slate-600">Saved filters</div>
@@ -92,26 +118,54 @@ export function SavedFiltersSection({
           })}
         </div>
       )}
-      <div className="mt-1.5 flex items-center gap-1">
-        <input
-          value={name}
-          onChange={(e) => onName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && canSave) onSave()
-          }}
-          placeholder="Name these filters"
-          className="min-w-0 flex-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 pointer-coarse:min-h-11"
-        />
+      {naming ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          <input
+            ref={inputRef}
+            value={name}
+            onChange={(e) => onName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                save()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation()
+                cancel()
+              }
+            }}
+            placeholder="Name these filters"
+            aria-label="Name these filters"
+            className="min-w-0 flex-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta text-slate-700 placeholder:text-slate-400 pointer-coarse:min-h-11"
+          />
+          <button
+            type="button"
+            onClick={save}
+            disabled={!canSave}
+            className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2 py-1 font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
+            title="Save the active filters under this name"
+          >
+            <Plus size={12} /> Save
+          </button>
+          <button
+            type="button"
+            onClick={cancel}
+            className="tap shrink-0 rounded-md px-2 py-1 text-meta font-medium text-slate-600 transition hover:bg-slate-100"
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
         <button
           type="button"
-          onClick={onSave}
-          disabled={!canSave}
-          className="tap flex shrink-0 items-center justify-center gap-1 rounded-md border border-indigo-300 bg-surface px-2 py-1 font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-40"
-          title="Save the active filters under this name"
+          onClick={() => setNaming(true)}
+          disabled={!canStartSave}
+          className="tap mt-1.5 flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-slate-300 bg-surface px-2 py-1 font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700 disabled:pointer-events-none disabled:opacity-40"
+          title={canStartSave ? 'Save the active filters under a name' : 'Apply at least one filter first'}
         >
-          <Plus size={12} /> Save
+          <Plus size={12} /> Save current filters
         </button>
-      </div>
+      )}
     </section>
   )
 }

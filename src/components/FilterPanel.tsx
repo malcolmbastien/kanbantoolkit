@@ -238,6 +238,7 @@ export function FilterPanel() {
             setSaveName('')
           }}
           canSave={saveName.trim().length > 0 && hasActiveFilters(filters)}
+          canStartSave={hasActiveFilters(filters)}
         />
         <section>
           <SectionLabel>Text</SectionLabel>

@@ -171,10 +171,11 @@ board's work; a static deployment searches what it has. Archived work stays in t
 its own search — this view reads live work only.
 
 The board's filters narrow the result set in their own labelled block: a header naming the active
-count and **Clear filters** when anything is on, the board's saved filters (and shared ones) above
-seven aligned fields for type, person, priority, tag, initiative, age and created, then separate
-**Stage** and **Signals** rows. Saved filters can be applied, marked **Active**, saved under a new
-name, or deleted with the same confirmation as in the Card filters drawer; **Clear filters** turns
+count, a **Saved filters** menu, and **Clear filters** when anything is on, seven aligned fields
+for type, person, priority, tag, initiative, age and created, then separate **Stage** and
+**Signals** rows. The **Saved filters** menu opens the board's saved filters (and shared ones):
+apply one, mark it **Active**, delete it with the same confirmation as the drawer, or choose
+**Save current filters** to reveal the name field and save the active set. **Clear filters** turns
 the active filter off without deleting the saved entry. The person field
 searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the
 picker and results capped with a type-to-narrow hint — matching the Card filters drawer.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
 import { indexIssueTypes, noIssueType } from '@/domain/lookups'
 import { boardInitiatives, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import {
@@ -11,7 +11,7 @@ import {
   type BoardSearchNote,
   type BoardSearchSort,
 } from '@/domain/boardSearch'
-import { activeFilterCount, hasActiveFilters, sameFilters, savedFiltersForBoard } from '@/domain/filters'
+import { activeFilterCount, hasActiveFilters, sameFilters, savedFiltersForBoard, type SavedFilter } from '@/domain/filters'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
 import { peopleOf } from '@/domain/users'
 import { fetchNoteHits } from '@/lib/history'
@@ -284,7 +284,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           aria-label="Search filters"
           className="rounded-lg border border-slate-300 bg-surface px-3 py-2 shadow-sm"
         >
-          <div className="flex flex-wrap items-center gap-2 pb-2">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2">
             <h2 className="flex items-center gap-1.5 text-meta font-semibold text-slate-800">
               <SlidersHorizontal size={13} aria-hidden className="text-slate-500" />
               Filters
@@ -292,18 +292,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             <span className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}>
               {filtersOn ? `${filterCount} filter${filterCount === 1 ? '' : 's'}` : 'No filters'}
             </span>
-            {filtersOn && (
-              <button
-                type="button"
-                onClick={clearEverything}
-                className="tap ml-auto inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
-              >
-                <X size={11} /> Clear filters
-              </button>
-            )}
-          </div>
-          <div className="border-b border-slate-100 pb-2">
-            <SavedFiltersSection
+            <SearchSavedFilters
               saved={presets}
               activeId={activeSaved?.id}
               onApply={applySavedFilter}
@@ -325,7 +314,17 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                 setSaveName('')
               }}
               canSave={saveName.trim().length > 0 && hasActiveFilters(filters)}
+              canStartSave={hasActiveFilters(filters)}
             />
+            {filtersOn && (
+              <button
+                type="button"
+                onClick={clearEverything}
+                className="tap ml-auto inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-micro font-medium text-slate-600 hover:bg-slate-50"
+              >
+                <X size={11} /> Clear filters
+              </button>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-7">
             <FilterSelect
@@ -674,6 +673,148 @@ function EmptyState({ title, body }: { title: string; body: string }) {
       <Search size={24} className="mx-auto text-slate-400" />
       <div className="mt-2 text-heading font-semibold text-slate-800">{title}</div>
       <p className="mx-auto mt-1 max-w-xl text-meta text-slate-600">{body}</p>
+    </div>
+  )
+}
+
+function SearchSavedFilters({
+  saved,
+  activeId,
+  onApply,
+  onRemove,
+  name,
+  onName,
+  onSave,
+  canSave,
+  canStartSave,
+}: {
+  saved: SavedFilter[]
+  activeId?: string
+  onApply: (id: string) => void
+  onRemove: (id: string) => void
+  name: string
+  onName: (n: string) => void
+  onSave: () => void
+  canSave: boolean
+  canStartSave: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const activeSaved = saved.find((entry) => entry.id === activeId)
+
+  const close = (refocus = false) => {
+    setOpen(false)
+    onName('')
+    if (refocus) triggerRef.current?.focus()
+  }
+
+  const show = () => {
+    const rect = triggerRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const width = Math.min(352, window.innerWidth - 16)
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8)
+    const below = window.innerHeight - rect.bottom
+    const above = rect.top
+    const position =
+      below < 320 && above > below
+        ? { left, width, bottom: window.innerHeight - rect.top + 4 }
+        : { left, width, top: rect.bottom + 4 }
+    setAt(position)
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return
+      setOpen(false)
+      onName('')
+    }
+    const onScroll = (event: Event) => {
+      if (panelRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+      onName('')
+    }
+    const onResize = () => {
+      setOpen(false)
+      onName('')
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      const target = event.target as HTMLElement | null
+      // Escape in the naming field cancels naming first; the next Escape closes the panel.
+      if (target?.tagName === 'INPUT' && panelRef.current?.contains(target)) return
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+      onName('')
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onResize)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [open, onName])
+
+  return (
+    <div className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label="Saved filters"
+        aria-expanded={open}
+        aria-controls={open ? 'board-search-saved-filters-panel' : undefined}
+        onClick={() => (open ? close() : show())}
+        title={activeSaved ? `Saved filters · Active: ${activeSaved.name}` : 'Apply or save a filter'}
+        className={cn(
+          'tap inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium transition',
+          activeSaved
+            ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+            : 'border-slate-300 bg-surface text-slate-600 hover:bg-slate-50',
+        )}
+      >
+        <Bookmark size={11} aria-hidden />
+        Saved filters
+        {activeSaved && <Check size={10} aria-hidden />}
+      </button>
+      {open && at && (
+        <div
+          ref={panelRef}
+          id="board-search-saved-filters-panel"
+          role="group"
+          aria-label="Saved filters"
+          style={{
+            left: at.left,
+            width: at.width,
+            ...(at.top !== undefined ? { top: at.top } : { bottom: at.bottom }),
+          }}
+          className="fixed z-[60] max-h-[min(28rem,calc(100vh-2rem))] overflow-y-auto rounded-lg border border-slate-300 bg-surface p-2 shadow-xl"
+        >
+          <SavedFiltersSection
+            saved={saved}
+            activeId={activeId}
+            onApply={(id) => {
+              onApply(id)
+              close(true)
+            }}
+            onRemove={onRemove}
+            name={name}
+            onName={onName}
+            onSave={onSave}
+            canSave={canSave}
+            canStartSave={canStartSave}
+          />
+        </div>
+      )}
     </div>
   )
 }

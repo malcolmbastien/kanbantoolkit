@@ -77,6 +77,7 @@ test('choices with no current card stay selectable, can be saved, and still filt
   await expect(low).toBeEnabled()
   await low.check()
   await expect(panel.locator('[data-filter-active-bar]')).toContainText('0 of')
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
   await panel.getByPlaceholder('Name these filters').fill('Future epic low')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   const future = panel.locator('[data-saved-filter]').filter({ hasText: 'Future epic low' })
@@ -262,9 +263,36 @@ test('date created filters by age since the card was made', async ({ page }) => 
   await expect(old).not.toHaveAttribute('data-filter-dimmed', '')
   await expect(panel.locator('[data-filter-active-bar]')).toContainText('cards match')
   // Saving it keeps the created choice.
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
   await panel.getByPlaceholder('Name these filters').fill('Older than a week')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Older than a week' })).toHaveAttribute('data-saved-filter-active', '')
+})
+
+test('the saved-filter name field appears only after choosing to save', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-filters-toggle]').click()
+  const panel = page.locator('[data-filters-panel]')
+  const start = panel.getByRole('button', { name: 'Save current filters' })
+  await expect(start).toBeDisabled()
+  await expect(panel.getByPlaceholder('Name these filters')).toHaveCount(0)
+
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  await expect(start).toBeEnabled()
+  await start.click()
+  const name = panel.getByPlaceholder('Name these filters')
+  await expect(name).toBeVisible()
+  await expect(name).toBeFocused()
+  await name.fill('Temp')
+  await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(name).toHaveCount(0)
+  await expect(start).toBeVisible()
+
+  await start.click()
+  await panel.getByPlaceholder('Name these filters').fill('Late starters')
+  await panel.getByPlaceholder('Name these filters').press('Enter')
+  await expect(name).toHaveCount(0)
+  await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Late starters' })).toBeVisible()
 })
 
 test('an active saved filter is clearly marked and can be cleared without deleting it', async ({ page }) => {
@@ -272,6 +300,7 @@ test('an active saved filter is clearly marked and can be cleared without deleti
   await page.locator('[data-filters-toggle]').click()
   const panel = page.locator('[data-filters-panel]')
   await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  await panel.getByRole('button', { name: 'Save current filters' }).click()
   await panel.getByPlaceholder('Name these filters').fill('Late starters')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
 
