@@ -677,6 +677,45 @@ test('no query lists live work without a summary, and no matches or archived wor
   await expect(view.locator('[data-search-empty]')).toContainText('No results for “signup payload”')
 })
 
+test('the Search layout does not shift when the vertical scrollbar appears', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const input = view.locator('[data-board-search-input]')
+  const card = view.locator('#board-search-filters')
+  const tableWrap = view.locator('table').locator('..')
+  const boxes = async () => ({
+    input: (await input.boundingBox())!,
+    card: (await card.boundingBox())!,
+    table: (await tableWrap.boundingBox())!,
+  })
+
+  // A short query leaves no vertical overflow; clearing it brings back the full scrolling list.
+  await input.fill('signup')
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
+  await expect.poll(() => view.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false)
+  const short = await boxes()
+
+  await input.fill('')
+  await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toBeVisible()
+  await expect.poll(() => view.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  const full = await boxes()
+  for (const key of ['input', 'card', 'table'] as const) {
+    expect(Math.abs(full[key].x - short[key].x), `${key} x`).toBeLessThanOrEqual(1)
+    expect(Math.abs(full[key].width - short[key].width), `${key} width`).toBeLessThanOrEqual(1)
+  }
+
+  // Narrowing back to a short list keeps the same alignment.
+  await input.fill('signup')
+  await expect.poll(() => view.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false)
+  const narrowed = await boxes()
+  for (const key of ['input', 'card', 'table'] as const) {
+    expect(Math.abs(narrowed[key].x - full[key].x), `${key} x back`).toBeLessThanOrEqual(1)
+    expect(Math.abs(narrowed[key].width - full[key].width), `${key} width back`).toBeLessThanOrEqual(1)
+  }
+})
+
 test('a thousand-card board stays responsive', async ({ page }) => {
   await page.goto('/app?stress=1000&view=search&q=e')
   const view = page.locator('[data-board-search]')

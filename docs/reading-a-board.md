@@ -200,7 +200,9 @@ The table splits **Type** and **Name** into separate columns, so every title sta
 edge whatever the type label's width; the Name column shows the title with a marked excerpt when
 the hit came from the description, link or comment. The remaining columns are status, people,
 priority, due, created and tags. Results are ordered by relevance with board order breaking ties,
-and there is no sort preference; a page holds 50 rows. A row is a way in: the title opens the card
+and there is no sort preference; a page holds 50 rows. The Search scroller reserves a stable
+scrollbar gutter so the filter card and table do not shift sideways when a query or filter changes
+between a short and a scrolling list. A row is a way in: the title opens the card
 in the side drawer, and the search stays behind it.
 
 The query is part of the link (`?view=search&q=…`), so back, forward and a shared URL all restore the

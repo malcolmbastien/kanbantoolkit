@@ -438,9 +438,11 @@ task-master list            # terminal 2
   query field, the seven fields, and **Stage** and **Signals**. The query counts as an active
   filter; **Clear filters** clears the query, property filters and stage while leaving saved
   filters stored. On a phone the saved filters row and query stay visible while the filter controls
-  fold behind the **Filters** toggle. Results are always ordered by relevance, with the board order
-  breaking ties, and there is no sort preference. The compact **Saved filters** menu sits in its own
-  row above the query, containing the same board and shared saved filters through the shared
+  fold behind the **Filters** toggle. The Search scroller reserves a stable vertical scrollbar
+  gutter so the filter card, query field and results table do not shift when the list starts or
+  stops scrolling. Results are always ordered by relevance, with the board order breaking ties,
+  and there is no sort preference. The compact **Saved filters** menu sits in its own row above
+  the query, containing the same board and shared saved filters through the shared
   `SavedFiltersSection` with the same active marker, save and delete confirmation as the drawer;
   the saved list is not a full-width block above the fields. **No filters** or **Filters active**
   sits beside **Clear filters** at the right of the header unless a saved set matches; then the

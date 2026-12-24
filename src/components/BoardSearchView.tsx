@@ -267,7 +267,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   )
 
   return (
-    <div data-board-search className="h-full min-h-0 overflow-auto bg-ground p-4" data-board-id={boardId}>
+    <div data-board-search className="h-full min-h-0 overflow-auto bg-ground p-4 [scrollbar-gutter:stable]" data-board-id={boardId}>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
         <section
           id={phone ? undefined : 'board-search-filters'}
