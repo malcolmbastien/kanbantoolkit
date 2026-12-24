@@ -435,6 +435,9 @@ task-master list            # terminal 2
   saved filters through the shared `SavedFiltersSection`, with the same active marker, save and
   delete confirmation as the drawer; the saved list is not a full-width block above the fields.
   **Save current filters** reveals the filter-name field, with Save and Cancel, in both surfaces.
+  Search's Type, Priority, Tag and Initiative fields use styled listbox menus for card-type marks,
+  priority chevrons/tones, tag colour/icon marks and initiative kind marks (falling back to the
+  Initiative type mark).
   With no query, the Search view lists the board's live items in board
   order without a summary line or match excerpts; typed queries narrow that list. Opening Search
   from a board text filter or typed global-search words carries that text as the Search query (and

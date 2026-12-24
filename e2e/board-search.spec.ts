@@ -1,5 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { openBoard } from './support'
+
+/** Pick a value from one of the Search view's styled filter menus. */
+async function pickFilter(page: Page, field: string, option: string) {
+  await page.getByRole('button', { name: `Filter by ${field}` }).click()
+  await page
+    .getByRole('listbox', { name: `${field[0]!.toUpperCase()}${field.slice(1)} filter options` })
+    .getByRole('option', { name: option, exact: true })
+    .click()
+}
 
 /**
  * The board's Search view.
@@ -30,7 +39,7 @@ test('the board search reads the work, its metadata and the filters', async ({ p
   await expect(view.getByRole('status').first()).toContainText('Sorted by Relevance')
 
   // The board's own filters narrow the same result set.
-  await page.getByLabel('Filter by type').selectOption({ label: 'Bug' })
+  await pickFilter(page, 'type', 'Bug')
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
 
@@ -177,7 +186,10 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   // The seven fields share one equal-width row on a wide window.
   const fields = filters.locator('[data-search-filter]')
   await expect(fields).toHaveCount(7)
-  await expect(filters.locator('select[aria-label^="Filter by"]')).toHaveCount(6)
+  await expect(filters.locator('select[aria-label^="Filter by"]')).toHaveCount(2)
+  for (const field of ['type', 'priority', 'tag', 'initiative']) {
+    await expect(filters.getByRole('button', { name: `Filter by ${field}` })).toBeVisible()
+  }
   const boxes = await fields.evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect()
@@ -198,7 +210,7 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   expect(signalsBox!.y).toBeGreaterThan(stageBox!.y)
 
   // Clear filters sits with the active count in the filter header.
-  await page.getByLabel('Filter by type').selectOption({ label: 'Bug' })
+  await pickFilter(page, 'type', 'Bug')
   await expect(filters).toContainText('1 filter')
   const clear = filters.getByRole('button', { name: 'Clear filters' })
   await expect(clear).toBeVisible()
@@ -211,6 +223,61 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   await expect(filters).toContainText('1 filter')
   await filters.getByRole('button', { name: 'Clear filters' }).click()
   await expect(filters).toContainText('No filters')
+})
+
+test('the Search filter options wear their card, initiative, priority and tag styling', async ({ page }) => {
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const filters = page.locator('#board-search-filters')
+
+  // Card types carry their vocabulary colour/icon (None keeps the bare minus).
+  await filters.getByRole('button', { name: 'Filter by type' }).click()
+  const typeOptions = page.getByRole('listbox', { name: 'Type filter options' })
+  const bug = typeOptions.getByRole('option', { name: 'Bug', exact: true })
+  await expect(bug.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
+  await expect(typeOptions.getByRole('option', { name: 'None', exact: true }).locator('svg')).toHaveCount(1)
+  await bug.click()
+  await expect(filters.getByRole('button', { name: 'Filter by type' }).locator('[data-type-icon]')).toHaveCSS(
+    'color',
+    'rgb(244, 63, 94)',
+  )
+
+  // Priorities carry their chevron and tone.
+  await filters.getByRole('button', { name: 'Filter by priority' }).click()
+  const priorityOptions = page.getByRole('listbox', { name: 'Priority filter options' })
+  const urgent = priorityOptions.getByRole('option', { name: 'Urgent', exact: true })
+  await expect(urgent.locator('[data-priority-icon] svg')).toHaveClass(/text-rose-700/)
+  await urgent.click()
+  await expect(filters.getByRole('button', { name: 'Filter by priority' }).locator('[data-priority-icon] svg')).toHaveClass(
+    /text-rose-700/,
+  )
+
+  // Tags carry their icon in colour or their colour dot.
+  await filters.getByRole('button', { name: 'Filter by tag' }).click()
+  const tagOptions = page.getByRole('listbox', { name: 'Tag filter options' })
+  await expect(tagOptions.getByRole('option', { name: 'security', exact: true }).locator('[data-type-icon]')).toHaveCSS(
+    'color',
+    'rgb(244, 63, 94)',
+  )
+  await expect(tagOptions.getByRole('option', { name: 'customer-facing', exact: true }).locator('[data-tag-swatch]')).toBeVisible()
+  await tagOptions.getByRole('option', { name: 'security', exact: true }).click()
+
+  // Initiatives carry their kind, falling back to the Initiative type mark when they have none.
+  await filters.getByRole('button', { name: 'Filter by initiative' }).click()
+  const initiativeOptions = page.getByRole('listbox', { name: 'Initiative filter options' })
+  const signup = initiativeOptions.getByRole('option', { name: 'Signup redesign', exact: true })
+  await expect(signup.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(99, 102, 241)')
+  await signup.click()
+  await expect(filters).toContainText('4 filters')
+
+  // A kind defined on a portfolio board replaces the fallback with the kind's own mark.
+  await page.goto('/app?board=b-portfolio&view=search')
+  const portfolioFilters = page.locator('#board-search-filters')
+  await portfolioFilters.getByRole('button', { name: 'Filter by initiative' }).click()
+  const journey = page
+    .getByRole('listbox', { name: 'Initiative filter options' })
+    .getByRole('option', { name: 'Onboarding journey', exact: true })
+  await expect(journey.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(14, 165, 233)')
 })
 
 test('the global finder hands its words to the board search, and history restores them', async ({ page }) => {
@@ -277,7 +344,7 @@ test('no query lists live work without a summary, and no matches or archived wor
   await expect(view.locator('[data-search-page]')).toContainText('Page 1 of')
 
   // The same filters still narrow the default list, and an empty result says so.
-  await page.getByLabel('Filter by type').selectOption({ label: 'Bug' })
+  await pickFilter(page, 'type', 'Bug')
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
   await view.getByRole('button', { name: 'Clear filters' }).click()

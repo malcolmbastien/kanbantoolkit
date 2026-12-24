@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { indexIssueTypes, noIssueType } from '@/domain/lookups'
-import { boardInitiatives, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
+import { boardInitiatives, initiativeTypeById, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import {
   BOARD_SEARCH_PAGE_SIZE,
   pageOf,
@@ -23,9 +24,9 @@ import type { Stage, Tag, User } from '@/domain/types'
 import { DueChip } from './DueChip'
 import { PersonAvatar } from './PersonAvatar'
 import { PersonPicker } from './PersonPicker'
-import { PriorityBadge } from './PriorityBadge'
+import { PRIORITY_META, PRIORITY_ORDER, PriorityBadge } from './PriorityBadge'
 import { SavedFiltersSection } from './SavedFiltersSection'
-import { TypeIcon } from './TypeIcon'
+import { TypeIcon, VocabularyMark } from './TypeIcon'
 import { RowList, RowListItem } from './RowList'
 
 /** What the sort control says, and what the result summary announces. */
@@ -327,14 +328,23 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
             )}
           </div>
           <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-7">
-            <FilterSelect
+            <SearchFilterMenu
               label="Type"
               value={filters.typeIds.length > 1 ? '__many__' : filters.typeIds[0] ?? ''}
               onValue={(value) => setFilters({ typeIds: value && value !== '__many__' ? [value] : [] })}
               options={[
                 { value: '', label: 'All types' },
                 ...(filters.typeIds.length > 1 ? [{ value: '__many__', label: `${filters.typeIds.length} types` }] : []),
-                ...types.map((type) => ({ value: type.id, label: type.name })),
+                ...types.map((type) => {
+                  if (type.id === NONE_TYPE_ID) {
+                    return { value: type.id, label: type.name, leading: <Minus size={12} className="text-slate-400" /> }
+                  }
+                  return {
+                    value: type.id,
+                    label: type.name,
+                    leading: <VocabularyMark icon={type.icon} color={type.color} size={12} swatch="type" />,
+                  }
+                }),
               ]}
             />
             <SearchPersonFilter
@@ -346,36 +356,73 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               onRemove={(id) => setFilters({ assigneeIds: filters.assigneeIds.filter((personId) => personId !== id) })}
               onUnassigned={(unassigned) => setFilters({ unassigned })}
             />
-            <FilterSelect
+            <SearchFilterMenu
               label="Priority"
               value={filters.priorities.length > 1 ? '__many__' : filters.priorities[0] ?? ''}
               onValue={(value) => setFilters({ priorities: value && value !== '__many__' ? [value] : [] })}
               options={[
                 { value: '', label: 'Any priority' },
                 ...(filters.priorities.length > 1 ? [{ value: '__many__', label: `${filters.priorities.length} priorities` }] : []),
-                { value: 'urgent', label: 'Urgent' },
-                { value: 'high', label: 'High' },
-                { value: 'medium', label: 'Medium' },
-                { value: 'low', label: 'Low' },
+                ...PRIORITY_ORDER.map((priority) => {
+                  const meta = PRIORITY_META[priority]
+                  const Icon = meta.icon
+                  return {
+                    value: priority,
+                    label: meta.label,
+                    leading: (
+                      <span data-priority-icon className="flex items-center justify-center">
+                        <Icon size={12} className={meta.dot} aria-hidden />
+                      </span>
+                    ),
+                  }
+                }),
               ]}
             />
-            <FilterSelect
+            <SearchFilterMenu
               label="Tag"
               value={filters.tagIds.length > 1 ? '__many__' : filters.tagIds[0] ?? ''}
               onValue={(value) => setFilters({ tagIds: value && value !== '__many__' ? [value] : [] })}
               options={[
                 { value: '', label: 'Any tag' },
                 ...(filters.tagIds.length > 1 ? [{ value: '__many__', label: `${filters.tagIds.length} tags` }] : []),
-                ...tagsHere.map((tag) => ({ value: tag.id, label: tag.name })),
+                ...tagsHere.map((tag) => ({
+                  value: tag.id,
+                  label: tag.name,
+                  leading: (
+                    <VocabularyMark
+                      icon={tag.icon}
+                      color={tag.color}
+                      size={12}
+                      dotColor={chipColors(tag.color).background}
+                      swatch="tag"
+                    />
+                  ),
+                })),
               ]}
             />
-            <FilterSelect
+            <SearchFilterMenu
               label="Initiative"
               value={filters.initiativeId ?? ''}
               onValue={(value) => setFilters({ initiativeId: value || undefined })}
               options={[
                 { value: '', label: 'Any initiative' },
-                ...initiativesHere.map((initiative) => ({ value: initiative.id, label: initiative.title })),
+                ...initiativesHere.map((initiative) => {
+                  const kind = initiativeTypeById(boards, initiative.initiativeTypeId)
+                  const mark = kind ?? typeOf(initiative.typeId)
+                  return {
+                    value: initiative.id,
+                    label: initiative.title,
+                    leading: (
+                      <VocabularyMark
+                        icon={mark.icon}
+                        color={mark.color}
+                        size={12}
+                        dotClassName="h-2.5 w-2.5"
+                        swatch="type"
+                      />
+                    ),
+                  }
+                }),
               ]}
             />
             <FilterSelect
@@ -673,6 +720,169 @@ function EmptyState({ title, body }: { title: string; body: string }) {
       <Search size={24} className="mx-auto text-slate-400" />
       <div className="mt-2 text-heading font-semibold text-slate-800">{title}</div>
       <p className="mx-auto mt-1 max-w-xl text-meta text-slate-600">{body}</p>
+    </div>
+  )
+}
+
+type SearchFilterOption = {
+  value: string
+  label: string
+  /** The card type, initiative kind, priority or tag mark shown before the label. */
+  leading?: React.ReactNode
+}
+
+/**
+ * A Search filter choice with its vocabulary styling: a card type's colour/icon, an initiative's
+ * kind mark, a priority chevron and tone, or a tag's colour/icon. A native select cannot draw those
+ * marks, so this is the same fixed, viewport-aware list the bulk bar uses.
+ */
+function SearchFilterMenu({
+  label,
+  value,
+  onValue,
+  options,
+}: {
+  label: string
+  value: string
+  onValue: (value: string) => void
+  options: SearchFilterOption[]
+}) {
+  const [open, setOpen] = useState(false)
+  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number; width: number; maxHeight: number } | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuId = `board-search-filter-${label.toLowerCase()}`
+  const selected = options.find((option) => option.value === value) ?? options[0]
+
+  const locate = () => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const width = Math.min(Math.max(rect.width, 220), window.innerWidth - 16)
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8))
+    const below = window.innerHeight - rect.bottom - 8
+    const above = rect.top - 8
+    const upward = above >= 120 && (below < 190 || above >= below)
+    const room = Math.max(80, Math.min(280, upward ? above : below))
+    setPlace(
+      upward
+        ? { left, bottom: window.innerHeight - rect.top + 4, width, maxHeight: room }
+        : { left, top: rect.bottom + 4, width, maxHeight: room },
+    )
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const away = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    const close = () => setOpen(false)
+    const onScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return
+      close()
+    }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', key, true)
+    document.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('keydown', key, true)
+      document.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+
+  return (
+    <div
+      data-search-filter={label.toLowerCase()}
+      className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500"
+    >
+      <span>{label}</span>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={`Filter by ${label.toLowerCase()}: ${selected?.label ?? ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => {
+          if (open) {
+            setOpen(false)
+            return
+          }
+          locate()
+          setOpen(true)
+        }}
+        className="tap flex w-full min-w-0 items-center gap-1.5 rounded-md border border-slate-300 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700 transition hover:border-slate-400"
+      >
+        {selected?.leading && (
+          <span className="flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden>
+            {selected.leading}
+          </span>
+        )}
+        <span className="min-w-0 flex-1 truncate text-left">{selected?.label ?? ''}</span>
+        <ChevronDown
+          size={12}
+          aria-hidden
+          className={cn('shrink-0 text-slate-400 transition', open && 'rotate-180')}
+        />
+      </button>
+      {open &&
+        place &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="listbox"
+            aria-label={`${label} filter options`}
+            style={{
+              position: 'fixed',
+              left: place.left,
+              ...(place.bottom === undefined ? { top: place.top } : { bottom: place.bottom }),
+              width: place.width,
+              maxHeight: place.maxHeight,
+            }}
+            className="z-[70] overflow-y-auto rounded-lg border border-slate-300 bg-surface py-1 shadow-xl"
+          >
+            {options.map((option) => {
+              const chosen = option.value === value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={chosen}
+                  onClick={() => {
+                    setOpen(false)
+                    onValue(option.value)
+                  }}
+                  className={cn(
+                    'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition pointer-coarse:min-h-11',
+                    chosen ? 'bg-indigo-50 font-medium text-indigo-800' : 'text-slate-700 hover:bg-slate-50',
+                  )}
+                >
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden>
+                    {option.leading ?? null}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  {chosen && <Check size={12} className="shrink-0 text-indigo-600" aria-hidden />}
+                </button>
+              )
+            })}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

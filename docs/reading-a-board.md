@@ -173,7 +173,10 @@ its own search — this view reads live work only.
 The board's filters narrow the result set in their own labelled block: a header naming the active
 count, a **Saved filters** menu, and **Clear filters** when anything is on, seven aligned fields
 for type, person, priority, tag, initiative, age and created, then separate **Stage** and
-**Signals** rows. The **Saved filters** menu opens the board's saved filters (and shared ones):
+**Signals** rows. Type, Priority, Tag and Initiative open styled lists showing card-type marks,
+priority chevrons and tones, tag colour/icon marks and initiative kind marks (or the Initiative
+type mark when a kind is absent), and the selected trigger wears the same mark. The **Saved
+filters** menu opens the board's saved filters (and shared ones):
 apply one, mark it **Active**, delete it with the same confirmation as the drawer, or choose
 **Save current filters** to reveal the name field and save the active set. **Clear filters** turns
 the active filter off without deleting the saved entry. The person field
