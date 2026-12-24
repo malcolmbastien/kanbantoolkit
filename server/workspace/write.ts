@@ -552,7 +552,7 @@ export async function writeWorkspace(
       description: board.description ?? '',
       archived: flag(board.archived),
       archived_at: value(board.archivedAt),
-      linked_board_ids: json(board.linkedBoardIds),
+      linked_workflows: json(board.linkedWorkflows),
       default_card_type_id: value(board.defaultCardTypeId),
       default_drop_lane_id: value(board.defaultDropLaneId),
       wip_enforcement: value(board.wipEnforcement),

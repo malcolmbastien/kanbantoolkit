@@ -186,5 +186,9 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 67 adds `icon` to board and template initiative kinds: a kind's optional icon is part of its
  * stored label, and a database without the column would refuse every design or vocabulary write.
+ *
+ * 68 adds `boards.linked_workflows`: a coordination board links specific workflows (a board and
+ * flow pair) rather than whole boards. A database without it would drop workflow links on every
+ * design write.
  */
-export const REQUIRED_SCHEMA = 67
+export const REQUIRED_SCHEMA = 68

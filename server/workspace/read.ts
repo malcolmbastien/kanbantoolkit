@@ -17,6 +17,7 @@ import type {
   BoardBand,
   BoardFlow,
   BoardTemplate,
+  BoardWorkflowLink,
   ChecklistEntry,
   CriterionCheck,
   Edge,
@@ -120,8 +121,8 @@ export function boardFromRow(row: Record<string, unknown>): Board {
   if (archived !== undefined) board.archived = archived
   const archivedAt = maybeCount(row.archived_at)
   if (archivedAt !== undefined) board.archivedAt = archivedAt
-  const linked = parse<string[]>(row.linked_board_ids)
-  if (linked !== undefined) board.linkedBoardIds = linked
+  const linked = parse<BoardWorkflowLink[]>(row.linked_workflows)
+  if (linked !== undefined) board.linkedWorkflows = linked
   const cardType = maybeText(row.default_card_type_id)
   if (cardType !== undefined) board.defaultCardTypeId = cardType
   const dropLane = maybeText(row.default_drop_lane_id)

@@ -4,7 +4,7 @@ import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveS
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
 import { criterionTextOf, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
-import { boardTags, canDesignBoard, canLinkBoard, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, isPortfolio, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
+import { boardTags, canDesignBoard, canLinkWorkflow, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, isPortfolio, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
@@ -560,8 +560,12 @@ export interface Actions {
   addKeyResult: (objectiveId: string, title: string) => void
   updateKeyResult: (id: string, patch: Partial<KeyResult>) => void
   removeKeyResult: (id: string) => void
-  /** Link a board under another (aggregation). Refused if it would create a cycle. */
+  /** Link a board's workflow under another board (aggregation). Refused on a duplicate or cycle. */
+  addLinkedWorkflow: (parentId: string, boardId: string, flowId: string) => void
+  removeLinkedWorkflow: (parentId: string, boardId: string, flowId: string) => void
+  /** Link a board's initiatives flow under another board. */
   addLinkedBoard: (parentId: string, childId: string) => void
+  /** Unlink every workflow of one board from another. */
   removeLinkedBoard: (parentId: string, childId: string) => void
   /** Open or close the My work drawer. It does not change the surface in front. */
   setMyWork: (v: boolean) => void
@@ -1912,22 +1916,49 @@ export const useStore = create<Store>()(
         set({ keyResults: get().keyResults.map((k) => (k.id === id ? { ...k, ...patch } : k)) }),
       removeKeyResult: (id) => set({ keyResults: get().keyResults.filter((k) => k.id !== id) }),
 
-      addLinkedBoard: (parentId, childId) => {
+      addLinkedWorkflow: (parentId, boardId, flowId) => {
         const state = get()
-        if (!canLinkBoard(state.boards, parentId, childId)) return
+        if (!canLinkWorkflow(state.boards, state.flows, parentId, boardId, flowId)) return
         set({
           boards: state.boards.map((b) =>
-            b.id === parentId && !(b.linkedBoardIds ?? []).includes(childId)
-              ? { ...b, linkedBoardIds: [...(b.linkedBoardIds ?? []), childId] }
+            b.id === parentId
+              ? { ...b, linkedWorkflows: [...(b.linkedWorkflows ?? []), { boardId, flowId }] }
               : b,
           ),
         })
-        recordBoardChange(parentId, `linked ${state.boards.find((b) => b.id === childId)?.name ?? 'a board'}`)
+        const source = state.boards.find((b) => b.id === boardId)?.name ?? 'a board'
+        const flow = state.flows.find((f) => f.id === flowId)
+        recordBoardChange(
+          parentId,
+          `linked ${source} ${flow?.kind === 'cards' ? `cards flow “${flow.name}”` : 'initiatives flow'}`,
+        )
+      },
+      removeLinkedWorkflow: (parentId, boardId, flowId) => {
+        set({
+          boards: get().boards.map((b) =>
+            b.id === parentId
+              ? {
+                  ...b,
+                  linkedWorkflows: (b.linkedWorkflows ?? []).filter(
+                    (link) => !(link.boardId === boardId && link.flowId === flowId),
+                  ),
+                }
+              : b,
+          ),
+        })
+        recordBoardChange(parentId, 'unlinked a workflow')
+      },
+      addLinkedBoard: (parentId, childId) => {
+        const flow = initiativesFlow(get().flows, childId)
+        if (!flow) return
+        get().addLinkedWorkflow(parentId, childId, flow.id)
       },
       removeLinkedBoard: (parentId, childId) => {
         set({
           boards: get().boards.map((b) =>
-            b.id === parentId ? { ...b, linkedBoardIds: (b.linkedBoardIds ?? []).filter((t) => t !== childId) } : b,
+            b.id === parentId
+              ? { ...b, linkedWorkflows: (b.linkedWorkflows ?? []).filter((link) => link.boardId !== childId) }
+              : b,
           ),
         })
         recordBoardChange(parentId, 'unlinked a board')
@@ -2116,7 +2147,7 @@ export const useStore = create<Store>()(
           name,
           band: resolvedBand,
           description: '',
-          ...(resolvedBand !== 'team' ? { linkedBoardIds: [] } : {}),
+          ...(resolvedBand !== 'team' ? { linkedWorkflows: [] } : {}),
           // A board keeps its kinds as its own vocabulary, so a template's labels are minted fresh
           // for each board made from it.
           ...(applied?.initiativeTypes?.length
@@ -2257,7 +2288,11 @@ export const useStore = create<Store>()(
         const laneIds = new Set(state.lanes.filter((l) => l.boardId === id).map((l) => l.id))
         const boards = state.boards
           .filter((b) => b.id !== id)
-          .map((b) => (b.linkedBoardIds ? { ...b, linkedBoardIds: b.linkedBoardIds.filter((t) => t !== id) } : b))
+          .map((b) =>
+            b.linkedWorkflows
+              ? { ...b, linkedWorkflows: b.linkedWorkflows.filter((link) => link.boardId !== id) }
+              : b,
+          )
         set({
           boards,
           flows: state.flows.filter((f) => f.boardId !== id),
@@ -2542,12 +2577,23 @@ export const useStore = create<Store>()(
           flows: state.flows.filter((f) => f.id !== flowId),
           lanes: state.lanes.filter((l) => l.flowId !== flowId),
           // A board that pointed its new cards at a cell of this flow has to say again: the cell is
-          // gone with it, and a default that names nothing is worse than none.
-          boards: state.boards.map((b) =>
-            b.id === flow.boardId && b.defaultDropLaneId && state.lanes.some((l) => l.id === b.defaultDropLaneId && l.flowId === flowId)
-              ? (({ defaultDropLaneId: _gone, ...rest }) => rest)(b)
-              : b,
-          ),
+          // gone with it, and a default that names nothing is worse than none. Any coordination
+          // board that linked this workflow loses the link with the flow.
+          boards: state.boards.map((b) => {
+            let next = b
+            if (
+              b.id === flow.boardId &&
+              b.defaultDropLaneId &&
+              state.lanes.some((l) => l.id === b.defaultDropLaneId && l.flowId === flowId)
+            ) {
+              const { defaultDropLaneId: _gone, ...rest } = b
+              next = rest
+            }
+            if (next.linkedWorkflows?.some((link) => link.flowId === flowId)) {
+              next = { ...next, linkedWorkflows: next.linkedWorkflows.filter((link) => link.flowId !== flowId) }
+            }
+            return next
+          }),
         })
         recordBoardChange(flow.boardId, `removed the workflow “${flow.name}”`)
         return true

@@ -8,6 +8,7 @@ import {
   flowLaneIds,
   FLOW_DEFAULT_COLORS,
   flowColor,
+  flowLabel,
   flowOf,
   flowTitle,
   flowsOf,
@@ -154,6 +155,9 @@ describe('a board’s flows', () => {
     expect(flowTitle(flow('f-initiatives', 'initiatives', 'Initiatives'))).toBe('Initiatives workflow')
     expect(flowTitle(flow('f-initiatives', 'initiatives', 'Outcomes'))).toBe('Outcomes')
     expect(flowTitle(flow('f-cards', 'cards', 'Cards'))).toBe('Cards')
+    expect(flowLabel(flow('f-initiatives', 'initiatives', 'Initiatives'))).toBe('Initiatives flow')
+    expect(flowLabel(flow('f-initiatives', 'initiatives', 'Outcomes'))).toBe('Outcomes workflow')
+    expect(flowLabel(flow('f-cards', 'cards', 'Support'))).toBe('Support workflow')
   })
 
   it('keeps the last cards flow, and refuses one that still holds a card', () => {

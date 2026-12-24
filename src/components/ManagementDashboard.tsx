@@ -19,7 +19,7 @@ import { PRIORITY_META } from './PriorityBadge'
 import { rollupOf, type Graph, type Rollup } from '@/domain/derive'
 import { buildBoardModel } from '@/domain/boardModel'
 import { indexBoards } from '@/domain/lookups'
-import { boardInitiatives, initiativeTypeById, isAggregating, isPortfolio, portfolioInitiatives } from '@/domain/board'
+import { boardInitiatives, initiativeTypeById, isAggregating, isPortfolio, linkedBoardIdsOf, portfolioInitiatives } from '@/domain/board'
 import { ATTENTION_TILES, boardAttention, linkedBoardAttention, type AttentionKey } from '@/domain/attention'
 import { HEALTH_META, initiativeHealth, type HealthFlagInfo } from '@/domain/health'
 import { STAGE_LABELS, subtreeIds, topLevelLanes } from '@/domain/lanes'
@@ -150,7 +150,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
   const band = board?.band ?? 'team'
   const accent = BAND_ACCENT[band]
   const bandStyle = BAND_STYLES[band] ?? BAND_STYLES.team
-  const teamBoardNames = (board?.linkedBoardIds ?? [])
+  const teamBoardNames = linkedBoardIdsOf(board)
     .map((id) => boardIndex.get(id)?.name)
     .filter((n): n is string => Boolean(n))
 
@@ -212,7 +212,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
     for (const row of attention.rows) {
       if (row.boardId && row.signals.length > 0) flagged.set(row.boardId, (flagged.get(row.boardId) ?? 0) + 1)
     }
-    return (board.linkedBoardIds ?? [])
+    return linkedBoardIdsOf(board)
       .map((id) => boardIndex.get(id))
       .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry && !entry.archived))
       .map((linked) => {

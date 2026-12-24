@@ -11,7 +11,7 @@ IssueType  { id, name, color, icon? }                       # custom card types,
 InitiativeType { id, name, color, icon? }                   # a board's own initiative kinds
 Tag        { id, name, color, icon? }                       # board vocabulary, optional icon
 Board      { id, name, band: team|program|portfolio, description,
-             linkedBoardIds?, initiativeTypes?, tags?, ... }
+             linkedWorkflows?, initiativeTypes?, tags?, ... }
 BoardFlow  { id, boardId, kind: cards|initiatives, name, order,
              description?, color?, icon? }                  # one lane tree each
 Lane       { id, boardId, flowId, parentId, order, name,     # recursive tree, inside one flow
@@ -40,6 +40,11 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
 - **A dependency runs across the decomposition, never along it.** A link may not join an item to
   its own parent or to anything below it, and may not close a loop through links already made.
   `canDepend` is the one rule, read by the picker and the store; a refused link writes nothing.
+- **Aggregation links target workflows, not whole boards.** `Board.linkedWorkflows` holds
+  `{ boardId, flowId }` links: a team board offers its initiatives flow and every cards flow,
+  a coordination board offers its initiatives flow. The same board may appear more than once
+  with different flows, never with the same workflow twice, and the board graph stays acyclic.
+  Removing a board or flow removes links to it.
 - **A board carries flows, and every lane names its own.** One **initiatives** flow (the external
   representation: typed sections, cells initiatives are arranged in) and one or more **cards**
   flows (the team's own column sets). A lane belongs to exactly one flow, and a subtree never

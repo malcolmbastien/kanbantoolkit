@@ -325,7 +325,7 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
             label: 'Board settings',
             // A portfolio's settings are its title, band and links: there is no WIP or landing cell there.
             hint: isPortfolio(boards.find((b) => b.id === boardId))
-              ? 'Title, board type and linked boards'
+              ? 'Title, board type and linked workflows'
               : 'Band, WIP enforcement',
             keywords: 'configure',
             run: toggleBoardSettings,

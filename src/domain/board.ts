@@ -4,7 +4,7 @@ import { childrenOf, leafLanes, leavesUnder, rootLane } from './lanes'
 import { cardsFlows, initiativesFlow } from './flows'
 import { templateFlowsInOrder } from './template'
 import type { BoardModel } from './boardModel'
-import type { Board, BoardBand, BoardFlow, BoardTemplate, InitiativeType, IssueType, Item, Lane, Placement, Tag } from './types'
+import type { Board, BoardBand, BoardFlow, BoardTemplate, BoardWorkflowLink, InitiativeType, IssueType, Item, Lane, Placement, Tag } from './types'
 
 /** The kinds a board offers, in the order it lists them. An absent list is simply empty. */
 export function boardInitiativeTypes(board: Board | undefined): InitiativeType[] {
@@ -151,7 +151,7 @@ export function boardsByBand(boards: Board[], query = '', includeArchived = fals
  * Capture a board's **design** as a template: its lane tree (everything below the root),
  * which card types it allows, its default type and how it enforces WIP.
  *
- * Deliberately not captured: items, placements and linked boards. Those belong to the
+ * Deliberately not captured: items, placements and linked workflows. Those belong to the
  * board, not to its shape — a template is meant to be reused, and a copy carrying one
  * team's work or one program's links would be wrong everywhere else.
  */
@@ -315,7 +315,9 @@ export function duplicateBoard(
       ...rest,
       id,
       name: name?.trim() || `${board.name} copy`,
-      ...(board.linkedBoardIds ? { linkedBoardIds: [...board.linkedBoardIds] } : {}),
+      ...(board.linkedWorkflows
+        ? { linkedWorkflows: board.linkedWorkflows.map((link) => ({ ...link })) }
+        : {}),
       ...(board.initiativeTypes
         ? { initiativeTypes: board.initiativeTypes.map((t) => ({ ...t, id: kindIds.get(t.id)! })) }
         : {}),
@@ -403,18 +405,23 @@ export function canAddInitiative(board: Board | undefined): boolean {
   return !isPortfolio(board)
 }
 
+/** Every distinct board this one links a workflow from, in link order. */
+export function linkedBoardIdsOf(board: Board | undefined): string[] {
+  return [...new Set((board?.linkedWorkflows ?? []).map((link) => link.boardId))]
+}
+
 /** Every board beneath this one in the aggregation graph (transitive, deduped). */
 export function descendantBoards(boards: Board[], boardId: string): Board[] {
   const out: Board[] = []
   const seen = new Set<string>()
-  const stack = [...(boards.find((b) => b.id === boardId)?.linkedBoardIds ?? [])]
+  const stack = [...linkedBoardIdsOf(boards.find((b) => b.id === boardId))]
   while (stack.length) {
     const id = stack.pop()!
     if (seen.has(id)) continue
     seen.add(id)
     const b = boards.find((x) => x.id === id)
     if (b) out.push(b)
-    stack.push(...(b?.linkedBoardIds ?? []))
+    stack.push(...linkedBoardIdsOf(b))
   }
   return out
 }
@@ -428,7 +435,7 @@ export function isAggregationAncestor(boards: Board[], boardId: string, candidat
     const id = stack.pop()!
     if (seen.has(id)) continue
     seen.add(id)
-    const parent = boards.find((b) => (b.linkedBoardIds ?? []).includes(id))
+    const parent = boards.find((b) => linkedBoardIdsOf(b).includes(id))
     if (!parent) continue
     if (parent.id === candidateId) return true
     stack.push(parent.id)
@@ -445,6 +452,66 @@ export function canLinkBoard(boards: Board[], parentId: string, childId: string)
 export function linkableBoards(boards: Board[], boardId: string): Board[] {
   // A retired board is not newly linkable; an existing edge to one is kept (see `archived`).
   return activeBoards(boards).filter((b) => canLinkBoard(boards, boardId, b.id))
+}
+
+/** The workflows a program board can link from one candidate board. */
+export function linkableBoardWorkflows(flows: BoardFlow[], board: Board): BoardFlow[] {
+  const initiatives = initiativesFlow(flows, board.id)
+  if (board.band !== 'team') return initiatives ? [initiatives] : []
+  return [...(initiatives ? [initiatives] : []), ...cardsFlows(flows, board.id)]
+}
+
+/** Whether one workflow link is accepted: existing and active board, its flow, no duplicate, no cycle. */
+export function canLinkWorkflow(
+  boards: Board[],
+  flows: BoardFlow[],
+  parentId: string,
+  boardId: string,
+  flowId: string,
+): boolean {
+  const parent = boards.find((board) => board.id === parentId)
+  const source = boards.find((board) => board.id === boardId)
+  const flow = flows.find((candidate) => candidate.id === flowId && candidate.boardId === boardId)
+  if (!parent || !source || source.archived || !flow) return false
+  if (!canLinkBoard(boards, parentId, boardId)) return false
+  if (source.band !== 'team' && flow.kind !== 'initiatives') return false
+  return !(parent.linkedWorkflows ?? []).some((link) => link.boardId === boardId && link.flowId === flowId)
+}
+
+/** Every linkable `{ board, flow }` pair for a board, excluding workflows already linked. */
+export function linkableWorkflows(
+  boards: Board[],
+  flows: BoardFlow[],
+  parentId: string,
+): Array<{ board: Board; flow: BoardFlow }> {
+  const parent = boards.find((board) => board.id === parentId)
+  const linked = new Set((parent?.linkedWorkflows ?? []).map((link) => `${link.boardId}:${link.flowId}`))
+  const pairs: Array<{ board: Board; flow: BoardFlow }> = []
+  for (const board of linkableBoards(boards, parentId)) {
+    for (const flow of linkableBoardWorkflows(flows, board)) {
+      if (!linked.has(`${board.id}:${flow.id}`)) pairs.push({ board, flow })
+    }
+  }
+  return pairs
+}
+
+/** Whether a list of workflow links has one duplicate pair or impossible target. */
+export function validWorkflowLinks(
+  boards: Board[],
+  flows: BoardFlow[],
+  links: readonly BoardWorkflowLink[],
+): boolean {
+  const seen = new Set<string>()
+  for (const link of links) {
+    const key = `${link.boardId}:${link.flowId}`
+    if (seen.has(key)) return false
+    const board = boards.find((b) => b.id === link.boardId)
+    const flow = flows.find((f) => f.id === link.flowId && f.boardId === link.boardId)
+    if (!board || !flow) return false
+    if (board.band !== 'team' && flow.kind !== 'initiatives') return false
+    seen.add(key)
+  }
+  return true
 }
 
 /* ------------------------------------------------------------------ *

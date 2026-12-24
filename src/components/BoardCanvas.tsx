@@ -31,6 +31,8 @@ export interface BoardCanvasProps {
   flowId: string
   /** Read-only bands (management view) set this false. */
   interactive: boolean
+  /** The board whose detail dial decides how much of a linked band to draw. Defaults to boardId. */
+  viewedBoardId?: string
   /**
    * The move seam: a change of lane goes through it, so a board's WIP policy can intercept. It
    * answers whether the card is now in that lane — `false` when the policy refused the move or
@@ -45,7 +47,7 @@ export interface BoardCanvasProps {
  * The side columns are `1fr` each and the middle sizes to the name, so the centring holds
  * whether or not a lane has a collapse control, a WIP count or a policy icon.
  */
-export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanvasProps) {
+export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardId }: BoardCanvasProps) {
   const items = useStore((s) => s.items)
   const edges = useStore((s) => s.edges)
   const links = useStore((s) => s.links)
@@ -107,7 +109,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove }: BoardCanva
   const editMode = storeEdit && interactive
   // Designing a board needs the full card: a Mini tile has no fields to compare across a split.
   // The chosen level is untouched and returns when design mode ends.
-  const detail: BoardDetail = editMode ? 'full' : detailFor(boardDetail, boardId)
+  const detail: BoardDetail = editMode ? 'full' : detailFor(boardDetail, viewedBoardId ?? boardId)
   const rowRef = useRef<HTMLDivElement>(null)
   // The row of columns when the gesture began. A lift takes its card out of the lane and the gap
   // only appears under the pointer, so the tallest column can shrink mid-drag. Hold that row —

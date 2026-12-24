@@ -37,11 +37,44 @@ const users: User[] = [
 ]
 
 const boards: Board[] = [
-  { id: 'b-strategy', name: 'Company Strategy', band: 'portfolio', description: 'Where objectives and their coverage live — a strategic lens, not a workflow: the whole organisation reads it.', linkedBoardIds: ['b-lob', 'b-delivery'] },
-  { id: 'b-lob', name: 'Digital line of business', band: 'program', description: 'The digital line of business — its initiatives aggregate the boards beneath.', linkedBoardIds: ['b-portfolio'] },
+  {
+    id: 'b-strategy',
+    name: 'Company Strategy',
+    band: 'portfolio',
+    description: 'Where objectives and their coverage live — a strategic lens, not a workflow: the whole organisation reads it.',
+    linkedWorkflows: [
+      { boardId: 'b-lob', flowId: 'flow-b-lob-initiatives' },
+      { boardId: 'b-delivery', flowId: 'flow-b-delivery-initiatives' },
+    ],
+  },
+  {
+    id: 'b-lob',
+    name: 'Digital line of business',
+    band: 'program',
+    description: 'The digital line of business — its initiatives aggregate the boards beneath.',
+    linkedWorkflows: [{ boardId: 'b-portfolio', flowId: 'flow-b-portfolio-initiatives' }],
+  },
   // A Program that bridges the two team boards straight to the portfolio.
-  { id: 'b-delivery', name: 'Product Delivery', band: 'program', description: 'The delivery bridge: the two team boards’ initiatives, rolled up for management.', linkedBoardIds: ['b-atlas', 'b-nova'] },
-  { id: 'b-portfolio', name: 'Growth value stream', band: 'program', description: 'A coordination board over Team Atlas and Team Nova — it shows work, it does not hold it.', linkedBoardIds: ['b-atlas', 'b-nova'] },
+  {
+    id: 'b-delivery',
+    name: 'Product Delivery',
+    band: 'program',
+    description: 'The delivery bridge: the two team boards’ initiatives, rolled up for management.',
+    linkedWorkflows: [
+      { boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' },
+      { boardId: 'b-nova', flowId: 'flow-b-nova-initiatives' },
+    ],
+  },
+  {
+    id: 'b-portfolio',
+    name: 'Growth value stream',
+    band: 'program',
+    description: 'A coordination board over Team Atlas and Team Nova — it shows work, it does not hold it.',
+    linkedWorkflows: [
+      { boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' },
+      { boardId: 'b-nova', flowId: 'flow-b-nova-initiatives' },
+    ],
+  },
   { id: 'b-atlas', name: 'Team Atlas', band: 'team', description: 'Team Atlas’s own flow, as the team designed it — everything below the typed columns is theirs to rework.', defaultCardTypeId: 't-story' },
   { id: 'b-nova', name: 'Team Nova', band: 'team', description: 'Team Nova’s own flow — its lanes, limits and policies are what the board does.', defaultCardTypeId: 't-story' },
 ]

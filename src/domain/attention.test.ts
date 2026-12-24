@@ -352,7 +352,13 @@ describe('the status column', () => {
 
 describe('board attention on a coordination board', () => {
   const initiativeType: IssueType = { id: 't-initiative', name: 'Initiative', color: '#6366f1' }
-  const program: Board = { id: 'p', name: 'Programme', band: 'program', description: '', linkedBoardIds: ['t'] }
+  const program: Board = {
+    id: 'p',
+    name: 'Programme',
+    band: 'program',
+    description: '',
+    linkedWorkflows: [{ boardId: 't', flowId: 'f-t-initiatives' }],
+  }
   const team: Board = { id: 't', name: 'Team', band: 'team', description: '' }
 
   it('reads linked initiatives through the health rules, not the program\'s own', () => {

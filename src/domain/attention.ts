@@ -1,5 +1,5 @@
 import { openDependenciesOf, rollupOf, type Graph } from './derive'
-import { boardInitiatives, isAggregating, isPortfolio, portfolioInitiatives } from './board'
+import { boardInitiatives, isAggregating, isPortfolio, linkedBoardIdsOf, portfolioInitiatives } from './board'
 import { ageDays, isOverdue, STALE_AFTER_DAYS } from './filters'
 import { dueDay, dueState, lateStartDay, lateSubtasks } from './due'
 import { initiativeHealth } from './health'
@@ -369,7 +369,7 @@ function linkedInitiativeRows(
   const own = new Set(boardInitiatives(graph, boardId, issueTypes).map((item) => item.id))
   const seen = new Set<string>()
   const rows: AttentionRow[] = []
-  for (const linkedId of new Set(board?.linkedBoardIds ?? [])) {
+  for (const linkedId of linkedBoardIdsOf(board)) {
     const linked = boards.find((b) => b.id === linkedId)
     if (!linked || linked.archived) continue
     for (const item of boardInitiatives(graph, linked.id, issueTypes)) {

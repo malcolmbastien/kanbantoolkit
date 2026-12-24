@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test'
 
 test('a programme board names each linked band as another board’s initiatives flow', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
-  await expect(page.getByText('Linked boards', { exact: true })).toBeVisible()
+  await expect(page.getByText('Linked workflows', { exact: true })).toBeVisible()
 
-  // The section header counts the boards rolling up here without repeating the band label;
+  // The section header counts the workflows rolling up here without repeating the band label;
   // each band says whose flow it is without calling the cards read-only — they open and edit here.
-  await expect(page.getByText('2 boards roll up here', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 workflows roll up here', { exact: true })).toBeVisible()
   await expect(page.getByText(/each in its own initiatives flow/)).toHaveCount(0)
   const bands = page.getByText('Initiatives flow', { exact: true })
   await expect(bands).toHaveCount(2)
@@ -23,54 +23,130 @@ test('a programme keeps the connections door on its own flow and drops it from l
   await expect(own.locator('[data-card-id]').first()).toBeVisible()
   await expect(own.locator('[data-open-connections]').first()).toBeVisible()
 
-  const band = page.locator('[data-linked-board]').first()
+  const band = page.locator('[data-linked-workflow]').first()
   await expect(band.locator('[data-card-id]').first()).toBeVisible()
   await expect(band.locator('[data-open-connections]')).toHaveCount(0)
 })
 
 test('a linked band keeps the initiative kind banner', async ({ page }) => {
   await page.goto('/app?board=b-lob')
-  await expect(page.getByText('Linked boards', { exact: true })).toBeVisible()
+  await expect(page.getByText('Linked workflows', { exact: true })).toBeVisible()
 
   // Growth value stream is viewed here in its own flow, but its initiatives keep the kinds its
   // own board gave them: the band is that board's flow, not a copy of it.
-  const band = page.locator('[data-linked-board="b-portfolio"]')
+  const band = page.locator('[data-linked-workflow="flow-b-portfolio-initiatives"]')
   await expect(band.getByLabel('Kind: Workstream').first()).toBeVisible()
 })
 
-test('a programme board links a board from the foot of the board, in edit mode', async ({ page }) => {
+test('a programme board links a workflow from the foot of the board, in edit mode', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
 
   // Reading a programme is not the place to change what it aggregates. The link is a design
   // action, so it is offered with the others, at the foot of the board.
-  await expect(page.getByRole('button', { name: 'Link a board' })).toHaveCount(0)
-  await expect(page.getByTitle('Unlink this board')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Link a workflow' })).toHaveCount(0)
+  await expect(page.getByTitle('Unlink this workflow')).toHaveCount(0)
   await page.getByRole('button', { name: 'Edit layout' }).click()
-  const trigger = page.getByRole('button', { name: 'Link a board' })
+  const trigger = page.getByRole('button', { name: 'Link a workflow' })
   await expect(trigger).toBeVisible()
   // Unlinking is the other half of the design, so it appears with it — one per linked band.
-  await expect(page.getByTitle('Unlink this board')).toHaveCount(2)
+  await expect(page.getByTitle('Unlink this workflow')).toHaveCount(2)
   await trigger.click()
 
   const dialog = page.locator('[data-link-board-dialog]')
   await expect(dialog).toBeVisible()
 
-  // The menu names the board and its type, with the badge that carries the type's colour and icon.
-  const row = dialog.locator('[data-link-board="b-lob"]')
+  // The menu names the board and its workflow, with the badge that carries the board type's colour and icon.
+  const row = dialog.locator('[data-link-workflow="flow-b-lob-initiatives"]')
   await expect(row).toContainText('Digital line of business')
+  await expect(row).toContainText('Initiatives flow')
   const badge = row.getByTitle('Board type: Program')
   await expect(badge).toBeVisible()
   await expect(badge.locator('svg')).toHaveCount(1)
 
   await row.click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText('Digital line of business', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-linked-workflow="flow-b-lob-initiatives"]')).toContainText(
+    'Digital line of business',
+  )
+})
+
+test('a programme links a team cards workflow and draws it read-only', async ({ page }) => {
+  await page.goto('/app?board=b-delivery')
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await page.getByRole('button', { name: 'Link a workflow' }).click()
+  const dialog = page.locator('[data-link-board-dialog]')
+  await expect(dialog).toBeVisible()
+
+  // Search names workflows by their own workflow name as well as their board.
+  await dialog.getByRole('textbox', { name: 'Find a workflow' }).fill('Support')
+  const row = dialog.locator('[data-link-workflow="flow-b-atlas-support"]')
+  await expect(row).toBeVisible()
+  await expect(row).toContainText('Team Atlas')
+  await expect(row).toContainText('Support')
+  await expect(row).toContainText('Cards flow')
+  await row.click()
+  await expect(dialog).toHaveCount(0)
+
+  const band = page.locator('[data-linked-workflow="flow-b-atlas-support"]')
+  await expect(band).toHaveCount(1)
+  await expect(band).toContainText('Support workflow')
+  await expect(page.getByText('3 workflows roll up here', { exact: true })).toBeVisible()
+  // Its own lanes and cards, not the board's initiatives or its other cards flow.
+  await expect(band.locator('[data-card-id="st-reproduce-report"]')).toBeVisible()
+  await expect(band.locator('[data-card-id="init-signup-redesign"]')).toHaveCount(0)
+
+  // Cards open in the drawer here; moving them stays on the owning board.
+  await band.locator('[data-card-id="st-reproduce-report"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Reproduce the customer report')
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  // Unlinking removes only that workflow's band.
+  await band.getByTitle('Unlink this workflow').click()
+  await expect(page.locator('[data-linked-workflow="flow-b-atlas-support"]')).toHaveCount(0)
+  await expect(page.locator('[data-linked-workflow="flow-b-atlas-initiatives"]')).toHaveCount(1)
+  await expect(page.locator('[data-linked-workflow="flow-b-nova-initiatives"]')).toHaveCount(1)
+  await expect(page.getByText('2 workflows roll up here', { exact: true })).toBeVisible()
+})
+
+test('Board settings lists and toggles linked workflows without disturbing the others', async ({ page }) => {
+  await page.goto('/app?board=b-delivery')
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  let dialog = page.locator('[data-board-settings]')
+  await dialog.getByRole('tab', { name: 'Boards', exact: true }).click()
+  let panel = dialog.locator('#board-settings-panel-boards')
+  await expect(panel.getByText('Linked workflows', { exact: true })).toBeVisible()
+  await expect(panel.locator('[data-settings-workflow="flow-b-atlas-initiatives"] input')).toBeChecked()
+  await expect(panel.locator('[data-settings-workflow="flow-b-nova-initiatives"] input')).toBeChecked()
+
+  // A team board offers every cards flow separately, alongside its initiatives flow.
+  const support = panel.locator('[data-settings-workflow="flow-b-atlas-support"]')
+  await expect(support).toContainText('Team Atlas')
+  await expect(support).toContainText('Support workflow')
+  await support.locator('input').check()
+  await expect(panel.locator('[data-settings-workflow="flow-b-atlas-support"] input')).toBeChecked()
+  await dialog.getByRole('button', { name: 'Close board settings' }).click()
+  await expect(page.locator('[data-linked-workflow="flow-b-atlas-support"]')).toHaveCount(1)
+
+  // Unchecking the initiatives workflow leaves the cards workflow and the other board linked.
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  dialog = page.locator('[data-board-settings]')
+  await dialog.getByRole('tab', { name: 'Boards', exact: true }).click()
+  panel = dialog.locator('#board-settings-panel-boards')
+  await panel.locator('[data-settings-workflow="flow-b-atlas-initiatives"] input').uncheck()
+  await dialog.getByRole('button', { name: 'Close board settings' }).click()
+  await expect(page.locator('[data-linked-workflow="flow-b-atlas-initiatives"]')).toHaveCount(0)
+  await expect(page.locator('[data-linked-workflow="flow-b-atlas-support"]')).toHaveCount(1)
+  await expect(page.locator('[data-linked-workflow="flow-b-nova-initiatives"]')).toHaveCount(1)
 })
 
 test('Set parent on a programme board can choose an initiative in a linked band', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
   const own = page.locator('[data-workflow="initiatives"]').first().locator('[data-card-id="init-checkout"]')
-  const band = page.locator('[data-linked-board="b-atlas"] [data-card-id="init-signup-redesign"]')
+  const band = page.locator(
+    '[data-linked-workflow="flow-b-atlas-initiatives"] [data-card-id="init-signup-redesign"]',
+  )
   await own.click({ button: 'right' })
   await page.locator('[data-card-menu][role="menu"]').first().getByText('Set parent…').click()
   await expect(page.locator('[data-parent-pick]')).toBeVisible()

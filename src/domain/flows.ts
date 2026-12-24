@@ -93,6 +93,15 @@ export function flowTitle(flow: BoardFlow): string {
 }
 
 /**
+ * How a linked workflow names itself in a band header, the link picker or Board settings: its
+ * own title plus the kind word. The standard initiatives flow keeps its shorter familiar label.
+ */
+export function flowLabel(flow: BoardFlow): string {
+  if (flow.kind === 'initiatives' && flowTitle(flow) === INITIATIVES_FLOW_LABEL) return 'Initiatives flow'
+  return `${flowTitle(flow)} workflow`
+}
+
+/**
  * The cards flows are the team's own, so they are named freely. A team board may name its
  * initiatives flow too; on a coordination board it keeps the standard heading management reads.
  */

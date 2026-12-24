@@ -149,10 +149,16 @@ export interface Lane {
  * The lens a board presents, named by its type. Depth is structural (a board
  * can aggregate boards at any depth); the band picks the view:
  * - `team`      — L1 operational: renders work (lanes, cards, WIP).
- * - `program`   — L2 coordination: aggregates linked boards and shows the interfaces.
+ * - `program`   — L2 coordination: aggregates linked workflows and shows the interfaces.
  * - `portfolio` — L3 strategic: the top of an aggregation — demand vs capability.
  */
 export type BoardBand = 'team' | 'program' | 'portfolio'
+
+/** One workflow a coordination board aggregates: a source board and one of its flows. */
+export interface BoardWorkflowLink {
+  boardId: string
+  flowId: string
+}
 
 /** A board: a container that owns a lane grid and/or aggregates other boards. */
 export interface Board {
@@ -195,10 +201,11 @@ export interface Board {
   /** When it was retired. */
   archivedAt?: number
   /**
-   * Boards this one aggregates (coordination/strategic). Any depth and any mix —
-   * teams or other coordination boards — so long as the graph stays acyclic.
+   * Workflows this one aggregates (coordination/strategic). Each link names a source board and
+   * one of its flows — a team's initiatives or cards flow, or another board's initiatives flow.
+   * Any depth and any mix, so long as the board graph stays acyclic.
    */
-  linkedBoardIds?: string[]
+  linkedWorkflows?: BoardWorkflowLink[]
   /**
    * Type a new card gets on this board (never the reserved Initiative type). Every card type
    * is available on every board: a type is a workspace-wide label, so a board either has it —
@@ -307,7 +314,7 @@ export interface TemplateLane {
 
 /**
  * A board *design*, not its work: the lane tree, which card types it allows and how it
- * enforces WIP. It carries no items, placements or linked boards — those are
+ * enforces WIP. It carries no items, placements or linked workflows — those are
  * org-specific, and a template is meant to be reused across the organisation.
  */
 export interface BoardTemplate {

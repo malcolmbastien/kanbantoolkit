@@ -185,7 +185,7 @@ export async function writeDesign(
   for (const [index, board] of design.boards.entries()) {
     statements.push({
       sql: `INSERT OR REPLACE INTO boards (id, workspace_id, name, band, description, archived, archived_at,
-              linked_board_ids, default_card_type_id, default_drop_lane_id, wip_enforcement, position)
+              linked_workflows, default_card_type_id, default_drop_lane_id, wip_enforcement, position)
             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
       params: [
         board.id,
@@ -195,7 +195,7 @@ export async function writeDesign(
         board.description ?? '',
         board.archived ? 1 : 0,
         board.archivedAt ?? null,
-        JSON.stringify(board.linkedBoardIds ?? []),
+        board.linkedWorkflows === undefined ? null : JSON.stringify(board.linkedWorkflows),
         board.defaultCardTypeId ?? null,
         board.defaultDropLaneId ?? null,
         board.wipEnforcement ?? 'visualize',

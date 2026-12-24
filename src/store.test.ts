@@ -449,21 +449,61 @@ describe('store actions', () => {
     expect(s().issueTypes.some((t) => t.id === NONE_TYPE_ID)).toBe(true)
   })
 
-  it('an aggregating board links the boards chosen for it, and refuses cycles', () => {
+  it('an aggregating board links specific workflows, and refuses duplicates and cycles', () => {
     const vstream = () => s().boards.find((b) => b.id === 'b-portfolio')!
-    expect(vstream().linkedBoardIds).toContain('b-atlas')
-    s().removeLinkedBoard('b-portfolio', 'b-atlas')
-    expect(vstream().linkedBoardIds ?? []).not.toContain('b-atlas')
-    s().addLinkedBoard('b-portfolio', 'b-atlas')
-    expect(vstream().linkedBoardIds).toContain('b-atlas')
+    const links = () => vstream().linkedWorkflows ?? []
+    expect(links()).toContainEqual({ boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' })
+
+    s().removeLinkedWorkflow('b-portfolio', 'b-atlas', 'flow-b-atlas-initiatives')
+    expect(links()).not.toContainEqual({ boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' })
+    s().addLinkedWorkflow('b-portfolio', 'b-atlas', 'flow-b-atlas-initiatives')
+    expect(links()).toContainEqual({ boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' })
+
+    // The same team board can separately link one of its cards flows.
+    s().addLinkedWorkflow('b-portfolio', 'b-atlas', 'flow-b-atlas-cards')
+    expect(links()).toContainEqual({ boardId: 'b-atlas', flowId: 'flow-b-atlas-cards' })
+    expect(links()).toContainEqual({ boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' })
+
+    // Linking the same workflow twice is refused.
+    const before = links().length
+    s().addLinkedWorkflow('b-portfolio', 'b-atlas', 'flow-b-atlas-cards')
+    expect(links()).toHaveLength(before)
 
     // A cycle is refused: the strategy board already aggregates (transitively) the
     // value stream, so the value stream cannot link it back.
-    s().addLinkedBoard('b-portfolio', 'b-strategy')
-    expect(s().boards.find((b) => b.id === 'b-portfolio')?.linkedBoardIds ?? []).not.toContain('b-strategy')
+    s().addLinkedWorkflow('b-portfolio', 'b-strategy', 'flow-b-strategy-initiatives')
+    expect(links().some((link) => link.boardId === 'b-strategy')).toBe(false)
     // Self-links are refused too.
-    s().addLinkedBoard('b-portfolio', 'b-portfolio')
-    expect(s().boards.find((b) => b.id === 'b-portfolio')?.linkedBoardIds ?? []).not.toContain('b-portfolio')
+    s().addLinkedWorkflow('b-portfolio', 'b-portfolio', 'flow-b-portfolio-initiatives')
+    expect(links().some((link) => link.boardId === 'b-portfolio')).toBe(false)
+    // A coordination board offers only its initiatives flow, not its scaffold cards flow.
+    s().addLinkedWorkflow('b-portfolio', 'b-lob', 'flow-b-lob-cards')
+    expect(links().some((link) => link.flowId === 'flow-b-lob-cards')).toBe(false)
+
+    // Removing a board removes every workflow link to it.
+    s().removeLinkedBoard('b-portfolio', 'b-atlas')
+    expect(links().some((link) => link.boardId === 'b-atlas')).toBe(false)
+  })
+
+  it('removing a linked flow or board removes links to it', () => {
+    // A program links a team workflow; removing that flow clears the link.
+    s().selectBoard('b-atlas')
+    const cardsFlowId = s().addCardsFlow('Linked proof')!
+    s().addLinkedWorkflow('b-portfolio', 'b-atlas', cardsFlowId)
+    expect(s().boards.find((b) => b.id === 'b-portfolio')?.linkedWorkflows).toContainEqual({
+      boardId: 'b-atlas',
+      flowId: cardsFlowId,
+    })
+    expect(s().removeFlow(cardsFlowId)).toBe(true)
+    const afterFlow = s().boards.find((b) => b.id === 'b-portfolio')?.linkedWorkflows ?? []
+    expect(afterFlow.some((link) => link.flowId === cardsFlowId)).toBe(false)
+    expect(afterFlow).toContainEqual({ boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' })
+
+    // Removing a source board takes every link to it.
+    s().removeBoard('b-atlas')
+    for (const board of s().boards) {
+      expect((board.linkedWorkflows ?? []).some((link) => link.boardId === 'b-atlas')).toBe(false)
+    }
   })
 
   it('descendantBoards walks the aggregation graph transitively', () => {
@@ -544,7 +584,7 @@ describe('store actions', () => {
     expect(s().boards.length).toBe(before + 1)
     const created = s().boards[s().boards.length - 1]
     expect(created.band).toBe('program')
-    expect(created.linkedBoardIds).toEqual([]) // a coordination board can aggregate others
+    expect(created.linkedWorkflows).toEqual([]) // a coordination board can aggregate others
     expect(s().boardId).toBe(created.id) // the TopBar's create opens it…
     expect(s().editMode).toBe(true) // …in edit mode
 
@@ -554,9 +594,9 @@ describe('store actions', () => {
     expect(cols.map((c) => c.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
     expect(cols.map((c) => c.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
 
-    // A team board carries no linkedBoardIds.
+    // A team board carries no linkedWorkflows.
     s().addBoard('Squad', 'team')
-    expect(s().boards[s().boards.length - 1].linkedBoardIds).toBeUndefined()
+    expect(s().boards[s().boards.length - 1].linkedWorkflows).toBeUndefined()
 
     // An explicit `open: false` leaves the reader where they are.
     s().cancelEdit()
@@ -579,7 +619,10 @@ describe('store actions', () => {
     // unarchiving restores the graph with nothing to repair.
     expect(s().lanes.filter((l) => l.boardId === 'b-atlas').length).toBe(lanes)
     expect(s().placements.filter((p) => p.boardId === 'b-atlas').length).toBe(placements)
-    expect(s().boards.find((b) => b.id === 'b-portfolio')?.linkedBoardIds).toContain('b-atlas')
+    expect(s().boards.find((b) => b.id === 'b-portfolio')?.linkedWorkflows).toContainEqual({
+      boardId: 'b-atlas',
+      flowId: 'flow-b-atlas-initiatives',
+    })
 
     s().unarchiveBoard('b-atlas')
     const restored = s().boards.find((b) => b.id === 'b-atlas')!
@@ -633,7 +676,7 @@ describe('store actions', () => {
       'In Progress',
       'Done',
     ])
-    expect(JSON.stringify(template)).not.toMatch(/linkedBoardIds|itemId|placement/)
+    expect(JSON.stringify(template)).not.toMatch(/linkedWorkflows|itemId|placement/)
 
     s().addBoard('Squad', undefined, false, template.id)
     const created = s().boards[s().boards.length - 1]
@@ -657,7 +700,7 @@ describe('store actions', () => {
     s().addBoard('Program two', undefined, false, program.id)
     const created2 = s().boards[s().boards.length - 1]
     expect(created2.band).toBe('program')
-    expect(created2.linkedBoardIds).toEqual([])
+    expect(created2.linkedWorkflows).toEqual([])
     // A program keeps the model's hidden scaffold cards flow, but its design is the
     // initiatives flow the template carried.
     expect(cardsFlows(s().flows, created2.id).map((f) => f.name)).toEqual(['Cards'])
@@ -757,7 +800,10 @@ describe('store actions', () => {
     s().duplicateBoard('b-portfolio')
     const program = s().boards[s().boards.length - 1]
     expect(program.band).toBe('program')
-    expect(program.linkedBoardIds).toEqual(['b-atlas', 'b-nova'])
+    expect(program.linkedWorkflows).toEqual([
+      { boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' },
+      { boardId: 'b-nova', flowId: 'flow-b-nova-initiatives' },
+    ])
   })
 
   it('keeps the two workflows independent', () => {
@@ -3676,10 +3722,40 @@ describe('store actions', () => {
         { id: 'z', name: 'Z', level: 'project' }, // → coordination (it was inert)
         { id: 't', name: 'T', level: 'team' }, // → operational
       ],
-    }) as { boards: { id: string; band: string; level?: string; linkedBoardIds?: string[] }[] }
+      flows: [
+        { id: 'f-x-cards', boardId: 'x', kind: 'cards', name: 'Cards', order: 0 },
+        { id: 'f-x-init', boardId: 'x', kind: 'initiatives', name: 'Initiatives', order: 0 },
+      ],
+    }) as { boards: { id: string; band: string; level?: string; linkedWorkflows?: { boardId: string; flowId: string }[] }[] }
     expect(migrated.boards.map((b) => b.band)).toEqual(['team', 'program', 'program', 'team'])
-    expect(migrated.boards[1].linkedBoardIds).toEqual(['x'])
+    expect(migrated.boards[1].linkedWorkflows).toEqual([{ boardId: 'x', flowId: 'f-x-init' }])
     expect('level' in migrated.boards[1]).toBe(false)
+  })
+
+  it('migrateState turns old board links into their board’s initiatives workflow', () => {
+    const migrated = migrateState({
+      boards: [
+        {
+          id: 'p',
+          name: 'Program',
+          band: 'program',
+          description: '',
+          linkedBoardIds: ['t', 'u'],
+          linkedWorkflows: [{ boardId: 't', flowId: 'f-t-cards' }],
+        },
+      ],
+      flows: [
+        { id: 'f-t-cards', boardId: 't', kind: 'cards', name: 'Cards', order: 0 },
+        { id: 'f-t-init', boardId: 't', kind: 'initiatives', name: 'Initiatives', order: 0 },
+        { id: 'f-u-init', boardId: 'u', kind: 'initiatives', name: 'Initiatives', order: 0 },
+      ],
+    }) as { boards: { linkedBoardIds?: string[]; linkedWorkflows?: { boardId: string; flowId: string }[] }[] }
+    expect(migrated.boards[0].linkedWorkflows).toEqual([
+      { boardId: 't', flowId: 'f-t-cards' },
+      { boardId: 't', flowId: 'f-t-init' },
+      { boardId: 'u', flowId: 'f-u-init' },
+    ])
+    expect('linkedBoardIds' in migrated.boards[0]).toBe(false)
   })
 
   it('migrateState drops the per-board card type subset (v27)', () => {

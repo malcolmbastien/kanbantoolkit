@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Check, ExternalLink, Layers, Link2, MoreHorizontal, Pencil, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
+import { BoardCanvas } from './BoardCanvas'
 import { BandBadge } from './BandBadge'
 import { BoardSummary } from './BoardSummary'
 import { WorkflowHeader } from './WorkflowHeader'
@@ -12,8 +13,8 @@ import { Sheet } from './Sheet'
 import { ConnectionsLinks } from './ConnectionsLinks'
 import { StrategyMap } from './StrategyMap'
 import { BAND_ACCENT } from '@/lib/colors'
-import { linkableBoards } from '@/domain/board'
-import { FLOW_DEFAULT_COLORS, flowColor, initiativesFlow } from '@/domain/flows'
+import { linkableWorkflows } from '@/domain/board'
+import { FLOW_DEFAULT_COLORS, flowColor, flowLabel as linkedFlowLabel, initiativesFlow } from '@/domain/flows'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
@@ -32,8 +33,8 @@ const LinkBoardDialog = lazy(() =>
  * An aggregating board (coordination or strategic), Kanbanize-style:
  *  - an "Initiatives workflow" of its own initiatives (wide summary cards with a
  *    progress bar and linked-initiative symbols)
- *  - "Linked boards": the summary flow of every board it aggregates — teams or
- *    other coordination boards, at any depth.
+ *  - "Linked workflows": the summary or cards flow of each workflow it aggregates — a team's
+ *    initiatives or cards flow, or another coordination board's initiatives flow.
  */
 export function ManagementBoard({
   boardId,
@@ -58,8 +59,8 @@ export function ManagementBoard({
 }) {
   const boards = useStore((s) => s.boards)
   const flows = useStore((s) => s.flows)
-  const addLinkedBoard = useStore((s) => s.addLinkedBoard)
-  const removeLinkedBoard = useStore((s) => s.removeLinkedBoard)
+  const addLinkedWorkflow = useStore((s) => s.addLinkedWorkflow)
+  const removeLinkedWorkflow = useStore((s) => s.removeLinkedWorkflow)
   const selectBoard = useStore((s) => s.selectBoard)
   const editMode = useStore((s) => s.editMode)
   const may = useMay()
@@ -80,15 +81,16 @@ export function ManagementBoard({
   const board = boards.find((b) => b.id === boardId)
   if (!board) return null
 
-  const linkedIds = board.linkedBoardIds ?? []
-  const linked = linkedIds
-    .map((id) => boards.find((b) => b.id === id))
-    .filter((b): b is NonNullable<typeof b> => Boolean(b))
-    // A retired board stops collecting rollups: it is filtered here rather than unlinked,
-    // so unarchiving restores the graph exactly.
-    .filter((b) => !b.archived)
-  // Any board that keeps the aggregation graph acyclic and isn't already linked.
-  const candidates = linkableBoards(boards, board.id).filter((b) => !linkedIds.includes(b.id))
+  const linked = (board.linkedWorkflows ?? [])
+    .map((link) => {
+      const source = boards.find((b) => b.id === link.boardId)
+      const flow = flows.find((f) => f.id === link.flowId && f.boardId === link.boardId)
+      if (!source || source.archived || !flow) return null
+      return { board: source, flow }
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
+  // Any workflow that keeps the aggregation graph acyclic and isn't already linked.
+  const candidates = linkableWorkflows(boards, flows, board.id)
   const portfolio = board.band === 'portfolio'
   // The initiatives surface wears the board's band colour (Team = green, Program = blue, Portfolio = violet).
   const accent = BAND_ACCENT[board.band]
@@ -126,7 +128,7 @@ export function ManagementBoard({
           title={name}
           description={description}
           right={right}
-          // A band section is a workflow and stays in view; a slate grouping ("Linked boards")
+          // A band section is a workflow and stays in view; a slate grouping ("Linked workflows")
           // is a label over other bands, so it scrolls away with them.
           sticky={tone === 'band'}
         />
@@ -292,55 +294,60 @@ export function ManagementBoard({
           )
         )}
 
-        {/* Linked boards — teams or other coordination boards. A portfolio does not show them:
-            its job is the objectives and the initiatives that serve them, and a band of another
-            board's flow is a different reading of the same work. The links themselves stay in the
-            model (a programme beneath it still rolls up), so this is a decision about one surface
-            and not about the data. */}
+        {/* Linked workflows — a team's initiatives or cards flow, or another coordination
+            board's initiatives flow. A portfolio does not show them: its job is the objectives
+            and the initiatives that serve them, and a band of another board's flow is a
+            different reading of the same work. The links themselves stay in the model (a
+            programme beneath it still rolls up), so this is a decision about one surface and not
+            about the data. */}
         {!portfolio && section(
           `${board.id}-linked`,
-          'Linked boards',
+          'Linked workflows',
           <div className="space-y-3 p-2">
             {linked.length === 0 && (
               <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta text-slate-600">
-                Nothing linked yet. Link a team board — or another coordination board — to roll its initiatives up here.
+                Nothing linked yet. Link a team workflow — its initiatives flow or a cards flow — or another coordination board’s initiatives flow to read it here.
               </div>
             )}
-            {linked.map((t) => {
-              const isCollapsed = collapsed[`linked-${t.id}`]
+            {linked.map(({ board: source, flow }) => {
+              const collapsedKey = `linked-${flow.id}`
+              const isCollapsed = collapsed[`${collapsedKey}`]
+              const flowLabel = linkedFlowLabel(flow)
               return (
-                <div key={t.id} data-linked-board={t.id} className="space-y-2">
+                <div
+                  key={`${source.id}:${flow.id}`}
+                  data-linked-board={source.id}
+                  data-linked-workflow={flow.id}
+                  className="space-y-2"
+                >
                   {/* Each band is a flow of its own, with its own strip. */}
                   <StripScope>
                   <WorkflowHeader
-                    name={t.name}
+                    name={source.name}
                     collapsed={isCollapsed ?? false}
-                    onToggle={() => setCollapsed((c) => ({ ...c, [`linked-${t.id}`]: !c[`linked-${t.id}`] }))}
-                    color={(() => {
-                      const flow = initiativesFlow(flows, t.id)
-                      return flow ? flowColor(flow, t.band) : FLOW_DEFAULT_COLORS[t.band]
-                    })()}
-                    icon={initiativesFlow(flows, t.id)?.icon}
+                    onToggle={() => setCollapsed((c) => ({ ...c, [`${collapsedKey}`]: !c[`${collapsedKey}`] }))}
+                    color={flowColor(flow, source.band)}
+                    icon={flow.icon}
                     title={
                       <>
-                        <BandBadge band={t.band} />
-                        <span className="min-w-0 truncate px-1">{t.name}</span>
+                        <BandBadge band={source.band} />
+                        <span className="min-w-0 truncate px-1">{source.name}</span>
                       </>
                     }
                     description={
                       <span
                         className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-micro font-medium text-slate-600 ring-1 ring-slate-200"
-                        title={`Viewing ${t.name}’s initiatives flow from its own board. Cards open and edit here; open the board to move them.`}
+                        title={`Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards open and edit here; open the board to move them.`}
                       >
-                        <Layers size={9} aria-hidden /> Initiatives flow
+                        <Layers size={9} aria-hidden /> {flowLabel}
                       </span>
                     }
                     right={
                       <>
                         <button
-                          onClick={() => selectBoard(t.id)}
+                          onClick={() => selectBoard(source.id)}
                           className="tap flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-1.5 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
-                          title={`Open ${t.name} in its own board`}
+                          title={`Open ${source.name} in its own board`}
                         >
                           <ExternalLink size={10} /> Open board
                         </button>
@@ -349,9 +356,9 @@ export function ManagementBoard({
                             would silently take a band away. */}
                         {editMode && (
                           <button
-                            onClick={() => removeLinkedBoard(board.id, t.id)}
+                            onClick={() => removeLinkedWorkflow(board.id, source.id, flow.id)}
                             className="tap grid place-items-center rounded-md p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                            title="Unlink this board"
+                            title="Unlink this workflow"
                           >
                             <X size={12} />
                           </button>
@@ -359,7 +366,17 @@ export function ManagementBoard({
                       </>
                     }
                   />
-                  {!isCollapsed && <BoardSummary boardId={t.id} viewedBoardId={board.id} variant="initiatives" />}
+                  {!isCollapsed &&
+                    (flow.kind === 'initiatives' ? (
+                      <BoardSummary boardId={source.id} viewedBoardId={board.id} variant="initiatives" />
+                    ) : (
+                      <BoardCanvas
+                        boardId={source.id}
+                        flowId={flow.id}
+                        viewedBoardId={board.id}
+                        interactive={false}
+                      />
+                    ))}
                   </StripScope>
                 </div>
               )
@@ -369,13 +386,13 @@ export function ManagementBoard({
           false,
           'slate',
           <span className="text-micro text-slate-600">
-            {linked.length} board{linked.length === 1 ? '' : 's'} roll up here
+            {linked.length} workflow{linked.length === 1 ? '' : 's'} roll up here
           </span>,
         )}
 
         {!portfolio && (
           <div className="flex items-center gap-1 px-1 text-micro text-slate-600">
-            <Layers size={11} /> Each band is another board’s initiatives flow — its own Not Started / In Progress / Done. Cards open and edit here; open a board to move its work or change its flow.
+            <Layers size={11} /> Each band is a linked workflow on its own board — its lanes are the team’s own. Cards open and edit here; open the board to move its work or change its flows.
           </div>
         )}
 
@@ -385,14 +402,14 @@ export function ManagementBoard({
         {!portfolio && editMode && (
           <button
             onClick={() => setLinkOpen(true)}
-            title="Choose a team or coordination board to roll up here"
-            aria-label="Link a board"
+            title="Choose a workflow to roll up here"
+            aria-label="Link a workflow"
             className={cn(
               'flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-meta font-medium text-slate-700 transition hover:bg-surface',
               accent.section,
             )}
           >
-            <Link2 size={13} /> Link a board
+            <Link2 size={13} /> Link a workflow
           </button>
         )}
         {/* A portfolio focuses on how initiatives roll up to objectives; its work never draws
@@ -406,8 +423,8 @@ export function ManagementBoard({
           <LinkBoardDialog
             candidates={candidates}
             hostName={board.name}
-            onLink={(id) => {
-              addLinkedBoard(board.id, id)
+            onLink={(sourceId, flowId) => {
+              addLinkedWorkflow(board.id, sourceId, flowId)
               setLinkOpen(false)
             }}
             onClose={() => setLinkOpen(false)}

@@ -20,6 +20,7 @@ import type {
   BoardBand,
   BoardFlow,
   BoardTemplate,
+  BoardWorkflowLink,
   Edge,
   FlowKind,
   IssueType,
@@ -66,8 +67,11 @@ const uid = makeUid
  *
  * 44 is a template's initiative kinds, and its flow order: the initiatives flow is fixed at the top,
  * above every cards flow, so an older template is reordered and keeps its cells.
+ *
+ * 45 is workflow links: a coordination board links specific workflows (a board and flow pair)
+ * rather than whole boards. Old board links become links to that board's initiatives flow.
  */
-export const PERSIST_VERSION = 44
+export const PERSIST_VERSION = 45
 /**
  * The oldest shape this build can migrate. Below it there is no migration, only a guess — and a
  * guess is not what a person's workspace gets.
@@ -460,6 +464,29 @@ export function migrateState(persisted: unknown): Partial<Store> {
     Array.isArray(p.recentBoards) ? (p.recentBoards as BoardVisit[]) : [],
     boardIds,
   )
+  // v45: a coordination board links specific workflows instead of whole boards. A board-level
+  // link becomes a link to that source board's initiatives flow; its cards flows stay free to
+  // link individually.
+  if (Array.isArray(p.boards)) {
+    const flows = Array.isArray(p.flows) ? (p.flows as BoardFlow[]) : []
+    type LegacyBoard = Board & { linkedBoardIds?: string[] }
+    p.boards = (p.boards as LegacyBoard[]).map((raw) => {
+      const { linkedBoardIds, ...board } = raw
+      const existing = Array.isArray(board.linkedWorkflows) ? board.linkedWorkflows : []
+      if (!Array.isArray(linkedBoardIds) && !Array.isArray(board.linkedWorkflows)) return board
+      const seen = new Set(existing.map((link) => `${link.boardId}:${link.flowId}`))
+      const converted: BoardWorkflowLink[] = []
+      for (const boardId of linkedBoardIds ?? []) {
+        const flow = flows.find((candidate) => candidate.boardId === boardId && candidate.kind === 'initiatives')
+        if (!flow) continue
+        const key = `${boardId}:${flow.id}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        converted.push({ boardId, flowId: flow.id })
+      }
+      return { ...board, linkedWorkflows: [...existing, ...converted] }
+    })
+  }
   return p as Partial<Store>
 }
 

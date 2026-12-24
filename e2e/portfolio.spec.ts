@@ -143,7 +143,7 @@ test('a portfolio board offers no card-shaped settings', async ({ page }) => {
   // What it keeps: the board's own identity, and the boards it reads beneath it.
   await expect(dialog.getByLabel('Title')).toHaveValue('Company Strategy')
   await dialog.getByRole('tab', { name: 'Boards', exact: true }).click()
-  await expect(dialog.getByText('Linked boards', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Linked workflows', { exact: true })).toBeVisible()
 })
 
 test('a portfolio card menu does not offer the hierarchy edit', async ({ page }) => {

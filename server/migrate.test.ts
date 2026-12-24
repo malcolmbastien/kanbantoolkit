@@ -158,6 +158,34 @@ describe('the server schema', () => {
     }
   })
 
+  it('turns linked boards into links to their initiatives workflow', async () => {
+    const raw = new DatabaseSync(':memory:')
+    for (const migration of all.filter((candidate) => candidate.version < 68)) raw.exec(migration.sql)
+    raw.exec(`
+      INSERT INTO boards (id, name, band, description, linked_board_ids, position, workspace_id)
+      VALUES
+        ('b-team', 'Team', 'team', '', NULL, 0, 'workspace'),
+        ('b-program', 'Program', 'program', '', '["b-team","b-missing"]', 1, 'workspace');
+      INSERT INTO board_flows (id, workspace_id, board_id, kind, name, position)
+      VALUES
+        ('f-team-cards', 'workspace', 'b-team', 'cards', 'Cards', 0),
+        ('f-team-init', 'workspace', 'b-team', 'initiatives', 'Initiatives', 0);
+    `)
+
+    const db = fromSqlite(raw)
+    await migrate(db, all)
+
+    expect(await db.get("SELECT linked_workflows FROM boards WHERE id = 'b-team'")).toEqual({
+      linked_workflows: null,
+    })
+    expect(await db.get("SELECT linked_workflows FROM boards WHERE id = 'b-program'")).toEqual({
+      linked_workflows: '[{"boardId":"b-team","flowId":"f-team-init"}]',
+    })
+    const columns = (await db.all<{ name: string }>('PRAGMA table_info(boards)')).map((column) => column.name)
+    expect(columns).toContain('linked_workflows')
+    expect(columns).not.toContain('linked_board_ids')
+  })
+
   it('leaves the version where it was when a file fails, so the next attempt starts it again', async () => {
     const db = fromSqlite(new DatabaseSync(':memory:'))
     await migrate(db, all)

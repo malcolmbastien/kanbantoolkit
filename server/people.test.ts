@@ -103,11 +103,14 @@ describe('the migration from one role column to two axes', () => {
     // ...and the ticks on exit criteria, which are marks on a card, not its work.
     const withoutMarks = (rows: Array<Record<string, unknown>>) =>
       rows.map(({ criteria_checks: _checks, ...rest }) => rest)
+    // ...and a board's links, whose column now names workflows rather than boards.
+    const withoutBoardLinks = (rows: Array<Record<string, unknown>>) =>
+      rows.map(({ linked_board_ids: _legacy, linked_workflows: _workflows, ...rest }) => rest)
 
     expect(
       withoutMarks(withoutLink(withoutDue(withoutDisposition(withoutCreator(unscoped(await db.all('SELECT * FROM items'))))))),
     ).toEqual(withoutEstimate(before))
-    expect(unscoped(await db.all('SELECT * FROM boards'))).toEqual(boardsBefore)
+    expect(withoutBoardLinks(unscoped(await db.all('SELECT * FROM boards')))).toEqual(withoutBoardLinks(boardsBefore))
     expect(unscoped(await db.all('SELECT * FROM placements'))).toEqual(placementsBefore)
     expect(before[0]).toMatchObject({ title: 'A card', rev: 3 })
 

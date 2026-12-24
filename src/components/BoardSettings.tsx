@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Download, LayoutTemplate, Minus, Pencil, Plus, Settings, Target, Trash2, X } from 'lucide-react'
 import { BAND_STYLES } from './BandBadge'
-import { cardTypes, defaultCardTypeId, isAggregating, isPortfolio, linkableBoards, NONE_TYPE_ID } from '@/domain/board'
+import { cardTypes, defaultCardTypeId, isAggregating, isPortfolio, linkableWorkflows, NONE_TYPE_ID } from '@/domain/board'
 import { initiativesCarrying, itemsCarryingTag } from '@/domain/board'
 import { nextUnusedColor } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { useDialogFocus } from '@/lib/useDialogFocus'
-import { cardsFlows } from '@/domain/flows'
+import { cardsFlows, flowLabel } from '@/domain/flows'
 import { boardCsv, csvFilename } from '@/domain/csv'
 import { downloadText } from '@/lib/download'
 import { VocabularySaveError } from './VocabularySaveError'
@@ -60,8 +60,8 @@ export function BoardSettings() {
   const updateIssueType = useStore((s) => s.updateIssueType)
   const removeIssueType = useStore((s) => s.removeIssueType)
   const askConfirm = useStore((s) => s.askConfirm)
-  const addLinkedBoard = useStore((s) => s.addLinkedBoard)
-  const removeLinkedBoard = useStore((s) => s.removeLinkedBoard)
+  const addLinkedWorkflow = useStore((s) => s.addLinkedWorkflow)
+  const removeLinkedWorkflow = useStore((s) => s.removeLinkedWorkflow)
   const close = useStore((s) => s.toggleBoardSettings)
   const dialogRef = useRef<HTMLDivElement>(null)
   // A dialog over the board: the caret is in it, Tab stays in it, Escape puts the caret back on
@@ -126,7 +126,12 @@ export function BoardSettings() {
   if (!board) return null
 
   const tags = board.tags ?? []
-  const linked = board.linkedBoardIds ?? []
+  const linked = board.linkedWorkflows ?? []
+  const linkedEntries = linked.flatMap((link) => {
+    const source = boards.find((b) => b.id === link.boardId)
+    const flow = flows.find((f) => f.id === link.flowId && f.boardId === link.boardId)
+    return source && flow ? [{ board: source, flow }] : []
+  })
   const isAggregatingBoard = isAggregating(board)
   // A portfolio reads work rather than holding it: none of the card-shaped settings below apply.
   const portfolio = isPortfolio(board)
@@ -135,8 +140,8 @@ export function BoardSettings() {
       csvFilename(board.name, 'cards'),
       boardCsv(board.id, { items, edges, links, placements, lanes }, issueTypes, users, flows, boards),
     )
-  // Any board that keeps the aggregation graph acyclic and isn't already linked.
-  const candidates = linkableBoards(boards, board.id).filter((b) => !linked.includes(b.id))
+  // Any workflow that keeps the aggregation graph acyclic and isn't already linked.
+  const candidates = linkableWorkflows(boards, flows, board.id)
 
   /** Define a brand-new card type and enable it on this board. */
   const saveTypeEdit = (id: string) => {
@@ -383,8 +388,8 @@ export function BoardSettings() {
               </button>
               <span className="text-body text-slate-600">
                 {board.band === 'program'
-                  ? 'Keeps the initiatives flow and its cells. Not cards or linked boards.'
-                  : 'Keeps both flows, the default card type and WIP policy. Not cards or linked boards.'}
+                  ? 'Keeps the initiatives flow and its cells. Not cards or linked workflows.'
+                  : 'Keeps both flows, the default card type and WIP policy. Not cards or linked workflows.'}
               </span>
             </div>
             {savedTemplate && (
@@ -830,7 +835,7 @@ export function BoardSettings() {
           </div>
           )}
 
-          {/* Linked boards (coordination/strategic) */}
+          {/* Linked workflows (coordination/strategic) */}
           {isAggregatingBoard && (
             <div
               role="tabpanel"
@@ -839,38 +844,60 @@ export function BoardSettings() {
               hidden={activeTab !== 'boards'}
               className="space-y-5"
             >
-              <div className={label}>Linked boards</div>
+              <div className={label}>Linked workflows</div>
               <div className="space-y-1.5">
-                {linked.map((id) => {
-                  const b = boards.find((x) => x.id === id)
-                  if (!b) return null
-                  return (
-                    <label key={id} className={cn(row, 'cursor-pointer')}>
-                      <input type="checkbox" checked onChange={() => removeLinkedBoard(board.id, id)} />
-                      <span className="flex-1 text-slate-700">{b.name}</span>
-                      {b.archived && (
-                        <span className="shrink-0 rounded bg-slate-200 px-1 py-px text-meta font-semibold uppercase tracking-wide text-slate-600">
-                          archived
-                        </span>
-                      )}
-                      <span className="shrink-0 text-meta uppercase tracking-wide text-slate-600">{BAND_STYLES[b.band]?.label ?? '—'}</span>
-                    </label>
-                  )
-                })}
-                {candidates.map((b) => (
-                  <label key={b.id} className={cn(row, 'cursor-pointer opacity-70')}>
-                    <input type="checkbox" checked={false} onChange={() => addLinkedBoard(board.id, b.id)} />
-                    <span className="flex-1 text-slate-700">{b.name}</span>
-                    <span className="shrink-0 text-meta uppercase tracking-wide text-slate-600">{BAND_STYLES[b.band]?.label ?? '—'}</span>
+                {linkedEntries.map(({ board: source, flow }) => (
+                  <label
+                    key={`${source.id}:${flow.id}`}
+                    data-settings-workflow={flow.id}
+                    className={cn(row, 'cursor-pointer')}
+                  >
+                    <input
+                      type="checkbox"
+                      checked
+                      onChange={() => removeLinkedWorkflow(board.id, source.id, flow.id)}
+                    />
+                    <span className="flex-1 truncate text-slate-700">{source.name}</span>
+                    {source.archived && (
+                      <span className="shrink-0 rounded bg-slate-200 px-1 py-px text-meta font-semibold uppercase tracking-wide text-slate-600">
+                        archived
+                      </span>
+                    )}
+                    <span className="shrink-0 text-meta text-slate-600">
+                      {flowLabel(flow)}
+                    </span>
+                    <span className="shrink-0 text-meta uppercase tracking-wide text-slate-600">
+                      {BAND_STYLES[source.band]?.label ?? '—'}
+                    </span>
                   </label>
                 ))}
-                {linked.length === 0 && candidates.length === 0 && (
-                  <p className="text-body text-slate-600">No boards to link.</p>
+                {candidates.map(({ board: source, flow }) => (
+                  <label
+                    key={`${source.id}:${flow.id}`}
+                    data-settings-workflow={flow.id}
+                    className={cn(row, 'cursor-pointer opacity-70')}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={false}
+                      onChange={() => addLinkedWorkflow(board.id, source.id, flow.id)}
+                    />
+                    <span className="flex-1 truncate text-slate-700">{source.name}</span>
+                    <span className="shrink-0 text-meta text-slate-600">
+                      {flowLabel(flow)}
+                    </span>
+                    <span className="shrink-0 text-meta uppercase tracking-wide text-slate-600">
+                      {BAND_STYLES[source.band]?.label ?? '—'}
+                    </span>
+                  </label>
+                ))}
+                {linkedEntries.length === 0 && candidates.length === 0 && (
+                  <p className="text-body text-slate-600">No workflows to link.</p>
                 )}
               </div>
               <p className="mt-1 flex items-center gap-1 text-meta text-slate-600">
-                <Target size={12} /> Teams or coordination boards, at any depth. A board cannot sit under its own
-                descendant.
+                <Target size={12} /> Team initiatives or cards workflows, or another coordination board’s
+                initiatives workflow, at any depth. A board cannot sit under its own descendant.
               </p>
               {/* Said here because this is where the link is made, and a portfolio is the one board
                   whose surface will not show it. */}

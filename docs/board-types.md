@@ -5,16 +5,18 @@ made; it is fixed from then on, and the board settings name it without offering 
 
 | | Team | Program | Portfolio |
 | --- | --- | --- | --- |
-| **What it holds** | Its team's cards, and the initiatives they roll up into | Its own initiatives, plus a band for each linked board | Objectives and the initiatives mapped to them, wherever those live |
-| **What it shows** | Cards flows, the initiatives flow, dashboard, timeline, planning, flow metrics, archive | The initiatives flow and bands of linked boards; dashboard, timeline and planning | A strategy map: objectives, key results, coverage gaps |
-| **Cards** | Yes — a card belongs to a team board | No cards flow | No cards flow |
+| **What it holds** | Its team's cards, and the initiatives they roll up into | Its own initiatives, plus a band for each linked workflow | Objectives and the initiatives mapped to them, wherever those live |
+| **What it shows** | Cards flows, the initiatives flow, dashboard, timeline, planning, flow metrics, archive | The initiatives flow and bands of linked workflows — a team's initiatives or cards flow, another program's initiatives flow; dashboard, timeline and planning | A strategy map: objectives, key results, coverage gaps |
+| **Cards** | Yes — a card belongs to a team board | No cards flow of its own; a linked team cards flow draws read-only | No cards flow |
 | **Flow metrics** | Yes | Not offered | Not offered |
 | **Initiative planning** | Yes | Yes | Not offered |
 | **Used for** | Doing the work | Coordinating teams and rolling work up | Deciding and communicating what the work is for |
 
-A program can aggregate team boards, or other program boards; a
-portfolio can link programs. The aggregation graph may be any depth and mix the levels, so long as
-it stays **acyclic** — a board cannot end up beneath itself.
+A program can link a specific workflow: a team board's initiatives flow or any of its cards flows,
+or another program's initiatives flow. A portfolio links the initiatives flows of the programs
+beneath it. A board may link several workflows from the same board, never the same workflow twice.
+The aggregation graph may be any depth and mix the levels, so long as it stays **acyclic** — a board
+cannot end up beneath itself.
 
 ## Team boards
 
@@ -27,12 +29,13 @@ the cards below it.
 ## Program boards
 
 A coordination board; the app's label for this level is **Program**. A program board has its own
-initiatives flow, which holds the outcomes the program owns, and a **band for each linked board**. Each
-band shows the initiatives from the teams or programs beneath it. It carries no cards flow: the work
-belongs to the team that does it.
+initiatives flow, which holds the outcomes the program owns, and a **band for each linked workflow**:
+a linked initiatives flow shows the initiatives from the team or program beneath it, and a linked
+cards flow shows that workflow's lanes and cards read-only. It carries no cards flow of its own: the
+work belongs to the team that does it.
 
 A program answers what a single team cannot: which initiatives are moving, which are blocked or
-waiting, which teams depend on each other.
+waiting, which teams depend on each other, and how another team's chosen cards flow is running.
 
 On the **Dashboard**, the Initiatives table is the program's own tracked work; **Needs attention**
 reads the initiatives from the boards it links, names the board that carries each one, and opens that
@@ -54,9 +57,10 @@ derived range is its bar. A due date is a rose diamond on the row, separate from
 Work with neither a target date nor a due date is counted on the lane rather than given an invented
 day, and a top-level initiative with no dated work at all stays in the unscheduled tray.
 
-Each linked band is **read-only**: it is a rollup of that board's initiatives, and the band says so
-at its header. To move an initiative or change its details, use **Open board**. The work stays on the
-board that owns it.
+Each linked band is **read-only** in place: an initiatives flow is a rollup of that board's
+initiatives, and a cards flow draws its lanes and cards without moving them. The band names its
+board and workflow at its header. Cards open here; to move work or change a workflow's design, use
+**Open board** — the work and its flow stay on the board that owns them.
 
 ## Portfolio boards
 

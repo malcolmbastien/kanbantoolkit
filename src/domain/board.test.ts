@@ -9,6 +9,8 @@ import {
   canSetParent,
   parentRefusal,
   duplicateBoard,
+  canLinkWorkflow,
+  linkableWorkflows,
   isPortfolio,
   portfolioBoardFor,
   lanesFromTemplate,
@@ -103,6 +105,26 @@ describe('board workspace — grouping, ordering and the name filter', () => {
     const withArchived = names(boardsByBand(archived, '', true))
     expect(withArchived).toContain('Team Atlas')
     expect(withArchived).toHaveLength(s.boards.length)
+  })
+
+  it('offers every team workflow and only a coordination board’s initiatives flow', () => {
+    // Product Delivery already links Atlas's and Nova's initiatives flows.
+    const candidates = linkableWorkflows(s.boards, s.flows, 'b-delivery')
+    const keys = candidates.map(({ board, flow }) => `${board.id}:${flow.id}`)
+    expect(keys).not.toContain('b-atlas:flow-b-atlas-initiatives')
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'b-atlas:flow-b-atlas-cards',
+        'b-atlas:flow-b-atlas-support',
+        'b-nova:flow-b-nova-cards',
+        'b-portfolio:flow-b-portfolio-initiatives',
+      ]),
+    )
+    expect(keys).not.toContain('b-portfolio:flow-b-portfolio-cards')
+    // Itself and its own ancestor (Company Strategy) are refused.
+    expect(keys.some((key) => key.startsWith('b-strategy:') || key.startsWith('b-delivery:'))).toBe(false)
+    expect(canLinkWorkflow(s.boards, s.flows, 'b-delivery', 'b-atlas', 'flow-b-atlas-support')).toBe(true)
+    expect(canLinkWorkflow(s.boards, s.flows, 'b-delivery', 'b-atlas', 'flow-b-atlas-initiatives')).toBe(false)
   })
 })
 
@@ -316,9 +338,9 @@ describe('board templates — a design, not its work', () => {
 
   it('carries no work and no org-specific wiring', () => {
     const t = templateFromBoard('t1', 'Team flow', atlas(), s.lanes, s.flows)
-    expect(JSON.stringify(t)).not.toMatch(/linkedBoardIds|itemId|placement/)
+    expect(JSON.stringify(t)).not.toMatch(/linkedWorkflows|itemId|placement/)
     expect(t).not.toHaveProperty('items')
-    expect(t).not.toHaveProperty('linkedBoardIds')
+    expect(t).not.toHaveProperty('linkedWorkflows')
   })
 
   it('instantiates with fresh, unique ids and the structure intact', () => {
@@ -576,12 +598,12 @@ describe('duplicating a board', () => {
     const portfolio = s.boards.find((b) => b.id === 'b-portfolio')!
     const copy = duplicateBoard(portfolio, s.lanes, s.flows, keys(), '  Value stream two  ')
     expect(copy.board.name).toBe('Value stream two')
-    expect(copy.board.linkedBoardIds).toEqual(portfolio.linkedBoardIds)
-    expect(copy.board.linkedBoardIds).not.toBe(portfolio.linkedBoardIds) // a copy, not the same array
+    expect(copy.board.linkedWorkflows).toEqual(portfolio.linkedWorkflows)
+    expect(copy.board.linkedWorkflows).not.toBe(portfolio.linkedWorkflows) // a copy, not the same array
 
     // A board with no links stays without them.
     const atlas = s.boards.find((b) => b.id === 'b-atlas')!
-    expect('linkedBoardIds' in duplicateBoard(atlas, s.lanes, s.flows, keys()).board).toBe(false)
+    expect('linkedWorkflows' in duplicateBoard(atlas, s.lanes, s.flows, keys()).board).toBe(false)
   })
 })
 
