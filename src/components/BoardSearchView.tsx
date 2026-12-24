@@ -313,18 +313,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               <SlidersHorizontal size={13} aria-hidden className="text-slate-500" />
               Filters
             </h2>
-            <span
-              data-search-filter-status
-              data-search-active-saved={activeSaved?.name}
-              title={activeSaved?.name}
-              className={cn(
-                'inline-flex min-w-0 items-center gap-1 truncate text-micro',
-                statusActive ? 'font-medium text-indigo-700' : 'text-slate-500',
-              )}
-            >
-              {activeSaved && <Bookmark size={11} aria-hidden className="shrink-0" />}
-              <span className="truncate">{filterStatus}</span>
-            </span>
+            {!activeSaved && (
+              <span
+                data-search-filter-status
+                className={cn('text-micro', filtersOn ? 'font-medium text-indigo-700' : 'text-slate-500')}
+              >
+                {filtersOn ? 'Filters active' : 'No filters'}
+              </span>
+            )}
             <SearchSavedFilters
               saved={presets}
               activeId={activeSaved?.id}
@@ -1018,21 +1014,22 @@ function SearchSavedFilters({
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Saved filters"
+        aria-label={activeSaved ? `Saved filters: ${activeSaved.name}` : 'Saved filters'}
         aria-expanded={open}
         aria-controls={open ? 'board-search-saved-filters-panel' : undefined}
+        data-search-active-saved={activeSaved?.name}
         onClick={() => (open ? close() : show())}
         title={activeSaved ? `Saved filters · Active: ${activeSaved.name}` : 'Apply or save a filter'}
         className={cn(
-          'tap inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium transition',
+          'tap inline-flex max-w-[16rem] items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium transition',
           activeSaved
             ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
             : 'border-slate-300 bg-surface text-slate-600 hover:bg-slate-50',
         )}
       >
-        <Bookmark size={11} aria-hidden />
-        Saved filters
-        {activeSaved && <Check size={10} aria-hidden />}
+        <Bookmark size={11} aria-hidden className="shrink-0" />
+        <span className="min-w-0 truncate">{activeSaved ? activeSaved.name : 'Saved filters'}</span>
+        {activeSaved && <Check size={10} aria-hidden className="shrink-0" />}
       </button>
       {open && at && (
         <div

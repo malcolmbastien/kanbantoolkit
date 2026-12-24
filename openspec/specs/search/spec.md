@@ -52,12 +52,11 @@ workspace knows them, and SHALL NOT show the stored reference markup or target i
 
 ### Requirement: The board Search view groups its filters
 
-The board Search view SHALL keep its filters in one labelled block: a header with **No filters**,
-**Filters active**, or **Saved filter: <name>** for a saved match, and **Clear filters**
+The board Search view SHALL keep its filters in one labelled block: a header with **No filters**
+or **Filters active** unless a saved filter matches, a Saved filters control, and **Clear filters**
 when active; seven aligned fields for type, person, priority, tag, initiative, age and created;
-then **Stage** and **Signals** groups. The header and phone **Filters** toggle SHALL name the
-active saved filter without opening its menu and SHALL NOT count categories. On a phone they
-SHALL fold behind the toggle.
+then **Stage** and **Signals** groups. The header and phone **Filters** toggle SHALL NOT count
+categories. On a phone the filters SHALL fold behind the toggle.
 
 #### Scenario: Reading the filters on a wide window
 
@@ -75,8 +74,8 @@ SHALL fold behind the toggle.
 #### Scenario: Applying a saved filter
 
 - **WHEN** a person applies a saved filter in Search
-- **THEN** the header and the phone Filters toggle say **Saved filter: <name>** while the Saved filters menu is closed
-- **AND** opening the menu still shows that row marked **Active**
+- **THEN** the header does not draw a separate saved-filter status
+- **AND** the phone Filters toggle names it while the filter block is closed
 
 #### Scenario: On a phone
 
@@ -195,3 +194,16 @@ fields SHALL stay aligned and the controls SHALL remain operable by keyboard and
 
 - **WHEN** a person chooses an option
 - **THEN** the filter applies and the trigger shows that option's mark and label
+
+### Requirement: The Search saved-filter control names the active saved filter
+
+When a saved filter matches the active Search filters, the Saved filters control SHALL show its
+name in place of **Saved filters** (truncated with the full name in a title), and the header SHALL
+NOT show a separate saved-filter status label. The phone Filters toggle SHALL name the active saved
+filter while the block is closed.
+
+#### Scenario: A saved filter is applied
+
+- **WHEN** a person applies a saved filter in Search
+- **THEN** the Saved filters control shows that filter's name
+- **AND** the phone Filters toggle names it while the filter block is closed
