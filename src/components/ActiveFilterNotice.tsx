@@ -14,10 +14,9 @@ import type { Item } from '@/domain/types'
  * the board while any card filter is active and the filter drawer is closed — never beside the open
  * drawer, where it would repeat the same count. It says how many cards are shown against the
  * board's total (and how many are dimmed in Dim mode), and gives a direct Clear filters control.
- * It disappears while the drawer or the Quick filters menu is open, and the moment the filter is
- * cleared.
+ * It disappears while the drawer is open and the moment the filter is cleared.
  */
-export function ActiveFilterNotice({ quickFiltersOpen = false }: { quickFiltersOpen?: boolean }) {
+export function ActiveFilterNotice() {
   const boardId = useStore((s) => s.boardId)
   const items = useStore((s) => s.items)
   const edges = useStore((s) => s.edges)
@@ -30,7 +29,7 @@ export function ActiveFilterNotice({ quickFiltersOpen = false }: { quickFiltersO
   const showFilters = useStore((s) => s.showFilters)
   const clearFilters = useStore((s) => s.clearFilters)
 
-  if (showFilters || quickFiltersOpen || !hasActiveFilters(filters)) return null
+  if (showFilters || !hasActiveFilters(filters)) return null
 
   const graph: Graph = { items, edges, links, placements, lanes }
   const initiativeId = issueTypes.find((type) => type.name === 'Initiative')?.id

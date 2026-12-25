@@ -121,12 +121,7 @@ Full and disables the dial.
 
 **Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
 tag, date created, last updated, time in lane, blocked, overdue, due-soon, late start and unowned,
-plus saved sets. The **Filters** control is a split control: its main button opens the drawer and
-carries no count badge, while the chevron embedded beside it opens a **Quick filters** menu of the
-common status filters — **Blocked**, **Overdue**, **Due soon**, **Late start** and **Unowned**.
-Each item is checkable and uses the same filter state as the drawer; toggling one applies it and
-keeps the menu open for another, while Escape, an outside click, scrolling or opening the drawer
-closes the menu. Opening Quick filters from an open filter drawer closes the drawer first. With no
+plus saved sets. The **Filters** control opens the drawer and carries no count badge. With no
 filter active the drawer shows no card-count summary. When a filter is active, a pinned active-filter bar
 in the drawer header names the matching saved filter (or **Filters active**), states how many
 cards match (and how many are dimmed in Dim mode), and offers **Clear filters**; it stays visible
@@ -174,13 +169,11 @@ resets on a reload; it is not written into the workspace or the URL.
 
 While a filter is active, a floating **Filters active** notice sits over the board, showing
 **Showing X of Y cards** (plus how many are dimmed in Dim mode), and a
-**Clear filters** control. It floats centered at the top of the board, and appears only while the
-filter drawer and the **Quick filters** menu are closed — with the drawer open, its active-filter
-bar already does that job, and an open quick menu hides the notice so it never sits underneath the
-menu. The secondary bar adds no Clear filters button beside **Filters**, so the split control and
-its open menu keep their positions when a filter becomes active. Opening **Filters** over an open
-card replaces the card drawer with the filter drawer; the press does not dismiss the card and move
-the control first.
+**Clear filters** control. It floats centered at the top of the board and appears only while the
+filter drawer is closed — with the drawer open, its active-filter bar already does that job. The
+secondary bar adds no Clear filters button, so the board's controls keep their positions when a
+filter becomes active. Opening **Filters** over an open card replaces the card drawer with the
+filter drawer; the press does not dismiss the card and move the control first.
 
 **Activity** in the same bar opens the board's own stream in that drawer: cards made, changed and
 deleted, and changes to the board's design and workflows, with who and when. An agent's changes are
@@ -247,9 +240,7 @@ head.
 The board's own actions live just below, in its **secondary bar**: **New card** (with its workflow
 chooser when the board has more than one cards flow), **New initiative**, **Edit layout** and
 **Board settings** sit beside **Detail**, **Connections**, **Activity** and **Filters** (a
-portfolio board omits **Connections**). **Filters** carries a chevron inside the control for a
-quick menu of the common status filters — blocked, overdue, due soon, late start and unowned —
-beside the main button that opens the filter drawer. In
+portfolio board omits **Connections**). In
 **Edit layout**, **Save** and **Cancel** replace them there. The create buttons keep their words
 instead of shrinking to icons and lead with a prominent plus icon as the add cue, with **Card**
 and **Initiative** naming what is added. Every action shares

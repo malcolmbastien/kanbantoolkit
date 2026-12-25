@@ -16,12 +16,12 @@ const DIST = 'dist'
  *
  * Before these splits the entry measured 226.4 KB. Moving the connections overlay behind the
  * connections lens, the column-properties popover behind its click and the stress-board generator
- * behind its URL took it to about 220.2 KB. The Filters control's quick status filter menu added
- * about 1.2 KB (222.4 KB measured), so the ceiling is 223 KB — room for gzip variance while still
- * catching a regression from a new eager import. A raise belongs in this comment with the reason,
- * so the budget is a decision rather than drift.
+ * behind its URL took it to about 220.2 KB. Later board affordances took the entry to 221.2 KB,
+ * so the ceiling stays 222 KB — room for gzip variance while still catching a regression from a
+ * new eager import. A raise belongs in this comment with the reason, so the budget is a decision
+ * rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 223)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 222)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

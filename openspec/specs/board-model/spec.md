@@ -1354,51 +1354,6 @@ without a separate X clear button beside the input. Clearing the date SHALL use 
 - **THEN** the **Due** field shows the date and, when applicable, the overdue chip
 - **AND** it offers no separate X clear button
 
-### Requirement: An active card filter shows a floating notice on the board
-
-While a card filter is active on a team board and the filter drawer is closed, a floating notice
-centered at the top of the board SHALL say **Filters active**, state how many cards are shown
-against the board's live cards (and the dimmed count in Dim mode), and offer **Clear filters**. It
-SHALL stay visible while the drawer is closed, hide while the filter drawer or the **Quick
-filters** menu is open, and disappear when the filter is cleared; with no active filter it SHALL
-NOT appear.
-
-#### Scenario: Filtering with the drawer closed
-
-- **WHEN** a person applies a card filter and closes the filter drawer
-- **THEN** the floating **Filters active** notice stays over the board
-- **AND** it is centered horizontally at the top of the board
-- **AND** it names the shown count against the board's total cards, and the dimmed count in Dim
-  mode
-
-#### Scenario: The drawer is open
-
-- **WHEN** a person opens the Card filters drawer while a filter is active
-- **THEN** the floating notice is hidden, leaving the drawer's active-filter bar as the single count
-- **AND** closing the drawer shows the notice again
-
-#### Scenario: The Quick filters menu is open
-
-- **WHEN** a person opens the Quick filters menu while a card filter is active, or applies a quick
-  filter while the menu is open
-- **THEN** the floating **Filters active** notice is hidden so the menu is unobstructed
-- **AND** closing the menu shows the notice again if a filter remains active
-
-#### Scenario: Switching to Hide
-
-- **WHEN** the person switches the filter mode to **Hide**
-- **THEN** the notice states the shown count alone, without the dimmed suffix
-
-#### Scenario: Clearing from the notice
-
-- **WHEN** the person presses **Clear filters** in the notice
-- **THEN** the filters are cleared, the notice disappears, and the board shows every card
-
-#### Scenario: A phone touch target
-
-- **WHEN** the notice is shown on a phone
-- **THEN** its Clear control is at least 44 px tall and wide
-
 ### Requirement: An active saved filter is marked and cleared without deleting it
 
 A saved filter matching the active filters SHALL be highlighted with a check mark and an
@@ -1434,16 +1389,15 @@ an inactive one leaves them unchanged.
 
 ### Requirement: The Filters control carries no count badge
 
-The board's **Filters** control SHALL show its main button's icon, label and drawer-open state
-plus an embedded chevron for quick status filters. The main button SHALL NOT show a count of active
-filter categories and its accessible name SHALL be **Filters** whether or not a filter is active.
-The chevron MAY show its own active state. The drawer's active-filter bar and the closed-drawer
-floating notice SHALL carry the card counts.
+The board's **Filters** control SHALL show its icon, label and drawer-open state. It SHALL NOT
+show a count of active filter categories and its accessible name SHALL be **Filters** whether or
+not a filter is active. The drawer's active-filter bar and the closed-drawer floating notice SHALL
+carry the card counts.
 
 #### Scenario: A filter is active
 
 - **WHEN** any card filter is active on a wide or handheld board
-- **THEN** the main Filters button still reads Filters with no number badge
+- **THEN** the Filters button still reads Filters with no number badge
 - **AND** its accessible name is Filters
 
 ### Requirement: Filter-dimmed cards are context only
@@ -2845,71 +2799,6 @@ controls, order, validation, disabled states and values.
 - **THEN** each such fact appears once as its editable field
 - **AND** the collapsed summary version of that fact is not shown above it
 
-### Requirement: The Filters control embeds a quick status menu
-
-The board's secondary-bar **Filters** control SHALL be a split control: its main button SHALL keep
-the accessible name **Filters** and open the Card filters drawer, while an embedded chevron SHALL
-have the accessible name **Quick filters** and open a menu of the common status filters. The menu
-SHALL offer **Blocked**, **Overdue**, **Due soon**, **Late start** and **Unowned** as checkable
-items reflecting the same filter state as the drawer.
-
-#### Scenario: Opening the menu
-
-- **WHEN** a person activates the chevron beside Filters on a wide or handheld board
-- **THEN** a **Quick filters** menu appears anchored within the viewport
-- **AND** it lists Blocked, Overdue, Due soon, Late start and Unowned as checkable items
-
-### Requirement: Quick status filters toggle the card filter state
-
-Choosing a quick status filter SHALL toggle that filter through the same state as the drawer,
-apply it immediately, and keep the menu open. The drawer SHALL show the same state. The menu SHALL
-close on Escape, outside click, scroll, resize, drawer open, board switch or Edit layout; Escape
-SHALL restore focus to the chevron. Opening it over the drawer SHALL close the drawer. Arrows, Home
-and End SHALL move between items.
-
-#### Scenario: Applying two quick filters
-
-- **WHEN** a person chooses Late start and then Unowned in the quick menu
-- **THEN** both items read checked and the menu remains open
-- **AND** the board dims non-matching cards by the active display mode
-- **AND** opening the filter drawer shows both status filters checked
-
-#### Scenario: Closing the menu
-
-- **WHEN** the quick menu is open and the person presses Escape
-- **THEN** the menu closes and focus returns to the chevron
-- **WHEN** the person clicks outside the menu
-- **THEN** the menu closes without changing the filters
-
-#### Scenario: Opening from the drawer
-
-- **WHEN** the filter drawer is open and the person activates Quick filters
-- **THEN** the drawer closes and the quick menu opens
-
-#### Scenario: A phone touch target
-
-- **WHEN** the quick menu is shown on a coarse pointer
-- **THEN** every item is at least 44 px tall and wide
-
-### Requirement: The secondary bar keeps Filters as its only filter control
-
-The board's secondary bar SHALL keep the **Filters** split control as its only filter control and
-SHALL NOT add a **Clear filters** button when a filter is active. The Filters control and an open
-**Quick filters** menu SHALL keep their positions when a quick filter becomes active. Clearing
-lives in the floating **Filters active** notice and, on a handheld screen, the Board actions sheet.
-
-#### Scenario: Applying a quick filter
-
-- **WHEN** a person chooses a quick filter while the Quick filters menu is open
-- **THEN** no Clear filters button appears in the secondary bar
-- **AND** the Filters control and the open menu keep their positions
-
-#### Scenario: Clearing from the top-centre notice
-
-- **WHEN** the Quick filters menu closes while a filter remains active
-- **THEN** the floating notice appears centered at the top of the board with Clear filters
-- **AND** pressing it clears the filters and the board shows every card
-
 ### Requirement: Clicking the board dismisses any open board side drawer
 
 On a wide board, pressing the board's empty ground SHALL dismiss whichever board side drawer is
@@ -2931,3 +2820,58 @@ screen the panel covers the board and closes from its own Close control.
 
 - **WHEN** a person presses content inside Card filters, Board activity or a card drawer
 - **THEN** that drawer stays open
+
+### Requirement: An active card filter shows a centered floating notice on the board
+
+While a card filter is active on a team board and the filter drawer is closed, a floating notice
+centered at the top of the board SHALL say **Filters active**, state how many cards are shown
+against the board's live cards (and the dimmed count in Dim mode), and offer **Clear filters**. It
+SHALL stay visible while the drawer is closed, hide while the filter drawer is open, and disappear
+when the filter is cleared; with no active filter it SHALL NOT appear.
+
+#### Scenario: Filtering with the drawer closed
+
+- **WHEN** a person applies a card filter and closes the filter drawer
+- **THEN** the floating **Filters active** notice stays over the board
+- **AND** it is centered horizontally at the top of the board
+- **AND** it names the shown count against the board's total cards, and the dimmed count in Dim
+  mode
+
+#### Scenario: The drawer is open
+
+- **WHEN** a person opens the Card filters drawer while a filter is active
+- **THEN** the floating notice is hidden, leaving the drawer's active-filter bar as the single count
+- **AND** closing the drawer shows the notice again
+
+#### Scenario: Switching to Hide
+
+- **WHEN** the person switches the filter mode to **Hide**
+- **THEN** the notice states the shown count alone, without the dimmed suffix
+
+#### Scenario: Clearing from the notice
+
+- **WHEN** the person presses **Clear filters** in the notice
+- **THEN** the filters are cleared, the notice disappears, and the board shows every card
+
+#### Scenario: A phone touch target
+
+- **WHEN** the notice is shown on a phone
+- **THEN** its Clear control is at least 44 px tall and wide
+
+### Requirement: The secondary bar offers only the Filters control
+
+The board's secondary bar SHALL offer **Filters** as one button that opens the Card filters
+drawer, with no count badge and no Clear filters button when a filter is active. Clearing lives in
+the floating **Filters active** notice and, on a handheld screen, the Board actions sheet.
+
+#### Scenario: Applying a filter
+
+- **WHEN** a person applies a card filter and closes the drawer
+- **THEN** no Clear filters button appears in the secondary bar
+- **AND** the Filters button keeps its position
+- **AND** the floating notice appears centered at the top of the board with Clear filters
+
+#### Scenario: Clearing from the top-centre notice
+
+- **WHEN** the person presses Clear filters in the notice
+- **THEN** the filters are cleared, the notice disappears, and the board shows every card

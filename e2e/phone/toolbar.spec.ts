@@ -70,29 +70,6 @@ test('board actions', async ({ page }) => {
   await expect(page.locator('[data-panel="activity"]')).toBeVisible()
 })
 
-test('quick filters open as a finger-sized menu', async ({ page }) => {
-  await openAtlas(page)
-  const quick = page.locator('[data-quick-filters-toggle]')
-  await quick.tap()
-  const menu = page.locator('[data-quick-filters-menu]')
-  await expect(menu).toBeVisible()
-  const box = (await menu.boundingBox())!
-  expect(box.x).toBeGreaterThanOrEqual(0)
-  expect(box.x + box.width).toBeLessThanOrEqual(390.5)
-  expect(box.y).toBeGreaterThanOrEqual(0)
-  expect(box.y + box.height).toBeLessThanOrEqual(844.5)
-  expect(await smallTargets(page, { within: '[data-quick-filters-menu]' })).toEqual([])
-  const blocked = menu.getByRole('menuitemcheckbox', { name: 'Blocked', exact: true })
-  await blocked.tap()
-  await expect(blocked).toHaveAttribute('aria-checked', 'true')
-  // The floating active-filter notice waits until the menu closes, so it never sits under it.
-  const notice = page.locator('[data-filter-notice]')
-  await expect(notice).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0)
-  await expect(notice).toBeVisible()
-})
-
 test('the filter control and notice', async ({ page }) => {
   await openAtlas(page)
   const filters = page.locator('[data-filters-toggle]')

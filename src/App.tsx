@@ -185,7 +185,7 @@ export default function App() {
         target?.closest('[data-board-settings]') ||
         target?.closest('[data-reason-dialog]') ||
         target?.closest('[data-card-menu]') ||
-        target?.closest('[data-filters-control]') ||
+        target?.closest('[data-filters-toggle]') ||
         target?.closest('[data-filter-notice]') ||
         target?.closest('[data-board-activity-toggle]') ||
         target?.closest('[data-board-search]') ||

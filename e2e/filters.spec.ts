@@ -40,115 +40,29 @@ test('clicking the board dismisses the filter drawer', async ({ page }) => {
   await expect(filters).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('the Filters chevron opens quick status filters from the secondary bar', async ({ page }) => {
+test('the Filters button is a single control and the notice floats top-centre', async ({ page }) => {
   await openBoard(page)
-  const control = page.locator('[data-filters-control]')
-  const main = control.locator('[data-filters-toggle]')
-  const quick = control.locator('[data-quick-filters-toggle]')
-  await expect(control).toBeVisible()
-  await expect(main).toHaveText('Filters')
-  await expect(quick).toHaveAttribute('aria-haspopup', 'menu')
-  await expect(quick).toHaveAttribute('aria-expanded', 'false')
-
-  await quick.click()
-  const menu = page.locator('[data-quick-filters-menu]')
-  await expect(menu).toBeVisible()
-  await expect(menu).toHaveAttribute('aria-label', 'Quick filters')
-  await expect(quick).toHaveAttribute('aria-expanded', 'true')
-  const menuBox = (await menu.boundingBox())!
-  const viewport = page.viewportSize()!
-  expect(menuBox.x).toBeGreaterThanOrEqual(0)
-  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width)
-  expect(menuBox.y).toBeGreaterThanOrEqual(0)
-  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(viewport.height)
-
-  const names = ['Blocked', 'Overdue', 'Due soon', 'Late start', 'Unowned']
-  for (const name of names) {
-    const item = menu.getByRole('menuitemcheckbox', { name, exact: true })
-    await expect(item).toBeVisible()
-    await expect(item).toHaveAttribute('aria-checked', 'false')
-  }
-  const blocked = menu.getByRole('menuitemcheckbox', { name: 'Blocked', exact: true })
-  await expect(blocked).toBeFocused()
-  const late = menu.getByRole('menuitemcheckbox', { name: 'Late start', exact: true })
-
-  // Toggling one quick filter applies it and leaves the menu open for another.
-  await late.click()
-  await expect(late).toHaveAttribute('aria-checked', 'true')
-  await expect(menu).toBeVisible()
-  await expect(page.locator('[data-card-id="st-invoice-numbering"]')).not.toHaveAttribute('data-filter-dimmed', '')
-  await expect(page.locator('[data-card-id="st-usage-billing"]')).toHaveAttribute('data-filter-dimmed', '')
-  const unowned = menu.getByRole('menuitemcheckbox', { name: 'Unowned', exact: true })
-  await unowned.click()
-  await expect(unowned).toHaveAttribute('aria-checked', 'true')
-  await expect(menu).toBeVisible()
-
-  // Escape closes the menu and gives focus back to the chevron.
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0)
-  await expect(quick).toHaveAttribute('aria-expanded', 'false')
-  await expect(quick).toBeFocused()
-
-  // The drawer reads the same filter state as the quick menu.
-  await main.click()
-  const drawer = page.locator('[data-filters-panel]')
-  await expect(drawer).toBeVisible()
-  await expect(drawer.getByRole('checkbox', { name: /Late start/ })).toBeChecked()
-  await expect(drawer.getByRole('checkbox', { name: /Unowned/ })).toBeChecked()
-})
-
-test('an open quick filter menu hides the floating active-filter notice', async ({ page }) => {
-  await openBoard(page)
-  const quick = page.locator('[data-quick-filters-toggle]')
-  const menu = page.locator('[data-quick-filters-menu]')
-  const notice = page.locator('[data-filter-notice]')
-  const total = await page.locator('[data-workflow="cards"] [data-card-id]').count()
-
-  await quick.click()
-  await menu.getByRole('menuitemcheckbox', { name: 'Overdue', exact: true }).click()
-  await expect(menu).toBeVisible()
-  await expect(notice).toHaveCount(0)
-
-  // The notice stays out of the menu's way while another quick choice is made.
-  await menu.getByRole('menuitemcheckbox', { name: 'Blocked', exact: true }).click()
-  await expect(menu).toBeVisible()
-  await expect(notice).toHaveCount(0)
-
-  // Closing the menu lets the notice return once with the count for the active filters.
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0)
-  await expect(notice).toBeVisible()
-  await expect(notice).toContainText('Filters active')
-  await expect(notice).toContainText(`of ${total} cards`)
-  await notice.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(notice).toHaveCount(0)
-})
-
-test('the secondary bar has no Clear filters button and the notice floats top-centre', async ({ page }) => {
-  await openBoard(page)
-  const quick = page.locator('[data-quick-filters-toggle]')
-  const filtersButton = page.locator('[data-filters-toggle]')
-  const menu = page.locator('[data-quick-filters-menu]')
-  const notice = page.locator('[data-filter-notice]')
   const bar = page.locator('[data-board-toolbar]')
+  const filtersButton = page.locator('[data-filters-toggle]')
+  await expect(filtersButton).toHaveText('Filters')
+  await expect(page.locator('[data-quick-filters-toggle]')).toHaveCount(0)
+  await expect(page.locator('[data-quick-filters-menu]')).toHaveCount(0)
   const before = (await filtersButton.boundingBox())!
 
-  await quick.click()
-  const menuBefore = (await menu.boundingBox())!
-  await menu.getByRole('menuitemcheckbox', { name: 'Overdue', exact: true }).click()
+  await filtersButton.click()
+  const panel = page.locator('[data-filters-panel]')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('checkbox', { name: /Late start/ }).check()
+  await page.getByTitle('Close filters').click()
+  await expect(panel).toHaveCount(0)
 
-  // No secondary-bar Clear filters appears, so Filters and its open menu keep their positions.
+  // No Clear filters button is added to the secondary bar, so Filters keeps its place.
   await expect(bar.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
   const after = (await filtersButton.boundingBox())!
   expect(Math.abs(after.x - before.x), 'the Filters button stays put').toBeLessThanOrEqual(1)
-  const menuAfter = (await menu.boundingBox())!
-  expect(Math.abs(menuAfter.x - menuBefore.x), 'the quick menu stays anchored').toBeLessThanOrEqual(1)
-  expect(Math.abs(menuAfter.y - menuBefore.y)).toBeLessThanOrEqual(1)
-  await expect(notice).toHaveCount(0)
 
-  // Closing the menu shows the notice centred at the top of the board.
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0)
+  // The notice appears centred at the top of the board.
+  const notice = page.locator('[data-filter-notice]')
   await expect(notice).toBeVisible()
   const placement = await notice.evaluate((el) => {
     const parent = el.parentElement!.getBoundingClientRect()
@@ -168,38 +82,6 @@ test('the secondary bar has no Clear filters button and the notice floats top-ce
   await expect(notice).toHaveCount(0)
   const final = (await filtersButton.boundingBox())!
   expect(Math.abs(final.x - before.x), 'Filters still sits where it started').toBeLessThanOrEqual(1)
-})
-
-test('quick filters answer the keyboard and close on an outside click', async ({ page }) => {
-  await openBoard(page)
-  const quick = page.locator('[data-quick-filters-toggle]')
-  await quick.focus()
-  await page.keyboard.press('Enter')
-  const menu = page.locator('[data-quick-filters-menu]')
-  await expect(menu).toBeVisible()
-  const blocked = menu.getByRole('menuitemcheckbox', { name: 'Blocked', exact: true })
-  await expect(blocked).toBeFocused()
-  await page.keyboard.press('ArrowDown')
-  await expect(menu.getByRole('menuitemcheckbox', { name: 'Overdue', exact: true })).toBeFocused()
-  await page.keyboard.press('End')
-  await expect(menu.getByRole('menuitemcheckbox', { name: 'Unowned', exact: true })).toBeFocused()
-  await page.keyboard.press('Home')
-  await expect(blocked).toBeFocused()
-
-  await page.mouse.click(600, 500)
-  await expect(menu).toHaveCount(0)
-  await expect(quick).toHaveAttribute('aria-expanded', 'false')
-})
-
-test('opening the quick filter menu while the drawer is open closes the drawer', async ({ page }) => {
-  await openBoard(page)
-  await page.locator('[data-filters-toggle]').click()
-  await expect(page.locator('[data-filters-panel]')).toBeVisible()
-  await page.locator('[data-quick-filters-toggle]').click()
-  await expect(page.locator('[data-filters-panel]')).toHaveCount(0)
-  await expect(page.locator('[data-quick-filters-menu]')).toBeVisible()
-  await page.locator('[data-quick-filters-toggle]').click()
-  await expect(page.locator('[data-quick-filters-menu]')).toHaveCount(0)
 })
 
 test('an active filter floats a notice with the shown count and a clear control on the board', async ({ page }) => {
