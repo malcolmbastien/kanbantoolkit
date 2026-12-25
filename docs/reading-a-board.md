@@ -173,7 +173,9 @@ there is no Work map table, field, migration or saved layout.
 - **Map** lays the graph out as a small, deterministic force diagram: connected people and
   initiatives cluster together, people spread across several initiatives sit between them, and
   unrelated work moves apart, so the shape of allocation and collaboration is visible rather than
-  a pair of plain columns. Cards never overlap. A person's badge counts the initiatives they are
+  a pair of plain columns. Cards never overlap. A refinement pass then moves nodes to reduce edge
+  crossings and keep edges from passing behind unrelated cards, and each edge bends around cards
+  when its direct line would cross one. A person's badge counts the initiatives they are
   connected to. Selecting a person or initiative lights its connections and recedes the rest; the
   inspector lists a person's initiatives or an initiative's people. The graph can be panned by
   dragging, zoomed by wheel, pinch or the zoom buttons, and fit back to the surface; transitions

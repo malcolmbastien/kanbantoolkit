@@ -1,20 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkMap } from './workMap'
-import { layoutWorkMap, workMapEdgePath } from './workMapLayout'
+import { layoutWorkMap, workMapEdgePath, workMapLayoutMetrics } from './workMapLayout'
 
-const map = (initiativeIds: string[], people: Array<[string, string[]]>): WorkMap => ({
-  boardId: 'b-atlas',
-  initiatives: initiativeIds.map((id) => ({ id: `work:${id}`, itemId: id, title: id, stage: 'inProgress', personNodeIds: [] })),
-  people: people.map(([id, workIds]) => ({
-    id: `person:${id}`,
-    personId: id,
-    name: id,
-    initials: id.slice(0, 2).toUpperCase(),
-    gone: false,
-    workNodeIds: workIds.map((workId) => `work:${workId}`),
-  })),
-  edges: [],
-})
+const map = (initiativeIds: string[], people: Array<[string, string[]]>): WorkMap => {
+  const edges = people.flatMap(([personId, workIds]) =>
+    workIds.map((workId) => ({
+      id: `${personId}|${workId}`,
+      workNodeId: `work:${workId}`,
+      personNodeId: `person:${personId}`,
+    })),
+  )
+  return {
+    boardId: 'b-atlas',
+    initiatives: initiativeIds.map((id) => ({
+      id: `work:${id}`,
+      itemId: id,
+      title: id,
+      stage: 'inProgress',
+      personNodeIds: people.filter(([, workIds]) => workIds.includes(id)).map(([personId]) => `person:${personId}`),
+    })),
+    people: people.map(([id, workIds]) => ({
+      id: `person:${id}`,
+      personId: id,
+      name: id,
+      initials: id.slice(0, 2).toUpperCase(),
+      gone: false,
+      workNodeIds: workIds.map((workId) => `work:${workId}`),
+    })),
+    edges,
+  }
+}
 
 function overlaps(a: { x: number; y: number; width: number; height: number }, b: typeof a) {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
@@ -48,6 +63,11 @@ describe('layoutWorkMap', () => {
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) expect(overlaps(nodes[i], nodes[j])).toBe(false)
     }
+    expect(workMapLayoutMetrics(first, graph.edges)).toEqual({
+      nodeOverlaps: 0,
+      edgeCrossings: 0,
+      blockedEdges: 0,
+    })
   })
 
   it('stays bounded for an empty graph and still lays out initiatives with no people', () => {
