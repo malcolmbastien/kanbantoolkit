@@ -401,7 +401,7 @@ the target’s current stage — Backlog, Not Started, In Progress or Done — u
 another board, a deleted target keeps its saved label without a status badge, and a card archived
 later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
 the bottom of that tab; **Relationships** leads with a **Roll up into** table holding the connected objective and its
-**Rolls up to** chain — each ancestor row with its board link aligned at the right — then the work below, dependencies and
+**Rolls up to** chain — each ancestor row with its board link aligned at the right — then the work below, **Everyone involved** on an initiative, dependencies and
 **Card mentions** — the cards this description references and the cards whose descriptions
 reference this one, with the matching sentence as context; **Flow & History** is the
 card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when.

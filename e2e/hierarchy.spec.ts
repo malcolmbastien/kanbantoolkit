@@ -17,7 +17,7 @@ async function hierarchyOf(page: import('@playwright/test').Page, url: string) {
   return panel
 }
 
-test('an initiative reads its progress above its children, with planned dates after them', async ({ page }) => {
+test('an initiative reads progress and planned dates above its children', async ({ page }) => {
   const panel = await hierarchyOf(page, '/app?board=b-atlas&item=init-billing')
 
   const progress = panel.locator('[data-hierarchy-progress]')
@@ -52,10 +52,12 @@ test('an initiative reads its progress above its children, with planned dates af
   await expect(panel.getByRole('button', { name: 'All children' })).toHaveCount(0)
 
   const progressHeading = (await panel.getByRole('heading', { name: 'Progress below' }).boundingBox())!
-  const childrenHeading = (await panel.getByRole('heading', { name: 'Breaks down into' }).boundingBox())!
   const plannedHeading = (await panel.getByRole('heading', { name: 'Planned dates' }).boundingBox())!
-  expect(progressHeading.y).toBeLessThan(childrenHeading.y)
-  expect(childrenHeading.y).toBeLessThan(plannedHeading.y)
+  const childrenHeading = (await panel.getByRole('heading', { name: 'Breaks down into' }).boundingBox())!
+  const everyoneHeading = (await panel.getByRole('heading', { name: 'Everyone involved' }).boundingBox())!
+  expect(progressHeading.y).toBeLessThan(plannedHeading.y)
+  expect(plannedHeading.y).toBeLessThan(childrenHeading.y)
+  expect(childrenHeading.y).toBeLessThan(everyoneHeading.y)
 
   // The plan is the items' target window, beside the initiative's own. Actual dates appear only
   // because the demo's move history supports them.

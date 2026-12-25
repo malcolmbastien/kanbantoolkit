@@ -378,7 +378,9 @@ when it is long, and an untyped card leaves no blank band for the missing chip.
   an initiative **Progress below** is a detailed view of the progress bar — its percentage, item
   and stage counts and the waiting/working/finished split, followed by the planned and actual
   dates — before the direct children; risks and warnings stay in the drawer's warning summary
-  rather than repeating as filters here. A card's Relationships shows its
+  rather than repeating as filters here. After the direct children, **Everyone involved** gives a
+  plain aggregate list of the people assigned to the initiative or to the work below it, with the
+  work each person carries and unassigned leaf work at the end. A card's Relationships shows its
   own chain and dependencies, and no **Breaks down into** section: only an initiative can be a parent,
   so a card never breaks down into anything. A dependency links two items and
   says one waits for the other. It runs **across** the hierarchy, never along it: a card cannot wait on
@@ -540,23 +542,28 @@ An initiative's **Relationships** tab reads its work below in this order:
   numbers beside it do. It shows no separate item-count line, grouped waiting/working/finished
   text, warning or risk chips, or child-list filter; risks stay in the drawer's warning summary
   and on the cards themselves.
-- **Breaks down into** follows immediately: the direct children as one flat list in stage order,
+- **Planned dates** follows Progress below and sits above the children: the envelope over their
+  target windows — the earliest target start and the latest target finish, beside the
+  initiative's own target start and end. If only some items carry a date the panel says so —
+  `8 of 12 dated` — rather than implying the envelope is complete. A due date is a promise; it is
+  never used as a plan date.
+- **Breaks down into** follows the plan: the direct children as one flat list in stage order,
   with no stage sub-sections or leading dots. Each row puts its title above its issue type and
   kind, matching the chain, and wears a badge for its current status. Every direct child is always listed.
-- **Planned dates** follows the children and is the envelope over their target windows: the
-  earliest target start and the latest target finish, beside the initiative's own target start
-  and end. If only some items carry a date the panel says so — `8 of 12 dated` — rather than
-  implying the envelope is complete. A due date is a promise; it is never used as a plan date.
+- **Everyone involved** follows **Breaks down into** as one plain aggregate list — no map, graph or
+  view toggle. Each person assigned directly to the initiative or to any work below it appears once,
+  with the work they are assigned to beneath their name. Leaf work with nobody assigned is gathered
+  under **Unassigned**.
 - **Actual start** and **Actual finish** appear only when the move history can support them. The start
   is the earliest commitment among the items; an item that never left Backlog has not started, and a
   history that was not loaded says **Not loaded** rather than inventing a date. The finish is shown
   only when every item below is done and every one carries a resolved stamp; otherwise it says **Not
   finished**.
 
-<img src="img/guide/hierarchy-reading.webp" alt="An initiative's Relationships tab with Progress below, the flat direct-children list with status badges and Planned dates" width="420">
+<img src="img/guide/hierarchy-reading.webp" alt="An initiative's Relationships tab with Progress below, Planned dates, and the flat direct-children list with status badges" width="420">
 
-*The hierarchy reading: the detailed progress reading, the whole direct-children list below, and
-the plan beside it.*
+*The hierarchy reading: progress and the plan above the whole direct-children list, with Everyone
+involved below it.*
 
 ### Roll-up and automatic movement
 

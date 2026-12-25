@@ -4,6 +4,7 @@ import { CardActionsMenu, type CardAction } from './item-panel/CardActionsMenu'
 import { BoardTarget, IconButton, PANEL_LAYER, PlanRow, stageCount, usePanelLayer, whenLabel } from './item-panel/parts'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
 import { Attachments } from './item-panel/Attachments'
+import { InitiativeInvolvement } from './item-panel/InitiativeInvolvement'
 import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp, Copy, Flag, Hash, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
 import {
   archiveOutcome,
@@ -3169,8 +3170,8 @@ export function ItemPanel({ itemId }: Props) {
             )}
 
             {/* The detailed reading of the progress bar only. Risks and warnings stay in the
-                drawer's warning summary and on the cards themselves. Planned dates follow the
-                children. */}
+                drawer's warning summary and on the cards themselves. Planned dates sit directly
+                beneath it, before the children. */}
             {hierarchy && (
               <Section label="Progress below">
                   {hierarchy.progress.total === 0 ? (
@@ -3211,35 +3212,9 @@ export function ItemPanel({ itemId }: Props) {
               </Section>
             )}
 
-            {/* Children — the items below an initiative, flat in stage order. Each row names its
-                type and current status badge; no stage sub-sections or decorative dots. Only an
-                initiative can be a parent, so a card never breaks down into anything; its own
-                sub-tasks are lines of the card. */}
-            {isInitiative && (
-              <Section
-                label="Breaks down into"
-                count={children.length}
-                aside={doneBelow && <span className="text-micro text-slate-600">{doneBelow}</span>}
-              >
-                {children.length === 0 ? (
-                  <p className="text-meta text-slate-600">
-                    Nothing under this yet. Add one with <span className="font-medium">+ Initiative</span> on the board.
-                  </p>
-                ) : (
-                  <div data-hierarchy-children className="space-y-1">
-                    {STAGE_ORDER.flatMap((stage) =>
-                      children
-                        .filter((c) => model.rollup.get(c.id)?.bucket === stage)
-                        .map((c) => itemRow(c, () => close(c.id))),
-                    )}
-                  </div>
-                )}
-              </Section>
-            )}
-
             {/* Planned dates — the envelope over the children's target windows and the actual
-                start and finish the move history supports. It sits after the children that carry
-                the risk chips above it. */}
+                start and finish the move history supports. It sits directly beneath Progress
+                below, before the children, so progress and plan read together. */}
             {hierarchy && (
               <Section
                 label="Planned dates"
@@ -3267,6 +3242,38 @@ export function ItemPanel({ itemId }: Props) {
                   </div>
                 )}
               </Section>
+            )}
+
+            {/* Children — the items below an initiative, flat in stage order. Each row names its
+                type and current status badge; no stage sub-sections or decorative dots. Only an
+                initiative can be a parent, so a card never breaks down into anything; its own
+                sub-tasks are lines of the card. */}
+            {isInitiative && (
+              <Section
+                label="Breaks down into"
+                count={children.length}
+                aside={doneBelow && <span className="text-micro text-slate-600">{doneBelow}</span>}
+              >
+                {children.length === 0 ? (
+                  <p className="text-meta text-slate-600">
+                    Nothing under this yet. Add one with <span className="font-medium">+ Initiative</span> on the board.
+                  </p>
+                ) : (
+                  <div data-hierarchy-children className="space-y-1">
+                    {STAGE_ORDER.flatMap((stage) =>
+                      children
+                        .filter((c) => model.rollup.get(c.id)?.bucket === stage)
+                        .map((c) => itemRow(c, () => close(c.id))),
+                    )}
+                  </div>
+                )}
+              </Section>
+            )}
+
+            {/* Everyone behind the work below — a plain aggregate list, direct people first, then
+                people reached through cards and nested initiatives, with unassigned leaves last. */}
+            {isInitiative && (
+              <InitiativeInvolvement itemId={item.id} graph={graph} users={users} model={model} />
             )}
 
             {/* Dependencies — a link between two items, read both ways: what this card waits for,
