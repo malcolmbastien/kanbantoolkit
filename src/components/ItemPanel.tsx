@@ -1759,6 +1759,7 @@ export function ItemPanel({ itemId }: Props) {
     name: nameOfUser(users, id) ?? FORMER_MEMBER,
   }))
   const summaryTargetDates = Boolean(item.targetStartDate || item.targetEndDate)
+  const summaryDue = item.dueDate ? dueState(item.dueDate, complete) : undefined
 
   return (
     <aside
@@ -2346,7 +2347,15 @@ export function ItemPanel({ itemId }: Props) {
                   {item.dueDate && (
                     <div className={cn('min-w-0', !summaryTargetDates && 'col-span-2')}>
                       <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Due</dt>
-                      <dd className="mt-0.5">
+                      <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                        {summaryDue && summaryDue.tone !== 'later' && (
+                          <span
+                            data-overview-summary-due-date={summaryDue.date}
+                            className="whitespace-nowrap text-meta font-medium text-slate-700"
+                          >
+                            {dueDay(summaryDue.date)}
+                          </span>
+                        )}
                         <DueChip item={item} complete={complete} />
                       </dd>
                     </div>

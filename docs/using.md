@@ -367,7 +367,9 @@ starts with its title, with no empty band where the type would be. **More** at t
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
 back to **More**. **Overview** opens with a compact **Details** summary — status and column,
 priority, parent, people and, when set, tags, target window, due date, external link and the
-creator — with **Expand** / **Collapse** replacing that summary with the full fields in place:
+creator — with **Expand** / **Collapse** replacing that summary with the full fields in place. When
+a due date is overdue, due today or due soon, the summary shows the date itself beside the relative
+due chip:
 status and column, then priority and type sharing one row, then **Parent**, then people, tags,
 **Target start** and **Target end** side by side, the **Due** row beneath them (its label and
 explanation on the left, the date and its due or overdue chip in the right column under **Target

@@ -335,6 +335,8 @@ when it is long, and an untyped card leaves no blank band for the missing chip.
 
 - **Overview** opens with a compact **Details** summary at the top: status and column, priority,
   parent, people, and — when set — tags, target window, due date, external link and the creator.
+  When the due chip reads a relative day — how many days overdue, due today or due in N days — the
+  summary shows the absolute due date beside it as well.
   The summary shows only populated facts; **Expand** / **Collapse** replaces the summary with the
   full editable properties fields in place, with no duplicate read-only values above them. The
   fields keep their order: status and column, priority and type sharing a

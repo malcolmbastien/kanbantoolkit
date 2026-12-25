@@ -76,6 +76,45 @@ test('Overview opens with a structured Details summary and keeps the fields behi
   await expect(fields).toBeHidden()
 })
 
+test('the Details summary shows the absolute due date beside an overdue or due-soon chip', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const summary = panel.locator('[data-overview-summary]')
+  const summaryContent = panel.locator('[data-overview-summary-content]')
+
+  // An overdue promise carries both its date and how late it is in the collapsed summary.
+  await openOverviewDetails(panel)
+  await panel.getByLabel('Due date', { exact: true }).fill('2020-01-02')
+  await summary.click()
+  await expect(summaryContent).toBeVisible()
+  const overdueDate = summary.locator('[data-overview-summary-due-date="2020-01-02"]')
+  await expect(overdueDate).toBeVisible()
+  await expect(overdueDate).toHaveText(/\d/)
+  await expect(summary.locator('[data-due="overdue"]')).toContainText('overdue')
+  await expect(summary.locator('[data-due="overdue"]')).toHaveAttribute('data-due-date', '2020-01-02')
+
+  // A due-soon chip also names a relative day, so its absolute date is shown too.
+  const soon = await page.evaluate(() => {
+    const day = new Date()
+    day.setDate(day.getDate() + 2)
+    const pad = (value: number) => String(value).padStart(2, '0')
+    return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
+  })
+  await summary.click()
+  await panel.getByLabel('Due date', { exact: true }).fill(soon)
+  await summary.click()
+  await expect(summary.locator(`[data-overview-summary-due-date="${soon}"]`)).toBeVisible()
+  await expect(summary.locator('[data-due="soon"]')).toContainText('Due in 2d')
+
+  // A later due date is already written in full by the chip; no duplicate date is added.
+  await summary.click()
+  await panel.getByLabel('Due date', { exact: true }).fill('2099-01-31')
+  await summary.click()
+  await expect(summary.locator('[data-overview-summary-due-date]')).toHaveCount(0)
+  await expect(summary.locator('[data-due="later"]')).toContainText('Due')
+})
+
 test('the Details summary adds tags, dates, a due promise and a link only when they are set', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-enterprise-sso"]').click()
