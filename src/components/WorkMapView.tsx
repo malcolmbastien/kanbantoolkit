@@ -14,7 +14,7 @@ import {
 } from '@/domain/workMap'
 import { layoutWorkMap, workMapEdgePath } from '@/domain/workMapLayout'
 import { cn } from '@/lib/utils'
-import { usePhone } from '@/lib/viewport'
+import { useCoarsePointer, usePhone } from '@/lib/viewport'
 import { useStore } from '@/store'
 import { PersonAvatar } from './PersonAvatar'
 
@@ -549,6 +549,8 @@ function WorkMapCanvas({
   onSelect: (id: string) => void
   onClear: () => void
 }) {
+  const coarse = useCoarsePointer()
+  const minScale = coarse ? 0.58 : MIN_SCALE
   const viewportRef = useRef<HTMLDivElement>(null)
   const transformRef = useRef<Transform>({ x: 0, y: 0, scale: 1 })
   const fitRef = useRef(true)
@@ -575,14 +577,22 @@ function WorkMapCanvas({
     const width = element.clientWidth
     const height = element.clientHeight
     if (width <= 0 || height <= 0) return
-    const scale = clamp(Math.min((width - 24) / layout.width, (height - 24) / layout.height), MIN_SCALE, 1.1)
+    const scale = clamp(
+      Math.min((width - 24) / layout.width, (height - 24) / layout.height),
+      minScale,
+      1.3,
+    )
+    const scaledWidth = layout.width * scale
+    const scaledHeight = layout.height * scale
     setTransform({
       scale,
-      x: (width - layout.width * scale) / 2,
-      y: (height - layout.height * scale) / 2,
+      // If the touch floor makes the graph wider than a phone, begin at the left edge so the
+      // pan gesture reveals the rest rather than clipping both sides.
+      x: scaledWidth <= width - 24 ? (width - scaledWidth) / 2 : 12,
+      y: scaledHeight <= height - 24 ? (height - scaledHeight) / 2 : 12,
     })
     fitRef.current = true
-  }, [layout.height, layout.width, setTransform])
+  }, [layout.height, layout.width, minScale, setTransform])
 
   const zoomAt = useCallback(
     (factor: number, clientX?: number, clientY?: number) => {
@@ -592,13 +602,13 @@ function WorkMapCanvas({
       const current = transformRef.current
       const cx = clientX === undefined ? rect.width / 2 : clientX - rect.left
       const cy = clientY === undefined ? rect.height / 2 : clientY - rect.top
-      const scale = clamp(current.scale * factor, MIN_SCALE, MAX_SCALE)
+      const scale = clamp(current.scale * factor, minScale, MAX_SCALE)
       const worldX = (cx - current.x) / current.scale
       const worldY = (cy - current.y) / current.scale
       fitRef.current = false
       setTransform({ scale, x: cx - worldX * scale, y: cy - worldY * scale })
     },
-    [setTransform],
+    [minScale, setTransform],
   )
 
   useLayoutEffect(() => {
@@ -662,7 +672,7 @@ function WorkMapCanvas({
       const rect = element.getBoundingClientRect()
       const distance = Math.hypot(a.x - b.x, a.y - b.y)
       const pinch = pinchRef.current
-      const scale = clamp(pinch.scale * (distance / Math.max(1, pinch.distance)), MIN_SCALE, MAX_SCALE)
+      const scale = clamp(pinch.scale * (distance / Math.max(1, pinch.distance)), minScale, MAX_SCALE)
       const mx = (a.x + b.x) / 2 - rect.left
       const my = (a.y + b.y) / 2 - rect.top
       fitRef.current = false

@@ -170,12 +170,14 @@ make one connection, and an account missing from the directory reads **Former me
 is derived from the workspace's existing items, placements, assignments and decomposition edges —
 there is no Work map table, field, migration or saved layout.
 
-- **Map** places people in a left column and initiatives in a right column, with one line per
-  connection. A person's badge counts the initiatives they are connected to, so allocation across
-  several pieces of work is visible at a glance. Selecting a person or initiative lights its
-  connections and recedes the rest; the inspector lists a person's initiatives or an initiative's
-  people. The graph can be panned by dragging, zoomed by wheel, pinch or the zoom buttons, and fit
-  back to the surface; transitions are dropped under reduced motion.
+- **Map** lays the graph out as a small, deterministic force diagram: connected people and
+  initiatives cluster together, people spread across several initiatives sit between them, and
+  unrelated work moves apart, so the shape of allocation and collaboration is visible rather than
+  a pair of plain columns. Cards never overlap. A person's badge counts the initiatives they are
+  connected to. Selecting a person or initiative lights its connections and recedes the rest; the
+  inspector lists a person's initiatives or an initiative's people. The graph can be panned by
+  dragging, zoomed by wheel, pinch or the zoom buttons, and fit back to the surface; transitions
+  are dropped under reduced motion.
 - **List** is the equivalent reading grouped by initiative, with the people on each and their
   allocation counts. It carries the same search, selection and inspector, and it is the default on
   a phone; **Map** remains one tap away. On a phone the view sits in **More**, and the map keeps a

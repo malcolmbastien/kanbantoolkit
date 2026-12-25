@@ -48,8 +48,6 @@ describe('layoutWorkMap', () => {
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) expect(overlaps(nodes[i], nodes[j])).toBe(false)
     }
-    // People are ordered by the mean height of their initiatives.
-    expect(first.nodes['person:diego'].y).toBeGreaterThan(first.nodes['person:maya'].y)
   })
 
   it('stays bounded for an empty graph and still lays out initiatives with no people', () => {
@@ -62,6 +60,22 @@ describe('layoutWorkMap', () => {
     expect(unassigned.nodes['work:two'].y).toBeGreaterThan(unassigned.nodes['work:one'].y)
   })
 
+  it('lays out disconnected components deterministically, bounded and without overlaps', () => {
+    const graph = map(['alpha', 'beta'], [['one', ['alpha']], ['two', ['beta']]])
+    const first = layoutWorkMap(graph)
+    expect(layoutWorkMap(graph)).toEqual(first)
+    const nodes = Object.values(first.nodes)
+    for (const node of nodes) {
+      expect(node.x).toBeGreaterThanOrEqual(0)
+      expect(node.y).toBeGreaterThanOrEqual(0)
+      expect(node.x + node.width).toBeLessThanOrEqual(first.width)
+      expect(node.y + node.height).toBeLessThanOrEqual(first.height)
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) expect(overlaps(nodes[i], nodes[j])).toBe(false)
+    }
+  })
+
   it('draws a curve between the two nodes', () => {
     const graph = map(['one'], [['maya', ['one']]])
     const laid = layoutWorkMap(graph)
@@ -70,7 +84,7 @@ describe('layoutWorkMap', () => {
       workNodeId: 'work:one',
       personNodeId: 'person:maya',
     })
-    expect(path).toMatch(/^M [\d.]+ [\d.]+ C /)
+    expect(path).toMatch(/^M -?[\d.]+ -?[\d.]+ Q /)
     expect(workMapEdgePath(laid, { id: 'missing', workNodeId: 'work:nope', personNodeId: 'person:maya' })).toBe('')
   })
 })
