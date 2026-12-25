@@ -23,11 +23,18 @@ test('a team board offers Planning, with its historical delivery and open scope'
   await expect(view.locator('[data-planning-stat="Delivery time"] [data-planning-stat-value]')).toHaveText(/\d+(\.\d+)?d/)
   await expect(view.locator('[data-planning-stat="Oldest open"] [data-planning-stat-value]')).toHaveText(/\d+(\.\d+)?d/)
 
-  // The glossary names the clocks that cannot be confused.
+  // The glossary names the clocks that cannot be confused, behind a Definitions control rather
+  // than as a permanent block at the top of the screen.
   const glossary = view.locator('[data-planning-glossary]')
+  await expect(glossary).toHaveCount(0)
+  await expect(view.locator('[data-planning-definitions]')).not.toHaveAttribute('title', /.*/)
+  await expect(view.locator('[data-panel-info="Open initiatives"]')).not.toHaveAttribute('title', /.*/)
+  await view.locator('[data-planning-definitions]').click()
+  await expect(glossary).toBeVisible()
   for (const term of ['Committed', 'Delivered', 'Delivery time', 'Forecasts']) {
     await expect(glossary.getByText(term, { exact: true })).toBeVisible()
   }
+  await page.keyboard.press('Escape')
 
   // The open list carries stage, progress and a historical finish reference.
   const open = view.locator('[data-planning-open-row]')
@@ -71,15 +78,24 @@ test('the forecasts answer both planning questions and name their assumptions', 
   await expect(when.locator('[data-planning-when-date="p85"]')).toContainText(/\d{4}/)
   await expect(when.locator('[data-planning-when-date="p50"]')).toContainText(/\d{4}/)
   await expect(when.locator('[data-planning-when-date="p95"]')).toContainText(/\d{4}/)
-  await expect(when).toContainText(/5,000 trials over 12 4-week periods/)
-  await expect(when).toContainText('dependencies are not modelled')
+  // The trial assumptions are tucked behind the card's info control, not printed as a long
+  // always-visible note in the card.
+  await expect(when).not.toContainText('5,000 trials')
+  await view.locator('[data-planning-when-info]').click()
+  const whenNote = view.locator('[data-planning-when-note]')
+  await expect(whenNote).toContainText(/5,000 trials over 12 4-week periods/)
+  await expect(whenNote).toContainText('dependencies are not modelled')
+  await page.keyboard.press('Escape')
 
   const capacity = view.locator('[data-planning-capacity]')
   await expect(capacity).toContainText(/At least \d+ initiatives?/)
   await expect(capacity).toContainText(/85% confidence by/)
   await expect(capacity.locator('[data-planning-capacity-at="p50"]')).toContainText(/\d+/)
   await expect(capacity.locator('[data-planning-capacity-at="p95"]')).toContainText(/\d+/)
-  await expect(capacity).toContainText(/5,000 trials over 12 4-week periods/)
+  await expect(capacity).not.toContainText('5,000 trials')
+  await view.locator('[data-planning-capacity-info]').click()
+  await expect(view.locator('[data-planning-capacity-note]')).toContainText(/5,000 trials over 12 4-week periods/)
+  await page.keyboard.press('Escape')
 
   // The planned count changes the chance statement, and the date is a real input.
   const planned = capacity.getByLabel('Planned initiatives')
@@ -127,9 +143,14 @@ test('delivered history stays clickable and archived work stays in the sample', 
   await expect(row.locator('[data-planning-delivered-date]')).toContainText(/Delivered \w+ \d+/)
   await expect(row.locator('[data-planning-delivered-span]')).toContainText(/\d+(\.\d+)?d delivery/)
 
-  // A chart names its periods and its kinds, and keeps the numbers in a fold.
+  // A chart names its periods and its kinds, keeps its long explanation on demand, and keeps
+  // the numbers in a fold.
   await expect(view.locator('[data-planning-period]')).toHaveCount(12)
-  await expect(view.locator('[data-planning-throughput]')).toContainText('delivered across 12 4-week periods')
+  await view.locator('[data-panel-info="Delivery throughput"]').click()
+  await expect(view.locator('[data-panel-note="Delivery throughput"]')).toContainText(
+    'delivered across 12 4-week periods',
+  )
+  await page.keyboard.press('Escape')
   await expect(view.locator('[data-planning-throughput-details] tbody tr')).toHaveCount(12)
   await view.locator('[data-planning-delivery-distribution]').waitFor()
   await view.locator('[data-planning-throughput-details] summary').click()

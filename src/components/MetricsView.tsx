@@ -6,7 +6,6 @@ import {
   cycleByWeek,
   cycleTimes,
   deliveredSince,
-  firstRecordedMove,
   flowRecord,
   blockedSpans,
   flowRecordFromMoves,
@@ -15,7 +14,6 @@ import {
   forecastWhen,
   leadTimes,
   MIN_SAMPLE,
-  moveCoverage,
   openScope,
   percentile,
   scatterPoints,
@@ -42,6 +40,7 @@ import { fetchMovements, type BoardBlockedEntry, type BoardMove } from '@/lib/hi
 import { isDemoWorkspace } from '@/lib/demo'
 import { SEED_TODAY } from '@/domain/seed'
 import { DAY_MS, SERVICE_PRESETS, calendarDate, days, shareLabel, shortDate } from './metrics/format'
+import { InfoTip } from './metrics/InfoTip'
 import {
   AgingWork,
   CycleHistogram,
@@ -215,8 +214,6 @@ export function MetricsView({ boardId }: { boardId: string }) {
   const flowPoints = scatterPoints(records, since)
   const cycles = flowPoints.map((point) => point.cycle)
   const cycleCap = Math.max(1, Math.ceil(percentile(cycles, 98) ?? 1))
-  const firstMove = firstRecordedMove(records)
-  const coverage = moveCoverage(records)
   const deliveredTotal = delivered.reduce((sum, n) => sum + n, 0)
 
   // Throughput read by type: the same weekly buckets as the bars, split by the card's type. The
@@ -307,35 +304,29 @@ export function MetricsView({ boardId }: { boardId: string }) {
   return (
     <div data-flow-view className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full max-w-5xl">
-        <div className="mb-3 rounded-lg border border-slate-300 bg-surface shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 pt-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1 text-micro font-bold uppercase tracking-wide text-slate-500">
-                <TrendingUp size={12} /> Flow
+        <div data-flow-top className="mb-3 rounded-lg border border-slate-300 bg-surface shadow-sm">
+          <div className="px-4 pt-3">
+            <div className="flex items-start justify-between gap-x-6 gap-y-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1 text-micro font-bold uppercase tracking-wide text-slate-500">
+                  <TrendingUp size={12} /> Flow
+                </div>
+                <div className="text-heading font-semibold text-slate-900">{board?.name ?? 'Board'}</div>
               </div>
-              <div className="text-heading font-semibold text-slate-900">{board?.name ?? 'Board'}</div>
-              <div className="mt-0.5 text-micro text-slate-500">
-                Read from the cards' own moves{selectedFlow ? ` · ${selectedFlow.name}` : ''}{selectedType ? ` · ${selectedType.name}` : ''}
-              </div>
-              <div data-flow-history className="mt-1 flex flex-wrap items-center gap-x-1.5 text-micro text-slate-500">
-                {firstMove === undefined ? (
-                  'No moves recorded yet.'
-                ) : (
-                  <>
-                    <span>Moves recorded since {shortDate(firstMove)}</span>
-                    <span aria-hidden>·</span>
-                    <span
-                      title={
-                        coverage.total > coverage.withMoves
-                          ? 'The rest have no history and start where they sit.'
-                          : undefined
-                      }
-                    >
-                      {coverage.withMoves} of {coverage.total} cards have move history
-                    </span>
-                  </>
-                )}
-              </div>
+
+              <button
+                type="button"
+                onClick={exportFlow}
+                disabled={flowPoints.length === 0}
+                title={
+                  flowPoints.length === 0
+                    ? 'Nothing delivered in this window.'
+                    : 'Every card delivered in this window: dates, lead and cycle'
+                }
+                className="tap ml-auto flex shrink-0 items-center justify-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-micro font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40"
+              >
+                <Download size={11} /> Export CSV
+              </button>
             </div>
 
             {/* Five readings in five equal columns. The strip used to size itself to its
@@ -344,7 +335,7 @@ export function MetricsView({ boardId }: { boardId: string }) {
                 reading alone on a second row. Equal tracks mean the figures change inside
                 their cells and the card's shape does not: two columns when the card is narrow,
                 five when there is room, notes wrapping within their own cell. */}
-            <div className="ml-auto grid w-full min-w-0 shrink grid-cols-2 gap-x-6 gap-y-2 rounded-lg bg-slate-50/80 px-4 py-2 ring-1 ring-slate-200/70 sm:w-auto sm:basis-[42rem] sm:grid-cols-5">
+            <div className="mt-3 grid w-full min-w-0 shrink grid-cols-2 gap-x-6 gap-y-2 rounded-lg bg-slate-50/80 px-4 py-2 ring-1 ring-slate-200/70 sm:grid-cols-5">
               <Stat label="In flight" value={summary.inFlight} />
               <Stat label="Delivered" value={summary.delivered} tone="emerald" />
               <Stat
@@ -476,52 +467,42 @@ export function MetricsView({ boardId }: { boardId: string }) {
                 </select>
               </label>
             )}
-            <div className="ml-auto flex items-center gap-3">
-              <span className="text-micro text-slate-500">In flight and delivered are as of now.</span>
-              <button
-                type="button"
-                onClick={exportFlow}
-                disabled={flowPoints.length === 0}
-                title={
-                  flowPoints.length === 0
-                    ? 'Nothing delivered in this window.'
-                    : 'Every card delivered in this window: dates, lead and cycle'
-                }
-                className="tap flex items-center justify-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-micro font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40"
+            <div className="ml-auto flex items-center">
+              <InfoTip
+                label="How times are measured"
+                buttonText="Definitions"
+                triggerData={{ 'data-flow-definitions': '' }}
+                tipData={{ 'data-flow-glossary': '' }}
               >
-                <Download size={11} /> Export CSV
-              </button>
+                <p className="mb-2 text-slate-600">
+                  Calendar time between the moments the board records. Done means the card reached Done.
+                </p>
+                <dl className="space-y-2 text-slate-600">
+                  <div>
+                    <dt className="font-semibold text-slate-800">Created</dt>
+                    <dd>When the card was made.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Committed</dt>
+                    <dd>The first time it leaves Backlog. A card made into a committed column counts from its creation.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Lead time</dt>
+                    <dd>Committed → Done. The wait in Backlog is not counted; it is read as backlog health.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Cycle time</dt>
+                    <dd>First entering In Progress → Done: the work once it is under way.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Flow efficiency</dt>
+                    <dd>Active, unblocked time over time since commitment: blocked time counts as waiting.</dd>
+                  </div>
+                </dl>
+              </InfoTip>
             </div>
           </div>
         </div>
-
-        {/* The definitions the charts depend on, before the charts that use them. A reader who
-            only knows "lead" and "cycle" by name cannot tell which clock a number is on; these
-            lines fix that without sending them to the docs. */}
-        <Panel title="How times are measured" note="Calendar time between the moments the board records. Done means the card reached Done.">
-          <dl data-flow-glossary className="grid gap-x-6 gap-y-2 text-meta text-slate-600 sm:grid-cols-2 lg:grid-cols-5">
-            <div>
-              <dt className="font-semibold text-slate-800">Created</dt>
-              <dd>When the card was made.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold text-slate-800">Committed</dt>
-              <dd>The first time it leaves Backlog. A card made into a committed column counts from its creation.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold text-slate-800">Lead time</dt>
-              <dd>Committed → Done. The wait in Backlog is not counted; it is read as backlog health.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold text-slate-800">Cycle time</dt>
-              <dd>First entering In Progress → Done: the work once it is under way.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold text-slate-800">Flow efficiency</dt>
-              <dd>Active, unblocked time over time since commitment: blocked time counts as waiting.</dd>
-            </div>
-          </dl>
-        </Panel>
 
         {records.length === 0 ? (
           <div className="rounded-lg border border-slate-300 bg-surface px-4 py-6 text-meta text-slate-600 shadow-sm">
@@ -660,12 +641,24 @@ export function MetricsView({ boardId }: { boardId: string }) {
 
             {/* One planning row, not three stacked sections: the past reading (service level) sits
                 beside the two questions about the future, and they share a window and a model. */}
-            <Panel title="Planning" note="The same window and throughput, read three ways.">
+            <Panel title="Forecast" note="The same window and throughput, read three ways.">
               <div className="grid gap-3 lg:grid-cols-3">
                 <section data-sle className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 lg:row-span-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
-                      Service level
+                    <div className="flex items-center gap-1.5">
+                      <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
+                        Service level
+                      </div>
+                      <InfoTip
+                        label="About service level"
+                        triggerData={{ 'data-sle-info': '' }}
+                        tipData={{ 'data-sle-note': '' }}
+                      >
+                        <p>
+                          {serviceBasis === 'lead' ? 'Lead time: committed → done.' : 'Cycle time: In Progress → done.'}{' '}
+                          Type a duration to read the share, or choose a confidence to read the duration.
+                        </p>
+                      </InfoTip>
                     </div>
                     <div className="flex items-center gap-1">
                       <select
@@ -761,10 +754,6 @@ export function MetricsView({ boardId }: { boardId: string }) {
                           serviceBasis === 'lead' ? 'from commitment' : 'from entering In Progress'
                         }.`}
                   </div>
-                  <div className="mt-1 text-micro text-slate-500">
-                    {serviceBasis === 'lead' ? 'Lead time: committed → done.' : 'Cycle time: In Progress → done.'}{' '}
-                    Type a duration to read the share, or choose a confidence to read the duration.
-                  </div>
                   {sle.n > 0 && sle.n < MIN_SAMPLE && (
                     <div className="mt-1 inline-flex rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-medium text-amber-800">
                       Thin sample
@@ -780,14 +769,16 @@ export function MetricsView({ boardId }: { boardId: string }) {
                   data-forecast-scope
                   className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 lg:col-span-2"
                 >
-                  <div className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
                       Forecast scope
                     </div>
-                    <p className="text-micro text-slate-600">
-                      Both questions count the cards still in play in {scopeName}, excluding Backlog. Ticking
-                      Backlog moves both answers and leaves the service level alone.
-                    </p>
+                    <InfoTip label="About forecast scope">
+                      <p>
+                        Both questions count the cards still in play in {scopeName}, excluding Backlog. Ticking
+                        Backlog moves both answers and leaves the service level alone.
+                      </p>
+                    </InfoTip>
                   </div>
                   <label className="flex shrink-0 items-center gap-1.5 text-meta text-slate-700 pointer-coarse:min-h-11">
                     <input
@@ -810,8 +801,22 @@ export function MetricsView({ boardId }: { boardId: string }) {
 
                 <section data-forecast className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
-                      When all open cards are done
+                    <div className="flex items-center gap-1.5">
+                      <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
+                        When all open cards are done
+                      </div>
+                      {forecast.ok && (
+                        <InfoTip
+                          label="About when all open cards are done"
+                          triggerData={{ 'data-forecast-info': '' }}
+                          tipData={{ 'data-forecast-note': '' }}
+                        >
+                          <p>
+                            {forecast.trials.toLocaleString()} trials over {forecast.sampledWeeks} weeks.
+                            Throughput is assumed weekly; dependencies are not modelled.
+                          </p>
+                        </InfoTip>
+                      )}
                     </div>
                   </div>
                   <div data-forecast-scope-line className="mt-0.5 text-micro text-slate-500">
@@ -834,10 +839,6 @@ export function MetricsView({ boardId }: { boardId: string }) {
                           95% <span data-forecast-date="p95">{calendarDate(forecast.dates.p95)}</span>
                         </span>
                       </div>
-                      <div className="mt-1 text-micro text-slate-500">
-                        {forecast.trials.toLocaleString()} trials over {forecast.sampledWeeks} weeks.
-                        Throughput is assumed weekly; dependencies are not modelled.
-                      </div>
                     </>
                   ) : (
                     <p data-forecast-refusal className="mt-1 text-micro text-slate-600">
@@ -847,8 +848,22 @@ export function MetricsView({ boardId }: { boardId: string }) {
                 </section>
 
                 <section data-forecast-by className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-                  <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
-                    Chance all open cards are done by a date
+                  <div className="flex items-center gap-1.5">
+                    <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
+                      Chance all open cards are done by a date
+                    </div>
+                    {by.ok && (
+                      <InfoTip
+                        label="About the chance by a date"
+                        triggerData={{ 'data-forecast-by-info': '' }}
+                        tipData={{ 'data-forecast-by-note': '' }}
+                      >
+                        <p>
+                          {by.trials.toLocaleString()} trials over {by.sampledWeeks} weeks. Throughput is
+                          assumed weekly; dependencies are not modelled.
+                        </p>
+                      </InfoTip>
+                    )}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
                     <input

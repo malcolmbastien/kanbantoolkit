@@ -175,9 +175,9 @@ export function UnownedBadge({ why }: { why: string }) {
  * no type and no right-hand marks draws no header at all.
  *
  * An initiative's kind, an external dependency card's type or kind and a regular card's type all
- * use this one shape; `role` is only the accessible prefix and title. A blocked card keeps the
- * type's cap, icon and label ink, but swaps the default type-tinted strip for the stronger rose
- * rose-100 header wash over the card's rose-50 surface.
+ * use this one shape; `role` is only the accessible prefix and title. A blocked card gives up the
+ * type palette for the blocked rose one: solid-rose-700 cap, rose-100 strip and rose-800 icon and
+ * label ink, while keeping the type's glyph and name so its identity is still read.
  */
 export function CardHeader({
   label,
@@ -208,8 +208,8 @@ export function CardHeader({
         <span
           aria-hidden
           data-card-type-cap
-          className="block h-1 w-full"
-          style={{ backgroundColor: tokens.cap }}
+          className={cn('block h-1 w-full', blockedTint && 'bg-solid-rose-700')}
+          style={blockedTint ? undefined : { backgroundColor: tokens.cap }}
         />
       )}
       <div
@@ -235,10 +235,20 @@ export function CardHeader({
             title={`${role}: ${label}`}
             aria-label={`${role}: ${label}`}
           >
-            {icon && <TypeIcon icon={icon} size={15} style={{ color: tokens.icon }} />}
+            {icon && (
+              <TypeIcon
+                icon={icon}
+                size={15}
+                className={blockedTint ? 'text-rose-800' : undefined}
+                style={blockedTint ? undefined : { color: tokens.icon }}
+              />
+            )}
             <span
-              className="min-w-0 break-words text-micro font-bold uppercase leading-4 tracking-wider"
-              style={{ color: tokens.text }}
+              className={cn(
+                'min-w-0 break-words text-micro font-bold uppercase leading-4 tracking-wider',
+                blockedTint && 'text-rose-800',
+              )}
+              style={blockedTint ? undefined : { color: tokens.text }}
             >
               {label}
             </span>

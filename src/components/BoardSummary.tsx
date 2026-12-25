@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Card, type CardParent } from './Card'
 import { stageCountsOf } from './StageProgressBar'
 import { DragLayer } from './DragLayer'
@@ -241,6 +241,9 @@ export function BoardSummary({
   // The same lift the cards workflow uses — one implementation, so a card in the air behaves
   // the same on either surface. Where it lands is this surface's own: a cell, and only a cell of
   // the section the initiative already belongs to.
+  /** The cards workflow under an initiative in the air — it refuses the drop. */
+  const refusedCardsFlow = useRef<HTMLElement | null>(null)
+
   const { lift, start: startLift, justDragged } = useCardLift({
     // The lifted card's id comes from the gesture, not from `lift` — the move listener is
     // registered once at pointerdown, when lift is still null, so reading it through this
@@ -251,6 +254,16 @@ export function BoardSummary({
       // is a hierarchy edit there, and a rearrangement here, and never both at once.
       const parent = parentTargetUnder(x, y, itemId, graph, issueTypes)
       setDropTarget(parent)
+      // A cards flow is the wrong workflow for an initiative: every point over it refuses the
+      // gesture, so the whole flow shows the no-drop cursor instead of its usual hand.
+      const flow = parent
+        ? null
+        : (document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-workflow="cards"]') ?? null)
+      if (flow !== refusedCardsFlow.current) {
+        refusedCardsFlow.current?.removeAttribute('data-drop-refusal')
+        flow?.setAttribute('data-drop-refusal', '')
+        refusedCardsFlow.current = flow
+      }
       const target = parent ? null : cellUnder(x, y, itemId)
       setDropCell(target)
       setDropRefusal(target || parent ? null : refusalUnder(x, y, itemId, Boolean(parent)))
@@ -259,6 +272,9 @@ export function BoardSummary({
       setDropCell(null)
       setDropTarget(null)
       setDropRefusal(null)
+      const cardsFlow = refusedCardsFlow.current
+      cardsFlow?.removeAttribute('data-drop-refusal')
+      refusedCardsFlow.current = null
       const parent = parentTargetUnder(x, y, itemId, graph, issueTypes)
       if (parent) {
         // An initiative rolls up to another initiative. It stays in its own cell: the section is
@@ -266,6 +282,7 @@ export function BoardSummary({
         setParent(itemId, parent)
         return
       }
+      if (cardsFlow) return
       const target = cellUnder(x, y, itemId)
       if (target) {
         moveInitiativeToIndex(itemId, boardId, target.cellId, target.index)
@@ -292,6 +309,12 @@ export function BoardSummary({
   // preview must answer to the gesture, not to whichever cell was last under the pointer.
   const previewCell = lift !== null ? dropCell : null
   const previewRefusal = lift !== null ? dropRefusal : null
+  // A cancelled or lost lift ends without onDrop; the refused cards flow must light again.
+  useEffect(() => {
+    if (lift) return
+    refusedCardsFlow.current?.removeAttribute('data-drop-refusal')
+    refusedCardsFlow.current = null
+  }, [lift])
   /** The cell under the pointer, if it is one an initiative may move into. */
   const cellUnder = (x: number, y: number, itemId: string | undefined) => {
     const here = itemId ? initiativeCellOf(itemId, boardId, graph, flows) : undefined

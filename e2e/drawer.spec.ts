@@ -198,6 +198,37 @@ test('the drawer header keeps the type, title, controls and block action in two 
   expect(Math.abs(untyped.title!.cy - untyped.block!.cy)).toBeLessThanOrEqual(2)
 })
 
+test('a card from another board shows its type and board chip whole, and the chip opens it there', async ({ page }) => {
+  await openBoard(page)
+  await page.getByTitle('Open Identity platform on Team Nova').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel.locator('[data-panel-type]')).toHaveText('Initiative')
+  await expect(panel.locator('[data-panel-board]')).toHaveText('On Team Nova')
+
+  // Neither the type nor the board chip is clipped or ellipsized in the narrow utility row.
+  const chips = await panel.locator('[data-panel-type], [data-panel-board]').evaluateAll((elements) =>
+    elements.map((element) => ({
+      text: element.textContent?.trim() ?? '',
+      scroll: element.scrollWidth,
+      client: element.clientWidth,
+    })),
+  )
+  for (const chip of chips) {
+    expect(chip.scroll, `${chip.text} is not clipped`).toBeLessThanOrEqual(chip.client + 1)
+  }
+
+  // The board chip itself is the Open on board action, not a second truncated chip beside it.
+  const open = panel.getByRole('button', { name: 'Open this card on Team Nova' })
+  await expect(open).toContainText('On Team Nova')
+  await expect(panel.getByRole('button', { name: 'Open on board' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Connections', exact: true })).toBeVisible()
+
+  await open.click()
+  await expect(panel).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Team Nova' })).toBeVisible()
+  await expect(panel.locator('[data-panel-board]')).toHaveCount(0)
+})
+
 test('a long title wraps onto multiple lines in the drawer instead of being cut off', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-rebuild"]').click()

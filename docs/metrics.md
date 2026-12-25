@@ -6,9 +6,10 @@ The plan for the **Flow** view: what it measures now, what to add, and what it s
 
 The screen is the header reading, the two-way service-level explorer, the cycle-time scatter and its
 weekly range, the cycle-time distribution, aging work, WIP and age, the cumulative flow diagram,
-throughput, flow stability, and one **Planning** panel with three readings: the service level
-expectation, when the open work will be done, and how many by a date. The controls row also exports
-the window's delivered cards — the rows the scatter used to list — as CSV.
+throughput, flow stability, and one **Forecast** panel with three readings: the service level
+expectation, when the open work will be done, and how many by a date. The header card also exports
+the window's delivered cards — the rows the scatter used to list — as CSV from its top-right
+**Export CSV** button.
 
 The **service level** reads both ways. Choose a confidence and it names the days; type a duration and
 it names the share of the window's cards that finished within it. It can read **cycle time**
@@ -23,23 +24,24 @@ The chart is descriptive; it carries no warning threshold or score.
 
 **Flow stability** sits beside **Throughput**, which keeps its own weekly bars. Its chart is **net
 flow** — finished minus started — for each week: work above the line is clearing, work below it is
-accumulating, and a negative week carries its number. It also reads how many weeks with movement
-finished at least as much as they started, and the median, p85, min and max of weekly throughput.
-A quiet week is left out of the predictability sample rather than counted as a success. No target
-and no grade.
+accumulating, and a negative week carries its number. A quiet week is left out of the predictability
+sample rather than counted as a success. No target and no grade.
 
 **Cycle time by week** gives each week under the scatter its own shape: the range, the middle half
 and the median, with the sample count and the window median as a reference. A week with fewer than
-five deliveries is drawn faintly rather than as a confident box, and a week with none is a gap.
-Clicking a week picks its deliveries out on the scatter; the rest of the window stays as context.
+five deliveries is drawn faintly rather than as a confident box, without a footnote under the chart,
+and a week with none is a gap. Clicking a week picks its deliveries out on the scatter; the rest of
+the window stays as context.
 
-Under the header a short **How times are measured** glossary defines the moments the numbers
-are built from: **Created** (when the card was made), **Committed** (the first time it leaves
-Backlog; a card made into a committed column counts from creation), **Lead time** (Committed → Done —
-the wait in Backlog is not counted) and **Cycle time** (first entering In Progress → Done). It sits
-before the charts, and **backlog health** — how many cards wait in Backlog and how old they are — is
-read under the header figures, apart from every delivery figure: backlog age is inventory health,
-not the team's speed.
+The header's **Definitions** control opens **How times are measured** on demand, defining the
+moments the numbers are built from: **Created** (when the card was made), **Committed** (the first
+time it leaves Backlog; a card made into a committed column counts from creation), **Lead time**
+(Committed → Done — the wait in Backlog is not counted), **Cycle time** (first entering In Progress
+→ Done) and **Flow efficiency**. Each chart panel's info icon opens its own explanation on hover,
+focus or tap instead of printing a long note under the panel title; the forecast cards keep their
+trial assumptions behind the same kind of control. **Backlog health** — how many cards wait in
+Backlog and how old they are — is read under the header figures, apart from every delivery figure:
+backlog age is inventory health, not the team's speed.
 
 The cycle-time dots and the throughput bars are coloured by the card's **type**, using the board's
 own type colours. Each chart carries a legend naming the types in its window; the tooltip names the
@@ -170,7 +172,7 @@ No schema change. One pull request per line, or two small ones.
 | 1.5 | **Blocked work** *removed*. Cards blocked now, days blocked so far; in the window, total blocked days, median and p85 blocked duration, and the five most common blocker reasons. | Blocked time is invisible in lead time, and the log already has both ends of every interval. | S–M |
 | 1.6 | **The two histograms.** Cycle time in day buckets and weekly throughput counts, with the p50/p85 markers on the cycle one. | The shape a median hides; also shows whether "done" arrives in batches. | S–M |
 | 1.7 | **Little's Law check** *removed*. Average WIP ÷ throughput = implied cycle time, shown beside the measured cycle time. | One sentence that teaches the relationship, and a check that the two panels agree. | S |
-| 1.8 | **Thin data, said plainly.** The first recorded move's date, how many cards have no move history, and "not enough delivered cards" states instead of empty charts. | The screen currently says history is thin once, at the top; the individual panels should say it where it matters. | S |
+| 1.8 | **Thin data, said plainly.** "Not enough delivered cards" states instead of empty charts, and thin samples are named where they are read; no provenance or history-coverage filler line sits under the header. | The individual panels say thin history where it matters instead of a header line nobody reads. | S |
 | 1.9 | **Data quality** *removed*. A short section under the header with counts and links: moved backwards, moved back to Backlog after commitment, changed after Done, finished before it started, created outside Backlog, done with open children or checklist items, and cards placed on more than one board. Each names what it means and never blocks a chart. | JiraMetrics' lesson: the charts are only as good as the data, and the reader should know where the process bends the model. | S–M |
 
 **Ends with:** a team can open Flow for a chosen quarter and flow, see the shape of its cycle time,
@@ -185,7 +187,7 @@ Still no schema change.
 | 2.1 | **Service level expectation.** "85% of delivered cards took N days or less", with a 50/85/95 selector, from the same cycle-time sample. | The simplest useful planning number, and it is already a percentile. | S |
 | 2.2 | **When all open cards are done.** Monte Carlo over weekly throughput: draw weeks with replacement until the remaining cards are consumed, 5,000 trials, answer p50/p85/p95 dates. The open count is every card still in play in the selected flow (or all flows), excluding Backlog; the **Forecast scope** control above both forecast questions adds the Backlog cards to both, and the service level never reads it. | The question people actually ask, answered as a range rather than a date. | M–L |
 | 2.3 | **Chance all open cards are done by a date.** The same trials, read the other way: probability that N or more of the open cards finish by a chosen date. | The fixed-date counterpart for a release or a quarter. | S (shares the simulation) |
-| 2.4 | **The assumptions, on screen.** Scope stays fixed; the future resembles the sampled weeks; weekly grain; dependencies and batch size are not modelled. Re-forecast when scope changes. | A range without its assumptions is a promise the data cannot keep. | S |
+| 2.4 | **The assumptions, available on demand.** Scope stays fixed; the future resembles the sampled weeks; weekly grain; dependencies and batch size are not modelled. Re-forecast when scope changes. | A range without its assumptions is a promise the data cannot keep. | S |
 | 2.5 | **The rows behind the charts** *removed*. A CSV of delivered cards with created, committed, done, lead, cycle and blocked days for the window. | A team that wants a spreadsheet should not have to scrape the screen, and it fits the existing board CSV. | S |
 
 Minimums before forecasting: at least 4 weeks in the window and at least 8 delivered cards. Below
@@ -194,7 +196,7 @@ range would be a second source of truth beside the board.
 
 <img src="img/guide/flow-planning.webp" alt="The panels above Planning — cumulative flow, throughput and flow stability — then the service-level controls, the forecast range and the chance of a number by a date" width="1200">
 
-*The Planning panel reads the same window and throughput three ways: the service level of the past,
+*The Forecast panel reads the same window and throughput three ways: the service level of the past,
 the forecast range for the open scope, and the chance of a number by a date. The two forecasts share
 one **Forecast scope** control above them — **Include N cards in Backlog** names the cards it would add to both — and
 the service level sits beside it, unaffected.*

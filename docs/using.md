@@ -352,18 +352,24 @@ palette — for the full sheet, grouped by where each key works.
 On Full and Summary a card's type sits in a `4px` coloured cap over a soft-tinted header strip,
 with its icon and uppercase name on the left and its status and priority marks on the right, so a
 long type name is never clipped. Every card face insets its header, priority marks, title and
-details 6px from its left and right edges. A **Blocked** card keeps that type cap and tint, shifts its outer
-border and header hairline to rose, and keeps its body white with the rose confined to the blocker
-callout; **Waiting on N** sits on the parent row in the body. A type None card draws no cap or strip.
+details 6px from its left and right edges. A **Blocked** card gives up its type colours and takes
+the blocked rose treatment across the whole face: the cap is solid rose, the header strip is
+rose-100 with its icon and label ink in rose-800, and the card surface, body, footer and
+exit-criteria section are rose-50 with rose hairlines and a rose-300 outer border. The type's icon
+glyph and name stay, the **Blocked** pill stays solid rose, and **Waiting on N** sits on the parent
+row in the body. A type None card draws no cap or strip.
 Priority is a bold chevron mark in the top-right corner: double up for **Urgent**,
 one up for **High**, a dash for **Medium**, one down for **Low**, in stronger tones at each step.
 The Mini tile draws no priority mark; hovering or focusing it shows the priority in the reading
 layer.
 
-Choose a card to open its panel. The drawer header keeps the card's type beside the controls
-(watch, **Connections**, **More** and Close), with the title on the next row and **Mark blocked**
-beside it; a long title wraps onto as many lines as it needs, and a card with no type simply
-starts with its title, with no empty band where the type would be. **More** at the top of the drawer opens a small anchored menu for
+Choose a card to open its panel. The drawer header keeps the card's type, and when the card lives
+on another board a chip naming that board, beside the controls (watch, **Connections**, **More** and
+Close). The board chip opens the card on its own board; a panel opened away from a board shows
+**Open on board** instead, and chips wrap whole rather than clipping in the narrow row. The title
+sits on the next row with **Mark blocked** beside it; a long title wraps onto as many lines as it
+needs, and a card with no type simply starts with its title, with no empty band where the type
+would be. **More** at the top of the drawer opens a small anchored menu for
 **Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
 back to **More**. **Overview** opens with a compact **Details** summary — status and column,
@@ -477,8 +483,8 @@ done.
 
 Its **section** — Backlog, Not Started, In Progress, Done — is derived from that rollup; the **cell**
 inside the section is where a person arranged it. Dragging an initiative moves it within its section.
-Another section — empty space or a card — shows the no-drop cursor, and a destination that accepts
-it shows the grabbing hand.
+Another section — or a cards workflow — empty space or a card shows the no-drop cursor, and a
+destination that accepts it shows the grabbing hand.
 Its parent or objective is set from the **Parent** selector below Priority in Overview's expanded Details, or an
 initiative parent from **Set parent…** in the card menu. The Overview selector is a searchable
 dropdown grouped into **Objectives** and **Initiatives** for initiatives (a card lists only
@@ -527,9 +533,11 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   questions: **When all open initiatives are done** (p50/p85/p95 dates) and **How many can we
   deliver by a date** (counts at 50/85/95% confidence and the chance of delivering at least a
   planned count), with an optional Backlog scope and a reference finish date on each open row.
-  The window (6, 12 or 24 four-week periods, or all history capped at two years) and the
-  initiative-kind filter are kept in the page's address. A portfolio has no own initiatives and no
-  Planning view. Planning is separate from Flow: Flow remains the cards-only reading, explained in
+  **Definitions** opens the time glossary on demand, and each panel or forecast card has an info
+  control for its explanation and trial assumptions, so the reading stays compact. The window
+  (6, 12 or 24 four-week periods, or all history capped at two years) and the initiative-kind
+  filter are kept in the page's address. A portfolio has no own initiatives and no Planning view.
+  Planning is separate from Flow: Flow remains the cards-only reading, explained in
   [Lean metrics](metrics.md).
 - **Work map** — on a **team** board only, the board's live initiatives mapped to the people
   assigned to them directly or through the cards that roll up beneath them. Cards stay on the
@@ -545,9 +553,11 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   (how long it takes to finish once work has started), their distributions and weekly ranges,
   throughput, aging work, WIP by age, net flow, a service level you can read from either end (a
   confidence gives the days, a duration gives the share) and a forecast of when the open work could
-  finish. The time window (4 to 26 weeks, or all history), the cards-flow filter and the card-type
-  filter are kept in the page's address. A program or portfolio board has no
-  cards flow, so it offers no Flow view. The definitions and the reasoning are in
+  finish. **Definitions** opens the time glossary on demand and each chart's info icon explains that
+  chart, keeping the definitions and long chart notes out of the reading; **Export CSV** sits at the
+  top right of the header card. The time window (4 to 26 weeks, or all history), the cards-flow
+  filter and the card-type filter are kept in the page's address. A program or portfolio board has
+  no cards flow, so it offers no Flow view. The definitions and the reasoning are in
   [Lean metrics](metrics.md).
 - **Archive** — work that has left this board. Each board has its own archive, and it lists only
   the work filed from that board. A card in a Done column is **archived**; anything else is

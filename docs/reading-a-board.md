@@ -141,10 +141,11 @@ assignee avatars with a `4px` gap on the right. The **footer** is a white band u
 the tickable exit-criteria checklist as its own section below. At Summary the exit-criteria chip,
 due date and people sit in the footer band — drawn only when at least one is there. The exit-criteria reading is amber while any criterion
 is unticked and emerald once all are ticked; its title names the counts and what remains. A
-blocked card keeps its type cap, icon and label ink, but takes the rose treatment across the whole
-face: the card surface, body, footer and exit-criteria section are rose-50; the header strip and
-blocker callout use the stronger rose-100; hairlines and the priority-square border are rose-200;
-and the outer border is rose-300. The **Blocked** pill stays solid rose. A blocked Compact row takes
+blocked card gives up its type palette and takes the rose treatment across the whole face: its 4px
+cap is solid-rose-700 and its type icon and label ink are rose-800, while the type name and glyph
+stay visible; the card surface, body, footer and exit-criteria section are rose-50; the header strip
+and blocker callout use the stronger rose-100; hairlines and the priority-square border are
+rose-200; and the outer border is rose-300. The **Blocked** pill stays solid rose. A blocked Compact row takes
 the same rose-50 surface and folds the blocked state into its left accent — rose-200 slice with a
 rose-300 divider, 4px solid-rose-700 cap and rose-800 Ban glyph replacing the type accent, with no
 separate Blocked pill. A card with nothing in its foot draws no band rather than an empty one.
@@ -373,8 +374,11 @@ beside it. The same drawer opens from search, the dashboard, the timeline and th
 wide board, clicking the board's own empty ground dismisses whichever side drawer is open — a
 card, **Card filters** or **Board activity** — while a press inside the drawer leaves it open. Its
 header puts the type chip, when the item has one, on the utility row with watch, **Connections**,
-**More** and Close; the title sits below with **Mark blocked** beside it, wraps onto more lines
-when it is long, and an untyped card leaves no blank band for the missing chip.
+**More** and Close. When the item lives on another board, the board chip beside the type names that
+board and is the control that opens the card there; a panel opened away from a board shows **Open on
+board** instead. Chip labels stay whole and wrap as chips rather than clipping when the row is
+narrow. The title sits below with **Mark blocked** beside it, wraps onto more lines when it is long,
+and an untyped card leaves no blank band for the missing chip.
 
 - **Overview** opens with a compact **Details** summary at the top: status and column, priority,
   parent, people, and — when set — tags, target window, due date, external link and the creator.
@@ -627,8 +631,9 @@ The initiative therefore moves between **Backlog / Not Started / In Progress / D
 the work below changes. You do not drag it across a section boundary; dragging arranges it *within*
 its section, and a move that would cross a section is refused. While it is in the air every card
 under the pointer gives way to its cell, so another section shows the no-drop cursor even over a
-card there, and a section that accepts it shows the grabbing hand. If its saved cell belonged to another section, the board draws it in the derived
-section rather than in the wrong column.
+card there, and a cards workflow refuses it the same way over all of its area, cards included; a
+section that accepts it shows the grabbing hand. If its saved cell belonged to another section, the
+board draws it in the derived section rather than in the wrong column.
 
 A parent is a hierarchy edit, not a way off the board: an initiative that is given a parent on the
 same board keeps its own card and the cell it was arranged in, and the parent's pips count it among

@@ -552,6 +552,44 @@ test('an initiative with work below refuses a cross-column drop over another car
   await expect(done.locator('[data-card-id="init-billing"]')).toHaveCount(0)
 })
 
+test('an initiative dragged over a cards workflow shows the no-drop cursor', async ({ page }) => {
+  await openBoard(page)
+  const initiatives = page.locator('[data-workflow="initiatives"]')
+  const cards = page.locator('[data-workflow="cards"]').first()
+  const billing = initiatives.locator('[data-card-id="init-billing"]')
+  const targetCard = cards.locator('[data-card-id]').first()
+  await expect(billing).toBeVisible()
+  await expect(targetCard).toBeVisible()
+  const cardBox = (await billing.boundingBox())!
+  const targetBox = (await targetCard.boundingBox())!
+  const at = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + 18 }
+
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(at.x, at.y, { steps: 12 })
+
+  // The cards workflow refuses the initiative, so the hand becomes the blocked cursor even over
+  // one of that flow's own cards.
+  await expect(cards).toHaveAttribute('data-drop-refusal', '')
+  const over = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y)
+    return {
+      cursor: el ? getComputedStyle(el).cursor : '',
+      card: Boolean(el?.closest('[data-card-id]')),
+      inCards: Boolean(el?.closest('[data-workflow="cards"]')),
+    }
+  }, at)
+  expect(over.inCards, 'the pointer is over the cards workflow').toBe(true)
+  expect(over.card, 'the refusal reaches a card in that flow too').toBe(true)
+  expect(over.cursor).toBe('not-allowed')
+
+  await page.mouse.up()
+  await expect(cards).not.toHaveAttribute('data-drop-refusal')
+  await expect(
+    initiatives.locator('[data-section-id]').filter({ hasText: 'In Progress' }).first().locator('[data-card-id="init-billing"]'),
+  ).toBeVisible()
+})
+
 test('an initiative dragged within its own section shows a grabbing cursor over another card', async ({ page }) => {
   await openBoard(page)
   const initiatives = page.locator('[data-workflow="initiatives"]')

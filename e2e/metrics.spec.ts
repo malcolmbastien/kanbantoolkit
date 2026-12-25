@@ -178,6 +178,7 @@ test('cycle time by week shows each week’s shape, and a week picks itself out 
   await expect(view.locator('[data-cycle-week-box]').first()).toBeVisible()
   await expect(view.locator('[data-cycle-week-cap]').first()).toBeVisible()
   await expect(view.locator('[data-cycle-week-overall]')).toBeVisible()
+  await expect(view.getByText(/Faint weeks have fewer/)).toHaveCount(0)
 
   const withCards = weeks.filter({ has: page.locator('[data-cycle-week-box]') })
   const week = withCards.last()
@@ -285,8 +286,9 @@ test('flow stability sits beside the throughput, not in place of it', async ({ p
   expect(netValues.some((value) => value > 0)).toBe(true)
   expect(netValues.some((value) => value < 0)).toBe(true)
   await expect(stability.locator('[data-flow-net]')).toBeVisible()
-  await expect(stability.locator('[data-stability-summary]')).toContainText(/of \d+ weeks? with movement/)
-  await expect(stability.getByText(/Net flow over the window:/)).toBeVisible()
+  await expect(stability.locator('[data-stability-summary]')).toHaveCount(0)
+  await expect(stability.getByText(/with movement finished at least as much/)).toHaveCount(0)
+  await expect(stability.getByText(/Net flow over the window:/)).toHaveCount(0)
 })
 
 test('the cycle time distribution is drawn, with the shape said in words', async ({ page }) => {
@@ -296,7 +298,11 @@ test('the cycle time distribution is drawn, with the shape said in words', async
   await expect(view.locator('[data-cycle-histogram]')).toBeVisible()
   await expect(view.getByText('Calendar days', { exact: true })).toBeVisible()
   expect(await view.locator('[data-cycle-histogram-bar]').count()).toBeGreaterThan(0)
-  await expect(view.getByText(/Most finished in/)).toBeVisible()
+  // The long chart explanation is available on demand, not printed in the panel header.
+  await expect(view.getByText(/Most finished in/)).toHaveCount(0)
+  await view.locator('[data-panel-info="Cycle time distribution"]').click()
+  await expect(view.locator('[data-panel-note="Cycle time distribution"]')).toContainText('Most finished in')
+  await page.keyboard.press('Escape')
   // The numbers are part of the panel, not folded away behind a summary — and neither table
   // repeats a "The numbers" heading over itself.
   await expect(view.locator('[data-cycle-histogram-table]')).toBeVisible()
@@ -341,6 +347,17 @@ test('the delivered cards export as CSV, and the screen keeps only the reading',
   const view = page.locator('[data-flow-view]')
   await expect(view.locator('[data-flow-scatter]')).toBeVisible()
 
+  // Export sits at the top-right corner of the top card, above the readings it exports.
+  const top = view.locator('[data-flow-top]')
+  const exportButton = top.getByRole('button', { name: 'Export CSV' })
+  const [topBox, exportBox, statBox] = await Promise.all([
+    top.boundingBox(),
+    exportButton.boundingBox(),
+    top.locator('[data-flow-stat]').first().boundingBox(),
+  ])
+  expect(exportBox!.y).toBeLessThan(statBox!.y)
+  expect(topBox!.x + topBox!.width - (exportBox!.x + exportBox!.width)).toBeLessThan(40)
+
   // Every card delivered in the window, not the most recent screenful: the scatter draws the
   // shape, and the file carries the rows the removed table used to hold.
   const [download] = await Promise.all([
@@ -368,9 +385,23 @@ test('the demo forecast answers with a range and the assumptions behind it', asy
     await expect(view.locator(`[data-forecast-date="${share}"]`)).toContainText(/\d{4}/)
   }
 
-  // The assumptions are on screen, with the size of the sample behind them.
-  await expect(view.getByText(/5,000 trials over \d+ weeks/)).toBeVisible()
-  await expect(view.getByText(/Throughput is assumed weekly/)).toBeVisible()
+  // The assumptions are available on demand, with the size of the sample behind them, rather
+  // than printed as long always-visible notes under both forecast questions.
+  await expect(view.getByText(/5,000 trials over \d+ weeks/)).toHaveCount(0)
+  await view.locator('[data-forecast-info]').click()
+  const forecastNote = view.locator('[data-forecast-note]')
+  await expect(forecastNote).toContainText(/5,000 trials over \d+ weeks/)
+  await expect(forecastNote).toContainText('Throughput is assumed weekly')
+  await page.keyboard.press('Escape')
+  await view.locator('[data-forecast-by-info]').click()
+  await expect(view.locator('[data-forecast-by-note]')).toContainText('dependencies are not modelled')
+  await page.keyboard.press('Escape')
+
+  // The service level's usage explanation is tucked behind its info control too.
+  await expect(view.getByText(/Type a duration to read the share/)).toHaveCount(0)
+  await view.locator('[data-sle-info]').click()
+  await expect(view.locator('[data-sle-note]')).toContainText('Type a duration to read the share')
+  await page.keyboard.press('Escape')
 
   // The other reading of the same trials: how much lands by a date, and for how many. With no
   // number asked for, the question is the whole open scope; a smaller N names its share of it.
@@ -421,16 +452,20 @@ test('the service level reads a duration as well as a confidence, on either cloc
   await expect(reloaded).toContainText('% of the')
 })
 
-test('says how much history there is, and calls a thin sample thin', async ({ page }) => {
+test('calls a thin sample thin without header filler copy', async ({ page }) => {
   await page.goto(FLOW)
   const view = page.locator('[data-flow-view]')
 
-  await expect(view.locator('[data-flow-history]')).toContainText('Moves recorded since')
+  await expect(view.getByText(/Read from the cards/)).toHaveCount(0)
+  await expect(view.locator('[data-flow-history]')).toHaveCount(0)
+  await expect(view.getByText('In flight and delivered are as of now.')).toHaveCount(0)
 
   // The support queue has one delivered card: enough for a chart, not enough for a confident line.
   await view.getByLabel('Cards flow').selectOption({ label: 'Support' })
   await view.getByLabel('Range').selectOption('4')
-  await expect(view.getByText(/Only 1 delivered card/)).toBeVisible()
+  await view.locator('[data-panel-info="Cycle time by delivery"]').click()
+  await expect(view.locator('[data-panel-note="Cycle time by delivery"]')).toContainText('Only 1 delivered card')
+  await page.keyboard.press('Escape')
   await expect(view.getByText(/thin sample/).first()).toBeVisible()
   // And the forecast refuses with what it would need, rather than guessing from one card.
   await expect(view.locator('[data-forecast-refusal]')).toContainText('Not enough history')
@@ -459,6 +494,10 @@ test('the planning cards say what they answer and what they count', async ({ pag
   await expect(view.locator('[data-sle-line]')).toContainText('finished here')
   await expect(view.locator('[data-sle-line]')).toContainText('from entering In Progress')
 
+  // The bottom panel is a forecast now that Planning is a board view of its own.
+  await expect(view.getByText('Forecast', { exact: true })).toBeVisible()
+  await expect(view.getByText('Planning', { exact: true })).toHaveCount(0)
+
   // Each question is stated as the thing it answers, and the open count says where it comes from.
   await expect(view.getByText('When all open cards are done', { exact: true })).toBeVisible()
   await expect(view.getByText('Chance all open cards are done by a date', { exact: true })).toBeVisible()
@@ -473,7 +512,7 @@ test('the planning cards say what they answer and what they count', async ({ pag
 test('the forecast scope is one control above both questions', async ({ page }) => {
   await page.goto(FLOW)
 
-  // The checkbox belongs to the Planning panel, not to either forecast card: it changes the
+  // The checkbox belongs to the Forecast panel, not to either forecast card: it changes the
   // open count both answers are read from.
   const scope = page.locator('[data-forecast-scope]')
   const backlog = scope.getByRole('checkbox')
@@ -506,6 +545,13 @@ test('the glossary defines the clocks the charts use', async ({ page }) => {
   await page.goto(FLOW)
   const view = page.locator('[data-flow-view]')
   const glossary = view.locator('[data-flow-glossary]')
+  // The definitions no longer take a permanent panel at the top of the screen.
+  await expect(glossary).toHaveCount(0)
+  await expect(view.locator('[data-flow-scatter]')).toBeVisible()
+  // The custom tooltip is the only one: no native title bubble on the same trigger.
+  await expect(view.locator('[data-flow-definitions]')).not.toHaveAttribute('title', /.*/)
+  await expect(view.locator('[data-panel-info="Cycle time by delivery"]')).not.toHaveAttribute('title', /.*/)
+  await view.locator('[data-flow-definitions]').click()
   await expect(glossary).toBeVisible()
 
   for (const term of ['Created', 'Committed', 'Lead time', 'Cycle time', 'Flow efficiency']) {
@@ -516,11 +562,6 @@ test('the glossary defines the clocks the charts use', async ({ page }) => {
   await expect(glossary).toContainText('first time it leaves Backlog')
   await expect(glossary).toContainText('The wait in Backlog is not counted')
   await expect(glossary).toContainText('the work once it is under way')
-
-  // It comes before the chart that uses the terms.
-  const box = (await glossary.boundingBox())!
-  const scatter = (await view.locator('[data-flow-scatter]').boundingBox())!
-  expect(scatter.y).toBeGreaterThan(box.y)
 })
 
 test('backlog health is read apart from the delivery figures', async ({ page }) => {

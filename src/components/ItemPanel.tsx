@@ -1783,42 +1783,47 @@ export function ItemPanel({ itemId }: Props) {
           title; Mark blocked joins the title row so it stays beside the heading either way. */}
       <div data-panel-start tabIndex={-1} className="shrink-0 bg-surface px-4 pt-3 outline-none short:sticky short:top-0 short:z-10 short:pb-1">
         <div className="flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            {/* A drawer opened from somewhere that is not the board can take the reader to the
-                cell; that is the one thing this header has to offer besides the card itself. */}
-            {somewhereToGo && (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {type.id !== NONE_TYPE_ID && (
+              <span
+                data-panel-type
+                className="max-w-full shrink-0 truncate rounded-md px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide"
+                style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
+              >
+                {type.name}
+              </span>
+            )}
+            {/* A chip that repeats the board behind the panel says nothing. When the card sits
+                somewhere else the board chip itself is the way there: one control names the board
+                and opens the card on it, instead of an Open on board button and a second chip
+                competing for the same narrow row. */}
+            {itemBoard && itemBoard.id !== viewedBoardId ? (
+              <button
+                type="button"
+                onClick={() => goTo(item.id)}
+                title={`Open this card on ${itemBoard.name}`}
+                aria-label={`Open this card on ${itemBoard.name}`}
+                className="tap group flex max-w-full min-w-0 shrink-0 items-center"
+              >
+                <span className="flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-micro font-medium text-slate-600 transition group-hover:border-indigo-300 group-hover:bg-indigo-50 group-hover:text-indigo-700">
+                  <SquareArrowOutUpRight size={11} aria-hidden className="shrink-0" />
+                  <span data-panel-board className="truncate">On {itemBoard.name}</span>
+                </span>
+              </button>
+            ) : somewhereToGo ? (
               <button
                 type="button"
                 onClick={() => goTo(item.id)}
                 title={`Open this card on ${itemBoard?.name ?? 'its board'}`}
                 aria-label="Open on board"
-                className="tap group flex shrink-0 items-center"
+                className="tap group flex max-w-full shrink-0 items-center"
               >
                 <span className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-micro font-semibold text-indigo-700 transition group-hover:bg-indigo-100">
                   <SquareArrowOutUpRight size={12} aria-hidden />{' '}
                   <span className="handheld:hidden">Open on board</span>
                 </span>
               </button>
-            )}
-            {type.id !== NONE_TYPE_ID && (
-              <span
-                data-panel-type
-                className="min-w-0 truncate rounded-md px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide"
-                style={{ backgroundColor: chipColors(type.color).background, color: chipColors(type.color).color }}
-              >
-                {type.name}
-              </span>
-            )}
-            {/* A chip that repeats the board behind the panel says nothing, so it is not drawn.
-                When the card is somewhere else, it is the first thing worth saying. */}
-            {itemBoard && itemBoard.id !== viewedBoardId && (
-              <span
-                className="min-w-0 truncate rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-600"
-                title={`This card is on ${itemBoard.name}.`}
-              >
-                On {itemBoard.name}
-              </span>
-            )}
+            ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             <IconButton

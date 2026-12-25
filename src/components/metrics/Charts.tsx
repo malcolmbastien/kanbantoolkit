@@ -25,6 +25,7 @@ import {
 import { scatterFrame, scatterReading } from '@/domain/scatterChart'
 import { usePhone } from '@/lib/viewport'
 import { RowList, RowListItem } from '../RowList'
+import { InfoTip } from './InfoTip'
 import { STAGE_LABELS } from '@/domain/lanes'
 import { chipColors, STAGE_PILL } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -331,12 +332,6 @@ export function WeeklyCycleRange({
               </button>
             )}
           </div>
-          {weeks.some((week) => week.n > 0 && week.n < MIN_SAMPLE) && (
-            <div className="mt-1 text-micro text-slate-500">
-              Faint weeks have fewer than {MIN_SAMPLE} delivered cards.
-            </div>
-          )}
-
           <details data-cycle-week-details className="mt-2 border-t border-slate-100 pt-2 text-micro text-slate-600">
             <summary className="cursor-pointer select-none pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center">All {weeks.length} weeks</summary>
             <table data-cycle-week-table className="mt-1 w-full border-collapse text-left">
@@ -614,9 +609,6 @@ export function FlowStability({ records, buckets }: { records: FlowRecord[]; buc
   const stability = throughputStability(records, buckets)
   const { started, completed, net } = stability
   const maxAbs = Math.max(1, ...net.map((value) => Math.abs(value)))
-  const startedTotal = started.reduce((sum, value) => sum + value, 0)
-  const completedTotal = completed.reduce((sum, value) => sum + value, 0)
-  const netTotal = completedTotal - startedTotal
   const empty = stability.weeksWithMovement === 0
   const showNetValues = buckets.length <= 26
 
@@ -690,17 +682,6 @@ export function FlowStability({ records, buckets }: { records: FlowRecord[]; buc
             <span className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-sm bg-rose-400" /> below: accumulating
             </span>
-            <span data-stability-summary>
-              {stability.completedAtLeastStarted} of {stability.weeksWithMovement} week
-              {stability.weeksWithMovement === 1 ? '' : 's'} with movement finished at least as much as
-              they started.
-            </span>
-          </div>
-          <div className="mt-1 text-micro text-slate-500">
-            Net flow over the window: {netTotal >= 0 ? '+' : ''}
-            {netTotal} ({completedTotal} finished, {startedTotal} started). Throughput per week: median{' '}
-            {stability.median ?? '—'} · p85 {stability.p85 ?? '—'} · min {stability.min ?? '—'} · max{' '}
-            {stability.max ?? '—'} · mean {stability.mean.toFixed(1)}.
           </div>
         </div>
       )}
@@ -1171,9 +1152,17 @@ export function Stat({
 export function Panel({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <div className="mb-3 rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm">
-      <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
+      <div className="mb-2 flex flex-wrap items-center gap-x-1.5">
         <span className="text-meta font-bold uppercase tracking-wide text-slate-700">{title}</span>
-        {note && <span className="text-micro text-slate-600">{note}</span>}
+        {note && (
+          <InfoTip
+            label={`About ${title}`}
+            triggerData={{ 'data-panel-info': title }}
+            tipData={{ 'data-panel-note': title }}
+          >
+            <p>{note}</p>
+          </InfoTip>
+        )}
       </div>
       {children}
     </div>

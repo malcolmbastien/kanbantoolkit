@@ -74,6 +74,20 @@
   @apply tap;
 }
 
+[data-board-settings] :is(button, input:not([type="checkbox"], [type="radio"]), select) {
+  @apply tap;
+}
+
+/*
+ * An initiative cannot enter a cards workflow. While one is dragged over a cards flow, every point
+ * inside that flow reads as a refusal — the blocked cursor, not the grabbing hand or a card's
+ * pointer — until the gesture leaves it or ends.
+ */
+[data-workflow='cards'][data-drop-refusal],
+[data-workflow='cards'][data-drop-refusal] * {
+  cursor: not-allowed;
+}
+
 @theme {
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,

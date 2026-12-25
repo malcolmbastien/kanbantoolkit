@@ -1978,17 +1978,26 @@ the open menu.
 
 ### Requirement: The drawer header keeps type, title and blocking in two rows
 
-The drawer header SHALL put the type chip, when present, and the board chip on the utility row
-with watch, **Connections**, **More** and Close, and the title and **Mark blocked** on the row
-below. An item with no type SHALL leave no blank band for the chip. A long title SHALL wrap and
-grow the field to show every line without clipping or sideways scrolling, with **Mark blocked**
-aligned to the top.
+The drawer header SHALL put the type chip, when present, and the board chip on the utility row with watch, **Connections**, **More** and Close; the title and **Mark blocked** sit below. On a card from another board, the board chip SHALL name that board and open the card there; away from a board, **Open on board** appears. Chip labels SHALL stay whole and wrap rather than clip; an untyped item leaves no blank band and a long title wraps in full.
 
 #### Scenario: A typed card
 
 - **WHEN** a person opens a card that has a type
 - **THEN** its type chip shares the utility row with Connections and Close
 - **AND** the title sits directly below that row with Mark blocked on the same line
+
+#### Scenario: A card from another board
+
+- **WHEN** a person opens a card whose board differs from the board in front of them
+- **THEN** its type chip and the chip naming its board show their full labels
+- **AND** the board chip is the control that opens the card on its own board
+- **AND** no separate Open on board button crowds the utility row
+
+#### Scenario: A narrow utility row
+
+- **WHEN** the type and board chips do not fit beside the controls
+- **THEN** the chips wrap whole onto another line within the utility row
+- **AND** the controls keep their size and remain visible
 
 #### Scenario: A card with no type
 
@@ -2003,7 +2012,6 @@ aligned to the top.
 - **THEN** the title wraps onto multiple lines and the field grows to show every line
 - **AND** no line is clipped vertically and nothing runs off the side
 - **AND** Mark blocked stays beside the top of the title
-
 ### Requirement: The Due row fills both columns beneath the target window
 
 In the card drawer's **Overview** expanded properties, **Target start** and **Target end** SHALL
@@ -2057,11 +2065,11 @@ carries copyable words SHALL remain selectable.
 
 ### Requirement: An initiative drag's cursor reads the destination under the pointer
 
-While an initiative is in the air, every card on the initiatives flow SHALL give up pointer events
-so the cell beneath it answers the pointer, hover and cursor. A destination that accepts the
-initiative SHALL show the grabbing cursor; a destination that refuses it SHALL show the no-drop
-cursor and carry `data-drop-refusal`, whether the pointer is over empty space, a column header or
-another card in that section. Releasing a refused drop SHALL still leave the initiative in place.
+While an initiative is in the air, cards on the initiatives flow SHALL give up pointer events so
+the cell beneath answers. A destination that accepts it SHALL show the grabbing cursor; one that
+refuses it — another section, empty space, a column header, another card, or a cards workflow —
+SHALL show the no-drop cursor and carry `data-drop-refusal`. A cards workflow SHALL show that
+cursor everywhere inside it, cards included. A refused release SHALL leave the initiative in place.
 
 #### Scenario: Hovering another card in a refusing section
 
@@ -2075,6 +2083,12 @@ another card in that section. Releasing a refused drop SHALL still leave the ini
 - **WHEN** a person drags an initiative within its own section over another card there
 - **THEN** the cell shows the grabbing cursor
 - **AND** the flow carries no drop refusal
+
+#### Scenario: Hovering a cards workflow
+
+- **WHEN** a person drags an initiative over a cards workflow, including over one of its cards
+- **THEN** the cards workflow carries `data-drop-refusal` and the pointer shows the no-drop cursor
+- **AND** releasing leaves the initiative in the initiatives flow
 
 ### Requirement: The secondary bar's actions share one height
 
@@ -2159,19 +2173,15 @@ identities share it.
 
 ### Requirement: A blocked card wears the rose surface with a stronger header
 
-On a blocked card, the type cap, icon and name SHALL keep their type colours. The whole surface —
-card, body, footer and exit-criteria section — uses rose-50, while the header strip and blocker
-callout use rose-100. Hairlines and priority-square border are rose-200, outer border rose-300, and
-the **Blocked** pill solid rose. At Compact the blocked mark replaces the type/kind accent: a
-rose-200 slice with rose-300 divider, 4px solid-rose-700 cap and rose-800 Ban glyph; Mini keeps its
-tile.
+On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-700 4px cap, rose-100 header strip, and rose-800 type/kind icon and label ink, while keeping the type/kind glyph and name visible. The card, body, footer and exit criteria use rose-50, with rose-200 hairlines and priority border, rose-300 outer border, rose-100 callout and a solid rose **Blocked** pill. Compact keeps its blocked accent; Mini keeps its type tile and rose marker.
 
 #### Scenario: A blocked card
 
 - **WHEN** a typed card is blocked at Full or Summary
 - **THEN** its whole surface, body, footer and exit-criteria section are rose-50
 - **AND** its header strip and blocker callout are rose-100 with hairline rose-200
-- **AND** its 4px cap, icon and type label keep their type colours
+- **AND** its 4px cap is solid-rose-700 and its type icon and label ink are rose-800
+- **AND** its type name and icon glyph remain visible
 - **AND** its priority-square border is rose-200 when the priority square is shown
 - **AND** its outer border is rose-300 and its Blocked pill is solid rose
 - **AND** no other warning is drawn on the card

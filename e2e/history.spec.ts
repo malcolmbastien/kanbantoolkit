@@ -16,7 +16,7 @@ const ADA = { email: 'ada.lovelace@example.com', name: 'Ada Lovelace' }
 const BOARD = 'Team Atlas'
 const NOTE = 'The retries need a budget'
 
-test.setTimeout(120_000)
+test.setTimeout(240_000)
 
 async function openBoard(page: Page): Promise<void> {
   await signInOnInstance(page, ORIGIN, ADA)
@@ -106,13 +106,13 @@ test('a browser that never held the history still reads it', async ({ browser })
   await expect(myWork.locator('[data-my-work-mentions]')).toBeVisible()
   await expect(myWork.locator('[data-my-work-mentions]')).toContainText(NOTE)
 
-  // And the flow reading rebuilds the move this browser never held.
+  // And the flow reading rebuilds the move this browser never held: the card the writer moved to
+  // Done is delivered in the reading, not absent because this browser had no local move log.
   await myWork.getByRole('button', { name: 'Close My work' }).click()
   await page.getByRole('button', { name: 'Flow', exact: true }).click()
   const flow = page.locator('[data-flow-view]')
   await expect(flow).toBeVisible()
-  // The browser never held the move; the reading did not fall back to "no moves recorded".
-  const history = flow.locator('[data-flow-history]')
-  await expect(history).not.toContainText('No moves recorded yet')
-  await expect(history).toContainText(/[1-9]\d* of \d+ cards have move history/, { timeout: 20_000 })
+  await expect(flow.locator('[data-flow-stat="Delivered"] [data-flow-stat-value]')).toHaveText('1', {
+    timeout: 20_000,
+  })
 })

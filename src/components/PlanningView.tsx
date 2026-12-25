@@ -31,6 +31,7 @@ import { chipColors, stageChip } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { RowList, RowListItem } from './RowList'
+import { InfoTip } from './metrics/InfoTip'
 import { PLANNING_WINDOWS, type PlanningWindow } from '@/domain/planningWindow'
 
 const DAY_MS = 86_400_000
@@ -40,9 +41,17 @@ const PERIOD_LABEL = `4-week periods`
 function Panel({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section className="mb-3 rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm">
-      <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
+      <div className="mb-2 flex flex-wrap items-center gap-x-1.5">
         <h2 className="text-meta font-bold uppercase tracking-wide text-slate-700">{title}</h2>
-        {note && <span className="text-micro text-slate-600">{note}</span>}
+        {note && (
+          <InfoTip
+            label={`About ${title}`}
+            triggerData={{ 'data-panel-info': title }}
+            tipData={{ 'data-panel-note': title }}
+          >
+            <p>{note}</p>
+          </InfoTip>
+        )}
       </div>
       {children}
     </section>
@@ -310,7 +319,6 @@ export function PlanningView({ boardId }: { boardId: string }) {
   const deliveryTimes = planningDeliveryTimes(scoped, since)
   const deliveryHistogram = histogram(deliveryTimes, 7, 182)
   const tallestHistogram = Math.max(1, ...deliveryHistogram.map((bucket) => bucket.count))
-  const underline = `text-micro tabular-nums text-slate-600`
 
   const historyLine =
     movesByItem === undefined
@@ -436,49 +444,57 @@ export function PlanningView({ boardId }: { boardId: string }) {
                 </select>
               </label>
             )}
-            <span className="ml-auto text-micro text-slate-500">
-              Delivery is read in {PERIOD_LABEL}; {remaining === 0 ? 'no open scope' : `${remaining} open in scope`}.
-            </span>
+            <div className="ml-auto flex items-center gap-3">
+              <span className="text-micro text-slate-500">
+                Delivery is read in {PERIOD_LABEL}; {remaining === 0 ? 'no open scope' : `${remaining} open in scope`}.
+              </span>
+              <InfoTip
+                label="How initiative delivery is measured"
+                buttonText="Definitions"
+                triggerData={{ 'data-planning-definitions': '' }}
+                tipData={{ 'data-planning-glossary': '' }}
+              >
+                <p className="mb-2 text-slate-600">
+                  One clock for commitment and one for delivery; no estimate or size is stored.
+                </p>
+                <dl className="space-y-2 text-slate-600">
+                  <div>
+                    <dt className="font-semibold text-slate-800">Committed</dt>
+                    <dd>The first time any leaf below the initiative leaves Backlog.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Delivered</dt>
+                    <dd>When every leaf below it is Done; archived completed initiatives still count.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Delivery time</dt>
+                    <dd>Committed → delivered, in days.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Forecasts</dt>
+                    <dd>Monte Carlo over completed initiatives per {PERIOD_LABEL.replace('4-week', 'four-week')} in this window.</dd>
+                  </div>
+                </dl>
+              </InfoTip>
+            </div>
           </div>
         </div>
-
-        <Panel
-          title="How initiative delivery is measured"
-          note="One clock for commitment and one for delivery; no estimate or size is stored."
-        >
-          <dl data-planning-glossary className="grid gap-x-6 gap-y-2 text-meta text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <dt className="font-semibold text-slate-800">Committed</dt>
-              <dd>The first time any leaf below the initiative leaves Backlog.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold text-slate-800">Delivered</dt>
-              <dd>When every leaf below it is Done; archived completed initiatives still count.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold text-slate-800">Delivery time</dt>
-              <dd>Committed → delivered, in days.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold text-slate-800">Forecasts</dt>
-              <dd>Monte Carlo over completed initiatives per {PERIOD_LABEL.replace('4-week', 'four-week')} in this window.</dd>
-            </div>
-          </dl>
-        </Panel>
 
         <Panel
           title="Planning"
           note="Monte Carlo over the delivered initiatives in this window. Assumes the future resembles the window; dependencies are not modelled."
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-1.5">
               <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
                 Forecast scope
               </div>
-              <p className="text-micro text-slate-600">
-                The open forecast counts the committed initiatives in {scopeName} ({committedOpen.length}).
-                Ticking Backlog adds {backlogOpen.length} uncommitted initiative{backlogOpen.length === 1 ? '' : 's'} to that scope.
-              </p>
+              <InfoTip label="About forecast scope">
+                <p>
+                  The open forecast counts the committed initiatives in {scopeName} ({committedOpen.length}).
+                  Ticking Backlog adds {backlogOpen.length} uncommitted initiative{backlogOpen.length === 1 ? '' : 's'} to that scope.
+                </p>
+              </InfoTip>
             </div>
             <label className="flex shrink-0 items-center gap-1.5 text-meta text-slate-700 pointer-coarse:min-h-11">
               <input
@@ -504,8 +520,23 @@ export function PlanningView({ boardId }: { boardId: string }) {
               data-planning-when
               className="rounded-lg border border-slate-200 bg-slate-50/60 p-3"
             >
-              <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
-                When all open initiatives are done
+              <div className="flex items-center gap-1.5">
+                <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
+                  When all open initiatives are done
+                </div>
+                {whenForecast.ok && (
+                  <InfoTip
+                    label="About when all open initiatives are done"
+                    triggerData={{ 'data-planning-when-info': '' }}
+                    tipData={{ 'data-planning-when-note': '' }}
+                  >
+                    <p>
+                      {whenForecast.trials.toLocaleString()} trials over {whenForecast.sampledPeriods}{' '}
+                      {PERIOD_LABEL} ({whenForecast.delivered} delivered). Scope stays fixed; the future
+                      resembles the window; dependencies are not modelled.
+                    </p>
+                  </InfoTip>
+                )}
               </div>
               <div data-planning-when-scope className="mt-0.5 text-micro text-slate-500">
                 {remaining} open initiative{remaining === 1 ? '' : 's'} in {scopeName} ·{' '}
@@ -527,11 +558,6 @@ export function PlanningView({ boardId }: { boardId: string }) {
                       95% <span data-planning-when-date="p95">{calendarDate(whenForecast.dates.p95)}</span>
                     </span>
                   </div>
-                  <div className="mt-1 text-micro text-slate-500">
-                    {whenForecast.trials.toLocaleString()} trials over {whenForecast.sampledPeriods}{' '}
-                    {PERIOD_LABEL} ({whenForecast.delivered} delivered). Scope stays fixed; the future
-                    resembles the window; dependencies are not modelled.
-                  </div>
                 </>
               ) : (
                 <p data-planning-when-refusal className="mt-1 text-micro text-slate-600">
@@ -544,8 +570,24 @@ export function PlanningView({ boardId }: { boardId: string }) {
               data-planning-capacity
               className="rounded-lg border border-slate-200 bg-slate-50/60 p-3"
             >
-              <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
-                How many can we deliver by a date
+              <div className="flex items-center gap-1.5">
+                <div className="text-micro font-semibold uppercase tracking-wide text-slate-600">
+                  How many can we deliver by a date
+                </div>
+                {capacityForecast.ok && (
+                  <InfoTip
+                    label="About how many can we deliver by a date"
+                    triggerData={{ 'data-planning-capacity-info': '' }}
+                    tipData={{ 'data-planning-capacity-note': '' }}
+                  >
+                    <p>
+                      {capacityForecast.trials.toLocaleString()} trials over {capacityForecast.sampledPeriods}{' '}
+                      {PERIOD_LABEL} ({capacityForecast.delivered} delivered); average{' '}
+                      {capacityForecast.mean.toFixed(1)} by then. Scope stays fixed; the future resembles the
+                      window; dependencies are not modelled.
+                    </p>
+                  </InfoTip>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
                 <label className="flex items-center gap-1.5">
@@ -584,11 +626,6 @@ export function PlanningView({ boardId }: { boardId: string }) {
                   </div>
                   <div data-planning-capacity-share className="mt-1.5 text-meta font-semibold tabular-nums text-slate-800">
                     {Math.round(capacityForecast.share * 100)}% chance of delivering at least {capacityForecast.planned}
-                  </div>
-                  <div className="mt-1 text-micro text-slate-500">
-                    {capacityForecast.trials.toLocaleString()} trials over {capacityForecast.sampledPeriods}{' '}
-                    {PERIOD_LABEL} ({capacityForecast.delivered} delivered); average{' '}
-                    {capacityForecast.mean.toFixed(1)} by then.
                   </div>
                 </>
               ) : (
@@ -662,7 +699,7 @@ export function PlanningView({ boardId }: { boardId: string }) {
 
         <Panel
           title="Delivery throughput"
-          note={`Completed initiatives in each ${PERIOD_LABEL.replace('4-week', 'four-week')}; archived delivered work is included.`}
+          note={`Completed initiatives in each ${PERIOD_LABEL.replace('4-week', 'four-week')}; archived delivered work is included. ${deliveredTotal} delivered across ${throughput.length} ${PERIOD_LABEL}; the busiest period had ${Math.max(...throughput)}.`}
         >
           {deliveredTotal === 0 ? (
             <p data-planning-throughput-empty className="text-meta text-slate-600">
@@ -719,9 +756,6 @@ export function PlanningView({ boardId }: { boardId: string }) {
                   ))}
                 </div>
               )}
-              <div className="mt-2 text-micro text-slate-600">
-                {deliveredTotal} delivered across {throughput.length} {PERIOD_LABEL}; the busiest period had {Math.max(...throughput)}.
-              </div>
               <details data-planning-throughput-details className="mt-2 border-t border-slate-100 pt-2 text-micro text-slate-600">
                 <summary className="tap cursor-pointer font-semibold text-slate-700">Numbers</summary>
                 <table className="mt-1 w-full border-collapse text-left">
@@ -755,10 +789,7 @@ export function PlanningView({ boardId }: { boardId: string }) {
             </p>
           ) : (
             <div data-planning-delivery-distribution>
-              <div className={underline}>
-                Delivery times use the same commitment and delivery clocks as every other reading here.
-              </div>
-              <div className="mt-2 flex h-24 items-end gap-1">
+              <div className="flex h-24 items-end gap-1">
                 {deliveryHistogram.map((bucket) => {
                   const label = bucket.tail
                     ? `${bucket.from / 7}+ weeks`
