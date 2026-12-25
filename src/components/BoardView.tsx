@@ -316,7 +316,6 @@ export function BoardView({
           >
             <Activity size={12} aria-hidden /> {barMode !== 'icons' && <span>Activity</span>}
           </button>
-          <FiltersControl editMode={editMode} showLabel={barMode !== 'icons'} onQuickOpenChange={setQuickFiltersOpen} />
           {filtersActive && !editMode && (
             <button
               onClick={clearFilters}
@@ -328,6 +327,7 @@ export function BoardView({
               <X size={11} aria-hidden /> {barMode !== 'icons' && <span>Clear filters</span>}
             </button>
           )}
+          <FiltersControl editMode={editMode} showLabel={barMode !== 'icons'} onQuickOpenChange={setQuickFiltersOpen} />
           <BoardDesignActions
             editMode={editMode}
             editChanged={editChanged}

@@ -55,6 +55,9 @@ badge, and its embedded chevron opens a **Quick filters** menu for blocked, over
 start and unowned. Quick choices toggle the same status filters as the drawer and keep the menu
 open for several; Escape, an outside click or opening the drawer closes it. The floating **Filters
 active** notice waits while the quick menu is open and returns when it closes if a filter remains.
+The bar's **Clear filters** sits before **Filters**, so turning a filter on never shifts the split
+control or its open menu; clearing from it while the menu is open takes effect on the click without
+a notice flash.
 
 On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `4px` saturated
 cap in the type's colour over a tinted strip (`28px` at Full, tighter at `24px` for Summary) with

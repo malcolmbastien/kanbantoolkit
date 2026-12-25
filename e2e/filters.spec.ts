@@ -106,6 +106,45 @@ test('an open quick filter menu hides the floating active-filter notice', async 
   await expect(notice).toHaveCount(0)
 })
 
+test('Clear filters sits before Filters, keeps its place, and clears without a notice flash', async ({ page }) => {
+  await openBoard(page)
+  const quick = page.locator('[data-quick-filters-toggle]')
+  const filtersButton = page.locator('[data-filters-toggle]')
+  const menu = page.locator('[data-quick-filters-menu]')
+  const notice = page.locator('[data-filter-notice]')
+  const before = (await filtersButton.boundingBox())!
+
+  await quick.click()
+  const menuBefore = (await menu.boundingBox())!
+  await menu.getByRole('menuitemcheckbox', { name: 'Overdue', exact: true }).click()
+
+  const clear = page.locator('[data-filter-clear]')
+  await expect(clear).toBeVisible()
+  // The quick menu and the Filters split control it is anchored to do not move when the filter
+  // becomes active. Clear filters sits before Filters, so the bar grows to the left, not into it.
+  const after = (await filtersButton.boundingBox())!
+  expect(Math.abs(after.x - before.x), 'the Filters button stays put').toBeLessThanOrEqual(1)
+  const menuAfter = (await menu.boundingBox())!
+  expect(Math.abs(menuAfter.x - menuBefore.x), 'the quick menu stays anchored').toBeLessThanOrEqual(1)
+  expect(Math.abs(menuAfter.y - menuBefore.y)).toBeLessThanOrEqual(1)
+  const clearBox = (await clear.boundingBox())!
+  const controlBox = (await page.locator('[data-filters-control]').boundingBox())!
+  expect(clearBox.x + clearBox.width, 'Clear filters is to the left of Filters').toBeLessThanOrEqual(controlBox.x)
+
+  // Pressing Clear filters while the menu is open leaves the menu up through mousedown; the
+  // notice must not flash on while the button is held down, then disappear on click.
+  await page.mouse.move(clearBox.x + clearBox.width / 2, clearBox.y + clearBox.height / 2)
+  await page.mouse.down()
+  await expect(menu).toBeVisible()
+  await expect(notice).toHaveCount(0)
+  await page.mouse.up()
+  await expect(menu).toHaveCount(0)
+  await expect(notice).toHaveCount(0)
+  await expect(clear).toHaveCount(0)
+  const final = (await filtersButton.boundingBox())!
+  expect(Math.abs(final.x - before.x), 'Filters still sits where it started').toBeLessThanOrEqual(1)
+})
+
 test('quick filters answer the keyboard and close on an outside click', async ({ page }) => {
   await openBoard(page)
   const quick = page.locator('[data-quick-filters-toggle]')
