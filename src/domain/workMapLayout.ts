@@ -7,10 +7,12 @@ import type { WorkMap, WorkMapEdge } from './workMap'
  * placed by a small deterministic force simulation and then refined by a local search that
  * explicitly penalises what makes a graph hard to read: overlapping cards, edges that cross one
  * another, edges that pass behind an unrelated card, and edges that leave the same node at nearly
- * the same angle. Edge paths choose a bend that avoids the cards in their way.
+ * the same angle. Edge paths choose a bend that avoids the cards in their way, and fall back to a
+ * deterministic obstacle-avoiding route when no simple curve clears every card.
  *
- * No clock, random seed or DOM measurement enters this module: the same graph always produces the
- * same coordinates, which keeps the reading stable between renders and testable in isolation.
+ * No clock, external randomness or DOM measurement enters this module: the same graph always
+ * produces the same coordinates and paths, which keeps the reading stable between renders and
+ * testable in isolation.
  */
 
 export interface WorkMapLayoutNode {
@@ -31,9 +33,9 @@ export interface WorkMapLayout {
 export interface WorkMapLayoutMetrics {
   /** Pairs of node cards that overlap. */
   nodeOverlaps: number
-  /** Pairs of edges with no shared endpoint whose straight lines cross. */
+  /** Pairs of edges with no shared endpoint whose drawn routes cross. */
   edgeCrossings: number
-  /** Edges whose straight line passes behind a node they do not connect. */
+  /** Edges whose drawn route passes behind a node they do not connect. */
   blockedEdges: number
 }
 
@@ -50,6 +52,7 @@ const SPRING_REST = 142
 const GRAVITY = 0.0065
 const ITERATIONS = 220
 const EDGE_NODE_MARGIN = 8
+const EDGE_ROUTE_MARGIN = 4
 
 interface Point {
   id: string
@@ -273,17 +276,17 @@ function resolveOverlaps(nodes: Point[]) {
 function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
   const cost = () => {
     let total = 0
-    total += countNodeOverlaps(nodes) * 6000
+    total += countNodeOverlaps(nodes) * 10000
     const intersections = edgeIntersections(edges, nodes)
-    total += intersections.edgeCrossings * 650
-    total += intersections.blockedEdges * 950
-    total += intersections.overlappingIncident * 180
-    for (const edge of edges) total += lengthOf(edge.b.x - edge.a.x, edge.b.y - edge.a.y) * 0.7
+    total += intersections.edgeCrossings * 1400
+    total += intersections.blockedEdges * 2000
+    total += intersections.overlappingIncident * 300
+    for (const edge of edges) total += lengthOf(edge.b.x - edge.a.x, edge.b.y - edge.a.y) * 1.2
     const minX = Math.min(...nodes.map((node) => node.x - node.width / 2))
     const maxX = Math.max(...nodes.map((node) => node.x + node.width / 2))
     const minY = Math.min(...nodes.map((node) => node.y - node.height / 2))
     const maxY = Math.max(...nodes.map((node) => node.y + node.height / 2))
-    total += (maxX - minX + (maxY - minY)) * 0.08
+    total += (maxX - minX + (maxY - minY)) * 0.7
     return total
   }
 
@@ -297,32 +300,84 @@ function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
     [-Math.SQRT1_2, Math.SQRT1_2],
     [-Math.SQRT1_2, -Math.SQRT1_2],
   ]
-  let best = cost()
-  const sweeps = nodes.length > 30 ? 8 : 15
-  for (let sweep = 0; sweep < sweeps; sweep++) {
-    const radius = 54 * (1 - (0.55 * sweep) / sweeps)
-    let improved = false
-    for (const node of nodes) {
-      const base = { x: node.x, y: node.y }
-      let bestX = base.x
-      let bestY = base.y
-      for (const [dx, dy] of directions) {
-        for (const step of [radius, radius * 0.45]) {
-          node.x = base.x + dx * step
-          node.y = base.y + dy * step
-          const candidate = cost()
-          if (candidate < best - 0.01) {
-            best = candidate
-            bestX = node.x
-            bestY = node.y
-            improved = true
+  const count = nodes.length
+  const full = count <= 20
+  const medium = count <= 40
+  const directionsUsed = full ? directions : directions.slice(0, 4)
+  const localSearch = () => {
+    let best = cost()
+    const sweeps = full ? 16 : medium ? 4 : 2
+    const radii = full ? [1.8, 1, 0.45] : medium ? [1.8, 0.8] : [1.4]
+    for (let sweep = 0; sweep < sweeps; sweep++) {
+      const radius = 54 * (1 - (0.55 * sweep) / sweeps)
+      let improved = false
+      for (const node of nodes) {
+        const base = { x: node.x, y: node.y }
+        let bestX = base.x
+        let bestY = base.y
+        for (const [dx, dy] of directionsUsed) {
+          for (const ratio of radii) {
+            const step = radius * ratio
+            node.x = base.x + dx * step
+            node.y = base.y + dy * step
+            const candidate = cost()
+            if (candidate < best - 0.01) {
+              best = candidate
+              bestX = node.x
+              bestY = node.y
+              improved = true
+            }
           }
         }
+        node.x = bestX
+        node.y = bestY
       }
-      node.x = bestX
-      node.y = bestY
+      if (!improved) break
     }
-    if (!improved) break
+    return cost()
+  }
+  localSearch()
+
+  if (full) {
+    // Deterministic annealing over larger jumps escapes local minima where one card is boxed in
+    // by its neighbours. A fixed LCG makes the schedule reproducible.
+    let seed = 0x9e3779b9
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+    let current = cost()
+    let bestCost = current
+    let bestState = nodes.map((node) => ({ x: node.x, y: node.y }))
+    const steps = 1600
+    for (let step = 0; step < steps; step++) {
+      const progress = step / steps
+      const temperature = 700 * (1 - progress) ** 2 + 1
+      const index = Math.floor(rand() * nodes.length)
+      const node = nodes[index]
+      const previous = { x: node.x, y: node.y }
+      const angle = rand() * Math.PI * 2
+      const radius = (18 + 300 * (1 - progress) ** 2) * (rand() < 0.08 ? 2.2 : 1)
+      node.x += Math.cos(angle) * radius
+      node.y += Math.sin(angle) * radius
+      const next = cost()
+      const delta = next - current
+      if (delta < 0 || rand() < Math.exp(-delta / temperature)) {
+        current = next
+        if (next < bestCost) {
+          bestCost = next
+          bestState = nodes.map((entry) => ({ x: entry.x, y: entry.y }))
+        }
+      } else {
+        node.x = previous.x
+        node.y = previous.y
+      }
+    }
+    nodes.forEach((node, index) => {
+      node.x = bestState[index].x
+      node.y = bestState[index].y
+    })
+    localSearch()
   }
 }
 
@@ -466,57 +521,45 @@ export function layoutWorkMap(map: WorkMap): WorkMapLayout {
   return { width, height, nodes }
 }
 
-/** Readability measurements for a laid-out map, using straight centre-to-centre lines. */
-export function workMapLayoutMetrics(layout: WorkMapLayout, edges: WorkMapEdge[]): WorkMapLayoutMetrics {
-  const nodes = Object.values(layout.nodes)
-  let nodeOverlaps = 0
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
-      const a = rectOf({ ...nodes[i], id: nodes[i].id, vx: 0, vy: 0, kind: nodes[i].kind } as Point)
-      const b = rectOf({ ...nodes[j], id: nodes[j].id, vx: 0, vy: 0, kind: nodes[j].kind } as Point)
-      if (rectsOverlap(a, b)) nodeOverlaps++
-    }
-  }
-  const centre = (node: WorkMapLayoutNode) => ({ x: node.x + node.width / 2, y: node.y + node.height / 2 })
-  let edgeCrossings = 0
-  let blockedEdges = 0
-  for (let i = 0; i < edges.length; i++) {
-    const a1 = layout.nodes[edges[i].personNodeId]
-    const b1 = layout.nodes[edges[i].workNodeId]
-    if (!a1 || !b1) continue
-    const p1 = centre(a1)
-    const p2 = centre(b1)
-    for (const node of nodes) {
-      if (node.id === edges[i].personNodeId || node.id === edges[i].workNodeId) continue
-      if (segmentHitsRect(p1.x, p1.y, p2.x, p2.y, node, EDGE_NODE_MARGIN)) {
-        blockedEdges++
-        break
-      }
-    }
-    for (let j = i + 1; j < edges.length; j++) {
-      const shared =
-        edges[i].personNodeId === edges[j].personNodeId ||
-        edges[i].personNodeId === edges[j].workNodeId ||
-        edges[i].workNodeId === edges[j].personNodeId ||
-        edges[i].workNodeId === edges[j].workNodeId
-      if (shared) continue
-      const a2 = layout.nodes[edges[j].personNodeId]
-      const b2 = layout.nodes[edges[j].workNodeId]
-      if (!a2 || !b2) continue
-      const p3 = centre(a2)
-      const p4 = centre(b2)
-      if (segmentsCross(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y, p4.x, p4.y)) edgeCrossings++
-    }
-  }
-  return { nodeOverlaps, edgeCrossings, blockedEdges }
+interface Vec {
+  x: number
+  y: number
 }
 
-function quadraticPoint(
-  start: { x: number; y: number },
-  control: { x: number; y: number },
-  end: { x: number; y: number },
-  t: number,
-) {
+interface EdgeCurve {
+  start: Vec
+  control: Vec
+  end: Vec
+}
+
+interface EdgeRoute {
+  d: string
+  samples: Vec[]
+}
+
+const EDGE_ROUTE_CLEARANCE = 4
+const ROUTE_CORNER_OFFSET = 0.5
+const ROUTE_CORNER_RADIUS = 1
+
+function nodeRect(node: { x: number; y: number; width: number; height: number }, pad = 0) {
+  return {
+    x: node.x - pad,
+    y: node.y - pad,
+    width: node.width + pad * 2,
+    height: node.height + pad * 2,
+  }
+}
+
+function boundaryPoint(node: WorkMapLayoutNode, center: Vec, dirX: number, dirY: number): Vec {
+  const halfW = node.width / 2
+  const halfH = node.height / 2
+  const tx = dirX === 0 ? Number.POSITIVE_INFINITY : halfW / Math.abs(dirX)
+  const ty = dirY === 0 ? Number.POSITIVE_INFINITY : halfH / Math.abs(dirY)
+  const t = Math.min(tx, ty)
+  return { x: center.x + dirX * t, y: center.y + dirY * t }
+}
+
+function quadraticPoint(start: Vec, control: Vec, end: Vec, t: number): Vec {
   const u = 1 - t
   return {
     x: u * u * start.x + 2 * u * t * control.x + t * t * end.x,
@@ -524,58 +567,268 @@ function quadraticPoint(
   }
 }
 
-function curveHitsNode(
-  start: { x: number; y: number },
-  control: { x: number; y: number },
-  end: { x: number; y: number },
-  node: WorkMapLayoutNode,
-) {
-  let previous = start
-  for (let step = 1; step <= 12; step++) {
-    const point = quadraticPoint(start, control, end, step / 12)
-    if (segmentHitsRect(previous.x, previous.y, point.x, point.y, node, 4)) return true
+function quadraticSamples(curve: EdgeCurve): Vec[] {
+  const samples: Vec[] = []
+  const steps = 16
+  for (let step = 0; step <= steps; step++) {
+    samples.push(quadraticPoint(curve.start, curve.control, curve.end, step / steps))
+  }
+  return samples
+}
+
+function curveHitsNode(curve: EdgeCurve, node: WorkMapLayoutNode): boolean {
+  let previous = curve.start
+  const steps = 24
+  for (let step = 1; step <= steps; step++) {
+    const point = quadraticPoint(curve.start, curve.control, curve.end, step / steps)
+    if (segmentHitsRect(previous.x, previous.y, point.x, point.y, nodeRect(node), EDGE_ROUTE_MARGIN)) {
+      return true
+    }
     previous = point
   }
   return false
 }
 
-/** The curve between two node boundaries, choosing a bend that avoids unrelated cards. */
-export function workMapEdgePath(layout: WorkMapLayout, edge: WorkMapEdge): string {
+/** The smallest quadratic bend that clears every unrelated card, and any hits it still has. */
+function quadraticChoice(layout: WorkMapLayout, edge: WorkMapEdge): { curve: EdgeCurve; hits: number } | undefined {
   const a = layout.nodes[edge.personNodeId]
   const b = layout.nodes[edge.workNodeId]
-  if (!a || !b) return ''
+  if (!a || !b) return undefined
   const from = { x: a.x + a.width / 2, y: a.y + a.height / 2 }
   const to = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
   const dx = to.x - from.x
   const dy = to.y - from.y
   const distance = lengthOf(dx, dy) || 1
-  const edgePoint = (node: WorkMapLayoutNode, center: { x: number; y: number }, dirX: number, dirY: number) => {
-    const halfW = node.width / 2
-    const halfH = node.height / 2
-    const tx = dirX === 0 ? Number.POSITIVE_INFINITY : halfW / Math.abs(dirX)
-    const ty = dirY === 0 ? Number.POSITIVE_INFINITY : halfH / Math.abs(dirY)
-    const t = Math.min(tx, ty)
-    return { x: center.x + dirX * t, y: center.y + dirY * t }
-  }
-  const start = edgePoint(a, from, dx / distance, dy / distance)
-  const end = edgePoint(b, to, -dx / distance, -dy / distance)
+  const start = boundaryPoint(a, from, dx / distance, dy / distance)
+  const end = boundaryPoint(b, to, -dx / distance, -dy / distance)
   const hash = [...edge.id].reduce((value, character) => (value * 31 + character.charCodeAt(0)) % 100003, 7)
   const preferredSign = hash % 2 === 0 ? 1 : -1
   const obstacles = Object.values(layout.nodes).filter((node) => node.id !== a.id && node.id !== b.id)
   const baseBend = Math.min(26, distance * 0.07)
-  const candidates = [0, preferredSign * baseBend, -preferredSign * baseBend, preferredSign * baseBend * 2, -preferredSign * baseBend * 2, preferredSign * baseBend * 3, -preferredSign * baseBend * 3]
-  let chosen = { bend: 0, hits: Number.POSITIVE_INFINITY }
-  for (const bend of candidates) {
-    const control = {
+  const maxBend = Math.max(160, Math.min(320, distance * 0.8))
+  const bends: number[] = [0, preferredSign * baseBend, -preferredSign * baseBend]
+  for (let offset = 32; offset <= maxBend; offset += 24) {
+    bends.push(preferredSign * offset, -preferredSign * offset)
+  }
+  const geometry = (bend: number): EdgeCurve => ({
+    start,
+    end,
+    control: {
       x: (start.x + end.x) / 2 + (-dy / distance) * bend,
       y: (start.y + end.y) / 2 + (dx / distance) * bend,
-    }
-    const hits = obstacles.filter((node) => curveHitsNode(start, control, end, node)).length
-    if (hits < chosen.hits) chosen = { bend, hits }
+    },
+  })
+  let chosen = { curve: geometry(0), hits: Number.POSITIVE_INFINITY }
+  for (const bend of bends) {
+    const curve = geometry(bend)
+    const hits = obstacles.filter((node) => curveHitsNode(curve, node)).length
+    if (hits < chosen.hits) chosen = { curve, hits }
     if (hits === 0) break
   }
-  const bend = chosen.bend
-  const midX = (start.x + end.x) / 2 + (-dy / distance) * bend
-  const midY = (start.y + end.y) / 2 + (dx / distance) * bend
-  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} Q ${midX.toFixed(2)} ${midY.toFixed(2)} ${end.x.toFixed(2)} ${end.y.toFixed(2)}`
+  return chosen
+}
+
+function boundaryOfPolyline(start: Vec, end: Vec, node: WorkMapLayoutNode, center: Vec): Vec {
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  const distance = lengthOf(dx, dy) || 1
+  return boundaryPoint(node, center, dx / distance, dy / distance)
+}
+
+function roundedPolylinePath(points: Vec[]): EdgeRoute {
+  if (points.length === 0) return { d: '', samples: [] }
+  const format = (point: Vec) => `${point.x.toFixed(2)} ${point.y.toFixed(2)}`
+  if (points.length === 1) return { d: `M ${format(points[0])}`, samples: [points[0]] }
+  if (points.length === 2) {
+    return {
+      d: `M ${format(points[0])} L ${format(points[1])}`,
+      samples: [points[0], points[1]],
+    }
+  }
+  const samples: Vec[] = [points[0]]
+  let d = `M ${format(points[0])}`
+  const addLine = (to: Vec) => {
+    const from = samples[samples.length - 1]
+    if (lengthOf(to.x - from.x, to.y - from.y) < 0.01) return
+    d += ` L ${format(to)}`
+    samples.push(to)
+  }
+  const addQuadratic = (control: Vec, end: Vec) => {
+    const startPoint = samples[samples.length - 1]
+    d += ` Q ${format(control)} ${format(end)}`
+    const steps = 12
+    for (let step = 1; step <= steps; step++) {
+      samples.push(quadraticPoint(startPoint, control, end, step / steps))
+    }
+  }
+  for (let index = 1; index < points.length - 1; index++) {
+    const previous = points[index - 1]
+    const corner = points[index]
+    const next = points[index + 1]
+    const beforeLength = lengthOf(previous.x - corner.x, previous.y - corner.y)
+    const afterLength = lengthOf(next.x - corner.x, next.y - corner.y)
+    if (beforeLength < 0.01 || afterLength < 0.01) continue
+    const trim = Math.min(ROUTE_CORNER_RADIUS, beforeLength / 2, afterLength / 2)
+    const before = {
+      x: corner.x + ((previous.x - corner.x) / beforeLength) * trim,
+      y: corner.y + ((previous.y - corner.y) / beforeLength) * trim,
+    }
+    const after = {
+      x: corner.x + ((next.x - corner.x) / afterLength) * trim,
+      y: corner.y + ((next.y - corner.y) / afterLength) * trim,
+    }
+    addLine(before)
+    addQuadratic(corner, after)
+  }
+  addLine(points[points.length - 1])
+  return { d, samples }
+}
+
+function segmentClear(p: Vec, q: Vec, obstacles: Array<{ x: number; y: number; width: number; height: number }>) {
+  for (const rect of obstacles) {
+    if (segmentHitsRect(p.x, p.y, q.x, q.y, rect)) return false
+  }
+  return true
+}
+
+/** Route around unrelated cards with a shortest visibility path across their padded corners. */
+function routeAroundCards(layout: WorkMapLayout, edge: WorkMapEdge): EdgeRoute | undefined {
+  const a = layout.nodes[edge.personNodeId]
+  const b = layout.nodes[edge.workNodeId]
+  if (!a || !b) return undefined
+  const centerA = { x: a.x + a.width / 2, y: a.y + a.height / 2 }
+  const centerB = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  const obstacles = Object.values(layout.nodes)
+    .filter((node) => node.id !== a.id && node.id !== b.id)
+    .map((node) => ({ node, rect: nodeRect(node, EDGE_ROUTE_CLEARANCE) }))
+  const rects = obstacles.map((obstacle) => obstacle.rect)
+  const blocked = obstacles
+    .map((obstacle, index) => (segmentHitsRect(centerA.x, centerA.y, centerB.x, centerB.y, obstacle.rect) ? index : -1))
+    .filter((index) => index >= 0)
+
+  const visibilityPath = (indices: number[]): Vec[] | undefined => {
+    const vertices: Vec[] = [centerA, centerB]
+    for (const index of indices) {
+      const rect = obstacles[index].rect
+      const left = rect.x - ROUTE_CORNER_OFFSET
+      const right = rect.x + rect.width + ROUTE_CORNER_OFFSET
+      const top = rect.y - ROUTE_CORNER_OFFSET
+      const bottom = rect.y + rect.height + ROUTE_CORNER_OFFSET
+      vertices.push({ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom })
+    }
+    const count = vertices.length
+    const distance = Array.from({ length: count }, () => Number.POSITIVE_INFINITY)
+    const previous = Array.from({ length: count }, () => -1)
+    const visited = Array.from({ length: count }, () => false)
+    distance[0] = 0
+    for (let pass = 0; pass < count; pass++) {
+      let current = -1
+      for (let index = 0; index < count; index++) {
+        if (!visited[index] && (current === -1 || distance[index] < distance[current] - 1e-9)) current = index
+      }
+      if (current === -1 || !Number.isFinite(distance[current])) break
+      if (current === 1) break
+      visited[current] = true
+      for (let next = 0; next < count; next++) {
+        if (visited[next] || next === current) continue
+        const step = lengthOf(vertices[next].x - vertices[current].x, vertices[next].y - vertices[current].y)
+        if (distance[current] + step >= distance[next] - 1e-9) continue
+        if (!segmentClear(vertices[current], vertices[next], rects)) continue
+        distance[next] = distance[current] + step
+        previous[next] = current
+      }
+    }
+    if (!Number.isFinite(distance[1])) return undefined
+    const path: Vec[] = []
+    for (let index = 1; index !== -1; index = previous[index]) path.push(vertices[index])
+    path.reverse()
+    return path
+  }
+
+  let path = visibilityPath(blocked)
+  if (!path) path = visibilityPath(obstacles.map((_, index) => index))
+  if (!path) return undefined
+  const start = boundaryOfPolyline(centerA, path[1] ?? centerB, a, centerA)
+  const end = boundaryOfPolyline(centerB, path[path.length - 2] ?? centerA, b, centerB)
+  return roundedPolylinePath([start, ...path.slice(1, -1), end])
+}
+
+function routeOf(layout: WorkMapLayout, edge: WorkMapEdge): EdgeRoute | undefined {
+  const quadratic = quadraticChoice(layout, edge)
+  if (!quadratic) return undefined
+  if (quadratic.hits === 0) {
+    const { curve } = quadratic
+    return {
+      d: `M ${curve.start.x.toFixed(2)} ${curve.start.y.toFixed(2)} Q ${curve.control.x.toFixed(2)} ${curve.control.y.toFixed(2)} ${curve.end.x.toFixed(2)} ${curve.end.y.toFixed(2)}`,
+      samples: quadraticSamples(curve),
+    }
+  }
+  const routed = routeAroundCards(layout, edge)
+  if (routed) return routed
+  const { curve } = quadratic
+  return {
+    d: `M ${curve.start.x.toFixed(2)} ${curve.start.y.toFixed(2)} Q ${curve.control.x.toFixed(2)} ${curve.control.y.toFixed(2)} ${curve.end.x.toFixed(2)} ${curve.end.y.toFixed(2)}`,
+    samples: quadraticSamples(curve),
+  }
+}
+
+function routesCross(first: Vec[], second: Vec[]): boolean {
+  for (let i = 0; i < first.length - 1; i++) {
+    const a = first[i]
+    const b = first[i + 1]
+    for (let j = 0; j < second.length - 1; j++) {
+      const c = second[j]
+      const d = second[j + 1]
+      if (segmentsCross(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y)) return true
+    }
+  }
+  return false
+}
+
+/** Readability measurements for a laid-out map, using the routes the map actually draws. */
+export function workMapLayoutMetrics(layout: WorkMapLayout, edges: WorkMapEdge[]): WorkMapLayoutMetrics {
+  const nodes = Object.values(layout.nodes)
+  const routes = edges.map((edge) => routeOf(layout, edge))
+  let nodeOverlaps = 0
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      if (rectsOverlap(nodes[i], nodes[j])) nodeOverlaps++
+    }
+  }
+  let edgeCrossings = 0
+  let blockedEdges = 0
+  for (let i = 0; i < edges.length; i++) {
+    const route = routes[i]
+    if (!route) continue
+    for (const node of nodes) {
+      if (node.id === edges[i].personNodeId || node.id === edges[i].workNodeId) continue
+      const rect = nodeRect(node, EDGE_ROUTE_MARGIN)
+      let hits = false
+      for (let step = 0; step < route.samples.length - 1 && !hits; step++) {
+        const p = route.samples[step]
+        const q = route.samples[step + 1]
+        if (segmentHitsRect(p.x, p.y, q.x, q.y, rect)) hits = true
+      }
+      if (hits) {
+        blockedEdges++
+        break
+      }
+    }
+    for (let j = i + 1; j < edges.length; j++) {
+      const other = routes[j]
+      if (!other) continue
+      const shared =
+        edges[i].personNodeId === edges[j].personNodeId ||
+        edges[i].personNodeId === edges[j].workNodeId ||
+        edges[i].workNodeId === edges[j].personNodeId ||
+        edges[i].workNodeId === edges[j].workNodeId
+      if (shared) continue
+      if (routesCross(route.samples, other.samples)) edgeCrossings++
+    }
+  }
+  return { nodeOverlaps, edgeCrossings, blockedEdges }
+}
+
+export function workMapEdgePath(layout: WorkMapLayout, edge: WorkMapEdge): string {
+  return routeOf(layout, edge)?.d ?? ''
 }

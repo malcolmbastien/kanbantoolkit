@@ -554,6 +554,10 @@ function WorkMapCanvas({
   const viewportRef = useRef<HTMLDivElement>(null)
   const transformRef = useRef<Transform>({ x: 0, y: 0, scale: 1 })
   const fitRef = useRef(true)
+  const edgePaths = useMemo(
+    () => new Map(map.edges.map((edge) => [edge.id, workMapEdgePath(layout, edge)] as const)),
+    [layout, map.edges],
+  )
   const [transform, setTransformState] = useState<Transform>({ x: 0, y: 0, scale: 1 })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const panRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null)
@@ -762,7 +766,7 @@ function WorkMapCanvas({
                 data-workmap-edge={edge.id}
                 data-workmap-edge-active={active ? 'true' : undefined}
                 data-workmap-edge-dim={dim ? 'true' : undefined}
-                d={workMapEdgePath(layout, edge)}
+                d={edgePaths.get(edge.id) ?? ''}
                 fill="none"
                 strokeWidth={active ? 2.4 : 1.4}
                 strokeLinecap="round"

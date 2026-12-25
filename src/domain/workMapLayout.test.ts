@@ -96,6 +96,49 @@ describe('layoutWorkMap', () => {
     }
   })
 
+  it('keeps a chain of shared work clear of unrelated cards', () => {
+    const graph = map(
+      ['identity', 'audit', 'lakehouse', 'observability', 'data-quality'],
+      [
+        ['jt', ['identity', 'audit']],
+        ['ds', ['identity', 'lakehouse']],
+        ['lm', ['audit', 'data-quality']],
+        ['rk', ['observability']],
+      ],
+    )
+    const laid = layoutWorkMap(graph)
+    expect(workMapLayoutMetrics(laid, graph.edges)).toEqual({
+      nodeOverlaps: 0,
+      edgeCrossings: 0,
+      blockedEdges: 0,
+    })
+    const path = workMapEdgePath(laid, {
+      id: 'ds|identity',
+      workNodeId: 'work:identity',
+      personNodeId: 'person:ds',
+    })
+    expect(path).not.toBe('')
+  })
+
+  it('routes an edge around a card that sits between its two nodes', () => {
+    const layout = {
+      width: 600,
+      height: 500,
+      nodes: {
+        'work:w': { id: 'work:w', x: 200, y: 0, width: 248, height: 78, kind: 'work' as const },
+        'person:p': { id: 'person:p', x: 250, y: 300, width: 124, height: 78, kind: 'person' as const },
+        'work:blocker': { id: 'work:blocker', x: 196, y: 130, width: 248, height: 78, kind: 'work' as const },
+      },
+    }
+    const edge = { id: 'blocked', workNodeId: 'work:w', personNodeId: 'person:p' }
+    expect(workMapLayoutMetrics(layout, [edge])).toEqual({
+      nodeOverlaps: 0,
+      edgeCrossings: 0,
+      blockedEdges: 0,
+    })
+    expect(workMapEdgePath(layout, edge)).toMatch(/^M -?[\d.]+ -?[\d.]+ /)
+  })
+
   it('draws a curve between the two nodes', () => {
     const graph = map(['one'], [['maya', ['one']]])
     const laid = layoutWorkMap(graph)
