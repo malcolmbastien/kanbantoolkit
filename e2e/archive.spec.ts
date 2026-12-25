@@ -102,8 +102,9 @@ test('a discarded child stays in the drawer, not as a warning on the initiative 
   await expect(drawer).toHaveAttribute('aria-label', 'Card details: Billing migration')
   await expect(drawer.getByText('1 discarded')).toBeVisible()
   await drawer.getByRole('button', { name: 'Relationships', exact: true }).click()
-  await expect(drawer.getByText('Add usage-based billing events')).toBeVisible()
-  await expect(drawer.getByText('discarded', { exact: true })).toBeVisible()
+  const discardedChild = drawer.locator('[data-hierarchy-child="st-usage-billing"]')
+  await expect(discardedChild.getByRole('button', { name: 'Add usage-based billing events' })).toBeVisible()
+  await expect(discardedChild.getByText('discarded', { exact: true })).toBeVisible()
 })
 
 test('each board’s archive lists only the work filed from that board', async ({ page }) => {
