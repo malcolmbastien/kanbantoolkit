@@ -186,7 +186,9 @@ the control first.
 deleted, and changes to the board's design and workflows, with who and when. An agent's changes are
 recorded here too, with the token name and a small provider mark beside the person's photo. It is
 not a second card record — a card still on the board links into its drawer, and a deleted card is
-never named. [Reading a board](reading-a-board.md#board-activity) has the reading in full.
+never named. [Reading a board](reading-a-board.md#board-activity) has the reading in full. On a
+wide board, clicking the board's empty ground dismisses whichever side drawer is open — a card,
+Card filters or Board activity.
 
 The same secondary bar has a **Connections** toggle, except on a portfolio board (whose focus is
 how initiatives roll up to objectives and which draws no connections between them). It is a

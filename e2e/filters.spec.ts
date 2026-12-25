@@ -23,6 +23,23 @@ test('a filter is cleared from the floating notice without losing the board', as
   await expect(page.locator('[data-filter-dimmed]')).toHaveCount(0)
 })
 
+test('clicking the board dismisses the filter drawer', async ({ page }) => {
+  await openBoard(page)
+  const filters = page.getByRole('button', { name: 'Filters', exact: true })
+  await filters.click()
+  const panel = page.locator('[data-filters-panel]')
+  await expect(panel).toBeVisible()
+
+  // A press inside the drawer belongs to the drawer.
+  await panel.getByRole('heading', { name: 'Card filters' }).click()
+  await expect(panel).toBeVisible()
+
+  // A press on the board's ground closes it, just like an open card's drawer.
+  await page.locator('[data-workflow="cards"]').first().click({ position: { x: 4, y: 4 } })
+  await expect(panel).toHaveCount(0)
+  await expect(filters).toHaveAttribute('aria-expanded', 'false')
+})
+
 test('the Filters chevron opens quick status filters from the secondary bar', async ({ page }) => {
   await openBoard(page)
   const control = page.locator('[data-filters-control]')

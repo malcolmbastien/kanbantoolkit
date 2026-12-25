@@ -137,8 +137,8 @@ export default function App() {
 
   // Escape, or a click on any empty part of the screen, dismisses the topmost
   // layer: a confirm dialog or card menu handles its own; otherwise the current
-  // selection — a multi-select group, or a single card open in the panel.
-  // Clicks on a card or an item row (to toggle/open it), the bulk bar, or a panel are left alone.
+  // selection or a wide board's side drawer — card, filters or activity. Clicks on
+  // a card or an item row (to toggle/open it), the bulk bar, or a panel are left alone.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -167,7 +167,7 @@ export default function App() {
     }
     const onDown = (e: MouseEvent) => {
       const s = useStore.getState()
-      if (s.multiSelect.length === 0 && !s.selectedItemId) return
+      if (s.multiSelect.length === 0 && !s.selectedItemId && !s.showFilters && !s.showBoardActivity) return
       const target = e.target as HTMLElement | null
       if (
         target?.closest('[data-card-id]') ||
@@ -175,6 +175,8 @@ export default function App() {
         target?.closest('[data-bulk-actions]') ||
         target?.closest('[data-bulk-menu]') ||
         target?.closest('[data-item-panel]') ||
+        target?.closest('[data-filters-panel]') ||
+        target?.closest('[data-board-activity]') ||
         target?.closest('[data-item-picker]') ||
         target?.closest('[data-parent-picker-panel]') ||
         target?.closest('[data-confirm-dialog]') ||
@@ -183,7 +185,7 @@ export default function App() {
         target?.closest('[data-board-settings]') ||
         target?.closest('[data-reason-dialog]') ||
         target?.closest('[data-card-menu]') ||
-        target?.closest('[data-filters-toggle]') ||
+        target?.closest('[data-filters-control]') ||
         target?.closest('[data-filter-notice]') ||
         target?.closest('[data-board-activity-toggle]') ||
         target?.closest('[data-board-search]') ||
@@ -210,7 +212,9 @@ export default function App() {
       } else if (!matches(HANDHELD_QUERY)) {
         // A handheld screen's panel covers the screen and closes from its own Close: a press
         // outside it is a press on a dialog above it, never on the board it hides.
-        s.openItem(null)
+        if (s.showFilters) s.toggleFilters()
+        else if (s.showBoardActivity) s.setShowBoardActivity(false)
+        else s.openItem(null)
       }
     }
     window.addEventListener('keydown', onKey)

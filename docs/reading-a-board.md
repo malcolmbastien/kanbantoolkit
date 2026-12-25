@@ -330,7 +330,9 @@ the chosen colour.
 ## The side drawer
 
 Clicking a card or an initiative opens the **side drawer** on the right; the board stays visible
-beside it. The same drawer opens from search, the dashboard, the timeline and the archive. Its
+beside it. The same drawer opens from search, the dashboard, the timeline and the archive. On a
+wide board, clicking the board's own empty ground dismisses whichever side drawer is open — a
+card, **Card filters** or **Board activity** — while a press inside the drawer leaves it open. Its
 header puts the type chip, when the item has one, on the utility row with watch, **Connections**,
 **More** and Close; the title sits below with **Mark blocked** beside it, wraps onto more lines
 when it is long, and an untyped card leaves no blank band for the missing chip.

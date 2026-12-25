@@ -75,6 +75,23 @@ test('one side panel at a time: Activity and a card replace one another', async 
   await page.getByTitle('Close board activity').click()
 })
 
+test('clicking the board dismisses the Activity drawer', async ({ page }) => {
+  await openBoard(page)
+  const activity = page.getByRole('button', { name: 'Activity', exact: true })
+  await activity.click()
+  const panel = page.locator('[data-board-activity]')
+  await expect(panel).toBeVisible()
+
+  // A press inside the drawer belongs to the drawer.
+  await panel.getByRole('heading', { name: 'Board activity' }).click()
+  await expect(panel).toBeVisible()
+
+  // A press on the board's ground closes it, just like an open card's drawer.
+  await page.locator('[data-workflow="cards"]').first().click({ position: { x: 4, y: 4 } })
+  await expect(panel).toHaveCount(0)
+  await expect(activity).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('a card that has left the board is named but is not a link', async ({ page }) => {
   await openBoard(page)
   // Filing the card away is how it stops being an active card on this board.
