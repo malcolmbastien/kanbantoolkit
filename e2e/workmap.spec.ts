@@ -131,6 +131,35 @@ test('selecting and searching traces links without mutating the workspace', asyn
   expect(await page.evaluate(() => localStorage.getItem('kanbantoolkit-state-v3'))).toBe(before)
 })
 
+test('a selected initiative opens its full drawer without leaving the Work map', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=workmap')
+  await page.waitForLoadState('networkidle')
+  const before = await page.evaluate(() => localStorage.getItem('kanbantoolkit-state-v3'))
+  const workmap = page.locator('[data-workmap]')
+  const inspector = workmap.locator('[data-workmap-inspector]')
+  const billing = workmap.locator('[data-workmap-node="work"][data-workmap-work="init-billing"]')
+
+  await billing.click()
+  const open = inspector.getByRole('button', { name: 'Open initiative', exact: true })
+  await expect(open).toBeVisible()
+  await open.click()
+
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveAttribute('aria-label', 'Card details: Billing migration')
+  await expect(page).toHaveURL(/board=b-atlas&view=workmap&item=init-billing/)
+  await expect(workmap).toBeVisible()
+  await expect(billing).toHaveAttribute('data-workmap-selected', 'true')
+  await expect(workmap.locator('[data-workmap-node="work"]')).toHaveCount(4)
+
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(page).toHaveURL(/board=b-atlas&view=workmap$/)
+  await expect(workmap).toBeVisible()
+  await expect(billing).toHaveAttribute('data-workmap-selected', 'true')
+  expect(await page.evaluate(() => localStorage.getItem('kanbantoolkit-state-v3'))).toBe(before)
+})
+
 test('the list view is the equivalent read-only list of initiatives and people', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=workmap')
   const workmap = page.locator('[data-workmap]')

@@ -177,7 +177,9 @@ there is no Work map table, field, migration or saved layout.
   crossings and keep edges from passing behind unrelated cards, and each edge bends around cards
   when its direct line would cross one. A person's badge counts the initiatives they are
   connected to. Selecting a person or initiative lights its connections and recedes the rest; the
-  inspector lists a person's initiatives or an initiative's people. The graph can be panned by
+  inspector lists a person's initiatives or an initiative's people, and a selected initiative's
+  **Open initiative** action opens its full item drawer beside the map without losing the selection
+  or the Work map reading. The graph can be panned by
   dragging, zoomed by wheel, pinch or the zoom buttons, and fit back to the surface; transitions
   are dropped under reduced motion.
 - **List** is the equivalent reading grouped by initiative, with the people on each and their

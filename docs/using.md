@@ -535,8 +535,9 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   appear. Choose **Map** to see people and initiatives as connected nodes, or **List** for the same
   reading grouped by initiative (the default on a phone). Use the search field to light a person
   or initiative and their links, select a node to read its inspector, and clear the selection with
-  Escape or a click on empty map space. The map pans by dragging and zooms by wheel, pinch or the
-  zoom and Fit map controls. The view is read-only and derived live; nothing is saved. Program and
+  Escape or a click on empty map space. With an initiative selected, **Open initiative** opens its
+  full item drawer beside the map. The map pans by dragging and zooms by wheel, pinch or the zoom
+  and Fit map controls. The view is read-only and derived live; nothing is saved there. Program and
   portfolio boards do not offer it.
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { List, Lock, Map as MapIcon, Maximize2, Minus, Plus, Search, X } from 'lucide-react'
+import { List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, X } from 'lucide-react'
 import { STAGE_DOT, STAGE_PILL, stageChip } from '@/lib/colors'
 import { STAGE_LABELS } from '@/domain/lanes'
 import {
@@ -43,6 +43,7 @@ export function WorkMapView({ boardId }: { boardId: string }) {
   const lanes = useStore((s) => s.lanes)
   const issueTypes = useStore((s) => s.issueTypes)
   const users = useStore((s) => s.users)
+  const openItem = useStore((s) => s.openItem)
 
   const board = boards.find((candidate) => candidate.id === boardId)
   const map = useMemo(
@@ -250,7 +251,13 @@ export function WorkMapView({ boardId }: { boardId: string }) {
           className="shrink-0 border-t border-slate-300 bg-surface p-4 lg:h-full lg:w-[300px] lg:overflow-y-auto lg:border-l lg:border-t-0"
         >
           {selectedWork ? (
-            <WorkInspector work={selectedWork} map={map} onSelect={select} selectedId={selectedId} />
+            <WorkInspector
+              work={selectedWork}
+              map={map}
+              onSelect={select}
+              onOpenInitiative={(itemId) => openItem(itemId, boardId)}
+              selectedId={selectedId}
+            />
           ) : selectedPerson ? (
             <PersonInspector person={selectedPerson} map={map} onSelect={select} selectedId={selectedId} />
           ) : (
@@ -303,11 +310,13 @@ function WorkInspector({
   work,
   map,
   onSelect,
+  onOpenInitiative,
   selectedId,
 }: {
   work: WorkMapWorkNode
   map: ReturnType<typeof buildWorkMap>
   onSelect: (id: string) => void
+  onOpenInitiative: (itemId: string) => void
   selectedId: string | null
 }) {
   const people = peopleOnWork(map, work.id)
@@ -319,6 +328,17 @@ function WorkInspector({
         <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[work.stage])} aria-hidden />
         {stageWord(work.stage)}
       </span>
+      <div className="mt-3">
+        <button
+          type="button"
+          data-workmap-open-initiative={work.itemId}
+          onClick={() => onOpenInitiative(work.itemId)}
+          title={`Open ${work.title} in its full drawer`}
+          className="tap inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-micro font-semibold text-indigo-800 transition hover:border-indigo-300 hover:bg-indigo-100"
+        >
+          <PanelRight size={13} aria-hidden /> Open initiative
+        </button>
+      </div>
       <h4 className="mt-4 text-micro font-semibold uppercase tracking-wide text-slate-600">
         People on this initiative <span className="ml-1 rounded-full bg-slate-100 px-1.5 font-semibold tabular-nums">{people.length}</span>
       </h4>
@@ -353,7 +373,7 @@ function WorkInspector({
           ))}
         </ul>
       )}
-      <p className="mt-4 text-micro leading-snug text-slate-600">Read-only: people and work are changed on the board.</p>
+      <p className="mt-4 text-micro leading-snug text-slate-600">Read-only map. Open initiative to read or change it in its full drawer.</p>
     </div>
   )
 }
