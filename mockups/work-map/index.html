@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Work map — design mockup</title>
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      :root {
+        --wm-ink: #0f172a;
+        --wm-body: #1e293b;
+        --wm-muted: #64748b;
+        --wm-line: #e2e8f0;
+        --wm-line-strong: #cbd5e1;
+        --wm-ground: #e9eef5;
+        --wm-surface: #ffffff;
+        --wm-indigo: #4f46e5;
+        --wm-indigo-soft: #eef2ff;
+        --wm-indigo-line: #c7d2fe;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--wm-ground);
+        color: var(--wm-body);
+      }
+
+      body {
+        font-size: 12px;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      .wm-app {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        min-height: 680px;
+        background: var(--wm-ground);
+      }
+
+      /* App top bar */
+      .wm-topbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        flex: none;
+        padding: 4px 12px;
+        border-bottom: 1px solid var(--wm-line-strong);
+        background: #f1f5f9;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+        color: #334155;
+      }
+      .wm-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+      }
+      .wm-brandmark {
+        display: grid;
+        grid-template-columns: repeat(3, 4px);
+        gap: 2px;
+        align-items: end;
+        width: 24px;
+        height: 24px;
+        padding: 5px;
+        border-radius: 7px;
+        background: #111827;
+      }
+      .wm-brandmark i {
+        display: block;
+        border-radius: 2px;
+        background: #93c5fd;
+      }
+      .wm-brandmark i:nth-child(1) {
+        height: 7px;
+      }
+      .wm-brandmark i:nth-child(2) {
+        height: 13px;
+        background: #34d399;
+      }
+      .wm-brandmark i:nth-child(3) {
+        height: 10px;
+      }
+      .wm-brandname {
+        color: #0f172a;
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .wm-board-switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+        padding: 5px 8px;
+        border: 1px solid var(--wm-line);
+        border-radius: 7px;
+        background: var(--wm-surface);
+        color: #1e293b;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .wm-band {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 5px;
+        padding: 2px 5px;
+        background: #047857;
+        color: white;
+        font-size: 9px;
+        font-weight: 750;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .wm-nav {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        flex: 1;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .wm-nav::-webkit-scrollbar {
+        display: none;
+      }
+      .wm-nav-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex: none;
+        padding: 5px 8px;
+        border: 1px solid var(--wm-line);
+        border-radius: 6px;
+        background: var(--wm-surface);
+        color: #475569;
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: default;
+      }
+      .wm-nav-item svg {
+        width: 13px;
+        height: 13px;
+      }
+      .wm-nav-item.is-active {
+        border-color: var(--wm-indigo-line);
+        background: var(--wm-indigo-soft);
+        color: #4338ca;
+        font-weight: 650;
+      }
+      .wm-top-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+        margin-left: auto;
+      }
+      .wm-icon-btn {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        color: #475569;
+      }
+      .wm-top-search {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 230px;
+        flex: none;
+        padding: 7px 8px;
+        border: 1px solid var(--wm-line);
+        border-radius: 7px;
+        background: var(--wm-surface);
+        color: #94a3b8;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .wm-top-search kbd {
+        margin-left: auto;
+        border: 1px solid var(--wm-line);
+        border-radius: 4px;
+        padding: 0 4px;
+        color: #64748b;
+        font-size: 9px;
+        white-space: nowrap;
+      }
+      .wm-top-avatar {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: #1e293b;
+        color: white;
+        font-size: 9px;
+        font-weight: 750;
+      }
+
+      /* Main view */
+      .wm-main {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 0;
+        flex: 1;
+        padding: 16px 18px 18px;
+      }
+      .wm-header {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 18px;
+        flex: none;
+      }
+      .wm-kicker {
+        margin: 0 0 3px;
+        color: #4338ca;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+      }
+      .wm-header h1 {
+        margin: 0;
+        color: var(--wm-ink);
+        font-size: 22px;
+        font-weight: 750;
+        letter-spacing: -0.035em;
+        line-height: 1.15;
+      }
+      .wm-lede {
+        margin: 4px 0 0;
+        color: var(--wm-muted);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .wm-header-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+      }
+      .wm-search {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .wm-search > svg {
+        position: absolute;
+        left: 9px;
+        width: 14px;
+        height: 14px;
+        color: #94a3b8;
+        pointer-events: none;
+      }
+      .wm-search input {
+        width: 220px;
+        height: 32px;
+        padding: 0 26px 0 29px;
+        border: 1px solid var(--wm-line-strong);
+        border-radius: 8px;
+        background: var(--wm-surface);
+        color: var(--wm-body);
+        outline: none;
+      }
+      .wm-search input::-webkit-search-cancel-button {
+        display: none;
+      }
+      .wm-search input:focus {
+        border-color: #818cf8;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+      }
+      .wm-search-clear {
+        position: absolute;
+        right: 6px;
+        display: none;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border: 0;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #64748b;
+        cursor: pointer;
+      }
+      .wm-search-clear.is-visible {
+        display: grid;
+      }
+      .wm-toggle {
+        display: inline-flex;
+        padding: 2px;
+        border: 1px solid var(--wm-line-strong);
+        border-radius: 8px;
+        background: #f1f5f9;
+      }
+      .wm-toggle button {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: #64748b;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .wm-toggle button.is-active {
+        background: var(--wm-surface);
+        color: #4338ca;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+      }
+
+      .wm-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 318px;
+        gap: 12px;
+        min-height: 0;
+        flex: 1;
+      }
+      .wm-map-card,
+      .wm-inspector,
+      .wm-list-card {
+        border: 1px solid var(--wm-line-strong);
+        border-radius: 14px;
+        background: var(--wm-surface);
+        box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.2);
+      }
+      .wm-map-card {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .wm-map-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--wm-line);
+        background: #fbfdff;
+        color: #64748b;
+        font-size: 11px;
+      }
+      .wm-map-bar strong {
+        color: #334155;
+        font-weight: 700;
+      }
+      .wm-map-bar .wm-dot-sep {
+        color: #cbd5e1;
+      }
+      .wm-readonly {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-left: auto;
+        padding: 3px 7px;
+        border: 1px solid var(--wm-line);
+        border-radius: 999px;
+        background: var(--wm-surface);
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 600;
+      }
+
+      .wm-stage-wrap {
+        position: relative;
+        min-height: 0;
+        flex: 1;
+        display: grid;
+        place-items: center;
+        padding: 8px;
+        overflow: hidden;
+        background-color: #f8fafc;
+        background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+        background-size: 18px 18px;
+      }
+      .wm-stage {
+        position: relative;
+        width: 100%;
+        max-width: 1000px;
+        max-height: 100%;
+        aspect-ratio: 1000 / 720;
+        user-select: none;
+      }
+      .wm-edges {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .wm-edge {
+        fill: none;
+        stroke: #818cf8;
+        stroke-width: 1.3;
+        stroke-linecap: round;
+        opacity: 0.46;
+        transition:
+          opacity 0.16s ease,
+          stroke 0.16s ease,
+          stroke-width 0.16s ease;
+      }
+      .wm-edge.is-active {
+        stroke: #4f46e5;
+        stroke-width: 2.4;
+        opacity: 0.98;
+      }
+      .wm-edge.is-dim {
+        opacity: 0.1;
+      }
+
+      .wm-node {
+        position: absolute;
+        z-index: 2;
+        transform: translate(-50%, -50%);
+        border: 0;
+        background: transparent;
+        padding: 0;
+        cursor: pointer;
+        transition:
+          opacity 0.16s ease,
+          filter 0.16s ease;
+      }
+      .wm-work {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        max-width: 230px;
+        padding: 9px 12px;
+        border: 1px solid var(--stage-line, var(--wm-line-strong));
+        border-radius: 13px;
+        background: var(--stage-soft, #f8fafc);
+        color: #1e293b;
+        box-shadow: 0 4px 10px -6px rgba(15, 23, 42, 0.22);
+        text-align: left;
+        white-space: nowrap;
+      }
+      .wm-work-icon {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 15px;
+        height: 15px;
+        color: var(--stage-ink, #64748b);
+      }
+      .wm-work-icon svg {
+        width: 15px;
+        height: 15px;
+      }
+      .wm-work-title {
+        overflow: hidden;
+        max-width: 190px;
+        font-size: 12px;
+        font-weight: 650;
+        text-overflow: ellipsis;
+      }
+      .wm-status-dot {
+        display: inline-block;
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+      }
+      .wm-work .wm-status-dot {
+        margin-left: 1px;
+      }
+
+      .wm-person {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: 94px;
+        padding: 6px 4px;
+        border-radius: 12px;
+      }
+      .wm-avatar {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 2px solid #fff;
+        border-radius: 999px;
+        color: white;
+        font-size: 13px;
+        font-weight: 750;
+        box-shadow: 0 0 0 1px #cbd5e1;
+      }
+      .wm-person-count {
+        position: absolute;
+        right: -5px;
+        bottom: -4px;
+        display: grid;
+        place-items: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        border: 2px solid #fff;
+        border-radius: 999px;
+        background: #475569;
+        color: white;
+        font-size: 9px;
+        font-weight: 750;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+      }
+      .wm-person-name {
+        max-width: 94px;
+        overflow: hidden;
+        border-radius: 5px;
+        padding: 1px 4px;
+        background: rgba(255, 255, 255, 0.85);
+        color: #334155;
+        font-size: 11px;
+        font-weight: 650;
+        line-height: 1.25;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .wm-person.is-selected .wm-avatar {
+        box-shadow:
+          0 0 0 2px #fff,
+          0 0 0 4px #4f46e5,
+          0 8px 18px -8px rgba(79, 70, 229, 0.55);
+      }
+      .wm-person.is-selected .wm-person-name {
+        background: #eef2ff;
+        color: #3730a3;
+        font-weight: 750;
+      }
+      .wm-person.is-related .wm-avatar {
+        box-shadow:
+          0 0 0 2px #fff,
+          0 0 0 3px #a5b4fc;
+      }
+      .wm-work.is-selected {
+        border-color: #4f46e5 !important;
+        box-shadow:
+          0 0 0 3px rgba(99, 102, 241, 0.18),
+          0 8px 18px -10px rgba(79, 70, 229, 0.45);
+        z-index: 3;
+      }
+      .wm-work.is-related {
+        box-shadow: 0 0 0 2px rgba(165, 180, 252, 0.35);
+      }
+      .wm-node.is-dim {
+        opacity: 0.27;
+      }
+      .wm-node.is-match {
+        box-shadow:
+          0 0 0 3px rgba(245, 158, 11, 0.35),
+          0 8px 18px -10px rgba(217, 119, 6, 0.35);
+        opacity: 1;
+      }
+      .wm-node.is-search-dim {
+        opacity: 0.18;
+      }
+      .wm-node:hover {
+        z-index: 4;
+      }
+
+      .wm-legend {
+        position: absolute;
+        left: 14px;
+        bottom: 14px;
+        z-index: 5;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        max-width: calc(100% - 28px);
+        padding: 7px 10px;
+        border: 1px solid rgba(203, 213, 225, 0.85);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.3);
+        color: #64748b;
+        font-size: 10px;
+        backdrop-filter: blur(5px);
+      }
+      .wm-legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .wm-legend .wm-legend-line {
+        width: 20px;
+        height: 0;
+        border-top: 2px solid #818cf8;
+      }
+      .wm-legend .wm-legend-avatar {
+        width: 12px;
+        height: 12px;
+        border-radius: 999px;
+        background: #1e293b;
+      }
+
+      /* Inspector */
+      .wm-inspector {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 14px;
+        scrollbar-width: thin;
+      }
+      .wm-inspector-kicker {
+        margin: 0 0 8px;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      .wm-inspector-person {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .wm-inspector-person .wm-avatar {
+        width: 46px;
+        height: 46px;
+        font-size: 14px;
+      }
+      .wm-inspector-name {
+        margin: 0;
+        color: #0f172a;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+      }
+      .wm-inspector-sub {
+        margin: 3px 0 0;
+        color: #64748b;
+        font-size: 11px;
+        line-height: 1.4;
+      }
+      .wm-section-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 16px 0 7px;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .wm-section-title span {
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 9px;
+        letter-spacing: 0;
+      }
+      .wm-stack {
+        display: grid;
+        gap: 5px;
+      }
+      .wm-row-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 7px 8px;
+        border: 1px solid var(--wm-line);
+        border-radius: 8px;
+        background: var(--wm-surface);
+        color: #1e293b;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          border-color 0.14s,
+          background 0.14s;
+      }
+      .wm-row-btn:hover {
+        border-color: #c7d2fe;
+        background: #f8faff;
+      }
+      .wm-row-main {
+        min-width: 0;
+        flex: 1;
+      }
+      .wm-row-title {
+        display: block;
+        overflow: hidden;
+        color: #1e293b;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .wm-row-sub {
+        display: block;
+        margin-top: 1px;
+        color: #64748b;
+        font-size: 10px;
+      }
+      .wm-row-avatar {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 22px;
+        height: 22px;
+        border-radius: 999px;
+        color: white;
+        font-size: 8px;
+        font-weight: 750;
+      }
+      .wm-row-count {
+        flex: none;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 10px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .wm-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        width: fit-content;
+        padding: 3px 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 650;
+      }
+      .wm-work-meta {
+        display: grid;
+        gap: 8px;
+        margin-top: 10px;
+        padding: 9px 10px;
+        border: 1px solid var(--wm-line);
+        border-radius: 10px;
+        background: #fbfdff;
+      }
+      .wm-meta-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        color: #475569;
+        line-height: 1.35;
+      }
+      .wm-meta-label {
+        width: 68px;
+        flex: none;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 650;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .wm-meta-value {
+        min-width: 0;
+        flex: 1;
+        color: #334155;
+      }
+      .wm-inspector-empty {
+        padding: 10px;
+        border: 1px dashed var(--wm-line-strong);
+        border-radius: 10px;
+        color: #64748b;
+        line-height: 1.5;
+      }
+      .wm-hint {
+        margin: 12px 0 0;
+        color: #64748b;
+        font-size: 10px;
+        line-height: 1.45;
+      }
+
+      /* List alternative */
+      .wm-list-card {
+        grid-column: 1 / -1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 14px;
+      }
+      .wm-list-card[hidden],
+      .wm-map-card[hidden],
+      .wm-inspector[hidden] {
+        display: none;
+      }
+      .wm-list-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .wm-list-group {
+        padding: 11px;
+        border: 1px solid var(--wm-line);
+        border-radius: 11px;
+        background: #fbfdff;
+      }
+      .wm-list-group-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .wm-list-group-name {
+        color: #0f172a;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .wm-list-group-sub {
+        margin-top: 1px;
+        color: #64748b;
+        font-size: 10px;
+      }
+      .wm-list-person {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 0;
+        border-top: 1px solid var(--wm-line);
+        color: #334155;
+      }
+      .wm-list-person .wm-row-avatar {
+        width: 24px;
+        height: 24px;
+        font-size: 9px;
+      }
+      .wm-list-person small {
+        margin-left: auto;
+        color: #64748b;
+        font-size: 10px;
+        white-space: nowrap;
+      }
+      .wm-empty {
+        margin: 0;
+        padding: 24px;
+        color: #64748b;
+        text-align: center;
+      }
+
+      .wm-mock-link {
+        position: fixed;
+        left: 12px;
+        bottom: 12px;
+        z-index: 60;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 9px;
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.92);
+        color: #475569;
+        font-size: 10px;
+        font-weight: 600;
+        text-decoration: none;
+        box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.3);
+        backdrop-filter: blur(4px);
+      }
+      .wm-mock-link:hover {
+        border-color: #c7d2fe;
+        color: #4338ca;
+      }
+
+      @media (max-width: 1050px) {
+        html,
+        body {
+          overflow: auto;
+        }
+        .wm-app {
+          height: auto;
+          min-height: 100vh;
+        }
+        .wm-content {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .wm-stage {
+          min-width: 760px;
+        }
+        .wm-stage-wrap {
+          overflow: auto;
+        }
+        .wm-header {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wm-app">
+      <header class="wm-topbar">
+        <div class="wm-brand">
+          <span class="wm-brandmark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wm-brandname">Kanban Toolkit</span>
+        </div>
+        <div class="wm-board-switch">
+          <span class="wm-band">Team</span>
+          <span>Team Atlas</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </div>
+        <nav class="wm-nav" aria-label="Board navigation">
+          <span class="wm-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="5" height="16" rx="1" /><rect x="10" y="4" width="5" height="10" rx="1" /><rect x="17" y="4" width="4" height="13" rx="1" /></svg>Board</span>
+          <span class="wm-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 21V9" /></svg>Dashboard</span>
+          <span class="wm-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4v16h16" /><path d="M8 8h8M8 12h5" /></svg>Timeline</span>
+          <span class="wm-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></svg>Planning</span>
+          <span class="wm-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 17 6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>Flow</span>
+          <span class="wm-nav-item is-active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="8" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="m8.4 6.6 7.2 1M7.4 8.2l3.5 7.6M16.5 10l-3.3 5.7" /></svg>Work map</span>
+          <span class="wm-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11h14V8M10 12h4" /></svg>Archive</span>
+          <span class="wm-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Search</span>
+        </nav>
+        <div class="wm-top-actions">
+          <span class="wm-icon-btn" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.3 21a2 2 0 0 0 3.4 0" /><path d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8a6 6 0 0 0-12 0c0 4.5-1.4 6-2.7 7.3" /></svg></span>
+          <span class="wm-top-search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Search the workspace…<kbd>Ctrl K</kbd></span>
+          <span class="wm-top-avatar">MB</span>
+        </div>
+      </header>
+
+      <main class="wm-main">
+        <div class="wm-header">
+          <div>
+            <p class="wm-kicker">Team Atlas · Work map</p>
+            <h1>Who’s working on what?</h1>
+            <p class="wm-lede">
+              The team’s initiatives and the people working on them — directly or through their cards. Cards stay on the board.
+            </p>
+          </div>
+          <div class="wm-header-controls">
+            <label class="wm-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input id="wm-search" type="search" placeholder="Find a person or initiative…" aria-label="Find a person or initiative" autocomplete="off" />
+              <button type="button" class="wm-search-clear" id="wm-search-clear" aria-label="Clear search">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </label>
+            <div class="wm-toggle" role="group" aria-label="View as">
+              <button type="button" data-view="map" class="is-active" aria-pressed="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="6" cy="6" r="2.2" /><circle cx="18" cy="8" r="2.2" /><circle cx="12" cy="18" r="2.2" /><path d="m8 6.7 7.8 1M7.7 8.1l3.2 7.6M16.4 9.9l-3 5.8" /></svg>
+                Map
+              </button>
+              <button type="button" data-view="list" aria-pressed="false">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>
+                List
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="wm-content">
+          <section class="wm-map-card" id="wm-map-card" aria-label="Work map graph">
+            <div class="wm-map-bar">
+              <span><strong>4</strong> initiatives</span>
+              <span class="wm-dot-sep">·</span>
+              <span><strong>5</strong> people</span>
+              <span class="wm-dot-sep">·</span>
+              <span><strong>7</strong> connections</span>
+              <span class="wm-readonly">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+                Read-only · derived live
+              </span>
+            </div>
+            <div class="wm-stage-wrap">
+              <div class="wm-stage" id="wm-stage">
+                <svg class="wm-edges" id="wm-edges" viewBox="0 0 1000 720" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </div>
+              <div class="wm-legend" aria-label="Map legend">
+                <span><span class="wm-work-icon" style="width: 12px; height: 12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg></span>Initiative</span>
+                <span><span class="wm-legend-avatar"></span>Person</span>
+                <span><span class="wm-legend-line"></span>Works on (direct or via cards)</span>
+                <span><span class="wm-status-dot" style="background: #7c3aed"></span>In progress</span>
+                <span><span class="wm-status-dot" style="background: #0284c7"></span>Not started</span>
+                <span><span class="wm-status-dot" style="background: #059669"></span>Done</span>
+              </div>
+            </div>
+          </section>
+
+          <aside class="wm-inspector" id="wm-inspector" aria-label="Selected map item"></aside>
+
+          <section class="wm-list-card" id="wm-list-card" aria-label="Work map list" hidden></section>
+        </div>
+      </main>
+      <a class="wm-mock-link" href="initiative-involved.html">Initiative drawer mockup →</a>
+    </div>
+
+    <script>
+      const STATUS = {
+        backlog: { label: 'Backlog', dot: '#64748b', soft: '#f8fafc', line: '#cbd5e1', ink: '#475569' },
+        notStarted: { label: 'Not started', dot: '#0284c7', soft: '#eff6ff', line: '#bfdbfe', ink: '#0369a1' },
+        inProgress: { label: 'In progress', dot: '#7c3aed', soft: '#f5f3ff', line: '#ddd6fe', ink: '#6d28d9' },
+        done: { label: 'Done', dot: '#059669', soft: '#ecfdf5', line: '#a7f3d0', ink: '#047857' },
+      }
+
+      const INITIATIVES = [
+        { id: 'init-signup', title: 'Signup redesign', status: 'inProgress', x: 300, y: 185 },
+        { id: 'init-billing', title: 'Billing migration', status: 'inProgress', x: 505, y: 490 },
+        { id: 'init-trial', title: 'Trial experience', status: 'notStarted', x: 720, y: 155 },
+        { id: 'init-slo', title: 'SLOs & error budgets', status: 'done', x: 725, y: 510 },
+      ]
+
+      const PEOPLE = [
+        { id: 'p-riley', name: 'Riley Kim', initials: 'RK', color: '#0f766e', x: 95, y: 105 },
+        { id: 'p-maya', name: 'Maya Blake', initials: 'MB', color: '#1e293b', x: 95, y: 430 },
+        { id: 'p-diego', name: 'Diego Santos', initials: 'DS', color: '#6d28d9', x: 380, y: 640 },
+        { id: 'p-lena', name: 'Lena Moreau', initials: 'LM', color: '#b45309', x: 935, y: 190 },
+        { id: 'p-jonah', name: 'Jonah Tran', initials: 'JT', color: '#be123c', x: 930, y: 625 },
+      ]
+
+      // Each link is a person connected to an initiative, either because they are assigned to the
+      // initiative itself or because they work on a card that rolls up to it. A card with no
+      // initiative ancestor contributes nothing to this map.
+      const LINKS = [
+        { person: 'p-riley', initiative: 'init-signup', direct: true, viaCards: true },
+        { person: 'p-riley', initiative: 'init-slo', direct: true, viaCards: true },
+        { person: 'p-maya', initiative: 'init-signup', direct: true, viaCards: true },
+        { person: 'p-maya', initiative: 'init-billing', direct: false, viaCards: true },
+        { person: 'p-diego', initiative: 'init-billing', direct: true, viaCards: true },
+        { person: 'p-lena', initiative: 'init-trial', direct: true, viaCards: true },
+        { person: 'p-jonah', initiative: 'init-slo', direct: true, viaCards: false },
+      ]
+
+      const byId = new Map([...INITIATIVES, ...PEOPLE].map((n) => [n.id, n]))
+      const state = { selected: null, search: '', view: 'map' }
+
+      const stage = document.getElementById('wm-stage')
+      const edgesSvg = document.getElementById('wm-edges')
+      const inspector = document.getElementById('wm-inspector')
+      const listCard = document.getElementById('wm-list-card')
+      const mapCard = document.getElementById('wm-map-card')
+      const searchInput = document.getElementById('wm-search')
+      const searchClear = document.getElementById('wm-search-clear')
+
+      function escapeHtml(value) {
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      const linksOfPerson = (id) => LINKS.filter((l) => l.person === id)
+      const linksOfInitiative = (id) => LINKS.filter((l) => l.initiative === id)
+      const peopleOnInitiative = (id) => linksOfInitiative(id).map((l) => ({ ...byId.get(l.person), link: l }))
+      const initiativesOfPerson = (id) => linksOfPerson(id).map((l) => ({ ...byId.get(l.initiative), link: l }))
+
+      function relationLabel(link) {
+        if (link.direct && link.viaCards) return 'Direct + via cards'
+        if (link.direct) return 'Direct'
+        return 'Via cards'
+      }
+
+      function buildNodes() {
+        for (const node of INITIATIVES) {
+          const el = document.createElement('button')
+          el.type = 'button'
+          el.className = 'wm-node wm-work'
+          el.dataset.id = node.id
+          el.style.left = `${(node.x / 1000) * 100}%`
+          el.style.top = `${(node.y / 720) * 100}%`
+          const st = STATUS[node.status]
+          el.style.setProperty('--stage-soft', st.soft)
+          el.style.setProperty('--stage-line', st.line)
+          el.style.setProperty('--stage-ink', st.ink)
+          el.setAttribute(
+            'aria-label',
+            `Initiative: ${node.title}, ${st.label}, ${linksOfInitiative(node.id).length} people`,
+          )
+          el.innerHTML = `
+            <span class="wm-work-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg></span>
+            <span class="wm-work-title">${escapeHtml(node.title)}</span>
+            <span class="wm-status-dot" style="background:${st.dot}" title="${st.label}"></span>
+          `
+          el.addEventListener('click', (event) => {
+            event.stopPropagation()
+            state.selected = node.id
+            render()
+          })
+          stage.appendChild(el)
+        }
+        for (const node of PEOPLE) {
+          const el = document.createElement('button')
+          el.type = 'button'
+          el.className = 'wm-node wm-person'
+          el.dataset.id = node.id
+          el.style.left = `${(node.x / 1000) * 100}%`
+          el.style.top = `${(node.y / 720) * 100}%`
+          el.setAttribute('aria-label', `${node.name}, ${linksOfPerson(node.id).length} initiatives`)
+          el.innerHTML = `
+            <span class="wm-avatar" style="background:${node.color}">
+              ${node.initials}
+              <span class="wm-person-count">${linksOfPerson(node.id).length}</span>
+            </span>
+            <span class="wm-person-name">${escapeHtml(node.name)}</span>
+          `
+          el.addEventListener('click', (event) => {
+            event.stopPropagation()
+            state.selected = node.id
+            render()
+          })
+          stage.appendChild(el)
+        }
+      }
+
+      function stagePoint(id) {
+        const el = stage.querySelector(`[data-id="${id}"]`)
+        const stageRect = stage.getBoundingClientRect()
+        const rect = el.getBoundingClientRect()
+        return {
+          x: ((rect.left + rect.width / 2 - stageRect.left) / stageRect.width) * 1000,
+          y: ((rect.top + (el.classList.contains('wm-person') ? 34 : rect.height / 2) - stageRect.top) / stageRect.height) * 720,
+        }
+      }
+
+      function drawEdges() {
+        edgesSvg.innerHTML = ''
+        const ns = 'http://www.w3.org/2000/svg'
+        LINKS.forEach((link, index) => {
+          const from = stagePoint(link.person)
+          const to = stagePoint(link.initiative)
+          const dx = to.x - from.x
+          const dy = to.y - from.y
+          const dist = Math.hypot(dx, dy) || 1
+          const sign = index % 2 === 0 ? 1 : -1
+          const cx = (from.x + to.x) / 2 + (-dy / dist) * dist * 0.085 * sign
+          const cy = (from.y + to.y) / 2 + (dx / dist) * dist * 0.085 * sign
+          const path = document.createElementNS(ns, 'path')
+          path.setAttribute('d', `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`)
+          path.setAttribute('class', 'wm-edge')
+          path.dataset.person = link.person
+          path.dataset.initiative = link.initiative
+          edgesSvg.appendChild(path)
+        })
+      }
+
+      function activeSet() {
+        const selected = byId.get(state.selected)
+        if (!selected) return new Set()
+        const active = new Set([selected.id])
+        if (selected.id.startsWith('p-')) {
+          for (const l of linksOfPerson(selected.id)) active.add(l.initiative)
+        } else {
+          for (const l of linksOfInitiative(selected.id)) active.add(l.person)
+        }
+        return active
+      }
+
+      function updateClasses() {
+        const query = state.search.trim().toLowerCase()
+        const active = activeSet()
+        const searchMatches = new Set()
+        if (query) {
+          for (const node of [...INITIATIVES, ...PEOPLE]) {
+            const text = node.name ? `${node.name} ${node.initials}` : node.title
+            if (text.toLowerCase().includes(query)) searchMatches.add(node.id)
+          }
+          // Searching a person's name also highlights the initiatives they work on.
+          const matchedPeople = new Set(
+            PEOPLE.filter((p) => p.name.toLowerCase().includes(query) || p.initials.toLowerCase().includes(query)).map((p) => p.id),
+          )
+          for (const p of matchedPeople) for (const l of linksOfPerson(p.id)) searchMatches.add(l.initiative)
+        }
+        const hasSelection = Boolean(byId.get(state.selected))
+        for (const el of stage.querySelectorAll('[data-id]')) {
+          const id = el.dataset.id
+          const matched = searchMatches.has(id)
+          el.classList.toggle('is-selected', id === state.selected)
+          el.classList.toggle('is-related', hasSelection && active.has(id) && id !== state.selected)
+          el.classList.toggle('is-match', Boolean(query) && matched)
+          el.classList.toggle('is-search-dim', Boolean(query) && !matched)
+          el.classList.toggle(
+            'is-dim',
+            ((hasSelection && !active.has(id)) || (Boolean(query) && !matched)) && id !== state.selected,
+          )
+          if (query && matched) el.classList.remove('is-dim', 'is-search-dim')
+        }
+        for (const path of edgesSvg.querySelectorAll('.wm-edge')) {
+          const from = path.dataset.person
+          const to = path.dataset.initiative
+          const touchesSelected = state.selected && (from === state.selected || to === state.selected)
+          const touchesSearch = Boolean(query) && (searchMatches.has(from) && searchMatches.has(to))
+          const isActive = Boolean(query) ? touchesSearch : Boolean(touchesSelected)
+          path.classList.toggle('is-active', Boolean(isActive))
+          path.classList.toggle('is-dim', (hasSelection || Boolean(query)) && !isActive)
+        }
+      }
+
+      function initiativeRow(initiative, link) {
+        const st = STATUS[initiative.status]
+        return `
+          <button type="button" class="wm-row-btn" data-select="${initiative.id}">
+            <span class="wm-status-dot" style="background:${st.dot}"></span>
+            <span class="wm-row-main">
+              <span class="wm-row-title">${escapeHtml(initiative.title)}</span>
+              ${link ? `<span class="wm-row-sub">${relationLabel(link)}</span>` : `<span class="wm-row-sub">${st.label}</span>`}
+            </span>
+          </button>
+        `
+      }
+
+      function personRow(person, link) {
+        return `
+          <button type="button" class="wm-row-btn" data-select="${person.id}">
+            <span class="wm-row-avatar" style="background:${person.color}">${person.initials}</span>
+            <span class="wm-row-main">
+              <span class="wm-row-title">${escapeHtml(person.name)}</span>
+              ${link ? `<span class="wm-row-sub">${relationLabel(link)}</span>` : ''}
+            </span>
+          </button>
+        `
+      }
+
+      function bindInspector() {
+        for (const btn of inspector.querySelectorAll('[data-select]')) {
+          btn.addEventListener('click', () => {
+            state.selected = btn.dataset.select
+            render()
+          })
+        }
+      }
+
+      function renderInspector() {
+        const selected = byId.get(state.selected)
+        if (!selected) {
+          inspector.innerHTML = `
+            <p class="wm-inspector-kicker">Board overview</p>
+            <div class="wm-inspector-empty">Select an initiative or a person to trace its links. Click empty space to return here.</div>
+            <div class="wm-section-title">Initiatives on this map <span>${INITIATIVES.length}</span></div>
+            <div class="wm-stack">${INITIATIVES.map((i) => initiativeRow(i, null)).join('')}</div>
+            <p class="wm-hint">A person is linked when they are assigned to an initiative or to a card that rolls up to it. Cards with no initiative parent are left off this map.</p>
+          `
+          bindInspector()
+          return
+        }
+
+        if (selected.id.startsWith('p-')) {
+          const initiatives = initiativesOfPerson(selected.id)
+          inspector.innerHTML = `
+            <p class="wm-inspector-kicker">Selected person</p>
+            <div class="wm-inspector-person">
+              <span class="wm-avatar" style="background:${selected.color}">${selected.initials}</span>
+              <div>
+                <h2 class="wm-inspector-name">${escapeHtml(selected.name)}</h2>
+                <p class="wm-inspector-sub">${initiatives.length} ${initiatives.length === 1 ? 'initiative' : 'initiatives'}</p>
+              </div>
+            </div>
+            <div class="wm-section-title">Initiatives <span>${initiatives.length}</span></div>
+            <div class="wm-stack">${initiatives.map((i) => initiativeRow(i, i.link)).join('')}</div>
+            <p class="wm-hint">Direct means assigned on the initiative itself; via cards means assigned to work that rolls up to it.</p>
+          `
+        } else {
+          const st = STATUS[selected.status]
+          const people = peopleOnInitiative(selected.id)
+          const direct = people.filter((p) => p.link.direct).length
+          const viaOnly = people.length - direct
+          inspector.innerHTML = `
+            <p class="wm-inspector-kicker">Selected initiative</p>
+            <h2 class="wm-inspector-name">${escapeHtml(selected.title)}</h2>
+            <div style="margin-top:7px"><span class="wm-status-pill" style="background:${st.soft}; color:${st.ink}"><span class="wm-status-dot" style="background:${st.dot}"></span>${st.label}</span></div>
+            <div class="wm-work-meta">
+              <div class="wm-meta-row"><span class="wm-meta-label">People</span><span class="wm-meta-value">${people.length}</span></div>
+              <div class="wm-meta-row"><span class="wm-meta-label">Links</span><span class="wm-meta-value">${direct} direct · ${viaOnly} via cards</span></div>
+            </div>
+            <div class="wm-section-title">People on this initiative <span>${people.length}</span></div>
+            <div class="wm-stack">${people.map((p) => personRow(p, p.link)).join('')}</div>
+            <p class="wm-hint">Only people working on this initiative, directly or through its cards, appear here.</p>
+          `
+        }
+        bindInspector()
+      }
+
+      function renderList() {
+        const query = state.search.trim().toLowerCase()
+        const personMatches = (person) => !query || `${person.name} ${person.initials}`.toLowerCase().includes(query)
+        const initiativeMatches = (initiative) => !query || initiative.title.toLowerCase().includes(query)
+        const groups = INITIATIVES.filter(
+          (initiative) => initiativeMatches(initiative) || linksOfInitiative(initiative.id).some((l) => personMatches(byId.get(l.person))),
+        )
+          .map((initiative) => {
+            const st = STATUS[initiative.status]
+            const initiativeHit = initiativeMatches(initiative) && Boolean(query)
+            const people = linksOfInitiative(initiative.id)
+              .map((l) => ({ ...byId.get(l.person), link: l }))
+              .filter((person) => !query || initiativeHit || personMatches(person))
+            return `
+              <article class="wm-list-group">
+                <div class="wm-list-group-head">
+                  <span class="wm-status-dot" style="background:${st.dot}"></span>
+                  <div>
+                    <div class="wm-list-group-name">${escapeHtml(initiative.title)}</div>
+                    <div class="wm-list-group-sub">${st.label} · ${linksOfInitiative(initiative.id).length} ${linksOfInitiative(initiative.id).length === 1 ? 'person' : 'people'}</div>
+                  </div>
+                </div>
+                ${
+                  people.length
+                    ? people
+                        .map(
+                          (person) => `
+                            <div class="wm-list-person">
+                              <span class="wm-row-avatar" style="background:${person.color}">${person.initials}</span>
+                              <span>${escapeHtml(person.name)}</span>
+                              <small>${relationLabel(person.link)}</small>
+                            </div>
+                          `,
+                        )
+                        .join('')
+                    : '<div class="wm-list-person"><span>No person matches this search.</span></div>'
+                }
+              </article>
+            `
+          })
+          .join('')
+        listCard.innerHTML = groups
+          ? `<div class="wm-list-grid">${groups}</div><p class="wm-hint">${INITIATIVES.length} initiatives · ${PEOPLE.length} people · ${LINKS.length} connections · cards abstracted into their initiatives · read-only.</p>`
+          : '<p class="wm-empty">No initiatives or people match this search.</p>'
+      }
+
+      function render() {
+        updateClasses()
+        renderInspector()
+        if (state.view === 'list') renderList()
+        const listActive = state.view === 'list'
+        mapCard.hidden = listActive
+        inspector.hidden = listActive
+        listCard.hidden = !listActive
+        searchClear.classList.toggle('is-visible', searchInput.value.length > 0)
+      }
+
+      function refreshEdges() {
+        requestAnimationFrame(() => {
+          drawEdges()
+          updateClasses()
+        })
+      }
+
+      buildNodes()
+      drawEdges()
+      render()
+      refreshEdges()
+      window.addEventListener('resize', refreshEdges)
+
+      stage.addEventListener('click', (event) => {
+        if (event.target.closest('[data-id]')) return
+        state.selected = null
+        render()
+      })
+
+      searchInput.addEventListener('input', () => {
+        state.search = searchInput.value
+        render()
+      })
+      searchInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          searchInput.value = ''
+          state.search = ''
+          render()
+          return
+        }
+        if (event.key === 'Enter') {
+          const q = state.search.trim().toLowerCase()
+          if (!q) return
+          const match = [...PEOPLE, ...INITIATIVES].find((n) => (n.name ?? n.title).toLowerCase().includes(q))
+          if (match) {
+            state.selected = match.id
+            render()
+          }
+        }
+      })
+      searchClear.addEventListener('click', () => {
+        searchInput.value = ''
+        state.search = ''
+        render()
+        searchInput.focus()
+      })
+
+      for (const button of document.querySelectorAll('[data-view]')) {
+        button.addEventListener('click', () => {
+          state.view = button.dataset.view
+          for (const b of document.querySelectorAll('[data-view]')) {
+            b.classList.toggle('is-active', b === button)
+            b.setAttribute('aria-pressed', String(b === button))
+          }
+          render()
+          if (state.view === 'map') refreshEdges()
+        })
+      }
+    </script>
+  </body>
+</html>

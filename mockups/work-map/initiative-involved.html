@@ -1,0 +1,1204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Initiative relationships — design mockup</title>
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      :root {
+        --ink: #0f172a;
+        --body: #1e293b;
+        --muted: #64748b;
+        --line: #e2e8f0;
+        --line-strong: #cbd5e1;
+        --ground: #e9eef5;
+        --surface: #ffffff;
+        --indigo: #4f46e5;
+        --indigo-soft: #eef2ff;
+        --indigo-line: #c7d2fe;
+        --font:
+          ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--ground);
+        color: var(--body);
+        font-family: var(--font);
+        font-size: 12px;
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+      }
+
+      .mock-app {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        min-height: 720px;
+        background: var(--ground);
+      }
+
+      /* ---------------- App top bar ---------------- */
+      .topbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        flex: none;
+        padding: 4px 12px;
+        border-bottom: 1px solid var(--line-strong);
+        background: #f1f5f9;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+        color: #334155;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+      }
+      .brandmark {
+        display: grid;
+        grid-template-columns: repeat(3, 4px);
+        gap: 2px;
+        align-items: end;
+        width: 24px;
+        height: 24px;
+        padding: 5px;
+        border-radius: 7px;
+        background: #111827;
+      }
+      .brandmark i {
+        display: block;
+        border-radius: 2px;
+        background: #93c5fd;
+      }
+      .brandmark i:nth-child(1) {
+        height: 7px;
+      }
+      .brandmark i:nth-child(2) {
+        height: 13px;
+        background: #34d399;
+      }
+      .brandmark i:nth-child(3) {
+        height: 10px;
+      }
+      .brandname {
+        color: #0f172a;
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .board-switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+        padding: 5px 8px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        color: #1e293b;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .band {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 5px;
+        padding: 2px 5px;
+        background: #047857;
+        color: white;
+        font-size: 9px;
+        font-weight: 750;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        flex: 1;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .nav::-webkit-scrollbar {
+        display: none;
+      }
+      .nav-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex: none;
+        padding: 5px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--surface);
+        color: #475569;
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .nav-item svg {
+        width: 13px;
+        height: 13px;
+      }
+      .nav-item.is-active {
+        border-color: var(--indigo-line);
+        background: var(--indigo-soft);
+        color: #4338ca;
+        font-weight: 650;
+      }
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+        margin-left: auto;
+      }
+      .icon-btn {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        color: #475569;
+      }
+      .top-search {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 230px;
+        flex: none;
+        padding: 7px 8px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        color: #94a3b8;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .top-search kbd {
+        margin-left: auto;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 4px;
+        color: #64748b;
+        font-size: 9px;
+        white-space: nowrap;
+      }
+      .top-avatar {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: #1e293b;
+        color: white;
+        font-size: 9px;
+        font-weight: 750;
+      }
+
+      /* ---------------- Workspace: board + drawer ---------------- */
+      .workspace {
+        display: flex;
+        min-height: 0;
+        flex: 1;
+      }
+      .board {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        flex: 1;
+        background: #f1f5f9;
+      }
+      .board-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+        color: #64748b;
+        font-size: 11px;
+      }
+      .board-bar-title {
+        color: #334155;
+        font-size: 13px;
+        font-weight: 650;
+      }
+      .chip-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 9px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        color: #475569;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .chip-btn.is-primary {
+        border-color: #4338ca;
+        background: #4338ca;
+        color: white;
+        font-weight: 600;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .board-cols {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        min-height: 0;
+        flex: 1;
+        padding: 12px 14px 20px;
+        overflow: hidden;
+      }
+      .lane-col {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      .lane-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 2px 4px;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .lane-head span {
+        color: #94a3b8;
+        font-weight: 600;
+        letter-spacing: 0;
+      }
+      .ghost-card {
+        padding: 8px 9px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.82);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+      }
+      .ghost-top {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin-bottom: 5px;
+        color: #94a3b8;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      .ghost-mark {
+        width: 7px;
+        height: 7px;
+        border-radius: 2px;
+        background: #cbd5e1;
+      }
+      .ghost-card p {
+        margin: 0;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      .ghost-card.is-highlighted {
+        border-color: #c7d2fe;
+        background: #f8faff;
+        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.12);
+      }
+      .ghost-card.is-highlighted .ghost-mark {
+        background: #818cf8;
+      }
+      .ghost-card.is-highlighted p {
+        color: #3730a3;
+      }
+      .ghost-meta {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 7px;
+      }
+      .ghost-dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 999px;
+        background: #e2e8f0;
+      }
+
+      /* ---------------- Drawer ---------------- */
+      .drawer {
+        display: flex;
+        flex-direction: column;
+        width: 460px;
+        max-width: 100vw;
+        flex: none;
+        min-height: 0;
+        border-left: 1px solid var(--line-strong);
+        background: var(--surface);
+        box-shadow: -10px 0 24px -14px rgba(15, 23, 42, 0.25);
+        color: var(--body);
+      }
+      .drawer-head {
+        flex: none;
+        padding: 12px 16px 0;
+        background: var(--surface);
+      }
+      .drawer-utility {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .type-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: #f5f3ff;
+        color: #6d28d9;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      .drawer-tool {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 8px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        color: #475569;
+        font-size: 10px;
+        font-weight: 550;
+      }
+      .drawer-tool.icon-only {
+        width: 26px;
+        padding: 0;
+        justify-content: center;
+        border-color: transparent;
+      }
+      .drawer-title-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 9px;
+      }
+      .drawer-title {
+        margin: 0;
+        flex: 1;
+        color: var(--ink);
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.25;
+      }
+      .block-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex: none;
+        padding: 5px 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        color: #475569;
+        font-size: 11px;
+        font-weight: 550;
+      }
+      .drawer-tabs {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-top: 12px;
+        padding: 2px;
+        border-radius: 9px;
+        background: #f1f5f9;
+      }
+      .drawer-tab {
+        flex: 1;
+        padding: 6px 4px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 550;
+        white-space: nowrap;
+      }
+      .drawer-tab.is-active {
+        background: var(--surface);
+        color: #4f46e5;
+        font-weight: 650;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+      }
+      .drawer-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 16px;
+        scrollbar-gutter: stable;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      /* ---------------- Shared section header ---------------- */
+      .sec-head {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 24px;
+        margin-bottom: 8px;
+      }
+      .sec-head h3 {
+        margin: 0;
+        flex: none;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.075em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .sec-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        min-width: 18px;
+        height: 16px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #64748b;
+        font-size: 9px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .sec-aside {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        color: #64748b;
+        font-size: 10px;
+      }
+      .sec-aside > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sec-toggle {
+        display: inline-flex;
+        padding: 1px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #f8fafc;
+      }
+      .sec-toggle button {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 21px;
+        padding: 0 6px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .sec-toggle button.is-active {
+        background: var(--surface);
+        color: #4338ca;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+      }
+      .sec-toggle svg {
+        width: 11px;
+        height: 11px;
+      }
+
+      /* ---------------- Progress below ---------------- */
+      .progress-card {
+        padding: 11px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+      }
+      .progress-top {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+      }
+      .progress-percent {
+        color: var(--ink);
+        font-size: 16px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .progress-sub {
+        color: #64748b;
+        font-size: 11px;
+      }
+      .progress-bar {
+        display: flex;
+        height: 6px;
+        margin-top: 9px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #e2e8f0;
+      }
+      .progress-bar i {
+        display: block;
+        height: 100%;
+      }
+      .progress-stages {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        margin-top: 9px;
+        text-align: center;
+      }
+      .progress-stages strong {
+        display: block;
+        color: #334155;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .progress-stages span {
+        display: block;
+        margin-top: 1px;
+        color: #64748b;
+        font-size: 9px;
+        white-space: nowrap;
+      }
+
+      /* ---------------- Breaks down into rows ---------------- */
+      .child-list {
+        display: grid;
+        gap: 5px;
+      }
+      .child-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 7px 9px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--surface);
+        transition:
+          border-color 0.14s,
+          background 0.14s,
+          box-shadow 0.14s;
+        cursor: pointer;
+      }
+      .child-row:hover,
+      .child-row.is-linked {
+        border-color: #c7d2fe;
+        background: #f8faff;
+      }
+      .child-row.is-selected {
+        border-color: #818cf8;
+        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.14);
+      }
+      .child-main {
+        min-width: 0;
+        flex: 1;
+      }
+      .child-title {
+        display: block;
+        overflow: hidden;
+        color: #334155;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .child-meta {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 3px;
+        color: #64748b;
+        font-size: 9px;
+        line-height: 1.2;
+      }
+      .child-meta .kind {
+        color: #64748b;
+      }
+      .status-dot {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        flex: none;
+        border-radius: 999px;
+        background: #64748b;
+      }
+      .avatar-stack {
+        display: inline-flex;
+        align-items: center;
+      }
+      .avatar-stack .mini-avatar + .mini-avatar {
+        margin-left: -4px;
+      }
+      .mini-avatar {
+        display: inline-grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        flex: none;
+        border: 1.5px solid #fff;
+        border-radius: 999px;
+        color: white;
+        font-size: 6.5px;
+        font-weight: 750;
+        letter-spacing: 0.01em;
+      }
+      .unassigned-label {
+        color: #94a3b8;
+        font-style: italic;
+      }
+      .child-row .row-edge {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        margin-top: 2px;
+        color: #cbd5e1;
+      }
+      .child-row:hover .row-edge {
+        color: #818cf8;
+      }
+
+      /* ---------------- Everyone involved ---------------- */
+      .involved-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+      }
+      .involved-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        padding: 9px 11px;
+        border-top: 1px solid var(--line);
+      }
+      .involved-row:first-child {
+        border-top: 0;
+      }
+      .involved-row .mini-avatar {
+        width: 26px;
+        height: 26px;
+        border: 0;
+        font-size: 8.5px;
+        box-shadow: 0 0 0 1px #cbd5e1;
+      }
+      .involved-row-main {
+        min-width: 0;
+        flex: 1;
+      }
+      .involved-row-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 26px;
+      }
+      .involved-row-name {
+        color: #1e293b;
+        font-size: 11.5px;
+        font-weight: 650;
+      }
+      .involved-row-tag {
+        padding: 1px 5px;
+        border-radius: 999px;
+        font-size: 8.5px;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .involved-row-tag.is-direct {
+        background: #eef2ff;
+        color: #4338ca;
+      }
+      .involved-row-tag.is-via {
+        background: #f1f5f9;
+        color: #64748b;
+      }
+      .involved-row-cards {
+        display: grid;
+        gap: 3px;
+        margin: 1px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .involved-card-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        color: #475569;
+        font-size: 10.5px;
+        line-height: 1.4;
+      }
+      .involved-card-line .status-dot {
+        width: 5px;
+        height: 5px;
+      }
+      .involved-card-line span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .involved-row.is-unassigned {
+        background: #fbfdff;
+      }
+      .involved-row.is-unassigned .involved-row-name {
+        color: #64748b;
+        font-weight: 600;
+      }
+      .unassigned-mark {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        flex: none;
+        border: 1px dashed #cbd5e1;
+        border-radius: 999px;
+        color: #94a3b8;
+      }
+      .unassigned-mark svg {
+        width: 13px;
+        height: 13px;
+      }
+
+      /* ---------------- Preview navigation ---------------- */
+      .mock-link {
+        position: fixed;
+        left: 12px;
+        bottom: 12px;
+        z-index: 50;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 9px;
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.9);
+        color: #475569;
+        font-size: 10px;
+        font-weight: 600;
+        text-decoration: none;
+        box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.3);
+        backdrop-filter: blur(4px);
+      }
+      .mock-link:hover {
+        color: #4338ca;
+        border-color: #c7d2fe;
+      }
+
+      @media (max-width: 980px) {
+        .board {
+          display: none;
+        }
+        .drawer {
+          width: 100%;
+          border-left: 0;
+          box-shadow: none;
+        }
+      }
+
+      @media (max-width: 480px) {
+        .mock-link {
+          display: none;
+        }
+        .drawer-body {
+          padding: 12px;
+        }
+        .drawer-head {
+          padding-left: 12px;
+          padding-right: 12px;
+        }
+        .drawer-tab {
+          font-size: 10px;
+        }
+        .top-search,
+        .brandname,
+        .nav-item:not(.is-active) {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mock-app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brandmark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="brandname">Kanban Toolkit</span>
+        </div>
+        <div class="board-switch">
+          <span class="band">Team</span>
+          <span>Team Atlas</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </div>
+        <nav class="nav" aria-label="Board navigation">
+          <span class="nav-item is-active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="5" height="16" rx="1" /><rect x="10" y="4" width="5" height="10" rx="1" /><rect x="17" y="4" width="4" height="13" rx="1" /></svg>Board</span>
+          <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 21V9" /></svg>Dashboard</span>
+          <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4v16h16" /><path d="M8 8h8M8 12h5" /></svg>Timeline</span>
+          <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></svg>Planning</span>
+          <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 17 6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>Flow</span>
+          <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="8" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="m8.4 6.6 7.2 1M7.4 8.2l3.5 7.6M16.5 10l-3.3 5.7" /></svg>Work map</span>
+          <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11h14V8M10 12h4" /></svg>Archive</span>
+          <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Search</span>
+        </nav>
+        <div class="top-actions">
+          <span class="icon-btn" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.3 21a2 2 0 0 0 3.4 0" /><path d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8a6 6 0 0 0-12 0c0 4.5-1.4 6-2.7 7.3" /></svg>
+          </span>
+          <span class="top-search">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            Search the workspace…<kbd>Ctrl K</kbd>
+          </span>
+          <span class="top-avatar">MB</span>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <main class="board" aria-hidden="true">
+          <div class="board-bar">
+            <span class="board-bar-title">Board</span>
+            <span class="chip-btn">Filters</span>
+            <span class="spacer"></span>
+            <span class="chip-btn is-primary">+ Card</span>
+            <span class="chip-btn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" /></svg>Initiative</span>
+            <span class="chip-btn">Edit layout</span>
+          </div>
+          <div class="board-cols">
+            <div class="lane-col">
+              <div class="lane-head">Backlog <span>2</span></div>
+              <div class="ghost-card"><div class="ghost-top"><span class="ghost-mark"></span>Story</div><p>Split the pricing experiment framework</p><div class="ghost-meta"><span class="ghost-dot"></span></div></div>
+              <div class="ghost-card"><div class="ghost-top"><span class="ghost-mark"></span>Story</div><p>Instrument the trial funnel</p><div class="ghost-meta"><span class="ghost-dot"></span><span class="ghost-dot"></span></div></div>
+            </div>
+            <div class="lane-col">
+              <div class="lane-head">Not started <span>2</span></div>
+              <div class="ghost-card is-highlighted"><div class="ghost-top"><span class="ghost-mark"></span>Task</div><p>Retire the legacy coupon service</p><div class="ghost-meta"><span class="ghost-dot"></span></div></div>
+              <div class="ghost-card is-highlighted"><div class="ghost-top"><span class="ghost-mark"></span>Story</div><p>Migrate invoice numbering</p><div class="ghost-meta"><span class="ghost-dot"></span><span class="ghost-dot"></span></div></div>
+            </div>
+            <div class="lane-col">
+              <div class="lane-head">In progress <span>2</span></div>
+              <div class="ghost-card"><div class="ghost-top"><span class="ghost-mark"></span>Story</div><p>Rebuild the signup form</p><div class="ghost-meta"><span class="ghost-dot"></span></div></div>
+              <div class="ghost-card is-highlighted"><div class="ghost-top"><span class="ghost-mark"></span>Story</div><p>Payment retries on soft decline</p><div class="ghost-meta"><span class="ghost-dot"></span><span class="ghost-dot"></span></div></div>
+            </div>
+            <div class="lane-col">
+              <div class="lane-head">Done <span>1</span></div>
+              <div class="ghost-card"><div class="ghost-top"><span class="ghost-mark"></span>Story</div><p>Design the signup screens</p><div class="ghost-meta"><span class="ghost-dot"></span></div></div>
+            </div>
+          </div>
+        </main>
+
+        <aside class="drawer" aria-label="Initiative details: Billing migration">
+          <div class="drawer-head">
+            <div class="drawer-utility">
+              <span class="type-chip">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>
+                Initiative
+              </span>
+              <span class="spacer"></span>
+              <span class="drawer-tool icon-only" title="Watch this initiative">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a2 2 0 0 0 3.4 0" /></svg>
+              </span>
+              <span class="drawer-tool">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" /></svg>
+                Connections
+              </span>
+              <span class="drawer-tool icon-only" title="More">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>
+              </span>
+              <span class="drawer-tool icon-only" title="Close">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </span>
+            </div>
+            <div class="drawer-title-row">
+              <h2 class="drawer-title">Billing migration</h2>
+              <span class="block-btn">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+                Mark blocked
+              </span>
+            </div>
+            <div class="drawer-tabs" role="tablist" aria-label="Initiative views">
+              <button type="button" class="drawer-tab" role="tab" aria-selected="false">Overview</button>
+              <button type="button" class="drawer-tab" role="tab" aria-selected="false">Comments</button>
+              <button type="button" class="drawer-tab is-active" role="tab" aria-selected="true">Relationships</button>
+              <button type="button" class="drawer-tab" role="tab" aria-selected="false">Flow &amp; History</button>
+            </div>
+          </div>
+
+          <div class="drawer-body" id="drawer-body">
+            <section aria-label="Progress below">
+              <div class="sec-head">
+                <h3>Progress below</h3>
+              </div>
+              <div class="progress-card">
+                <div class="progress-top">
+                  <span class="progress-percent">20%</span>
+                  <span class="progress-sub">1 of 5 done</span>
+                </div>
+                <div class="progress-bar" aria-hidden="true">
+                  <i style="width: 20%; background: #10b981"></i>
+                  <i style="width: 40%; background: #8b5cf6"></i>
+                  <i style="width: 20%; background: #38bdf8"></i>
+                  <i style="width: 20%; background: #cbd5e1"></i>
+                </div>
+                <div class="progress-stages">
+                  <div><strong>1</strong><span>Backlog</span></div>
+                  <div><strong>1</strong><span>Not started</span></div>
+                  <div><strong>2</strong><span>In progress</span></div>
+                  <div><strong>1</strong><span>Done</span></div>
+                </div>
+              </div>
+            </section>
+
+            <section aria-label="Breaks down into" id="children-section">
+              <div class="sec-head">
+                <h3>Breaks down into</h3>
+                <span class="sec-count">5</span>
+                <span class="sec-aside">1 of 5 done</span>
+              </div>
+              <div class="child-list" id="child-list"></div>
+            </section>
+
+            <section aria-label="Everyone involved" id="involved-section">
+              <div class="sec-head">
+                <h3>Everyone involved</h3>
+                <span class="sec-count" id="involved-count">4</span>
+                <span class="sec-aside">Direct or via cards</span>
+              </div>
+              <ul class="involved-list" id="involved-list"></ul>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <a class="mock-link" href="index.html">← Team work map mockup</a>
+
+    <script>
+      const STATUS = {
+        backlog: { label: 'Backlog', dot: '#64748b', soft: '#f8fafc', line: '#cbd5e1', ink: '#475569' },
+        notStarted: { label: 'Not started', dot: '#0284c7', soft: '#eff6ff', line: '#bfdbfe', ink: '#0369a1' },
+        inProgress: { label: 'In progress', dot: '#7c3aed', soft: '#f5f3ff', line: '#ddd6fe', ink: '#6d28d9' },
+        done: { label: 'Done', dot: '#059669', soft: '#ecfdf5', line: '#a7f3d0', ink: '#047857' },
+      }
+
+      const PEOPLE = [
+        { id: 'p-diego', name: 'Diego Santos', initials: 'DS', color: '#6d28d9' },
+        { id: 'p-riley', name: 'Riley Kim', initials: 'RK', color: '#0f766e' },
+        { id: 'p-maya', name: 'Maya Blake', initials: 'MB', color: '#1e293b' },
+        { id: 'p-lena', name: 'Lena Moreau', initials: 'LM', color: '#b45309' },
+      ]
+
+      const INITIATIVE = {
+        id: 'init-billing',
+        title: 'Billing migration',
+        status: 'inProgress',
+        direct: ['p-diego'],
+      }
+
+      const CARDS = [
+        {
+          id: 'card-coupon',
+          title: 'Retire the legacy coupon service',
+          kind: 'Task',
+          status: 'notStarted',
+          assignees: ['p-diego'],
+        },
+        {
+          id: 'card-invoice',
+          title: 'Migrate invoice numbering',
+          kind: 'User story',
+          status: 'notStarted',
+          assignees: ['p-riley', 'p-maya'],
+        },
+        {
+          id: 'card-payment',
+          title: 'Payment retries on soft decline',
+          kind: 'User story',
+          status: 'inProgress',
+          assignees: ['p-diego', 'p-maya'],
+        },
+        {
+          id: 'card-cache',
+          title: 'Cache the pricing catalogue',
+          kind: 'Task',
+          status: 'inProgress',
+          assignees: [],
+        },
+        {
+          id: 'card-usage',
+          title: 'Add usage-based billing events',
+          kind: 'User story',
+          status: 'backlog',
+          assignees: ['p-diego', 'p-lena'],
+        },
+      ]
+
+      const personById = new Map(PEOPLE.map((p) => [p.id, p]))
+      const cardById = new Map(CARDS.map((c) => [c.id, c]))
+
+      const childList = document.getElementById('child-list')
+      const involvedList = document.getElementById('involved-list')
+      const involvedCount = document.getElementById('involved-count')
+
+      function escapeHtml(value) {
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      function avatar(person) {
+        return `<span class="mini-avatar" style="background:${person.color}" title="${escapeHtml(person.name)}">${person.initials}</span>`
+      }
+
+      function assignedPeople(card) {
+        return card.assignees.map((id) => personById.get(id)).filter(Boolean)
+      }
+
+      function cardsOfPerson(personId) {
+        return CARDS.filter((card) => card.assignees.includes(personId))
+      }
+
+      function isDirect(personId) {
+        return INITIATIVE.direct.includes(personId)
+      }
+
+      function renderChildRows() {
+        childList.innerHTML = CARDS.map((card) => {
+          const st = STATUS[card.status]
+          const people = assignedPeople(card)
+          return `
+            <div class="child-row" data-child-card="${card.id}">
+              <span class="status-dot" style="background:${st.dot}" title="${st.label}"></span>
+              <span class="child-main">
+                <span class="child-title">${escapeHtml(card.title)}</span>
+                <span class="child-meta">
+                  <span class="kind">${escapeHtml(card.kind)}</span>
+                  ${
+                    people.length
+                      ? `<span class="avatar-stack">${people.map((p) => avatar(p)).join('')}</span><span>${people.length === 1 ? people[0].name : `${people.length} people`}</span>`
+                      : '<span class="unassigned-label">Unassigned</span>'
+                  }
+                </span>
+              </span>
+            </div>
+          `
+        }).join('')
+      }
+
+      function renderInvolved() {
+        const involvedPeople = PEOPLE.filter(
+          (person) => isDirect(person.id) || cardsOfPerson(person.id).length > 0,
+        )
+        involvedCount.textContent = String(involvedPeople.length)
+
+        const peopleRows = involvedPeople
+          .map((person) => {
+            const cards = cardsOfPerson(person.id)
+            const direct = isDirect(person.id)
+            return `
+              <li class="involved-row">
+                ${avatar(person)}
+                <div class="involved-row-main">
+                  <div class="involved-row-head">
+                    <span class="involved-row-name">${escapeHtml(person.name)}</span>
+                    <span class="involved-row-tag ${direct ? 'is-direct' : 'is-via'}">${direct ? 'Direct' : 'Via cards'}</span>
+                  </div>
+                  <ul class="involved-row-cards">
+                    ${cards
+                      .map(
+                        (card) => `
+                          <li class="involved-card-line">
+                            <span class="status-dot" style="background:${STATUS[card.status].dot}"></span>
+                            <span>${escapeHtml(card.title)}</span>
+                          </li>
+                        `,
+                      )
+                      .join('')}
+                  </ul>
+                </div>
+              </li>
+            `
+          })
+          .join('')
+
+        const unassigned = CARDS.filter((card) => card.assignees.length === 0)
+        const unassignedRows = unassigned.length
+          ? `
+            <li class="involved-row is-unassigned">
+              <span class="unassigned-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+              </span>
+              <div class="involved-row-main">
+                <div class="involved-row-head">
+                  <span class="involved-row-name">Unassigned</span>
+                </div>
+                <ul class="involved-row-cards">
+                  ${unassigned
+                    .map(
+                      (card) => `
+                        <li class="involved-card-line">
+                          <span class="status-dot" style="background:${STATUS[card.status].dot}"></span>
+                          <span>${escapeHtml(card.title)}</span>
+                        </li>
+                      `,
+                    )
+                    .join('')}
+                </ul>
+              </div>
+            </li>
+          `
+          : ''
+
+        involvedList.innerHTML = peopleRows + unassignedRows
+      }
+
+      renderChildRows()
+      renderInvolved()
+    </script>
+  </body>
+</html>
