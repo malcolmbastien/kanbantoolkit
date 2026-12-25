@@ -10,7 +10,7 @@ is measured, how, and the decisions that follow.
   screen that quietly doubles is visible without becoming a second ceiling. The measured first
   download fell from **226.4 KB** to **220.2 KB** after the connections overlay, column-properties
   popover and stress-board generator were split off the entry path, and later board affordances
-  took it to **221.6 KB** (the Work map is a lazy 38 KB chunk). A raise is a deliberate edit to the comment in
+  took it to **221.9 KB** (the Work map is a lazy 39 KB chunk). A raise is a deliberate edit to the comment in
   `scripts/bundle-size.mjs`, with a reason.
 - **A 1,000-card board.** `e2e/detail.spec.ts` loads the stress board at Mini and expects more than
   800 tiles to draw without windowing. It is a usability floor, not a timing benchmark.

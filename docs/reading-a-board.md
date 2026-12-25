@@ -27,6 +27,11 @@ columns beneath it.
 
 A column can be **split** into named cells, arranged in columns or rows. Every cell stays in the
 stage of the column it came from. The top-level columns themselves are not added, removed or reordered.
+Every top-level column header wears its stage tint, whether it is a leaf or a split container. The
+cell that holds a nested split reads as a group — a columns or rows layout glyph and a slightly
+deeper tint of the same stage — while a nested leaf cell keeps the solid cell header. Only leaf
+cells take cards: a container header shows the no-drop cursor and offers no gap, while a card lands
+in any leaf cell at any nesting depth.
 
 A column's share of the row follows how many leaf columns sit **side by side** in it: a split into
 columns adds its cells together, while a split into rows takes its widest row, because the rows
@@ -179,9 +184,10 @@ there is no Work map table, field, migration or saved layout.
   connected to. Selecting a person or initiative lights its connections and recedes the rest; the
   inspector lists a person's initiatives or an initiative's people, and a selected initiative's
   **Open initiative** action opens its full item drawer beside the map without losing the selection
-  or the Work map reading. The graph can be panned by
-  dragging, zoomed by wheel, pinch or the zoom buttons, and fit back to the surface; transitions
-  are dropped under reduced motion.
+  or the Work map reading. The graph can be panned by dragging — including a right-button drag from
+  anywhere on the canvas, even over a node — zoomed by wheel, pinch or the zoom buttons, and fit
+  back to the surface; while a pointer pan or pinch is in progress the map follows the pointer
+  directly, without easing, and transitions are dropped under reduced motion.
 - **List** is the equivalent reading grouped by initiative, with the people on each and their
   allocation counts. It carries the same search, selection and inspector, and it is the default on
   a phone; **Map** remains one tap away. On a phone the view sits in **More**, and the map keeps a

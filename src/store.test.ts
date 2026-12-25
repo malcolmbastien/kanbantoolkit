@@ -2130,6 +2130,25 @@ describe('store actions', () => {
     expect(placementsInOrder(s().placements, done.id).map((p) => p.itemId)[0]).toBe('st-email')
   })
 
+  it('a cross-lane move with an index lands there without a second position write', () => {
+    s().selectBoard('b-atlas')
+    const dev = laneByName('b-atlas', 'Dev')
+    const done = laneByName('b-atlas', 'Done')
+    s().moveCard('st-email', 'b-atlas', dev.id)
+    s().moveCard('st-sso', 'b-atlas', dev.id)
+    expect(placementsInOrder(s().placements, dev.id).map((p) => p.itemId)).toEqual([
+      'st-signup-form',
+      'st-email',
+      'st-sso',
+    ])
+
+    const item = s().items.find((i) => i.id === 'st-email')!
+    const logLength = item.log?.length ?? 0
+    expect(s().moveCard('st-email', 'b-atlas', done.id, { index: 0 })).toBe(true)
+    expect(placementsInOrder(s().placements, done.id).map((p) => p.itemId)[0]).toBe('st-email')
+    expect(s().items.find((i) => i.id === 'st-email')!.log?.length).toBe(logLength + 1)
+  })
+
   it('a bulk move keeps the selection in its relative order', () => {
     // Bulk move acts on the current board, so the test has to be on it.
     s().selectBoard('b-atlas')

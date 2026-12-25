@@ -13,6 +13,7 @@ import { movedEntry } from '@/domain/move'
 import { decompositionParent, descendants, isComplete } from '@/domain/derive'
 import { referencedUserIds } from '@/domain/references'
 import type { BoardActivityEvent, FlowState, Item, ItemLogEntry, Lane, Placement } from '@/domain/types'
+import { postBoardActivity } from '@/lib/history'
 import { uid as makeUid } from '@/lib/utils'
 import type { Store } from '../store'
 import { currentAuthor } from './author'
@@ -38,6 +39,34 @@ export function raisedWarning(before: number, after: number): string {
 }
 
 /**
+ * Fold one board event into the activity stream: coalesce a card update with the previous update
+ * for the same card, board and actor inside a short window, keeping the earlier event's id so a
+ * server retry updates the same row. Pure, so the move and place paths can include the new stream
+ * in the same store write as the placement instead of causing a second render and persist.
+ */
+export function mergeBoardActivity(
+  current: BoardActivityEvent[],
+  event: BoardActivityEvent,
+): { next: BoardActivityEvent[]; written: BoardActivityEvent } {
+  const previous =
+    event.kind === 'card.updated'
+      ? [...current].reverse().find(
+          (entry) =>
+            entry.kind === 'card.updated' &&
+            entry.boardId === event.boardId &&
+            entry.itemId === event.itemId &&
+            entry.actorId === event.actorId &&
+            event.at - entry.at < 30_000,
+        )
+      : undefined
+  const written = previous ? { ...event, id: previous.id } : event
+  const next = previous
+    ? current.map((entry) => (entry.id === previous.id ? written : entry))
+    : [...current, written]
+  return { next, written }
+}
+
+/**
  * Put a card at a position in a lane: before a card, after a card, or at the end. The lane
  * is renumbered to a clean 0..n-1 as it lands, so a lane that predates rank ends up ordered
  * rather than keeping whatever numbers happened to be there.
@@ -59,6 +88,9 @@ export function placeCard(
   const rankById = new Map(ordered.map((p, i) => [p.id, i]))
   const stage = effectiveStage(state.lanes, laneId)
   const now = Date.now()
+  const activity = record
+    ? mergeBoardActivity(state.boardActivity ?? [], activityEvent(moving.boardId, 'card.updated', moving.itemId))
+    : undefined
   set({
     placements: state.placements.map((p) => {
       if (p.id === moving.id) {
@@ -84,8 +116,9 @@ export function placeCard(
             return record ? { ...next, updatedAt: now } : next
           })
         : state.items,
+    ...(activity ? { boardActivity: activity.next } : {}),
   })
-  if (record) storeApi().getState().appendBoardActivity(activityEvent(moving.boardId, 'card.updated', moving.itemId))
+  if (activity) void postBoardActivity(activity.written)
 }
 
 /**

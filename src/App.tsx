@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BoardView } from './components/BoardView'
 import { StorageBanner } from './components/StorageBanner'
 import { QuarantineBanner } from './components/QuarantineBanner'
@@ -99,13 +99,20 @@ export default function App() {
   const runAutoArchive = useStore((s) => s.runAutoArchive)
   const lanes = useStore((s) => s.lanes)
   const flows = useStore((s) => s.flows)
-  const placements = useStore((s) => s.placements)
-  const draft = useStore((s) => s.draft)
   // Whether the open design differs from the board it was drafted from — the bar's Save reads
-  // it, so it is compared only when a design slice is replaced, not on every render.
-  const editChanged = useMemo(
-    () => draftChanged(draft, { boards, flows, lanes, placements, boardId }),
-    [draft, boards, flows, lanes, placements, boardId],
+  // it, so it is compared only when a design slice is replaced, not on every render. Selecting
+  // the answer itself keeps a card move (a placements change with no draft open) from redrawing
+  // the whole app around the board.
+  const editChanged = useStore((s) =>
+    s.draft
+      ? draftChanged(s.draft, {
+          boards: s.boards,
+          flows: s.flows,
+          lanes: s.lanes,
+          placements: s.placements,
+          boardId: s.boardId,
+        })
+      : false,
   )
   const issueTypes = useStore((s) => s.issueTypes)
 
@@ -173,6 +180,7 @@ export default function App() {
       const target = e.target as HTMLElement | null
       if (
         target?.closest('[data-card-id]') ||
+        target?.closest('[data-today-item]') ||
         target?.closest('[data-item-row]') ||
         target?.closest('[data-bulk-actions]') ||
         target?.closest('[data-bulk-menu]') ||

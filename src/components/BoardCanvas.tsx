@@ -170,13 +170,15 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
   const dragRef = useRef({ onMove, boardId, moveCardToIndex, effectiveLane })
   dragRef.current = { onMove, boardId, moveCardToIndex, effectiveLane }
   const dropCardAt = useCallback((itemId: string, laneId: string, index: number) => {
-    // Changing lane goes through the move seam first — that is the path a board's WIP policy
+    // Changing lane goes through the move seam once — that is the path a board's WIP policy
     // intercepts, and it can decline: `block` refuses the move outright, `justify` holds it until
-    // a reason arrives. The place is written only when the move actually happened; writing it
-    // regardless landed the card the policy had just stopped, which is what a drop did before.
-    // Landing at a position is then a plain reorder inside the target lane.
+    // a reason arrives. The seam lands the card at the offered position in the same write, so a
+    // cross-lane drop is one store change and one render. Staying in the lane is a plain reorder.
     const { onMove: move, boardId: board, moveCardToIndex: place, effectiveLane: lanes } = dragRef.current
-    if (lanes.get(itemId) !== laneId && !move?.(itemId, board, laneId, index)) return
+    if (lanes.get(itemId) !== laneId) {
+      move?.(itemId, board, laneId, index)
+      return
+    }
     place(itemId, board, laneId, index)
   }, [])
 
@@ -190,7 +192,11 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
    * shadow in the second slot, as if the gesture had already moved a place.
    */
   const gapUnder = (draggedIds: ReadonlySet<string>, x: number, y: number, dense: boolean) => {
-    let lane = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-lane-id]') ?? null
+    const element = document.elementFromPoint(x, y)
+    let lane = element?.closest<HTMLElement>('[data-lane-id]') ?? null
+    // A split container header is a group label, not a drop target. It must not fall through to
+    // the nearest leaf cell either: the pointer is over the group, so no gap is offered.
+    if (!lane && element?.closest('[data-lane-group]')) return null
     if (!lane) {
       // A release just below the last card lands past the lane's own box, and 'put it at the
       // end' is the commonest gesture of all — so take the nearest lane in the same column.

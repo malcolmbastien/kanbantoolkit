@@ -131,6 +131,80 @@ test('selecting and searching traces links without mutating the workspace', asyn
   expect(await page.evaluate(() => localStorage.getItem('kanbantoolkit-state-v3'))).toBe(before)
 })
 
+test('secondary-button dragging pans the map from over a node', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=workmap')
+  await page.waitForLoadState('networkidle')
+  const before = await page.evaluate(() => localStorage.getItem('kanbantoolkit-state-v3'))
+  const workmap = page.locator('[data-workmap]')
+  const canvas = workmap.locator('[data-workmap-canvas]')
+  const stage = canvas.locator(':scope > div').first()
+  const node = workmap.locator('[data-workmap-node="work"][data-workmap-work="init-signup-redesign"]')
+  await expect(canvas).toBeVisible()
+  const transformBefore = await stage.evaluate((element) => element.style.transform)
+  const matrixOf = (value: string) =>
+    value
+      .match(/matrix\(([^)]+)\)/)?.[1]
+      .split(',')
+      .map((part) => Number(part.trim())) ?? []
+  const beforeMatrix = matrixOf(await stage.evaluate((element) => getComputedStyle(element).transform))
+  const box = (await node.boundingBox())!
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(box.x + box.width / 2 + 70, box.y + box.height / 2 + 35, { steps: 8 })
+  // While the pointer is down the graph sits exactly under it: no easing transition, and the
+  // translation already carries the whole drag delta before release.
+  const during = await stage.evaluate((element) => ({
+    matrix: getComputedStyle(element).transform,
+    transition: getComputedStyle(element).transitionDuration,
+  }))
+  const duringMatrix = matrixOf(during.matrix)
+  expect(duringMatrix[4]! - beforeMatrix[4]!).toBeCloseTo(70, 0)
+  expect(duringMatrix[5]! - beforeMatrix[5]!).toBeCloseTo(35, 0)
+  expect(during.transition).toBe('0s')
+  await page.mouse.up({ button: 'right' })
+
+  const transformAfter = await stage.evaluate((element) => element.style.transform)
+  expect(transformAfter).not.toBe(transformBefore)
+  await expect(stage).toHaveCSS('transition-duration', '0.15s')
+  await expect(workmap.locator('[data-workmap-node][data-workmap-selected="true"]')).toHaveCount(0)
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await expect(page.locator('[data-card-menu]')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('kanbantoolkit-state-v3'))).toBe(before)
+})
+
+test('the map opens already fitted instead of sliding in from the corner', async ({ page }) => {
+  await page.addInitScript(() => {
+    const probe = window as typeof window & {
+      __workmapInitial?: { first: string; settled: string }
+    }
+    const tick = () => {
+      const canvas = document.querySelector('[data-workmap-canvas]')
+      const inner = canvas?.querySelector<HTMLElement>(':scope > div')
+      if (inner) {
+        probe.__workmapInitial = {
+          first: getComputedStyle(inner).transform,
+          settled: inner.style.transform,
+        }
+        return
+      }
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await page.goto('/app?board=b-atlas&view=workmap')
+  const canvas = page.locator('[data-workmap-canvas]')
+  await expect(canvas).toBeVisible()
+  const firstFrame = await page.evaluate(
+    () => (window as typeof window & { __workmapInitial?: { first: string } }).__workmapInitial?.first ?? '',
+  )
+  expect(firstFrame).not.toBe('')
+  expect(firstFrame).not.toBe('matrix(1, 0, 0, 1, 0, 0)')
+  await page.waitForTimeout(250)
+  const settled = await canvas.locator(':scope > div').first().evaluate((inner) => getComputedStyle(inner).transform)
+  expect(firstFrame).toBe(settled)
+})
+
 test('a selected initiative opens its full drawer without leaving the Work map', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=workmap')
   await page.waitForLoadState('networkidle')

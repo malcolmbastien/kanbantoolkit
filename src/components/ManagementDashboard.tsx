@@ -327,12 +327,12 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                     setAttentionFilter(filtersInitiatives ? (attentionFilter === 'all' ? null : 'all') : null)
                   }
                   className={cn(
-                    'flex flex-col items-start gap-0.5 bg-surface px-4 py-2.5 text-left transition hover:bg-slate-50',
+                    'flex flex-col items-start gap-0.5 bg-surface px-4 py-2.5 text-left transition hover:bg-slate-50 xl:px-2',
                     (filtersInitiatives ? attentionFilter === 'all' : attentionFilter === null) &&
                       'bg-slate-100 ring-2 ring-inset ring-slate-400',
                   )}
                 >
-                  <span className="flex items-center gap-1.5 text-meta text-slate-600">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap text-meta text-slate-600 xl:gap-1">
                     <Inbox size={13} className="text-slate-500" />
                     {linkedAttention ? 'All linked' : filtersInitiatives ? 'All warnings' : 'All issues'}
                   </span>
@@ -353,11 +353,11 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                       title={ATTENTION_HINT[tile.key]}
                       onClick={() => setAttentionFilter(active ? null : tile.key)}
                       className={cn(
-                        'flex flex-col items-start gap-0.5 bg-surface px-4 py-2.5 text-left transition hover:bg-slate-50',
+                        'flex flex-col items-start gap-0.5 bg-surface px-4 py-2.5 text-left transition hover:bg-slate-50 xl:px-2',
                         active && 'bg-slate-100 ring-2 ring-inset ring-slate-400',
                       )}
                     >
-                      <span className="flex items-center gap-1.5 text-meta text-slate-600">
+                      <span className="flex items-center gap-1.5 whitespace-nowrap text-meta text-slate-600 xl:gap-1">
                         <Icon size={13} className={ATTENTION_ACCENT[tile.key]} />
                         {tile.label}
                       </span>

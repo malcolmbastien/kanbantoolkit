@@ -32,6 +32,26 @@ test('the attention tiles fill every row, and All issues is the way back', async
   await expect(tiles).toHaveCount(9)
   expect(new Set((await boxes()).map((box) => box.top)).size, 'all nine on one row').toBe(1)
 
+  // Every label stays on one line inside its tile, including "Late sub-task", so the counts align.
+  const fit = await tiles.evaluateAll((els) =>
+    els.map((el) => {
+      const label = el.querySelector<HTMLElement>(':scope > span')!
+      const count = el.querySelectorAll<HTMLElement>(':scope > span')[1]!
+      const style = getComputedStyle(el)
+      const content =
+        el.getBoundingClientRect().width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+      return {
+        label: label.getBoundingClientRect().width,
+        content,
+        labelHeight: Math.round(label.getBoundingClientRect().height),
+        countTop: Math.round(count.getBoundingClientRect().top),
+      }
+    }),
+  )
+  expect(new Set(fit.map((tile) => tile.labelHeight)).size, 'every label is one line').toBe(1)
+  expect(new Set(fit.map((tile) => tile.countTop)).size, 'every count lines up').toBe(1)
+  for (const tile of fit) expect(tile.label).toBeLessThanOrEqual(tile.content + 0.5)
+
   // Below that, three to a row: nine divides by three, so the grid's gap ground is never left
   // showing as an empty cell at any width.
   await page.setViewportSize({ width: 1000, height: 900 })

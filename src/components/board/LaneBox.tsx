@@ -8,7 +8,7 @@
  */
 
 import { Fragment, Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDown, ChevronsRight, Hourglass, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDown, ChevronsRight, Columns3, Hourglass, Plus, Rows3 } from 'lucide-react'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
 import { criteriaStates } from '@/domain/exitCriteria'
@@ -384,6 +384,7 @@ function SwimlaneBoard({
       role="treeitem"
       aria-level={laneDepth(lanes, lane.id) + 1}
       aria-expanded
+      data-lane-container=""
       className="flex min-h-0 w-full flex-1 flex-col"
     >
       {(editMode || lane.name) && (
@@ -615,27 +616,31 @@ export function LaneBox({
     const darkHeader = !collapsed && over
     // A limit is an alarm, so at/over keeps its tinted pill; a top-level stage column wears its
     // stage tint and a white count; a nested cell keeps the quiet white count.
+    const stageTone = Boolean(stage) && (top || !isLeafCell)
+    const groupCell = Boolean(stage) && !isLeafCell && !top
     const pill = over
       ? WIP_PILL.over
       : at
         ? WIP_PILL.at
-        : top && stage
+        : stageTone && stage
           ? STAGE_COLUMN[stage].count
           : undefined
     // The header's controls wear the header's own ink: white on a breach, the stage's shade on a
-    // stage column, slate everywhere else — a folded row included, whose ground is slate whatever
-    // its load.
+    // stage-toned header, slate everywhere else — a folded row included, whose ground is slate
+    // whatever its load.
     const ctlTone = darkHeader
       ? 'text-white/85 hover:bg-white/15 hover:text-white'
-      : top && stage && !collapsed
+      : stageTone && stage && !collapsed
         ? STAGE_COLUMN[stage].fold
         : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
+    const groupTone = darkHeader ? 'text-white/80' : stageTone && stage ? STAGE_COLUMN[stage].fold.split(' ')[0] : 'text-slate-500'
     // A top-level column is in capitals one type step up; a cell of a split stays at micro in normal case.
     const titleType = top ? LANE_TITLE : LANE_SUBTITLE
     return (
       <div
         ref={headStack.ref}
         data-lane-header
+        data-lane-group={!isLeafCell ? '' : undefined}
         data-wip={wip ?? undefined}
         data-stack={headStack.stack}
         className={cn(
@@ -649,11 +654,14 @@ export function LaneBox({
               // header and only adds the quiet band along its top.
               over
               ? OVER_HEAD
-              : top && stage
-                ? STAGE_COLUMN[stage].header
-                : top
-                  ? 'bg-surface/60 text-slate-700'
-                  : 'border border-slate-200 bg-surface/75 text-slate-700',
+              : groupCell && stage
+                ? STAGE_COLUMN[stage].groupHeader
+                : stageTone && stage
+                  ? STAGE_COLUMN[stage].header
+                  : top
+                    ? 'bg-surface/60 text-slate-700'
+                    : 'border border-slate-200 bg-surface/75 text-slate-700',
+          ctx.drag.itemId && !isLeafCell && 'cursor-not-allowed',
         )}
       >
         {/* The limit's band belongs to the header's top edge: the tape and the words for a
@@ -674,6 +682,15 @@ export function LaneBox({
               >
                 {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
               </button>
+            ) : null}
+            {!isLeafCell ? (
+              <span
+                aria-hidden
+                data-lane-group-icon=""
+                className={cn('grid h-4 w-4 shrink-0 place-items-center rounded', groupTone, roomy)}
+              >
+                {(lane.orientation ?? 'columns') === 'rows' ? <Rows3 size={11} /> : <Columns3 size={11} />}
+              </span>
             ) : null}
           </span>
           {/* The name is the lane's own, so in edit mode it is edited where it is read —
@@ -927,6 +944,7 @@ export function LaneBox({
         role="treeitem"
         aria-level={level}
         aria-expanded={!collapsed}
+        data-lane-container=""
         data-column-id={isColumn ? lane.id : undefined}
         className={cn(
           'relative flex h-full min-h-0 w-full flex-1 flex-col',

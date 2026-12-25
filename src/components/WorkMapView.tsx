@@ -572,6 +572,7 @@ function WorkMapCanvas({
   const coarse = useCoarsePointer()
   const minScale = coarse ? 0.58 : MIN_SCALE
   const viewportRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const transformRef = useRef<Transform>({ x: 0, y: 0, scale: 1 })
   const fitRef = useRef(true)
   const edgePaths = useMemo(
@@ -579,6 +580,7 @@ function WorkMapCanvas({
     [layout, map.edges],
   )
   const [transform, setTransformState] = useState<Transform>({ x: 0, y: 0, scale: 1 })
+  const [animateTransform, setAnimateTransform] = useState(false)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const panRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null)
   const pinchRef = useRef<{
@@ -593,6 +595,15 @@ function WorkMapCanvas({
   const setTransform = useCallback((next: Transform) => {
     transformRef.current = next
     setTransformState(next)
+  }, [])
+
+  // A pointer pan or pinch writes the transform straight to the stage rather than through React:
+  // one inline transform keeps the graph under the pointer without re-rendering every node and
+  // edge on each move. The final position is committed to state when the gesture ends.
+  const previewTransform = useCallback((next: Transform) => {
+    transformRef.current = next
+    const stage = stageRef.current
+    if (stage) stage.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.scale})`
   }, [])
 
   const fitMap = useCallback(() => {
@@ -646,6 +657,13 @@ function WorkMapCanvas({
     return () => observer.disconnect()
   }, [fitMap])
 
+  // The first fit must appear in place rather than easing from the untransformed origin. Enable
+  // the transform transition only after that initial fitted frame has painted.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setAnimateTransform(true))
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
   useEffect(() => {
     const element = viewportRef.current
     if (!element) return
@@ -659,9 +677,14 @@ function WorkMapCanvas({
   }, [zoomAt])
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if ((event.target as Element).closest('button')) return
+    const secondaryMouse = event.pointerType === 'mouse' && event.button === 2
+    if (secondaryMouse) event.preventDefault()
+    if (!secondaryMouse && (event.target as Element).closest('button')) return
     const element = viewportRef.current
     if (!element) return
+    // Direct manipulation must not ease behind the pointer: suspend the transform transition for
+    // the length of the gesture and restore it when the last pointer lifts.
+    if (stageRef.current) stageRef.current.style.transition = 'none'
     element.setPointerCapture(event.pointerId)
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     const current = transformRef.current
@@ -700,7 +723,7 @@ function WorkMapCanvas({
       const mx = (a.x + b.x) / 2 - rect.left
       const my = (a.y + b.y) / 2 - rect.top
       fitRef.current = false
-      setTransform({
+      previewTransform({
         scale,
         x: mx - pinch.worldX * scale,
         y: my - pinch.worldY * scale,
@@ -710,15 +733,17 @@ function WorkMapCanvas({
     if (panRef.current) {
       const pan = panRef.current
       fitRef.current = false
-      setTransform({ ...transformRef.current, x: pan.tx + event.clientX - pan.x, y: pan.ty + event.clientY - pan.y })
+      previewTransform({ ...transformRef.current, x: pan.tx + event.clientX - pan.x, y: pan.ty + event.clientY - pan.y })
     }
   }
 
   const endPointer = (event: React.PointerEvent<HTMLDivElement>) => {
-    pointers.current.delete(event.pointerId)
+    if (!pointers.current.delete(event.pointerId)) return
     if (pointers.current.size === 0) {
       panRef.current = null
       pinchRef.current = null
+      if (stageRef.current) stageRef.current.style.transition = ''
+      setTransformState({ ...transformRef.current })
     } else if (pointers.current.size === 1) {
       pinchRef.current = null
       const [remaining] = [...pointers.current.values()]
@@ -757,13 +782,18 @@ function WorkMapCanvas({
       onPointerMove={onPointerMove}
       onPointerUp={endPointer}
       onPointerCancel={endPointer}
+      onContextMenu={(event) => event.preventDefault()}
       onClick={(event) => {
         if ((event.target as Element).closest('[data-workmap-node]')) return
         onClear()
       }}
     >
       <div
-        className="absolute left-0 top-0 origin-top-left transition-transform duration-150 ease-out motion-reduce:transition-none"
+        ref={stageRef}
+        className={cn(
+          'absolute left-0 top-0 origin-top-left',
+          animateTransform && 'transition-transform duration-150 ease-out motion-reduce:transition-none',
+        )}
         style={{
           width: layout.width,
           height: layout.height,

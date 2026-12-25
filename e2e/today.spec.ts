@@ -39,6 +39,8 @@ test('Today shows the personal pulse, my work, watched updates and recent boards
   await expect(page.getByRole('tablist', { name: 'My work groups' })).toHaveCount(0)
   await expect(page.locator('[data-today-item]')).not.toHaveCount(0)
   const openCount = await page.locator('[data-today-item]').count()
+  // Type badges reserve no empty icon slot: labels without an icon sit flush after the badge pad.
+  await expect(page.locator('[data-today-view] [data-type-icon-slot]')).toHaveCount(0)
   const allIssues = page.locator('[data-today-stat="all"]')
   await expect(allIssues).toBeVisible()
   await expect(allIssues).toContainText('All issues')
@@ -84,6 +86,53 @@ test('Today shows the personal pulse, my work, watched updates and recent boards
   await expect(page.getByRole('navigation', { name: 'Workspace views' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
   await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
+})
+
+test('a My work row opens the drawer on Today while Open goes to the board', async ({ page }) => {
+  await page.goto('/app?view=today')
+  await page.getByLabel('Whose work to show').selectOption({ label: 'Maya Blake' })
+  const row = page.locator('[data-today-item]').first()
+  const itemId = (await row.getAttribute('data-today-item')) ?? ''
+  const title = (await row.locator('td button').first().innerText()).trim()
+  expect(itemId).not.toBe('')
+  expect(title).not.toBe('')
+
+  // A row's ordinary cells open the side drawer without leaving Today.
+  await row.locator('td').nth(1).click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveAttribute('aria-label', `Card details: ${title}`)
+  await expect(page.locator('[data-today-view]')).toBeVisible()
+  await expect(page).toHaveURL(/view=today/)
+  await expect(page).toHaveURL(new RegExp(`item=${itemId}`))
+
+  // Pressing another row switches the open drawer without dismissing it on mousedown.
+  const second = page.locator('[data-today-item]').nth(1)
+  const secondId = (await second.getAttribute('data-today-item')) ?? ''
+  const secondTitle = (await second.locator('td button').first().innerText()).trim()
+  await second.locator('td').nth(1).hover()
+  await page.mouse.down()
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveAttribute('aria-label', `Card details: ${title}`)
+  await page.mouse.up()
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveAttribute('aria-label', `Card details: ${secondTitle}`)
+  await expect(page).toHaveURL(new RegExp(`item=${secondId}`))
+  await expect(page.locator('[data-today-view]')).toBeVisible()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // The title is part of the row too, so it opens the same drawer.
+  await row.locator('td button').first().click()
+  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL(/view=today/)
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  // The row's Open button is the way to the board.
+  await row.getByRole('button', { name: /^Open / }).click()
+  await expect(page.locator('[data-workflow]').first()).toBeVisible()
+  await expect(page.locator('[data-today-view]')).toHaveCount(0)
+  await expect(panel).toHaveAttribute('aria-label', `Card details: ${title}`)
 })
 
 test('Today and Files are reachable from the workspace dashboard, not the top bar or palette', async ({ page }) => {

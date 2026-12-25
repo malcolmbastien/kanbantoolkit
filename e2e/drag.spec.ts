@@ -96,6 +96,151 @@ test('a workflow holds its starting height while a card is in the air', async ({
   await expect.poll(() => grid.evaluate((el) => (el as HTMLElement).style.minHeight)).toBe('')
 })
 
+test('split container headers carry their stage tone and refuse drops while leaf cells accept them', async ({ page }) => {
+  await openBoard(page)
+  await page.evaluate((key) => {
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    const state = stored.state as {
+      flows: Array<{ id: string; boardId: string; name: string }>
+      lanes: Array<{
+        id: string
+        boardId: string
+        parentId: string | null
+        order: number
+        name: string
+        flowId: string
+        stage?: string
+        orientation?: string
+        wipLimit?: number
+      }>
+      placements: Array<{ itemId: string; boardId: string; laneId: string }>
+    }
+    const flow = state.flows.find((entry) => entry.boardId === 'b-atlas' && entry.name === 'Cards')!
+    const notStarted = state.lanes.find((lane) => lane.flowId === flow.id && lane.stage === 'notStarted')!
+    const oldKids = state.lanes.filter((lane) => lane.parentId === notStarted.id).map((lane) => lane.id)
+    state.lanes = state.lanes.filter((lane) => !oldKids.includes(lane.id))
+    notStarted.orientation = 'columns'
+    notStarted.wipLimit = undefined
+    const add = (id: string, parentId: string, order: number, name: string, orientation?: string) =>
+      state.lanes.push({
+        id,
+        boardId: 'b-atlas',
+        parentId,
+        order,
+        name,
+        flowId: flow.id,
+        ...(orientation ? { orientation } : {}),
+      })
+    // Not Started → Column 1 (leaf) and Column 2 (a columns container holding a rows container
+    // with Row 1 / Row 2 and a leaf Column 2): the shape that makes valid targets hard to see.
+    add('ns-left', notStarted.id, 0, 'Column 1')
+    add('ns-right', notStarted.id, 1, 'Column 2', 'columns')
+    add('ns-right-a', 'ns-right', 0, 'Column 1', 'rows')
+    add('ns-right-b', 'ns-right', 1, 'Column 2')
+    add('ns-row-1', 'ns-right-a', 0, 'Row 1')
+    add('ns-row-2', 'ns-right-a', 1, 'Row 2')
+    const movedFrom = new Set([notStarted.id, ...oldKids])
+    for (const placement of state.placements) {
+      if (placement.boardId === 'b-atlas' && movedFrom.has(placement.laneId)) placement.laneId = 'ns-left'
+    }
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, 'kanbantoolkit-state-v3')
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+
+  const cards = page.locator('[data-workflow="cards"]').first()
+  const groupHeader = cards
+    .locator('[data-lane-header][data-lane-group]')
+    .filter({ hasText: 'Column 2' })
+    .first()
+  const leafHeader = cards
+    .locator('[data-lane-header]:not([data-lane-group])')
+    .filter({ hasText: 'Row 1' })
+    .first()
+  await expect(groupHeader.locator('[data-lane-group-icon]')).toBeVisible()
+  const notStartedHeader = cards
+    .locator('[data-lane-header]')
+    .filter({ has: page.locator('[data-lane-name]', { hasText: 'Not Started' }) })
+    .first()
+  const rowsGroupHeader = cards
+    .locator('[data-lane-header][data-lane-group]')
+    .filter({ has: page.locator('[data-lane-name]', { hasText: 'Column 1' }) })
+    .first()
+  const [groupBackground, rowsGroupBackground, stageBackground, leafBackground] = await Promise.all(
+    [groupHeader, rowsGroupHeader, notStartedHeader, leafHeader].map((locator) =>
+      locator.evaluate((element) => getComputedStyle(element).backgroundColor),
+    ),
+  )
+  expect(groupBackground, 'a nested group steps away from the top-level header').not.toBe(stageBackground)
+  expect(rowsGroupBackground, 'nested groups share their group tint').toBe(groupBackground)
+  await expect(leafHeader).toBeVisible()
+  await expect(leafHeader.locator('[data-lane-group-icon]')).toHaveCount(0)
+  expect(stageBackground, 'a top-level header keeps its stage tint').not.toBe(leafBackground)
+  expect(groupBackground).not.toBe(leafBackground)
+
+  const leftCards = () =>
+    cards
+      .locator('[data-lane-id="ns-left"] [data-card-id]')
+      .evaluateAll((elements) => elements.map((element) => (element as HTMLElement).dataset.cardId ?? ''))
+  const before = await leftCards()
+  const sourceId = before[0]!
+  const source = cards.locator(`[data-card-id="${sourceId}"]`)
+  const sourceBox = (await source.boundingBox())!
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 20, sourceBox.y + 24, { steps: 5 })
+  await expect(page.locator('[data-drag-layer]')).toHaveCount(1)
+
+  // Leaf cells stay plain while a card is in the air; a container header refuses the pointer.
+  const outlines = await cards
+    .locator('[data-lane-cell]')
+    .evaluateAll((elements) => elements.map((element) => getComputedStyle(element).outlineStyle))
+  expect(outlines.every((style) => style === 'none')).toBe(true)
+  await expect(groupHeader).toHaveCSS('cursor', 'not-allowed')
+  const groupBox = (await groupHeader.boundingBox())!
+  await page.mouse.move(groupBox.x + groupBox.width / 2, groupBox.y + groupBox.height / 2, { steps: 8 })
+  await expect(page.locator('[data-drop-placeholder]')).toHaveCount(0)
+  await page.mouse.up()
+  await expect(source).toHaveCount(1)
+  expect(await leftCards()).toEqual(before)
+
+  // A leaf cell inside the nested split accepts the same card.
+  const sourceBoxAgain = (await source.boundingBox())!
+  await page.mouse.move(sourceBoxAgain.x + sourceBoxAgain.width / 2, sourceBoxAgain.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(sourceBoxAgain.x + sourceBoxAgain.width / 2 + 20, sourceBoxAgain.y + 24, { steps: 5 })
+  const rowOne = cards.locator('[data-lane-id="ns-row-1"]')
+  const rowBox = (await rowOne.boundingBox())!
+  await page.mouse.move(rowBox.x + rowBox.width / 2, rowBox.y + rowBox.height / 2, { steps: 10 })
+  await expect(page.locator('[data-drop-placeholder]')).toHaveCount(1)
+  await page.mouse.up()
+  await expect(cards.locator(`[data-lane-id="ns-row-1"] [data-card-id="${sourceId}"]`)).toHaveCount(1)
+})
+
+test('every top-level column keeps a stage-tinted header while nested leaves stay plain', async ({ page }) => {
+  await openBoard(page)
+  const cards = page.locator('[data-workflow="cards"]').first()
+  const header = (name: string, group: boolean) =>
+    cards
+      .locator(`[data-lane-header]${group ? '[data-lane-group]' : ':not([data-lane-group])'}`)
+      .filter({ has: page.locator('[data-lane-name]', { hasText: name }) })
+      .first()
+  const topContainer = header('In Progress', true)
+  const topLeaf = header('Done', false)
+  const nestedLeaf = header('Dev', false)
+  await expect(topContainer.locator('[data-lane-group-icon]')).toBeVisible()
+  await expect(topLeaf.locator('[data-lane-group-icon]')).toHaveCount(0)
+  const [containerBackground, leafBackground, nestedLeafBackground] = await Promise.all(
+    [topContainer, topLeaf, nestedLeaf].map((locator) =>
+      locator.evaluate((element) => getComputedStyle(element).backgroundColor),
+    ),
+  )
+  expect(containerBackground, 'a top-level split container keeps its stage header').not.toBe(nestedLeafBackground)
+  expect(leafBackground, 'an unsplit top-level column wears the same kind of stage header').not.toBe(
+    nestedLeafBackground,
+  )
+})
+
 test('a card dragged within its lane reorders, and the order survives a reload', async ({ page }) => {
   await openBoard(page)
   const order = await cardsIn(page, 'Not Started')

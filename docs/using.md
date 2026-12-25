@@ -19,7 +19,8 @@ is the daily reading of the current person's assigned and watched work. **My wor
 week**, **Overdue** and **Blocked** as count tiles over an **Items to review** table (item,
 priority, column, planned start, due, signals and Open), led by an **All issues** tile for every
 open assigned issue. The table lists all open assigned work, ordered by planned start with undated
-work last, and each row shows its planned start date. Choosing a signal tile narrows the table and
+work last, and each row shows its planned start date. Choosing a row or its title opens the item's
+side drawer on Today; the row's **Open** control goes to its board. Choosing a signal tile narrows the table and
 shows **Clear filter**; choosing it again, pressing **Clear filter**, or choosing **All issues**
 restores the full open-work list. A plain **Watched cards** table lets you see and manage the watch list with **Stop watching**;
 **Watched updates** is an activity feed for currently watched items; and up to six of the boards
@@ -491,7 +492,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
 
 - **Dashboard** — the board's initiatives at a glance: work progress, the target plan, the due
   date and their health, each read as its own fact. Its **Needs attention** table also names each
-  item's priority and leads with the highest one.
+  item's priority and leads with the highest one. The Needs attention signal tiles keep every
+  label on one line, including **Late sub-task**, with their counts aligned beneath.
 - **Timeline** — the same initiatives over their target dates. Each block carries its own people,
   as initials beside its dates; a bar too narrow for them keeps its title, and the names travel in
   its tooltip. The frozen Initiative column names the target window, board, status, card type and
@@ -536,8 +538,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   reading grouped by initiative (the default on a phone). Use the search field to light a person
   or initiative and their links, select a node to read its inspector, and clear the selection with
   Escape or a click on empty map space. With an initiative selected, **Open initiative** opens its
-  full item drawer beside the map. The map pans by dragging and zooms by wheel, pinch or the zoom
-  and Fit map controls. The view is read-only and derived live; nothing is saved there. Program and
+  full item drawer beside the map. The map pans by left- or right-button dragging, including a
+  right-button drag started over a node, and zooms by wheel, pinch or the zoom and Fit map controls. The view is read-only and derived live; nothing is saved there. Program and
   portfolio boards do not offer it.
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,
@@ -593,7 +595,10 @@ toolbar.
 
 To move a card, **press and hold** it for a moment: it lifts. Drag it to the cell you want, or hold it at the
 edge of the flow and the board pages to the next column; hold it at the top or bottom
-of the board and the board scrolls. Let go to drop it. A press that you let go without moving opens the
+of the board and the board scrolls. Every top-level column keeps its stage-tinted header. A nested
+split container wears a slightly deeper tint of that stage, a layout glyph and a no-drop cursor, so
+it reads as a group rather than a drop target; the leaf cells inside splits keep the plain solid
+cell header and take the card. Let go to drop it. A press that you let go without moving opens the
 card's menu instead, and a swipe that starts on a card scrolls the board and lifts nothing. If you would
 rather not drag, the card's menu has **Move to**, which lists every column the card can go to, and the
 card panel has a **Column** control beside **Status** on every device. A mouse still drags after a few

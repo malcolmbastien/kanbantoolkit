@@ -44,6 +44,7 @@ import {
   fieldEditEntries,
   fileAway,
   logEntry,
+  mergeBoardActivity,
   moved,
   placeCard,
   raisedWarning,
@@ -775,8 +776,8 @@ export interface Actions {
    * write nothing on `false` — a drop that wrote it anyway landed the card the policy had just
    * stopped, with no reason recorded and nothing to answer.
    *
-   * `opts.index` is the place the gesture offered. It is read only when the move is held, so
-   * that answering the prompt lands the card where it was dropped rather than at the end.
+   * `opts.index` is the place the gesture offered: a move lands there directly, and a held move
+   * keeps it so answering the prompt still lands the card where it was dropped.
    */
   moveCard: (
     itemId: string,
@@ -1166,25 +1167,10 @@ export const useStore = create<Store>()(
       setShowBoardActivity: (v) =>
         set({ showBoardActivity: v, ...(v ? { selectedItemId: null, showFilters: false } : {}) }),
       appendBoardActivity: (event, redactItemId) => {
-        const current = get().boardActivity ?? []
         // Typing is many accepted writes; one card edit should be one row. Coalesce a card update
         // with the previous update for the same card, board and actor inside a short window, keeping
         // the event's id so a server retry updates the same row.
-        const previous =
-          event.kind === 'card.updated'
-            ? [...current].reverse().find(
-                (entry) =>
-                  entry.kind === 'card.updated' &&
-                  entry.boardId === event.boardId &&
-                  entry.itemId === event.itemId &&
-                  entry.actorId === event.actorId &&
-                  event.at - entry.at < 30_000,
-              )
-            : undefined
-        const written = previous ? { ...event, id: previous.id } : event
-        const next = previous
-          ? current.map((entry) => (entry.id === previous.id ? written : entry))
-          : [...current, written]
+        const { next, written } = mergeBoardActivity(get().boardActivity ?? [], event)
         set({ boardActivity: next })
         void postBoardActivity(written, redactItemId)
       },
@@ -1304,8 +1290,7 @@ export const useStore = create<Store>()(
           reason: reason.trim(),
           index: prompt.index,
         })
-        if (!took || prompt.index === undefined) return
-        get().moveCardToIndex(prompt.itemId, prompt.boardId, prompt.laneId, prompt.index)
+        if (!took) return
       },
       cancelWipPrompt: () => set({ wipPrompt: null }),
       dismissMoveBlocked: () => set({ moveBlocked: null }),
@@ -2966,7 +2951,7 @@ export const useStore = create<Store>()(
             edges: state.edges,
             links: state.links,
           },
-          { itemId, boardId, laneId, reason: opts?.reason },
+          { itemId, boardId, laneId, reason: opts?.reason, ...(opts?.index === undefined ? {} : { index: opts.index }) },
           { at: Date.now(), by: currentAuthor(), id: uid },
         )
 
@@ -3033,8 +3018,17 @@ export const useStore = create<Store>()(
           uncommittedBelow(itemId, graphOf(outcome.items, outcome.placements)),
         )
 
-        set({ placements: outcome.placements, items: outcome.items, moveBlocked: null })
-        get().appendBoardActivity(activityEvent(boardId, 'card.updated', itemId))
+        const activity = mergeBoardActivity(
+          state.boardActivity ?? [],
+          activityEvent(boardId, 'card.updated', itemId),
+        )
+        set({
+          placements: outcome.placements,
+          items: outcome.items,
+          boardActivity: activity.next,
+          moveBlocked: null,
+        })
+        void postBoardActivity(activity.written)
         // The entry the move left is a fact about the card, and the design sync does not carry it.
         // It goes to the server without a revision: a drag is arrangement.
         void appendHistory(itemId, addedLog(state, outcome, itemId))

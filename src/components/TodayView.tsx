@@ -125,7 +125,7 @@ function TypeChip({ item, issueTypes }: { item: Item; issueTypes: IssueType[] })
       className="inline-flex shrink-0 items-center gap-1 rounded px-1 py-px text-micro font-bold uppercase tracking-wide"
       style={{ backgroundColor: colors.background, color: colors.color }}
     >
-      <TypeIcon icon={type.icon} size={10} reserve />
+      <TypeIcon icon={type.icon} size={10} />
       {type.name}
     </span>
   )
@@ -292,9 +292,13 @@ export function TodayView() {
     useStore.getState().recomputeInbox()
   }, [signedIn, meUserId, items, watchedKey])
 
+  const openDrawer = (boardId: string | undefined, itemId: string) => {
+    openItem(itemId, boardId)
+  }
+
   const openWork = (boardId: string | undefined, itemId: string) => {
     if (boardId && boards.some((board) => board.id === boardId)) selectBoard(boardId)
-    openItem(itemId)
+    openItem(itemId, boardId)
   }
 
   const openWatch = (row: InboxRow) => {
@@ -509,7 +513,7 @@ export function TodayView() {
                       <tr
                         key={row.item.id}
                         data-today-item={row.item.id}
-                        onClick={() => openWork(row.boardId, row.item.id)}
+                        onClick={() => openDrawer(row.boardId, row.item.id)}
                         className="cursor-pointer border-b border-slate-100 transition last:border-0 hover:bg-slate-50"
                       >
                         <td className="max-w-[340px] px-4 py-2">
@@ -518,7 +522,7 @@ export function TodayView() {
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation()
-                              openWork(row.boardId, row.item.id)
+                              openDrawer(row.boardId, row.item.id)
                             }}
                             className="block max-w-full truncate text-left text-body font-semibold text-slate-800 hover:text-indigo-700 hover:underline"
                             title={row.item.title}

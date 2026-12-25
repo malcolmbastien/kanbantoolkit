@@ -31,13 +31,12 @@ The app SHALL offer a Today view named by `view=today` in the URL and restored o
 
 ### Requirement: Today shows the current person's work
 
-Today SHALL list the current person's assigned open work in its **Items to review** table, using the same My work reading as the My work drawer and ordering rows by planned start with undated work last. Resolved work SHALL NOT be listed. A row SHALL open the card on its board. A signed-in person SHALL be the account's person; the demo SHALL offer a picker for whose work to show. The section SHALL offer a way to open the full My work drawer.
+Today SHALL list the current person's assigned open work in its **Items to review** table, using the same My work reading as the My work drawer and ordering rows by planned start with undated work last. Resolved work SHALL NOT be listed. A signed-in person SHALL be the account's person; the demo SHALL offer a picker for whose work to show. The section SHALL offer a way to open the full My work drawer.
 
 #### Scenario: A person has assigned work
 
 - **WHEN** the current person is assigned an open card and a completed card
 - **THEN** Today lists the open card in its Items to review table and omits the completed card
-- **AND** choosing the open row opens the card on its board
 
 #### Scenario: Nothing is assigned
 
@@ -187,8 +186,7 @@ Today's **My work** section SHALL present **All issues** followed by **Open card
 
 Each row in the My work table SHALL show the item's type, title and board, priority, column with its
 stage colour, planned start, due date, signal badges and an **Open** control. Signal badges SHALL be
-limited to **Blocked**, **Overdue** and **Due this week**. Rows and Open SHALL open the item on its
-board.
+limited to **Blocked**, **Overdue** and **Due this week**.
 
 #### Scenario: Table facts
 
@@ -198,7 +196,7 @@ board.
 #### Scenario: Open from the table
 
 - **WHEN** a person chooses an item or its Open control
-- **THEN** the item opens on its board
+- **THEN** the item opens in the drawer on Today, or on its board for Open
 
 ### Requirement: Today's chrome stays concise
 
@@ -215,3 +213,19 @@ initiative**, with no trailing explanation.
 - **AND** the My work heading omits the signal instruction
 - **AND** the default summary omits "by planned start"
 - **AND** the watched empty states omit their trailing explanation sentences
+
+### Requirement: My work rows open the drawer on Today
+
+Choosing a My work row or its title SHALL open the item's side drawer on Today without leaving Today.
+The row's **Open** control SHALL instead navigate to the item's board and open it there. While Today
+remains behind it, the drawer SHALL use the item's own board for its controls.
+
+#### Scenario: Opening a row stays on Today
+
+- **WHEN** a person chooses a My work row or its title
+- **THEN** the item's side drawer opens over Today and the view stays on Today
+
+#### Scenario: Open goes to the board
+
+- **WHEN** a person chooses the row's **Open** control
+- **THEN** the item opens on its board
