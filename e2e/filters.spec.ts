@@ -7,18 +7,19 @@ import { addCardTo, addExtraPeople, openBoard } from './support'
  * Dim keeps the rest of the board in view and only recedes it; Hide is the old narrowed board.
  * Counts and WIP still describe the whole lane either way.
  */
-test('a filter is cleared from the sub-nav without losing the board', async ({ page }) => {
+test('a filter is cleared from the floating notice without losing the board', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await page.getByPlaceholder(/Title or description contains/).fill('Migrate')
   await page.getByTitle('Close filters').click()
 
   const bar = page.locator('[data-board-toolbar]')
-  await expect(bar.getByRole('button', { name: 'Clear filters' })).toBeVisible()
-  await expect(page.locator('[data-filter-dimmed]')).not.toHaveCount(0)
-  await bar.getByRole('button', { name: 'Clear filters' }).click()
+  const notice = page.locator('[data-filter-notice]')
   await expect(bar.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
-  await expect(page.locator('[data-filter-notice]')).toHaveCount(0)
+  await expect(notice).toBeVisible()
+  await expect(page.locator('[data-filter-dimmed]')).not.toHaveCount(0)
+  await notice.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(notice).toHaveCount(0)
   await expect(page.locator('[data-filter-dimmed]')).toHaveCount(0)
 })
 
@@ -106,41 +107,48 @@ test('an open quick filter menu hides the floating active-filter notice', async 
   await expect(notice).toHaveCount(0)
 })
 
-test('Clear filters sits before Filters, keeps its place, and clears without a notice flash', async ({ page }) => {
+test('the secondary bar has no Clear filters button and the notice floats top-centre', async ({ page }) => {
   await openBoard(page)
   const quick = page.locator('[data-quick-filters-toggle]')
   const filtersButton = page.locator('[data-filters-toggle]')
   const menu = page.locator('[data-quick-filters-menu]')
   const notice = page.locator('[data-filter-notice]')
+  const bar = page.locator('[data-board-toolbar]')
   const before = (await filtersButton.boundingBox())!
 
   await quick.click()
   const menuBefore = (await menu.boundingBox())!
   await menu.getByRole('menuitemcheckbox', { name: 'Overdue', exact: true }).click()
 
-  const clear = page.locator('[data-filter-clear]')
-  await expect(clear).toBeVisible()
-  // The quick menu and the Filters split control it is anchored to do not move when the filter
-  // becomes active. Clear filters sits before Filters, so the bar grows to the left, not into it.
+  // No secondary-bar Clear filters appears, so Filters and its open menu keep their positions.
+  await expect(bar.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
   const after = (await filtersButton.boundingBox())!
   expect(Math.abs(after.x - before.x), 'the Filters button stays put').toBeLessThanOrEqual(1)
   const menuAfter = (await menu.boundingBox())!
   expect(Math.abs(menuAfter.x - menuBefore.x), 'the quick menu stays anchored').toBeLessThanOrEqual(1)
   expect(Math.abs(menuAfter.y - menuBefore.y)).toBeLessThanOrEqual(1)
-  const clearBox = (await clear.boundingBox())!
-  const controlBox = (await page.locator('[data-filters-control]').boundingBox())!
-  expect(clearBox.x + clearBox.width, 'Clear filters is to the left of Filters').toBeLessThanOrEqual(controlBox.x)
+  await expect(notice).toHaveCount(0)
 
-  // Pressing Clear filters while the menu is open leaves the menu up through mousedown; the
-  // notice must not flash on while the button is held down, then disappear on click.
-  await page.mouse.move(clearBox.x + clearBox.width / 2, clearBox.y + clearBox.height / 2)
-  await page.mouse.down()
-  await expect(menu).toBeVisible()
-  await expect(notice).toHaveCount(0)
-  await page.mouse.up()
+  // Closing the menu shows the notice centred at the top of the board.
+  await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
+  await expect(notice).toBeVisible()
+  const placement = await notice.evaluate((el) => {
+    const parent = el.parentElement!.getBoundingClientRect()
+    const rect = el.getBoundingClientRect()
+    return {
+      centerDelta: Math.abs(rect.left + rect.width / 2 - (parent.left + parent.width / 2)),
+      topGap: rect.top - parent.top,
+      inBounds: rect.left >= parent.left - 0.5 && rect.right <= parent.right + 0.5,
+    }
+  })
+  expect(placement.centerDelta, 'the notice is centred over the board').toBeLessThanOrEqual(1.5)
+  expect(placement.topGap).toBeGreaterThanOrEqual(8)
+  expect(placement.topGap).toBeLessThanOrEqual(16)
+  expect(placement.inBounds).toBe(true)
+
+  await notice.getByRole('button', { name: 'Clear filters' }).click()
   await expect(notice).toHaveCount(0)
-  await expect(clear).toHaveCount(0)
   const final = (await filtersButton.boundingBox())!
   expect(Math.abs(final.x - before.x), 'Filters still sits where it started').toBeLessThanOrEqual(1)
 })

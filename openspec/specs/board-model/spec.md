@@ -1357,15 +1357,17 @@ without a separate X clear button beside the input. Clearing the date SHALL use 
 ### Requirement: An active card filter shows a floating notice on the board
 
 While a card filter is active on a team board and the filter drawer is closed, a floating notice
-over the board SHALL say **Filters active**, state how many cards are shown against the board's
-live cards (and the dimmed count in Dim mode), and offer **Clear filters**. It SHALL stay visible
-while the drawer is closed, hide while the filter drawer or the **Quick filters** menu is open,
-and disappear when the filter is cleared; with no active filter it SHALL NOT appear.
+centered at the top of the board SHALL say **Filters active**, state how many cards are shown
+against the board's live cards (and the dimmed count in Dim mode), and offer **Clear filters**. It
+SHALL stay visible while the drawer is closed, hide while the filter drawer or the **Quick
+filters** menu is open, and disappear when the filter is cleared; with no active filter it SHALL
+NOT appear.
 
 #### Scenario: Filtering with the drawer closed
 
 - **WHEN** a person applies a card filter and closes the filter drawer
 - **THEN** the floating **Filters active** notice stays over the board
+- **AND** it is centered horizontally at the top of the board
 - **AND** it names the shown count against the board's total cards, and the dimmed count in Dim
   mode
 
@@ -2889,23 +2891,21 @@ and End SHALL move between items.
 - **WHEN** the quick menu is shown on a coarse pointer
 - **THEN** every item is at least 44 px tall and wide
 
-### Requirement: Clear filters keeps Filters steady and clears without a notice flash
+### Requirement: The secondary bar keeps Filters as its only filter control
 
-On a wide board, the secondary-bar **Clear filters** control SHALL sit before the **Filters**
-split control so showing or hiding it SHALL NOT move Filters, and an open **Quick filters** menu
-SHALL stay anchored when a quick filter becomes active. Pressing **Clear filters** while that
-menu is open SHALL clear the filters and close the menu without showing the floating **Filters
-active** notice in between.
+The board's secondary bar SHALL keep the **Filters** split control as its only filter control and
+SHALL NOT add a **Clear filters** button when a filter is active. The Filters control and an open
+**Quick filters** menu SHALL keep their positions when a quick filter becomes active. Clearing
+lives in the floating **Filters active** notice and, on a handheld screen, the Board actions sheet.
 
-#### Scenario: Applying a quick filter while the menu is open
+#### Scenario: Applying a quick filter
 
-- **WHEN** a person opens the Quick filters menu and chooses a quick filter
-- **THEN** **Clear filters** appears before **Filters**
+- **WHEN** a person chooses a quick filter while the Quick filters menu is open
+- **THEN** no Clear filters button appears in the secondary bar
 - **AND** the Filters control and the open menu keep their positions
 
-#### Scenario: Clearing from the bar while the menu is open
+#### Scenario: Clearing from the top-centre notice
 
-- **WHEN** a person presses **Clear filters** while the Quick filters menu is open
-- **THEN** the menu stays open through mousedown and the floating notice does not appear
-- **AND** the click clears the filters, closes the menu and keeps the notice hidden
-- **AND** the Filters control stays in the same place
+- **WHEN** the Quick filters menu closes while a filter remains active
+- **THEN** the floating notice appears centered at the top of the board with Clear filters
+- **AND** pressing it clears the filters and the board shows every card

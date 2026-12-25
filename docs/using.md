@@ -174,13 +174,13 @@ resets on a reload; it is not written into the workspace or the URL.
 
 While a filter is active, a floating **Filters active** notice sits over the board, showing
 **Showing X of Y cards** (plus how many are dimmed in Dim mode), and a
-**Clear filters** control. It appears only while the filter drawer and the **Quick filters** menu
-are closed — with the drawer open, its active-filter bar already does that job, and an open quick
-menu hides the notice so it never sits underneath the menu. **Clear filters** sits just before
-**Filters** in the secondary bar, so its appearance never moves the Filters control or its open
-menu; pressing it while that menu is open clears the filters and closes the menu without flashing
-the notice in between. Opening **Filters** over an open card replaces the card drawer with the
-filter drawer; the press does not dismiss the card and move the control first.
+**Clear filters** control. It floats centered at the top of the board, and appears only while the
+filter drawer and the **Quick filters** menu are closed — with the drawer open, its active-filter
+bar already does that job, and an open quick menu hides the notice so it never sits underneath the
+menu. The secondary bar adds no Clear filters button beside **Filters**, so the split control and
+its open menu keep their positions when a filter becomes active. Opening **Filters** over an open
+card replaces the card drawer with the filter drawer; the press does not dismiss the card and move
+the control first.
 
 **Activity** in the same bar opens the board's own stream in that drawer: cards made, changed and
 deleted, and changes to the board's design and workflows, with who and when. An agent's changes are

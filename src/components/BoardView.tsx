@@ -316,17 +316,6 @@ export function BoardView({
           >
             <Activity size={12} aria-hidden /> {barMode !== 'icons' && <span>Activity</span>}
           </button>
-          {filtersActive && !editMode && (
-            <button
-              onClick={clearFilters}
-              data-filter-clear
-              aria-label="Clear filters"
-              className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
-              title="Clear every active filter"
-            >
-              <X size={11} aria-hidden /> {barMode !== 'icons' && <span>Clear filters</span>}
-            </button>
-          )}
           <FiltersControl editMode={editMode} showLabel={barMode !== 'icons'} onQuickOpenChange={setQuickFiltersOpen} />
           <BoardDesignActions
             editMode={editMode}

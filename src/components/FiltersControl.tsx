@@ -77,15 +77,7 @@ export function FiltersControl({ editMode, showLabel = true, iconSize = 12, onQu
     const away = (event: MouseEvent) => {
       const target = event.target as Node
       if (menuRef.current?.contains(target) || chevronRef.current?.contains(target)) return
-      // The secondary bar's Clear filters control clears on click, not on press. Leave the menu
-      // up through mousedown so closing it and clearing the filters land together, with no flash
-      // of the floating notice between the two.
-      if (target instanceof Element && target.closest('[data-filter-clear]')) return
       closeRef.current()
-    }
-    const clearClick = (event: MouseEvent) => {
-      const target = event.target
-      if (target instanceof Element && target.closest('[data-filter-clear]')) closeRef.current()
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
@@ -99,13 +91,11 @@ export function FiltersControl({ editMode, showLabel = true, iconSize = 12, onQu
     }
     const onResize = () => closeRef.current()
     document.addEventListener('mousedown', away)
-    document.addEventListener('click', clearClick)
     window.addEventListener('keydown', escape, true)
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onResize)
     return () => {
       document.removeEventListener('mousedown', away)
-      document.removeEventListener('click', clearClick)
       window.removeEventListener('keydown', escape, true)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onResize)
