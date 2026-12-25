@@ -1,4 +1,4 @@
-import { Archive, CalendarRange, ChartNoAxesGantt, Kanban, LayoutDashboard, Search, TrendingUp, type LucideIcon } from 'lucide-react'
+import { Archive, CalendarRange, ChartNoAxesGantt, Kanban, LayoutDashboard, Search, TrendingUp, Waypoints, type LucideIcon } from 'lucide-react'
 import { isAggregating, isPortfolio } from '@/domain/board'
 import { isBoardSurface } from '@/store/view'
 import type { Board } from '@/domain/types'
@@ -11,7 +11,7 @@ import type { Board } from '@/domain/types'
  * cannot disagree about which views a board has, in which order, or which one is current.
  */
 
-export type BoardViewId = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'archive' | 'search'
+export type BoardViewId = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'workmap' | 'archive' | 'search'
 
 export interface BoardViewEntry {
   id: BoardViewId
@@ -29,6 +29,7 @@ export interface BoardViewsInput {
   showSearch: boolean
   showMetrics: boolean
   showPlanning: boolean
+  showWorkMap: boolean
   showBoards: boolean
   showToday: boolean
   showFiles: boolean
@@ -37,6 +38,7 @@ export interface BoardViewsInput {
   onShowDashboard: () => void
   onShowTimeline: () => void
   onShowPlanning: () => void
+  onShowWorkMap: () => void
   onShowMetrics: () => void
   onShowArchive: () => void
   onShowSearch: () => void
@@ -66,6 +68,11 @@ export function boardViews(input: BoardViewsInput): BoardViewEntry[] {
     )
   }
   if (makesCards) views.push({ id: 'flow', label: 'Flow', icon: TrendingUp, active: input.showMetrics, onSelect: input.onShowMetrics })
+  // The Work map reads a team's own initiatives and the people on their cards; coordination boards
+  // aggregate other boards and have no team work of their own to map.
+  if (!portfolio && input.board?.band === 'team') {
+    views.push({ id: 'workmap', label: 'Work map', icon: Waypoints, active: input.showWorkMap, onSelect: input.onShowWorkMap })
+  }
   if (!portfolio) views.push({ id: 'archive', label: 'Archive', icon: Archive, active: input.showArchive, onSelect: input.onShowArchive })
   views.push({ id: 'search', label: 'Search', icon: Search, active: input.showSearch, onSelect: input.onShowSearch })
   return views

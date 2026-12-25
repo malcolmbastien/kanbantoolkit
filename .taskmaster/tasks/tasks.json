@@ -6427,7 +6427,7 @@
         "description": "Define the product contract, information model and visual interaction for a read-only board view that maps the team’s work to the people assigned to it, before implementation starts.",
         "details": "CONTEXT\nA team lead wants a whiteboard-style “who's working on what?” reading: the team's initiatives/features connected to the people working on them, showing who is spread across multiple pieces of work and who works together. Add this as a read-only board view tab in the top navigation between Flow and Archive (currently the adjacent pair in boardViews.ts; the request calls it between Archive and Flow). The attached Neurons graph (nodes, links, search, filters, colour) is inspiration, not a visual template to copy.\n\nWORK\n- Read the existing view/navigation seams: src/components/boardViews.ts, TopBar.tsx, PhoneTopBar.tsx, ViewBar.tsx, App.tsx, lib/url.ts, lib/useUrl.ts, store.ts/view.ts, and the existing graph/edge seams in domain/connections.ts and ConnectionsLinks.tsx.\n- Propose the capability through OpenSpec (new work-map capability or board-model delta): tab order/availability, canonical URL, derived read-only graph, node/edge meanings, selection/search, list alternative, empty/unknown states, no persisted workspace data.\n- Decide the MVP scope explicitly: team boards first; live non-archived initiatives/cards on the board; direct assignees and/or assignment via child work; how shared-work collaboration is read; unassigned work and former/unknown people; optional hierarchy/dependency/context lines vs later layers.\n- Specify visual language using the app’s light/dark tokens: work node (initiative vs card/feature), person node (avatar/initials, allocation count), edge styles, status colour/marks, selected/neighbour states, legend, counts, controls, responsive behavior and read-only affordance.\n- Write the test plan and non-goals (no graph editing, no schema/persistence/migration, no new runtime dependency before measuring, program/portfolio support only if explicitly scoped).\nACCEPTANCE\nOpenSpec proposal/design/delta and a concise design note exist under openspec/changes/; the implementation tasks below point at the decided contract; no production code changes yet.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "high",
         "subtasks": [
@@ -6436,7 +6436,7 @@
             "title": "Map existing view/URL seams and draft the OpenSpec proposal and delta",
             "description": "Trace how a board view is added across boardViews, TopBar, PhoneTopBar/ViewBar, url/useUrl, store and App; record the requirements and scenarios for the Work map view.",
             "details": "Name exact files and state fields; define tab order between Flow and Archive, board eligibility, ?view=workmap (or chosen slug), title/heading, click/back/reload behavior, and read-only/no-persistence guarantees.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 305
           },
@@ -6445,7 +6445,7 @@
             "title": "Define the Work map data contract and scope rules",
             "description": "Specify work nodes, person nodes, assignment edges, shared-work/collaboration readings and scope exclusions.",
             "details": "Decide team-board scope, live vs archived/discarded, initiatives and cards included, direct assignees vs rolled-up colleagues, unassigned work, former/unknown people, hierarchy context lines, and deterministic ordering. No saved fields or migrations.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 305
           },
@@ -6454,7 +6454,7 @@
             "title": "Design the visual, interaction and accessibility language",
             "description": "Produce the node/edge/state visual spec and the accessible list alternative for the map.",
             "details": "Cover light/dark tokens, stage/status colours and legends, status/type/person marks, selection/neighbour/dim states, search/controls, inspector content, Map/List alternative, keyboard/touch model and reduced motion.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 305
           },
@@ -6463,7 +6463,7 @@
             "title": "Record the test matrix, non-goals and open questions",
             "description": "Turn the contract into verifiable checks before coding.",
             "details": "List domain unit cases, URL/navigation tests, desktop/phone e2e scenarios, axe/touch audits, lazy-chunk/size check, and explicit future layers (dependency/tag/epic edges) out of scope.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 305
           }
@@ -6475,7 +6475,7 @@
         "description": "Add framework-free domain types and derivation that turn a board’s live work and people into a deterministic read-only graph, with shared-work allocation selectors.",
         "details": "WORK\n- Add src/domain/workMap.ts (no React/store/DOM imports) with node/edge types and buildWorkMap({ boardId, items, edges, links, placements, lanes, issueTypes, users }) per the task 305 contract.\n- Include only the board’s live work in the decided scope; exclude archived/discarded items and other boards; represent initiatives/cards, assignees and any agreed hierarchy/context edges; dedupe repeated assignee ids and handle former/unknown people via users.ts rules.\n- Derive person allocation counts and shared-work/collaboration relations through shared work without storing anything; keep deterministic node/edge ordering and stable ids; expose empty/unknown states explicitly.\n- Unit-test src/domain/workMap.test.ts for empty boards, assignment edges, deduping, archived/deleted/former people, initials/names, multiple work per person and shared-work collaborators.\nACCEPTANCE\nDomain tests prove the same workspace yields the same graph; no workspace mutation, new persisted field or migration; typecheck/lint/unit tests pass.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           305
         ],
@@ -6486,7 +6486,7 @@
             "title": "Create Work map types and buildWorkMap domain function",
             "description": "Implement the pure graph builder from the board slice and users, including stable ids and deterministic ordering.",
             "details": "Keep it in src/domain; accept plain Graph-like inputs; exclude archived/discarded and out-of-scope items; no store or DOM imports.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 306
           },
@@ -6495,7 +6495,7 @@
             "title": "Implement allocation and shared-work selectors",
             "description": "Expose read-only helpers for a person’s work count/work list, a work item’s people, and co-workers who share work.",
             "details": "Handle unassigned work, duplicate assignee ids, removed accounts (Former member), and deterministic ordering; avoid storing derived maps in workspace state.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 306
           },
@@ -6504,7 +6504,7 @@
             "title": "Add unit tests for the graph derivation edge cases",
             "description": "Cover empty boards, multiple assignments, initiative/card scope, archived/discarded exclusions, former people and deterministic output.",
             "details": "Add src/domain/workMap.test.ts alongside the module; keep fixtures small and assert both nodes and edges/selectors.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 306
           },
@@ -6513,7 +6513,7 @@
             "title": "Document the domain contract beside the module",
             "description": "Add concise comments naming the source-of-truth rules and why no workspace state is persisted.",
             "details": "Make the read-only/derived invariant clear for future view layers; note any optional relation layers deferred to a later task.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 306
           }
@@ -6525,7 +6525,7 @@
         "description": "Add the new lazy-loaded board view tab in the requested position with canonical URL/title state, phone view-bar support and no first-load bundle regression.",
         "details": "WORK\n- Add the view flag/action (showWorkMap / setWorkMap, final name from 305) to ViewState, initialView, Actions, setView and sibling-view clearing in src/store.ts and src/store/view.ts; never persist it or add workspace fields.\n- Extend src/lib/url.ts (ViewName, ViewFlags, viewOf, urlQuery, VIEW_NAMES), src/lib/useUrl.ts and src/lib/title.ts for ?view=workmap (or chosen slug), including canonical back/forward and reload behavior.\n- Insert the entry in src/components/boardViews.ts between Flow and Archive (the requested gap), with availability matching 305 (team boards first; explicit program/portfolio omission), icon/title/lit colour in TopBar WIDE_VIEW and correct bottom ViewBar/More behavior in PhoneTopBar/ViewBar.\n- Lazy-load the WorkMapView chunk in src/App.tsx behind ErrorBoundary/Suspense, pass the board context and render it in the main surface; keep board edit mode, drawers and filters behavior consistent.\nACCEPTANCE\nThe tab appears in order on eligible boards, absent where scoped out; ?view=workmap reloads/backs/forwards canonically; page title is correct; no persisted state; first-download size stays within scripts/bundle-size.mjs.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           305
         ],
@@ -6536,7 +6536,7 @@
             "title": "Add the view flag/action and URL/title round-trip",
             "description": "Extend store ViewState/actions, url view types/parsing/serialization, useUrl, title and tests for the new view.",
             "details": "Ensure setView/setWorkMap clear other board views and side panels consistently, setBoard clears it, and no persistedSlice field changes. Add url/store/title unit tests.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 307
           },
@@ -6545,7 +6545,7 @@
             "title": "Add the tab entry and icons/styles to boardViews and top bars",
             "description": "Place the new view between Flow and Archive in boardViews and wire wide/phone tab tooltips, active styling and availability rules.",
             "details": "Update boardViews.ts, TopBar.tsx WIDE_VIEW, PhoneTopBar/ViewBar as needed; preserve ViewBar limit/More behavior and existing topbar order/height tests.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 307
           },
@@ -6554,7 +6554,7 @@
             "title": "Lazy-load and render WorkMapView from App",
             "description": "Add the lazy import and conditional branch in App.tsx with an ErrorBoundary/Suspense slot.",
             "details": "Pass boardId/graph context and heading; ensure opening the view does not mount BoardView or mutate workspace; loading fallback does not jump.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 307
           },
@@ -6563,7 +6563,7 @@
             "title": "Test navigation, availability and bundle placement",
             "description": "Cover tab order, eligibility, URL reload/back, title and phone view bar for the new view.",
             "details": "Update topbar/title tests as needed and verify vite manifest keeps WorkMapView out of the first-download entry; run size check.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 307
           }
@@ -6575,7 +6575,7 @@
         "description": "Render the derived work-to-people graph read-only with a stable layout, app-native visual tokens, responsive pan/zoom and empty/loading states.",
         "details": "WORK\n- Add src/domain/workMapLayout.ts (pure deterministic geometry) and the lazy WorkMapView chunk. Use seeded/stable placement and a bounded force/radial layout that keeps work/person clusters legible; no random layout between renders.\n- Render work nodes and person nodes with existing tokens/components (STAGE_DOT/chipColors, TypeIcon/VocabularyMark, PersonAvatar, avatars/initials) and draw assignment/hierarchy edges via SVG paths; include a legend and clear initiative/card vs person distinction.\n- Add fit/reset and pan/zoom controls for pointer, wheel/pinch and keyboard; clamp within the map surface, support desktop and handheld widths, avoid page overflow and honor reduced motion. Keep the surface strictly read-only.\n- Handle empty board (no live work/people), missing/removed people, loading chunk/error boundary, and lazy chunk size measurement.\nACCEPTANCE\nGraph matches derived nodes/edges; layout is deterministic and bounded in unit tests; view is legible from phone to wide, no console errors, no first-load bundle regression.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           306
         ],
@@ -6586,7 +6586,7 @@
             "title": "Implement deterministic layout and geometry helpers with tests",
             "description": "Create src/domain/workMapLayout.ts to place work and person nodes with stable seeded positions, collision/bounds handling and edge geometry.",
             "details": "Test determinism, finite coordinates, bounded viewport, empty graph and multiple connected components; keep layout independent of React.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 308
           },
@@ -6595,7 +6595,7 @@
             "title": "Build WorkMapView graph canvas and node/edge rendering",
             "description": "Render nodes, edges, labels, avatars, status marks and the legend using existing app visual tokens.",
             "details": "Distinguish initiative/card/person weights and shapes; draw edges between work and people; make selected/focus/neighbour rendering hooks available for task 309; include accessible names.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 308
           },
@@ -6604,7 +6604,7 @@
             "title": "Add responsive pan/zoom/fit controls and read-only presentation",
             "description": "Make the graph navigable at desktop and phone widths with fit/reset, wheel/pinch/drag and keyboard controls.",
             "details": "Clamp transforms, avoid page overflow, guard against reduced motion, and ensure no drag/edit hooks are wired from the graph.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 308
           },
@@ -6613,7 +6613,7 @@
             "title": "Handle empty/loading/error states and verify lazy chunk size",
             "description": "Add clear empty states, Suspense/ErrorBoundary behavior and size check for the lazy WorkMapView chunk.",
             "details": "Cover empty live work/no people, removed member data and chunk load failure; confirm first download remains under limit.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 308
           }
@@ -6625,7 +6625,7 @@
         "description": "Help readers find people or work and read allocation/collaboration details without editing the board.",
         "details": "WORK\n- Add the map header/summary: title, counts of live work/people/connections, legend and read-only cue; controls only as scoped in 305.\n- Add node search (work titles, person names, type/kind/tags where useful) with clear/Escape and a visible match state; fit or highlight matching nodes while keeping context readable.\n- Add click/tap/keyboard selection: highlight selected node + incident edges/neighbours, dim unrelated elements, and show a read-only inspector (work: status/parent/people; person: work count/allocation/shared colleagues). Clear on empty space or Escape; selection is local view state.\n- Keep all actions read-only: no drag/edit/create/move links into the board; preserve selection or clear coherently on view navigation; ensure nodes offscreen remain reachable.\nACCEPTANCE\nSearch/selection work across mouse/touch/keyboard; inspector data comes from domain selectors; no workspace writes; e2e tests cover search, highlight, clear and inspector.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           307,
           308
@@ -6637,7 +6637,7 @@
             "title": "Add header counts, legend and node search/filter highlight",
             "description": "Build the summary controls and search field that highlights/fits matching work and people.",
             "details": "Search label, empty-result messaging, clear and Escape behavior; no filtering that silently removes context unless specified in 305.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 309
           },
@@ -6646,7 +6646,7 @@
             "title": "Implement node selection and incident-edge/neighbour highlighting",
             "description": "Wire pointer and keyboard selection to map node/edge states with clear/deselect behavior.",
             "details": "Selected node gets clear ring/tone; unrelated edges/nodes recede; selecting empty space or Escape clears; local view state only.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 309
           },
@@ -6655,7 +6655,7 @@
             "title": "Build the read-only inspector for work and people",
             "description": "Show work assignment/parent/status or person allocation/shared-work details from pure domain selectors.",
             "details": "Use existing avatars/status chips/tokens; no mutation controls; make inspector keyboard reachable and accessible; handle removed/unknown data.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 309
           },
@@ -6664,7 +6664,7 @@
             "title": "Test interactions and read-only guarantees",
             "description": "Add browser tests for search, selection, inspector and verify no context menu/drag/write is enabled from map nodes.",
             "details": "Cover selecting work and person nodes, clearing, keyboard activation and switching board/view; assert workspace state unchanged.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 309
           }
@@ -6676,7 +6676,7 @@
         "description": "Provide an equivalent non-visual/list reading and make the new board view usable by keyboard, screen reader and touch on phones.",
         "details": "WORK\n- Add a read-only Map / List (or companion) alternative with the same data, grouped by person and by work, sharing search/selection where practical; ensure screen-reader users can read every assignment and allocation without the canvas.\n- Keyboard model: stable node focus order, visible focus rings, Enter/Space select, Escape clear, Tab behavior and ARIA names/descriptions for nodes/edges/selection; announce selection/search changes without noisy live regions; colour never solely carries status.\n- Phone/handheld: tab in bottom ViewBar/More per boardViews rules; graph/list usable at 390px without page overflow; touch targets >=44px on coarse pointers; map pan/zoom does not block page scroll; light/dark contrast and reduced motion.\n- Add axe, contrast, smallTargets, smallFields and pageOverflow coverage and fix findings.\nACCEPTANCE\nKeyboard/screen-reader users can inspect all map data; Map/List works on phone and desktop; audits pass in light/dark; no horizontal overflow or inaccessible controls.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           308
         ],
@@ -6687,7 +6687,7 @@
             "title": "Add the read-only list/table alternative and view toggle",
             "description": "Render the same work-person allocations in a grouped list/table with search and selection parity.",
             "details": "Group by person and work with counts; expose accessible table/list semantics; keep it read-only and usable as the phone fallback.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 310
           },
@@ -6696,7 +6696,7 @@
             "title": "Implement keyboard focus, ARIA and announcements",
             "description": "Make nodes and inspector fully keyboard/AT-operable with meaningful names, states and live announcements.",
             "details": "Tab order, Enter/Space/Escape, focus-visible, aria-pressed/current or selected semantics, node edge descriptions, no focus traps, skip/no-canvas path.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 310
           },
@@ -6705,7 +6705,7 @@
             "title": "Implement phone/touch responsive behavior and reduced motion",
             "description": "Make the Work map usable in the handheld layout, including ViewBar/More placement, list fallback and touch controls.",
             "details": "No page overflow at 320/390 widths, coarse targets >=44px, pan/zoom vs scroll behavior, orientation/short screen checks, reduced-motion behavior.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 310
           },
@@ -6714,7 +6714,7 @@
             "title": "Add and run accessibility/touch audits",
             "description": "Add axe/contrast/phone target and overflow checks for the Work map and fix all findings.",
             "details": "Cover both map and list in light/dark; update phone/foundation audits if needed; record evidence in task notes.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 310
           }
@@ -6726,7 +6726,7 @@
         "description": "Pin graph derivation, layout, navigation, interactions, read-only guarantees and responsive behavior in the existing test suites.",
         "details": "WORK\n- Domain unit tests: workMap.test.ts, workMapLayout.test.ts; update url.test.ts, title tests and any boardViews tests for the new view.\n- Desktop e2e workmap spec: tab order and availability, URL reload/back/board switch, graph node/edge counts/names, empty state, search, highlight/selection/inspector, Map/List alternative, Escape/clear, read-only assertion (no mutations/drag/menu), lazy loading if practical.\n- Update existing topbar/place/phone specs where the added tab changes view lists, order or titles; add phone Work map tests for ViewBar/More, touch targets, list/graph, overflow and orientation.\n- Run targeted tests during development, then the repository checks required by AGENTS.md before finishing.\nACCEPTANCE\nNew tests fail without the feature and pass reliably; existing view/topbar/phone suites remain green; no flaky timing/network assumptions.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           307,
           308,
@@ -6740,7 +6740,7 @@
             "title": "Add domain and layout unit tests",
             "description": "Cover work-map derivation edge cases and deterministic bounded layout alongside existing unit tests.",
             "details": "Use small pure fixtures; include empty, archived, former-person, shared-work and multiple-component cases.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 311
           },
@@ -6749,7 +6749,7 @@
             "title": "Add URL/store/title/navigation tests and update existing view expectations",
             "description": "Pin canonical ?view=workmap round-trips, tab order/availability and titles; update topbar/place tests for the added tab.",
             "details": "Include board switch clears/keeps flags per setView rules, history/back/reload, and phone ViewBar/More ordering.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 311
           },
@@ -6758,7 +6758,7 @@
             "title": "Add desktop e2e Work map coverage",
             "description": "Exercise the real built app for graph rendering, selection/search, list alternative and read-only behavior.",
             "details": "Create e2e/workmap.spec.ts (or equivalent); assert no workspace mutation via localStorage/workflow actions; keep timeouts stable.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 311
           },
@@ -6767,7 +6767,7 @@
             "title": "Add phone/accessibility e2e coverage and run targeted suites",
             "description": "Add phone specs and accessibility audits for map and list, then run targeted browser suites.",
             "details": "Use e2e/phone support audits; verify light/dark theme and touch behavior; record commands and failures fixed.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 311
           }
@@ -6779,7 +6779,7 @@
         "description": "Bring guides/specs in line with the shipped Work map and complete the definition-of-done checks.",
         "details": "WORK\n- Update docs/reading-a-board.md with the Work map's node/edge reading, allocation/collaboration questions, map/list alternative and read-only rules; update docs/using.md with how to open/search/select/clear and board-type availability; update any relevant docs table/spec index.\n- Archive the OpenSpec change(s) into openspec/specs/board-model or the chosen capability; validate scenarios against the implementation; note no workspace/schema/migration change.\n- Run repository checks relevant to UI/app changes: typecheck, lint, test, spec:validate, scan, portable, build, size, docs:check, site:check (if docs/site touched), smoke:node (if entry touched), plus targeted browser suites; record measurements/results.\n- Clean up dead imports/helpers, verify lazy chunk placement and no workspace persistence drift, and summarize the completed feature.\nACCEPTANCE\nDocs/spec/guides match actual behavior; OpenSpec change archived; all checks pass with recorded results; no unrelated changes.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           311
         ],
@@ -6790,7 +6790,7 @@
             "title": "Update the board reading and using guides",
             "description": "Document how to open and read the Work map, node/edge meanings, people allocation, list alternative and read-only limits.",
             "details": "Update docs/reading-a-board.md and docs/using.md (and docs/board-types.md or docs table if availability differs by board type); keep copy truthful and screenshots optional.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 312
           },
@@ -6799,7 +6799,7 @@
             "title": "Archive OpenSpec delta and update spec index/docs",
             "description": "Fold the approved requirements/scenarios into openspec/specs and ensure docs/spec indexes name the capability.",
             "details": "Use the OpenSpec archive flow; run npm run spec:validate; capture any deferred relation layers as explicit out-of-scope notes.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 312
           },
@@ -6808,7 +6808,7 @@
             "title": "Run final repository checks and verify bundle/manifest",
             "description": "Run the full definition-of-done checks and confirm the lazy Work map chunk stays out of the first download.",
             "details": "typecheck, lint, test, spec:validate, scan, portable, build, size, docs:check, site:check, smoke:node plus targeted desktop/phone browser tests; record commands.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 312
           },
@@ -6817,7 +6817,7 @@
             "title": "Clean up and summarize the delivered feature",
             "description": "Remove dead code/imports, check docs links and leave a concise implementation summary with any follow-ups.",
             "details": "Confirm no workspace schema/persistence changes, no unresolved TODOs in shipped surfaces, and note known limitations (e.g. optional graph layers deferred).",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 312
           }

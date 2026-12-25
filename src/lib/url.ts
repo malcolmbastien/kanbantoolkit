@@ -42,7 +42,7 @@ import {
 } from '@/domain/timelineZoom'
 
 /** Every view the app can be in. `board` is the board's own flow — the Board tab. */
-export type ViewName = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'archive' | 'search' | 'boards' | 'today' | 'files' | 'admin'
+export type ViewName = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'workmap' | 'archive' | 'search' | 'boards' | 'today' | 'files' | 'admin'
 
 /** The Flow view's service-level defaults, left out of the URL so an ordinary link stays short. */
 export const DEFAULT_SERVICE_BASIS: ServiceBasis = 'cycle'
@@ -55,6 +55,8 @@ export interface ViewFlags {
   showDashboard: boolean
   showMetrics: boolean
   showPlanning: boolean
+  /** The team board's read-only Work map: who is working on which initiatives. */
+  showWorkMap: boolean
   showTimeline: boolean
   /** The board's search view: a reviewable table of this board's live work. */
   showSearch: boolean
@@ -113,6 +115,7 @@ export function viewOf(flags: ViewFlags): ViewName {
   if (flags.showArchive) return 'archive'
   if (flags.showDashboard) return 'dashboard'
   if (flags.showPlanning) return 'planning'
+  if (flags.showWorkMap) return 'workmap'
   if (flags.showMetrics) return 'flow'
   if (flags.showTimeline) return 'timeline'
   if (flags.showSearch) return 'search'
@@ -174,6 +177,7 @@ const VIEW_NAMES: Record<string, ViewName> = {
   timeline: 'timeline',
   planning: 'planning',
   flow: 'flow',
+  workmap: 'workmap',
   metrics: 'flow',
   archive: 'archive',
   search: 'search',

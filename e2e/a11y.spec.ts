@@ -106,6 +106,19 @@ test('the Timeline view has no barrier a machine can find', async ({ page }) => 
   expect(await barriers(page)).toEqual([])
 })
 
+test('the Work map has no barrier a machine can find', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=workmap')
+  const workmap = page.locator('[data-workmap]')
+  await expect(workmap).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Work map', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  expect(await barriers(page)).toEqual([])
+
+  // The list is the equivalent reading and has no barrier of its own.
+  await workmap.getByRole('button', { name: 'List', exact: true }).click()
+  await expect(workmap.locator('[data-workmap-list]')).toBeVisible()
+  expect(await barriers(page)).toEqual([])
+})
+
 test('the Program Timeline has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()

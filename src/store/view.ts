@@ -32,6 +32,7 @@ export const initialView: ViewState = {
   showMyWork: false,
   showMetrics: false,
   showPlanning: false,
+  showWorkMap: false,
   flowWindow: DEFAULT_FLOW_WINDOW,
   planningWindow: DEFAULT_PLANNING_WINDOW,
   planningKindId: null,
@@ -80,7 +81,7 @@ export const initialInbox: InboxState = {
 export const isBoardSurface = (
   s: Pick<
     ViewState,
-    'showDashboard' | 'showTimeline' | 'showArchive' | 'showBoards' | 'showToday' | 'showFiles' | 'showMetrics' | 'showPlanning' | 'showSearch' | 'showAdmin'
+    'showDashboard' | 'showTimeline' | 'showArchive' | 'showBoards' | 'showToday' | 'showFiles' | 'showMetrics' | 'showPlanning' | 'showWorkMap' | 'showSearch' | 'showAdmin'
   >,
 ): boolean =>
   !s.showDashboard &&
@@ -91,5 +92,6 @@ export const isBoardSurface = (
   !s.showFiles &&
   !s.showMetrics &&
   !s.showPlanning &&
+  !s.showWorkMap &&
   !s.showSearch &&
   !s.showAdmin

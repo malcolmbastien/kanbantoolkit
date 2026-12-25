@@ -155,6 +155,37 @@ filters, search, selection, drag, card menu and keyboard moves. It is remembered
 browser per board, not in the workspace. It is not a permission — a Viewer gets it too. **Board design
 mode** always draws Full and disables the dial; Save or Cancel returns to the chosen level.
 
+## The Work map
+
+Every **team** board has a read-only **Work map** view between **Flow** and **Archive**, at
+`?view=workmap`. A program or portfolio board does not offer it: those surfaces coordinate work that
+lives elsewhere rather than a team's own cards.
+
+The map answers *who is working on what?* It shows the board's live initiatives and the **people**
+connected to them, and it **abstracts cards**. A person is connected to an initiative when they are
+assigned to the initiative itself or to a live card that rolls up beneath it on this board. A card
+with no initiative ancestor on this board contributes nothing, so a person who only works on such
+cards does not appear; cards never become nodes. Archived work is left out, repeated assignments
+make one connection, and an account missing from the directory reads **Former member**. The graph
+is derived from the workspace's existing items, placements, assignments and decomposition edges —
+there is no Work map table, field, migration or saved layout.
+
+- **Map** places people in a left column and initiatives in a right column, with one line per
+  connection. A person's badge counts the initiatives they are connected to, so allocation across
+  several pieces of work is visible at a glance. Selecting a person or initiative lights its
+  connections and recedes the rest; the inspector lists a person's initiatives or an initiative's
+  people. The graph can be panned by dragging, zoomed by wheel, pinch or the zoom buttons, and fit
+  back to the surface; transitions are dropped under reduced motion.
+- **List** is the equivalent reading grouped by initiative, with the people on each and their
+  allocation counts. It carries the same search, selection and inspector, and it is the default on
+  a phone; **Map** remains one tap away. On a phone the view sits in **More**, and the map keeps a
+  fixed surface so panning it never scrolls the page.
+- **Search** finds a person or initiative; matches and their links stay lit while the rest recede.
+  Pressing Escape clears the search first, then the selection; clicking empty map space also clears
+  the selection.
+- With no live initiative placed on the board, the view says so and explains that cards without an
+  initiative parent stay off the map. Nothing in either view edits the board.
+
 ## Search: a jump and a reading
 
 There are two searches, and they answer different questions. The field in the top bar is a **jump**:

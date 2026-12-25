@@ -1,0 +1,195 @@
+import { expect, test } from '@playwright/test'
+import { openBoard } from './support'
+
+/**
+ * The Work map: a read-only reading of a team board's live initiatives and the people on their
+ * work. Cards are abstracted; people connect to an initiative directly or through a card under it.
+ */
+
+test('Work map sits between Flow and Archive on team boards only', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openBoard(page)
+  const nav = page.locator('[data-board-nav]')
+  const order = await nav
+    .getByRole('button')
+    .evaluateAll((buttons) => buttons.map((button) => button.textContent?.trim() ?? ''))
+  const flow = order.indexOf('Flow')
+  const workmap = order.indexOf('Work map')
+  const archive = order.indexOf('Archive')
+  expect(flow).toBeGreaterThanOrEqual(0)
+  expect(workmap).toBe(flow + 1)
+  expect(archive).toBe(workmap + 1)
+
+  const tab = nav.getByRole('button', { name: 'Work map', exact: true })
+  await expect(tab).toHaveAttribute('aria-pressed', 'false')
+  await tab.click()
+  await expect(page).toHaveURL(/board=b-atlas&view=workmap/)
+  await expect(tab).toHaveAttribute('aria-pressed', 'true')
+  await expect(page).toHaveTitle('Team Atlas · Work map · Kanban Toolkit')
+  await expect(page.getByRole('heading', { name: 'Who’s working on what?' })).toBeVisible()
+
+  // Canonical reload and history round trip.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Who’s working on what?' })).toBeVisible()
+  await nav.getByRole('button', { name: 'Archive', exact: true }).click()
+  await expect(page).toHaveURL(/view=archive/)
+  await page.goBack()
+  await expect(page).toHaveURL(/view=workmap/)
+  await expect(page.getByRole('heading', { name: 'Who’s working on what?' })).toBeVisible()
+
+  // Programmes and portfolios have no Work map, and a link asking for one stays on their board.
+  for (const board of ['b-lob', 'b-strategy']) {
+    await page.goto(`/app?board=${board}`)
+    await expect(page.locator('[data-board-nav]')).toBeVisible()
+    await expect(page.locator('[data-board-nav]').getByRole('button', { name: 'Work map', exact: true })).toHaveCount(0)
+    await page.goto(`/app?board=${board}&view=workmap`)
+    await expect(page.locator('[data-workmap]')).toHaveCount(0)
+    await expect(page).not.toHaveURL(/view=workmap/)
+  }
+})
+
+test('the map shows live initiatives and their people, never cards or unrelated people', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=workmap')
+  const workmap = page.locator('[data-workmap]')
+  await expect(workmap).toBeVisible()
+  await expect(workmap.locator('[data-workmap-count="initiatives"]')).toContainText('4')
+  await expect(workmap.locator('[data-workmap-count="people"]')).toContainText('4')
+  await expect(workmap.locator('[data-workmap-count="connections"]')).toContainText('6')
+
+  const works = workmap.locator('[data-workmap-node="work"]')
+  const people = workmap.locator('[data-workmap-node="person"]')
+  await expect(works).toHaveCount(4)
+  await expect(people).toHaveCount(4)
+  await expect(workmap.locator('[data-workmap-edge]')).toHaveCount(6)
+
+  for (const title of ['Signup redesign', 'Billing migration', 'Trial experience', 'SLOs & error budgets']) {
+    await expect(works.filter({ hasText: title })).toHaveCount(1)
+  }
+  for (const name of ['Maya Blake', 'Riley Kim', 'Diego Santos', 'Lena Moreau']) {
+    await expect(people.filter({ hasText: name })).toHaveCount(1)
+  }
+  // A card with no initiative parent (SSO under Team Nova's initiative, or a cardless person's work)
+  // contributes nobody; cards themselves never become nodes.
+  await expect(people.filter({ hasText: 'Jonah Tran' })).toHaveCount(0)
+  await expect(workmap).not.toContainText('Rebuild the signup form')
+  await expect(workmap.locator('svg [data-workmap-node]')).toHaveCount(0)
+})
+
+test('selecting and searching traces links without mutating the workspace', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=workmap')
+  await page.waitForLoadState('networkidle')
+  const before = await page.evaluate(() => localStorage.getItem('kanbantoolkit-state-v3'))
+  const workmap = page.locator('[data-workmap]')
+  const canvas = workmap.locator('[data-workmap-canvas]')
+  const inspector = workmap.locator('[data-workmap-inspector]')
+
+  // A person highlights their initiatives; unrelated work recedes, and the inspector has no
+  // "works with" or team roster.
+  const maya = workmap.locator('[data-workmap-node="person"][data-workmap-person="u-mb"]')
+  await maya.click()
+  await expect(maya).toHaveAttribute('aria-pressed', 'true')
+  await expect(workmap.locator('[data-workmap-node="work"][data-workmap-work="init-signup-redesign"]')).not.toHaveAttribute('data-workmap-dim', 'true')
+  await expect(workmap.locator('[data-workmap-node="work"][data-workmap-work="init-billing"]')).not.toHaveAttribute('data-workmap-dim', 'true')
+  await expect(workmap.locator('[data-workmap-node="work"][data-workmap-work="init-trial"]')).toHaveAttribute('data-workmap-dim', 'true')
+  await expect(inspector).toContainText('Maya Blake')
+  await expect(inspector).toContainText('2 initiatives')
+  await expect(inspector).toContainText('Signup redesign')
+  await expect(inspector).toContainText('Billing migration')
+  await expect(inspector).not.toContainText('Works with')
+  await expect(inspector).not.toContainText('People on this team')
+
+  // Choosing an initiative in the inspector selects its node and shows its people.
+  await inspector.locator('[data-inspector-work="init-billing"]').click()
+  await expect(workmap.locator('[data-workmap-node="work"][data-workmap-work="init-billing"]')).toHaveAttribute('data-workmap-selected', 'true')
+  await expect(inspector).toContainText('Selected initiative')
+  await expect(inspector).toContainText('Diego Santos')
+  await expect(inspector).toContainText('Maya Blake')
+
+  // Clicking empty board space clears; Escape also clears.
+  await canvas.click({ position: { x: 12, y: 12 } })
+  await expect(workmap.locator('[data-workmap-node][data-workmap-selected="true"]')).toHaveCount(0)
+  await expect(inspector).toContainText('Board overview')
+  await maya.click()
+  await page.keyboard.press('Escape')
+  await expect(workmap.locator('[data-workmap-node][data-workmap-selected="true"]')).toHaveCount(0)
+
+  // Search lights matching nodes and their links; Escape clears the query.
+  const search = page.getByRole('searchbox', { name: 'Find a person or initiative' })
+  await search.fill('Lena')
+  await expect(workmap.locator('[data-workmap-node="person"][data-workmap-person="u-lm"]')).toHaveAttribute('data-workmap-match', 'true')
+  await expect(workmap.locator('[data-workmap-node="work"][data-workmap-work="init-trial"]')).toHaveAttribute('data-workmap-match', 'true')
+  await expect(workmap.locator('[data-workmap-node="work"][data-workmap-work="init-billing"]')).toHaveAttribute('data-workmap-dim', 'true')
+  await search.press('Escape')
+  await expect(search).toHaveValue('')
+  await search.fill('not-a-real-person')
+  await expect(workmap.locator('[data-workmap-no-match]')).toContainText('No initiatives or people match')
+
+  // The map is a reading: right-click opens no card menu and nothing is written to the workspace.
+  await search.fill('')
+  await maya.click({ button: 'right' })
+  await expect(page.locator('[data-card-menu]')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('kanbantoolkit-state-v3'))).toBe(before)
+})
+
+test('the list view is the equivalent read-only list of initiatives and people', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=workmap')
+  const workmap = page.locator('[data-workmap]')
+  await workmap.getByRole('button', { name: 'List', exact: true }).click()
+  await expect(workmap.locator('[data-workmap-canvas]')).toHaveCount(0)
+  const list = workmap.locator('[data-workmap-list]')
+  await expect(list).toBeVisible()
+  await expect(list.locator('[data-workmap-list-work]')).toHaveCount(4)
+  await expect(list).toContainText('Billing migration')
+  await expect(list).toContainText('Maya Blake')
+  await expect(list.locator('[data-workmap-list-person="u-mb"]')).toHaveCount(2)
+
+  await list.locator('[data-workmap-list-person="u-mb"]').first().click()
+  await expect(workmap.locator('[data-workmap-inspector]')).toContainText('Maya Blake')
+
+  // Searching narrows the list to matching groups and people.
+  const search = page.getByRole('searchbox', { name: 'Find a person or initiative' })
+  await search.fill('Lena')
+  await expect(list.locator('[data-workmap-list-work]')).toHaveCount(1)
+  await expect(list).toContainText('Trial experience')
+  await expect(list).not.toContainText('Billing migration')
+  await search.fill('nothing matches this')
+  await expect(workmap.locator('[data-workmap-list-empty]')).toContainText('No initiatives or people match')
+
+  await search.fill('')
+  await workmap.getByRole('button', { name: 'Map', exact: true }).click()
+  await expect(workmap.locator('[data-workmap-canvas]')).toBeVisible()
+  await expect(workmap.locator('[data-workmap-list]')).toHaveCount(0)
+})
+
+test('a board with no live initiatives explains the empty map', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=workmap')
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      if (!raw) return false
+      return Boolean(JSON.parse(raw).state?.items?.some((item: { id: string }) => item.id === 'init-billing'))
+    } catch {
+      return false
+    }
+  })
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: { items: Array<{ id: string; typeId: string }>; placements: Array<{ boardId: string; itemId: string }> }
+    }
+    const initiatives = new Set(parsed.state?.items.filter((item) => item.typeId === 't-initiative').map((item) => item.id))
+    if (!parsed.state || initiatives.size === 0) return false
+    parsed.state.placements = parsed.state.placements.filter(
+      (placement) => !(placement.boardId === 'b-atlas' && initiatives.has(placement.itemId)),
+    )
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+  await expect(page.locator('[data-workmap]')).toBeVisible()
+  await expect(page.locator('[data-workmap-empty]')).toContainText('No live initiatives on this board yet')
+  await expect(page.locator('[data-workmap-count="initiatives"]')).toContainText('0')
+})

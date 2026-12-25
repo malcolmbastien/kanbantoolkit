@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import type { WorkMap } from './workMap'
+import { layoutWorkMap, workMapEdgePath } from './workMapLayout'
+
+const map = (initiativeIds: string[], people: Array<[string, string[]]>): WorkMap => ({
+  boardId: 'b-atlas',
+  initiatives: initiativeIds.map((id) => ({ id: `work:${id}`, itemId: id, title: id, stage: 'inProgress', personNodeIds: [] })),
+  people: people.map(([id, workIds]) => ({
+    id: `person:${id}`,
+    personId: id,
+    name: id,
+    initials: id.slice(0, 2).toUpperCase(),
+    gone: false,
+    workNodeIds: workIds.map((workId) => `work:${workId}`),
+  })),
+  edges: [],
+})
+
+function overlaps(a: { x: number; y: number; width: number; height: number }, b: typeof a) {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+describe('layoutWorkMap', () => {
+  it('places every node deterministically inside bounded coordinates without overlaps', () => {
+    const graph = map(['one', 'two', 'three'], [
+      ['maya', ['one', 'two']],
+      ['riley', ['two', 'three']],
+      ['diego', ['three']],
+    ])
+    const first = layoutWorkMap(graph)
+    expect(layoutWorkMap(graph)).toEqual(first)
+    expect(Object.keys(first.nodes).sort()).toEqual([
+      'person:diego',
+      'person:maya',
+      'person:riley',
+      'work:one',
+      'work:three',
+      'work:two',
+    ])
+    const nodes = Object.values(first.nodes)
+    for (const node of nodes) {
+      expect(Number.isFinite(node.x) && Number.isFinite(node.y)).toBe(true)
+      expect(node.x).toBeGreaterThanOrEqual(0)
+      expect(node.y).toBeGreaterThanOrEqual(0)
+      expect(node.x + node.width).toBeLessThanOrEqual(first.width)
+      expect(node.y + node.height).toBeLessThanOrEqual(first.height)
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) expect(overlaps(nodes[i], nodes[j])).toBe(false)
+    }
+    // People are ordered by the mean height of their initiatives.
+    expect(first.nodes['person:diego'].y).toBeGreaterThan(first.nodes['person:maya'].y)
+  })
+
+  it('stays bounded for an empty graph and still lays out initiatives with no people', () => {
+    const empty = layoutWorkMap(map([], []))
+    expect(Object.keys(empty.nodes)).toEqual([])
+    expect(empty.width).toBeGreaterThan(0)
+    expect(empty.height).toBeGreaterThan(0)
+    const unassigned = layoutWorkMap(map(['one', 'two'], []))
+    expect(Object.keys(unassigned.nodes)).toHaveLength(2)
+    expect(unassigned.nodes['work:two'].y).toBeGreaterThan(unassigned.nodes['work:one'].y)
+  })
+
+  it('draws a curve between the two nodes', () => {
+    const graph = map(['one'], [['maya', ['one']]])
+    const laid = layoutWorkMap(graph)
+    const path = workMapEdgePath(laid, {
+      id: 'edge',
+      workNodeId: 'work:one',
+      personNodeId: 'person:maya',
+    })
+    expect(path).toMatch(/^M [\d.]+ [\d.]+ C /)
+    expect(workMapEdgePath(laid, { id: 'missing', workNodeId: 'work:nope', personNodeId: 'person:maya' })).toBe('')
+  })
+})

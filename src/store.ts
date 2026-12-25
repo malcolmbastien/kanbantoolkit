@@ -245,6 +245,8 @@ export interface ViewState {
   showMetrics: boolean
   /** Show initiative planning for the current board — derived delivery history and forecasts. */
   showPlanning: boolean
+  /** Show the Work map — live initiatives and the people working on them, for a team board. */
+  showWorkMap: boolean
   /** The Planning view's window, in four-week periods, or all recorded history. */
   planningWindow: PlanningWindow
   /** The initiative kind the Planning view reads, or null for every kind on the board. */
@@ -435,6 +437,8 @@ export interface Actions {
   setMetricsServiceShare: (share: number) => void
   /** The board's initiative planning — delivery history and forecasts, derived, never stored. */
   setPlanning: (v: boolean) => void
+  /** The team board's read-only Work map — live initiatives and their people, derived. */
+  setWorkMap: (v: boolean) => void
   /** The Planning view's window — a number of four-week periods, or all history. */
   setPlanningWindow: (window: PlanningWindow) => void
   /** The initiative kind the Planning view reads, or null for every kind. */
@@ -1000,6 +1004,7 @@ export const useStore = create<Store>()(
           showAdmin: false,
           showMetrics: false,
           showPlanning: false,
+          showWorkMap: false,
           showBoardActivity: false,
           showSearch: false,
           metricsFlowId: null,
@@ -1143,6 +1148,7 @@ export const useStore = create<Store>()(
           showAdmin: false,
           showMetrics: false,
           showPlanning: false,
+          showWorkMap: false,
           showBoardActivity: false,
           selectedItemId: null,
         }),
@@ -1731,7 +1737,7 @@ export const useStore = create<Store>()(
       setUser: (id: string | undefined) => set({ meUserId: id }),
       // The nav is tabs, not toggles: a tab selects its view and never switches off, and the
       // Board tab is the board itself — every view flag clears, the workspace with it.
-      setBoard: () => set({ showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showSearch: false }),
+      setBoard: () => set({ showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false }),
       /**
        * Go to a view by name — what a URL says, and the one door for all seven.
        *
@@ -1754,6 +1760,7 @@ export const useStore = create<Store>()(
         else if (view === 'timeline') s.setTimeline(true)
         else if (view === 'flow') s.setMetrics(true)
         else if (view === 'planning') s.setPlanning(true)
+        else if (view === 'workmap') s.setWorkMap(true)
         else if (view === 'archive') s.setArchive(true)
         else if (view === 'boards') s.setBoards(true)
         else if (view === 'today') s.setToday(true)
@@ -1763,9 +1770,9 @@ export const useStore = create<Store>()(
           if (changed) s.openBoardSearch('')
         } else s.setBoard()
       },
-      setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showSearch: false } : {}) }),
-      setTimeline: (v) => set({ showTimeline: v, ...(v ? { showDashboard: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showSearch: false } : {}) }),
-      setArchive: (v) => set({ showArchive: v, ...(v ? { showDashboard: false, showTimeline: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showSearch: false } : {}) }),
+      setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
+      setTimeline: (v) => set({ showTimeline: v, ...(v ? { showDashboard: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
+      setArchive: (v) => set({ showArchive: v, ...(v ? { showDashboard: false, showTimeline: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
       // Flow is a board's own view: derived from its cards, so it sits with the board tabs and
       // clears them like every other view does.
       setMetrics: (v) => {
@@ -1775,7 +1782,7 @@ export const useStore = create<Store>()(
         if (v && isAggregating(get().boards.find((board) => board.id === get().boardId))) return
         set({
           showMetrics: v,
-          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showPlanning: false, showSearch: false } : {}),
+          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}),
         })
       },
       // Planning reads a board's own initiatives. A portfolio holds none of its own, so a link or
@@ -1785,7 +1792,32 @@ export const useStore = create<Store>()(
         if (v && isPortfolio(get().boards.find((board) => board.id === get().boardId))) return
         set({
           showPlanning: v,
-          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showSearch: false } : {}),
+          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showWorkMap: false, showSearch: false } : {}),
+        })
+      },
+      // The Work map reads a team board's own initiatives and people: programme and portfolio
+      // boards coordinate work elsewhere, so a link or old state asking for one stays put.
+      setWorkMap: (v) => {
+        if (v && get().boards.find((board) => board.id === get().boardId)?.band !== 'team') return
+        set({
+          showWorkMap: v,
+          ...(v
+            ? {
+                showDashboard: false,
+                showTimeline: false,
+                showArchive: false,
+                showBoards: false,
+                showToday: false,
+                showFiles: false,
+                showAdmin: false,
+                showMetrics: false,
+                showPlanning: false,
+                showSearch: false,
+                showFilters: false,
+                showBoardActivity: false,
+                selectedItemId: null,
+              }
+            : {}),
         })
       },
       setPlanningWindow: (planningWindow) => {
@@ -1838,21 +1870,21 @@ export const useStore = create<Store>()(
         set({
           showBoards: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showFilters: false, selectedItemId: null, showSearch: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showFilters: false, selectedItemId: null, showSearch: false }
             : {}),
         }),
       setToday: (v) =>
         set({
           showToday: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
             : {}),
         }),
       setFiles: (v) =>
         set({
           showFiles: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showAdmin: false, showMetrics: false, showPlanning: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
             : {}),
         }),
 
@@ -1861,7 +1893,7 @@ export const useStore = create<Store>()(
         set({
           showAdmin: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showMetrics: false, showPlanning: false, showFilters: false, selectedItemId: null, showSearch: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showMetrics: false, showPlanning: false, showWorkMap: false, showFilters: false, selectedItemId: null, showSearch: false }
             : {}),
         }),
 
@@ -2858,6 +2890,7 @@ export const useStore = create<Store>()(
           showBoards: false, homeTab: 'boards', showToday: false, showFiles: false, showAdmin: false,
           showMetrics: false,
           showPlanning: false,
+          showWorkMap: false,
           planningKindId: null,
         })
       },

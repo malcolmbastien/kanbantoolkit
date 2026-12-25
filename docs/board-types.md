@@ -10,6 +10,7 @@ made; it is fixed from then on, and the board settings name it without offering 
 | **Cards** | Yes — a card belongs to a team board | No cards flow of its own; a linked team cards flow is editable there | No cards flow |
 | **Flow metrics** | Yes | Not offered | Not offered |
 | **Initiative planning** | Yes | Yes | Not offered |
+| **Work map** | Yes | Not offered | Not offered |
 | **Used for** | Doing the work | Coordinating teams and rolling work up | Deciding and communicating what the work is for |
 
 A program can link a specific workflow: a team board's initiatives flow or any of its cards flows,
@@ -24,7 +25,9 @@ The working board. It carries the team's own **cards flows** — one or more set
 columns — and the **initiatives flow** the cards roll up into.
 
 An initiative on the same board is the outcome the work belongs to, and its progress is computed from
-the cards below it.
+the cards below it. The **Work map** reads those live initiatives and the people on their cards,
+abstracting cards into the initiative–person connections; a programme or portfolio coordinates the
+work instead and has no Work map of its own.
 
 ## Program boards
 

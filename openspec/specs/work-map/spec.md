@@ -1,0 +1,101 @@
+# Work Map Specification
+
+## Purpose
+
+The Work map is a team board's read-only view of its live initiatives and the people working on
+them, abstracting cards into direct and rolled-up assignment connections.
+
+## Requirements
+
+### Requirement: A team board offers a read-only Work map view
+
+A team board SHALL offer a **Work map** view between **Flow** and **Archive** in its board
+navigation, at canonical `?view=workmap` with title `<Board> · Work map`. Program and portfolio
+boards SHALL NOT offer it, and a `?view=workmap` link there SHALL stay on the board. The view SHALL
+be lazy-loaded and read-only.
+
+#### Scenario: Wide navigation and history
+
+- **WHEN** a person opens Work map on a team board
+- **THEN** the tab sits between Flow and Archive and reads pressed
+- **AND** the URL is `?board=…&view=workmap` and reloading or going back keeps the view
+
+#### Scenario: Boards without team work
+
+- **WHEN** a person opens a program or portfolio board, or a `?view=workmap` link there
+- **THEN** no Work map tab is shown and the board stays on its own view
+
+#### Scenario: Phone access
+
+- **WHEN** a person opens a phone's More sheet on a team board
+- **THEN** Work map is offered and opens the view from there
+
+### Requirement: The Work map abstracts cards into initiative-person connections
+
+The Work map SHALL derive its graph from the board's live work: one node per live non-archived
+initiative placed on the board and one node per person assigned to an initiative or a live card
+below it on that board. A card SHALL NOT become a node; a card with no initiative ancestor on the
+board SHALL contribute no people, and a person only on such cards SHALL NOT appear. Archived work
+SHALL be excluded.
+
+#### Scenario: Direct and rolled-up people
+
+- **WHEN** a live initiative has direct assignees and live cards with assignees beneath it
+- **THEN** both sets of people connect to that initiative
+- **AND** cards never appear as nodes and there are no people unrelated to an initiative
+
+#### Scenario: A card with no initiative parent
+
+- **WHEN** a live card has no initiative ancestor on this board, or work is archived
+- **THEN** its assignees are absent from the Work map
+
+#### Scenario: Repeated or removed people
+
+- **WHEN** a person is assigned twice to the same work or an assigned account is missing
+- **THEN** one connection is drawn and a missing account reads **Former member**
+- **AND** nothing is stored or migrated by the view
+
+### Requirement: The Work map offers equivalent map and list readings
+
+The Work map SHALL offer **Map** and **List** views over the same initiatives, people and
+connections, with a search field, a read-only inspector and a legend. Selecting a node SHALL
+highlight it and its connected nodes and edges; selecting empty space or pressing Escape SHALL
+clear the selection. Search SHALL light matching nodes and their links. No control SHALL edit the
+workspace.
+
+#### Scenario: Selecting a person and an initiative
+
+- **WHEN** a person selects an initiative or a person on the map
+- **THEN** its connected nodes and edges stay lit while unrelated ones recede
+- **AND** the inspector lists that initiative's people or that person's initiatives
+- **AND** clicking empty map space or pressing Escape clears the selection
+
+#### Scenario: Search and the list
+
+- **WHEN** a person searches for a name or initiative
+- **THEN** matching nodes and their connections light and the rest recede
+- **AND** List shows the same data grouped by initiative and keeps search and inspection
+- **AND** the inspector has no Works with or team roster section
+
+#### Scenario: Empty board
+
+- **WHEN** a team board has no live initiative placed on it
+- **THEN** the view says there are no live initiatives yet
+
+### Requirement: The Work map fits, pans and zooms read-only on every screen
+
+The Map SHALL fit a deterministic bounded layout to its surface and offer pointer pan, pinch and
+wheel zoom, zoom in/out and Fit map controls, honouring reduced motion. On a phone the view SHALL
+default to List, remain reachable from More, and have no page overflow, with finger-sized targets
+and fields.
+
+#### Scenario: Phone default and touch map
+
+- **WHEN** a person opens Work map on a phone
+- **THEN** List is shown first and Map switches to the pan-and-zoom graph
+- **AND** controls, nodes and the search field meet the touch and type floors with no page overflow
+
+#### Scenario: Read-only interaction
+
+- **WHEN** a person drags, zooms, selects or searches on the Work map
+- **THEN** the workspace is unchanged and no card menu or edit action is offered

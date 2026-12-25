@@ -60,7 +60,7 @@ test('a screen is downloaded when it is first opened, not before', async ({ page
   // health, the editor's split point), so the count is a sanity bound rather than a budget; the list
   // below is the promise, and it is what keeps a screen from being downloaded before it is opened.
   expect(atBoard.size).toBeLessThan(45)
-  for (const screen of ['ItemPanel', 'AdminView', 'TimelineView', 'ManagementDashboard', 'MetricsView', 'MyWorkView', 'ArchiveView', 'BoardSettings', 'SignInPanel', 'BoardSearchView']) {
+  for (const screen of ['ItemPanel', 'AdminView', 'TimelineView', 'ManagementDashboard', 'MetricsView', 'MyWorkView', 'ArchiveView', 'BoardSettings', 'SignInPanel', 'BoardSearchView', 'WorkMapView']) {
     expect([...atBoard].some((url) => url.includes(`/${screen}-`)), screen).toBe(false)
   }
 

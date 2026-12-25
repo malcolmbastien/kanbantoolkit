@@ -16,7 +16,7 @@ const DIST = 'dist'
  *
  * Before these splits the entry measured 226.4 KB. Moving the connections overlay behind the
  * connections lens, the column-properties popover behind its click and the stress-board generator
- * behind its URL took it to about 220.2 KB. Later board affordances took the entry to 221.2 KB,
+ * behind its URL took it to about 220.2 KB. Later board affordances and the Work map shell took the entry to 221.6 KB,
  * so the ceiling stays 222 KB — room for gzip variance while still catching a regression from a
  * new eager import. A raise belongs in this comment with the reason, so the budget is a decision
  * rather than drift.

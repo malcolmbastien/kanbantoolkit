@@ -39,6 +39,7 @@ const MyWorkView = lazy(() => import('./components/MyWorkView').then((m) => ({ d
 const ManagementDashboard = lazy(() => import('./components/ManagementDashboard').then((m) => ({ default: m.ManagementDashboard })))
 const MetricsView = lazy(() => import('./components/MetricsView').then((m) => ({ default: m.MetricsView })))
 const PlanningView = lazy(() => import('./components/PlanningView').then((m) => ({ default: m.PlanningView })))
+const WorkMapView = lazy(() => import('./components/WorkMapView').then((m) => ({ default: m.WorkMapView })))
 const TimelineView = lazy(() => import('./components/TimelineView').then((m) => ({ default: m.TimelineView })))
 const AdminView = lazy(() => import('./components/AdminView').then((m) => ({ default: m.AdminView })))
 const ItemPanel = lazy(() => import('./components/ItemPanel').then((m) => ({ default: m.ItemPanel })))
@@ -71,6 +72,7 @@ export default function App() {
   const editMode = useStore((s) => s.editMode)
   const showMetrics = useStore((s) => s.showMetrics)
   const showPlanning = useStore((s) => s.showPlanning)
+  const showWorkMap = useStore((s) => s.showWorkMap)
   const showDashboard = useStore((s) => s.showDashboard)
   const showArchive = useStore((s) => s.showArchive)
   const showSearch = useStore((s) => s.showSearch)
@@ -253,6 +255,7 @@ export default function App() {
     showSearch,
     showMetrics,
     showPlanning,
+    showWorkMap,
     showBoards,
     showToday,
     showFiles,
@@ -261,6 +264,7 @@ export default function App() {
     onShowDashboard: () => setView('dashboard'),
     onShowTimeline: () => setView('timeline'),
     onShowPlanning: () => setView('planning'),
+    onShowWorkMap: () => setView('workmap'),
     onShowMetrics: () => setView('flow'),
     onShowArchive: () => setView('archive'),
     onShowSearch: () => setView('search'),
@@ -374,6 +378,7 @@ export default function App() {
         showSearch={showSearch}
         showMetrics={showMetrics}
         showPlanning={showPlanning}
+        showWorkMap={showWorkMap}
         showBoards={showBoards}
         showToday={showToday}
         showFiles={showFiles}
@@ -423,6 +428,8 @@ export default function App() {
                 <ManagementDashboard boardId={boardId} />
               ) : showPlanning ? (
                 <PlanningView boardId={boardId} />
+              ) : showWorkMap ? (
+                <WorkMapView boardId={boardId} />
               ) : showMetrics ? (
                 <MetricsView boardId={boardId} />
               ) : showTimeline ? (

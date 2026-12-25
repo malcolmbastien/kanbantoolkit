@@ -16,6 +16,7 @@ const VIEW_LABEL: Record<ViewName, string | null> = {
   timeline: 'Timeline',
   planning: 'Planning',
   flow: 'Flow',
+  workmap: 'Work map',
   archive: 'Archive',
   search: 'Search',
   boards: 'Workspace Home',

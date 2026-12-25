@@ -529,6 +529,15 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   initiative-kind filter are kept in the page's address. A portfolio has no own initiatives and no
   Planning view. Planning is separate from Flow: Flow remains the cards-only reading, explained in
   [Lean metrics](metrics.md).
+- **Work map** — on a **team** board only, the board's live initiatives mapped to the people
+  assigned to them directly or through the cards that roll up beneath them. Cards stay on the
+  board; a card with no initiative parent contributes nobody, and people only on such cards do not
+  appear. Choose **Map** to see people and initiatives as connected nodes, or **List** for the same
+  reading grouped by initiative (the default on a phone). Use the search field to light a person
+  or initiative and their links, select a node to read its inspector, and clear the selection with
+  Escape or a click on empty map space. The map pans by dragging and zooms by wheel, pinch or the
+  zoom and Fit map controls. The view is read-only and derived live; nothing is saved. Program and
+  portfolio boards do not offer it.
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,
   throughput, aging work, WIP by age, net flow, a service level you can read from either end (a
@@ -569,8 +578,9 @@ behaves as before.
 The top bar is one row: the board's name, **New**, the inbox and **More**. The views — Board, Dashboard,
 Timeline, Planning and Flow on a team board — are a bar at the bottom of the screen, with the current
 one marked. **More** holds what the narrow bar leaves out: the search over the workspace,
-**Commands**, **Archive**, the board's **Search** view, **My work**, **Board settings** and **Edit
-board**. Menus open as sheets from the bottom edge, with a
+**Commands**, **Work map**, **Archive**, the board's **Search** view, **My work**, **Board settings**
+and **Edit board**. The Work map opens as a list on a phone and switches to the pan-and-zoom map
+from its Map/List control. Menus open as sheets from the bottom edge, with a
 **Close**; a tap outside them, or Back, returns. The card panel, **Filters**, the activity list and
 **My work** cover the whole screen, and what is behind them waits until you close them.
 

@@ -7,6 +7,7 @@ const flags = (over: Partial<ViewFlags> = {}): ViewFlags => ({
   showDashboard: false,
   showMetrics: false,
   showPlanning: false,
+  showWorkMap: false,
   showTimeline: false,
   showSearch: false,
   showAdmin: false,
@@ -23,6 +24,7 @@ describe('the view a place is in', () => {
     expect(viewOf(flags({ showDashboard: true }))).toBe('dashboard')
     expect(viewOf(flags({ showTimeline: true }))).toBe('timeline')
     expect(viewOf(flags({ showPlanning: true }))).toBe('planning')
+    expect(viewOf(flags({ showWorkMap: true }))).toBe('workmap')
     expect(viewOf(flags({ showMetrics: true }))).toBe('flow')
     expect(viewOf(flags({ showArchive: true }))).toBe('archive')
     expect(viewOf(flags({ showSearch: true }))).toBe('search')
@@ -38,6 +40,8 @@ describe('the view a place is in', () => {
     expect(viewOf(flags({ showBoards: true, showDashboard: true }))).toBe('boards')
     expect(viewOf(flags({ showArchive: true, showTimeline: true }))).toBe('archive')
     expect(viewOf(flags({ showDashboard: true, showTimeline: true }))).toBe('dashboard')
+    expect(viewOf(flags({ showPlanning: true, showWorkMap: true }))).toBe('planning')
+    expect(viewOf(flags({ showWorkMap: true, showMetrics: true }))).toBe('workmap')
     expect(viewOf(flags({ showPlanning: true, showMetrics: true }))).toBe('planning')
     expect(viewOf(flags({ showMetrics: true, showTimeline: true }))).toBe('flow')
     expect(viewOf(flags({ showSearch: true, showAdmin: true }))).toBe('search')
@@ -48,6 +52,7 @@ describe('the query a place writes', () => {
   it('writes the board, and only what else there is to say', () => {
     expect(urlQuery(place())).toBe('?board=b-atlas')
     expect(urlQuery(place({ view: 'timeline' }))).toBe('?board=b-atlas&view=timeline')
+    expect(urlQuery(place({ view: 'workmap' }))).toBe('?board=b-atlas&view=workmap')
     expect(urlQuery(place({ itemId: 'init-signup' }))).toBe('?board=b-atlas&item=init-signup')
     expect(urlQuery(place({ view: 'flow', itemId: 'st-email' }))).toBe('?board=b-atlas&view=flow&item=st-email')
   })
@@ -248,7 +253,7 @@ describe('the place a query names', () => {
   })
 
   it('reads every view the app has', () => {
-    for (const name of ['dashboard', 'timeline', 'planning', 'flow', 'archive', 'search', 'boards', 'today', 'files']) {
+    for (const name of ['dashboard', 'timeline', 'planning', 'flow', 'workmap', 'archive', 'search', 'boards', 'today', 'files']) {
       expect(placeFromQuery(`?view=${name}`).view).toBe(name)
     }
   })
@@ -259,6 +264,7 @@ describe('a place survives the round trip', () => {
     const places: Place[] = [
       place(),
       place({ view: 'timeline' }),
+      place({ view: 'workmap' }),
       place({ view: 'flow', itemId: 'st-email' }),
       place({ view: 'flow', range: 4, flowId: 'f-support' }),
       place({ view: 'flow', range: 'all' }),

@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import { buildWorkMap, matchWorkMap, peopleOnWork, personNodeOf, workNodeOf, workOfPerson } from './workMap'
+import type { Edge, IssueType, Item, Lane, Placement, User } from './types'
+
+const issueTypes: IssueType[] = [
+  { id: 't-initiative', name: 'Initiative', color: '#64748b' },
+  { id: 't-story', name: 'User Story', color: '#0ea5e9' },
+  { id: 't-subtask', name: 'Sub-task', color: '#94a3b8' },
+]
+const users: User[] = [
+  { id: 'u-maya', name: 'Maya Blake' },
+  { id: 'u-riley', name: 'Riley Kim' },
+  { id: 'u-diego', name: 'Diego Santos' },
+]
+const lanes: Lane[] = [
+  { id: 'l-backlog', boardId: 'b-atlas', parentId: null, order: 0, name: 'Backlog', flowId: 'f-cards', stage: 'backlog' },
+  { id: 'l-progress', boardId: 'b-atlas', parentId: null, order: 1, name: 'In progress', flowId: 'f-cards', stage: 'inProgress' },
+]
+const item = (id: string, title: string, typeId: string, over: Partial<Item> = {}): Item => ({
+  id,
+  title,
+  typeId,
+  createdAt: 1,
+  ...over,
+})
+const edge = (from: string, to: string): Edge => ({ id: `e-${from}-${to}`, kind: 'decomposition', from, to })
+const place = (itemId: string, boardId = 'b-atlas'): Placement => ({
+  id: `p-${boardId}-${itemId}`,
+  boardId,
+  itemId,
+  laneId: 'l-progress',
+})
+
+describe('buildWorkMap', () => {
+  const signup = item('init-signup', 'Signup redesign', 't-initiative', { assignees: ['u-maya'] })
+  const billing = item('init-billing', 'Billing migration', 't-initiative', { assignees: ['u-diego'] })
+  const empty = item('init-empty', 'Empty initiative', 't-initiative')
+  const rebuild = item('card-rebuild', 'Rebuild the signup form', 't-story', { assignees: ['u-maya', 'u-riley'] })
+  const retry = item('card-retry', 'Payment retries', 't-story', { assignees: ['u-diego', 'u-riley'] })
+  const orphan = item('card-orphan', 'Orphan card', 't-story', { assignees: ['u-nobody'] })
+  const sub = item('card-sub', 'Sub-task', 't-subtask', { assignees: ['u-nobody'] })
+  const archived = item('card-old', 'Old card', 't-story', { assignees: ['u-riley'], archived: true })
+  const items = [signup, billing, empty, rebuild, retry, orphan, sub, archived]
+  const edges = [edge('init-signup', 'card-rebuild'), edge('init-billing', 'card-retry')]
+  const placements = [
+    place('init-signup'),
+    place('init-billing'),
+    place('init-empty'),
+    place('card-rebuild'),
+    place('card-retry'),
+    place('card-orphan'),
+    place('card-sub'),
+    place('card-old'),
+  ]
+  const map = buildWorkMap({ boardId: 'b-atlas', items, edges, placements, lanes, issueTypes, users })
+
+  it('shows only live board initiatives and people assigned to them or their cards', () => {
+    expect(map.initiatives.map((node) => node.itemId)).toEqual(['init-signup', 'init-billing', 'init-empty'])
+    expect(peopleOnWork(map, workNodeOf(map, 'work:init-signup')!.id).map((person) => person.personId)).toEqual([
+      'u-maya',
+      'u-riley',
+    ])
+    expect(peopleOnWork(map, 'work:init-billing').map((person) => person.personId)).toEqual(['u-diego', 'u-riley'])
+    expect(peopleOnWork(map, 'work:init-empty')).toEqual([])
+    // Orphan-card-only people, sub-tasks and archived cards do not appear.
+    expect(map.people.map((person) => person.personId)).toEqual(['u-maya', 'u-riley', 'u-diego'])
+    expect(map.edges).toHaveLength(4)
+    expect(workOfPerson(map, 'person:u-riley').map((node) => node.itemId)).toEqual(['init-signup', 'init-billing'])
+    expect(workNodeOf(map, 'work:init-signup')?.stage).toBe('inProgress')
+  })
+
+  it('dedupes repeated assignments and rolls people up through nested initiatives on this board', () => {
+    const parent = item('init-parent', 'Parent initiative', 't-initiative', { assignees: ['u-maya', 'u-maya'] })
+    const child = item('init-child', 'Child initiative', 't-initiative', { assignees: ['u-riley'] })
+    const card = item('card-deep', 'Deep card', 't-story', { assignees: ['u-riley', 'u-maya', 'u-riley'] })
+    const nested = buildWorkMap({
+      boardId: 'b-atlas',
+      items: [parent, child, card],
+      edges: [edge('init-parent', 'init-child'), edge('init-child', 'card-deep')],
+      placements: [place('init-parent'), place('init-child'), place('card-deep')],
+      lanes,
+      issueTypes,
+      users,
+    })
+    expect(peopleOnWork(nested, 'work:init-parent').map((person) => person.personId)).toEqual(['u-maya', 'u-riley'])
+    expect(peopleOnWork(nested, 'work:init-child').map((person) => person.personId)).toEqual([
+      'u-riley',
+      'u-maya',
+    ])
+    expect(nested.edges).toHaveLength(4)
+  })
+
+  it('keeps removed accounts as Former member and ignores archived or other-board work', () => {
+    const active = item('init-active', 'Active', 't-initiative', { assignees: ['u-removed'] })
+    const archivedInit = item('init-archived', 'Archived', 't-initiative', { assignees: ['u-maya'], archived: true })
+    const other = item('init-other', 'Other board', 't-initiative', { assignees: ['u-riley'] })
+    const otherCard = item('card-other', 'Other card', 't-story', { assignees: ['u-diego'] })
+    const built = buildWorkMap({
+      boardId: 'b-atlas',
+      items: [active, archivedInit, other, otherCard],
+      edges: [edge('init-other', 'card-other')],
+      placements: [place('init-active'), place('init-archived'), place('init-other', 'b-nova'), place('card-other', 'b-nova')],
+      lanes,
+      issueTypes,
+      users,
+    })
+    expect(built.initiatives.map((node) => node.itemId)).toEqual(['init-active'])
+    expect(built.people).toHaveLength(1)
+    expect(personNodeOf(built, built.people[0].id)).toMatchObject({
+      name: 'Former member',
+      initials: 'FM',
+      gone: true,
+    })
+  })
+
+  it('is deterministic and empty honestly', () => {
+    expect(buildWorkMap({ boardId: 'b-atlas', items, edges, placements, lanes, issueTypes, users })).toEqual(map)
+    expect(buildWorkMap({ boardId: 'none', items, edges, placements, lanes, issueTypes, users })).toEqual({
+      boardId: 'none',
+      initiatives: [],
+      people: [],
+      edges: [],
+    })
+  })
+
+  it('matches a person to their initiatives and an initiative to its people', () => {
+    const byMaya = matchWorkMap(map, 'maya')!
+    expect([...byMaya.personNodeIds]).toEqual(['person:u-maya'])
+    expect([...byMaya.workNodeIds]).toEqual(['work:init-signup'])
+    const byBilling = matchWorkMap(map, 'billing')!
+    expect([...byBilling.workNodeIds]).toEqual(['work:init-billing'])
+    expect([...byBilling.personNodeIds]).toEqual(['person:u-diego', 'person:u-riley'])
+    expect(matchWorkMap(map, '   ')).toBeNull()
+  })
+})

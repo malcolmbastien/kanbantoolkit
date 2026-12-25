@@ -11,6 +11,8 @@ describe('what the document is called', () => {
     expect(titleFor({ view: 'board', board: 'Team Atlas' })).toBe('Team Atlas · Kanban Toolkit')
     expect(titleFor({ view: 'dashboard', board: 'Team Atlas' })).toBe('Team Atlas · Dashboard · Kanban Toolkit')
     expect(titleFor({ view: 'timeline', board: 'Team Atlas' })).toBe('Team Atlas · Timeline · Kanban Toolkit')
+    expect(titleFor({ view: 'workmap', board: 'Team Atlas' })).toBe('Team Atlas · Work map · Kanban Toolkit')
+    expect(headingFor({ view: 'workmap', board: 'Team Atlas' })).toBe('Team Atlas · Work map')
     expect(headingFor({ view: 'dashboard', board: 'Team Atlas' })).toBe('Team Atlas · Dashboard')
   })
 
