@@ -85,8 +85,12 @@ test('quick filters open as a finger-sized menu', async ({ page }) => {
   const blocked = menu.getByRole('menuitemcheckbox', { name: 'Blocked', exact: true })
   await blocked.tap()
   await expect(blocked).toHaveAttribute('aria-checked', 'true')
+  // The floating active-filter notice waits until the menu closes, so it never sits under it.
+  const notice = page.locator('[data-filter-notice]')
+  await expect(notice).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
+  await expect(notice).toBeVisible()
 })
 
 test('the filter control and notice', async ({ page }) => {

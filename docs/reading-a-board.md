@@ -53,7 +53,8 @@ small anchored menu of the four levels, not a full-width sheet.
 **Filters** is a split control in that bar: its main button opens the filter drawer with no count
 badge, and its embedded chevron opens a **Quick filters** menu for blocked, overdue, due soon, late
 start and unowned. Quick choices toggle the same status filters as the drawer and keep the menu
-open for several; Escape, an outside click or opening the drawer closes it.
+open for several; Escape, an outside click or opening the drawer closes it. The floating **Filters
+active** notice waits while the quick menu is open and returns when it closes if a filter remains.
 
 On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `4px` saturated
 cap in the type's colour over a tinted strip (`28px` at Full, tighter at `24px` for Summary) with

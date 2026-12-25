@@ -100,6 +100,7 @@ export function BoardView({
   const rootRef = useRef<HTMLDivElement>(null)
   const barMode = useBoardBarMode(rootRef, boardId)
   const [actionsOpen, setActionsOpen] = useState(false)
+  const [quickFiltersOpen, setQuickFiltersOpen] = useState(false)
 
   const board = boards.find((b) => b.id === boardId)
   // A Viewer reads a board and comments on it, and is offered nothing that writes to it. The
@@ -242,7 +243,7 @@ export function BoardView({
             </>
           )}
           <DetailButton boardId={boardId} editMode={editMode} />
-          <FiltersControl editMode={editMode} iconSize={14} />
+          <FiltersControl editMode={editMode} iconSize={14} onQuickOpenChange={setQuickFiltersOpen} />
           <button
             type="button"
             data-board-actions
@@ -315,7 +316,7 @@ export function BoardView({
           >
             <Activity size={12} aria-hidden /> {barMode !== 'icons' && <span>Activity</span>}
           </button>
-          <FiltersControl editMode={editMode} showLabel={barMode !== 'icons'} />
+          <FiltersControl editMode={editMode} showLabel={barMode !== 'icons'} onQuickOpenChange={setQuickFiltersOpen} />
           {filtersActive && !editMode && (
             <button
               onClick={clearFilters}
@@ -544,7 +545,7 @@ export function BoardView({
         <BoundaryWorkflow key={boardId} boardId={boardId} />
         </div>
       </div>
-      <ActiveFilterNotice />
+      <ActiveFilterNotice quickFiltersOpen={quickFiltersOpen} />
       </div>
     </div>
   )

@@ -22,6 +22,8 @@ interface Props {
   /** The compact bar keeps the icon alone; the button's accessible name stays Filters. */
   showLabel?: boolean
   iconSize?: number
+  /** Lets the board hide its floating active-filter notice while the quick menu covers it. */
+  onQuickOpenChange?: (open: boolean) => void
 }
 
 /**
@@ -29,7 +31,7 @@ interface Props {
  * the filter drawer and whose chevron opens a small quick menu of the common status filters.
  * The menu is a fixed, anchored popover, so the bar's overflow and backdrop never clip it.
  */
-export function FiltersControl({ editMode, showLabel = true, iconSize = 12 }: Props) {
+export function FiltersControl({ editMode, showLabel = true, iconSize = 12, onQuickOpenChange }: Props) {
   const boardId = useStore((s) => s.boardId)
   const showFilters = useStore((s) => s.showFilters)
   const toggleFilters = useStore((s) => s.toggleFilters)
@@ -42,6 +44,13 @@ export function FiltersControl({ editMode, showLabel = true, iconSize = 12 }: Pr
   const menuId = useId()
   const closeRef = useRef<(restoreFocus?: boolean) => void>(() => {})
   const quickActive = QUICK_FILTERS.some(({ key }) => filters[key])
+
+  // Hide the board's floating notice while the menu is open, before the browser paints the menu
+  // over it; unmounting (for example when the toolbar switches layout) releases the notice too.
+  useLayoutEffect(() => {
+    onQuickOpenChange?.(quickOpen)
+  }, [quickOpen, onQuickOpenChange])
+  useEffect(() => () => onQuickOpenChange?.(false), [onQuickOpenChange])
 
   closeRef.current = (restoreFocus = false) => {
     setQuickOpen(false)

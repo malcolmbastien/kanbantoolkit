@@ -79,6 +79,33 @@ test('the Filters chevron opens quick status filters from the secondary bar', as
   await expect(drawer.getByRole('checkbox', { name: /Unowned/ })).toBeChecked()
 })
 
+test('an open quick filter menu hides the floating active-filter notice', async ({ page }) => {
+  await openBoard(page)
+  const quick = page.locator('[data-quick-filters-toggle]')
+  const menu = page.locator('[data-quick-filters-menu]')
+  const notice = page.locator('[data-filter-notice]')
+  const total = await page.locator('[data-workflow="cards"] [data-card-id]').count()
+
+  await quick.click()
+  await menu.getByRole('menuitemcheckbox', { name: 'Overdue', exact: true }).click()
+  await expect(menu).toBeVisible()
+  await expect(notice).toHaveCount(0)
+
+  // The notice stays out of the menu's way while another quick choice is made.
+  await menu.getByRole('menuitemcheckbox', { name: 'Blocked', exact: true }).click()
+  await expect(menu).toBeVisible()
+  await expect(notice).toHaveCount(0)
+
+  // Closing the menu lets the notice return once with the count for the active filters.
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('Filters active')
+  await expect(notice).toContainText(`of ${total} cards`)
+  await notice.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(notice).toHaveCount(0)
+})
+
 test('quick filters answer the keyboard and close on an outside click', async ({ page }) => {
   await openBoard(page)
   const quick = page.locator('[data-quick-filters-toggle]')

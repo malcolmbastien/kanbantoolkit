@@ -1359,8 +1359,8 @@ without a separate X clear button beside the input. Clearing the date SHALL use 
 While a card filter is active on a team board and the filter drawer is closed, a floating notice
 over the board SHALL say **Filters active**, state how many cards are shown against the board's
 live cards (and the dimmed count in Dim mode), and offer **Clear filters**. It SHALL stay visible
-while the drawer is closed, hide while the filter drawer is open, and disappear when the filter is
-cleared; with no active filter it SHALL NOT appear.
+while the drawer is closed, hide while the filter drawer or the **Quick filters** menu is open,
+and disappear when the filter is cleared; with no active filter it SHALL NOT appear.
 
 #### Scenario: Filtering with the drawer closed
 
@@ -1374,6 +1374,13 @@ cleared; with no active filter it SHALL NOT appear.
 - **WHEN** a person opens the Card filters drawer while a filter is active
 - **THEN** the floating notice is hidden, leaving the drawer's active-filter bar as the single count
 - **AND** closing the drawer shows the notice again
+
+#### Scenario: The Quick filters menu is open
+
+- **WHEN** a person opens the Quick filters menu while a card filter is active, or applies a quick
+  filter while the menu is open
+- **THEN** the floating **Filters active** notice is hidden so the menu is unobstructed
+- **AND** closing the menu shows the notice again if a filter remains active
 
 #### Scenario: Switching to Hide
 

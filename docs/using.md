@@ -174,10 +174,10 @@ resets on a reload; it is not written into the workspace or the URL.
 
 While a filter is active, a floating **Filters active** notice sits over the board, showing
 **Showing X of Y cards** (plus how many are dimmed in Dim mode), and a
-**Clear filters** control. It appears only while the filter drawer is closed — with the drawer open,
-its active-filter bar already does that job — so the narrowed board explains itself without
-repeating the
-drawer. **Clear filters** also sits beside **Filters** in the secondary bar. Opening
+**Clear filters** control. It appears only while the filter drawer and the **Quick filters** menu
+are closed — with the drawer open, its active-filter bar already does that job, and an open quick
+menu hides the notice so it never sits underneath the menu. **Clear filters** also sits beside
+**Filters** in the secondary bar. Opening
 **Filters** over an open card
 replaces the card drawer with the filter drawer; the press does not dismiss the card and move the
 control first.
