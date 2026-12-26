@@ -469,8 +469,10 @@ describe('store actions', () => {
     s().addLinkedWorkflow('b-portfolio', 'b-atlas', 'flow-b-atlas-cards')
     expect(links()).toHaveLength(before)
 
-    // A cycle is refused: the strategy board already aggregates (transitively) the
-    // value stream, so the value stream cannot link it back.
+    // A cycle is refused: the value stream already links the line of business, so it cannot
+    // link its own ancestor back. A portfolio also offers no workflow to link.
+    s().addLinkedWorkflow('b-portfolio', 'b-lob', 'flow-b-lob-initiatives')
+    expect(links().some((link) => link.boardId === 'b-lob')).toBe(false)
     s().addLinkedWorkflow('b-portfolio', 'b-strategy', 'flow-b-strategy-initiatives')
     expect(links().some((link) => link.boardId === 'b-strategy')).toBe(false)
     // Self-links are refused too.
@@ -483,6 +485,10 @@ describe('store actions', () => {
     // Removing a board removes every workflow link to it.
     s().removeLinkedBoard('b-portfolio', 'b-atlas')
     expect(links().some((link) => link.boardId === 'b-atlas')).toBe(false)
+
+    // A portfolio links no workflows at all.
+    s().addLinkedWorkflow('b-strategy', 'b-portfolio', 'flow-b-portfolio-initiatives')
+    expect(s().boards.find((b) => b.id === 'b-strategy')?.linkedWorkflows).toBeUndefined()
   })
 
   it('removing a linked flow or board removes links to it', () => {
@@ -506,14 +512,14 @@ describe('store actions', () => {
     }
   })
 
-  it('descendantBoards walks the aggregation graph transitively', () => {
-    expect(descendantBoards(s().boards, 'b-strategy').map((b) => b.id).sort()).toEqual([
+  it('descendantBoards walks the aggregation graph transitively for programs', () => {
+    expect(descendantBoards(s().boards, 'b-lob').map((b) => b.id).sort()).toEqual([
       'b-atlas',
-      'b-delivery',
-      'b-lob',
       'b-nova',
       'b-portfolio',
     ])
+    // A portfolio links no workflows, so it has no descendant graph to walk.
+    expect(descendantBoards(s().boards, 'b-strategy')).toEqual([])
   })
 
   it('links a team initiative under a management initiative', () => {
@@ -1456,6 +1462,44 @@ describe('store actions', () => {
     // Initiative is rejected as a default → falls back to the first card type
     s().setBoardDefaultCardType('b-atlas', 't-initiative')
     expect(boardCardTypeId(s().boards.find((b) => b.id === 'b-atlas'), types)).toBe('t-story')
+  })
+
+  it('a refused or unreachable attribution write restores the previous choice', async () => {
+    const serves = () =>
+      s()
+        .edges.filter((e) => e.kind === 'attribution' && e.to === 'init-activation')
+        .map((e) => e.from)
+    expect(serves()).toEqual(['obj-activation'])
+
+    const realFetch = globalThis.fetch
+    useAuth.setState({ user: { id: 'u-1' } as never })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'Maya Blake has this card open' }), { status: 423 })),
+    )
+    try {
+      s().setAttribution('init-activation', 'obj-reliability', true)
+      expect(serves()).toEqual(['obj-reliability'])
+      await vi.waitFor(() => expect(serves()).toEqual(['obj-activation']))
+
+      s().setAttribution('init-activation', 'obj-activation', false)
+      expect(serves()).toEqual([])
+      await vi.waitFor(() => expect(serves()).toEqual(['obj-activation']))
+    } finally {
+      vi.stubGlobal('fetch', realFetch)
+      useAuth.setState({ user: null })
+    }
+  })
+
+  it('mapping and unmapping an objective never changes a decomposition edge', () => {
+    const parents = () => s().edges.filter((e) => e.kind === 'decomposition')
+    const before = parents()
+    s().setAttribution('init-explore', 'obj-reliability', true)
+    expect(s().edges.some((e) => e.kind === 'attribution' && e.from === 'obj-reliability' && e.to === 'init-explore')).toBe(true)
+    expect(parents()).toEqual(before)
+    s().setAttribution('init-explore', 'obj-reliability', false)
+    expect(s().edges.some((e) => e.kind === 'attribution' && e.to === 'init-explore')).toBe(false)
+    expect(parents()).toEqual(before)
   })
 
   it('an objective is served by a root initiative, wherever its board sits', () => {
@@ -2727,23 +2771,24 @@ describe('store actions', () => {
     expect(s().boardSearch).toBe('')
   })
 
-  it('a coordination board offers no Flow view, and a Flow link stays on the board', () => {
-    // A team board has a cards flow, so Flow is a reading of it.
-    s().selectBoard('b-atlas')
-    s().setMetrics(true)
-    expect(s().showMetrics).toBe(true)
-
-    // A programme or portfolio board aggregates other boards: no cards flow, no delivery flow.
-    for (const boardId of ['b-lob', 'b-strategy']) {
+  it('a team board and a program board offer Flow, and a portfolio refuses a Flow link', () => {
+    // A team board has cards flows, and a program compares the workflows it links.
+    for (const boardId of ['b-atlas', 'b-lob']) {
       s().selectBoard(boardId)
-      // A board change leaves the report anyway, like every other view over a board.
-      expect(s().showMetrics, boardId).toBe(false)
       s().setMetrics(true)
-      expect(s().showMetrics, boardId).toBe(false)
-      s().setView('flow')
-      expect(s().showMetrics, boardId).toBe(false)
-      expect(viewOf(s()), boardId).toBe('board')
+      expect(s().showMetrics, boardId).toBe(true)
+      expect(viewOf(s()), boardId).toBe('flow')
     }
+
+    // A portfolio is read through its strategy map: no Flow, even when a link asks for it.
+    s().selectBoard('b-strategy')
+    // A board change leaves the report anyway, like every other view over a board.
+    expect(s().showMetrics).toBe(false)
+    s().setMetrics(true)
+    expect(s().showMetrics).toBe(false)
+    s().setView('flow')
+    expect(s().showMetrics).toBe(false)
+    expect(viewOf(s())).toBe('board')
   })
 
   it('Work map reads a team board and is refused on programme and portfolio boards', () => {
@@ -3826,6 +3871,29 @@ describe('store actions', () => {
       { boardId: 'u', flowId: 'f-u-init' },
     ])
     expect('linkedBoardIds' in migrated.boards[0]).toBe(false)
+  })
+
+  it('migrateState drops linked workflows from a portfolio board and keeps a program’s (v46)', () => {
+    const migrated = migrateState({
+      boards: [
+        {
+          id: 's',
+          name: 'Strategy',
+          band: 'portfolio',
+          description: '',
+          linkedWorkflows: [{ boardId: 'p', flowId: 'f-p-init' }],
+        },
+        {
+          id: 'p',
+          name: 'Program',
+          band: 'program',
+          description: '',
+          linkedWorkflows: [{ boardId: 't', flowId: 'f-t-init' }],
+        },
+      ],
+    }) as { boards: { id: string; linkedWorkflows?: { boardId: string; flowId: string }[] }[] }
+    expect('linkedWorkflows' in migrated.boards[0]).toBe(false)
+    expect(migrated.boards[1].linkedWorkflows).toEqual([{ boardId: 't', flowId: 'f-t-init' }])
   })
 
   it('migrateState drops the per-board card type subset (v27)', () => {

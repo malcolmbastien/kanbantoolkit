@@ -40,12 +40,12 @@ export function WorkflowHeader({
   icon,
   mark,
   title,
+  titleLabel,
   description,
   right,
   titleId,
   sticky = true,
   surface,
-  appearanceEditor,
 }: {
   /** The workflow's own name, used for the fold control's accessible label. */
   name: string
@@ -56,14 +56,14 @@ export function WorkflowHeader({
   /** The mark's optional glyph, from the curated set. */
   icon?: string
   /**
-   * A fixed mark for a workflow that is not the board's own — the boundary lens. It replaces
-   * the editable flow mark and has no colour or icon picker.
+   * A fixed mark for a workflow that is not the board's own — the boundary lens — or the editable
+   * mark button that opens a board flow's combined colour and icon panel while Edit layout is open.
    */
   mark?: ReactNode
   /** The heading itself. A ReactNode because a flow's name is edited in place. */
   title: ReactNode
-  /** The colour and icon pickers, shown in Edit layout. */
-  appearanceEditor?: ReactNode
+  /** Explicit accessible heading name when the title is an edit control. */
+  titleLabel?: string
   /** An optional line beside the name: what this flow is for, or which reading it is. */
   description?: ReactNode
   /** Counts and design controls, pinned right. */
@@ -86,19 +86,19 @@ export function WorkflowHeader({
         sticky && 'sticky top-0 z-20',
         // Each header is its own stacking context; raise the one whose picker is open so its
         // panel paints in front of every other sticky workflow header.
-        'has-[[data-picker-panel]]:z-30',
+        'has-[[data-picker-panel]]:z-50',
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
         {onToggle && <WorkflowToggle name={name} collapsed={collapsed ?? false} onToggle={onToggle} className="h-6 w-6" />}
-        {mark ?? (color ? <FlowMark color={color} icon={icon} /> : null)}
+        {mark !== undefined ? mark : color ? <FlowMark color={color} icon={icon} /> : null}
         <h2
           id={titleId}
+          aria-label={titleLabel}
           className="flex shrink-0 items-center text-title font-semibold text-slate-800"
         >
           {title}
         </h2>
-        {appearanceEditor}
         {description !== undefined && description !== null && (
           <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
             {typeof description === 'string' ? (

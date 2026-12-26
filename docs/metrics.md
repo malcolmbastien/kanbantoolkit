@@ -33,6 +33,15 @@ five deliveries is drawn faintly rather than as a confident box, without a footn
 and a week with none is a gap. Clicking a week picks its deliveries out on the scatter; the rest of
 the window stays as context.
 
+On a **program** board, **Flow** is a high-level overview of the linked workflows rather than the
+team screen. Each linked cards workflow shows **In flight**, **Delivered** in the selected window,
+**Lead time**, **Cycle time** and **Flow efficiency**; each linked initiatives workflow shows
+**Open** committed initiatives, **In Backlog**, **Delivered** in the window, **Delivery time** and
+**Oldest open**, read with the Planning view's commitment and delivery clocks. The shared 4–26-week
+or all-history window is kept in the URL. Each workflow is read independently from its own board's
+recorded moves and nothing is summed across workflows; the program overview has no detailed charts,
+forecast or CSV export. A portfolio board has no Flow view.
+
 The header's **Definitions** control opens **How times are measured** on demand, defining the
 moments the numbers are built from: **Created** (when the card was made), **Committed** (the first
 time it leaves Backlog; a card made into a committed column counts from creation), **Lead time**
@@ -100,8 +109,9 @@ and says when a mark is already past rather than moving a date into the future.
 Nothing is stored or written: no initiative status, estimate, target or forecast snapshot. The
 instance reads workspace-wide moves through `GET /api/workspace/movements` so leaves on another
 board still carry their clocks; a static build and the demo use their local copies. The separate
-Planning view does not change Flow's cards-only contract, and the portfolio/program rollup ideas
-below remain separate future work.
+Planning view does not change a team board's cards Flow; a program board's Flow uses the same
+initiative delivery clocks for its linked initiatives workflows at overview grain, and the richer
+portfolio/program rollup ideas below remain separate future work.
 
 ## What the references agree on
 
@@ -222,8 +232,8 @@ These are real lean metrics, but each costs something the plan above avoids.
   panels are trusted. Keep it to a grouping selector on the scatter.
 - **Portfolio rollups.** The program and portfolio boards already roll up initiatives, and the
   separate **Planning** view reads a board's own initiative delivery history and forecasts. A
-  cross-board flow reading across linked teams is still a different question (different teams,
-  different throughput) and belongs with the portfolio surfaces, not here.
+  program board's Flow compares each linked workflow at a high level without mixing their samples;
+  a blended cross-team score or portfolio-level rollup belongs with the portfolio surfaces, not here.
 
 ## Deliberately not planned
 
@@ -233,7 +243,9 @@ These are real lean metrics, but each costs something the plan above avoids.
   counts.
 - Burn-down or velocity charts; they assume a fixed scope and a sprint, and this board does not.
 - An AI-written summary of the charts. The project does not send work to a model.
-- Cross-team comparison or individual performance metrics. Both punish the wrong behaviour.
+- Individual performance metrics, or a single blended score across teams. Both punish the wrong
+  behaviour; the program overview compares whole workflows separately and never sums them into one
+  ranking.
 
 ## The model and the functions
 

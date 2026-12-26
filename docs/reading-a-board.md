@@ -62,12 +62,13 @@ closes; its Clear filters control is the one over the board.
 
 On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `3px` saturated
 cap in the type's colour over a tinted strip (`28px` at Full, tighter at `24px` for Summary) with
-its optional `15px` icon and `11px` bold uppercase name on the left, and its status and priority
-marks on the right. The four seeded types
+its `15px` icon and `11px` bold uppercase name on the left, and its status and priority marks on
+the right. A chosen icon draws as chosen; without one a card type wears the default `Card` check-square
+glyph and an initiative kind the default Launch rocket glyph, both in the entry's colour. The four seeded types
 carry the guide tokens (User Story sky, Task slate, Bug rose, Spike amber); any other type colour
 derives the same shape with contrast-safe text and icon tones. A type None card and a kindless
-initiative draw no cap or strip; an initiative with a kind wears the same header for it, including
-the kind's own optional icon. The name wraps rather than truncating, and Compact embeds the card's
+initiative draw no cap or strip; an initiative with a kind wears the same header for it, with the
+kind's chosen or default icon. The name wraps rather than truncating, and Compact embeds the card's
 coloured type icon — or an initiative's kind icon — in a tinted left accent slice under its 4px cap
 (no words) while Mini keeps its colour tile; a blocked Compact row replaces that accent with the
 blocked mark so state takes priority over type. Every card face insets its header, priority marks,
@@ -190,7 +191,9 @@ there is no Work map table, field, migration or saved layout.
   crossings and keep edges from passing behind unrelated cards, and each edge bends around cards
   when its direct line would cross one. A person's badge counts the initiatives they are
   connected to. Selecting a person or initiative lights its connections and recedes the rest; the
-  inspector lists a person's initiatives or, for an initiative, **Everyone involved** — the same
+  inspector groups a person's connected initiatives, marking direct assignment with a compact
+  **Direct** badge in the initiative header and listing the live work beneath each assigned to
+  them, or, for an initiative, shows **Everyone involved** — the same
   reading as the Relationships tab, with each person's work beneath their name and unassigned leaf
   work under **Unassigned**. Selecting a listed person who is on the map switches to their links.
   A selected initiative's **Open initiative** action opens its full item drawer beside the map
@@ -238,7 +241,7 @@ time in lane, created and last updated, then separate **Stage** and **Signals** 
 saved filter matches, the **Saved filters** control itself shows that filter's name (truncated if
 long) rather than drawing a second saved-filter label. Type, Priority, Tag and Initiative open styled lists showing card-type marks,
 priority chevrons and tones, tag colour/icon marks and initiative kind marks (or the Initiative
-type mark when a kind is absent), and the selected trigger wears the same mark. Every filter
+type's default rocket mark when a kind is absent), and the selected trigger wears the same mark. Every filter
 dropdown shows how many matching items each choice holds under the current query, stage and other
 filters, ignoring that field's own filter; its **Any** or **All** choice counts every item
 matching the other filters, and counts align in one right-aligned column with a reserved check
@@ -336,7 +339,9 @@ A board has exactly **one initiatives flow** and **one or more cards flows**.
 - The board's **WIP enforcement** is board-wide, so a card moved from elsewhere follows the policy
   of the column it lands in. A new card is made from a workflow's own Backlog, or from the board's
   secondary bar with its workflow chosen. The Flow view can be narrowed to one cards flow, and to one card type
-  within it.
+  within it. On a **program** board, Flow instead compares the linked workflows at a high level,
+  one cards workflow or initiatives workflow at a time over the same window, without the team
+  screen's detailed charts.
 - An initiatives section can wear the same amber count and rose warning when the initiatives rolled
   into it reach its WIP limit. Unlike a cards column it never holds a move: the limit warns about
   the view leaders read, while the work below stays free to move.
@@ -370,11 +375,21 @@ its width back to the columns beside it, and folding a row leaves the width to t
 open. Expanding one gives its cards, cells and share back.
 
 Each workflow can also carry an optional line under its name — what the workflow is for, in the
-board's own words — and its own colour and optional icon. In **Edit layout** the line is edited in
-place beside the name, with a colour swatch and icon picker beside it: Enter or a click away saves
-it, Escape reverts, and the clear control removes it. A workflow with no line shows only its name
-and count; with no icon it keeps its coloured dot, and with one the glyph takes the dot's place in
-the chosen colour.
+board's own words — and its own colour and icon. In **Edit layout** the line is edited in place
+beside the name: Enter or a click away saves it, Escape reverts, and the clear control removes it.
+An editable workflow's mark and name are one control in Edit layout: a persistent dashed indigo
+outline, soft tint and single pencil cue make it read as editable before any hover, and hover or
+focus deepens the outline. Pressing it opens one combined popup with a Name field, the colour
+presets and the icon choices; there is no separate rename button or second icon control beside the
+title. Colours and icons update the mark at once and keep the popup open, Name commits on Enter or
+blur, and **Done**, Escape or an outside press closes the popup. Wheel or scrollbar movement inside
+keeps it open; at desktop heights the full panel fits without a scrollbar and only a short window
+scrolls it internally. Fixed-name bands — a program board's
+standard headings and linked bands — use only their mark for colour and icon. A workflow with no
+line shows only its name and count; without a custom icon a cards flow wears the default Card
+check-square glyph and an initiatives flow the default Launch rocket glyph in the workflow's
+colour, and choosing Default icon returns to it. The mark sits in a 20px slot with a 16px glyph, so
+it reads at the title's scale rather than as a small accessory.
 
 ## The side drawer
 
@@ -384,8 +399,8 @@ wide board, clicking the board's own empty ground dismisses whichever side drawe
 card, **Card filters** or **Board activity** — while a press inside the drawer leaves it open. Its
 header puts the type chip, when the item has one, on the utility row with watch, **Connections**,
 **More** and Close. When the item lives on another board, the board chip beside the type names that
-board and is the control that opens the card there; a panel opened away from a board shows **Open on
-board** instead. Chip labels stay whole and wrap as chips rather than clipping when the row is
+board by its own name — with no **On** prefix — and is the control that opens the card there; a
+panel opened away from a board shows **Open on board** instead. Chip labels stay whole and wrap as chips rather than clipping when the row is
 narrow. The title sits below with **Mark blocked** beside it, wraps onto more lines when it is long,
 and an untyped card leaves no blank band for the missing chip.
 
@@ -656,7 +671,7 @@ Cancel ends the mode and gives the menu back.
 
 Some work waits on something that lives on **another board**. The **Dependencies from other boards** section
 below the cards is where that edge is read. Its header wears a warm amber ground and border and a
-fixed chain-link mark instead of the dot board flows use, so the section reads as an external lens
+fixed chain-link mark instead of a board flow's coloured icon, so the section reads as an external lens
 rather than another lane tree. The boundary workflow is not customizable: it has no colour or icon
 picker even in **Edit layout**.
 

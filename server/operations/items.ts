@@ -1012,7 +1012,14 @@ export async function setParentItem(caller: OpCaller, itemId: string, parentId: 
   return ok({ item: compactItem(stored), parentId: parentId ?? null })
 }
 
-export async function mapInitiative(caller: OpCaller, objectiveId: string, itemId: string, mapped: boolean) {
+export async function mapInitiative(
+  caller: OpCaller,
+  objectiveId: string,
+  itemId: string,
+  mapped: boolean,
+  /** The app's tab, when a session is making the change; any other tab's lease refuses it. */
+  tab?: string,
+) {
   const state = await readWorkspace(caller.db, caller.workspaceId)
   const objective = state.objectives.find((entry) => entry.id === objectiveId)
   if (!objective) return no(404, 'not_found', 'no such objective')
@@ -1024,7 +1031,7 @@ export async function mapInitiative(caller: OpCaller, objectiveId: string, itemI
 
   // Attribution is a relationship, and relationships are the lock's business. The objective's own
   // drawer is not open anywhere; the card's is, so the card is the one that answers.
-  const held = await heldFromAgent(caller, itemId)
+  const held = await heldFromAgent(caller, itemId, tab)
   if (held) return held
 
   const previous = state.edges.find((edge) => edge.kind === 'attribution' && edge.to === itemId && edge.from !== objectiveId)

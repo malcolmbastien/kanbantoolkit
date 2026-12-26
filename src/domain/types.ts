@@ -150,11 +150,11 @@ export interface Lane {
  * can aggregate boards at any depth); the band picks the view:
  * - `team`      — L1 operational: renders work (lanes, cards, WIP).
  * - `program`   — L2 coordination: aggregates linked workflows and shows the interfaces.
- * - `portfolio` — L3 strategic: the top of an aggregation — demand vs capability.
+ * - `portfolio` — L3 strategic: objectives and the initiatives mapped to them.
  */
 export type BoardBand = 'team' | 'program' | 'portfolio'
 
-/** One workflow a coordination board aggregates: a source board and one of its flows. */
+/** One workflow a program board aggregates: a source board and one of its flows. */
 export interface BoardWorkflowLink {
   boardId: string
   flowId: string
@@ -201,9 +201,9 @@ export interface Board {
   /** When it was retired. */
   archivedAt?: number
   /**
-   * Workflows this one aggregates (coordination/strategic). Each link names a source board and
-   * one of its flows — a team's initiatives or cards flow, or another board's initiatives flow.
-   * Any depth and any mix, so long as the board graph stays acyclic.
+   * Workflows a program board aggregates. Each link names a source board and one of its flows — a
+   * team's initiatives or cards flow, or another program's initiatives flow. A team or portfolio
+   * board links no workflows; a portfolio reads only the initiatives mapped to its objectives.
    */
   linkedWorkflows?: BoardWorkflowLink[]
   /**

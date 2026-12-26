@@ -419,7 +419,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                     value: type.id,
                     label: type.name,
                     count,
-                    leading: <VocabularyMark icon={type.icon} color={type.color} size={12} swatch="type" />,
+                    leading: <VocabularyMark icon={type.icon} fallback="card" color={type.color} size={12} swatch="type" />,
                   }
                 }),
               ]}
@@ -501,6 +501,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
                     leading: (
                       <VocabularyMark
                         icon={mark.icon}
+                        fallback="initiative"
                         color={mark.color}
                         size={12}
                         dotClassName="h-2.5 w-2.5"

@@ -59,6 +59,7 @@ export { flushQueue }
 export { PERSIST_KEY, persistedEqual, persistedSlice, WORKSPACE_KEYS }
 export { isBoardSurface }
 import { appendHistory, mergeLog, postBoardActivity } from '@/lib/history'
+import { saveAttribution } from '@/lib/attribution'
 import { queue } from '@/lib/queue'
 import { useAuth } from '@/lib/auth'
 import { useSync } from '@/lib/sync'
@@ -242,7 +243,7 @@ export interface ViewState {
   showAdmin: boolean
   /** The My work drawer open — a left-side panel over whatever surface is in front. */
   showMyWork: boolean
-  /** Show the flow metrics view for the current board — derived, read-only. */
+  /** Show the Flow view for the current board — derived, read-only. */
   showMetrics: boolean
   /** Show initiative planning for the current board — derived delivery history and forecasts. */
   showPlanning: boolean
@@ -1758,13 +1759,12 @@ export const useStore = create<Store>()(
       setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
       setTimeline: (v) => set({ showTimeline: v, ...(v ? { showDashboard: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
       setArchive: (v) => set({ showArchive: v, ...(v ? { showDashboard: false, showTimeline: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
-      // Flow is a board's own view: derived from its cards, so it sits with the board tabs and
-      // clears them like every other view does.
+      // Flow sits with the board tabs and clears them like every other view does. A team board
+      // reads its cards flows; a program compares its linked workflows.
       setMetrics: (v) => {
-        // Flow reads a cards flow. A programme or portfolio board aggregates other boards and has
-        // no cards flow of its own, so it has no delivery flow to report — a link or an old state
-        // that asks for one stays where it is rather than opening an empty report.
-        if (v && isAggregating(get().boards.find((board) => board.id === get().boardId))) return
+        // A portfolio is read through its strategy map and has no Flow of its own — a link or an
+        // old state that asks for one stays where it is rather than opening an empty report.
+        if (v && isPortfolio(get().boards.find((board) => board.id === get().boardId))) return
         set({
           showMetrics: v,
           ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}),
@@ -2178,7 +2178,7 @@ export const useStore = create<Store>()(
           name,
           band: resolvedBand,
           description: '',
-          ...(resolvedBand !== 'team' ? { linkedWorkflows: [] } : {}),
+          ...(resolvedBand === 'program' ? { linkedWorkflows: [] } : {}),
           // A board keeps its kinds as its own vocabulary, so a template's labels are minted fresh
           // for each board made from it.
           ...(applied?.initiativeTypes?.length
@@ -3573,18 +3573,41 @@ export const useStore = create<Store>()(
         if (on && !canServeObjective(state.items.find((i) => i.id === itemId), state, state.issueTypes)) return
         const serves = state.edges.filter((e) => e.kind === 'attribution' && e.to === itemId)
         if (!on) {
-          set({ edges: state.edges.filter((e) => !(e.kind === 'attribution' && e.from === objectiveId && e.to === itemId)) })
+          const removed = state.edges.filter(
+            (e) => e.kind === 'attribution' && e.from === objectiveId && e.to === itemId,
+          )
+          if (removed.length === 0) return
+          set({ edges: state.edges.filter((e) => !removed.includes(e)) })
+          // The board and the account answer together: a refusal puts the edge back and says why.
+          void saveAttribution(itemId, objectiveId, false).then((message) => {
+            if (!message) return
+            const current = get()
+            if (current.edges.some((e) => e.kind === 'attribution' && e.to === itemId)) return
+            set({ edges: [...current.edges, ...removed] })
+            announce(message)
+          })
           return
         }
         // An initiative serves **one** objective, so mapping it to a second *moves* it — the same
         // shape as `setParent`, where at most one and choosing again is how you change your mind.
         // Nothing accumulates, and nothing is refused: the choice replaces the choice.
         if (serves.some((e) => e.from === objectiveId)) return
+        const edge = { id: uid(), kind: 'attribution' as const, from: objectiveId, to: itemId }
         set({
-          edges: [
-            ...state.edges.filter((e) => !(e.kind === 'attribution' && e.to === itemId)),
-            { id: uid(), kind: 'attribution', from: objectiveId, to: itemId },
-          ],
+          edges: [...state.edges.filter((e) => !(e.kind === 'attribution' && e.to === itemId)), edge],
+        })
+        void saveAttribution(itemId, objectiveId, true).then((message) => {
+          if (!message) return
+          const current = get()
+          // Another choice landed while this one was in flight; the newer choice stands.
+          if (!current.edges.some((e) => e.id === edge.id)) return
+          set({
+            edges: [
+              ...current.edges.filter((e) => !(e.kind === 'attribution' && e.to === itemId)),
+              ...serves.filter((e) => e.from !== objectiveId),
+            ],
+          })
+          announce(message)
         })
       },
 

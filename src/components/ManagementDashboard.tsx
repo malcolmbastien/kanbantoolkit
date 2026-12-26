@@ -148,6 +148,10 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
     }))
   }, [boardId, flows, items, lanes, makesCards, placements])
   const band = board?.band ?? 'team'
+  // A team dashboard's section headers stand on their own: the explanatory line under Time in
+  // column, Needs attention and Initiatives was filler. Coordination boards keep their sentences,
+  // which say how linked or portfolio work is read.
+  const teamBoard = band === 'team'
   const accent = BAND_ACCENT[band]
   const bandStyle = BAND_STYLES[band] ?? BAND_STYLES.team
   const teamBoardNames = linkedBoardIdsOf(board)
@@ -156,13 +160,13 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
 
   // Board-local top-level initiatives — the same computation the initiatives workflow and the
   // timeline read, so the surfaces cannot disagree about what this board's initiatives are. A
-  // portfolio has none of its own: it reads the outcomes in its remit and those linked to its
-  // objectives, wherever they live.
+  // portfolio has none of its own: it reads only the outcomes mapped to its objectives,
+  // wherever they live.
   const initiativeTypeId = issueTypes.find((t) => t.name === 'Initiative')?.id
   const initiatives = useMemo(
     () =>
       isPortfolio(board)
-        ? portfolioInitiatives(graph, boards, boardId, issueTypes)
+        ? portfolioInitiatives(graph, issueTypes)
         : boardInitiatives(graph, boardId, issueTypes),
     [board, boards, boardId, edges, issueTypes, items, lanes, links, placements],
   )
@@ -285,13 +289,13 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
           <div className="mb-2 flex flex-wrap items-end gap-x-4 gap-y-1">
             <div>
               <h2 className="text-heading font-semibold text-slate-800">Needs attention</h2>
-              <p className="text-meta text-slate-600">
-                {linkedAttention
-                  ? 'Initiatives from linked boards that need a look. Pick a signal to narrow the list.'
-                  : filtersInitiatives
-                    ? 'Unfinished initiatives on this board. Pick a signal to narrow the table.'
-                    : 'Unfinished work on this board. Pick a signal to narrow the list.'}
-              </p>
+              {!teamBoard && (
+                <p className="text-meta text-slate-600">
+                  {linkedAttention
+                    ? 'Initiatives from linked boards that need a look. Pick a signal to narrow the list.'
+                    : 'Unfinished initiatives on this board. Pick a signal to narrow the table.'}
+                </p>
+              )}
             </div>
             <span className="ml-auto text-meta text-slate-500">Stale after {STALE_AFTER_DAYS}+ days</span>
           </div>
@@ -640,7 +644,6 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
           <div className="mb-2 flex flex-wrap items-end gap-x-4 gap-y-1">
             <div>
               <h2 className="text-heading font-semibold text-slate-800">Time in column</h2>
-              <p className="text-meta text-slate-600">Cards per column, and how long they have sat there.</p>
             </div>
             <span className="ml-auto text-meta text-slate-500">Stale after {STALE_AFTER_DAYS}+ days</span>
           </div>
@@ -760,11 +763,13 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
           <div className="mb-2 flex flex-wrap items-end gap-x-4 gap-y-1">
             <div>
               <h2 className="text-heading font-semibold text-slate-800">Initiatives</h2>
-              <p className="text-meta text-slate-600">
-                {board?.band === 'program'
-                  ? 'The initiatives this board tracks, with their work rolled up, plan, due date and health.'
-                  : 'Every initiative this board reads, with its work rolled up, its plan, its due date and its health.'}
-              </p>
+              {!teamBoard && (
+                <p className="text-meta text-slate-600">
+                  {board?.band === 'program'
+                    ? 'The initiatives this board tracks, with their work rolled up, plan, due date and health.'
+                    : 'Every initiative this board reads, with its work rolled up, its plan, its due date and its health.'}
+                </p>
+              )}
             </div>
             <span className="ml-auto text-meta text-slate-500">Rolled up from the work below</span>
           </div>

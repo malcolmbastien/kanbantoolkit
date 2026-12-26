@@ -14,7 +14,7 @@ import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeType, Item, Tag } from '@/domain/types'
 import { cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_COLOR, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
-import { isTypeIconKey } from '@/domain/typeIcons'
+import { isTypeIconKey, typeIconKey } from '@/domain/typeIcons'
 import { TypeIcon } from './TypeIcon'
 import { PersonAvatar } from './PersonAvatar'
 
@@ -206,6 +206,7 @@ export function CardHeader({
   if (!label && !right) return null
   const tokens = label && color ? cardTypeColors(color) : null
   const blockedTint = Boolean(tokens && blocked)
+  const iconKey = typeIconKey(icon, role === 'Kind' ? 'initiative' : 'card')
   return (
     <div {...attrs} data-card-header>
       {tokens && (
@@ -245,9 +246,9 @@ export function CardHeader({
             title={`${role}: ${label}`}
             aria-label={`${role}: ${label}`}
           >
-            {icon && (
+            {iconKey && (
               <TypeIcon
-                icon={icon}
+                icon={iconKey}
                 size={15}
                 className={blockedTint ? 'text-rose-800' : undefined}
                 style={blockedTint ? undefined : { color: tokens.icon }}

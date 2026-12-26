@@ -11,8 +11,8 @@ import { cardsFlows, flowLabel } from '@/domain/flows'
 import { boardCsv, csvFilename } from '@/domain/csv'
 import { downloadText } from '@/lib/download'
 import { VocabularySaveError } from './VocabularySaveError'
-import { ColorSwatches } from './ColorSwatches'
-import { TypeIconSelect, VocabularyMark } from './TypeIcon'
+import { VocabularyAppearancePicker } from './AppearancePicker'
+import { VocabularyMark } from './TypeIcon'
 
 type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'export'
 
@@ -21,7 +21,7 @@ type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'ex
  * and description — beside how it treats work (its WIP enforcement) and what it can become (a
  * template). **Cards** holds the workspace's card types and the type new cards default to;
  * **Initiatives** holds this board's own initiative kinds; **Tags** is the board's other set of
- * labels; **Boards** is the boards a coordination board reads beneath it; **Export** is the rarely
+ * labels; **Boards** is the workflows a program board reads beneath it; **Export** is the rarely
  * used CSV download. The dialog keeps one fixed size across its tabs so switching sections never
  * moves the window or the controls in it.
  *
@@ -30,9 +30,9 @@ type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'ex
  * dialog's own header already names it. A setting that cannot be changed is not a setting.
  *
  * A **portfolio** board has none of the work-shaped settings: it renders no cards workflow, makes no
- * initiatives of its own and arranges no lanes, so a default card type, its own kinds, its own tags,
- * a WIP policy and a template of its columns would all be settings with nothing to act on. What it
- * keeps is its identity and the boards it reads beneath it.
+ * initiatives of its own, arranges no lanes and links no workflows, so a default card type, its own
+ * kinds, its own tags, a WIP policy, a template of its columns and a Boards tab would all be
+ * settings with nothing to act on. What it keeps is its identity.
  */
 export function BoardSettings() {
   const boards = useStore((s) => s.boards)
@@ -135,13 +135,14 @@ export function BoardSettings() {
   const isAggregatingBoard = isAggregating(board)
   // A portfolio reads work rather than holding it: none of the card-shaped settings below apply.
   const portfolio = isPortfolio(board)
+  const isProgram = board.band === 'program'
   const exportCsv = () =>
     downloadText(
       csvFilename(board.name, 'cards'),
       boardCsv(board.id, { items, edges, links, placements, lanes }, issueTypes, users, flows, boards),
     )
-  // Any workflow that keeps the aggregation graph acyclic and isn't already linked.
-  const candidates = linkableWorkflows(boards, flows, board.id)
+  // Only a program board links workflows; a portfolio reads its objectives and their mapped work.
+  const candidates = isProgram ? linkableWorkflows(boards, flows, board.id) : []
 
   /** Define a brand-new card type and enable it on this board. */
   const saveTypeEdit = (id: string) => {
@@ -233,7 +234,7 @@ export function BoardSettings() {
       { id: 'tags', label: 'Tags' },
     )
   }
-  if (isAggregatingBoard) tabs.push({ id: 'boards', label: 'Boards' })
+  if (isProgram) tabs.push({ id: 'boards', label: 'Boards' })
   if (!isAggregatingBoard) tabs.push({ id: 'export', label: 'Export' })
   const activeTab = tabs.some((entry) => entry.id === tab) ? tab : 'general'
 
@@ -423,8 +424,14 @@ export function BoardSettings() {
                   // Editing a type is a workspace-wide act — every board that uses it sees
                   // the new name and colour — so it happens in place, deliberately.
                   <div key={t.id} className={cn(row, 'gap-1')}>
-                    <ColorSwatches value={editColor} onChange={setEditColor} label="Type colour" size="md" />
-                    <TypeIconSelect value={editIcon} onChange={setEditIcon} label={`${editName.trim() || t.name} type`} accent={editColor} size="md" />
+                    <VocabularyAppearancePicker
+                      color={editColor}
+                      icon={editIcon}
+                      fallback="card"
+                      label={`${editName.trim() || t.name} type`}
+                      onChangeColor={setEditColor}
+                      onChangeIcon={setEditIcon}
+                    />
                     <input
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
@@ -460,7 +467,7 @@ export function BoardSettings() {
                       {t.id === NONE_TYPE_ID ? (
                         <Minus size={15} className="shrink-0 text-slate-400" />
                       ) : (
-                        <VocabularyMark icon={t.icon} color={t.color} size={14} swatch="type" />
+                        <VocabularyMark icon={t.icon} fallback="card" color={t.color} size={14} swatch="type" />
                       )}
                       <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
                       {board.defaultCardTypeId === t.id && (
@@ -502,8 +509,14 @@ export function BoardSettings() {
             </div>
             {creatingType ? (
               <div className="mt-2 flex items-center gap-1">
-                <ColorSwatches value={newTypeColor} onChange={setNewTypeColor} label="New type colour" />
-                <TypeIconSelect value={newTypeIcon} onChange={setNewTypeIcon} label="New type" accent={newTypeColor} />
+                <VocabularyAppearancePicker
+                  color={newTypeColor}
+                  icon={newTypeIcon}
+                  fallback="card"
+                  label="New type"
+                  onChangeColor={setNewTypeColor}
+                  onChangeIcon={setNewTypeIcon}
+                />
                 <input
                   value={newTypeName}
                   onChange={(e) => setNewTypeName(e.target.value)}
@@ -596,18 +609,13 @@ export function BoardSettings() {
                   const used = initiativesCarrying(items, k.id)
                   return (
                     <div key={k.id} className={row}>
-                      <ColorSwatches
-                        value={k.color}
-                        onChange={(color) => updateInitiativeType(board.id, k.id, { color })}
-                        label={`${k.name} colour`}
-                        size="md"
-                      />
-                      <TypeIconSelect
-                        value={k.icon}
-                        onChange={(icon) => updateInitiativeType(board.id, k.id, { icon })}
+                      <VocabularyAppearancePicker
+                        color={k.color}
+                        icon={k.icon}
+                        fallback="initiative"
                         label={`${k.name} kind`}
-                        accent={k.color}
-                        size="md"
+                        onChangeColor={(color) => updateInitiativeType(board.id, k.id, { color })}
+                        onChangeIcon={(icon) => updateInitiativeType(board.id, k.id, { icon })}
                       />
                       <input
                         value={k.name}
@@ -638,12 +646,13 @@ export function BoardSettings() {
               </div>
               {creatingKind ? (
                 <div className="mt-2 flex items-center gap-1">
-                  <ColorSwatches value={newKindColor} onChange={setNewKindColor} label="New kind colour" />
-                  <TypeIconSelect
-                    value={newKindIcon}
-                    onChange={setNewKindIcon}
+                  <VocabularyAppearancePicker
+                    color={newKindColor}
+                    icon={newKindIcon}
+                    fallback="initiative"
                     label="New kind"
-                    accent={newKindColor}
+                    onChangeColor={setNewKindColor}
+                    onChangeIcon={setNewKindIcon}
                   />
                   <input
                     value={newKindName}
@@ -714,13 +723,12 @@ export function BoardSettings() {
                     // and commits colour, icon and name together on Save — until then, nothing
                     // about the tag has changed anywhere it is read.
                     <div key={t.id} className={cn(row, 'gap-1')}>
-                      <ColorSwatches value={editTagColor} onChange={setEditTagColor} label="Tag colour" size="md" />
-                      <TypeIconSelect
-                        value={editTagIcon}
-                        onChange={setEditTagIcon}
+                      <VocabularyAppearancePicker
+                        color={editTagColor}
+                        icon={editTagIcon}
                         label={`${editTagName.trim() || t.name} tag`}
-                        accent={editTagColor}
-                        size="md"
+                        onChangeColor={setEditTagColor}
+                        onChangeIcon={setEditTagIcon}
                       />
                       <input
                         value={editTagName}
@@ -788,8 +796,13 @@ export function BoardSettings() {
               </div>
               {creatingTag ? (
                 <div className="mt-2 flex items-center gap-1">
-                  <ColorSwatches value={newTagColor} onChange={setNewTagColor} label="New tag colour" />
-                  <TypeIconSelect value={newTagIcon} onChange={setNewTagIcon} label="New tag" accent={newTagColor} />
+                  <VocabularyAppearancePicker
+                    color={newTagColor}
+                    icon={newTagIcon}
+                    label="New tag"
+                    onChangeColor={setNewTagColor}
+                    onChangeIcon={setNewTagIcon}
+                  />
                   <input
                     value={newTagName}
                     onChange={(e) => setNewTagName(e.target.value)}
@@ -835,8 +848,8 @@ export function BoardSettings() {
           </div>
           )}
 
-          {/* Linked workflows (coordination/strategic) */}
-          {isAggregatingBoard && (
+          {/* Linked workflows (program boards) */}
+          {isProgram && (
             <div
               role="tabpanel"
               id="board-settings-panel-boards"
@@ -899,13 +912,6 @@ export function BoardSettings() {
                 <Target size={12} /> Team initiatives or cards workflows, or another coordination board’s
                 initiatives workflow, at any depth. A board cannot sit under its own descendant.
               </p>
-              {/* Said here because this is where the link is made, and a portfolio is the one board
-                  whose surface will not show it. */}
-              {portfolio && (
-                <p className="mt-1 text-meta text-slate-600">
-                  A portfolio shows no bands. Its surface is its objectives and the initiatives that serve them.
-                </p>
-              )}
             </div>
           )}
 

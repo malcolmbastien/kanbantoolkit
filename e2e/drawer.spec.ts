@@ -203,7 +203,8 @@ test('a card from another board shows its type and board chip whole, and the chi
   await page.getByTitle('Open Identity platform on Team Nova').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel.locator('[data-panel-type]')).toHaveText('Initiative')
-  await expect(panel.locator('[data-panel-board]')).toHaveText('On Team Nova')
+  await expect(panel.locator('[data-panel-board]')).toHaveText('Team Nova')
+  await expect(panel.locator('[data-panel-board]')).not.toContainText('On ')
 
   // Neither the type nor the board chip is clipped or ellipsized in the narrow utility row.
   const chips = await panel.locator('[data-panel-type], [data-panel-board]').evaluateAll((elements) =>
@@ -219,7 +220,8 @@ test('a card from another board shows its type and board chip whole, and the chi
 
   // The board chip itself is the Open on board action, not a second truncated chip beside it.
   const open = panel.getByRole('button', { name: 'Open this card on Team Nova' })
-  await expect(open).toContainText('On Team Nova')
+  await expect(open).toContainText('Team Nova')
+  await expect(open).not.toContainText('On Team Nova')
   await expect(panel.getByRole('button', { name: 'Open on board' })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Connections', exact: true })).toBeVisible()
 

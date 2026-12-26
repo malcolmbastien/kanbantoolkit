@@ -337,10 +337,10 @@ function initiativeRows(
   boards: Board[],
   model: BoardModel,
 ): AttentionRow[] {
-  // A portfolio holds no initiatives of its own: it reads those in its remit and those linked to
-  // its objectives, wherever the board that carries them sits.
+  // A portfolio holds no initiatives of its own: it reads only those mapped to its objectives,
+  // wherever the board that carries them sits.
   const population = isPortfolio(boards.find((b) => b.id === boardId))
-    ? portfolioInitiatives(graph, boards, boardId, issueTypes)
+    ? portfolioInitiatives(graph, issueTypes)
     : boardInitiatives(graph, boardId, issueTypes)
   return population.flatMap((item) => {
     const row = initiativeRow(graph, item, boardId, now, model)

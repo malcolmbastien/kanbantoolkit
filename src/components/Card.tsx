@@ -22,6 +22,7 @@ import { PROGRESS_STAGE_ORDER, StageProgressBar, type StageCounts } from './Stag
 import { PriorityBadge } from './PriorityBadge'
 import { DueChip } from './DueChip'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
+import { initiativeKindIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { MiniHoverCard, MiniHoverReasons } from './MiniHoverCard'
 import type { IssueType, Item, Stage, User } from '@/domain/types'
@@ -175,7 +176,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
                 className="inline-flex items-center gap-1 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
                 style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
               >
-                <TypeIcon icon={type.icon} size={11} />
+                <TypeIcon icon={issueTypeIconKey(type)} size={11} />
                 {type.name}
               </span>
             )}
@@ -184,7 +185,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
             )}
             {kind && (
               <span className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-px text-micro font-medium text-slate-700">
-                <VocabularyMark icon={kind.icon} color={kind.color} size={11} dotClassName="h-2 w-2" />
+                <VocabularyMark icon={initiativeKindIconKey(kind)} color={kind.color} size={11} dotClassName="h-2 w-2" />
                 {kind.name}
               </span>
             )}
@@ -840,10 +841,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   const hoverLayer = () => {
     const identity = wide
       ? kind
-        ? { name: kind.name, color: kind.color, icon: kind.icon }
+        ? { name: kind.name, color: kind.color, icon: initiativeKindIconKey(kind) }
         : null
       : type.id !== NONE_TYPE_ID
-        ? { name: type.name, color: type.color, icon: type.icon }
+        ? { name: type.name, color: type.color, icon: issueTypeIconKey(type) }
         : null
     const hoverReasons = blocked ? miniAttention.filter((reason) => reason.label !== 'Blocked') : miniAttention
     return (
@@ -953,10 +954,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       )
     const summaryIdentity = wide
       ? kind
-        ? { label: kind.name, color: kind.color, icon: kind.icon, role: 'Kind' as const }
+        ? { label: kind.name, color: kind.color, icon: initiativeKindIconKey(kind), role: 'Kind' as const }
         : undefined
       : type.id !== NONE_TYPE_ID
-        ? { label: type.name, color: type.color, icon: type.icon, role: 'Type' as const }
+        ? { label: type.name, color: type.color, icon: issueTypeIconKey(type), role: 'Type' as const }
         : undefined
     const summaryStatus = (
       <>
@@ -1128,10 +1129,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     const compactTone = compactWarnings.some((warning) => warning.tone === 'risk') ? 'risk' : 'watch'
     const compactIdentity = wide
       ? kind
-        ? { name: kind.name, color: kind.color, icon: kind.icon, isKind: true }
+        ? { name: kind.name, color: kind.color, icon: initiativeKindIconKey(kind), isKind: true }
         : null
       : type.id !== NONE_TYPE_ID
-        ? { name: type.name, color: type.color, icon: type.icon, isKind: false }
+        ? { name: type.name, color: type.color, icon: issueTypeIconKey(type), isKind: false }
         : null
     const compactTokens = compactIdentity ? cardTypeColors(compactIdentity.color) : null
     const compactHasIcon = Boolean(compactTokens && compactIdentity?.icon)
@@ -1508,7 +1509,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           <CardHeader
             label={kind.name}
             color={kind.color}
-            icon={kind.icon}
+            icon={initiativeKindIconKey(kind)}
             role="Kind"
             blocked={blocked}
             selected={selectedFocus}
@@ -1738,7 +1739,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           <CardHeader
             label={type.name}
             color={type.color}
-            icon={type.icon}
+            icon={issueTypeIconKey(type)}
             role="Type"
             blocked={blocked}
             selected={selectedFocus}

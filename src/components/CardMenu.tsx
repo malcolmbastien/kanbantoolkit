@@ -474,7 +474,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         types.map((t) => (
           <button key={t.id} className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => setItemsType(itemIds, t.id))}>
             {t.id !== NONE_TYPE_ID ? (
-              <VocabularyMark icon={t.icon} color={t.color} size={13} swatch="type" />
+              <VocabularyMark icon={t.icon} fallback="card" color={t.color} size={13} swatch="type" />
             ) : (
               <span className="h-[13px] w-[13px] shrink-0" aria-hidden />
             )}
@@ -496,14 +496,14 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           </button>
           {kinds.map((k) => (
             <button key={k.id} className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(k.id))}>
-              <VocabularyMark icon={k.icon} color={k.color} size={13} dotClassName="h-2.5 w-2.5" />
+              <VocabularyMark icon={k.icon} fallback="initiative" color={k.color} size={13} dotClassName="h-2.5 w-2.5" />
               <span className="flex-1">{k.name}</span>
               {mark(k.id) && <Check size={12} className="shrink-0 text-indigo-600" />}
             </button>
           ))}
           {kindElsewhere && (
             <button className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(kind.id))}>
-              <VocabularyMark icon={kind.icon} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />
+              <VocabularyMark icon={kind.icon} fallback="initiative" color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />
               <span className="flex-1">{kind.name}</span>
               <span className="shrink-0 text-micro text-slate-500">another board</span>
               {mark(kind.id) && <Check size={12} className="shrink-0 text-indigo-600" />}
@@ -645,7 +645,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
                 t.id === NONE_TYPE_ID ? (
                   <span aria-hidden />
                 ) : (
-                  <VocabularyMark icon={t.icon} color={t.color} size={15} dotClassName="h-3 w-3" swatch="type" />
+                  <VocabularyMark icon={t.icon} fallback="card" color={t.color} size={15} dotClassName="h-3 w-3" swatch="type" />
                 )
               }
               label={t.name}
@@ -666,7 +666,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           {kinds.map((k) => (
             <SheetItem
               key={k.id}
-              icon={<VocabularyMark icon={k.icon} color={k.color} size={15} dotClassName="h-3 w-3" />}
+              icon={<VocabularyMark icon={k.icon} fallback="initiative" color={k.color} size={15} dotClassName="h-3 w-3" />}
               label={k.name}
               checked={mark(k.id)}
               onSelect={() => set(k.id)}
@@ -674,7 +674,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           ))}
           {kindElsewhere && (
             <SheetItem
-              icon={<VocabularyMark icon={kind.icon} color={kind.color} size={15} dotClassName="h-3 w-3" />}
+              icon={<VocabularyMark icon={kind.icon} fallback="initiative" color={kind.color} size={15} dotClassName="h-3 w-3" />}
               label={kind.name}
               hint="another board"
               checked={mark(kind.id)}

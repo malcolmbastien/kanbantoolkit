@@ -70,8 +70,11 @@ const uid = makeUid
  *
  * 45 is workflow links: a coordination board links specific workflows (a board and flow pair)
  * rather than whole boards. Old board links become links to that board's initiatives flow.
+ *
+ * 46 is portfolios without workflow links: a portfolio reads only the initiatives mapped to its
+ * objectives, never boards beneath it. Old portfolio links are dropped; programs keep theirs.
  */
-export const PERSIST_VERSION = 45
+export const PERSIST_VERSION = 46
 /**
  * The oldest shape this build can migrate. Below it there is no migration, only a guess — and a
  * guess is not what a person's workspace gets.
@@ -485,6 +488,15 @@ export function migrateState(persisted: unknown): Partial<Store> {
         converted.push({ boardId, flowId: flow.id })
       }
       return { ...board, linkedWorkflows: [...existing, ...converted] }
+    })
+  }
+  // v46: a portfolio board has no workflow links. Anything linked before this is dropped; the
+  // board's initiatives are the ones mapped to its objectives, wherever they live.
+  if (Array.isArray(p.boards)) {
+    p.boards = (p.boards as Board[]).map((board) => {
+      if (board.band !== 'portfolio' || board.linkedWorkflows === undefined) return board
+      const { linkedWorkflows: _linkedWorkflows, ...rest } = board
+      return rest
     })
   }
   return p as Partial<Store>

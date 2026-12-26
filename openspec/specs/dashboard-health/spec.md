@@ -8,7 +8,7 @@ Defines the dashboard's reading of a board's initiatives: status, progress, atte
 
 ### Requirement: The dashboard reads the same initiatives as the board
 
-The dashboard SHALL list the board's initiatives from the same population and rollup the initiatives flow uses. A portfolio SHALL read the outcomes in its remit plus those mapped to its objectives.
+The dashboard SHALL list the board's initiatives from the same population and rollup the initiatives flow uses. A portfolio SHALL read only the initiatives mapped to its objectives.
 
 #### Scenario: A team board dashboard
 
@@ -19,8 +19,8 @@ The dashboard SHALL list the board's initiatives from the same population and ro
 #### Scenario: A portfolio dashboard
 
 - **WHEN** a person opens a portfolio dashboard
-- **THEN** it reads the outcomes in its remit
-- **AND** does not invent a second population of cards
+- **THEN** it reads the initiatives mapped to its objectives
+- **AND** it does not read unmapped initiatives or invent a second population of cards
 
 ### Requirement: Status is the derived stage
 
@@ -251,3 +251,15 @@ The narrow three-per-row layout SHALL keep equal tile widths.
 - **WHEN** a dashboard renders the Needs attention band at its nine-column width
 - **THEN** every tile label, including **Late sub-task**, fits on one line inside its tile
 - **AND** every tile count sits at the same vertical position
+
+### Requirement: A team dashboard has no explanatory filler under its section headers
+
+A team board's dashboard SHALL show the Time in column, Needs attention and Initiatives headings
+without an explanatory paragraph under them. Coordination dashboard headings keep their explanatory
+copy.
+
+#### Scenario: A team dashboard opens
+
+- **WHEN** a person opens a team board's dashboard
+- **THEN** Time in column, Needs attention and Initiatives are visible headings
+- **AND** no Cards per column, Every initiative this board reads or Unfinished work sentence sits under them

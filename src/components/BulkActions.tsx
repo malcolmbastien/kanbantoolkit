@@ -560,7 +560,7 @@ export function BulkActions() {
               sharedType ? (
                 <span className="flex min-w-0 items-center gap-1.5">
                   {sharedType.id !== NONE_TYPE_ID && (
-                    <VocabularyMark icon={sharedType.icon} color={sharedType.color} size={12} swatch="type" />
+                    <VocabularyMark icon={sharedType.icon} fallback="card" color={sharedType.color} size={12} swatch="type" />
                   )}
                   <span className="truncate">{sharedType.name}</span>
                 </span>
@@ -580,6 +580,7 @@ export function BulkActions() {
                     <span className="flex items-center gap-1">
                       <VocabularyMark
                         icon={type.icon}
+                        fallback="card"
                         color={type.color}
                         size={12}
                         dotColor={tint.background}

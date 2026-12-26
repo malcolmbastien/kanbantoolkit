@@ -110,7 +110,6 @@ const workspace: Workspace = {
       name: 'Portfolio',
       band: 'portfolio',
       description: '',
-      linkedWorkflows: [{ boardId: 'b-atlas', flowId: 'f-atlas-init' }],
       archived: true,
       archivedAt: 1_700_000_000_000,
     },
@@ -244,6 +243,29 @@ const workspace: Workspace = {
 }
 
 describe('the workspace', () => {
+  it('drops workflow links on a portfolio board and keeps a program’s', async () => {
+    const db = database()
+    const withLinks = {
+      ...workspace,
+      boards: workspace.boards.map((board) =>
+        board.id === 'b-port'
+          ? { ...board, linkedWorkflows: [{ boardId: 'b-atlas', flowId: 'f-atlas-init' }] }
+          : board,
+      ),
+    }
+    await writeWorkspace(db, withLinks, 'workspace')
+    const stored = await db.get<{ linked_workflows: string | null }>(
+      "SELECT linked_workflows FROM boards WHERE id = 'b-port'",
+    )
+    expect(stored?.linked_workflows).toBeNull()
+    // A stale stored value is ignored on read too.
+    await db.run("UPDATE boards SET linked_workflows = ?1 WHERE id = 'b-port'", [
+      JSON.stringify([{ boardId: 'b-atlas', flowId: 'f-atlas-init' }]),
+    ])
+    const read = await readWorkspace(db)
+    expect(read.boards.find((board) => board.id === 'b-port')?.linkedWorkflows).toBeUndefined()
+  })
+
   it('comes back exactly as it went in', async () => {
     const db = database()
     await writeWorkspace(db, workspace, 'workspace')

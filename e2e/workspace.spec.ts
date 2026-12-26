@@ -141,9 +141,18 @@ test('New template opens the template editor, and Cancel discards it', async ({ 
   await page.getByRole('button', { name: /New template/ }).click()
   await expect(dialog).toBeVisible()
   await dialog.getByRole('textbox', { name: 'Template name' }).fill('Probe Design')
+  // The template's creation rows use the same combined colour-and-icon control as Board settings.
+  await dialog.getByRole('button', { name: 'Edit New type appearance' }).click()
+  await expect(dialog.getByRole('group', { name: 'New type colour presets' }).getByRole('button')).toHaveCount(18)
+  await expect(dialog.getByRole('group', { name: 'New type icon' }).getByRole('button', { name: 'Default icon' })).toBeVisible()
+  await page.keyboard.press('Escape')
   // Templates describe what a team draws and what a program arranges; a portfolio is a reading of
   // the work, not a design of its own.
   await dialog.getByLabel('Template board type').selectOption('program')
+  await dialog.getByRole('button', { name: 'Edit New kind appearance' }).click()
+  await expect(dialog.getByRole('group', { name: 'New kind colour presets' }).getByRole('button')).toHaveCount(18)
+  await expect(dialog.getByRole('group', { name: 'New kind icon' }).getByRole('button', { name: 'Default icon' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await dialog.getByLabel('New initiative kind name').fill('Bet')
   await dialog.getByRole('button', { name: 'Add kind' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
@@ -184,9 +193,10 @@ test('objectives live on the portfolio board, not in the top bar', async ({ page
   await page.goto('/app?board=b-strategy')
   await expect(page.getByText('Portfolio at a glance')).toBeVisible()
   await expect(page.getByRole('banner').getByRole('button', { name: 'Objectives', exact: true })).toHaveCount(0)
-  // There is no separate workflow header, and mapping is an editing act.
+  // There is no separate workflow header, and mapping an eligible initiative is available directly
+  // on the portfolio rather than only inside Edit objectives.
   await expect(page.getByText('Strategy map')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Map an initiative' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Map an initiative' }).first()).toBeVisible()
   // Board is the only view, so even its tab is gone; the board picker remains.
   await expect(page.getByRole('banner').getByRole('button', { name: 'Board', exact: true })).toHaveCount(0)
   // A portfolio is read for objectives, not for the board reports underneath it.
@@ -374,6 +384,22 @@ test('a template lane marked Queue arrives on the board made from it', async ({ 
   await creator.getByRole('button', { name: 'Create board' }).click()
   await expect(page.locator('[data-flow-band]').first()).toBeVisible()
   await expect(laneRegion(page, 'In Progress').getByRole('img', { name: 'Queue' })).toBeVisible()
+})
+
+test('the board type filter wears each board type’s own icon', async ({ page }) => {
+  await page.goto('/app')
+  const filters = page.getByRole('group', { name: 'Filter boards by type' })
+  await expect(filters.locator('[data-band-filter-icon="team"]')).toHaveClass(/lucide-users/)
+  await expect(filters.locator('[data-band-filter-icon="program"]')).toHaveClass(/lucide-network/)
+  await expect(filters.locator('[data-band-filter-icon="portfolio"]')).toHaveClass(/lucide-layers/)
+  // The old colour dots are gone; the marks are the type icons.
+  await expect(filters.locator('[data-band-filter-icon]')).toHaveCount(3)
+  await expect(filters.locator('.rounded-full')).toHaveCount(0)
+
+  const team = filters.getByRole('button', { name: /^Team/ })
+  await team.click()
+  await expect(team).toHaveAttribute('aria-pressed', 'true')
+  await expect(filters.locator('[data-band-filter-icon="team"]')).toBeVisible()
 })
 
 test('the All board filter counts the whole list, not the selected band', async ({ page }) => {

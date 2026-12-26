@@ -41,10 +41,11 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
   its own parent or to anything below it, and may not close a loop through links already made.
   `canDepend` is the one rule, read by the picker and the store; a refused link writes nothing.
 - **Aggregation links target workflows, not whole boards.** `Board.linkedWorkflows` holds
-  `{ boardId, flowId }` links: a team board offers its initiatives flow and every cards flow,
-  a coordination board offers its initiatives flow. The same board may appear more than once
-  with different flows, never with the same workflow twice, and the board graph stays acyclic.
-  Removing a board or flow removes links to it.
+  `{ boardId, flowId }` links on a **program** board: a team board offers its initiatives flow and
+  every cards flow, while another program offers its initiatives flow. A **portfolio** links no
+  workflows and stores no links; its population is only the initiatives mapped to its objectives.
+  The same board may appear more than once with different flows, never with the same workflow
+  twice, and the board graph stays acyclic. Removing a board or flow removes links to it.
 - **A board carries flows, and every lane names its own.** One **initiatives** flow (the external
   representation: typed sections, cells initiatives are arranged in) and one or more **cards**
   flows (the team's own column sets). A lane belongs to exactly one flow, and a subtree never

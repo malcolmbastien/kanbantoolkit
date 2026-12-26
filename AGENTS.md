@@ -184,23 +184,36 @@ task-master list            # terminal 2
   stored ids.
 - **Issue types are labels + colour + an optional icon.** The icon is a key into the curated set
   (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour in menus, or in the
-  header strip's icon tone on a card face; absent or unknown draws nothing, and it affects nothing
-  derived. Columns come from a board's lane tree, never from the type. Never add a lifecycle to
-  `IssueType`. A vocabulary mark with an icon draws the icon in its colour in place of the colour
-  dot — card types, initiative kinds and tags never show both the dot and the icon
-  (`VocabularyMark`), and a missing or unknown icon falls back to the dot.
+  header strip's icon tone on a card face; it affects nothing derived. Columns come from a board's
+  lane tree, never from the type. Never add a lifecycle to `IssueType`. A card type or initiative
+  kind never falls back to a plain colour dot: an absent or unknown icon draws its category default
+  in the entry's colour — `DEFAULT_CARD_TYPE_ICON` (`square-check`, the **Card** glyph) for card
+  types, and `DEFAULT_INITIATIVE_KIND_ICON` (`rocket`, the **Launch** glyph) for initiative kinds and
+  the reserved Initiative type, through `typeIconKey`/`issueTypeIconKey`/`initiativeKindIconKey`, on
+  every card face, Compact accent, menu, picker, filter, search and settings list. Tags keep their
+  own `VocabularyMark` rule: a chosen icon in colour or the colour dot, never both; the built-in
+  None stays bare. `AppearancePicker` and `VocabularyAppearancePicker` put colour and icon in
+  one combined popup behind the entry's own mark: eighteen colour presets plus **Default icon**
+  for card types and initiative kinds (clearing the custom icon returns to the default glyph) or
+  **No icon** for tags, followed by every curated glyph. Choices apply immediately and keep the
+  popup open; Escape, an outside press, or a scroll/resize outside the popup closes it without
+  closing the settings dialog. Wheel or scrollbar movement inside the panel keeps it open, and the
+  panel is sized to show its full content without a scrollbar at desktop heights (scrolling
+  internally only in a short viewport). A footer **Done** button closes it and returns focus to the trigger. The same combined control sits in Board settings' Cards, Initiatives and Tags rows and
+  creation forms, a template's kind and new-type forms, and workflow headers in Edit layout.
 - **Vocabulary colours come from one named palette.** `VOCABULARY_SWATCHES` is the shared set of
   eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
   Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — offered for workflow marks, card types,
   initiative kinds and tags; `nextUnusedColor` walks it. A colour is a value only and never derives
   status, rollup or metrics.
 - **An initiative kind carries an optional icon like a card type.** `InitiativeType.icon` is a key
-  into the same curated set, chosen and cleared from the same `TypeIconSelect` beside the colour on
-  the **Initiatives** tab (row and creation form) and in a template's kind list. It is drawn in the
+  into the same curated set, chosen and cleared from the same combined appearance popup on the
+  **Initiatives** tab (row and creation form) and in a template's kind and new-type lists. It is drawn in the
   kind's colour in the kind header strip on initiative cards, in the Compact left accent slice, in
   boundary identities, in the drawer's Kind picker and the card-menu Kind flyouts, replacing the
-  colour dot; absent or unknown draws the dot (a kindless initiative draws no Compact accent; a
-  blocked Compact row's blocked accent takes priority over its kind). It is carried through board
+  colour dot; absent or unknown draws the default **Launch** rocket glyph in the kind's colour (a
+  kindless initiative draws no Compact accent; a blocked Compact row's blocked accent takes
+  priority over its kind). It is carried through board
   templates and stored on both `board_initiative_types.icon` and `template_initiative_types.icon`;
   it derives nothing.
 - **A card's type is a 3px cap over a soft-tinted header strip.** `cardTypeColors` turns a type
@@ -293,8 +306,21 @@ task-master list            # terminal 2
   representation management reads: typed sections and the cells initiatives are arranged in, one
   per board, never reordered or removed; on a **team** board the team may rename it, while a
   coordination board keeps the standard heading. Each flow may also carry an optional colour
-  (`BoardFlow.color`) and curated icon (`BoardFlow.icon`): the header draws the icon when set and
-  the colour dot otherwise, and neither affects the work. Templates carry both with the flow.
+  (`BoardFlow.color`) and curated icon (`BoardFlow.icon`): the header draws its chosen icon or the
+  kind's default (`flowIconKey`: Card check-square for a cards flow, Launch rocket for an initiatives
+  flow) in that colour, never a dot, and neither affects the work. In Edit layout an editable flow's
+  existing mark and name are one control (`FlowAppearancePicker` with `name`/`onRename`): a single
+  persistent dashed indigo outline, soft tint and pencil cue — never hover-only — deepen on
+  hover/focus. Pressing it opens one combined popup holding the Name field, the eighteen colour
+  presets and icon choices; there is no separate rename button or second icon trigger beside the
+  title. Name commits on Enter/blur, colours and icons apply immediately, and the popup stays open
+  until Escape, an outside press, or a scroll/resize outside it closes it; wheel or scrollbar
+  movement inside keeps it open, the fitted panel needs no scrollbar at desktop heights, and its
+  footer **Done** button closes it and returns focus to the control.
+  Fixed-name bands (program standard headings and linked bands) use only the mark as an appearance trigger, with no Name field. A
+  header mark sits in a 20px slot with
+  a 16px glyph at 2.35 stroke (the boundary's chain-link at 15px, same stroke) so it carries the
+  title's weight. Templates carry both with the flow.
   Neither is a copy of the other and nothing is
   entered twice — an initiative's *section* is derived from the work below — so a team can
   reshape its board on Tuesday and the portfolio is still correct on Wednesday. A card is in
@@ -355,8 +381,8 @@ task-master list            # terminal 2
 - **Board settings is one stable-size tabbed dialog.** Its width and height stay fixed across tabs
   (content scrolls inside), so switching tabs never moves the window. Team and program boards show
   **General**, **Cards**, **Initiatives**, **Tags**; team boards add a rarely used **Export** tab,
-  aggregating boards add **Boards**, and a portfolio shows only **General** and **Boards**. Card
-  types live on Cards and initiative kinds on Initiatives.
+  program boards add **Boards**, and a portfolio shows only **General**. Card types live on Cards
+  and initiative kinds on Initiatives.
 - **A blocked item states itself once in the drawer.** A rose `data-blocked-callout` under the
   title carries **Blocked**, the blocker reason when recorded, and **Unblock** while editable,
   staying above the tabs on every tab; the warning summary counts and lists only the remaining
@@ -498,17 +524,23 @@ task-master list            # terminal 2
   **team** board renders work, while a **program** board aggregates other boards — its own
   initiatives plus a band per `linkedBoardIds`. Bands are
   lenses, not depths: the aggregation graph may be any depth and mix teams with other
-  coordination boards, so long as it stays **acyclic** (`canLinkBoard`). The current
-  "portfolio" surface is a coordination board; there is no separate portfolio entity.
-  A **portfolio** board leads with a **strategy map** (`StrategyMap`) and nothing else: each
-  **objective** heads the board's own **initiatives flow** (`BoardSummary` narrowed with
-  `onlyIds`) holding the initiatives attributed to it — from any board, not only this one — with
-  both coverage gaps inline: an objective nothing serves says so in words, and an initiative in the
-  portfolio's remit serving nothing gets a flow of its own. The map is therefore the portfolio's
-  flow *and* the OKR-coverage section, grouped by what the work is for, and it carries **no bands**:
-  a portfolio is read for what the work is *for*, and the rollups of the boards beneath it belong to
-  the program boards. The links stay in the model — a program under a portfolio still rolls up —
-  so this is one surface's choice, not a rule about the data.
+  program boards, so long as it stays **acyclic** (`canLinkBoard`). A **portfolio** board links no
+  workflows and stores no `linkedWorkflows`: `canLinkWorkflow`, `linkableWorkflows` and the store
+  refuse them, a portfolio source offers no workflow to link, and local/service reads drop stale
+  links. Its **Board settings** offer **General** only. A **portfolio** board leads with a
+  **strategy map** (`StrategyMap`) and nothing else: each **objective** heads the board's own
+  **initiatives flow** (`BoardSummary` narrowed with `onlyIds`) holding the initiatives attributed
+  to it — from any board, not only this one — with an objective nothing serves named in words.
+  `portfolioInitiatives` reads only the root initiatives mapped to an objective, never unmapped
+  roots or work reached through a board link. With `objective.write`, each objective maps
+  eligible root initiatives directly in read mode as well as Edit objectives; only root active
+  initiatives are selectable, a searched nested match is disabled saying **Nested under <root> —
+  map <root> instead**, and the picker states the inheritance rule. Portfolio objective cards
+  offer no unmap buttons: an initiative's objective is changed or cleared from the side drawer's
+  Parent selector. Attribution rides `POST`/`DELETE /api/workspace/objectives/:objectiveId/initiatives/:itemId` (`item.attribute`)
+  so an instance keeps it across reloads; a refusal or unreachable server puts the local edge back
+  and says why. The portfolio never sets or clears parent decomposition edges. The map is the portfolio's flow and OKR-coverage section, grouped by what the
+  work is for, and it carries **no bands**: a portfolio is read for what the work is *for*.
   `linkTeamInitiative` creates a team initiative as a decomposition child of a management
   initiative so it rolls up.
 - Dependency state is derived from the two endpoints' cells; never store a dependency
@@ -543,8 +575,8 @@ task-master list            # terminal 2
   **An initiative serves one objective**, so attribution
   is a choice and not a set: mapping one that already serves another *moves* it, the same shape as
   `setParent` and a board's kind, and `setAttribution` is the one door that keeps it.
-  `okrCoverage` surfaces the two gaps: a root initiative in the portfolio's remit with no objective,
-  and an objective with no initiative. In a card's **Relationships → Objective**, the objective
+  `okrCoverage` surfaces an objective with no mapped initiative; the portfolio reads only mapped
+  root initiatives. In a card's **Relationships → Objective**, the objective
   card links to the portfolio board that reads objectives — the current portfolio, else the first
   active one (`portfolioBoardFor`) — and scrolls to that objective; with no portfolio it stays
   disabled. An initiative card's hierarchy/connections badge scopes the Connections lens without
@@ -617,6 +649,16 @@ task-master list            # terminal 2
   “<text>”`, or without the text when no lane lists it any more) with the actor and time; no-op
   refusals write none. Copied flows, duplicated lanes and duplicated boards give their criteria
   fresh ids; templates carry none, and neither status, rollup, WIP nor warnings read them.
+- **Program Flow compares linked workflows at high level; a portfolio has none.** Flow is offered
+  on team and program boards only (`boardViews`, the store's `setMetrics` and the palette all read
+  the same rule; a portfolio link lands on its strategy map). A program's Flow is `ProgramFlowView`
+  over `src/domain/programFlow.ts`: each active linked cards workflow shows In flight, Delivered in
+  the window, Lead time, Cycle time and Flow efficiency from its own owner board's moves; each
+  linked initiatives workflow shows Open, In Backlog, Delivered, Delivery time and Oldest open from
+  the Planning clocks (`planningInitiatives`/`planningRecords`), archived completed roots included
+  and discarded branches excluded. The shared `flowWindow` is in the URL (`range`), each workflow
+  is read separately from workspace movements merged with local logs, nothing is summed across
+  workflows, and the overview carries no detailed charts, forecast or CSV export.
 - **Initiative planning is a lighter reading, separate from Flow.** `PlanningView` is lazy and
   served on team and program boards only; a portfolio stays on its strategy map. It reads the
   board's top-level initiatives in its own initiatives flow — archived completed ones included,

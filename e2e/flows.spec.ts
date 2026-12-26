@@ -17,13 +17,14 @@ const band = (page: Page, name: string) => flowBand(page, name)
 const flowNames = (page: Page) =>
   bands(page).evaluateAll((elements) => elements.map((el) => (el as HTMLElement).dataset.flowName ?? ''))
 const addFlow = (page: Page) => page.getByRole('button', { name: 'Add a cards flow' }).click()
-const renameInput = (page: Page, name: string) => page.getByRole('button', { name: `Rename ${name}` })
+const editControl = (page: Page, name: string) => page.getByRole('button', { name: `Edit workflow ${name}` })
 
-/** Rename a flow from its header. The name is the control in edit mode. */
+/** Rename a flow in its single name/colour/icon control while Edit layout is open. */
 async function rename(page: Page, from: string, to: string): Promise<void> {
-  await renameInput(page, from).click()
-  await page.getByRole('textbox', { name: `Rename ${from}` }).fill(to)
+  await editControl(page, from).click()
+  await page.getByRole('textbox', { name: `${from} name` }).fill(to)
   await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
 }
 
 test('a team board names its initiatives workflow from the header', async ({ page }) => {
@@ -31,16 +32,18 @@ test('a team board names its initiatives workflow from the header', async ({ pag
   await expect(page.getByRole('heading', { name: 'Initiatives workflow' })).toBeVisible()
 
   await editBoard(page)
-  await page.getByRole('button', { name: 'Rename Initiatives workflow' }).click()
-  const field = page.getByRole('textbox', { name: 'Rename Initiatives workflow' })
+  const control = page.getByRole('button', { name: 'Edit workflow Initiatives workflow' })
+  await control.click()
+  const field = page.getByRole('textbox', { name: 'Initiatives workflow name' })
   await field.fill('Outcomes')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
   await saveBoard(page)
 
   await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Rename Outcomes' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit workflow Outcomes' })).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
   await page.getByRole('button', { name: 'Collapse Outcomes' }).click()
@@ -52,50 +55,128 @@ test('a workflow’s colour and icon are chosen in edit mode and persist', async
   await openBoard(page)
   const cards = band(page, 'Cards')
   await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#6366f1')
-  await expect(cards.locator('[data-flow-mark]')).not.toHaveAttribute('data-flow-icon', /./)
+  await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'square-check')
+  // The header mark is sized and weighted to lead the title, not sit as a tiny accessory.
+  expect(Math.round((await cards.locator('[data-flow-mark]').boundingBox())!.width)).toBe(20)
+  expect(
+    await cards.locator('[data-flow-mark] svg').evaluate((el) => ({
+      width: el.getAttribute('width'),
+      stroke: el.getAttribute('stroke-width'),
+    })),
+  ).toEqual({ width: '16', stroke: '2.35' })
+  const initiativesHeader = page.locator('[data-flow-header]').filter({ has: page.getByRole('heading', { name: 'Initiatives workflow' }) })
+  await expect(initiativesHeader.locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'rocket')
 
   await editBoard(page)
-  await expect(page.getByRole('button', { name: /^Initiatives workflow colour:/ })).toBeVisible()
-  const colourTrigger = cards.getByRole('button', { name: /^Cards colour:/ })
-  const colourTriggerBox = (await colourTrigger.boundingBox())!
-  await colourTrigger.click()
-  const colourPanel = page.getByRole('group', { name: 'Cards colour presets' })
-  await expect(colourPanel).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit workflow Initiatives workflow' })).toBeVisible()
+
+  // The mark and name are one control: no separate rename button, colour trigger or icon trigger
+  // sits beside it, and the single control carries the persistent edit cue.
+  const markTrigger = cards.getByRole('button', { name: 'Edit workflow Cards' })
+  await expect(markTrigger).toBeVisible()
+  await expect(markTrigger).toHaveClass(/border-dashed/)
+  await expect(markTrigger).toContainText('Cards')
+  await expect(markTrigger.locator('[data-flow-title-edit-cue]')).toBeVisible()
+  await expect(markTrigger.locator('[data-flow-mark]')).toHaveCount(1)
+  await expect(markTrigger.locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#6366f1')
+  await expect(markTrigger.locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'square-check')
+  await expect(markTrigger.locator('[data-flow-mark-edit-cue]')).toHaveCount(0)
+  await expect(cards.getByRole('button', { name: 'Rename Cards' })).toHaveCount(0)
+  await expect(cards.locator('[data-flow-header] [data-type-icon-trigger]')).toHaveCount(0)
+  await expect(cards.locator('[data-flow-header] [data-color]')).toHaveCount(0)
+  const markTriggerBox = (await markTrigger.boundingBox())!
+  await markTrigger.click()
+
+  const appearance = page.getByRole('group', { name: 'Cards appearance' })
+  await expect(appearance).toBeVisible()
+  await expect(appearance.getByRole('textbox', { name: 'Cards name' })).toHaveValue('Cards')
+  const colourPanel = appearance.getByRole('group', { name: 'Cards colour presets' })
+  const iconPanel = appearance.getByRole('group', { name: 'Cards icon' })
   await expect(colourPanel.getByRole('button')).toHaveCount(18)
   for (const name of ['Red', 'Yellow', 'Green', 'Blue', 'Purple', 'Fuchsia']) {
     await expect(colourPanel.getByRole('button', { name })).toBeVisible()
   }
-  // The open header is raised above the other sticky workflow headers while its picker shows.
-  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '30')
+  await expect(iconPanel.getByRole('button', { name: 'Default icon' })).toBeVisible()
+  await expect(iconPanel.getByRole('button', { name: 'Bug icon' })).toBeVisible()
+
+  // The open header is raised above the other sticky workflow headers while its panel shows.
+  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '50')
   await expect(page.locator('[data-workflow="boundary"] [data-flow-header]')).toHaveCSS('z-index', '20')
-  const colourPanelBox = (await colourPanel.boundingBox())!
-  expect(colourPanelBox.y - (colourTriggerBox.y + colourTriggerBox.height)).toBeGreaterThanOrEqual(0)
-  expect(colourPanelBox.y - (colourTriggerBox.y + colourTriggerBox.height)).toBeLessThan(20)
-  expect(Math.abs(colourPanelBox.x - colourTriggerBox.x)).toBeLessThan(20)
-  await page.getByRole('button', { name: 'Rose' }).click()
-  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '20')
-  const iconTrigger = cards.getByRole('button', { name: /^Cards: No icon/ })
-  const iconTriggerBox = (await iconTrigger.boundingBox())!
-  await iconTrigger.click()
-  const iconPanel = page.getByRole('group', { name: 'Cards icon' })
-  await expect(iconPanel).toBeVisible()
-  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '30')
-  const iconPanelBox = (await iconPanel.boundingBox())!
-  expect(iconPanelBox.y - (iconTriggerBox.y + iconTriggerBox.height)).toBeGreaterThanOrEqual(0)
-  expect(iconPanelBox.y - (iconTriggerBox.y + iconTriggerBox.height)).toBeLessThan(20)
-  await iconPanel.getByRole('button', { name: 'Bug icon' }).click()
-  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '20')
+  const appearanceBox = (await appearance.boundingBox())!
+  expect(appearanceBox.y - (markTriggerBox.y + markTriggerBox.height)).toBeGreaterThanOrEqual(0)
+  expect(appearanceBox.y - (markTriggerBox.y + markTriggerBox.height)).toBeLessThan(20)
+  expect(Math.abs(appearanceBox.x - markTriggerBox.x)).toBeLessThan(20)
+
+  // One visit sets both: the panel stays open across the colour and icon choices.
+  await colourPanel.getByRole('button', { name: 'Rose' }).click()
   await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#f43f5e')
+  await expect(appearance).toBeVisible()
+  await iconPanel.getByRole('button', { name: 'Bug icon' }).click()
   await expect(cards.locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'bug')
+  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '50')
+
+  await page.keyboard.press('Escape')
+  await expect(appearance).toHaveCount(0)
+  await expect(cards.locator('[data-flow-header]')).toHaveCSS('z-index', '20')
+  await expect(markTrigger).toBeFocused()
+
+  // Done is a clear dismissal in the footer and also returns focus to the control.
+  await markTrigger.click()
+  await expect(appearance).toBeVisible()
+  await appearance.getByRole('button', { name: 'Done' }).click()
+  await expect(appearance).toHaveCount(0)
+  await expect(markTrigger).toBeFocused()
   await saveBoard(page)
 
-  await expect(page.getByRole('button', { name: /^Cards colour:/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit workflow Cards' })).toHaveCount(0)
   const saved = band(page, 'Cards')
   await expect(saved.locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#f43f5e')
   await expect(saved.locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'bug')
   await page.reload()
   await expect(band(page, 'Cards').locator('[data-flow-mark]')).toHaveAttribute('data-flow-color', '#f43f5e')
   await expect(band(page, 'Cards').locator('[data-flow-mark]')).toHaveAttribute('data-flow-icon', 'bug')
+})
+
+test('the workflow appearance popup stays open while wheel or scrollbar moves inside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openBoard(page)
+  await editBoard(page)
+  const cards = band(page, 'Cards')
+  const trigger = cards.getByRole('button', { name: 'Edit workflow Cards' })
+  await trigger.scrollIntoViewIfNeeded()
+  await trigger.click()
+  const appearance = page.getByRole('group', { name: 'Cards appearance' })
+  await expect(appearance).toBeVisible()
+
+  // At a desktop window height the whole Name/Colour/Icon popup fits without a scrollbar.
+  const full = await appearance.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }))
+  expect(full.scroll, 'the popup needs no internal scrollbar at desktop height').toBeLessThanOrEqual(full.client + 1)
+  const fullBox = (await appearance.boundingBox())!
+  await page.mouse.move(fullBox.x + fullBox.width / 2, fullBox.y + 24)
+  await page.mouse.wheel(0, 240)
+  await expect(appearance).toBeVisible()
+
+  // In a short window the popup scrolls inside itself; wheel and its scrollbar never dismiss it.
+  await page.setViewportSize({ width: 1280, height: 330 })
+  await trigger.click()
+  await expect(appearance).toBeVisible()
+  const short = await appearance.evaluate((el) => ({
+    client: el.clientHeight,
+    scroll: el.scrollHeight,
+    top: el.scrollTop,
+  }))
+  expect(short.scroll).toBeGreaterThan(short.client)
+  const shortBox = (await appearance.boundingBox())!
+  await page.mouse.move(shortBox.x + shortBox.width / 2, shortBox.y + shortBox.height / 2)
+  await page.mouse.wheel(0, 160)
+  await expect.poll(() => appearance.evaluate((el) => el.scrollTop)).toBeGreaterThan(short.top)
+  await expect(appearance).toBeVisible()
+  // Dragging the scrollbar (the panel receiving its own scroll) keeps it open too.
+  await appearance.evaluate((el) => {
+    el.scrollTop = 0
+    el.dispatchEvent(new Event('scroll'))
+  })
+  await expect(appearance).toBeVisible()
 })
 
 test('the demo ships a board with two cards flows, and they read apart', async ({ page }) => {

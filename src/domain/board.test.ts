@@ -121,10 +121,13 @@ describe('board workspace — grouping, ordering and the name filter', () => {
       ]),
     )
     expect(keys).not.toContain('b-portfolio:flow-b-portfolio-cards')
-    // Itself and its own ancestor (Company Strategy) are refused.
+    // Itself and a portfolio (which offers no workflows) are refused.
     expect(keys.some((key) => key.startsWith('b-strategy:') || key.startsWith('b-delivery:'))).toBe(false)
     expect(canLinkWorkflow(s.boards, s.flows, 'b-delivery', 'b-atlas', 'flow-b-atlas-support')).toBe(true)
     expect(canLinkWorkflow(s.boards, s.flows, 'b-delivery', 'b-atlas', 'flow-b-atlas-initiatives')).toBe(false)
+    // A portfolio links no workflows; it reads only the initiatives mapped to its objectives.
+    expect(linkableWorkflows(s.boards, s.flows, 'b-strategy')).toEqual([])
+    expect(canLinkWorkflow(s.boards, s.flows, 'b-strategy', 'b-atlas', 'flow-b-atlas-initiatives')).toBe(false)
   })
 })
 
@@ -144,14 +147,16 @@ describe('what a portfolio board reads', () => {
     expect(portfolioBoardFor(none, 'b-atlas')).toBeUndefined()
   })
 
-  it('holds no initiatives of its own, and reads the mapped outcomes plus the roots in its remit', () => {
+  it('holds no initiatives of its own, and reads only the outcomes mapped to its objectives', () => {
     // A portfolio is a lens: nothing is placed in its own initiatives flow.
     expect(boardInitiatives(graph, 'b-strategy', s.issueTypes)).toEqual([])
-    const read = portfolioInitiatives(graph, s.boards, 'b-strategy', s.issueTypes).map((item) => item.id)
+    const read = portfolioInitiatives(graph, s.issueTypes).map((item) => item.id)
     // Mapped to an objective, living on a programme board.
     expect(read).toContain('init-activation')
-    // Unmapped, but in the portfolio's remit — the coverage gap it can close.
-    expect(read).toContain('init-explore')
+    expect(read).toContain('init-efficiency')
+    // Unmapped roots are not read through any board: the portfolio is its objective attributions.
+    expect(read).not.toContain('init-explore')
+    expect(read).not.toContain('init-trust')
     // A nested team initiative is part of an outcome, not read as one of the portfolio's own.
     expect(read).not.toContain('init-signup')
   })

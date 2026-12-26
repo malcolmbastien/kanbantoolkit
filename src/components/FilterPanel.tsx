@@ -276,7 +276,7 @@ export function FilterPanel() {
                   {t.id === NONE_TYPE_ID ? (
                     <Minus size={13} className="shrink-0 text-slate-400" />
                   ) : (
-                    <VocabularyMark icon={t.icon} color={t.color} size={12} swatch="type" />
+                    <VocabularyMark icon={t.icon} fallback="card" color={t.color} size={12} swatch="type" />
                   )}
                   <span className="flex-1 text-slate-700">{t.name}</span>
                 </label>

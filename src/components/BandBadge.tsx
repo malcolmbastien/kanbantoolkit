@@ -4,20 +4,26 @@ import type { BoardBand } from '@/domain/types'
 
 export const BOARD_BANDS: BoardBand[] = ['team', 'program', 'portfolio']
 
-export const BAND_STYLES: Record<BoardBand, { label: string; chip: string; icon: LucideIcon }> = {
+export const BAND_STYLES: Record<
+  BoardBand,
+  { label: string; chip: string; iconClass: string; icon: LucideIcon }
+> = {
   team: {
     label: 'Team',
     chip: 'bg-solid-emerald-700 text-white',
+    iconClass: 'text-emerald-700',
     icon: Users,
   },
   program: {
     label: 'Program',
     chip: 'bg-solid-sky-700 text-white',
+    iconClass: 'text-sky-700',
     icon: Network,
   },
   portfolio: {
     label: 'Portfolio',
     chip: 'bg-solid-violet-700 text-white',
+    iconClass: 'text-violet-700',
     icon: Layers,
   },
 }

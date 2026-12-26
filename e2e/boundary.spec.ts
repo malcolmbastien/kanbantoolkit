@@ -46,6 +46,12 @@ test('boundary work is a workflow below the cards, in the three live stages', as
   const mark = workflow.locator('[data-boundary-mark]')
   await expect(mark).toHaveAttribute('data-flow-mark', '')
   await expect(mark.locator('svg')).toBeVisible()
+  expect(
+    await mark.locator('svg').evaluate((el) => ({
+      width: el.getAttribute('width'),
+      stroke: el.getAttribute('stroke-width'),
+    })),
+  ).toEqual({ width: '15', stroke: '2.35' })
   await expect(mark).not.toHaveAttribute('data-flow-color')
   await expect(mark).not.toHaveAttribute('data-flow-icon')
 })
@@ -79,16 +85,15 @@ test('the boundary header uses a fixed dependency mark and is not customizable',
   await expect(header.getByRole('heading', { name: 'Dependencies from other boards' })).toBeVisible()
   await expect(header.locator('[data-boundary-mark] svg')).toBeVisible()
 
-  // Edit layout gives board flows their colour and icon pickers, but never the boundary header.
+  // Edit layout lets board flows open appearance from their own mark, never the boundary header.
   await page.getByRole('button', { name: 'Edit layout' }).click()
-  await expect(page.getByRole('button', { name: /^Cards colour:/ })).toBeVisible()
-  await expect(header.getByRole('button', { name: /^Dependencies from other boards colour:/ })).toHaveCount(0)
-  await expect(header.getByRole('button', { name: /^Dependencies from other boards:/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit workflow Cards' })).toBeVisible()
+  await expect(header.getByRole('button', { name: /Dependencies from other boards appearance/ })).toHaveCount(0)
   // The mark is unchanged while editing and after leaving edit mode.
   await expect(header.locator('[data-boundary-mark] svg')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(header.locator('[data-boundary-mark] svg')).toBeVisible()
-  await expect(header.getByRole('button', { name: /^Dependencies from other boards colour:/ })).toHaveCount(0)
+  await expect(header.getByRole('button', { name: /Dependencies from other boards appearance/ })).toHaveCount(0)
 })
 
 test('an external item with no type or kind wears no accent or type badge', async ({ page }) => {

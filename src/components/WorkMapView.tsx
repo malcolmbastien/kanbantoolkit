@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, X } from 'lucide-react'
-import { STAGE_DOT, STAGE_PILL, stageChip } from '@/lib/colors'
+import { BUCKET_DOT, STAGE_DOT, STAGE_PILL, stageChip } from '@/lib/colors'
 import { STAGE_LABELS } from '@/domain/lanes'
 import {
   buildWorkMap,
@@ -14,6 +14,7 @@ import {
 } from '@/domain/workMap'
 import { layoutWorkMap, workMapEdgePath } from '@/domain/workMapLayout'
 import { buildBoardModel } from '@/domain/boardModel'
+import { initiativeInvolvement } from '@/domain/initiativeInvolvement'
 import { cn } from '@/lib/utils'
 import { useCoarsePointer, usePhone } from '@/lib/viewport'
 import { useStore } from '@/store'
@@ -264,7 +265,7 @@ export function WorkMapView({ boardId }: { boardId: string }) {
               onOpenInitiative={(itemId) => openItem(itemId, boardId)}
             />
           ) : selectedPerson ? (
-            <PersonInspector person={selectedPerson} map={map} onSelect={select} selectedId={selectedId} />
+            <PersonInspector person={selectedPerson} map={map} graph={graph} onSelect={select} selectedId={selectedId} />
           ) : (
             <div>
               <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">Board overview</p>
@@ -361,15 +362,40 @@ function WorkInspector({
 function PersonInspector({
   person,
   map,
+  graph,
   onSelect,
   selectedId,
 }: {
   person: WorkMapPersonNode
   map: ReturnType<typeof buildWorkMap>
+  graph: Parameters<typeof buildBoardModel>[0]
   onSelect: (id: string) => void
   selectedId: string | null
 }) {
-  const work = workOfPerson(map, person.id)
+  const work = useMemo(() => workOfPerson(map, person.id), [map, person.id])
+  const model = useMemo(() => buildBoardModel(graph), [graph])
+  // Only live work placed on this board belongs to the map — archived cards and cards on another
+  // board never leak in through a decomposition edge.
+  const liveOnBoard = useMemo(() => {
+    const placed = new Set(graph.placements.filter((placement) => placement.boardId === map.boardId).map((placement) => placement.itemId))
+    return new Set(graph.items.filter((item) => !item.archived && placed.has(item.id)).map((item) => item.id))
+  }, [graph.items, graph.placements, map.boardId])
+  // The same derived involvement the initiative inspector reads, pivoted around this person:
+  // every connected initiative with the work beneath it they carry — direct ownership and the
+  // descendant items assigned to them, in decomposition order.
+  const groups = useMemo(
+    () =>
+      work.map((node) => {
+        const involvement = initiativeInvolvement(node.itemId, graph)
+        const entry = involvement.people.find((candidate) => candidate.personId === person.personId)
+        return {
+          work: node,
+          direct: entry?.direct ?? false,
+          items: (entry?.items ?? []).filter((item) => liveOnBoard.has(item.id)),
+        }
+      }),
+    [graph, liveOnBoard, person.personId, work],
+  )
   return (
     <div>
       <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">Selected person</p>
@@ -390,33 +416,78 @@ function PersonInspector({
           No live initiative is connected to this person.
         </p>
       ) : (
-        <ul className="mt-2 space-y-1">
-          {work.map((node) => (
-            <li key={node.id}>
-              <button
-                type="button"
-                data-inspector-work={node.itemId}
-                onClick={() => onSelect(node.id)}
-                title={`Select ${node.title}`}
-                aria-pressed={selectedId === node.id}
+        <ul className="mt-2 space-y-2">
+          {groups.map(({ work: node, direct, items }) => {
+            const selected = selectedId === node.id
+            return (
+              <li
+                key={node.id}
+                data-inspector-work-group={node.itemId}
                 className={cn(
-                  'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
-                  selectedId === node.id
-                    ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
-                    : 'border-slate-200 bg-surface text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40',
+                  'overflow-hidden rounded-xl border bg-surface shadow-sm transition',
+                  selected ? 'border-indigo-300 ring-2 ring-indigo-200' : 'border-slate-200',
                 )}
               >
-                <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-md', STAGE_PILL[node.stage])} aria-hidden>
-                  <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[node.stage])} />
-                </span>
-                <span className="min-w-0 flex-1 truncate font-medium">{node.title}</span>
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  data-inspector-work={node.itemId}
+                  onClick={() => onSelect(node.id)}
+                  title={`Select ${node.title}`}
+                  aria-pressed={selected}
+                  className={cn(
+                    'tap flex w-full items-center gap-2 px-2.5 py-2 text-left text-meta transition',
+                    selected ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-indigo-50/40',
+                  )}
+                >
+                  <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-md', STAGE_PILL[node.stage])} aria-hidden>
+                    <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[node.stage])} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{node.title}</span>
+                    <span className="block text-micro text-slate-600">{stageWord(node.stage)}</span>
+                  </span>
+                  {direct && (
+                    <span
+                      data-inspector-direct
+                      title="Assigned directly to this initiative"
+                      className="shrink-0 rounded-full bg-indigo-50 px-1.5 py-px text-micro font-semibold text-indigo-700 ring-1 ring-indigo-200"
+                    >
+                      Direct
+                    </span>
+                  )}
+                </button>
+                {items.length > 0 && (
+                  <ul
+                    data-inspector-person-work={node.itemId}
+                    className="space-y-0.5 border-t border-slate-100 px-3 py-2"
+                  >
+                    {items.map((item) => {
+                      const bucket = model.rollup.get(item.id)?.bucket ?? 'backlog'
+                      return (
+                        <li
+                          key={item.id}
+                          data-inspector-work-item={item.id}
+                          className="flex min-w-0 items-center gap-1.5 text-micro text-slate-700"
+                        >
+                          <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', BUCKET_DOT[bucket])} aria-hidden />
+                          <span className="sr-only">{STAGE_LABELS[bucket]}: </span>
+                          <span className="min-w-0 truncate" title={item.title}>
+                            {item.title}
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
       <p className="mt-4 text-micro leading-snug text-slate-600">
-        Counts show the initiatives this person is connected to, directly or through their cards.
+        <strong className="font-semibold text-slate-700">Direct</strong> marks an initiative assigned to this
+        person; the work beneath lists their live cards under it. Counts show the initiatives they are connected
+        to.
       </p>
     </div>
   )

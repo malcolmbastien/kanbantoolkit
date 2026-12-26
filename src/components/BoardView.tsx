@@ -11,7 +11,6 @@ import { Sheet, SheetItem } from './Sheet'
 const ConnectionsLinks = lazy(() =>
   import('./ConnectionsLinks').then((module) => ({ default: module.ConnectionsLinks })),
 )
-import { InlineEdit } from './InlineEdit'
 import { BoardSummary } from './BoardSummary'
 import { BoundaryWorkflow } from './BoundaryWorkflow'
 import { StripScope } from './board/ColumnStrip'
@@ -24,6 +23,7 @@ const ManagementBoard = lazy(() =>
 )
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { FlowAppearancePicker } from './FlowAppearance'
+import { DEFAULT_INITIATIVE_KIND_ICON, flowIconKey } from '@/domain/typeIcons'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
 import { hasActiveFilters } from '@/domain/filters'
 import { canRemoveFlow, canRenameFlow, cardsFlows, FLOW_DEFAULT_COLORS, FLOW_DESCRIPTION_LIMIT, flowColor, flowTitle, initiativesFlow } from '@/domain/flows'
@@ -174,6 +174,7 @@ export function BoardView({
   // an initiative is not a card, so neither inflates it.
   const flowsOnBoard = cardsFlows(flows, boardId)
   const initiativesBand = initiativesFlow(flows, boardId)
+  const initiativesRenameable = Boolean(initiativesBand && canRenameFlow(flows, initiativesBand.id, boards))
 
   const filtersActive = hasActiveFilters(filters)
   /** Close the sheet, then act: the caret goes back to Board actions before a panel takes it. */
@@ -390,21 +391,22 @@ export function BoardView({
             collapsed={initiativesCollapsed}
             onToggle={(button) => toggleWorkflow(initiativesKey, button)}
             color={initiativesBand ? flowColor(initiativesBand, board?.band ?? 'team') : FLOW_DEFAULT_COLORS.team}
-            icon={initiativesBand?.icon}
-            appearanceEditor={
+            icon={initiativesBand ? flowIconKey(initiativesBand) : DEFAULT_INITIATIVE_KIND_ICON}
+            mark={
               editMode && editable && initiativesBand ? (
-                <FlowAppearancePicker flow={initiativesBand} band={board?.band ?? 'team'} />
+                initiativesRenameable ? null : <FlowAppearancePicker flow={initiativesBand} band={board?.band ?? 'team'} />
               ) : undefined
             }
+            titleLabel={
+              editMode && editable && initiativesBand && initiativesRenameable ? flowTitle(initiativesBand) : undefined
+            }
             title={
-              editMode && editable && initiativesBand && canRenameFlow(flows, initiativesBand.id, boards) ? (
-                <InlineEdit
-                  value={flowTitle(initiativesBand)}
-                  onSave={(next) => renameFlow(initiativesBand.id, next)}
-                  ariaLabel={`Rename ${flowTitle(initiativesBand)}`}
-                  title="Rename this flow"
-                  className="rounded-md px-1 text-left transition hover:bg-indigo-100"
-                  inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-title font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+              editMode && editable && initiativesBand && initiativesRenameable ? (
+                <FlowAppearancePicker
+                  flow={initiativesBand}
+                  band={board?.band ?? 'team'}
+                  name={flowTitle(initiativesBand)}
+                  onRename={(next) => renameFlow(initiativesBand.id, next)}
                 />
               ) : (
                 <span className="px-1">{initiativesBand ? flowTitle(initiativesBand) : 'Initiatives workflow'}</span>
@@ -449,19 +451,16 @@ export function BoardView({
                 collapsed={collapsed}
                 onToggle={(button) => toggleWorkflow(flow.id, button)}
                 color={flowColor(flow, board?.band ?? 'team')}
-                icon={flow.icon}
-                appearanceEditor={editMode && editable ? <FlowAppearancePicker flow={flow} band={board?.band ?? 'team'} /> : undefined}
+                icon={flowIconKey(flow)}
+                mark={editMode && editable ? null : undefined}
+                titleLabel={editMode && editable ? name : undefined}
                 title={
                   editMode && editable ? (
-                    <InlineEdit
-                      value={name}
-                      onSave={(next) => renameFlow(flow.id, next)}
-                      ariaLabel={`Rename ${name}`}
-                      title="Rename this flow"
-                      // The name as it reads when the board is being worked: the header's own
-                      // case and weight, so entering edit mode does not restyle the word.
-                      className="rounded-md px-1 text-left transition hover:bg-indigo-100"
-                      inputClassName="w-40 rounded-md border border-indigo-300 bg-surface px-1 text-title font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-400"
+                    <FlowAppearancePicker
+                      flow={flow}
+                      band={board?.band ?? 'team'}
+                      name={name}
+                      onRename={(next) => renameFlow(flow.id, next)}
                     />
                   ) : (
                     <span className="px-1">{name}</span>

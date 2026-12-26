@@ -20,6 +20,13 @@ interface Props {
   emptyLabel?: string
   /** The sentence shown when a search matches nothing. */
   noMatchLabel?: string
+  /**
+   * Things a search can find that cannot be picked here, with why. They are shown disabled when
+   * the query matches them rather than disappearing silently; they never join keyboard navigation.
+   */
+  unavailable?: Array<{ item: Item; reason: string }>
+  /** A short note shown at the foot of the panel, explaining the eligibility rule. */
+  note?: string
   /** The trigger's width, when a surface needs it wider or narrower than `w-60`. */
   triggerClassName?: string
 }
@@ -52,6 +59,8 @@ export function ItemPicker({
   noun = 'initiative',
   emptyLabel,
   noMatchLabel,
+  unavailable,
+  note,
   triggerClassName,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -66,11 +75,14 @@ export function ItemPicker({
   const listLabel = `${noun[0]?.toUpperCase() ?? ''}${noun.slice(1)}s`
 
   const needle = query.trim().toLowerCase()
-  const rows = needle
-    ? items.filter(
-        (item) => item.title.toLowerCase().includes(needle) || (boardOf(item.id) ?? '').toLowerCase().includes(needle),
-      )
-    : items
+  const matches = (item: Item) =>
+    !needle ||
+    item.title.toLowerCase().includes(needle) ||
+    (boardOf(item.id) ?? '').toLowerCase().includes(needle)
+  const rows = items.filter(matches)
+  // Ineligible matches only appear once a search names them, so the default list stays short while
+  // a person who expected an initiative still sees why it cannot be chosen.
+  const blocked = needle ? (unavailable ?? []).filter(({ item }) => matches(item)) : []
   // A narrowing search can leave the highlight past the end; the row under it is clamped, not lost.
   const current = rows.length === 0 ? -1 : Math.min(active, rows.length - 1)
 
@@ -179,7 +191,7 @@ export function ItemPicker({
         aria-expanded={open}
         title={`${label}: search by title or board`}
         className={cn(
-          'flex items-center gap-1.5 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900',
+          'tap flex items-center gap-1.5 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900',
           triggerClassName ?? 'w-60',
         )}
       >
@@ -223,7 +235,7 @@ export function ItemPicker({
             </div>
 
             <div id={listId} role="listbox" aria-label={listLabel} className="max-h-64 overflow-y-auto py-1">
-              {rows.length === 0 && (
+              {rows.length === 0 && blocked.length === 0 && (
                 <p className="px-3 py-2 text-meta text-slate-600">
                   {items.length === 0
                     ? (emptyLabel ?? `No ${noun} is available to map here.`)
@@ -244,7 +256,7 @@ export function ItemPicker({
                     onMouseEnter={() => setActive(index)}
                     onClick={() => choose(item.id)}
                     className={cn(
-                      'block w-full px-2.5 py-1.5 text-left transition',
+                      'tap block w-full px-2.5 py-1.5 text-left transition',
                       index === current ? 'bg-indigo-50' : 'hover:bg-slate-100',
                     )}
                   >
@@ -256,7 +268,34 @@ export function ItemPicker({
                   </button>
                 )
               })}
+              {blocked.map(({ item, reason }) => {
+                const board = boardOf(item.id)
+                return (
+                  <div
+                    key={item.id}
+                    id={`${listId}-${item.id}`}
+                    role="option"
+                    aria-disabled="true"
+                    aria-selected={false}
+                    data-item-picker-unavailable={item.id}
+                    data-item-picker-reason={reason}
+                    title={`${item.title} — ${reason}${board ? ` · ${board}` : ''}`}
+                    className="tap block w-full cursor-not-allowed px-2.5 py-1.5 text-left opacity-75"
+                  >
+                    <span className="block truncate text-meta font-medium text-slate-700">{item.title}</span>
+                    <span className="mt-0.5 block text-micro leading-snug text-slate-500">
+                      <span className="line-clamp-2">{reason}</span>
+                      {board && <span className="block truncate">{board}</span>}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
+            {note && (
+              <p data-item-picker-note className="border-t border-slate-100 px-2.5 py-1.5 text-micro leading-snug text-slate-600">
+                {note}
+              </p>
+            )}
           </div>,
           document.body,
         )}

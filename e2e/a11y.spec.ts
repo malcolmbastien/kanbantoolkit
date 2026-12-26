@@ -90,6 +90,13 @@ test('the Flow view has no barrier a machine can find', async ({ page }) => {
   expect(await barriers(page)).toEqual([])
 })
 
+test('the Program Flow overview has no barrier a machine can find', async ({ page }) => {
+  await page.goto('/app?board=b-delivery&view=flow')
+  await expect(page.locator('[data-program-flow-view]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Flow', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  expect(await barriers(page)).toEqual([])
+})
+
 test('the Planning view has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=planning')
   await expect(page.locator('[data-planning-view]')).toBeVisible()

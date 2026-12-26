@@ -6,18 +6,18 @@ made; it is fixed from then on, and the board settings name it without offering 
 | | Team | Program | Portfolio |
 | --- | --- | --- | --- |
 | **What it holds** | Its team's cards, and the initiatives they roll up into | Its own initiatives, plus a band for each linked workflow | Objectives and the initiatives mapped to them, wherever those live |
-| **What it shows** | Cards flows, the initiatives flow, dashboard, timeline, planning, flow metrics, archive | The initiatives flow and bands of linked workflows — a team's initiatives or cards flow, another program's initiatives flow; dashboard, timeline and planning | A strategy map: objectives, key results, coverage gaps |
+| **What it shows** | Cards flows, the initiatives flow, dashboard, timeline, planning, flow metrics, archive | The initiatives flow and bands of linked workflows — a team's initiatives or cards flow, another program's initiatives flow; dashboard, timeline, planning, flow overview | A strategy map: objectives, key results, coverage gaps |
 | **Cards** | Yes — a card belongs to a team board | No cards flow of its own; a linked team cards flow is editable there | No cards flow |
-| **Flow metrics** | Yes | Not offered | Not offered |
+| **Flow metrics** | Yes — cards delivery | Yes — linked workflow overview | Not offered |
 | **Initiative planning** | Yes | Yes | Not offered |
 | **Work map** | Yes | Not offered | Not offered |
 | **Used for** | Doing the work | Coordinating teams and rolling work up | Deciding and communicating what the work is for |
 
 A program can link a specific workflow: a team board's initiatives flow or any of its cards flows,
-or another program's initiatives flow. A portfolio links the initiatives flows of the programs
-beneath it. A board may link several workflows from the same board, never the same workflow twice.
-The aggregation graph may be any depth and mix the levels, so long as it stays **acyclic** — a board
-cannot end up beneath itself.
+or another program's initiatives flow. A portfolio links no workflows and offers none to link: its
+surface is based only on the initiatives mapped to its objectives. A board may link several
+workflows from the same board, never the same workflow twice. The aggregation graph may be any depth
+and mix the levels, so long as it stays **acyclic** — a board cannot end up beneath itself.
 
 ## Team boards
 
@@ -53,6 +53,14 @@ card opens that board. An initiative row shows its board's **Kind** where one is
 On **Planning**, a program board reads the delivery history and forecasts of its own initiatives,
 with the leaves below them followed wherever those leaves live on linked teams.
 
+On **Flow**, a program board compares the workflows it links at a high level. Each linked cards
+workflow shows in flight, delivered in the selected window, lead time, cycle time and flow
+efficiency. Each linked initiatives workflow shows open committed initiatives, Backlog, delivered
+in the window, delivery time and the oldest open initiative, using the Planning view's clocks.
+A shared window (4 to 26 weeks, or all history) is in the URL; each workflow is read independently
+from its own board's recorded moves and nothing is summed across workflows. The program overview
+carries no detailed charts, forecast or CSV export.
+
 On the **Timeline**, a program board groups the board's own top-level initiatives into collapsible
 swimlanes. Each lane heads with the top-level initiative's own target window, then every dated
 descendant — nested initiatives and the cards that carry them, wherever those live — on an indented
@@ -73,25 +81,25 @@ icon and lanes can also be changed, saving to the workflow that owns them on the
 
 ## Portfolio boards
 
-The strategy board. It leads with the **strategy map**: the board's own initiatives grouped by the
-**objectives** they serve, with key results and the two coverage gaps — an objective nothing serves,
-and an initiative serving nothing. Objectives and key results are authored here; an initiative serves
-one objective, and mapping it to another moves it.
+The strategy board. It leads with the **strategy map**: the initiatives grouped by the
+**objectives** they serve, with key results and the coverage gap — an objective nothing serves.
+Objectives and key results are authored here; an initiative serves one objective, and mapping it to
+another moves it.
 
-A portfolio has no cards flow and no bands. Its links to programs still exist for the rollup, but this
-surface reads the work by objective rather than by team, so a reader sees whether the strategy is
-covered rather than which squad is busiest. Its dashboard does not show a cards-flow reading either;
-cards live on the team boards beneath it.
+A portfolio has no cards flow, no linked workflows and no bands. It reads only the initiatives
+mapped to its objectives, so a reader sees whether the strategy is covered rather than which squad
+is busiest. Its dashboard does not show a cards-flow reading either; cards live on the team boards
+beneath it.
 
 <img src="img/guide/portfolio-overview.webp" alt="The Company Strategy portfolio board: Portfolio at a glance above objective flows for Grow activation, Improve reliability and Reduce cost to serve" width="1100">
 
 *A portfolio board: the risk reading at the top, then each objective with the initiatives mapped to
 it in the board's own four-stage flow.*
 
-**Its settings.** A portfolio board's settings are its title, its description and the boards it
-reads. It has none of the work-shaped settings a team board has — no card types, no initiative kinds,
-no tags, no cell for new cards to land in, no WIP policy and no template — because it holds no cards
-and arranges no lanes of its own.
+**Its settings.** A portfolio board's settings are its title and description: **General** is its
+only tab. It has none of the work-shaped settings a team board has — no card types, no initiative
+kinds, no tags, no cell for new cards to land in, no WIP policy and no template — and no **Boards**
+tab, because it holds no cards, arranges no lanes and links no workflows.
 
 ### Using objectives on a portfolio board
 
@@ -123,13 +131,23 @@ initiatives that serve it, so there is no hand-entered percentage that can disag
 
 **Connect an initiative.** Any initiative that is a **top-level outcome** — one that is not part
 of another initiative — can be mapped to an objective, wherever its board sits: a team's own
-initiative, a program's, or one placed on the portfolio. At the bottom of an objective card,
-**Map an initiative** opens a searchable list: type a title or a board to narrow it, and choose the
-outcome. Each mapped initiative shows its kind, progress, the board that carries it (team or
-program) and that board's name, how many direct children sit below it, and its assignees. An
-initiative serves one objective, so choosing one that already serves another moves it; the row says
-“moves from …” before you commit. Detach one with the × beside it. Mapping is attribution: it does
-not count as WIP, and it does not move a card.
+initiative, a program's, or one placed on the portfolio. Each objective card offers **Map an
+initiative** directly while reading the portfolio (no need to enter **Edit objectives**) and again
+inside **Edit objectives**. The searchable list narrows by title or board; choose an eligible root
+initiative to map it. Its title appears in the objective's mapped list, and its work appears in
+the flow beneath. To move or clear that objective, open the initiative and use the **Parent**
+selector in its side drawer; the portfolio card itself offers no unmap button. The picker explains
+that only parentless
+initiatives can serve an objective; searching a nested initiative shows it disabled with **Nested
+under &lt;top-level initiative&gt; — map &lt;top-level initiative&gt; instead**, so it is clear
+which outcome to map instead. Archived initiatives are disabled as archived. An initiative serves one objective, so choosing one that
+already serves another moves it; the row says “moves from …” before you commit. Mapping is
+attribution: it never sets or changes a parent, does not count as WIP, and does not move a card.
+Only users with `objective.write` see the direct **Map an initiative** control.
+
+In **Edit objectives**, each mapped initiative also shows its kind, progress, the board that
+carries it (team or program) and that board's name, how many direct children sit below it, and its
+assignees. Clearing or moving its objective is done from its side drawer's **Parent** selector.
 
 **Why only a top-level outcome.** An objective's completeness is the work below its mapped
 initiatives. A nested initiative inherits its parent's objective through the hierarchy, so mapping it
@@ -137,7 +155,8 @@ as well would count the same work twice, or leave the parent's card and the obje
 different numbers. The rule keeps progress a partition: each piece of work counts toward exactly one
 objective, and a mapped initiative's percentage is its own rollup. An initiative that is already
 mapped cannot be rolled up under another; clear its objective in the card's **Parent** section first,
-if the work belongs elsewhere.
+if the work belongs elsewhere. Parent relationships remain entirely on the initiative's own board —
+the portfolio never sets or clears them.
 
 **See the gaps.** An objective that nothing serves says so on the board and has no percentage at
 all, because there is no work to read. An objective's completeness is the union of the work below
@@ -193,4 +212,4 @@ objective appear on the portfolio's strategy map, whether they live on a program
 
 - [Using the application](using.md) — the board, a card, an initiative and the views.
 - [Reading a board](reading-a-board.md) — the drawer, columns, pips, rollups, multiple flows and external dependencies.
-- [Lean metrics](metrics.md) — the Flow view for cards, and the Planning view for initiative delivery.
+- [Lean metrics](metrics.md) — the Flow view for cards and linked workflows, and the Planning view for initiative delivery.

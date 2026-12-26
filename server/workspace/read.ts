@@ -121,8 +121,11 @@ export function boardFromRow(row: Record<string, unknown>): Board {
   if (archived !== undefined) board.archived = archived
   const archivedAt = maybeCount(row.archived_at)
   if (archivedAt !== undefined) board.archivedAt = archivedAt
-  const linked = parse<BoardWorkflowLink[]>(row.linked_workflows)
-  if (linked !== undefined) board.linkedWorkflows = linked
+  // A portfolio never links workflows; stale stored links are ignored on read.
+  if (board.band !== 'portfolio') {
+    const linked = parse<BoardWorkflowLink[]>(row.linked_workflows)
+    if (linked !== undefined) board.linkedWorkflows = linked
+  }
   const cardType = maybeText(row.default_card_type_id)
   if (cardType !== undefined) board.defaultCardTypeId = cardType
   const dropLane = maybeText(row.default_drop_lane_id)

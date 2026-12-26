@@ -27,7 +27,7 @@ export interface TopBarProps {
   showArchive: boolean
   /** The board's own search view. */
   showSearch: boolean
-  /** Flow metrics are the board's own view — derived from its cards' history. */
+  /** Flow readings are the board's own view — cards on a team board, linked workflows on a program. */
   showMetrics: boolean
   /** Initiative planning is the board's own view — derived delivery history and forecasts. */
   showPlanning: boolean
@@ -130,7 +130,7 @@ const WIDE_VIEW: Record<BoardViewId, { title: string; lit: string }> = {
   dashboard: { title: "Dashboard — this board's initiatives at a glance", lit: 'border-violet-300 bg-violet-50 text-violet-700' },
   timeline: { title: "Timeline — this board's initiatives over time", lit: 'border-teal-300 bg-teal-50 text-teal-700' },
   planning: { title: "Planning — initiative delivery history and forecasts", lit: 'border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700' },
-  flow: { title: "Flow — delivery metrics from each card's history", lit: 'border-sky-300 bg-sky-50 text-sky-700' },
+  flow: { title: 'Flow — delivery readings from recorded history', lit: 'border-sky-300 bg-sky-50 text-sky-700' },
   workmap: { title: "Work map — who's working on what across this team", lit: 'border-cyan-300 bg-cyan-50 text-cyan-700' },
   archive: { title: 'Archive — filed-away items, still searchable', lit: 'border-amber-300 bg-amber-50 text-amber-700' },
   search: { title: "Search — this board's live work", lit: 'border-indigo-300 bg-indigo-50 text-indigo-700' },

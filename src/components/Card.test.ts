@@ -300,7 +300,7 @@ describe('card face — horizontal inset', () => {
     expect(summaryHtml).toMatch(/data-card-footer[^>]*px-1\.5/)
     expect(summaryHtml).not.toContain('px-2')
 
-    const compact = draw({ detail: 'compact' })
+    const compact = draw({ detail: 'compact', type: { ...type, id: 't-none', name: 'None' } })
     expect(compact).toContain('pl-1.5')
     expect(compact).not.toContain('pl-2')
   })
@@ -392,15 +392,17 @@ describe('card face — Compact', () => {
     expect(html).not.toContain('data-card-footer')
   })
 
-  it('puts the type’s coloured icon beside the left accent edge when it has one', () => {
+  it('puts the type’s coloured icon beside the left accent edge, defaulting the Card glyph', () => {
     const plain = draw({ detail: 'compact' })
-    expect(plain).toContain('data-card-type-edge')
-    expect(plain).not.toContain('data-card-type-icon')
+    expect(plain).toContain('data-card-type-accent')
+    expect(plain).toContain('data-card-type-icon')
+    expect(plain).toContain('lucide-square-check')
 
     const withIcon = draw({ detail: 'compact', type: { ...type, icon: 'book-open' } })
     expect(withIcon).toContain('data-card-type-accent')
     expect(withIcon).toContain('#f0f9ff')
     expect(withIcon).toContain('data-card-type-icon')
+    expect(withIcon).toContain('lucide-book-open')
     expect(withIcon).toContain('#0369a1')
     expect(withIcon).not.toContain('data-card-type-strip')
   })

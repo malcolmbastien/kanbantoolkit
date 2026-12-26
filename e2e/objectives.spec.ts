@@ -90,6 +90,8 @@ test('a mapped initiative names the details behind it', async ({ page }) => {
   await expect(card).toContainText('Program · Digital line of business')
   await expect(card).toContainText('1 child')
   await expect(card).toContainText('Maya Blake')
+  // Detaching an objective lives in the initiative's drawer, not in a little button here.
+  await expect(card.getByTitle('Remove from this objective')).toHaveCount(0)
 })
 
 test('objectives reorder within their period, and the order survives a reload', async ({ page }) => {

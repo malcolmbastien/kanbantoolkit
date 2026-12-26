@@ -103,6 +103,39 @@ test('selecting and searching traces links without mutating the workspace', asyn
   await expect(inspector).not.toContainText('Works with')
   await expect(inspector).not.toContainText('People on this team')
 
+  // A selected person reads like the initiative inspector turned around: each connected
+  // initiative carries that person's direct assignment and the work beneath it assigned to them.
+  const signupGroup = inspector.locator('[data-inspector-work-group="init-signup-redesign"]')
+  // Direct assignment is a compact badge in the initiative header, not a row among the cards.
+  const signupHeader = signupGroup.locator('[data-inspector-work="init-signup-redesign"]')
+  await expect(signupHeader.locator('[data-inspector-direct]')).toHaveText('Direct')
+  await expect(signupGroup.locator('[data-inspector-person-work] [data-inspector-direct]')).toHaveCount(0)
+  expect(
+    await signupGroup
+      .locator('[data-inspector-work-item]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-inspector-work-item'))),
+  ).toEqual(['st-signup-rebuild', 'st-signup-validation'])
+  await expect(signupGroup).toContainText('Rebuild the signup form')
+  await expect(signupGroup).toContainText('Signup validation on retry')
+  const billingGroup = inspector.locator('[data-inspector-work-group="init-billing"]')
+  await expect(billingGroup.locator('[data-inspector-direct]')).toHaveCount(0)
+  expect(
+    await billingGroup
+      .locator('[data-inspector-work-item]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-inspector-work-item'))),
+  ).toEqual(['st-payment-retries'])
+  await expect(billingGroup).toContainText('Payment retries on soft decline')
+
+  // A directly assigned person with only archived cards below still shows the initiative they
+  // own, and the archived card is not listed as live work.
+  await workmap.locator('[data-workmap-node="person"][data-workmap-person="u-rk"]').click()
+  const rileySlo = inspector.locator('[data-inspector-work-group="init-slo"]')
+  await expect(rileySlo.locator('[data-inspector-work="init-slo"] [data-inspector-direct]')).toHaveText('Direct')
+  await expect(rileySlo.locator('[data-inspector-work-item]')).toHaveCount(0)
+  await expect(rileySlo.locator('[data-inspector-person-work]')).toHaveCount(0)
+  await expect(rileySlo).not.toContainText('Rate limit messaging')
+  await maya.click()
+
   // Choosing an initiative in the inspector selects its node and shows its people.
   await inspector.locator('[data-inspector-work="init-billing"]').click()
   await expect(workmap.locator('[data-workmap-node="work"][data-workmap-work="init-billing"]')).toHaveAttribute('data-workmap-selected', 'true')

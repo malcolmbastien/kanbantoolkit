@@ -6,7 +6,8 @@ This page covers the application from the outside: the workspace, a board, a car
 
 The **Kanban Toolkit** button at the top left — the column mark beside its name, the same mark the
 browser tab and public site use — returns to **Workspace Home**: every board in the organisation,
-grouped by type (team, program, portfolio), with a type filter and a search. **New board**
+grouped by type (team, program, portfolio), with a type filter and a search. The filter's Team,
+Program and Portfolio buttons wear each board type's own icon, in that type's colour. **New board**
 makes one. **Import board…** brings a Trello export, a Jira CSV or a plain CSV in as one new board,
 with a mapping and preview step for lists, people and types — [Importing a board](import.md)
 explains the files and what is created.
@@ -85,21 +86,29 @@ shows it but does not offer to change it.
 window never jumps; a long tab scrolls inside it. **General** holds the board’s name and
 description, its WIP enforcement and the template a board design can be saved as; **Cards** its
 card types and the type new cards default to; **Initiatives** this board’s own initiative kinds;
-**Tags** its tags; **Boards** the boards a program or portfolio reads beneath it; and **Export**,
+**Tags** its tags; **Boards** the workflows a program reads beneath it; and **Export**,
 its own rarely used tab on a team board, writes the board’s cards as a CSV table. A type, kind or tag takes its colour from a named
 set of eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
 Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — rather than a colour wheel; a workflow header
 offers the same swatches in **Edit layout**. Creating a type,
 a kind or a tag waits behind its **New card type**, **New initiative kind** or **New tag** button, so
-the tabs open on the lists themselves. A card type can
-also carry an icon, picked from a popover beside its colour and cleared to none; it stands beside
-the type's name on every card that carries the type, and a type with none reads exactly as before.
-An initiative kind carries its own icon the same way on the **Initiatives** tab, beside its colour:
-it stands in the kind's header on initiatives that wear it, and an iconless kind reads exactly as
-before. A tag may carry one too, from the same popover on the **Tags** tab, standing beside the tag's name
-on the card, in the drawer and in the tag picker. Wherever a card type, initiative kind or tag is
-listed or chosen with an icon, that icon is drawn in the entry’s colour in place of the colour dot —
-one mark, never both the dot and the icon. An entry with no icon keeps its colour dot. A tag is
+the tabs open on the lists themselves. A card type edits its colour and icon together in one
+popover opened from its mark in the **Cards** tab (an existing type's edit row and **New card
+type**): the panel offers the colour presets and **Default icon** plus every curated glyph.
+Choosing updates the mark at once and keeps the popup open; wheel or scrollbar movement inside it
+also keeps it open. The popup is sized to show its full content without a scrollbar at desktop
+heights (it scrolls internally only in a short window); **Done**, Escape or an outside click
+closes it.
+Without a custom icon it wears the default **Card** glyph (a check in a square) in its colour, and
+choosing **Default icon** returns it to that default. The icon stands beside the type's name on
+every card that carries the type. An initiative kind uses the same combined colour-and-icon
+control on the **Initiatives** tab (rows and **New initiative kind**) and in a template's kind and
+new-type forms: it stands in the kind's header on initiatives that wear it, and without a custom
+choice wears the default **Launch** rocket glyph in the kind's colour. A tag edits its colour and
+optional icon together on the **Tags** tab, standing beside the tag's name on the card, in the
+drawer and in the tag picker. Wherever a card type or initiative kind is listed or chosen it draws
+its chosen or default icon in the entry’s colour, never a colour dot; a tag draws its chosen icon
+in colour or its colour dot when none is chosen, never both. A tag is
 edited like a card type — its pencil
 swaps in one row for colour, icon and name, committed together on **Save** — and deleting a tag
 cards still wear warns that it will be removed from all of them, then does exactly that.
@@ -223,9 +232,11 @@ every column instead.
 *The Team Atlas demo board. The initiatives flow sits above the team's Cards flow; both read the same
 four stages, and the cards' progress rolls into the initiatives above them.*
 
-A **portfolio** board has no **Edit layout** in the lane sense. Its shape comes from its objectives, which
-are edited on the board itself: **Edit objectives** makes the strategy map editable and brings the
-period controls, key results and re-order controls into it. Read mode stays the map of objectives and the initiatives that
+A **portfolio** board has no **Edit layout** in the lane sense and links no workflows: its Board
+settings show only **General**, and its surface is based only on the initiatives mapped to its
+objectives. Its shape comes from its objectives, which are edited on the board itself:
+**Edit objectives** makes the strategy map editable and brings the period controls, key results
+and re-order controls into it. Read mode stays the map of objectives and the initiatives that
 serve them; its navigation is **Board** alone, because the dashboard, timeline and archive report on
 work a portfolio does not hold itself.
 
@@ -258,17 +269,27 @@ In **Edit layout** a cards flow can be added (**Add a cards flow**), copied, ren
 down, and removed — but only while it is empty and another cards flow remains, so a board never
 drops to none and work is never thrown away with a column set. On a **team** board the initiatives
 flow can be renamed in its header too; its four typed sections and their order stay fixed. **Copy** keeps the flow's columns and
-description under a name ending in “Copy”; its cards stay where they are. A program or portfolio board aggregates other
-boards and has no cards flow of its own. While **Edit layout** is open the board switcher is disabled;
+description under a name ending in “Copy”; its cards stay where they are. A program board aggregates other
+boards and has no cards flow of its own; a portfolio links no workflows and reads the initiatives mapped to its objectives. While **Edit layout** is open the board switcher is disabled;
 the workspace-home link asks before leaving, because leaving would discard the unsaved design.
 
 Folding is a view
 choice, not an edit.
 
 Each workflow can carry an optional line under its name — what it is for — and its own colour and
-optional icon. In **Edit layout** the line sits beside the name, with the colour and icon pickers
-beside it; leave the line empty and the workflow shows only its name and count. A workflow with no
-icon keeps its coloured dot; choosing an icon replaces the dot with that glyph in the chosen colour.
+icon. In **Edit layout** an editable workflow's mark and name are one control, outlined with a
+persistent dashed indigo border, soft tint and pencil cue that deepen on hover or focus. Press it to
+open one combined popup with a **Name** field, the colour presets and the icon choices — there is
+no separate rename button or second icon control beside the title. Colours and icons update the
+mark at once and keep the popup open; Name commits on Enter or blur; Escape or a press outside
+closes the popup. Its **Done** button also closes it and returns focus to the control. Wheel or
+scrollbar movement inside the popup keeps it open, and at a normal desktop height the whole
+Name/Colour/Icon panel fits without a scrollbar. The line under the name is edited in place beside the control. Where a workflow's
+name is fixed (a program board's standard headings and linked bands), only its mark is the
+appearance trigger for colour and icon. Leave the line empty and the workflow shows only its name
+and count. Without a custom icon a cards flow wears the default **Card** check-square glyph and an
+initiatives flow the default **Launch** rocket glyph, both in the workflow's colour; choosing an
+icon replaces it, and **Default icon** returns to it.
 
 The drawer, card pips, initiative rollups and external dependencies are explained in [Reading a board](reading-a-board.md).
 
@@ -365,8 +386,9 @@ layer.
 
 Choose a card to open its panel. The drawer header keeps the card's type, and when the card lives
 on another board a chip naming that board, beside the controls (watch, **Connections**, **More** and
-Close). The board chip opens the card on its own board; a panel opened away from a board shows
-**Open on board** instead, and chips wrap whole rather than clipping in the narrow row. The title
+Close). The board chip reads the board's own name and opens the card on it; a panel opened away
+from a board shows **Open on board** instead, and chips wrap whole rather than clipping in the
+narrow row. The title
 sits on the next row with **Mark blocked** beside it; a long title wraps onto as many lines as it
 needs, and a card with no type simply starts with its title, with no empty band where the type
 would be. **More** at the top of the drawer opens a small anchored menu for
@@ -537,7 +559,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   control for its explanation and trial assumptions, so the reading stays compact. The window
   (6, 12 or 24 four-week periods, or all history capped at two years) and the initiative-kind
   filter are kept in the page's address. A portfolio has no own initiatives and no Planning view.
-  Planning is separate from Flow: Flow remains the cards-only reading, explained in
+  Planning is separate from Flow: a team board's Flow is the cards reading, and a program
+  board's Flow compares its linked workflows at a high level; both are explained in
   [Lean metrics](metrics.md).
 - **Work map** — on a **team** board only, the board's live initiatives mapped to the people
   assigned to them directly or through the cards that roll up beneath them. Cards stay on the
@@ -547,8 +570,10 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   or initiative and their links, select a node to read its inspector, and clear the selection with
   Escape or a click on empty map space. An initiative's inspector shows **Everyone involved** like
   the Relationships tab — each person with the work they carry beneath them, and unassigned leaf
-  work at the end. With an initiative selected, **Open initiative** opens its full item drawer
-  beside the map. The map pans by left- or right-button dragging, including a
+  work at the end. A person's inspector groups the initiatives they are connected to: a compact
+  **Direct** badge in an initiative's header marks their direct assignment, and the live work
+  beneath it assigned to them is listed under the header. With an
+  initiative selected, **Open initiative** opens its full item drawer beside the map. The map pans by left- or right-button dragging, including a
   right-button drag started over a node, and zooms by wheel, pinch or the zoom and Fit map controls. The view is read-only and derived live; nothing is saved there. Program and
   portfolio boards do not offer it.
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
@@ -558,9 +583,13 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   finish. **Definitions** opens the time glossary on demand and each chart's info icon explains that
   chart, keeping the definitions and long chart notes out of the reading; **Export CSV** sits at the
   top right of the header card. The time window (4 to 26 weeks, or all history), the cards-flow
-  filter and the card-type filter are kept in the page's address. A program or portfolio board has
-  no cards flow, so it offers no Flow view. The definitions and the reasoning are in
-  [Lean metrics](metrics.md).
+  filter and the card-type filter are kept in the page's address. A program board's Flow is a
+  higher-level comparison of its linked workflows: each cards workflow shows in flight, delivered,
+  lead time, cycle time and flow efficiency, and each initiatives workflow shows open, Backlog,
+  delivered, delivery time and the oldest open initiative. The same window is in the address, each
+  workflow is read independently from its own board, and the overview carries no detailed charts,
+  forecast or CSV export. A portfolio board offers no Flow view. The definitions and the reasoning
+  are in [Lean metrics](metrics.md).
 - **Archive** — work that has left this board. Each board has its own archive, and it lists only
   the work filed from that board. A card in a Done column is **archived**; anything else is
   **discarded**, dropped without claiming it was finished. Discarding asks for an optional reason,
@@ -576,12 +605,16 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
 board. Clicking a card opens its item panel
 beside the list; My work stays where it is, so navigating the work does not lose the list.
 
-Objectives and key results live on a **Portfolio** board: read them on the board, then choose
-**Edit objectives** to manage periods, write the objectives, their key results and descriptions, and
-order them. A **period** is a record with a window: choose it in the **Period** field, set its start and
-end dates once, and every objective committed for it is due then. An objective has no target date of
-its own. [Board types](board-types.md) walks through periods, key results and mapping an initiative to
-an objective.
+Objectives and key results live on a **Portfolio** board: each objective can map an eligible
+top-level initiative directly while reading, without changing any initiative's parent; to move or
+clear its objective, open the initiative and use the **Parent** selector in the side drawer. A
+nested initiative searched there is shown disabled with **Nested under &lt;top-level initiative&gt;
+— map &lt;top-level initiative&gt; instead**.
+Choose **Edit objectives** to manage periods, write the objectives, their key results and
+descriptions, and order them. A **period** is a record with a window: choose it in the **Period**
+field, set its start and end dates once, and every objective committed for it is due then. An
+objective has no target date of its own. [Board types](board-types.md) walks through periods, key
+results and mapping an initiative to an objective.
 
 ## On a phone
 
@@ -591,7 +624,7 @@ a phone turned sideways. Nothing is stored differently, and a wide window with a
 behaves as before.
 
 The top bar is one row: the board's name, **New**, the inbox and **More**. The views — Board, Dashboard,
-Timeline, Planning and Flow on a team board — are a bar at the bottom of the screen, with the current
+Timeline, Planning and Flow on a team or program board — are a bar at the bottom of the screen, with the current
 one marked. **More** holds what the narrow bar leaves out: the search over the workspace,
 **Commands**, **Work map**, **Archive**, the board's **Search** view, **My work**, **Board settings**
 and **Edit board**. The Work map opens as a list on a phone and switches to the pan-and-zoom map
@@ -649,12 +682,17 @@ the same workspace, and [backup](backup.md) is the operator's copy of it.
 
 ## What the server keeps, and what it does not
 
-On an instance the workspace lives on the server, not in one browser. Two documents are saved there: the **design** — boards, flows, lanes and where every card sits — and the workspace's
-**words**: card types, board templates, objectives and key results. A type renamed on one machine is
-renamed on every machine; a template made on one is there at the next reload.
+On an instance the workspace lives on the server, not in one browser. Two documents are saved
+there: the **design** — boards, flows, lanes and where every card sits — and the workspace's
+**words**: card types, board templates, objectives and key results. Mapping an initiative to an
+objective is its own relationship write, so the choice survives a reload and reaches every device.
+A type renamed on one machine is renamed on every machine; a template made on one is there at the
+next reload.
 
 Which of those a person may change is a role, and it is checked list by list: an administrator for
-card types, `template.manage` for templates, `objective.write` for objectives and key results. A
+card types, `template.manage` for templates, `objective.write` for objectives and key results and
+for showing a portfolio objective's direct map and remove controls, and `item.attribute` for
+changing the attribution itself. A
 change the server refuses is said in words beside the control that made it, and the edit stays in
 this browser.
 

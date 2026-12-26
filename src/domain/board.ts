@@ -407,7 +407,9 @@ export function canAddInitiative(board: Board | undefined): boolean {
 
 /** Every distinct board this one links a workflow from, in link order. */
 export function linkedBoardIdsOf(board: Board | undefined): string[] {
-  return [...new Set((board?.linkedWorkflows ?? []).map((link) => link.boardId))]
+  // A portfolio never links workflows; ignore any stale link left in an older copy.
+  if (!board || isPortfolio(board)) return []
+  return [...new Set((board.linkedWorkflows ?? []).map((link) => link.boardId))]
 }
 
 /** Every board beneath this one in the aggregation graph (transitive, deduped). */
@@ -450,12 +452,17 @@ export function canLinkBoard(boards: Board[], parentId: string, childId: string)
 
 /** The boards that may be linked under `boardId` (excludes itself and its ancestors). */
 export function linkableBoards(boards: Board[], boardId: string): Board[] {
+  const parent = boards.find((board) => board.id === boardId)
+  // Only a program board links workflows; a portfolio reads the initiatives mapped to its objectives.
+  if (!parent || isPortfolio(parent)) return []
   // A retired board is not newly linkable; an existing edge to one is kept (see `archived`).
   return activeBoards(boards).filter((b) => canLinkBoard(boards, boardId, b.id))
 }
 
 /** The workflows a program board can link from one candidate board. */
 export function linkableBoardWorkflows(flows: BoardFlow[], board: Board): BoardFlow[] {
+  // A portfolio holds objectives, not initiatives or cards, so it offers no workflow to link.
+  if (board.band === 'portfolio') return []
   const initiatives = initiativesFlow(flows, board.id)
   if (board.band !== 'team') return initiatives ? [initiatives] : []
   return [...(initiatives ? [initiatives] : []), ...cardsFlows(flows, board.id)]
@@ -472,7 +479,7 @@ export function canLinkWorkflow(
   const parent = boards.find((board) => board.id === parentId)
   const source = boards.find((board) => board.id === boardId)
   const flow = flows.find((candidate) => candidate.id === flowId && candidate.boardId === boardId)
-  if (!parent || !source || source.archived || !flow) return false
+  if (!parent || isPortfolio(parent) || !source || isPortfolio(source) || source.archived || !flow) return false
   if (!canLinkBoard(boards, parentId, boardId)) return false
   if (source.band !== 'team' && flow.kind !== 'initiatives') return false
   return !(parent.linkedWorkflows ?? []).some((link) => link.boardId === boardId && link.flowId === flowId)
@@ -485,7 +492,8 @@ export function linkableWorkflows(
   parentId: string,
 ): Array<{ board: Board; flow: BoardFlow }> {
   const parent = boards.find((board) => board.id === parentId)
-  const linked = new Set((parent?.linkedWorkflows ?? []).map((link) => `${link.boardId}:${link.flowId}`))
+  if (!parent || isPortfolio(parent)) return []
+  const linked = new Set((parent.linkedWorkflows ?? []).map((link) => `${link.boardId}:${link.flowId}`))
   const pairs: Array<{ board: Board; flow: BoardFlow }> = []
   for (const board of linkableBoards(boards, parentId)) {
     for (const flow of linkableBoardWorkflows(flows, board)) {
@@ -507,7 +515,7 @@ export function validWorkflowLinks(
     if (seen.has(key)) return false
     const board = boards.find((b) => b.id === link.boardId)
     const flow = flows.find((f) => f.id === link.flowId && f.boardId === link.boardId)
-    if (!board || !flow) return false
+    if (!board || !flow || board.band === 'portfolio') return false
     if (board.band !== 'team' && flow.kind !== 'initiatives') return false
     seen.add(key)
   }
@@ -556,20 +564,12 @@ export function objectiveInitiatives(graph: Graph, issueTypes: IssueType[]): Ite
  * The initiatives a **portfolio** board is read for.
  *
  * A team or programme board's population is its own initiatives flow (`boardInitiatives`). A
- * portfolio holds no work of its own: its dashboard, timeline and gap list read what its strategy
- * covers — the root outcomes in its remit (placed on it or on the boards beneath it) plus any root
- * mapped to an objective, wherever that work lives.
+ * portfolio holds no work or workflow links of its own: its surface is the initiatives mapped to
+ * its objectives, wherever those initiatives live. Nothing is read through a board link.
  */
-export function portfolioInitiatives(
-  graph: Graph,
-  boards: Board[],
-  boardId: string,
-  issueTypes: IssueType[],
-): Item[] {
-  const scope = new Set([boardId, ...descendantBoards(boards, boardId).map((board) => board.id)])
-  const inScope = new Set(graph.placements.filter((p) => scope.has(p.boardId)).map((p) => p.itemId))
+export function portfolioInitiatives(graph: Graph, issueTypes: IssueType[]): Item[] {
   const mapped = new Set(graph.edges.filter((edge) => edge.kind === 'attribution').map((edge) => edge.to))
-  return objectiveInitiatives(graph, issueTypes).filter((item) => mapped.has(item.id) || inScope.has(item.id))
+  return objectiveInitiatives(graph, issueTypes).filter((item) => mapped.has(item.id))
 }
 
 /**

@@ -2,19 +2,22 @@ import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Plus, Target, Trash2, TriangleAlert, X } from 'lucide-react'
 import { BoardSummary } from './BoardSummary'
 import { PortfolioHeatmap } from './PortfolioHeatmap'
-import { objectiveInitiatives, portfolioInitiatives } from '@/domain/board'
+import { isInitiativeItem, objectiveInitiatives } from '@/domain/board'
 import { OBJECTIVE_STATUS_LABELS } from '@/domain/objectives'
 import { portfolioHeatmap } from '@/domain/portfolio'
-import { objectiveRollup, okrCoverage, type Graph } from '@/domain/derive'
+import { lineageOf, objectiveRollup, okrCoverage, type Graph } from '@/domain/derive'
 import { periodById, periodNameOf, periodRank } from '@/domain/periods'
 import { periodRangeLabel } from '@/lib/periodRange'
 import { OBJECTIVE_STATUS_STYLES, OBJECTIVE_STATUS_DOT } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
+import { useMay } from '@/lib/permissions'
+import { ItemPicker } from './ItemPicker'
 import type { Item, Objective } from '@/domain/types'
 
-// The authoring pieces are only drawn in Edit objectives, so they load when that mode is entered
-// rather than with the board's first paint.
+// The remaining authoring pieces are only drawn in Edit objectives, so they load when that mode is
+// entered rather than with the board's first paint. Mapping an initiative is also offered in read
+// mode, so its picker is part of this surface.
 const MappedInitiativeDetails = lazy(() =>
   import('./MappedInitiativeDetails').then((module) => ({ default: module.MappedInitiativeDetails })),
 )
@@ -22,7 +25,6 @@ const ObjectiveStatusPicker = lazy(() =>
   import('./ObjectiveStatusPicker').then((module) => ({ default: module.ObjectiveStatusPicker })),
 )
 const PeriodToolbar = lazy(() => import('./PeriodToolbar').then((module) => ({ default: module.PeriodToolbar })))
-const ItemPicker = lazy(() => import('./ItemPicker').then((module) => ({ default: module.ItemPicker })))
 
 /**
  * The Strategy map — a portfolio board's surface, and the portfolio's own initiatives flow.
@@ -35,16 +37,17 @@ const ItemPicker = lazy(() => import('./ItemPicker').then((module) => ({ default
  * on its own board and it moves here; map it to another objective and it appears there too, because
  * attribution is a relation and not a container.
  *
- * Both coverage gaps are first-class and inline: an objective no initiative serves — which shows as
- * four empty columns with the reason said out loud — and an initiative no objective carries, which
- * gets a flow of its own at the end. That replaces the separate "OKR coverage" section: the gaps
- * are visible exactly where they occur.
+ * The coverage gap is first-class and inline: an objective no initiative serves says so in words
+ * instead of drawing four empty columns. A portfolio reads only the initiatives mapped to its
+ * objectives; nothing comes in through a board link.
  *
- * Attribution edges are the same ones the portfolio board edits ("one relation, two homes").
- * In **Edit objectives** the map itself becomes the authoring surface: titles, descriptions, status,
- * key results, periods and ordering are edited in place, and the same view returns when editing ends.
- * An objective has no score of its own: how far along it is comes from the work that serves it,
- * and it is due when its period ends rather than on a date somebody typed for it.
+ * Attribution edges are the same ones the portfolio board edits ("one relation, two homes"). With
+ * `objective.write`, each objective maps eligible root initiatives directly in read mode;
+ * **Edit objectives** adds title, description, status, key-result, period and ordering editing in
+ * place. A mapped initiative is unmapped from the drawer's Parent selector, not from this card.
+ * Parent relationships stay on the initiative's own board. An objective has no score of its own:
+ * how far along it is comes from the work that serves it, and it is due when its period ends
+ * rather than on a date somebody typed for it.
  */
 export function StrategyMap({ boardId, editing = false }: { boardId: string; editing?: boolean }) {
   const items = useStore((s) => s.items)
@@ -64,6 +67,8 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
   const addKeyResult = useStore((s) => s.addKeyResult)
   const updateKeyResult = useStore((s) => s.updateKeyResult)
   const removeKeyResult = useStore((s) => s.removeKeyResult)
+  const may = useMay()
+  const canMap = may('objective.write')
   const [krDraft, setKrDraft] = useState<Record<string, string>>({})
 
   const graph: Graph = { items, edges, links, placements, lanes }
@@ -76,10 +81,6 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
     // Every initiative that can serve an objective — a root, wherever its board sits. Linking names
     // the outcome; it does not move the work onto this board.
     const candidates = objectiveInitiatives(graph, issueTypes)
-    // The work this portfolio is read for: the outcomes in its remit, plus anything already linked
-    // to an objective. The "serving nothing" gap is about that set.
-    const inScope = portfolioInitiatives(graph, boards, boardId, issueTypes)
-
     // One pass over the attribution edges: every objective's mapped ids, and the items they name, so
     // a map of many objectives does not rescan the workspace once per card.
     const attributedByObjective = new Map<string, string[]>()
@@ -93,9 +94,8 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
     // The portfolio's risk reading, from the same attribution edges the flows below draw.
     const heatmap = portfolioHeatmap(objectives, periods, graph)
 
-    // Both coverage gaps, on the initiatives this portfolio reads: one served by no objective, and
-    // an objective served by no initiative.
-    const { unserved } = okrCoverage(inScope, objectives, edges)
+    // An objective with no mapped initiative is the coverage gap this portfolio shows.
+    const { unserved } = okrCoverage(candidates, objectives, edges)
     const unservedIds = new Set(unserved.map((o) => o.id))
 
     // Periods read in their own order — a start date when they have one, the name when they do not —
@@ -109,8 +109,8 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
     const periodCount = new Set(ordered.map((o) => o.periodId)).size
     const objectiveRolls = new Map(objectives.map((o) => [o.id, objectiveRollup(o.id, graph)]))
 
-    return { attribution, attributedByObjective, itemById, candidates, inScope, heatmap, unservedIds, ordered, periodCount, objectiveRolls }
-  }, [items, edges, links, placements, lanes, boards, boardId, issueTypes, objectives, periods])
+    return { attribution, attributedByObjective, itemById, candidates, heatmap, unservedIds, ordered, periodCount, objectiveRolls }
+  }, [items, edges, links, placements, lanes, boards, issueTypes, objectives, periods])
   const { attribution, attributedByObjective, itemById, candidates, heatmap, unservedIds, ordered, periodCount, objectiveRolls } = reading
 
   /** The board an initiative is carried by, for the picker — where the work actually lives. */
@@ -131,6 +131,27 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
     const krs = keyResults.filter((k) => k.objectiveId === o.id)
     const rows = serving(o.id)
     const available = candidates.filter((i) => !rows.some((r) => r.id === i.id))
+    // Initiatives a search may expect but which cannot serve this objective, with the reason that
+    // keeps the hierarchy a partition. Nested work is disabled and names the root to map instead.
+    const unavailable: Array<{ item: Item; reason: string }> = []
+    for (const item of items) {
+      if (!isInitiativeItem(item, issueTypes)) continue
+      if (rows.some((row) => row.id === item.id)) {
+        unavailable.push({ item, reason: 'Already mapped to this objective' })
+        continue
+      }
+      if (available.some((candidate) => candidate.id === item.id)) continue
+      if (item.archived) {
+        unavailable.push({ item, reason: 'Archived' })
+        continue
+      }
+      const root = lineageOf(item.id, graph)[0]
+      if (root) {
+        unavailable.push({ item, reason: `Nested under ${root.title} — map ${root.title} instead` })
+      }
+    }
+    const pickerNote =
+      'Only initiatives without a parent can serve an objective. Nested initiatives inherit their parent’s objective.'
     const roll = objectiveRolls.get(o.id)
     const peers = ordered.filter((peer) => peer.periodId === o.periodId)
     const peerIndex = peers.findIndex((peer) => peer.id === o.id)
@@ -303,6 +324,41 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
             </Suspense>
           )}
 
+          {!editing && canMap && (
+            <div
+              data-objective-connect
+              className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1.5"
+            >
+              <ItemPicker
+                items={available}
+                unavailable={unavailable}
+                note={pickerNote}
+                boardOf={boardNameOf}
+                movesFrom={(itemId) =>
+                  ordered.find((objective) =>
+                    attribution.some((e) => e.from === objective.id && e.to === itemId),
+                  )?.title
+                }
+                onPick={(itemId) => setAttribution(itemId, o.id, true)}
+                triggerClassName="w-full sm:w-56"
+              />
+              {rows.length > 0 && (
+                <div data-objective-mapped className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                  {rows.map((item) => (
+                    <span
+                      key={item.id}
+                      className="inline-flex max-w-full items-center rounded-full border border-slate-200 bg-surface px-2 py-0.5 text-micro text-slate-700"
+                    >
+                      <span className="truncate" title={item.title}>
+                        {item.title}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* The objective's own flow: this board's typed columns, the same ones a team board
               shows, narrowed to the initiatives attributed to this objective — wherever they live.
               The columns appear when there is something to read in them; an objective nobody
@@ -315,19 +371,19 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
 
           {rows.length > 0 && <BoardSummary boardId={boardId} onlyIds={rows.map((r) => r.id)} variant="initiatives" />}
 
-          {editing && (
+          {editing && canMap && (
             <div className="mt-auto">
               <div className="mt-1">
-                <Suspense fallback={null}>
-                  <ItemPicker
-                    items={available}
-                    boardOf={boardNameOf}
-                    movesFrom={(itemId) =>
-                      ordered.find((objective) => attribution.some((e) => e.from === objective.id && e.to === itemId))?.title
-                    }
-                    onPick={(itemId) => setAttribution(itemId, o.id, true)}
-                  />
-                </Suspense>
+                <ItemPicker
+                  items={available}
+                  unavailable={unavailable}
+                  note={pickerNote}
+                  boardOf={boardNameOf}
+                  movesFrom={(itemId) =>
+                    ordered.find((objective) => attribution.some((e) => e.from === objective.id && e.to === itemId))?.title
+                  }
+                  onPick={(itemId) => setAttribution(itemId, o.id, true)}
+                />
               </div>
             </div>
           )}

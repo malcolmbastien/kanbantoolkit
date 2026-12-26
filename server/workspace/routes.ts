@@ -6,8 +6,9 @@
  * not an account that exists without a membership.
  */
 
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { Runtime } from '../runtime'
+import { mapInitiative, type OpCaller } from '../operations'
 import type { Database } from '../db'
 import { refusalFor, requireWorkspace } from '../access'
 import type { Item, ItemLogEntry } from '../../src/domain/types'
@@ -699,6 +700,42 @@ export function workspaceRoutes(runtime: Runtime) {
     })
     return c.json({ item: stored })
   })
+
+  /**
+   * Map or unmap an initiative's objective from the app.
+   *
+   * Attribution is a relationship rather than a card field, so it does not ride the item or the
+   * design document. This route is the session half of the operation `/api/v1` and MCP call: one
+   * transaction replaces the attribution edge, and the initiative's decomposition parent is not
+   * touched. The role matrix's `item.attribute` is the authority; the portfolio's direct control
+   * additionally hides itself without `objective.write`.
+   */
+  const attribution = async (c: Context<{ Bindings: object }>, mapped: boolean): Promise<Response> => {
+    const allowed = await requireWorkspace(c, runtime, 'item.attribute')
+    if (allowed instanceof Response) return allowed
+    const caller: OpCaller = {
+      db: allowed.db,
+      user: allowed.user,
+      tokenId: allowed.tokenId ?? '',
+      scopes: allowed.scopes ?? [],
+      workspaceId: allowed.workspaceId,
+      role: allowed.workspaceRole,
+    }
+    const result = await mapInitiative(
+      caller,
+      c.req.param('objectiveId') ?? '',
+      c.req.param('itemId') ?? '',
+      mapped,
+      allowed.tokenId ? `token:${allowed.tokenId}` : tabOf(c),
+    )
+    if (result.ok) return c.json(result.value)
+    return c.json(
+      { error: result.error.message, code: result.error.code, ...result.error.details },
+      result.error.status,
+    )
+  }
+  routes.post('/objectives/:objectiveId/initiatives/:itemId', (c) => attribution(c, true))
+  routes.delete('/objectives/:objectiveId/initiatives/:itemId', (c) => attribution(c, false))
 
   return routes
 }

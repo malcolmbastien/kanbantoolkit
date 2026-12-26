@@ -243,8 +243,8 @@ export const editedEntry = (context: { id: () => string; at: number; by: string 
  * somebody else's pen. Content and relationships are refused while it stands; arrangement is not,
  * which is why the move operation does not ask this.
  */
-export async function heldFromAgent(caller: OpCaller, itemId: string) {
-  const held = await heldByOther(caller.db, itemId, `token:${caller.tokenId}`)
+export async function heldFromAgent(caller: OpCaller, itemId: string, holder?: string) {
+  const held = await heldByOther(caller.db, itemId, holder ?? `token:${caller.tokenId}`)
   if (!held) return undefined
   return no(423, 'locked', `${held.holderName} has this card open, so this change was not saved`, {
     holder: { name: held.holderName, userId: held.userId, sessionId: held.sessionId, expiresAt: held.expiresAt },

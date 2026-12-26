@@ -106,7 +106,13 @@ export function readDesign(
     return kept
   }
 
-  const boards = rows<Board>(raw.boards, 200)
+  const boards = rows<Board>(raw.boards, 200).map((board) => {
+    // A portfolio links no workflows: drop any stale links from an older client before storing.
+    if (board.band !== 'portfolio' || board.linkedWorkflows === undefined) return board
+    const normalized = { ...board }
+    delete normalized.linkedWorkflows
+    return normalized
+  })
   const boardIds = new Set(boards.map((board) => board.id))
   const flows = rows<BoardFlow>(raw.flows, 1_000).filter((flow) => boardIds.has(flow.boardId))
   const flowById = new Map(flows.map((flow) => [flow.id, flow]))
@@ -195,7 +201,9 @@ export async function writeDesign(
         board.description ?? '',
         board.archived ? 1 : 0,
         board.archivedAt ?? null,
-        board.linkedWorkflows === undefined ? null : JSON.stringify(board.linkedWorkflows),
+        board.band === 'portfolio' || board.linkedWorkflows === undefined
+          ? null
+          : JSON.stringify(board.linkedWorkflows),
         board.defaultCardTypeId ?? null,
         board.defaultDropLaneId ?? null,
         board.wipEnforcement ?? 'visualize',

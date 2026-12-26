@@ -58,10 +58,11 @@ describe('the demo dataset', () => {
     for (const board of boards) {
       const here = boardInitiatives(graph, board.id, seed.issueTypes)
       if (board.band === 'portfolio') {
-        // A portfolio holds no initiatives of its own: it reads the outcomes that live on the
-        // programmes beneath it and are linked to its objectives.
+        // A portfolio holds no initiatives of its own: it reads only the outcomes mapped to its
+        // objectives, wherever they live.
         expect(here, `${board.name} holds initiatives`).toHaveLength(0)
-        expect(portfolioInitiatives(graph, boards, board.id, seed.issueTypes).length, `${board.name} has no work to read`).toBeGreaterThan(0)
+        expect(portfolioInitiatives(graph, seed.issueTypes).length, `${board.name} has no work to read`).toBeGreaterThan(0)
+        expect(board.linkedWorkflows, `${board.name} links workflows`).toBeUndefined()
       } else {
         expect(here.length, `${board.name} has no initiatives`).toBeGreaterThan(0)
       }

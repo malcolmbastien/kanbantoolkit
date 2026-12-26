@@ -390,12 +390,12 @@ export function TimelineView({ boardId }: { boardId: string }) {
   // A Program board reads the plan below its own top-level initiatives; a team or portfolio board
   // keeps the flat list of the initiatives it holds. The population is the same in every case.
   const program = board?.band === 'program'
-  // A portfolio holds no initiatives of its own: its timeline reads the outcomes in its remit and
-  // those linked to its objectives, wherever their board sits.
+  // A portfolio holds no initiatives of its own: its timeline reads only the outcomes mapped to
+  // objectives, wherever their board sits.
   const initiatives = useMemo(
     () =>
       isPortfolio(board)
-        ? portfolioInitiatives(graph, boards, boardId, issueTypes)
+        ? portfolioInitiatives(graph, issueTypes)
         : boardInitiatives(graph, boardId, issueTypes),
     [board, boards, boardId, edges, issueTypes, items, lanes, links, placements],
   )

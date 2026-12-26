@@ -153,6 +153,8 @@ A provider that is not configured does not appear in `/providers` and its start 
 | `DELETE /api/workspace/items/:id/lock` | `item.write` | release it |
 | `PUT /api/workspace/structure` | `board.design` | write the board design — boards, flows, lanes and placements — as one document, with the revision it began from |
 | `PUT /api/workspace/vocabulary` | per list | write the workspace's words — issue types, templates, periods, objectives and key results — as one document, with the revision it began from |
+| `POST /api/workspace/objectives/:objectiveId/initiatives/:itemId` | `item.attribute` | map an active root initiative to an objective — replaces any objective it already served; a nested initiative is refused with `422`; another tab's live card lease is refused with `423`; decomposition edges are untouched |
+| `DELETE /api/workspace/objectives/:objectiveId/initiatives/:itemId` | `item.attribute` | unmap that initiative from the objective; leaves its place and its parent untouched; another tab's card lease is refused with `423` |
 | `POST /api/workspace/import` | `workspace.import` | replace an empty workspace with a file — refused once it has boards |
 | `DELETE /api/workspace` | `workspace.delete` | end the workspace; `{"confirm": "<its name>"}` |
 

@@ -25,7 +25,7 @@ import {
   type FlowRecord,
   type StageMove,
 } from '@/domain/metrics'
-import { isInitiativeItem } from '@/domain/board'
+import { isAggregating, isInitiativeItem, isPortfolio } from '@/domain/board'
 import { effectiveStage, STAGE_LABELS, STAGES } from '@/domain/lanes'
 import { STAGE_STACK } from '@/lib/colors'
 import { csvFilename, flowCsv, type FlowCsvRow } from '@/domain/csv'
@@ -40,6 +40,7 @@ import { fetchMovements, type BoardBlockedEntry, type BoardMove } from '@/lib/hi
 import { isDemoWorkspace } from '@/lib/demo'
 import { SEED_TODAY } from '@/domain/seed'
 import { DAY_MS, SERVICE_PRESETS, calendarDate, days, shareLabel, shortDate } from './metrics/format'
+import { ProgramFlowView } from './ProgramFlowView'
 import { InfoTip } from './metrics/InfoTip'
 import {
   AgingWork,
@@ -67,7 +68,19 @@ import {
  * Read-only. The only thing it asks of the reader is patience with the early weeks, because the
  * history starts the day the app began recording moves.
  */
+/**
+ * Flow for whichever board is open: the full team reading over its cards flows, or the Program
+ * overview of its linked workflows. A portfolio has no Flow view; the guard keeps an old link
+ * from opening an empty report.
+ */
 export function MetricsView({ boardId }: { boardId: string }) {
+  const board = useStore((s) => s.boards.find((candidate) => candidate.id === boardId))
+  if (isPortfolio(board)) return null
+  return isAggregating(board) ? <ProgramFlowView boardId={boardId} /> : <TeamFlowView boardId={boardId} />
+}
+
+/** The full Flow reading for a team board's own cards flows. */
+function TeamFlowView({ boardId }: { boardId: string }) {
   const items = useStore((s) => s.items)
   const lanes = useStore((s) => s.lanes)
   const flows = useStore((s) => s.flows)

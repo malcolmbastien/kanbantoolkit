@@ -4,6 +4,7 @@ import { AtSign, Ban, Check, PanelRight, TriangleAlert, UserRound, X } from 'luc
 import { BandBadge } from './BandBadge'
 import { DueChip } from './DueChip'
 import { TypeIcon } from './TypeIcon'
+import { issueTypeIconKey } from '@/domain/typeIcons'
 import { myWork, type MyWorkEntry } from '@/domain/mywork'
 import { mentionsFor, mentionsOfNotes, mergeMentions, type MentionNote } from '@/domain/mentions'
 import { initialsOf, nameOfUser } from '@/domain/users'
@@ -305,7 +306,7 @@ export function MyWorkView() {
                               className="inline-flex shrink-0 items-center gap-1 rounded px-1 py-px text-micro font-bold uppercase tracking-wide"
                               style={{ backgroundColor: typeChip.background, color: typeChip.color }}
                             >
-                              <TypeIcon icon={type?.icon} size={11} reserve />
+                              <TypeIcon icon={type ? issueTypeIconKey(type) : undefined} size={11} reserve />
                               {type?.name ?? 'Item'}
                             </span>
                             {e.item.blocked && (

@@ -323,9 +323,9 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
             id: 'action:settings',
             kind: 'action' as PaletteKind,
             label: 'Board settings',
-            // A portfolio's settings are its title, band and links: there is no WIP or landing cell there.
+            // A portfolio's settings are its identity alone: no WIP, landing cell or linked workflows.
             hint: isPortfolio(boards.find((b) => b.id === boardId))
-              ? 'Title, board type and linked workflows'
+              ? 'Title and description'
               : 'Band, WIP enforcement',
             keywords: 'configure',
             run: toggleBoardSettings,
@@ -334,8 +334,8 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
       { id: 'action:board', kind: 'action', label: 'Go to the board', hint: 'Leave whatever view is open', keywords: 'back home', run: setBoard },
       { id: 'action:dashboard', kind: 'action', label: 'Dashboard', hint: "This board's initiatives", keywords: 'summary overview', run: () => setDashboard(true) },
       { id: 'action:timeline', kind: 'action', label: 'Timeline', hint: "This board's initiatives over time", keywords: 'dates gantt', run: () => setTimeline(true) },
-      ...(makesCards
-        ? [{ id: 'action:flow', kind: 'action' as PaletteKind, label: 'Flow metrics', hint: 'Lead time, cycle time, throughput', keywords: 'metrics cfd report', run: () => setMetrics(true) }]
+      ...(!isPortfolio(boards.find((candidate) => candidate.id === boardId))
+        ? [{ id: 'action:flow', kind: 'action' as PaletteKind, label: 'Flow metrics', hint: 'Delivery readings across workflows', keywords: 'metrics cfd report', run: () => setMetrics(true) }]
         : []),
       { id: 'action:archive', kind: 'action', label: 'Archive', hint: 'Filed-away items', keywords: 'done filed old', run: () => setArchive(true) },
       { id: 'action:mywork', kind: 'action', label: 'My work', hint: 'Everything assigned to you', keywords: 'mine assigned', run: () => setMyWork(true) },

@@ -349,3 +349,39 @@ follow the children.
 - **WHEN** a person reads an initiative's Relationships tab
 - **THEN** Planned dates follows Progress below and sits above Breaks down into
 - **AND** Everyone involved follows the children
+
+### Requirement: Portfolio objectives map eligible initiatives directly
+
+With `objective.write`, each portfolio objective SHALL offer **Map an initiative** directly while reading and inside Edit objectives. The picker SHALL select active root initiatives only. Mapping SHALL set objective attribution only; parent relationships are unchanged. Portfolio objective cards and Edit objectives mapped rows SHALL NOT offer controls to unmap an initiative; its objective is changed or cleared from the side drawer's **Parent** selector.
+
+#### Scenario: Mapping from an objective while reading
+
+- **WHEN** a writer with `objective.write` opens a portfolio objective and chooses **Map an initiative**
+- **THEN** they can search for and choose an eligible root initiative without entering Edit objectives
+- **AND** the objective shows the mapped initiative and its mapped count
+- **AND** the mapping survives a reload
+
+#### Scenario: A read-only viewer
+
+- **WHEN** a user without `objective.write` reads a portfolio board
+- **THEN** the direct mapping control is not offered
+
+#### Scenario: Removing a mapping
+
+- **WHEN** a person removes an initiative from its objective
+- **THEN** the portfolio objective card offers no remove or unmap button
+- **AND** the initiative's side drawer Parent selector can choose No parent or another objective
+- **AND** its parent relationship is unchanged
+
+### Requirement: Portfolio mapping explains ineligible candidates
+
+The objective mapping picker SHALL explain that nested initiatives inherit their parent’s
+objective. A search matching a nested initiative SHALL show it disabled with **Nested under
+&lt;root&gt; — map &lt;root&gt; instead**; archived and already-mapped matches SHALL appear
+disabled with their reason.
+
+#### Scenario: Explaining a nested match
+
+- **WHEN** the search names a nested initiative
+- **THEN** it appears disabled with **Nested under &lt;root&gt; — map &lt;root&gt; instead**
+- **AND** it cannot be chosen from the picker

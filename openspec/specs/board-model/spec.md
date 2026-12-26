@@ -65,7 +65,7 @@ An initiative's size SHALL be the sum of the sizes of the items below it. An est
 
 ### Requirement: A card type may carry an icon beside its name
 
-A card type SHALL be a label and a colour, and MAY carry one icon from the app's curated set. When set, the icon SHALL stand beside the type's name in the type menu and in the header strip's icon tone on a card face. When absent or not recognised, nothing SHALL be drawn in its place. The icon SHALL be a label only: it SHALL NOT affect columns, status, rollup, WIP, filters or metrics. The built-in None type SHALL never carry one.
+A card type SHALL be a label, a colour and MAY carry one icon from the curated set. When set, the icon SHALL stand beside the type's name in menus and the header strip's icon tone on a card face. When absent or unknown, a card type SHALL draw the default Card check-square glyph and the reserved Initiative type the default Launch rocket glyph, both in its colour. The icon SHALL affect only display, never columns, status, rollup, WIP, filters or metrics. None SHALL never carry one.
 
 #### Scenario: A bug beside its name
 
@@ -75,13 +75,25 @@ A card type SHALL be a label and a colour, and MAY carry one icon from the app's
 
 #### Scenario: No icon, no mark
 
-- **WHEN** a type carries no icon
-- **THEN** its header strip and menu row read exactly as before, only its name and colour
+- **WHEN** the built-in None type is shown
+- **THEN** it draws no icon or colour dot
+
+#### Scenario: A non-None card type without a custom icon
+
+- **WHEN** a non-None card type carries no custom icon or an unknown one
+- **THEN** its header strip, Compact accent and menu row show the Card check-square glyph in its colour
+- **AND** no colour dot is drawn beside it
+
+#### Scenario: The reserved Initiative type
+
+- **WHEN** the Initiative work type carries no custom icon
+- **THEN** its mark is the Launch rocket glyph in its colour
 
 #### Scenario: The icon is chosen where the type is
 
 - **WHEN** a person edits a card type in Board settings, on the Cards tab
-- **THEN** they can pick an icon or clear it to none, beside the name and colour
+- **THEN** its combined appearance trigger opens the colour presets and Default icon plus every curated glyph
+- **AND** choosing an icon or Default icon updates the row at once
 
 ### Requirement: The board bar offers Edit layout before Board settings
 
@@ -124,7 +136,7 @@ Board settings' **Cards** tab SHALL NOT show the new-card-type form until **New 
 
 ### Requirement: Board settings keeps one size and separates Cards from Initiatives
 
-The Board settings dialog SHALL keep the same width and height on every tab, capped by the viewport, with content scrolling inside. Team boards SHALL offer **General**, **Cards**, **Initiatives**, **Tags** and **Export**; program boards add **Boards** and omit Export; a portfolio offers only **General** and **Boards**. **Cards** holds card types and the default; **Initiatives** holds kinds and their creation form; **Export** holds the CSV download.
+The Board settings dialog SHALL keep the same width and height on every tab, capped by the viewport, with content scrolling inside. Team boards SHALL offer **General**, **Cards**, **Initiatives**, **Tags** and **Export**; program boards add **Boards** and omit Export; a portfolio offers only **General**. **Cards** holds card types and the default; **Initiatives** holds kinds and their creation form; **Export** holds the CSV download.
 
 #### Scenario: Switching tabs keeps the window still
 
@@ -146,21 +158,50 @@ The Board settings dialog SHALL keep the same width and height on every tab, cap
 #### Scenario: A portfolio keeps its two tabs
 
 - **WHEN** a person opens Board settings on a portfolio
-- **THEN** only General and Boards are offered
+- **THEN** only General is offered
+- **AND** no Boards tab or Linked workflows section is shown
 
 ### Requirement: A type's icon is picked from a popover, like its colour
 
-The icon choice for a card type SHALL sit behind a trigger showing the current choice, opening a panel that offers no icon and each curated glyph. Choosing SHALL close the panel. A press outside it, or Escape, SHALL close it without closing Board settings, and focus SHALL return to the trigger.
+A card type, initiative kind or tag SHALL edit colour and icon in one popup opened from a trigger showing its mark and a chevron. The popup SHALL offer the eighteen colour presets, **Default icon** (or **No icon** for a tag), every curated glyph, and **Done**. Choosing SHALL update at once and keep it open; Done, Escape, an outside press, or an outside scroll or resize closes it without closing Board settings, returning focus to the trigger. Wheel or scrollbar movement inside keeps it open.
 
 #### Scenario: Picking a glyph
 
-- **WHEN** a person opens the icon trigger for a type and chooses a glyph
-- **THEN** the panel closes and the trigger shows that glyph
+- **WHEN** a person opens the appearance trigger for a type and chooses a glyph
+- **THEN** the popup stays open and the trigger shows that glyph
+
+#### Scenario: Returning to the default
+
+- **WHEN** a person opens the appearance trigger for a type or kind and chooses Default icon
+- **THEN** the popup stays open and the trigger shows the category default glyph
 
 #### Scenario: Leaving the panel alone
 
-- **WHEN** a person presses Escape with the icon panel open
-- **THEN** the panel closes, the settings dialog stays open, and the trigger holds focus
+- **WHEN** a person presses Escape with the combined appearance popup open
+- **THEN** the popup closes, the settings dialog stays open, and the trigger holds focus
+
+#### Scenario: Finishing with Done
+
+- **WHEN** a person presses Done in the combined appearance popup
+- **THEN** the popup closes, the settings dialog stays open, and the trigger holds focus
+
+#### Scenario: Scrolling inside the popup
+
+- **WHEN** a person wheels over the popup or scrolls it inside in a short window
+- **THEN** the popup stays open and scrolls internally only when the viewport is short
+- **AND** at desktop heights its full colour and icon content fits without a scrollbar
+
+#### Scenario: Colour and icon in one visit
+
+- **WHEN** a person opens an initiative kind's appearance popup and chooses Rose and the Bug icon
+- **THEN** the trigger updates colour and icon without closing the popup
+- **AND** Escape closes it and returns focus to the trigger
+
+#### Scenario: Settings and templates share the combined control
+
+- **WHEN** a person edits or creates a card type, initiative kind or tag in Board settings, or edits kinds and creates types in a template editor
+- **THEN** its mark trigger opens the same combined colour-and-icon popup
+- **AND** no separate colour or icon trigger sits beside it
 
 ### Requirement: Save is offered only once the design has changed
 
@@ -200,8 +241,8 @@ A tag SHALL be a name and a colour, and MAY carry one icon from the curated set.
 
 #### Scenario: The icon is chosen where tags are
 
-- **WHEN** a person opens a tag's icon trigger in Board settings, on the Tags tab
-- **THEN** the same popover as a card type's offers no icon and each curated glyph
+- **WHEN** a person opens a tag's combined appearance trigger in Board settings, on the Tags tab
+- **THEN** the popup offers the colour presets and No icon plus each curated glyph
 - **AND** choosing one stands beside the tag's name in the settings list itself
 
 ### Requirement: A tag is edited like a card type, behind Save and Cancel
@@ -651,6 +692,7 @@ Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke and at leas
 - **WHEN** info controls appear on Backlog, Not Started, In Progress and Done columns
 - **THEN** each icon takes its stage's offset ink — slate, blue, violet and emerald
 - **AND** a nested cell in a stage uses the same offset ink as its stage
+
 ### Requirement: A selected external dependency card wears the connector mark
 
 When an external dependency card is selected, its **linked** badge SHALL use the same connector
@@ -730,23 +772,23 @@ survive sync and reload, appear in Flow & History, and change no status, rollup,
 
 ### Requirement: A team board may name its initiatives flow
 
-On a team board, **Edit layout** SHALL let a person rename the initiatives flow in its header,
-like a cards flow. The name SHALL be saved with the board design, survive a reload and label the
+On a team board, **Edit layout** SHALL let a person rename the initiatives flow in the header's
+single name/colour/icon control, like a cards flow. The name SHALL be saved with the board design, survive a reload and label the
 initiatives band and its controls. A program or portfolio board SHALL keep the standard heading
 and SHALL NOT offer the rename control. Renaming SHALL NOT change the four typed sections, the
 cells, placements, rollups or history; an empty name SHALL be refused.
 
 #### Scenario: Naming the initiatives flow
 
-- **WHEN** a person on a team board opens **Edit layout**, renames **Initiatives workflow** to
-  **Outcomes** and saves
+- **WHEN** a person on a team board opens **Edit layout**, changes the header control's Name from
+  **Initiatives workflow** to **Outcomes** and saves
 - **THEN** the band reads **Outcomes** after saving and after a reload
 - **AND** its four typed sections and the initiatives in them are unchanged
 
 #### Scenario: Leaving edit mode
 
 - **WHEN** a person has left **Edit layout**
-- **THEN** the initiatives flow's name is a heading, not a rename control
+- **THEN** the initiatives flow's name is plain heading text, not an edit control
 
 #### Scenario: A coordination board
 
@@ -755,22 +797,88 @@ cells, placements, rollups or history; an empty name SHALL be refused.
 
 ### Requirement: A workflow carries a colour and optional icon
 
-Every board flow SHALL have a mark colour and MAY carry one icon from the curated set. In **Edit
-layout** its header SHALL offer colour and icon pickers beside its name. Choosing SHALL update the
-mark at once and save with the design, without changing its name, columns, placements, rollups,
-WIP, filters or metrics. A flow without an icon SHALL draw a coloured dot; one with an icon SHALL
-draw that glyph in its colour instead. Unknown values SHALL fall back to the defaults.
+Every board flow SHALL have a mark colour and MAY carry one curated icon, editable in **Edit layout**. Choosing SHALL update the mark and save with the design without changing its name, columns, placements, rollups, WIP, filters or metrics. Without a custom icon a cards flow SHALL draw the default Card check-square glyph and an initiatives flow the default Launch rocket glyph, in its colour; unknown values fall back. No workflow header SHALL draw a dot.
 
 #### Scenario: Choosing a workflow mark
 
-- **WHEN** a person in **Edit layout** chooses Rose and the Bug icon for a workflow and saves
+- **WHEN** a person in **Edit layout** opens the workflow mark's appearance popup, chooses Rose and the Bug icon, and saves
 - **THEN** the workflow header shows the bug in rose, before and after a reload
 - **AND** the workflow's columns and work are unchanged
 
 #### Scenario: No icon
 
-- **WHEN** a workflow carries no icon
-- **THEN** its header draws a coloured dot in its mark colour
+- **WHEN** a workflow carries no custom icon
+- **THEN** a cards flow's header draws the Card check-square glyph in its mark colour
+- **AND** an initiatives flow's header draws the Launch rocket glyph in its mark colour
+
+#### Scenario: Returning to the default mark
+
+- **WHEN** a person chooses Default icon for a workflow
+- **THEN** its header returns to the kind's default glyph in its mark colour
+
+### Requirement: Edit layout edits a workflow's appearance from its mark
+
+In **Edit layout** an editable flow's mark and name SHALL be one control opening a popup with Name, the eighteen colour presets, **Default icon**, every curated glyph, and **Done**. No separate rename, colour or icon control sits beside it. Colours and icons apply at once; Name commits on Enter or blur; Done, Escape, an outside press, or an outside scroll or resize closes it and returns focus. Wheel/scrollbar movement inside keeps it open. Fixed-name bands and the boundary use only their mark.
+
+#### Scenario: The mark is the one appearance trigger
+
+- **WHEN** a person enters **Edit layout** on a board with editable flows
+- **THEN** each flow's mark and name are one button that opens its appearance popup
+- **AND** no separate rename, colour or icon control sits beside it
+
+#### Scenario: Choosing both in one visit
+
+- **WHEN** a person opens the Cards control and chooses Rose and the Bug icon
+- **THEN** the mark updates its colour and icon in place
+- **AND** the popup stays open until Escape closes it and returns focus to the control
+
+#### Scenario: Editing the name in the same control
+
+- **WHEN** a person opens the Initiatives workflow control, fills Name with Outcomes and presses Enter
+- **THEN** the heading reads Outcomes while the popup stays open
+- **AND** Escape closes it and returns focus to the control
+
+#### Scenario: A fixed-name band
+
+- **WHEN** a person enters **Edit layout** on a program board or linked band
+- **THEN** pressing the mark opens colour and icon choices with no Name field
+
+#### Scenario: Finishing with Done
+
+- **WHEN** a person presses Done in the Cards control popup
+- **THEN** the popup closes and focus returns to the control
+
+#### Scenario: Scrolling inside the fitted popup
+
+- **WHEN** a person wheels over the Cards popup, or scrolls it in a short window
+- **THEN** the popup stays open
+- **AND** at desktop heights its full Name, Colour and Icon content fits without a scrollbar
+
+#### Scenario: The boundary stays fixed
+
+- **WHEN** a person enters **Edit layout**
+- **THEN** the boundary workflow's fixed mark is not an appearance trigger
+
+### Requirement: Edit layout makes a workflow's mark and name visibly editable
+
+In **Edit layout** an editable board flow's mark and name SHALL form one control showing a persistent edit affordance — a single dashed indigo outline, a soft tint and one pencil cue — without waiting for hover. Hover or focus SHALL deepen the outline and tint. Read mode, fixed-name bands and the boundary workflow SHALL show no edit affordance or pencil cue.
+
+#### Scenario: The cues are visible at rest
+
+- **WHEN** a person enters **Edit layout** on a board with editable flows
+- **THEN** each flow's mark and name sit inside one dashed indigo outlined control with a soft tint and pencil cue before any hover
+- **AND** pressing it opens the name, colour and icon popup
+
+#### Scenario: Hover and focus deepen the cue
+
+- **WHEN** a person hovers or focuses a workflow's editable control in Edit layout
+- **THEN** its outline and tint deepen while the pencil cue stays visible
+
+#### Scenario: No cues outside Edit layout
+
+- **WHEN** a person saves or cancels Edit layout
+- **THEN** workflow marks and names show no edit outlines or pencil cues
+- **AND** fixed-name bands and the boundary workflow show no edit control or trigger
 
 ### Requirement: The external-dependencies workflow wears a distinct header
 
@@ -795,22 +903,38 @@ placement, count, filter, rollup or metric.
 ### Requirement: The external-dependencies workflow carries a fixed dependency mark
 
 The **Dependencies from other boards** workflow header SHALL show a fixed chain-link mark in amber
-instead of the coloured dot used by customizable board flows. The mark SHALL NOT be customizable:
-no colour or icon picker SHALL be offered for this workflow, in or out of **Edit layout**, and its
+instead of a customizable board flow's coloured icon. The mark SHALL NOT be customizable:
+no appearance trigger SHALL be offered for this workflow, in or out of **Edit layout**, and its
 mark SHALL NOT be read from a workspace flow. It SHALL change no placement, count, filter, rollup or
 metric.
 
 #### Scenario: A fixed dependency mark
 
 - **WHEN** a board renders the **Dependencies from other boards** workflow
-- **THEN** its header shows a chain-link glyph rather than a dot
+- **THEN** its header shows a chain-link glyph rather than a board flow's icon
 - **AND** the glyph carries no board-flow colour or curated icon setting
 
 #### Scenario: Not customizable in Edit layout
 
 - **WHEN** a person enters **Edit layout**
-- **THEN** board flow headers offer colour and icon pickers
-- **AND** the boundary header offers no colour or icon picker and keeps its fixed mark
+- **THEN** board flow headers open appearance from their own mark
+- **AND** the boundary header offers no appearance trigger and keeps its fixed mark
+
+### Requirement: A workflow header mark is sized to lead its title
+
+Every workflow header SHALL draw its mark in a 20px slot. A board flow's glyph SHALL draw at 16px with a 2.35 stroke, and the boundary workflow's chain-link glyph at 15px with the same stroke. The mark SHALL keep its colour and alignment with the title and fold control, and SHALL NOT change header height, counts or behaviour.
+
+#### Scenario: A board flow header
+
+- **WHEN** a board renders its flow headers
+- **THEN** each mark's slot is 20px and its glyph is 16px with a 2.35 stroke
+- **AND** the boundary mark's glyph is 15px with a 2.35 stroke in the same 20px slot
+- **AND** the header keeps its height and alignment
+
+#### Scenario: A workflow mark at another size
+
+- **WHEN** a workflow mark is drawn outside a board header, such as in the link picker
+- **THEN** its glyph keeps the same colour and heavier stroke
 
 ### Requirement: Templates preserve a workflow's mark
 
@@ -833,14 +957,14 @@ using. Choosing a preset SHALL change only that mark or label colour.
 
 #### Scenario: A workflow header picks a new preset
 
-- **WHEN** a person opens the colour picker for a workflow header in Edit layout
-- **THEN** the picker offers all eighteen named swatches, including Red, Blue and Purple
+- **WHEN** a person opens a workflow mark's combined appearance popup in Edit layout
+- **THEN** its colour section offers all eighteen named swatches, including Red, Blue and Purple
 - **AND** choosing Blue updates the workflow mark and saves with the design
 
 #### Scenario: Card types, kinds and tags share the picker
 
-- **WHEN** a person opens a colour picker for a card type, an initiative kind or a tag
-- **THEN** the same eighteen named swatches are offered
+- **WHEN** a person opens the combined appearance popup for a card type, an initiative kind or a tag
+- **THEN** its colour section offers the same eighteen named swatches
 - **AND** the chosen colour applies where that vocabulary entry is read
 
 #### Scenario: A new entry starts from an unused preset
@@ -1322,11 +1446,12 @@ for an active selection SHALL stay the same.
 
 ### Requirement: A vocabulary mark draws its icon in colour or its dot, never both
 
-A card type, initiative kind or tag shown with a colour mark beside its name SHALL draw its valid
-icon in that colour, or a colour dot in that colour otherwise, never both, wherever it is listed
-or chosen: settings, menus, pickers, filters and summaries. An absent or unknown icon falls back
-to the dot. **None** SHALL be bare with no mark or dash in priority and type dropdown menus,
-including the drawer Type control, and keeps a dash where a type is listed elsewhere.
+A card type, initiative kind or tag shown with a colour mark beside its name SHALL draw one mark,
+never both an icon and a dot, wherever listed or chosen: settings, menus, pickers, filters and
+summaries. A card type or initiative kind SHALL draw its chosen icon or category default when
+absent or unknown; a tag SHALL draw its chosen icon or colour dot. **None** SHALL be bare in
+priority and type menus, including the drawer Type control, and keeps a dash where a type is listed
+elsewhere.
 
 #### Scenario: A card type with an icon
 
@@ -1339,15 +1464,21 @@ including the drawer Type control, and keeps a dash where a type is listed elsew
 - **THEN** the tag picker, filter list and bulk tag menu show the rose shield with no colour dot
   beside it
 
+#### Scenario: A card type without a custom icon
+
+- **WHEN** a card type's icon is cleared or unknown
+- **THEN** its list row and pickers show the Card check-square glyph in its colour
+- **AND** no colour dot is drawn beside it
+
 #### Scenario: An entry without an icon
 
-- **WHEN** a card type's or tag's icon is cleared or unknown
+- **WHEN** a tag's icon is cleared or unknown
 - **THEN** its list row and pickers show its colour dot alone with no icon
 
 #### Scenario: An initiative kind without an icon
 
-- **WHEN** an initiative kind carries a colour and no icon
-- **THEN** its menu row shows its colour dot alone with no icon
+- **WHEN** an initiative kind carries a colour and no custom icon
+- **THEN** its menu row shows the Launch rocket glyph in its colour and no dot
 
 #### Scenario: None in a priority or type menu
 
@@ -1571,6 +1702,7 @@ At **Summary** and **Full** an initiative card SHALL show its assigned people in
 - **WHEN** a regular Full card has assignees
 - **THEN** its people sit at the right of the footer band, not in the body meta row
 - **AND** its tags and sub-task progress remain in the body meta row
+
 ### Requirement: A folded column or subcolumn releases its width to its parent
 
 At Compact, Summary and Full detail, a folded column or subcolumn SHALL count only its rail in its
@@ -1900,6 +2032,7 @@ At **Full**, a regular card's tags SHALL sit at the left of its body meta row be
 
 - **WHEN** an initiative card carrying tags is shown at Full
 - **THEN** its tags sit at the left of the footer band beneath its progress reading
+
 ### Requirement: The drawer More actions open in an anchored pop-up menu
 
 The card drawer's **More** control SHALL open its actions in a small pop-up menu anchored to the
@@ -2019,6 +2152,7 @@ The drawer header SHALL put the type chip, when present, and the board chip on t
 - **THEN** the title wraps onto multiple lines and the field grows to show every line
 - **AND** no line is clipped vertically and nothing runs off the side
 - **AND** Mark blocked stays beside the top of the title
+
 ### Requirement: The Due row fills both columns beneath the target window
 
 In the card drawer's **Overview** expanded properties, **Target start** and **Target end** SHALL
@@ -2135,7 +2269,7 @@ are made, typing `#`, or mentions being context. An empty relationship group SHA
 
 ### Requirement: A card's type is a soft-tint header strip under a 3px cap
 
-On Full and Summary a typed card SHALL draw a 3px cap above a soft-tinted header strip: 28px at Full, 24px at Summary. The strip carries its icon when present and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full one status pill and one priority square sit right; Waiting on N sits on the parent row in the body. Type None and kindless initiatives draw none; initiative kinds and dependency identities share it.
+On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 28px at Full, 24px at Summary. The strip carries its icon (chosen or default) and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full one status pill and one priority square sit right; Waiting on N sits on the parent row in the body. Type None and kindless initiatives draw none; initiative kinds and dependency identities share it.
 
 #### Scenario: The seeded card types
 
@@ -2172,6 +2306,7 @@ On Full and Summary a typed card SHALL draw a 3px cap above a soft-tinted header
 - **WHEN** an external dependency card with a type or kind is drawn at Full or Summary
 - **THEN** its identity is the same cap and soft-tinted header strip
 - **AND** Compact keeps the left edge and Mini keeps the coloured tile
+
 ### Requirement: A blocked card wears the rose surface with a stronger header
 
 On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-700 3px cap, rose-100 header strip, and rose-800 type/kind icon and label ink, while keeping the type/kind glyph and name visible. The card, body, footer and exit criteria use rose-50, with rose-200 hairlines and priority border, rose-300 outer border, rose-100 callout and a solid rose **Blocked** pill. Compact keeps its blocked accent; Mini keeps its type tile and rose marker.
@@ -2201,17 +2336,18 @@ On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-70
 - **WHEN** a typed card is not blocked
 - **THEN** its header strip and card surface keep their normal type and surface colours
 - **AND** its outer border is slate-200
+
 ### Requirement: A Compact card embeds its type icon in the tinted left accent
 
-At **Compact**, a non-blocked card with a type icon SHALL draw a 4px saturated cap over a soft-tinted
-left accent slice carrying the icon in the header icon tone. An initiative uses its kind's colour
-and icon; a kindless one draws no accent. No type label words appear; the name stays in the reading.
-A type None or iconless type/kind keeps the 4px edge alone. A blocked card uses the blocked accent
+At **Compact**, a non-blocked typed card SHALL draw a 4px saturated cap over a soft-tinted left
+accent slice carrying its icon — chosen or default — in the header icon tone. An initiative uses
+its kind's colour and icon; a kindless one draws no accent. No type label words appear; the name
+stays in the reading. Type None keeps the 4px edge alone. A blocked card uses the blocked accent
 instead. Boundary cards follow the same rule.
 
 #### Scenario: A typed Compact card
 
-- **WHEN** a non-blocked card with a type icon is drawn at Compact detail
+- **WHEN** a non-blocked typed card is drawn at Compact detail
 - **THEN** its tinted left accent slice carries the type icon in the type's icon tone
 - **AND** the 4px saturated cap sits on the accent's left edge
 - **AND** the type label words do not appear on the row
@@ -2231,9 +2367,9 @@ instead. Boundary cards follow the same rule.
 
 #### Scenario: A Compact card with no icon
 
-- **WHEN** an unblocked Compact card has type None or its type carries no icon
+- **WHEN** an unblocked Compact card has type None
 - **THEN** no type icon is drawn beside the accent edge
-- **AND** an iconless coloured type or kind keeps the 4px accent edge alone
+- **AND** the 4px accent edge stands alone
 
 #### Scenario: A boundary card at Compact
 
@@ -2275,15 +2411,16 @@ footer. Wide initiative cards at Full SHALL use the same tight body and footer s
 
 ### Requirement: An initiative kind may carry an icon beside its name
 
-An initiative kind SHALL carry an optional icon from the curated set, chosen and cleared beside
-its colour in Board settings' Initiatives tab (existing rows and the creation form) and carried by
-templates. Wherever a kind is shown with a colour mark — its card header strip, boundary identity,
-drawer Kind picker, card-menu Kind lists and template list — the icon SHALL draw in the kind's
-colour in place of the colour dot; absent or unknown draws the dot. The icon derives nothing.
+An initiative kind SHALL carry an icon from the curated set, chosen in its combined appearance
+popup in Board settings' Initiatives tab (rows and creation form) and carried by templates.
+Wherever a kind is shown with a colour mark — its card header strip, boundary identity, drawer Kind
+picker, card-menu Kind lists and template list — the icon SHALL draw in the kind's colour: its
+chosen glyph or the default Launch rocket glyph when absent or unknown, never a dot. It derives
+nothing.
 
 #### Scenario: Choosing a kind icon in Board settings
 
-- **WHEN** a person picks an icon for an initiative kind in Board settings' Initiatives tab and closes it
+- **WHEN** a person picks an icon for an initiative kind in its combined appearance popup and closes it
 - **THEN** the kind trigger shows that icon in the kind's colour
 - **AND** the kind header strip on every initiative that wears the kind shows the same icon in the kind's icon tone
 - **AND** the drawer Kind picker and card-menu Kind lists show the icon in place of the colour dot
@@ -2294,11 +2431,16 @@ colour in place of the colour dot; absent or unknown draws the dot. The icon der
 - **THEN** the new kind row shows the chosen icon
 - **AND** the icon is saved with the kind
 
+#### Scenario: Creating a kind without a custom icon
+
+- **WHEN** a person creates an initiative kind without choosing an icon
+- **THEN** the kind and its initiatives wear the default Launch rocket glyph in the kind's colour
+
 #### Scenario: Clearing a kind icon
 
-- **WHEN** a person clears an initiative kind's icon to None
-- **THEN** its card header strip draws no kind icon and its mark falls back to the colour dot
-- **AND** a kind with no icon keeps its colour dot wherever it is listed
+- **WHEN** a person chooses Default icon for an initiative kind
+- **THEN** its card header strip and every listing return to the default Launch rocket glyph in the kind's colour
+- **AND** no colour dot is drawn
 
 #### Scenario: A kind icon survives a round trip
 
@@ -2653,7 +2795,7 @@ when nothing matches.
 ### Requirement: Program boards link specific workflows
 
 A program board SHALL link specific workflows from active candidate boards: a team board offers
-its initiatives flow and every cards flow it carries, while a coordination board offers its
+its initiatives flow and every cards flow it carries, while another program board offers its
 initiatives flow. A board may link several workflows from the same board, never the same workflow
 twice, and the aggregation graph stays acyclic. Existing links to a board SHALL read as links to
 that board's initiatives flow, and deleting a board or a linked flow SHALL remove its links.
@@ -2673,6 +2815,30 @@ that board's initiatives flow, and deleting a board or a linked flow SHALL remov
 
 - **WHEN** a linked flow or its board is removed
 - **THEN** links to it are removed with it
+
+### Requirement: Portfolio boards link no workflows and read only mapped initiatives
+
+A portfolio board SHALL NOT link or store workflows; attempts to link one, including a portfolio
+as a source, SHALL be refused. Its Board settings SHALL offer **General** only. Stale portfolio
+links SHALL be dropped from legacy state, workspace imports and server reads. A portfolio's
+initiative population SHALL be only the root initiatives mapped to an objective, wherever they
+live.
+
+#### Scenario: Portfolio settings and linking
+
+- **WHEN** a person opens Board settings on a portfolio
+- **THEN** General is the only tab and no Linked workflows section appears
+- **WHEN** the store or domain tries to link a workflow to a portfolio
+- **THEN** it is refused and the board keeps no links
+- **WHEN** an old save or server row carries a portfolio workflow link
+- **THEN** the link is ignored or removed
+
+#### Scenario: Portfolio reads objective attributions only
+
+- **WHEN** a root initiative is mapped to an objective
+- **THEN** the portfolio reads it wherever it is placed
+- **WHEN** a root initiative is unmapped, even on a board that was previously linked
+- **THEN** the portfolio does not read it
 
 ### Requirement: Linked workflows draw their own bands
 
@@ -2923,6 +3089,7 @@ In a cards flow, every top-level column header SHALL wear its stage tint, whethe
 - **WHEN** a card is dragged over a split container header and then over a leaf cell
 - **THEN** the container header shows a no-drop cursor and no insertion gap and refuses the release
 - **AND** the leaf cell shows no dashed outline and accepts the drop
+
 ### Requirement: Built-in starter templates cover work beyond software
 
 The app SHALL ship **Marketing**, **Sales Pipeline**, **Hiring** and **Onboarding** team templates
@@ -2981,3 +3148,14 @@ A selected card SHALL wear a layered indigo frame above its header and footer wi
 
 - **WHEN** a card is boundary-highlighted, part of a multi-select group or a drop target
 - **THEN** its existing slate outline, multi-select outline or drop-target ring is unchanged
+
+### Requirement: The drawer board chip reads the board's own name
+
+On a card from another board, the drawer's board chip label SHALL be the board's own name with no
+**On** prefix, while its accessible name and action still open the card on that board.
+
+#### Scenario: A card from another board
+
+- **WHEN** a person opens a card whose board differs from the board in front of them
+- **THEN** the board chip reads the board's own name with no **On** prefix
+- **AND** choosing it opens the card on that board

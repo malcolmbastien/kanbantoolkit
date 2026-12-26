@@ -14,6 +14,7 @@ const VIEWS = [
   `${board()}&view=timeline`,
   `${board()}&view=planning`,
   `${board()}&view=flow`,
+  '/app?board=b-delivery&view=flow',
   `${board()}&view=archive`,
   `${board()}&view=search`,
 ]

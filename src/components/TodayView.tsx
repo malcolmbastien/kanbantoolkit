@@ -18,6 +18,7 @@ import { DueChip } from './DueChip'
 import { PersonAvatar } from './PersonAvatar'
 import { PRIORITY_META } from './PriorityBadge'
 import { TypeIcon } from './TypeIcon'
+import { issueTypeIconKey } from '@/domain/typeIcons'
 import { myWork, type MyWorkEntry, type MyWorkGroup } from '@/domain/mywork'
 import { isInitiativeItem } from '@/domain/board'
 import { recentBoardList } from '@/domain/boardShortcuts'
@@ -125,7 +126,7 @@ function TypeChip({ item, issueTypes }: { item: Item; issueTypes: IssueType[] })
       className="inline-flex shrink-0 items-center gap-1 rounded px-1 py-px text-micro font-bold uppercase tracking-wide"
       style={{ backgroundColor: colors.background, color: colors.color }}
     >
-      <TypeIcon icon={type.icon} size={10} />
+      <TypeIcon icon={issueTypeIconKey(type)} size={10} />
       {type.name}
     </span>
   )

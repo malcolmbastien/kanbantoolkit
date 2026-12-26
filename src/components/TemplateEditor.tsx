@@ -4,6 +4,7 @@ import { InlineEdit } from './InlineEdit'
 import { BAND_STYLES, BOARD_BANDS } from './BandBadge'
 import { LaneEditControls } from './LaneCtl'
 import { FlowMark } from './FlowAppearance'
+import { flowIconKey } from '@/domain/typeIcons'
 import { flowColor } from '@/domain/flows'
 import { LaneSettings } from './LaneSettings'
 import { cardTypes, NONE_TYPE_ID } from '@/domain/board'
@@ -35,8 +36,8 @@ import { useStore } from '@/store'
 import { useDialogFocus } from '@/lib/useDialogFocus'
 import type { BoardTemplate, InitiativeType, TemplateLane } from '@/domain/types'
 import { VocabularySaveError } from './VocabularySaveError'
-import { ColorSwatches } from './ColorSwatches'
-import { TypeIconSelect, VocabularyMark } from './TypeIcon'
+import { VocabularyAppearancePicker } from './AppearancePicker'
+import { VocabularyMark } from './TypeIcon'
 
 /**
  * A template, read-only or editable.
@@ -79,6 +80,7 @@ export function TemplateEditor({
   const draftRef = useRef(draft)
   const [newTypeName, setNewTypeName] = useState('')
   const [newTypeColor, setNewTypeColor] = useState('#8b5cf6')
+  const [newTypeIcon, setNewTypeIcon] = useState<string | undefined>(undefined)
   const [newKindName, setNewKindName] = useState('')
   const [newKindColor, setNewKindColor] = useState('#0ea5e9')
   const [newKindIcon, setNewKindIcon] = useState<string | undefined>(undefined)
@@ -213,8 +215,9 @@ export function TemplateEditor({
   const addType = () => {
     const name = newTypeName.trim()
     if (!name) return
-    addIssueType(name, newTypeColor)
+    addIssueType(name, newTypeColor, newTypeIcon)
     setNewTypeName('')
+    setNewTypeIcon(undefined)
   }
 
   /**
@@ -299,7 +302,7 @@ export function TemplateEditor({
             {orderedFlows.map((flow) => (
               <section key={flow.key} data-template-flow={flow.key} className="min-w-0">
                 <div className="mb-1.5 flex items-center gap-1.5">
-                  <FlowMark color={flowColor(flow, shown.band)} icon={flow.icon} />
+                  <FlowMark color={flowColor(flow, shown.band)} icon={flowIconKey(flow)} />
                   <h3 className="min-w-0 text-meta font-bold uppercase tracking-wide text-slate-700">
                     {editing && flow.kind !== 'initiatives' ? (
                       <InlineEdit
@@ -421,17 +424,13 @@ export function TemplateEditor({
                   {kinds.length === 0 && <p className="text-meta text-slate-600">No kinds of your own yet.</p>}
                   {kinds.map((kind) => (
                     <div key={kind.id} className="flex items-center gap-1.5">
-                      <ColorSwatches
-                        value={kind.color}
-                        onChange={(color) => updateKind(kind.id, { color })}
-                        label={`${kind.name} colour`}
-                        size="sm"
-                      />
-                      <TypeIconSelect
-                        value={kind.icon}
-                        onChange={(icon) => updateKind(kind.id, { icon })}
+                      <VocabularyAppearancePicker
+                        color={kind.color}
+                        icon={kind.icon}
+                        fallback="initiative"
                         label={`${kind.name} kind`}
-                        accent={kind.color}
+                        onChangeColor={(color) => updateKind(kind.id, { color })}
+                        onChangeIcon={(icon) => updateKind(kind.id, { icon })}
                         size="sm"
                       />
                       <InlineEdit
@@ -452,12 +451,13 @@ export function TemplateEditor({
                     </div>
                   ))}
                   <div className="flex items-center gap-1 pt-0.5">
-                    <ColorSwatches value={newKindColor} onChange={setNewKindColor} label="New kind colour" size="sm" />
-                    <TypeIconSelect
-                      value={newKindIcon}
-                      onChange={setNewKindIcon}
+                    <VocabularyAppearancePicker
+                      color={newKindColor}
+                      icon={newKindIcon}
+                      fallback="initiative"
                       label="New kind"
-                      accent={newKindColor}
+                      onChangeColor={setNewKindColor}
+                      onChangeIcon={setNewKindIcon}
                       size="sm"
                     />
                     <input
@@ -489,7 +489,7 @@ export function TemplateEditor({
                       key={kind.id}
                       className="inline-flex items-center gap-1 rounded border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                     >
-                      <VocabularyMark icon={kind.icon} color={kind.color} size={11} dotClassName="h-2 w-2" />
+                      <VocabularyMark icon={kind.icon} fallback="initiative" color={kind.color} size={11} dotClassName="h-2 w-2" />
                       {kind.name}
                     </span>
                   ))}
@@ -508,7 +508,7 @@ export function TemplateEditor({
                       {t.id === NONE_TYPE_ID ? (
                         <Minus size={13} className="shrink-0 text-slate-400" />
                       ) : (
-                        <VocabularyMark icon={t.icon} color={t.color} size={12} swatch="type" />
+                        <VocabularyMark icon={t.icon} fallback="card" color={t.color} size={12} swatch="type" />
                       )}
                       <span className="min-w-0 flex-1 truncate text-meta text-slate-700">{t.name}</span>
                       {t.id === NONE_TYPE_ID ? (
@@ -526,7 +526,15 @@ export function TemplateEditor({
                   ))}
 
                   <div className="flex items-center gap-1 pt-0.5">
-                    <ColorSwatches value={newTypeColor} onChange={setNewTypeColor} label="New type colour" size="sm" />
+                    <VocabularyAppearancePicker
+                      color={newTypeColor}
+                      icon={newTypeIcon}
+                      fallback="card"
+                      label="New type"
+                      onChangeColor={setNewTypeColor}
+                      onChangeIcon={setNewTypeIcon}
+                      size="sm"
+                    />
                     <input
                       value={newTypeName}
                       onChange={(e) => setNewTypeName(e.target.value)}
@@ -558,7 +566,7 @@ export function TemplateEditor({
                         key={t.id}
                         className="inline-flex items-center gap-1 rounded border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                       >
-                        <VocabularyMark icon={t.icon} color={t.color} size={12} dotClassName="h-2 w-2" swatch="type" />
+                        <VocabularyMark icon={t.icon} fallback="card" color={t.color} size={12} dotClassName="h-2 w-2" swatch="type" />
                         {t.name}
                       </span>
                     ))}

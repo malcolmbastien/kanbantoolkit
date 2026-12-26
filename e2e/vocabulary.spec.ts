@@ -118,6 +118,63 @@ test('a type, a template and an objective outlive the browser', async ({ page })
   await expect(page.getByLabel('Title of A probe objective').first()).toHaveValue('A probe objective')
 })
 
+test('mapping a portfolio initiative on an instance survives a reload', async ({ page }) => {
+  await openInstanceBoard(page, ORIGIN, BOARD, MAYA)
+
+  // A root outcome to map. The app has no create-initiative route of its own; the workspace item
+  // door is the same one a browser uses, and an unplaced root outcome still serves an objective.
+  const workspace = (await (await page.request.get(`${ORIGIN}/api/workspace`)).json()) as {
+    issueTypes: Array<{ id: string; name: string }>
+  }
+  const initiativeType = workspace.issueTypes.find((type) => type.name === 'Initiative')
+  expect(initiativeType).toBeTruthy()
+  const created = await page.request.patch(`${ORIGIN}/api/workspace/items/i-probe-outcome`, {
+    data: {
+      baseRev: 0,
+      item: {
+        id: 'i-probe-outcome',
+        title: 'Probe outcome',
+        typeId: initiativeType!.id,
+        createdAt: Date.now(),
+        rev: 1,
+      },
+    },
+  })
+  expect(created.status()).toBe(200)
+
+  const openStrategy = async () => {
+    await page.goto(`${ORIGIN}/app?view=boards`)
+    await page.getByRole('button', { name: 'Strategy', exact: true }).first().click()
+    const card = page.locator('[data-objective-id]').filter({ hasText: 'A probe objective' }).first()
+    await expect(card).toBeVisible()
+    return card
+  }
+  const objective = await openStrategy()
+
+  await objective.getByRole('button', { name: 'Map an initiative' }).click()
+  await page.getByLabel('Search initiatives').fill('Probe outcome')
+  const mapped = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/workspace/objectives/') &&
+      response.url().endsWith('/initiatives/i-probe-outcome') &&
+      response.request().method() === 'POST',
+  )
+  await page.locator('[data-item-picker]').getByRole('option', { name: /Probe outcome/ }).click()
+  expect((await mapped).status()).toBe(200)
+  await expect(objective).toContainText('1 mapped')
+  await expect(objective.locator('[data-objective-mapped]')).toContainText('Probe outcome')
+
+  // Reloading adopts the server's workspace, so this is the attribution the server kept.
+  await page.reload()
+  const reloaded = await openStrategy()
+  await expect(reloaded).toContainText('1 mapped')
+  await expect(reloaded.locator('[data-objective-mapped]')).toContainText('Probe outcome')
+
+  // No little unmap button lives on the portfolio objective; clearing happens from the drawer.
+  await expect(reloaded.locator('[data-objective-mapped] button')).toHaveCount(0)
+  await expect(reloaded.getByRole('button', { name: /^Remove / })).toHaveCount(0)
+})
+
 test('a word edited inside the debounce survives an immediate reload', async ({ page }) => {
   await openInstanceBoard(page, ORIGIN, BOARD, MAYA)
   await page.getByRole('button', { name: 'Board settings' }).click()
@@ -186,6 +243,14 @@ test('a viewer is offered nothing that writes, and the server refuses it anyway'
     await viewer.getByRole('button', { name: BOARD, exact: true }).first().click()
     await expect(viewer.locator('[data-workflow="cards"]')).toBeVisible()
     await expect(viewer.getByRole('button', { name: 'Board settings' })).toHaveCount(0)
+
+    // A portfolio's direct mapping controls require objective.write; a Viewer is offered none.
+    await viewer.goto(`${ORIGIN}/app?view=boards`)
+    await viewer.getByRole('button', { name: 'Strategy', exact: true }).first().click()
+    await expect(viewer.locator('[data-objective-id]').first()).toBeVisible()
+    await expect(viewer.getByRole('button', { name: 'Map an initiative' })).toHaveCount(0)
+    await expect(viewer.locator('[data-objective-connect]')).toHaveCount(0)
+    await expect(viewer.getByRole('button', { name: 'Edit objectives' })).toHaveCount(0)
 
     // And the route itself says no: the interface hiding a control is not the rule.
     const workspace = (await (await viewer.request.get(`${ORIGIN}/api/workspace`)).json()) as {

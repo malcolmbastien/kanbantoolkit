@@ -19,6 +19,7 @@ import { FlowScrollHint } from './board/FlowScrollHint'
 import { CardHeader, CompactTypeAccent } from './CardParts'
 import { MiniHoverCard } from './MiniHoverCard'
 import type { IssueType, Item } from '@/domain/types'
+import { initiativeKindIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 
 /**
  * The boundary workflow (task 174): the external work this board is waiting on, as a flow.
@@ -50,9 +51,9 @@ function BoundaryMark() {
       data-flow-mark=""
       data-boundary-mark=""
       aria-hidden
-      className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-amber-800"
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-amber-800"
     >
-      <Link2 size={13} strokeWidth={2.25} />
+      <Link2 size={15} strokeWidth={2.35} />
     </span>
   )
 }
@@ -152,12 +153,12 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
   const identityOf = (item: Item) => {
     if (isInitiativeItem(item, issueTypes)) {
       const kind = initiativeTypeById(boards, item.initiativeTypeId)
-      return kind ? { name: kind.name, color: kind.color, icon: kind.icon, role: 'Kind' as const } : undefined
+      return kind ? { name: kind.name, color: kind.color, icon: initiativeKindIconKey(kind), role: 'Kind' as const } : undefined
     }
     const type = typeOf(item.typeId)
     return type.id === NONE_TYPE_ID
       ? undefined
-      : { name: type.name, color: type.color, icon: type.icon, role: 'Type' as const }
+      : { name: type.name, color: type.color, icon: issueTypeIconKey(type), role: 'Type' as const }
   }
 
   return (

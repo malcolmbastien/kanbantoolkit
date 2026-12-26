@@ -42,10 +42,6 @@ const boards: Board[] = [
     name: 'Company Strategy',
     band: 'portfolio',
     description: 'Where objectives and their coverage live — a strategic lens, not a workflow: the whole organisation reads it.',
-    linkedWorkflows: [
-      { boardId: 'b-lob', flowId: 'flow-b-lob-initiatives' },
-      { boardId: 'b-delivery', flowId: 'flow-b-delivery-initiatives' },
-    ],
   },
   {
     id: 'b-lob',

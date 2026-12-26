@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 interface Props {
   value: string
@@ -15,6 +15,8 @@ interface Props {
   placeholder?: string
   ariaLabel?: string
   title?: string
+  /** An optional always-visible edit cue shown beside the value in the display button. */
+  editIcon?: ReactNode
 }
 
 /**
@@ -31,6 +33,7 @@ export function InlineEdit({
   placeholder,
   ariaLabel,
   title,
+  editIcon,
 }: Props) {
   const [editing, setEditing] = useState(Boolean(autoEdit))
   const [draft, setDraft] = useState(value)
@@ -70,6 +73,7 @@ export function InlineEdit({
         aria-label={ariaLabel}
       >
         {value || <span className="text-slate-600">{placeholder}</span>}
+        {editIcon && <span className="pointer-events-none inline-flex shrink-0 items-center">{editIcon}</span>}
       </button>
     )
   }

@@ -1,5 +1,5 @@
 import { Archive, CalendarRange, ChartNoAxesGantt, Kanban, LayoutDashboard, Search, TrendingUp, Waypoints, type LucideIcon } from 'lucide-react'
-import { isAggregating, isPortfolio } from '@/domain/board'
+import { isPortfolio } from '@/domain/board'
 import { isBoardSurface } from '@/store/view'
 import type { Board } from '@/domain/types'
 
@@ -47,14 +47,13 @@ export interface BoardViewsInput {
 /**
  * The views of one board, in the order the wide bar shows them.
  *
- * A portfolio is read through its strategy map, so it has no Board, Dashboard, Timeline, Planning
- * or Archive of its own. Planning reads the board's own initiatives, so a programme has it; Flow
- * reads a cards flow's history, so a board with no cards flow — a programme or a portfolio — has
- * none. Search reads the board's own live work, whatever kind of board it is.
+ * A portfolio is read through its strategy map, so it has no Board, Dashboard, Timeline, Planning,
+ * Flow or Archive of its own. A team board's Flow reads its own cards flows; a program board's
+ * Flow compares the workflows it links. Search reads the board's own live work, whatever kind of
+ * board it is.
  */
 export function boardViews(input: BoardViewsInput): BoardViewEntry[] {
   const portfolio = isPortfolio(input.board)
-  const makesCards = !isAggregating(input.board)
   // The Board view is the board itself, so it is current when no view sits over it — and not while
   // the workspace or Admin is open, because neither is a board.
   const boardActive = isBoardSurface(input)
@@ -67,7 +66,7 @@ export function boardViews(input: BoardViewsInput): BoardViewEntry[] {
       { id: 'planning', label: 'Planning', icon: CalendarRange, active: input.showPlanning, onSelect: input.onShowPlanning },
     )
   }
-  if (makesCards) views.push({ id: 'flow', label: 'Flow', icon: TrendingUp, active: input.showMetrics, onSelect: input.onShowMetrics })
+  if (!portfolio) views.push({ id: 'flow', label: 'Flow', icon: TrendingUp, active: input.showMetrics, onSelect: input.onShowMetrics })
   // The Work map reads a team's own initiatives and the people on their cards; coordination boards
   // aggregate other boards and have no team work of their own to map.
   if (!portfolio && input.board?.band === 'team') {

@@ -364,6 +364,7 @@ const more = async (page: Page, item: string) => {
 const SCREENS: Screen[] = [
   { name: 'b-atlas board', open: async (page) => { await page.goto(board()); await page.waitForLoadState('networkidle') } },
   ...['dashboard', 'timeline', 'planning', 'flow', 'archive', 'search'].flatMap((name) => view('b-atlas', name)),
+  ...view('b-delivery', 'flow'),
   {
     name: 'b-atlas search results',
     open: (page) => searchFor(page, 'billing'),

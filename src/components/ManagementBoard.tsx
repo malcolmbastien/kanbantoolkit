@@ -6,6 +6,7 @@ import { BandBadge } from './BandBadge'
 import { BoardSummary } from './BoardSummary'
 import { WorkflowHeader } from './WorkflowHeader'
 import { FlowAppearancePicker } from './FlowAppearance'
+import { flowIconKey } from '@/domain/typeIcons'
 import { StripScope } from './board/ColumnStrip'
 import { DetailButton, DetailDial } from './DetailDial'
 import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
@@ -102,7 +103,7 @@ export function ManagementBoard({
   // A card opened from a band is brought into view in this board's own scroller.
   useRevealSelection(pan.ref)
   /**
-   * A section wears the same workflow header a team board uses — a dot in the band's colour, a
+   * A section wears the same workflow header a team board uses — its mark in the band's colour, a
    * name, a subtitle and the same sticky shelf — so a program or portfolio reads like a team
    * board. Only the colour changes with the board type; the shape is the product's.
    */
@@ -114,7 +115,7 @@ export function ManagementBoard({
     collapsible = true,
     tone: 'band' | 'slate' = 'slate',
     description?: React.ReactNode,
-    appearance?: { color?: string; icon?: string; editor?: React.ReactNode },
+    appearance?: { color?: string; icon?: string; mark?: React.ReactNode },
   ) => {
     const isCollapsed = collapsed[key]
     const color = appearance?.color ?? (tone === 'band' ? FLOW_DEFAULT_COLORS[board.band] : '#94a3b8')
@@ -127,7 +128,7 @@ export function ManagementBoard({
           onToggle={collapsible ? () => setCollapsed((c) => ({ ...c, [key]: !c[key] })) : undefined}
           color={color}
           icon={appearance?.icon}
-          appearanceEditor={appearance?.editor}
+          mark={appearance?.mark}
           title={name}
           description={description}
           right={right}
@@ -287,8 +288,8 @@ export function ManagementBoard({
               if (!initiatives) return undefined
               return {
                 color: flowColor(initiatives, board.band),
-                icon: initiatives.icon,
-                editor:
+                icon: flowIconKey(initiatives),
+                mark:
                   editMode && may('item.write') ? (
                     <FlowAppearancePicker flow={initiatives} band={board.band} />
                   ) : undefined,
@@ -330,8 +331,8 @@ export function ManagementBoard({
                     collapsed={isCollapsed ?? false}
                     onToggle={() => setCollapsed((c) => ({ ...c, [`${collapsedKey}`]: !c[`${collapsedKey}`] }))}
                     color={flowColor(flow, source.band)}
-                    icon={flow.icon}
-                    appearanceEditor={
+                    icon={flowIconKey(flow)}
+                    mark={
                       editMode && editable ? <FlowAppearancePicker flow={flow} band={source.band} /> : undefined
                     }
                     title={

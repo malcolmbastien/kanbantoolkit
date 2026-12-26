@@ -898,9 +898,9 @@ test('a new type and kind start from colours the vocabulary is not using', async
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
 
-  const typeColour = (title: string) => dialog.getByTitle(title).getAttribute('data-color')
+  const typeColour = () => dialog.getByRole('button', { name: 'Edit New type appearance' }).getAttribute('data-color')
   await dialog.getByRole('button', { name: 'New card type' }).click()
-  const newType = await typeColour('New type colour')
+  const newType = await typeColour()
   expect(palette.types).not.toContain(newType)
 
   // Once a colour is spent, the next new type starts from the next free one.
@@ -908,8 +908,8 @@ test('a new type and kind start from colours the vocabulary is not using', async
   await dialog.getByRole('button', { name: 'Add type' }).click()
   await expect(dialog.getByText('Colour probe').first()).toBeVisible()
   await dialog.getByRole('button', { name: 'New card type' }).click()
-  await expect.poll(() => typeColour('New type colour')).not.toBe(newType)
-  const nextType = await typeColour('New type colour')
+  await expect.poll(typeColour).not.toBe(newType)
+  const nextType = await typeColour()
   expect(palette.types).not.toContain(nextType)
   await page.keyboard.press('Escape')
 
@@ -919,7 +919,9 @@ test('a new type and kind start from colours the vocabulary is not using', async
   const kinds = page.locator('[data-board-settings]')
   await kinds.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   await kinds.getByRole('button', { name: 'New initiative kind' }).click()
-  expect(palette.kinds).not.toContain(await kinds.getByTitle('New kind colour').getAttribute('data-color'))
+  expect(palette.kinds).not.toContain(
+    await kinds.getByRole('button', { name: 'Edit New kind appearance' }).getAttribute('data-color'),
+  )
 })
 
 test('a vocabulary colour is a preset, named for the reader', async ({ page }) => {
@@ -929,34 +931,38 @@ test('a vocabulary colour is a preset, named for the reader', async ({ page }) =
   await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
   await dialog.getByRole('button', { name: 'New card type' }).click()
 
-  const trigger = dialog.getByTitle('New type colour')
+  const trigger = dialog.getByRole('button', { name: 'Edit New type appearance' })
   await trigger.click()
   const presets = dialog.getByRole('group', { name: 'New type colour presets' })
+  const icons = dialog.getByRole('group', { name: 'New type icon' })
   await expect(presets.getByRole('button')).toHaveCount(18)
+  await expect(icons.getByRole('button', { name: 'Default icon' })).toBeVisible()
   // A swatch has a name a person can hear, not only a colour a person can see.
   for (const name of ['Sky', 'Violet', 'Rose', 'Emerald', 'Red', 'Yellow', 'Green', 'Blue', 'Purple', 'Fuchsia']) {
     await expect(presets.getByRole('button', { name })).toBeVisible()
   }
   await presets.getByRole('button', { name: 'Purple' }).click()
   await expect(trigger).toHaveAttribute('data-color', '#a855f7')
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  // The combined picker stays open after one choice so the icon can follow in the same visit.
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   // Escape closes the picker, not the settings dialog it sits in.
-  await trigger.click()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeVisible()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
-  // Initiative kinds and tags offer the same presets from their own pickers.
+  // Initiative kinds and tags offer the same combined presets and icon choices.
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   await dialog.getByRole('button', { name: 'New initiative kind' }).click()
-  await dialog.getByTitle('New kind colour').click()
+  await dialog.getByRole('button', { name: 'Edit New kind appearance' }).click()
   await expect(dialog.getByRole('group', { name: 'New kind colour presets' }).getByRole('button')).toHaveCount(18)
+  await expect(dialog.getByRole('group', { name: 'New kind icon' }).getByRole('button', { name: 'Default icon' })).toBeVisible()
   await page.keyboard.press('Escape')
 
   await dialog.getByRole('tab', { name: 'Tags', exact: true }).click()
   await dialog.getByRole('button', { name: 'New tag' }).click()
-  await dialog.getByTitle('New tag colour').click()
+  await dialog.getByRole('button', { name: 'Edit New tag appearance' }).click()
   await expect(dialog.getByRole('group', { name: 'New tag colour presets' }).getByRole('button')).toHaveCount(18)
+  await expect(dialog.getByRole('group', { name: 'New tag icon' }).getByRole('button', { name: 'No icon' })).toBeVisible()
   await page.keyboard.press('Escape')
 })
 

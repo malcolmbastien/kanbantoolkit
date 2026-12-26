@@ -217,8 +217,9 @@ Two rows are a product decision:
   Toolkit line is *work* versus *board design*. Lane surgery throws away a column's shape and lands
   asynchronously for everyone looking, so it stays with Administrator.
 - **Attribution.** Mapping an initiative to an objective is a management act and also planning work.
-  Recommendation: Editor may attribute; only Administrator creates or deletes periods, objectives
-  and key results.
+  Recommendation: Editor may attribute from a card's drawer; on a portfolio objective card the direct
+  map control is shown only with `objective.write`. Only Administrator creates or deletes periods,
+  objectives and key results.
 
 The permission check is a pure domain function, not scattered conditionals:
 

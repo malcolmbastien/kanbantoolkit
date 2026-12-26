@@ -137,7 +137,7 @@ test('a linked cards workflow is editable from the program board', async ({ page
 
   // A card opened from the band uses its own board's fields while staying on the program board.
   await band.locator('[data-card-id="st-triage-request"]').click()
-  await expect(page.locator('[data-item-panel]')).toContainText('On Team Atlas')
+  await expect(page.locator('[data-item-panel] [data-panel-board]')).toHaveText('Team Atlas')
   await page.locator('[data-item-panel]').getByRole('button', { name: 'Close' }).click()
 
   // Moves, added work and menu edits survive a reload.
@@ -156,7 +156,7 @@ test('a linked cards workflow’s lanes are editable in Edit layout and save to 
   await page.waitForTimeout(100)
 
   // The band's workflow appearance and lane design controls are available here.
-  await expect(band.getByRole('button', { name: 'Support colour:' })).toBeVisible()
+  await expect(band.getByRole('button', { name: 'Edit Support appearance' })).toBeVisible()
   const backlog = band.locator('[data-lane-cell]').filter({ hasText: 'Backlog' }).last()
   await backlog.getByRole('button', { name: 'Layout options' }).click()
   await page.getByRole('menuitem', { name: 'Split into columns', exact: true }).click()
@@ -227,7 +227,7 @@ test('a programme links a team cards workflow and edits it from the band', async
   await band.locator('[data-card-id="st-reproduce-report"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
-  await expect(panel).toContainText('On Team Atlas')
+  await expect(panel.locator('[data-panel-board]')).toHaveText('Team Atlas')
   await expect(panel.getByLabel('Title')).toHaveValue('Reproduce the customer report')
   await panel.getByRole('button', { name: 'Close' }).click()
 
@@ -289,4 +289,66 @@ test('Set parent on a programme board can choose an initiative in a linked band'
   await expect(page.locator('[data-parent-pick]')).toHaveCount(0)
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
   await expect(own).toContainText('Signup redesign')
+})
+
+test('a program Flow compares linked initiatives workflows at a high level', async ({ page }) => {
+  await page.goto('/app?board=b-delivery&view=flow')
+  const flow = page.locator('[data-program-flow-view]')
+  await expect(flow).toBeVisible()
+  await expect(flow.getByRole('heading', { name: 'Initiatives workflows' })).toBeVisible()
+  await expect(flow.locator('[data-program-flow-workflow]')).toHaveCount(2)
+
+  const atlas = flow.locator('[data-program-flow-workflow="flow-b-atlas-initiatives"]')
+  await expect(atlas).toContainText('Team Atlas · Initiatives flow')
+  await expect(atlas.locator('[data-program-flow-stat="Open"] [data-program-flow-stat-value]')).toHaveText('3')
+  await expect(atlas.locator('[data-program-flow-stat="Delivered"] [data-program-flow-stat-value]')).toHaveText('4')
+  await expect(atlas.locator('[data-program-flow-stat="Oldest open"]')).toContainText('Signup redesign')
+  await expect(atlas.locator('[data-program-flow-stat="Delivery time"] [data-program-flow-stat-value]')).toHaveText(/\d+d/)
+
+  const nova = flow.locator('[data-program-flow-workflow="flow-b-nova-initiatives"]')
+  await expect(nova).toContainText('Team Nova · Initiatives flow')
+  await expect(nova.locator('[data-program-flow-stat="Open"] [data-program-flow-stat-value]')).toHaveText('4')
+  await expect(nova.locator('[data-program-flow-stat="In Backlog"] [data-program-flow-stat-value]')).toHaveText('1')
+  await expect(nova.locator('[data-program-flow-stat="Delivered"] [data-program-flow-stat-value]')).toHaveText('0')
+  await expect(nova.locator('[data-program-flow-stat="Delivery time"] [data-program-flow-stat-value]')).toHaveText('—')
+
+  // The overview carries no team board's detailed charts or CSV export.
+  await expect(flow.locator('[data-flow-scatter]')).toHaveCount(0)
+  await expect(flow.locator('[data-flow-week]')).toHaveCount(0)
+  await expect(flow.getByRole('button', { name: /Export CSV/ })).toHaveCount(0)
+
+  // The shared window is part of the link and reloads the same reading.
+  await flow.getByLabel('Range').selectOption('4')
+  await expect(page).toHaveURL(/range=4/)
+  await expect(atlas.locator('[data-program-flow-stat="Delivered"] [data-program-flow-stat-value]')).not.toHaveText('4')
+  await page.reload()
+  await expect(flow.getByLabel('Range')).toHaveValue('4')
+  await expect(flow.locator('[data-program-flow-workflow="flow-b-atlas-initiatives"]')).toBeVisible()
+
+  // Definitions stay behind the same on-demand control.
+  await expect(flow.locator('[data-program-flow-glossary]')).toHaveCount(0)
+  await flow.getByRole('button', { name: /Definitions/ }).click()
+  await expect(flow.locator('[data-program-flow-glossary]')).toContainText('Cards workflows')
+})
+
+test('a linked cards workflow joins the program Flow overview beside initiative workflows', async ({ page }) => {
+  await linkSupport(page)
+  await page.goto('/app?board=b-delivery&view=flow')
+  const flow = page.locator('[data-program-flow-view]')
+  await expect(flow.getByRole('heading', { name: 'Cards workflows' })).toBeVisible()
+
+  const support = flow.locator('[data-program-flow-workflow="flow-b-atlas-support"]')
+  await expect(support).toContainText('Team Atlas · Support workflow')
+  await expect(support.locator('[data-program-flow-stat="In flight"] [data-program-flow-stat-value]')).toHaveText('2')
+  await expect(support.locator('[data-program-flow-stat="Delivered"] [data-program-flow-stat-value]')).toHaveText('1')
+  await expect(support.locator('[data-program-flow-stat="Lead time"] [data-program-flow-stat-value]')).toHaveText('4d')
+  await expect(support.locator('[data-program-flow-stat="Flow efficiency"] [data-program-flow-stat-value]')).toHaveText('100%')
+
+  // The cards reading does not absorb or replace the linked initiatives workflows.
+  await expect(flow.getByRole('heading', { name: 'Initiatives workflows' })).toBeVisible()
+  await expect(flow.locator('[data-program-flow-workflow="flow-b-atlas-initiatives"]')).toBeVisible()
+  await expect(flow.locator('[data-program-flow-workflow="flow-b-nova-initiatives"]')).toBeVisible()
+
+  await page.reload()
+  await expect(page.locator('[data-program-flow-workflow="flow-b-atlas-support"]')).toBeVisible()
 })

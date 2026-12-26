@@ -19,6 +19,7 @@ export const TYPE_ICON_OPTIONS: readonly TypeIconOption[] = [
   { key: 'bug', label: 'Bug' },
   { key: 'book-open', label: 'Story' },
   { key: 'list-checks', label: 'Task' },
+  { key: 'square-check', label: 'Card' },
   { key: 'flask-conical', label: 'Spike' },
   { key: 'triangle-alert', label: 'Incident' },
   { key: 'wrench', label: 'Chore' },
@@ -63,4 +64,40 @@ export const TYPE_ICON_KEYS: readonly string[] = TYPE_ICON_OPTIONS.map((option) 
 /** Whether a stored (or incoming) value names a glyph in the curated set. */
 export function isTypeIconKey(value: unknown): value is string {
   return typeof value === 'string' && TYPE_ICON_KEYS.includes(value)
+}
+
+/**
+ * The glyph a card type or initiative kind wears when no valid icon is stored. A work type keeps
+ * its colour and name and always draws a mark; the default is what makes an iconless type read as
+ * a card (a check in a square) or an initiative (a rocket) instead of a plain dot.
+ */
+export const DEFAULT_CARD_TYPE_ICON = 'square-check'
+export const DEFAULT_INITIATIVE_KIND_ICON = 'rocket'
+export type WorkTypeIconFallback = 'card' | 'initiative'
+
+/**
+ * A stored icon when it names a curated glyph, else the category's default icon when the surface
+ * belongs to a card type or an initiative kind. Tags, flows and other optional marks pass no
+ * fallback and keep their dot or absence.
+ */
+export function typeIconKey(value: unknown, fallback?: WorkTypeIconFallback): string | undefined {
+  if (isTypeIconKey(value)) return value
+  if (fallback === 'card') return DEFAULT_CARD_TYPE_ICON
+  if (fallback === 'initiative') return DEFAULT_INITIATIVE_KIND_ICON
+  return undefined
+}
+
+/** The icon for an issue type: a card type's default, or the Initiative type's own default. */
+export function issueTypeIconKey(type: { name: string; icon?: string }): string {
+  return typeIconKey(type.icon, type.name === 'Initiative' ? 'initiative' : 'card')!
+}
+
+/** The icon for an initiative kind: its own valid icon or the initiative default. */
+export function initiativeKindIconKey(kind: { icon?: string }): string {
+  return typeIconKey(kind.icon, 'initiative')!
+}
+
+/** A workflow's mark icon: its own valid icon, or the Card/Initiative default for its kind. */
+export function flowIconKey(flow: { kind: 'cards' | 'initiatives'; icon?: string }): string {
+  return typeIconKey(flow.icon, flow.kind === 'initiatives' ? 'initiative' : 'card')!
 }

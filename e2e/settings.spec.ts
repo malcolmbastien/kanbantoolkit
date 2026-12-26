@@ -74,35 +74,40 @@ test('a type’s icon is chosen and cleared in Board settings, under Cards', asy
   await expect(bugRow.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
   await expect(bugRow.locator('[data-type-swatch]')).toHaveCount(0)
 
-  // Editing Bug and clearing its icon takes the glyph out of the list. The icon sits in a
-  // popover like the colour swatches: the trigger states the choice, Escape closes only the
-  // panel, and the dialog stays open with the trigger focused.
+  // Editing Bug opens one combined colour and icon popup from its own mark. Escape closes only
+  // the panel, and the dialog stays open with the trigger focused.
   await dialog.getByTitle('Edit Bug').click()
-  const trigger = dialog.getByRole('button', { name: /Bug type:/ })
+  const trigger = dialog.getByRole('button', { name: 'Edit Bug type appearance' })
   await trigger.click()
   const bugIcons = dialog.getByRole('group', { name: 'Bug type icon' })
+  const bugColours = dialog.getByRole('group', { name: 'Bug type colour presets' })
   await expect(bugIcons).toBeVisible()
+  await expect(bugColours.getByRole('button')).toHaveCount(18)
   await page.keyboard.press('Escape')
   await expect(bugIcons).toHaveCount(0)
   await expect(dialog).toBeVisible()
   await expect(trigger).toBeFocused()
 
   await trigger.click()
-  await bugIcons.getByRole('button', { name: 'No icon' }).click()
+  await bugIcons.getByRole('button', { name: 'Default icon' }).click()
+  await expect(bugIcons).toBeVisible()
+  await page.keyboard.press('Escape')
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(4)
-  // With the glyph gone, the list falls back to the type's colour dot.
-  const dotRow = dialog.getByTitle('Edit Bug').locator('..')
-  await expect(dotRow.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(244, 63, 94)')
-  await expect(dotRow.locator('[data-type-icon]')).toHaveCount(0)
-  // With the glyph gone, the card face shows the name alone — no empty slot where it sat.
-  await expect(page.locator('[data-card-id="st-signup-validation"] [data-type-icon-slot]')).toHaveCount(0)
+  // With no custom glyph, every card type still carries a mark: the default Card glyph in the
+  // type's own colour, never a plain dot.
+  await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(5)
+  const defaultRow = dialog.getByTitle('Edit Bug').locator('..')
+  await expect(defaultRow.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(244, 63, 94)')
+  await expect(defaultRow.locator('[data-type-icon] svg')).toHaveClass(/lucide-square-check/)
+  await expect(defaultRow.locator('[data-type-swatch]')).toHaveCount(0)
+  await expect(page.locator('[data-card-id="st-signup-validation"] [data-type-icon]')).toBeVisible()
   await expect(page.locator('[data-card-id="st-signup-validation"]')).toContainText('Bug')
 
   // Picking another glyph puts one back beside the name.
   await dialog.getByTitle('Edit Bug').click()
-  await dialog.getByRole('button', { name: /Bug type:/ }).click()
+  await dialog.getByRole('button', { name: 'Edit Bug type appearance' }).click()
   await dialog.getByRole('group', { name: 'Bug type icon' }).getByRole('button', { name: 'Feature icon' }).click()
+  await page.keyboard.press('Escape')
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(cardsPanel.locator('[data-type-icon]')).toHaveCount(5)
 
@@ -115,27 +120,32 @@ test('an initiative kind’s icon is chosen in Board settings and shows on its i
   const card = page.locator('[data-workflow="initiatives"] [data-card-id="init-journey"]')
   await expect(card).toBeVisible()
   await expect(card.locator('[data-card-header]').getByLabel('Kind: Workstream')).toBeVisible()
-  await expect(card.locator('[data-card-header] [data-type-icon]')).toHaveCount(0)
+  // With no custom icon, the kind wears the default Initiative rocket in its kind tone.
+  await expect(card.locator('[data-card-header] [data-type-icon]')).toHaveCount(1)
+  await expect(card.locator('[data-card-header] [data-type-icon] svg')).toHaveClass(/lucide-rocket/)
 
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   const panel = dialog.locator('#board-settings-panel-initiatives')
-  const trigger = panel.getByRole('button', { name: /^Workstream kind:/ })
-  await expect(trigger).toHaveAttribute('data-type-icon-trigger', 'none')
+  const trigger = panel.getByRole('button', { name: 'Edit Workstream kind appearance' })
+  await expect(trigger).toHaveAttribute('data-type-icon-trigger', 'rocket')
   await trigger.click()
   const icons = panel.getByRole('group', { name: 'Workstream kind icon' })
   await expect(icons).toBeVisible()
-  await icons.getByRole('button', { name: 'Launch icon' }).click()
-  await expect(trigger).toHaveAttribute('data-type-icon-trigger', 'rocket')
-  await expect(trigger).toHaveCSS('color', 'rgb(14, 165, 233)')
+  await icons.getByRole('button', { name: 'Feature icon' }).click()
+  await expect(trigger).toHaveAttribute('data-type-icon-trigger', 'star')
+  await expect(trigger.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(14, 165, 233)')
   await expect(trigger.locator('svg').first()).toBeVisible()
+  await expect(icons).toBeVisible()
+  await page.keyboard.press('Escape')
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
 
   // The kind header on the initiative carries the icon in its kind icon tone.
   const kindIcon = card.locator('[data-card-header] [data-type-icon]')
   await expect(kindIcon).toBeVisible()
   await expect(kindIcon).toHaveCSS('color', 'rgb(3, 105, 161)')
+  await expect(kindIcon.locator('svg')).toHaveClass(/lucide-star/)
 
   // Compact shows the same coloured icon embedded in the kind's tinted left accent slice.
   await page.getByRole('radio', { name: 'Compact' }).click()
@@ -164,15 +174,16 @@ test('an initiative kind’s icon is chosen in Board settings and shows on its i
   await expect(itemPanel).toBeVisible()
   await itemPanel.getByRole('button', { name: 'Close' }).click()
 
-  // Clearing the icon takes it off the card header and the trigger shows the dash again.
+  // Clearing the custom icon returns the kind to its default rocket glyph.
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
-  const clearTrigger = panel.getByRole('button', { name: /^Workstream kind:/ })
+  const clearTrigger = panel.getByRole('button', { name: 'Edit Workstream kind appearance' })
   await clearTrigger.click()
-  await panel.getByRole('group', { name: 'Workstream kind icon' }).getByRole('button', { name: 'No icon' }).click()
-  await expect(clearTrigger).toHaveAttribute('data-type-icon-trigger', 'none')
+  await panel.getByRole('group', { name: 'Workstream kind icon' }).getByRole('button', { name: 'Default icon' }).click()
+  await expect(clearTrigger).toHaveAttribute('data-type-icon-trigger', 'rocket')
+  await page.keyboard.press('Escape')
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
-  await expect(card.locator('[data-card-header] [data-type-icon]')).toHaveCount(0)
+  await expect(card.locator('[data-card-header] [data-type-icon] svg')).toHaveClass(/lucide-rocket/)
 })
 
 test('a new initiative kind takes an icon from the creation row', async ({ page }) => {
@@ -182,13 +193,14 @@ test('a new initiative kind takes an icon from the creation row', async ({ page 
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   const panel = dialog.locator('#board-settings-panel-initiatives')
   await panel.getByRole('button', { name: 'New initiative kind' }).click()
-  const newIcon = panel.getByRole('button', { name: /^New kind:/ })
-  await expect(newIcon).toHaveAttribute('data-type-icon-trigger', 'none')
+  const newIcon = panel.getByRole('button', { name: 'Edit New kind appearance' })
+  await expect(newIcon).toHaveAttribute('data-type-icon-trigger', 'rocket')
   await newIcon.click()
   await panel.getByRole('group', { name: 'New kind icon' }).getByRole('button', { name: 'Feature icon' }).click()
+  await page.keyboard.press('Escape')
   await panel.getByPlaceholder('Define a new initiative kind…').fill('Probe kind')
   await panel.getByRole('button', { name: 'Add kind' }).click()
-  const trigger = panel.getByRole('button', { name: /^Probe kind kind:/ })
+  const trigger = panel.getByRole('button', { name: 'Edit Probe kind kind appearance' })
   await expect(trigger).toHaveAttribute('data-type-icon-trigger', 'star')
   await expect(trigger.locator('svg').first()).toBeVisible()
 })
@@ -230,9 +242,10 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
 
   // Clearing the tag's icon — inside the edit row, saved — falls back to the generic mark.
   await dialog.getByTitle('Edit security').click()
-  const trigger = dialog.getByRole('button', { name: /security tag:/ })
+  const trigger = dialog.getByRole('button', { name: 'Edit security tag appearance' })
   await trigger.click()
   await dialog.getByRole('group', { name: 'security tag icon' }).getByRole('button', { name: 'No icon' }).click()
+  await page.keyboard.press('Escape')
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   // The list row falls back to the tag's rose dot when its glyph is cleared.
   const dotRow = dialog.getByTitle('Edit security').locator('..')
@@ -246,8 +259,9 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
   await dialog.getByRole('tab', { name: 'Tags' }).click()
   await dialog.getByTitle('Edit security').click()
-  await dialog.getByRole('button', { name: /security tag:/ }).click()
+  await dialog.getByRole('button', { name: 'Edit security tag appearance' }).click()
   await dialog.getByRole('group', { name: 'security tag icon' }).getByRole('button', { name: 'Feature icon' }).click()
+  await page.keyboard.press('Escape')
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await dialog.getByRole('button', { name: 'Close board settings' }).click()
   await expect(securityChip.locator('[data-type-icon]')).toBeVisible()

@@ -11,12 +11,17 @@ import { readFile } from 'node:fs/promises'
 
 const FLOW = '/app?board=b-atlas&view=flow'
 
-test('a coordination board offers no Flow tab, and a Flow link lands on the board', async ({ page }) => {
-  // A programme and a portfolio aggregate other boards. Neither has a cards flow, so neither has a
-  // delivery flow to report. A portfolio has only its objectives, so it has no Board tab either.
+test('a program board offers Flow across its linked workflows, and a portfolio has none', async ({ page }) => {
+  // A program links workflows from other boards, so its Flow compares them at a high level. A
+  // portfolio has only its strategy map and no Flow tab.
   await page.goto('/app?board=b-lob')
   await expect(page.getByRole('button', { name: 'Board', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Flow', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Flow', exact: true }).click()
+  const overview = page.locator('[data-program-flow-view]')
+  await expect(overview).toBeVisible()
+  await expect(overview.getByRole('heading', { name: 'Initiatives workflows' })).toBeVisible()
+  await expect(overview.locator('[data-program-flow-workflow="flow-b-portfolio-initiatives"]')).toBeVisible()
+
   await page.goto('/app?board=b-strategy')
   await expect(page.getByRole('button', { name: 'Board', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Flow', exact: true })).toHaveCount(0)
@@ -25,7 +30,7 @@ test('a coordination board offers no Flow tab, and a Flow link lands on the boar
   await page.goto('/app?board=b-atlas')
   await expect(page.getByRole('button', { name: 'Flow', exact: true })).toBeVisible()
 
-  // A link written before this rule is not an empty report: it lands on the board and the URL is
+  // A Flow link on a portfolio is not an empty report: it lands on the strategy map and the URL is
   // normalised to the place actually shown.
   await page.goto('/app?board=b-strategy&view=flow')
   await expect(page.getByRole('heading', { name: 'Portfolio at a glance' })).toBeVisible()

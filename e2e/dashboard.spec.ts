@@ -124,27 +124,27 @@ test('a coordination dashboard filters its initiatives instead of listing them t
     .locator('table')
     .filter({ has: page.getByRole('columnheader', { name: 'Initiative' }) })
     .locator('tbody tr[data-item-row]')
-  // The default table is every initiative, including the ones without a warning.
-  await expect(rows).toHaveCount(4)
+  // The default table is every mapped initiative; both mapped outcomes carry a warning.
+  await expect(rows).toHaveCount(2)
 
   // All warnings means every initiative that carries any warning, not every initiative.
   await all.click()
   await expect(all).toHaveAttribute('aria-pressed', 'true')
-  await expect(rows).toHaveCount(3)
+  await expect(rows).toHaveCount(2)
   await expect(page.locator('[data-attention-summary]')).toContainText('All warnings')
-  await expect(page.locator('[data-attention-summary]')).toContainText('3 of 4 initiatives')
+  await expect(page.locator('[data-attention-summary]')).toContainText('2 of 2 initiatives')
 
   await all.click()
-  await expect(rows).toHaveCount(4)
+  await expect(rows).toHaveCount(2)
 
   const blocked = attention.locator('[data-attention-tile="blocked"]')
   await blocked.click()
-  await expect(rows).toHaveCount(2)
+  await expect(rows).toHaveCount(1)
   await expect(page.locator('[data-attention-summary]')).toContainText('Blocked')
-  await expect(page.locator('[data-attention-summary]')).toContainText('2 of 4 initiatives')
+  await expect(page.locator('[data-attention-summary]')).toContainText('1 of 2 initiatives')
 
   await blocked.click()
-  await expect(rows).toHaveCount(4)
+  await expect(rows).toHaveCount(2)
 })
 
 test('Needs attention shows priority, and the urgent work leads', async ({ page }) => {
@@ -193,6 +193,20 @@ test('the initiatives table has a section header of its own', async ({ page }) =
   const head = (await heading.boundingBox())!
   const column = (await status.boundingBox())!
   expect(column.y, 'the table sits under its header').toBeGreaterThan(head.y)
+})
+
+test('a team dashboard keeps its section headers free of explanatory filler', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=dashboard')
+  for (const heading of ['Time in column', 'Needs attention', 'Initiatives']) {
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+  }
+  for (const filler of [
+    'Cards per column, and how long they have sat there.',
+    'Every initiative this board reads, with its work rolled up, its plan, its due date and its health.',
+    'Unfinished work on this board. Pick a signal to narrow the list.',
+  ]) {
+    await expect(page.getByText(filler)).toHaveCount(0)
+  }
 })
 
 test('the Dates column names the plan and the promise separately', async ({ page }) => {

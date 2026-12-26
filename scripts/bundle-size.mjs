@@ -19,11 +19,13 @@ const DIST = 'dist'
  * behind its URL took it to about 220.2 KB. Later board affordances, the Work map shell and drag
  * feedback took the entry to 222.0 KB. The built-in Marketing, Sales Pipeline, Hiring and
  * Onboarding starter templates are vocabulary the app must carry on first load; they took it to
- * 223.4 KB, so the ceiling is 224 KB — room for gzip variance while still catching a regression
- * from a new eager import. A raise belongs in this comment with the reason, so the budget is a
- * decision rather than drift.
+ * 223.4 KB. Combined appearance pickers (shared across Board settings, templates and workflow
+ * headers) took it to 223.7 KB; keeping wheel/scrollbar movement inside those popups from closing
+ * them and fitting the panel took it to 224.1 KB, so the ceiling is 225 KB — room for gzip variance
+ * while still catching a regression from a new eager import. A raise belongs in this comment with
+ * the reason, so the budget is a decision rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 224)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 225)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

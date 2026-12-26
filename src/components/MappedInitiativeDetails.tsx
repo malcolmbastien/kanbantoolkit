@@ -1,4 +1,4 @@
-import { Layers, ListTree, Users, X } from 'lucide-react'
+import { Layers, ListTree, Users } from 'lucide-react'
 import { initiativeTypeById } from '@/domain/board'
 import { rollupOf, type Graph } from '@/domain/derive'
 import { softChipColors } from '@/lib/colors'
@@ -14,7 +14,8 @@ import type { Item } from '@/domain/types'
  *
  * The strategy map's columns already draw the work; this is the editorial view of the same
  * relation — kind, progress, carrying board, direct children and people — shown while the board is
- * in **Edit objectives** so a mapping can be checked and removed without opening the drawer.
+ * in **Edit objectives** so a mapping can be checked. Changing or clearing an objective lives in
+ * the initiative's own drawer Parent selector.
  */
 export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }) {
   const items = useStore((s) => s.items)
@@ -24,7 +25,6 @@ export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }
   const links = useStore((s) => s.links)
   const boards = useStore((s) => s.boards)
   const users = useStore((s) => s.users)
-  const setAttribution = useStore((s) => s.setAttribution)
   const openItem = useStore((s) => s.openItem)
 
   const graph: Graph = { items, edges, links, placements, lanes }
@@ -71,7 +71,7 @@ export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }
                   )}
                   style={chip ? { backgroundColor: chip.background, color: chip.color } : undefined}
                 >
-                  {kind && <VocabularyMark icon={kind.icon} color={chip?.color ?? kind.color} size={11} dotClassName="h-2 w-2" />}
+                  {kind && <VocabularyMark icon={kind.icon} fallback="initiative" color={chip?.color ?? kind.color} size={11} dotClassName="h-2 w-2" />}
                   {kind ? kind.name : 'No kind'}
                 </span>
                 <button
@@ -84,13 +84,6 @@ export function MappedInitiativeDetails({ objectiveId }: { objectiveId: string }
                 <span className="shrink-0 text-micro font-semibold tabular-nums text-slate-600" title={`${roll.done} of ${roll.total} done`}>
                   {roll.percent}%
                 </span>
-                <button
-                  onClick={() => setAttribution(item.id, objectiveId, false)}
-                  className="shrink-0 text-slate-600 hover:text-rose-500"
-                  title="Remove from this objective"
-                >
-                  <X size={12} />
-                </button>
               </div>
               <StageProgressBar counts={stageCountsOf(roll)} className="mt-1.5" height="h-1.5" />
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">

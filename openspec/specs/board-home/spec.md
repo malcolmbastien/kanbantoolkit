@@ -22,6 +22,24 @@ The workspace home SHALL list each board exactly once, with its band as a chip a
 - **THEN** it is absent from the list
 - **AND** it remains available when archived boards are shown
 
+### Requirement: The workspace type filter wears the board-type icons
+
+The Workspace Home **Filter boards by type** buttons SHALL show each board type's own icon in
+that type's colour — Team's Users icon, Program's Network icon and Portfolio's Layers icon —
+beside its label and count instead of a colour dot. The All filter SHALL remain text only.
+
+#### Scenario: Reading the type filter
+
+- **WHEN** a person opens Workspace Home with boards
+- **THEN** Team shows the Users icon, Program shows the Network icon and Portfolio shows the Layers icon
+- **AND** no colour dot is drawn in the filter
+
+#### Scenario: Selecting a type keeps its icon
+
+- **WHEN** a person selects Team in the type filter
+- **THEN** the list narrows to Team boards
+- **AND** the Team filter keeps its icon and pressed state
+
 ### Requirement: A board card reads its work quietly
 
 A board card SHALL carry one muted reading of open, blocked and waiting work, derived from the dashboard's attention rules. It SHALL NOT carry a progress bar or a second dashboard.

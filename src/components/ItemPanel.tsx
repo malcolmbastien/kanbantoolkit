@@ -42,6 +42,7 @@ const DescriptionEditor = lazy(() =>
 import { PRIORITY_META, PRIORITY_ORDER } from './PriorityBadge'
 import { DueChip } from './DueChip'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
+import { initiativeKindIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 import { FORMER_MEMBER, initialsOf, nameOfUser } from '@/domain/users'
 import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -1807,7 +1808,7 @@ export function ItemPanel({ itemId }: Props) {
               >
                 <span className="flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-micro font-medium text-slate-600 transition group-hover:border-indigo-300 group-hover:bg-indigo-50 group-hover:text-indigo-700">
                   <SquareArrowOutUpRight size={11} aria-hidden className="shrink-0" />
-                  <span data-panel-board className="truncate">On {itemBoard.name}</span>
+                  <span data-panel-board className="truncate">{itemBoard.name}</span>
                 </span>
               </button>
             ) : somewhereToGo ? (
@@ -2486,7 +2487,7 @@ export function ItemPanel({ itemId }: Props) {
                         }}
                         className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
                       >
-                        {kind && <VocabularyMark icon={kind.icon} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />}
+                        {kind && <VocabularyMark icon={initiativeKindIconKey(kind)} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />}
                         <span className="min-w-0 truncate">{kind?.name ?? 'None'}</span>
                         <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', kindOpen && 'rotate-180')} />
                       </button>
@@ -2518,7 +2519,7 @@ export function ItemPanel({ itemId }: Props) {
                               onClick={() => { setInitiativeKind(item.id, k.id); setKindOpen(false) }}
                               className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
-                              <VocabularyMark icon={k.icon} color={k.color} size={13} dotClassName="h-2.5 w-2.5" />
+                              <VocabularyMark icon={initiativeKindIconKey(k)} color={k.color} size={13} dotClassName="h-2.5 w-2.5" />
                               <span className="flex-1 truncate">{k.name}</span>
                               {item.initiativeTypeId === k.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
                             </button>
@@ -2531,7 +2532,7 @@ export function ItemPanel({ itemId }: Props) {
                               onClick={() => { setInitiativeKind(item.id, kind.id); setKindOpen(false) }}
                               className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
-                              <VocabularyMark icon={kind.icon} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />
+                              <VocabularyMark icon={initiativeKindIconKey(kind)} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />
                               <span className="flex-1 truncate">{kind.name}</span>
                               <span className="shrink-0 text-micro text-slate-500">another board</span>
                               {item.initiativeTypeId === kind.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
@@ -2570,7 +2571,7 @@ export function ItemPanel({ itemId }: Props) {
                         className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
                       >
                         {item.typeId !== NONE_TYPE_ID && (
-                          <VocabularyMark icon={type.icon} color={type.color} size={13} swatch="type" />
+                          <VocabularyMark icon={issueTypeIconKey(type)} color={type.color} size={13} swatch="type" />
                         )}
                         <span className="min-w-0 truncate">{type.name}</span>
                         <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', typeOpen && 'rotate-180')} />
@@ -2593,7 +2594,7 @@ export function ItemPanel({ itemId }: Props) {
                               className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
                               {t.id !== NONE_TYPE_ID ? (
-                                <VocabularyMark icon={t.icon} color={t.color} size={13} swatch="type" />
+                                <VocabularyMark icon={issueTypeIconKey(t)} color={t.color} size={13} swatch="type" />
                               ) : (
                                 <span className="h-[13px] w-[13px] shrink-0" aria-hidden />
                               )}

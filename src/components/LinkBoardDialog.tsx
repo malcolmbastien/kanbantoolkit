@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight, Link2, Plus, Search, X } from 'lucide-react'
 import { BandBadge, BAND_STYLES } from './BandBadge'
 import { FlowMark } from './FlowAppearance'
+import { flowIconKey } from '@/domain/typeIcons'
 import { flowColor, flowTitle } from '@/domain/flows'
 import { cn } from '@/lib/utils'
 import { useDialogFocus } from '@/lib/useDialogFocus'
@@ -223,7 +224,7 @@ export function LinkBoardDialog({ candidates, hostName, onLink, onClose }: Props
                   {/* A workflow's mark on a neutral tile: its own colour stays legible instead
                       of sitting a same-hue dot or glyph on a board's solid band colour. */}
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-50">
-                    <FlowMark color={color} icon={flow.icon} size={16} dot={12} />
+                    <FlowMark color={color} icon={flowIconKey(flow)} size={16} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-semibold text-slate-900">

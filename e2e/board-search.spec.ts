@@ -521,22 +521,26 @@ test('the Search filter options wear their card, initiative, priority and tag st
   await expect(tagOptions.getByRole('option', { name: optionName('customer-facing') }).locator('[data-tag-swatch]')).toBeVisible()
   await tagOptions.getByRole('option', { name: optionName('security') }).click()
 
-  // Initiatives carry their kind, falling back to the Initiative type mark when they have none.
+  // Initiatives carry their kind, falling back to the Initiative type's default rocket icon.
   await filters.getByRole('button', { name: 'Filter by initiative' }).click()
   const initiativeOptions = page.getByRole('listbox', { name: 'Initiative filter options' })
   const signup = initiativeOptions.getByRole('option', { name: optionName('Signup redesign') })
-  await expect(signup.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(99, 102, 241)')
+  await expect(signup.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(99, 102, 241)')
+  await expect(signup.locator('[data-type-icon] svg')).toHaveClass(/lucide-rocket/)
+  await expect(signup.locator('[data-type-swatch]')).toHaveCount(0)
   await signup.click()
   await expect(filters).toContainText('Filters active')
 
-  // A kind defined on a portfolio board replaces the fallback with the kind's own mark.
+  // A kind defined on a portfolio board replaces the fallback with the kind's own colour.
   await page.goto('/app?board=b-portfolio&view=search')
   const portfolioFilters = page.locator('#board-search-filters')
   await portfolioFilters.getByRole('button', { name: 'Filter by initiative' }).click()
   const journey = page
     .getByRole('listbox', { name: 'Initiative filter options' })
     .getByRole('option', { name: optionName('Onboarding journey') })
-  await expect(journey.locator('[data-type-swatch]')).toHaveCSS('background-color', 'rgb(14, 165, 233)')
+  await expect(journey.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(14, 165, 233)')
+  await expect(journey.locator('[data-type-icon] svg')).toHaveClass(/lucide-rocket/)
+  await expect(journey.locator('[data-type-swatch]')).toHaveCount(0)
 })
 
 test('Search filter dropdowns show how many matching items each choice holds', async ({ page }) => {

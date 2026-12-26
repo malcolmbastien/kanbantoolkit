@@ -1673,3 +1673,85 @@ describe('paged collections stay bounded', () => {
     expect(seen).toEqual(Array.from({ length: 55 }, (_, index) => `o-${String(index).padStart(2, '0')}`))
   })
 })
+
+describe('mapping initiatives from the app route', () => {
+  const attributionWorkspace = (): Workspace => {
+    const workspace = seeded()
+    workspace.items.push(
+      item('i-init', { typeId: 't-init' }),
+      item('i-kid', { typeId: 't-init' }),
+    )
+    workspace.edges.push({ id: 'e-init-kid', kind: 'decomposition', from: 'i-init', to: 'i-kid' })
+    return workspace
+  }
+
+  it('maps and unmaps a root initiative, leaves its parent alone, and reads the mapping back after a reload', async () => {
+    const { db, signIn } = await world({}, { workspace: attributionWorkspace() })
+    await db.run("INSERT INTO objectives (id, title, status, workspace_id) VALUES ('o-1', 'Grow', 'active', 'workspace')")
+    const admin = await signIn('map-admin@example.com', 'admin')
+
+    // A nested initiative inherits its parent's objective: the route refuses it without writing.
+    const nested = await admin.call('/api/workspace/objectives/o-1/initiatives/i-kid', { method: 'POST' })
+    expect(nested.status).toBe(422)
+    expect(((await nested.json()) as { error: string }).error).toContain('top-level initiative')
+
+    const mapped = await admin.call('/api/workspace/objectives/o-1/initiatives/i-init', { method: 'POST' })
+    expect(mapped.status).toBe(200)
+    expect(await mapped.json()).toMatchObject({ objectiveId: 'o-1', itemId: 'i-init', mapped: true })
+
+    // The workspace read is what a reload adopts: the attribution is there and the parent is unchanged.
+    const read = async () =>
+      (await (await admin.call('/api/workspace')).json()) as Workspace
+    const after = await read()
+    expect(after.edges.filter((edge) => edge.kind === 'attribution')).toMatchObject([
+      { from: 'o-1', to: 'i-init' },
+    ])
+    expect(after.edges.filter((edge) => edge.kind === 'decomposition')).toMatchObject([
+      { from: 'i-init', to: 'i-kid' },
+    ])
+
+    const unmapped = await admin.call('/api/workspace/objectives/o-1/initiatives/i-init', { method: 'DELETE' })
+    expect(unmapped.status).toBe(200)
+    expect(await unmapped.json()).toMatchObject({ objectiveId: 'o-1', itemId: 'i-init', mapped: false })
+    const cleared = await read()
+    expect(cleared.edges.some((edge) => edge.kind === 'attribution')).toBe(false)
+    expect(cleared.edges.filter((edge) => edge.kind === 'decomposition')).toMatchObject([
+      { from: 'i-init', to: 'i-kid' },
+    ])
+  })
+
+  it('refuses a viewer, and lets an editor attribute from the card drawer', async () => {
+    const { db, signIn } = await world({}, { workspace: attributionWorkspace() })
+    await db.run("INSERT INTO objectives (id, title, status, workspace_id) VALUES ('o-1', 'Grow', 'active', 'workspace')")
+    const viewer = await signIn('map-viewer@example.com', 'viewer')
+    const editor = await signIn('map-editor@example.com', 'editor')
+
+    expect((await viewer.call('/api/workspace/objectives/o-1/initiatives/i-init', { method: 'POST' })).status).toBe(403)
+    const allowed = await editor.call('/api/workspace/objectives/o-1/initiatives/i-init', { method: 'POST' })
+    expect(allowed.status).toBe(200)
+  })
+
+  it('refuses another tab while the initiative is open, and accepts the tab holding the pen', async () => {
+    const { db, signIn } = await world({}, { workspace: attributionWorkspace() })
+    await db.run("INSERT INTO objectives (id, title, status, workspace_id) VALUES ('o-1', 'Grow', 'active', 'workspace')")
+    const admin = await signIn('map-lock@example.com', 'admin')
+
+    const pen = await admin.call('/api/workspace/items/i-init/lock', {
+      method: 'POST',
+      headers: { 'x-kanbantoolkit-tab': 'tab-a' },
+    })
+    expect(pen.status).toBe(200)
+
+    const other = await admin.call('/api/workspace/objectives/o-1/initiatives/i-init', {
+      method: 'POST',
+      headers: { 'x-kanbantoolkit-tab': 'tab-b' },
+    })
+    expect(other.status).toBe(423)
+
+    const same = await admin.call('/api/workspace/objectives/o-1/initiatives/i-init', {
+      method: 'POST',
+      headers: { 'x-kanbantoolkit-tab': 'tab-a' },
+    })
+    expect(same.status).toBe(200)
+  })
+})

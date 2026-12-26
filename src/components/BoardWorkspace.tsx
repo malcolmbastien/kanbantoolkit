@@ -374,6 +374,7 @@ export function BoardWorkspace() {
                 const on = bandFilter === b
                 const count = b === 'all' ? allCount : bandCount(b)
                 const style = b === 'all' ? undefined : BAND_STYLES[b] ?? BAND_STYLES.team
+                const Icon = style?.icon
                 return (
                   <button
                     key={b}
@@ -384,7 +385,14 @@ export function BoardWorkspace() {
                       on ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
                     )}
                   >
-                    {style && <span className={cn('h-2 w-2 rounded-full', style.chip.split(' ')[0])} />}
+                    {Icon && (
+                      <Icon
+                        size={13}
+                        aria-hidden
+                        data-band-filter-icon={b}
+                        className={cn('shrink-0', style?.iconClass)}
+                      />
+                    )}
                     {b === 'all' ? 'All' : style?.label}
                     <span className={cn('tabular-nums', on ? 'text-indigo-500' : 'text-slate-600')}>{count}</span>
                   </button>
