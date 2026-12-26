@@ -96,7 +96,7 @@ test('a workflow holds its starting height while a card is in the air', async ({
   await expect.poll(() => grid.evaluate((el) => (el as HTMLElement).style.minHeight)).toBe('')
 })
 
-test('split container headers carry their stage tone and refuse drops while leaf cells accept them', async ({ page }) => {
+test('split container headers share the top-level stage tone and refuse drops while leaf cells accept them', async ({ page }) => {
   await openBoard(page)
   await page.evaluate((key) => {
     const stored = JSON.parse(localStorage.getItem(key)!)
@@ -171,8 +171,8 @@ test('split container headers carry their stage tone and refuse drops while leaf
       locator.evaluate((element) => getComputedStyle(element).backgroundColor),
     ),
   )
-  expect(groupBackground, 'a nested group steps away from the top-level header').not.toBe(stageBackground)
-  expect(rowsGroupBackground, 'nested groups share their group tint').toBe(groupBackground)
+  expect(groupBackground, 'a nested container shares the top-level stage header').toBe(stageBackground)
+  expect(rowsGroupBackground, 'nested containers share the same stage header').toBe(groupBackground)
   await expect(leafHeader).toBeVisible()
   await expect(leafHeader.locator('[data-lane-group-icon]')).toHaveCount(0)
   expect(stageBackground, 'a top-level header keeps its stage tint').not.toBe(leafBackground)

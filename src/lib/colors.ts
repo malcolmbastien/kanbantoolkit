@@ -183,13 +183,13 @@ export function softChipColors(hex: string): { background: string; color: string
 /**
  * Card type tokens for the **Soft Tint + Cap** card face.
  *
- * A card's type is a 4px saturated cap over a softly tinted header strip, not a solid dark
+ * A card's type is a 3px saturated cap over a softly tinted header strip, not a solid dark
  * band. The known workspace swatches carry the exact token values from the design guide; any
  * other custom colour derives the same shape (a saturated cap, a pale wash, a hairline and
  * contrast-safe text and icon) so a workspace can choose any hue without losing legibility.
  */
 export interface CardTypeColors {
-  /** The 4px accent cap at the top edge. */
+  /** The 3px accent cap at the top edge. */
   cap: string
   /** The tinted header strip's background. */
   header: string
@@ -421,40 +421,42 @@ export const STAGE_ACCENT: Record<Stage, string> = STAGE_COLOR
  * surrounding layout; full strength is kept for a state — a breach (`WIP_SURFACE.over`).
  *
  * `fold` is the header controls' own ink: the stage's shade on a stage column, slate elsewhere.
- * A nested split container header takes `groupHeader`, one tint step deeper than its top-level
- * column, so a group reads as part of that stage without matching a top-level column exactly.
+ * `info` is the lane-info control's offset shade: a step lighter than the fold ink on each stage,
+ * with its own tinted hover ground, so the icon reads as belonging to its column's stage.
+ * Every split container header shares the stage header tint, whether it is top-level or nested;
+ * its layout glyph and refusal mark it as a group rather than a target.
  */
 export const STAGE_COLUMN: Record<
   Stage,
-  { surface: string; header: string; groupHeader: string; count: string; fold: string }
+  { surface: string; header: string; count: string; fold: string; info: string }
 > = {
   backlog: {
     surface: 'border-slate-200 bg-slate-100/60',
     header: 'bg-slate-300 text-slate-900',
-    groupHeader: 'bg-slate-400 text-slate-950',
     count: 'bg-surface text-slate-700 ring-1 ring-slate-300',
     fold: 'text-slate-700 hover:bg-slate-400/40 hover:text-slate-950',
+    info: 'text-slate-600 hover:bg-slate-400/40 hover:text-slate-950',
   },
   notStarted: {
     surface: 'border-blue-200 bg-blue-50/50',
     header: 'bg-blue-200 text-blue-950',
-    groupHeader: 'bg-blue-300 text-blue-950',
     count: 'bg-surface text-blue-800 ring-1 ring-blue-300',
     fold: 'text-blue-800 hover:bg-blue-300/60 hover:text-blue-950',
+    info: 'text-blue-700 hover:bg-blue-300/60 hover:text-blue-950',
   },
   inProgress: {
     surface: 'border-violet-200 bg-violet-50/40',
     header: 'bg-violet-200 text-violet-950',
-    groupHeader: 'bg-violet-300 text-violet-950',
     count: 'bg-surface text-violet-800 ring-1 ring-violet-300',
     fold: 'text-violet-800 hover:bg-violet-300/60 hover:text-violet-950',
+    info: 'text-violet-700 hover:bg-violet-300/60 hover:text-violet-950',
   },
   done: {
     surface: 'border-emerald-200 bg-emerald-50/40',
     header: 'bg-emerald-200 text-emerald-950',
-    groupHeader: 'bg-emerald-300 text-emerald-950',
     count: 'bg-surface text-emerald-800 ring-1 ring-emerald-300',
     fold: 'text-emerald-800 hover:bg-emerald-300/60 hover:text-emerald-950',
+    info: 'text-emerald-700 hover:bg-emerald-300/60 hover:text-emerald-950',
   },
 }
 

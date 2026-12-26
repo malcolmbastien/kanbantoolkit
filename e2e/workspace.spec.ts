@@ -98,6 +98,32 @@ test('a template makes a board, instead of a dropdown in the new-board dialog', 
   }
 })
 
+test('the starter collection includes non-software pipelines that make usable boards', async ({ page }) => {
+  await page.goto('/app')
+  await page.getByRole('tab', { name: /Templates/ }).click()
+  for (const [id, name] of [
+    ['tpl-marketing', 'Marketing'],
+    ['tpl-sales-pipeline', 'Sales Pipeline'],
+    ['tpl-hiring', 'Hiring'],
+    ['tpl-onboarding', 'Onboarding'],
+  ] as const) {
+    const card = page.locator(`[data-template-card="${id}"]`)
+    await expect(card).toBeVisible()
+    await expect(card).toContainText(name)
+  }
+
+  // Using one makes a board with its own named flow and typed stages.
+  await page.locator('[data-template-card="tpl-marketing"]').getByRole('button', { name: 'Use template' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New board from template' })
+  await expect(dialog).toContainText('Marketing')
+  await dialog.getByLabel('New board name').fill('Spring campaign')
+  await dialog.getByRole('button', { name: 'Create board' }).click()
+  await expect(page.locator('[data-flow-band][data-flow-name="Campaigns"]')).toBeVisible({ timeout: 20_000 })
+  for (const name of ['Ideas', 'Briefed', 'Scheduled', 'Creating', 'Review', 'Live', 'Measured']) {
+    await expect(laneRegion(page, name, 'Campaigns')).toBeVisible()
+  }
+})
+
 test('New template opens the template editor, and Cancel discards it', async ({ page }) => {
   await page.goto('/app')
   await page.getByRole('tab', { name: /Templates/ }).click()

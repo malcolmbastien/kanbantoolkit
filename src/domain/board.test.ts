@@ -278,6 +278,10 @@ describe('board templates — a design, not its work', () => {
       'Feature Flow',
       'Scrum',
       'Upstream Kanban',
+      'Marketing',
+      'Sales Pipeline',
+      'Hiring',
+      'Onboarding',
     ]) {
       expect(names, name).toContain(name)
     }
@@ -310,6 +314,78 @@ describe('board templates — a design, not its work', () => {
           'done',
         ])
       }
+    }
+  })
+
+  it('ships non-software starter designs for marketing, sales, hiring and onboarding', () => {
+    const byName = (name: string) => s.boardTemplates.find((template) => template.name === name)!
+    const cardsFlow = (template: BoardTemplate, name: string) =>
+      template.flows.find((flow) => flow.kind === 'cards' && flow.name === name)!
+    const roots = (template: BoardTemplate, flowName: string) =>
+      templateChildren(template, null, cardsFlow(template, flowName).key)
+    const kids = (template: BoardTemplate, flowName: string, parentName: string) => {
+      const flow = cardsFlow(template, flowName)
+      const parent = template.lanes.find((lane) => lane.flowKey === flow.key && lane.name === parentName)!
+      return templateChildren(template, parent.key, flow.key).map((lane) => lane.name)
+    }
+
+    const marketing = byName('Marketing')
+    expect(roots(marketing, 'Campaigns').map((lane) => lane.name)).toEqual([
+      'Ideas',
+      'Planned',
+      'In Progress',
+      'Published',
+    ])
+    expect(kids(marketing, 'Campaigns', 'Planned')).toEqual(['Briefed', 'Scheduled'])
+    expect(kids(marketing, 'Campaigns', 'In Progress')).toEqual(['Creating', 'Review'])
+    expect(kids(marketing, 'Campaigns', 'Published')).toEqual(['Live', 'Measured'])
+
+    const sales = byName('Sales Pipeline')
+    expect(roots(sales, 'Pipeline').map((lane) => lane.name)).toEqual([
+      'Leads',
+      'Qualified',
+      'Active',
+      'Closed',
+    ])
+    expect(kids(sales, 'Pipeline', 'Qualified')).toEqual(['To contact', 'Discovery booked'])
+    expect(kids(sales, 'Pipeline', 'Active')).toEqual(['Discovery', 'Proposal', 'Negotiation'])
+    expect(kids(sales, 'Pipeline', 'Closed')).toEqual(['Won', 'Lost'])
+
+    const hiring = byName('Hiring')
+    expect(roots(hiring, 'Hiring').map((lane) => lane.name)).toEqual([
+      'Sourced',
+      'Applied',
+      'Interviewing',
+      'Decided',
+    ])
+    expect(kids(hiring, 'Hiring', 'Applied')).toEqual(['New', 'Shortlisted'])
+    expect(kids(hiring, 'Hiring', 'Interviewing')).toEqual(['Screen', 'Interview', 'Offer'])
+    expect(kids(hiring, 'Hiring', 'Decided')).toEqual(['Offer accepted', 'Not moving forward'])
+
+    const onboarding = byName('Onboarding')
+    expect(roots(onboarding, 'Onboarding').map((lane) => lane.name)).toEqual([
+      'Upcoming',
+      'Ready',
+      'Onboarding',
+      'Settled',
+    ])
+    expect(kids(onboarding, 'Onboarding', 'Ready')).toEqual(['Paperwork', 'Setup'])
+    expect(kids(onboarding, 'Onboarding', 'Onboarding')).toEqual(['First week', 'First 30 days'])
+    expect(kids(onboarding, 'Onboarding', 'Settled')).toEqual(['30-day review', '90-day review'])
+
+    for (const [template, flowName] of [
+      [marketing, 'Campaigns'],
+      [sales, 'Pipeline'],
+      [hiring, 'Hiring'],
+      [onboarding, 'Onboarding'],
+    ] as const) {
+      expect(roots(template, flowName).map((lane) => lane.stage)).toEqual([
+        'backlog',
+        'notStarted',
+        'inProgress',
+        'done',
+      ])
+      expect(template.defaultCardTypeId).toBe('t-task')
     }
   })
 

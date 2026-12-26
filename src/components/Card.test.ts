@@ -178,11 +178,81 @@ describe('card face — an initiative’s foot', () => {
     expect(row(html)).not.toContain('title="Ada Park"')
   })
 
-  it('keeps a regular card’s people alone in its meta row, with no empty footer band', () => {
+  it('puts a regular card’s external link at the right of the footer, beside its people', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        Card,
+        props({
+          users,
+          item: owned({
+            dueDate: '2031-03-12',
+            externalLabel: 'TICKET-42',
+            externalUrl: 'https://tickets.example.com/42',
+          }),
+        }),
+      ),
+    )
+    const footer = band(html)
+    expect(footer).toContain('data-card-footer-end')
+    expect(footer.indexOf('data-due')).toBeLessThan(footer.indexOf('data-card-footer-end'))
+    const end = footer.slice(footer.indexOf('data-card-footer-end'))
+    expect(end).toContain('TICKET-42')
+    expect(end).toContain('title="Ada Park"')
+
+    const linkOnly = renderToStaticMarkup(
+      createElement(
+        Card,
+        props({
+          item: item({ externalLabel: 'TICKET-42', externalUrl: 'https://tickets.example.com/42' }),
+        }),
+      ),
+    )
+    expect(band(linkOnly)).toContain('data-card-footer-end')
+    expect(band(linkOnly)).toContain('TICKET-42')
+  })
+
+  it('puts a wide initiative’s external link at the right of the footer, beside its people', () => {
+    const html = draw({
+      item: owned({ externalLabel: 'TICKET-42', externalUrl: 'https://tickets.example.com/42' }),
+    })
+    const footer = band(html)
+    expect(footer.indexOf('TICKET-42')).toBeGreaterThan(footer.indexOf('data-card-footer-end'))
+    expect(footer.indexOf('title="Ada Park"')).toBeGreaterThan(footer.indexOf('data-card-footer-end'))
+  })
+
+  it('keeps a regular card’s people alone in its footer band, with no empty meta row', () => {
     const html = renderToStaticMarkup(createElement(Card, props({ users, item: owned(), summary: { ...summary, checklist: undefined, ageDays: undefined } })))
-    expect(html).toContain('data-card-meta-row')
-    expect(html).toContain('title="Ada Park"')
-    expect(html).not.toContain('data-card-footer')
+    expect(html).not.toContain('data-card-meta-row')
+    expect(band(html)).toContain('title="Ada Park"')
+    expect(html.match(/title="Ada Park"/g)).toHaveLength(1)
+  })
+
+  it('keeps a regular Full card’s tags and progress in the meta row and its people in the footer', () => {
+    const tag = { id: 'tag-1', name: 'security', color: '#f43f5e' }
+    const html = renderToStaticMarkup(createElement(Card, props({ users, tags: [tag], item: owned() })))
+    const meta = html.slice(html.indexOf('data-card-meta-row'), html.indexOf('data-card-footer'))
+    expect(meta).toContain('Tag: security')
+    expect(meta).toContain('Sub-tasks')
+    expect(meta).not.toContain('title="Ada Park"')
+    expect(html.slice(html.indexOf('data-card-footer'))).toContain('title="Ada Park"')
+    expect(html.match(/title="Ada Park"/g)).toHaveLength(1)
+  })
+})
+
+describe('card face — selection', () => {
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(createElement(Card, props(patch)))
+
+  it('puts a surface wash and indigo frame on the selected card without adding a marker', () => {
+    const selected = draw({ selected: true })
+    expect(selected).toContain('data-card-selected-wash')
+    expect(selected).toContain('border-indigo-600')
+    expect(selected).not.toContain('data-card-selected-marker')
+
+    const plain = draw()
+    expect(plain).not.toContain('data-card-selected-marker')
+    expect(plain).not.toContain('data-card-selected-wash')
+    expect(plain).not.toContain('border-indigo-600')
   })
 })
 

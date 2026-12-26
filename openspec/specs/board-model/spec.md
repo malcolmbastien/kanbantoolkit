@@ -622,10 +622,7 @@ SHALL keep the ordinary gap; releasing SHALL raise the move-blocked notice.
 
 ### Requirement: The lane info glyph is easy to spot
 
-Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke while keeping at least a
-24px hit target. On an over-limit header the glyph SHALL be full white against the solid rose
-ground. It SHALL SHOW the lane's own policy and own exit criteria tooltip and SHALL NOT change
-any count, status, rollup or WIP behavior.
+Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke and at least a 24px hit target. It SHALL take its column stage's offset ink — slate for Backlog, blue for Not Started, violet for In Progress and emerald for Done — including nested cells in that stage; an over-limit header SHALL show it full white, and a collapsed header uses slate. It SHALL show the lane's own policy and exit criteria without changing counts, status, rollup or WIP.
 
 #### Scenario: An over-limit lane
 
@@ -638,6 +635,11 @@ any count, status, rollup or WIP behavior.
 - **WHEN** any lane header shows its info control
 - **THEN** the glyph is 15px with the same 2.25 stroke
 
+#### Scenario: A stage-tinted lane
+
+- **WHEN** info controls appear on Backlog, Not Started, In Progress and Done columns
+- **THEN** each icon takes its stage's offset ink — slate, blue, violet and emerald
+- **AND** a nested cell in a stage uses the same offset ink as its stage
 ### Requirement: A selected external dependency card wears the connector mark
 
 When an external dependency card is selected, its **linked** badge SHALL use the same connector
@@ -1534,10 +1536,7 @@ open row absorbs leftover height so a folded last row keeps the same inset at th
 
 ### Requirement: An initiative keeps its people in the foot beneath the progress reading
 
-At **Summary** and **Full** detail an initiative card SHALL show its assigned people in the footer
-band beneath the progress bar and percentage. When people are the only content in that footer, the
-band SHALL still be drawn. People SHALL appear once, in the footer, and never on the progress row.
-A regular Full card SHALL show its people in the body meta row with its tags and sub-task progress.
+At **Summary** and **Full** an initiative card SHALL show its assigned people in the footer band beneath the progress bar and percentage, drawn even when people are the only content there; they never repeat on the progress row. A regular Full card SHALL put its people at the right of its footer band with its other foot facts, keeping tags and sub-task progress in the body meta row; people alone still draw the foot.
 
 #### Scenario: An initiative at Full
 
@@ -1553,14 +1552,14 @@ A regular Full card SHALL show its people in the body meta row with its tags and
 
 #### Scenario: People are the only footer content
 
-- **WHEN** an initiative has people but no due date, link, Done stamp or other footer content
+- **WHEN** a card has people but no due date, link, Done stamp or other footer content
 - **THEN** the footer band is still drawn and holds the people
 
 #### Scenario: A regular Full card
 
 - **WHEN** a regular Full card has assignees
-- **THEN** its people sit in the body meta row, not in the footer
-
+- **THEN** its people sit at the right of the footer band, not in the body meta row
+- **AND** its tags and sub-task progress remain in the body meta row
 ### Requirement: A folded column or subcolumn releases its width to its parent
 
 At Compact, Summary and Full detail, a folded column or subcolumn SHALL count only its rail in its
@@ -1871,28 +1870,25 @@ NOT change.
 
 ### Requirement: A Full card's tags sit at the left of its meta row
 
-At **Full**, a regular card's tags SHALL sit at the left of its body meta row beside sub-task
-progress, with assignees at the right; tags alone still draw the row. A wide initiative's tags SHALL
-sit at the left of its footer band beneath progress. Tags appear once on the face; Summary shows
-none.
+At **Full**, a regular card's tags SHALL sit at the left of its body meta row beside sub-task progress; people sit in the footer, not the meta row, and tags alone still draw the row. A wide initiative's tags SHALL sit at the left of its footer band beneath progress. Tags appear once on the face; Summary shows none.
 
 #### Scenario: A card with tags and other foot facts
 
 - **WHEN** a regular Full card carries tags, sub-task progress and people
 - **THEN** its tags sit first on the left of the body meta row with the progress pill
-- **AND** the people sit on the right of that row
+- **AND** the people sit on the right of the footer band
 - **AND** the tags appear nowhere else on the card face
 
 #### Scenario: Tags are the only footer content
 
 - **WHEN** a regular Full card carries tags and no progress or people
 - **THEN** the body meta row is still drawn and holds the tags at its left
+- **AND** no empty footer band is drawn
 
 #### Scenario: A wide initiative with tags
 
 - **WHEN** an initiative card carrying tags is shown at Full
 - **THEN** its tags sit at the left of the footer band beneath its progress reading
-
 ### Requirement: The drawer More actions open in an anchored pop-up menu
 
 The card drawer's **More** control SHALL open its actions in a small pop-up menu anchored to the
@@ -2126,14 +2122,9 @@ are made, typing `#`, or mentions being context. An empty relationship group SHA
 - **THEN** each empty group shows **Nothing.**
 - **AND** no disclaimer or instruction sentence is drawn beneath the groups
 
-### Requirement: A card's type is a soft-tint header strip under a 4px cap
+### Requirement: A card's type is a soft-tint header strip under a 3px cap
 
-On Full and Summary a typed card SHALL draw a 4px cap above a soft-tinted header strip: 28px at
-Full, 24px at Summary. The strip carries its icon when present and bold uppercase name at the left
-in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On
-Full one status pill and one priority square sit right; Waiting on N sits on the parent row in the
-body. Type None and kindless initiatives draw none; initiative kinds and dependency
-identities share it.
+On Full and Summary a typed card SHALL draw a 3px cap above a soft-tinted header strip: 28px at Full, 24px at Summary. The strip carries its icon when present and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full one status pill and one priority square sit right; Waiting on N sits on the parent row in the body. Type None and kindless initiatives draw none; initiative kinds and dependency identities share it.
 
 #### Scenario: The seeded card types
 
@@ -2155,7 +2146,7 @@ identities share it.
 
 - **WHEN** the same typed card is shown at Full and then at Summary
 - **THEN** its header strip is 28px at Full and 24px at Summary
-- **AND** the 4px cap and the 20px priority square stay the same
+- **AND** the 3px cap and the 20px priority square stay the same
 - **AND** the Summary header is visibly tighter than Full
 
 #### Scenario: A type None card and an initiative
@@ -2170,17 +2161,16 @@ identities share it.
 - **WHEN** an external dependency card with a type or kind is drawn at Full or Summary
 - **THEN** its identity is the same cap and soft-tinted header strip
 - **AND** Compact keeps the left edge and Mini keeps the coloured tile
-
 ### Requirement: A blocked card wears the rose surface with a stronger header
 
-On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-700 4px cap, rose-100 header strip, and rose-800 type/kind icon and label ink, while keeping the type/kind glyph and name visible. The card, body, footer and exit criteria use rose-50, with rose-200 hairlines and priority border, rose-300 outer border, rose-100 callout and a solid rose **Blocked** pill. Compact keeps its blocked accent; Mini keeps its type tile and rose marker.
+On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-700 3px cap, rose-100 header strip, and rose-800 type/kind icon and label ink, while keeping the type/kind glyph and name visible. The card, body, footer and exit criteria use rose-50, with rose-200 hairlines and priority border, rose-300 outer border, rose-100 callout and a solid rose **Blocked** pill. Compact keeps its blocked accent; Mini keeps its type tile and rose marker.
 
 #### Scenario: A blocked card
 
 - **WHEN** a typed card is blocked at Full or Summary
 - **THEN** its whole surface, body, footer and exit-criteria section are rose-50
 - **AND** its header strip and blocker callout are rose-100 with hairline rose-200
-- **AND** its 4px cap is solid-rose-700 and its type icon and label ink are rose-800
+- **AND** its 3px cap is solid-rose-700 and its type icon and label ink are rose-800
 - **AND** its type name and icon glyph remain visible
 - **AND** its priority-square border is rose-200 when the priority square is shown
 - **AND** its outer border is rose-300 and its Blocked pill is solid rose
@@ -2200,7 +2190,6 @@ On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-70
 - **WHEN** a typed card is not blocked
 - **THEN** its header strip and card surface keep their normal type and surface colours
 - **AND** its outer border is slate-200
-
 ### Requirement: A Compact card embeds its type icon in the tinted left accent
 
 At **Compact**, a non-blocked card with a type icon SHALL draw a 4px saturated cap over a soft-tinted
@@ -2910,20 +2899,74 @@ SHALL show both the date and how many days overdue it is.
 
 ### Requirement: Split containers read as groups and only leaf cells take drops
 
-In a cards flow, every top-level column header SHALL wear its stage tint, whether a leaf or a split
-container. Nested leaf cells SHALL keep the solid cell header; a nested split container header SHALL
-use a slightly deeper stage tint and a columns/rows glyph. Split container headers SHALL show a
-no-drop cursor, offer no gap and refuse release during a drag; leaf cells at any depth SHALL accept
-the drop without a dashed outline.
+In a cards flow, every top-level column header SHALL wear its stage tint, whether a leaf or a split container. Nested leaf cells SHALL keep the solid cell header; every split container header, top-level or nested, SHALL share the stage header tint and carry a columns/rows glyph. Split container headers SHALL show a no-drop cursor, offer no gap and refuse release during a drag; leaf cells at any depth SHALL accept the drop without a dashed outline.
 
 #### Scenario: Telling split containers from target cells
 
 - **WHEN** a board has top-level leaf and split columns, and a split inside a column
 - **THEN** every top-level column header wears its own stage tint
-- **AND** nested containers wear a slightly deeper stage tint with a layout glyph while nested leaf cells keep solid headers
+- **AND** nested containers share that same stage tint with a layout glyph while nested leaf cells keep solid headers
 
 #### Scenario: Dragging over containers and cells
 
 - **WHEN** a card is dragged over a split container header and then over a leaf cell
 - **THEN** the container header shows a no-drop cursor and no insertion gap and refuses the release
 - **AND** the leaf cell shows no dashed outline and accepts the drop
+### Requirement: Built-in starter templates cover work beyond software
+
+The app SHALL ship **Marketing**, **Sales Pipeline**, **Hiring** and **Onboarding** team templates
+alongside the software designs. Each SHALL have one cards flow named for its work, the four typed
+top-level columns, and cells and lane notes for its own stages. Existing workspaces SHALL gain
+missing built-ins through migration without duplicating them.
+
+#### Scenario: The Templates tab
+
+- **WHEN** a person opens the Templates tab
+- **THEN** Marketing, Sales Pipeline, Hiring and Onboarding are offered with the other built-ins
+
+#### Scenario: Using one
+
+- **WHEN** a person makes a board from the Marketing template
+- **THEN** the board has a Campaigns flow with its typed columns and the Marketing cells
+
+#### Scenario: An existing workspace
+
+- **WHEN** old state that predates these templates is loaded
+- **THEN** the four templates are added once and later loads do not duplicate them
+
+### Requirement: A saved external link sits at the right of the card footer
+
+On regular **Full** cards and wide initiative cards, a saved external link SHALL sit at the right side of the footer band beside the people avatars, while due date, lane age, **Done** and warnings stay on the left. A card without a valid address SHALL draw no link chip.
+
+#### Scenario: A regular Full card with a link
+
+- **WHEN** a regular Full card has a saved external link and people
+- **THEN** the link chip sits on the right of the footer band, beside the people
+- **AND** the due date, lane age and Done stamp remain on the left
+
+#### Scenario: A wide initiative with a link
+
+- **WHEN** a wide initiative card at Full has a saved external link
+- **THEN** its link chip sits at the right of the footer band beside its people
+
+#### Scenario: No saved link
+
+- **WHEN** a card has no usable external address
+- **THEN** no link chip is drawn
+
+### Requirement: A selected card is unmistakable on the board
+
+A selected card SHALL wear a layered indigo frame above its header and footer with a faint indigo wash and a deeper shadow; the 3px type cap beneath SHALL use the frame indigo so no type-colour sliver shows. The frame SHALL have no inner surface hairline, and selection SHALL NOT add a check marker or other element to the card's header strip. The frame SHALL stay inside the card, distinct from multi-select, focus and drop-target rings.
+
+#### Scenario: Selecting a typed card
+
+- **WHEN** a person selects a regular Full or Summary card
+- **THEN** the layered indigo frame overlays the header, body and footer without being cut off
+- **AND** no inner surface hairline sits inside the frame
+- **AND** the 3px type cap beneath the frame takes the frame indigo, so no type-colour sliver shows
+- **AND** no check marker or extra header element appears, so the type icon and label keep their places
+
+#### Scenario: Another card selection state
+
+- **WHEN** a card is boundary-highlighted, part of a multi-select group or a drop target
+- **THEN** its existing slate outline, multi-select outline or drop-target ring is unchanged

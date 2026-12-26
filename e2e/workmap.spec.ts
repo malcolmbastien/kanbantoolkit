@@ -56,6 +56,11 @@ test('the map shows live initiatives and their people, never cards or unrelated 
   await expect(workmap.locator('[data-workmap-count="people"]')).toContainText('4')
   await expect(workmap.locator('[data-workmap-count="connections"]')).toContainText('6')
 
+  // The header and overview keep only the readings, not the explanatory filler copy.
+  await expect(workmap).not.toContainText('derived live')
+  await expect(workmap).not.toContainText('Cards stay on the board')
+  await expect(workmap).not.toContainText('People appear when they are assigned')
+
   const works = workmap.locator('[data-workmap-node="work"]')
   const people = workmap.locator('[data-workmap-node="person"]')
   await expect(works).toHaveCount(4)
@@ -104,6 +109,32 @@ test('selecting and searching traces links without mutating the workspace', asyn
   await expect(inspector).toContainText('Selected initiative')
   await expect(inspector).toContainText('Diego Santos')
   await expect(inspector).toContainText('Maya Blake')
+  await expect(inspector).not.toContainText('Read-only map')
+
+  // The inspector carries the same Everyone involved reading as Relationships: each person with
+  // the work they carry beneath them, and unassigned leaf work at the end.
+  const involved = inspector.locator('[data-initiative-involved-section="init-billing"]')
+  await expect(involved.getByRole('heading', { name: 'Everyone involved' })).toBeVisible()
+  await expect(inspector).not.toContainText('People on this initiative')
+  const diego = involved.locator('[data-involved-person="u-ds"]')
+  expect(
+    await diego
+      .locator('[data-involved-work]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-involved-work'))),
+  ).toEqual(['st-coupon-retire', 'st-payment-retries', 'st-usage-billing'])
+  await expect(diego).toContainText('Retire the legacy coupon service')
+  await expect(involved.locator('[data-involved-person="u-mb"]')).toContainText('Payment retries on soft decline')
+  const unassigned = involved.locator('[data-involved-unassigned]')
+  expect(
+    await unassigned
+      .locator('[data-involved-work]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-involved-work'))),
+  ).toEqual(['st-invoice-numbering', 'st-pricing-cache'])
+
+  // A person who is on the map can still be chosen from the initiative's involvement list.
+  await involved.locator('[data-inspector-person="u-ds"]').click()
+  await expect(workmap.locator('[data-workmap-node="person"][data-workmap-person="u-ds"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(inspector).toContainText('Selected person')
 
   // Clicking empty board space clears; Escape also clears.
   await canvas.click({ position: { x: 12, y: 12 } })

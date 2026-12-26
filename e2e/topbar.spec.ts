@@ -57,6 +57,19 @@ test('both top bars wear the same brand mark as the browser favicon', async ({ p
   await expect.poll(() => phone.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
 })
 
+test('the workspace home brand control has no outline', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/app?view=boards')
+  const wide = page.getByRole('button', { name: 'Kanban Toolkit' })
+  await expect(wide).toHaveClass(/bg-surface/)
+  await expect(wide).not.toHaveClass(/ring-1/)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const phone = page.getByRole('button', { name: 'Kanban Toolkit' })
+  await expect(phone).toHaveClass(/bg-surface/)
+  await expect(phone).not.toHaveClass(/ring-1/)
+})
+
 test('board actions live in the secondary bar and keep their words', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openBoard(page)

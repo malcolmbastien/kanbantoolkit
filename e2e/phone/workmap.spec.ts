@@ -52,7 +52,15 @@ test('the Work map switches to the graph and keeps touch controls usable', async
   expect(await smallFields(page)).toEqual([])
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 
-  // A list remains one tap away.
+  // A list remains one tap away, and selecting an initiative shows Everyone involved below the
+  // list with finger-sized person controls.
   await workmap.getByRole('button', { name: 'List', exact: true }).tap()
-  await expect(workmap.locator('[data-workmap-list]')).toBeVisible()
+  const list = workmap.locator('[data-workmap-list]')
+  await expect(list).toBeVisible()
+  await list.locator('[data-workmap-list-work="init-billing"] button').first().tap()
+  const inspector = workmap.locator('[data-workmap-inspector]')
+  await expect(inspector).toContainText('Everyone involved')
+  await expect(inspector).toContainText('Retire the legacy coupon service')
+  expect(await smallTargets(page, { within: '[data-workmap]' })).toEqual([])
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })

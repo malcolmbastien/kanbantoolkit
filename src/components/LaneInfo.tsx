@@ -12,11 +12,12 @@ import { cn } from '@/lib/utils'
 export function LaneInfo({
   policy,
   criteria = [],
-  onDark = false,
+  tone,
 }: {
   policy?: string
   criteria?: ExitCriterion[]
-  onDark?: boolean
+  /** The header's control ink, or the stage's offset shade for the lane's column. */
+  tone?: string
 }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
@@ -51,9 +52,7 @@ export function LaneInfo({
         }}
         className={cn(
           'tap grid h-6 w-6 shrink-0 place-items-center rounded-md transition',
-          onDark
-            ? 'text-white hover:bg-white/20'
-            : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800',
+          tone ?? 'text-slate-600 hover:bg-slate-200 hover:text-slate-800',
         )}
         title="Lane info"
         aria-label="Lane info"

@@ -23,11 +23,18 @@ export function InitiativeInvolvement({
   graph,
   users,
   model,
+  headingLevel = 'h3',
+  onSelectPerson,
+  selectablePersonIds,
 }: {
   itemId: string
   graph: Graph
   users: User[]
   model: BoardModel
+  headingLevel?: 'h3' | 'h4'
+  /** When present, a map person's name becomes a button that selects them (the Work map). */
+  onSelectPerson?: (personId: string) => void
+  selectablePersonIds?: ReadonlySet<string>
 }) {
   const reading = initiativeInvolvement(itemId, graph)
   const empty = reading.people.length === 0 && reading.unassigned.length === 0
@@ -46,7 +53,7 @@ export function InitiativeInvolvement({
 
   return (
     <div data-initiative-involved-section={itemId}>
-    <Section label="Everyone involved" count={reading.people.length}>
+    <Section label="Everyone involved" count={reading.people.length} headingLevel={headingLevel}>
       {empty ? (
         <p data-involved-empty className="text-meta text-slate-600">
           Nobody is assigned to this initiative or to the work below it yet.
@@ -59,6 +66,8 @@ export function InitiativeInvolvement({
           <ul className="divide-y divide-slate-100">
             {reading.people.map((person) => {
               const [user] = peopleOf(users, [person.personId])
+              const selectable =
+                Boolean(onSelectPerson) && (!selectablePersonIds || selectablePersonIds.has(person.personId))
               return (
                 <li
                   key={person.personId}
@@ -68,7 +77,19 @@ export function InitiativeInvolvement({
                   <PersonAvatar user={user} gone={user.gone} className="mt-px" />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-h-6 items-center">
-                      <span className="min-w-0 truncate text-meta font-semibold text-slate-800">{user.name}</span>
+                      {selectable ? (
+                        <button
+                          type="button"
+                          data-inspector-person={person.personId}
+                          onClick={() => onSelectPerson?.(person.personId)}
+                          title={`Select ${user.name} on the work map`}
+                          className="tap flex min-w-0 items-center rounded-md text-left text-meta font-semibold text-slate-800 transition hover:text-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                        >
+                          <span className="min-w-0 truncate">{user.name}</span>
+                        </button>
+                      ) : (
+                        <span className="min-w-0 truncate text-meta font-semibold text-slate-800">{user.name}</span>
+                      )}
                     </div>
                     {person.items.length > 0 && (
                       <ul data-involved-work-list className="mt-0.5 space-y-0.5">

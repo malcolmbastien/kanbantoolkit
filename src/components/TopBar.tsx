@@ -210,7 +210,7 @@ function WideTopBar(props: TopBarProps) {
         aria-label="Kanban Toolkit"
         className={cn(
           'tap flex shrink-0 items-center justify-center gap-2 rounded-md px-1.5 py-0.5 transition',
-          showBoards ? 'bg-surface ring-1 ring-indigo-300' : 'hover:bg-surface',
+          showBoards ? 'bg-surface' : 'hover:bg-surface',
         )}
         title="Workspace home"
       >

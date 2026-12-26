@@ -169,7 +169,7 @@ export function UnownedBadge({ why }: { why: string }) {
 }
 
 /**
- * A card's identity header in the **Soft Tint + Cap** pattern: a full-width 4px saturated cap
+ * A card's identity header in the **Soft Tint + Cap** pattern: a full-width 3px saturated cap
  * over a softly tinted strip (~30px) with the type icon and uppercase label on the left, and the
  * status and priority marks on the right. The name wraps rather than truncating, and a card with
  * no type and no right-hand marks draws no header at all.
@@ -177,7 +177,8 @@ export function UnownedBadge({ why }: { why: string }) {
  * An initiative's kind, an external dependency card's type or kind and a regular card's type all
  * use this one shape; `role` is only the accessible prefix and title. A blocked card gives up the
  * type palette for the blocked rose one: solid-rose-700 cap, rose-100 strip and rose-800 icon and
- * label ink, while keeping the type's glyph and name so its identity is still read.
+ * label ink, while keeping the type's glyph and name so its identity is still read. A selected
+ * card keeps its cap in the selection frame's indigo without adding a marker to the strip.
  */
 export function CardHeader({
   label,
@@ -186,6 +187,7 @@ export function CardHeader({
   role = 'Type',
   right,
   blocked = false,
+  selected = false,
   attrs,
   size = 'full',
 }: {
@@ -195,6 +197,8 @@ export function CardHeader({
   role?: 'Type' | 'Kind'
   right?: ReactNode
   blocked?: boolean
+  /** The card is the current single selection; its cap takes the frame's indigo. */
+  selected?: boolean
   attrs?: Record<string, string>
   /** Summary's strip is tighter than Full's; the cap stays the same. */
   size?: 'full' | 'summary'
@@ -208,8 +212,14 @@ export function CardHeader({
         <span
           aria-hidden
           data-card-type-cap
-          className={cn('block h-1 w-full', blockedTint && 'bg-solid-rose-700')}
-          style={blockedTint ? undefined : { backgroundColor: tokens.cap }}
+          className={cn('block h-[3px] w-full', blockedTint && 'bg-solid-rose-700')}
+          style={
+            selected
+              ? { backgroundColor: 'var(--color-indigo-600)' }
+              : blockedTint
+                ? undefined
+                : { backgroundColor: tokens.cap }
+          }
         />
       )}
       <div
@@ -254,11 +264,11 @@ export function CardHeader({
             </span>
           </span>
         ) : null}
-        {right ? (
+        {right && (
           <span data-card-header-actions className="flex shrink-0 items-center gap-1.5">
             {right}
           </span>
-        ) : null}
+        )}
       </div>
     </div>
   )

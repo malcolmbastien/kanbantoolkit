@@ -203,8 +203,8 @@ task-master list            # terminal 2
   blocked Compact row's blocked accent takes priority over its kind). It is carried through board
   templates and stored on both `board_initiative_types.icon` and `template_initiative_types.icon`;
   it derives nothing.
-- **A card's type is a 4px cap over a soft-tinted header strip.** `cardTypeColors` turns a type
-  or kind colour into a saturated `4px` cap, a pale tinted strip background, a `1px` hairline,
+- **A card's type is a 3px cap over a soft-tinted header strip.** `cardTypeColors` turns a type
+  or kind colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
   and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
   tokens: sky, slate, rose and amber). The strip carries the `15px` icon and `11px` bold uppercase
   name on the left, wrapping rather than truncating. The strip is `28px` high at Full and `24px`
@@ -236,15 +236,21 @@ task-master list            # terminal 2
   and details align to that same edge. The Full card body has `6px` top/bottom padding and a `4px`
   vertical gap: title (`text-title` semibold), parent lineage with the right-aligned dependency
   pill, blocker callout (`px-2 py-1.5`), secondary warnings, and a meta row with tags and sub-task
-  progress at the left and `24px` assignee avatars at `gap-1` (4px, never overlapping) on the
-  right. Its footer is a white hairline band (`border-t border-slate-100`, `pt-1 pb-1`) for due
-  date, link, lane age and Done; the tickable exit-criteria checklist stays below the footer with
-  the same `pt-1 pb-1` padding and a `py-px` row. Summary's title row uses `4px` top and bottom
-  padding so the title sits higher between the header and footer; the Summary footer band is drawn
-  only when it holds a due date, exit criteria or people, so a bare Summary ends at its title row
-  with no empty band. Wide initiative cards use the same tight body and footer spacing and keep
-  their tags and people in the footer band beneath the progress reading. The drawer's own
-  utility-row type chip is separate and stays.
+  progress at the left. Its footer is a white hairline band (`border-t border-slate-100`, `pt-1
+  pb-1`) with due date, lane age and Done on the left, and the external link chip and `24px`
+  assignee avatars at `gap-1` (4px, never overlapping) on the right; the footer is drawn when it
+  holds people alone too, while a meta row holding only tags or progress draws no empty band. A
+  selected card wears a layered indigo overlay frame above its header and footer with a faint
+  indigo wash and a deeper shadow, with the 3px cap beneath taking the frame's indigo so no
+  type-colour sliver shows; there is no inner surface hairline, selection adds no check marker or
+  other element to the header strip, and the frame stays inside the card so a column edge cannot
+  clip it. The tickable exit-criteria checklist
+  stays below the footer with the same `pt-1 pb-1` padding and a `py-px` row. Summary's title row
+  uses `4px` top and bottom padding so the title sits higher between the header and footer; the
+  Summary footer band is drawn only when it holds a due date, exit criteria or people, so a bare
+  Summary ends at its title row with no empty band. Wide initiative cards use the same tight body
+  and footer spacing and keep their tags and people in the footer band beneath the progress
+  reading. The drawer's own utility-row type chip is separate and stays.
 - **A board's lanes are recursive trees, one per flow.** A flow is a record (`BoardFlow`) — id,
   board, kind, name, order — and a lane names its flow (`flowId`). A board has **exactly one
   initiatives flow** and **one or more cards flows**; a lane belongs to exactly one of them. A
@@ -633,8 +639,10 @@ task-master list            # terminal 2
   A completed or archived initiative raises no own warnings; card faces filter `own*` flags so the
   compact face keeps its own due/late-start vocabulary. On initiative cards the people sit in the
   foot beneath the progress reading at Summary and Full alike — a foot with only people is still
-  drawn — so the two densities read the same rows in the same order. At Full, tags sit at the left
-  of the footer band ahead of the other foot facts, and a foot with only tags is still drawn;
+  drawn — so the two densities read the same rows in the same order. Regular cards likewise put
+  their people at the right of the footer band beneath the meta row, alongside a saved external
+  link; their tags and sub-task progress stay in that meta row. At Full, initiative tags sit at the
+  left of the footer band ahead of the other foot facts, and a foot with only tags is still drawn;
   Summary keeps dropping tags.
 - **An error report is about the code, never the workspace.** `POST /api/errors` accepts a
   message, a stack, the path, the view, the build and the browser — not a place's query, which is

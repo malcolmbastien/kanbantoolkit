@@ -1173,6 +1173,65 @@ test('a folded column keeps its stage header when it expands again', async ({ pa
   await expect(header(cardColumn())).toHaveClass(/bg-violet-200/)
 })
 
+test('lane info icons take a stage-offset ink colour', async ({ page }) => {
+  await openBoard(page)
+  // Give each top-level column a policy (and clear the demo WIP limit so Not Started is not white
+  // on a breach header), then check its info icon wears its stage's offset ink.
+  const changed = await page.evaluate((key) => {
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: {
+        flows?: Array<{ id: string; boardId: string; name: string }>
+        lanes?: Array<{
+          id: string
+          boardId: string
+          parentId: string | null
+          flowId: string
+          name: string
+          description?: string
+          wipLimit?: number
+        }>
+      }
+    }
+    const state = parsed.state
+    if (!state?.flows || !state.lanes) return false
+    const flow = state.flows.find((entry) => entry.boardId === 'b-atlas' && entry.name === 'Cards')
+    if (!flow) return false
+    const root = state.lanes.find((lane) => lane.flowId === flow.id && lane.parentId === null)
+    if (!root) return false
+    for (const lane of state.lanes.filter((entry) => entry.flowId === flow!.id && entry.parentId === root.id)) {
+      lane.description = `${lane.name} policy`
+      lane.wipLimit = undefined
+    }
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  }, STORE_KEY)
+  expect(changed).toBe(true)
+  await page.reload()
+  await expect(page.locator('[data-board-toolbar]')).toBeVisible()
+
+  const cards = page.locator('[data-workflow="cards"]').first()
+  const infoFor = (name: string) =>
+    cards
+      .locator('[data-lane-header]')
+      .filter({ has: page.locator('[data-lane-name]', { hasText: new RegExp(`^${name}$`) }) })
+      .first()
+      .getByRole('button', { name: 'Lane info' })
+  for (const [name, tone] of [
+    ['Backlog', 'text-slate-600'],
+    ['Not Started', 'text-blue-700'],
+    ['In Progress', 'text-violet-700'],
+    ['Done', 'text-emerald-700'],
+  ] as const) {
+    const info = infoFor(name)
+    await expect(info, `${name} info control`).toBeVisible()
+    await expect(info).toHaveClass(new RegExp(tone))
+  }
+  // A nested cell in a stage also takes that stage's offset ink.
+  await expect(infoFor('Test')).toHaveClass(/text-violet-700/)
+})
+
 test('the fold and policy controls have usable hit targets', async ({ page }) => {
   await openBoard(page)
   const size = async (locator: ReturnType<typeof page.locator>) => {

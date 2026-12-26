@@ -711,9 +711,17 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       : multi
         ? 'z-10 outline-2 outline-solid outline-offset-[-2px] outline-indigo-600 shadow-md'
         : selected
-          ? 'z-10 outline-[3px] outline-solid outline-offset-[-3px] outline-indigo-600 shadow-lg'
+          ? 'z-10 border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]'
           : '',
   )
+  const selectedFocus = Boolean(selected && !boundary && !multi)
+  const selectedWash = selectedFocus ? (
+    <span
+      data-card-selected-wash
+      aria-hidden
+      className="pointer-events-none absolute inset-0 z-30 rounded-[7px] bg-indigo-500/[0.06] shadow-[inset_0_0_0_2px_var(--color-indigo-600)]"
+    />
+  ) : null
   // A blockage is the loudest fact a card can carry, so it is the one card with a rose edge all
   // the way round. A one-sided bar on a rounded box is a decoration idiom; a full edge is the
   // state, and the callout says why.
@@ -1055,6 +1063,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             icon={'icon' in summaryIdentity ? summaryIdentity.icon : undefined}
             role={summaryIdentity.role}
             blocked={blocked}
+            selected={selectedFocus}
             right={summaryHeaderRight}
             attrs={{ 'data-card-type-band': '' }}
             size="summary"
@@ -1107,6 +1116,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           </div>
         )}
         {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
+        {selectedWash}
       </div>
     )
   }
@@ -1267,6 +1277,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           </span>
         )}
         {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
+        {selectedWash}
         {hoverLayer()}
       </div>
     )
@@ -1350,6 +1361,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           />
         )}
         {multi && <span className="pointer-events-none absolute inset-0 rounded-[4px] bg-indigo-500/20" aria-hidden />}
+        {selectedWash}
 
         {hoverLayer()}
       </div>
@@ -1499,6 +1511,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             icon={kind.icon}
             role="Kind"
             blocked={blocked}
+            selected={selectedFocus}
             right={wideHeaderRight}
           />
         )}
@@ -1599,13 +1612,18 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <TagChips tags={tags} />
               <DueChip item={item} complete={complete} className={FOOT_CHIP} />
-              <ExternalLinkChip item={item} disabled={inert} />
               {summary.done && <DoneStamp />}
             </div>
-            <CardPeople people={assignees} />
+            {(hasExternalLink(item) || assignees.length > 0) && (
+              <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1.5">
+                <ExternalLinkChip item={item} disabled={inert} />
+                <CardPeople people={assignees} />
+              </div>
+            )}
           </div>
         )}
-      </div>
+      {selectedWash}
+    </div>
     )
   }
 
@@ -1660,7 +1678,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     </>
   ) : undefined
   const hasDependencyDoor = showConnections && Boolean(complete ? 0 : openDependencies)
-  const hasMetaRow = Boolean(tags?.length) || checklistTotal > 0 || assignees.length > 0
+  const hasMetaRow = Boolean(tags?.length) || checklistTotal > 0
 
   return (
     <div
@@ -1713,7 +1731,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       )}
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* The Soft Tint + Cap type header: a 4px cap over the tinted strip, with the status and
+        {/* The Soft Tint + Cap type header: a 3px cap over the tinted strip, with the status and
             priority marks at the right. A type None card with marks gets a bare header row so
             its priority still sits at the top-right; with neither it starts at the title. */}
         {type.id !== NONE_TYPE_ID ? (
@@ -1723,6 +1741,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             icon={type.icon}
             role="Type"
             blocked={blocked}
+            selected={selectedFocus}
             right={headerRight}
             attrs={{ 'data-card-type-band': '' }}
           />
@@ -1765,14 +1784,13 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           )}
 
           {hasMetaRow && (
-            <div data-card-meta-row className="flex items-center justify-between gap-2">
+            <div data-card-meta-row className="flex items-center gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <TagChips tags={tags} />
                 {checklistTotal > 0 && (
                   <ChecklistPill done={checklistDone} total={checklistTotal} pct={checklistPct} />
                 )}
               </div>
-              <CardPeople people={assignees} />
             </div>
           )}
         </div>
@@ -1805,6 +1823,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         )}
       </div>
       {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
+      {selectedWash}
     </div>
   )
 }

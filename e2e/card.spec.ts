@@ -38,7 +38,7 @@ async function face(page: import('@playwright/test').Page, id: string) {
   })
 }
 
-test('the roll-up sits under the title, the meta row keeps progress and people, and the foot keeps its facts', async ({ page }) => {
+test('the roll-up sits under the title, the meta row keeps progress, and the foot keeps its facts and people', async ({ page }) => {
   await openBoard(page)
 
   // The seeded card that has all of them: a parent, sub-tasks, a lane age and an assignee.
@@ -54,9 +54,13 @@ test('the roll-up sits under the title, the meta row keeps progress and people, 
   // …and nothing on it is a control.
   expect(shape.control, 'the roll-up holds nothing to press').toBeNull()
 
-  // Sub-task progress and people share the meta row; the lane age stays in the footer beneath it.
-  expect(Math.abs(shape.subtasks!.top - shape.people!.top), 'progress and people share a row').toBeLessThanOrEqual(8)
+  // Sub-task progress sits in the meta row; people and the lane age share the footer beneath it.
+  expect(shape.meta).not.toBeNull()
   expect(shape.age!.top, 'the foot sits below the meta row').toBeGreaterThanOrEqual(shape.meta!.bottom)
+  expect(shape.people!.top, 'people sit in the footer cell below the meta row').toBeGreaterThanOrEqual(shape.meta!.bottom)
+  expect(Math.abs(shape.people!.top - shape.age!.top), 'people and lane age share the footer row').toBeLessThanOrEqual(8)
+  await expect(page.locator('[data-card-id="st-signup-rebuild"] [data-card-meta-row] [data-card-people]')).toHaveCount(0)
+  await expect(page.locator('[data-card-id="st-signup-rebuild"] [data-card-footer] [data-card-people]')).toBeVisible()
   expect(shape.rollup!.bottom, 'the roll-up stays above the meta row').toBeLessThanOrEqual(shape.meta!.top)
 })
 
@@ -93,6 +97,40 @@ test('tags sit at the left of the Full card’s meta row', async ({ page }) => {
   const initiative = page.locator('[data-workflow="initiatives"] [data-card-id="init-identity"]')
   await expect(initiative.locator('[data-card-footer] [title="Tag: security"]')).toBeVisible()
   await expect(initiative.locator('[title="Tag: security"]')).toHaveCount(1)
+})
+
+test('a saved URL sits at the right of the card footer, beside the people', async ({ page }) => {
+  await openBoard(page)
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: { items?: Array<{ id: string; externalLabel?: string; externalUrl?: string }> }
+    }
+    const card = parsed.state?.items?.find((item) => item.id === 'st-signup-rebuild')
+    if (!card) return false
+    card.externalLabel = 'SIGNUP-12'
+    card.externalUrl = 'https://spec.example.com/signup'
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  const footer = card.locator('[data-card-footer]')
+  const link = footer.locator('a[href="https://spec.example.com/signup"]')
+  await expect(link).toBeVisible()
+  await expect(link).toContainText('SIGNUP-12')
+
+  const box = async (locator: typeof footer) => (await locator.boundingBox())!
+  const footerBox = await box(footer)
+  const linkBox = await box(link)
+  const peopleBox = await box(footer.locator('[data-card-people]'))
+  expect(linkBox.x, 'the link sits in the right half of the footer').toBeGreaterThan(footerBox.x + footerBox.width / 2)
+  expect(linkBox.x + linkBox.width, 'the link stays inside the card').toBeLessThanOrEqual(footerBox.x + footerBox.width + 1)
+  expect(peopleBox.x, 'people remain the rightmost foot item').toBeGreaterThanOrEqual(linkBox.x + linkBox.width)
 })
 
 test('sub-tasks are the first fact in the Full card’s meta row', async ({ page }) => {
@@ -253,7 +291,7 @@ test('a card type wears its soft tint and cap, and never truncates its name', as
   // The blocked demo card gives its cap, icon and label ink to the blocked rose palette, while
   // keeping the type's glyph and name on one line.
   const story = await tokens('st-enterprise-sso')
-  expect(story.capHeight).toBe(4)
+  expect(story.capHeight).toBe(3)
   expect(story.capColor).not.toBe('rgb(2, 132, 199)')
   expect(story.textColor).not.toBe('rgb(12, 74, 110)')
   expect(story.iconColor).not.toBe('rgb(3, 105, 161)')
@@ -267,7 +305,7 @@ test('a card type wears its soft tint and cap, and never truncates its name', as
   expect(story.labelScroll, 'the type name is not clipped or ellipsized').toBeLessThanOrEqual(Math.ceil(story.labelWidth) + 1)
 
   const typicalStory = await tokens('st-signup-rebuild')
-  expect(typicalStory.capHeight).toBe(4)
+  expect(typicalStory.capHeight).toBe(3)
   expect(typicalStory.capColor).toBe('rgb(2, 132, 199)')
   expect(typicalStory.headerColor).toBe('rgb(240, 249, 255)')
   expect(typicalStory.borderColor).toBe('rgb(224, 242, 254)')
@@ -365,11 +403,11 @@ test('the Full card header is compact and the Summary header is tighter still', 
       const cap = el.querySelector('[data-card-type-cap]')!.getBoundingClientRect()
       return { cap: Math.round(cap.height), strip: Math.round(strip.height), header: Math.round(header.height) }
     })
-  expect(await measure()).toEqual({ cap: 4, strip: 28, header: 32 })
+  expect(await measure()).toEqual({ cap: 3, strip: 28, header: 31 })
 
   await page.getByRole('radio', { name: 'Summary' }).click()
   await expect(card).toHaveAttribute('data-card-detail', 'summary')
-  expect(await measure()).toEqual({ cap: 4, strip: 24, header: 28 })
+  expect(await measure()).toEqual({ cap: 3, strip: 24, header: 27 })
 })
 
 test('Full spacing is tight, and the Summary title sits higher between header and footer', async ({ page }) => {
@@ -421,17 +459,40 @@ test('Full spacing is tight, and the Summary title sits higher between header an
   expect(summaryFooterStyle).toEqual({ left: '6px', right: '6px' })
 })
 
-test('the selected card outline sits inside the card, so a column edge cannot cut it', async ({ page }) => {
+test('the selected card wears a layered frame above its header without adding a check marker', async ({ page }) => {
   await openBoard(page)
   const card = page.locator('[data-card-id="st-usage-billing"]')
+  const strip = card.locator('[data-card-type-strip]')
+  const typeIcon = strip.locator('[data-type-icon]').first()
+  const leftBefore = (await typeIcon.boundingBox())!.x - (await strip.boundingBox())!.x
+
   await card.click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
 
-  const outline = await card.evaluate((el) => {
+  await expect(card.locator('[data-card-selected-marker]')).toHaveCount(0)
+  const wash = card.locator('[data-card-selected-wash]')
+  await expect(wash).toBeVisible()
+  await expect(card).toHaveClass(/border-indigo-600/)
+
+  // The frame is an overlay above the header and footer, so those bands cannot cut it off.
+  const frame = await wash.evaluate((el) => {
     const style = getComputedStyle(el)
-    return { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset }
+    return { shadow: style.boxShadow, z: Number(style.zIndex) }
   })
-  expect(outline).toEqual({ style: 'solid', width: '3px', offset: '-3px' })
+  expect(frame.shadow, 'the inset indigo frame has no inner surface hairline').toContain('0px 0px 0px 2px inset')
+  expect(frame.shadow, 'no inner surface band is drawn inside the frame').not.toContain('0px 0px 0px 3px inset')
+  expect(await card.locator('[data-card-type-cap]').evaluate((el) => el.getBoundingClientRect().height)).toBe(3)
+  expect(frame.z).toBeGreaterThanOrEqual(30)
+  const rootShadow = await card.evaluate((el) => getComputedStyle(el).boxShadow)
+  expect(rootShadow).toContain('rgba(79, 70, 229, 0.5)')
+  // The cap under the frame takes the frame's indigo, so no type-colour sliver can show at edges.
+  const capUnderFrame = await card.locator('[data-card-type-cap]').evaluate((el) => getComputedStyle(el).backgroundColor)
+  const frameColor = await card.evaluate((el) => getComputedStyle(el).borderColor)
+  expect(capUnderFrame).toBe(frameColor)
+
+  // Selection adds no element to the strip, so the type icon keeps its place.
+  const leftAfter = (await typeIcon.boundingBox())!.x - (await strip.boundingBox())!.x
+  expect(Math.abs(leftAfter - leftBefore), 'the type icon does not move').toBeLessThanOrEqual(1)
 })
 
 test('a card of type None puts its warning badges on one row, not two', async ({ page }) => {

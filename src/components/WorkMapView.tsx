@@ -13,10 +13,12 @@ import {
   type WorkMapWorkNode,
 } from '@/domain/workMap'
 import { layoutWorkMap, workMapEdgePath } from '@/domain/workMapLayout'
+import { buildBoardModel } from '@/domain/boardModel'
 import { cn } from '@/lib/utils'
 import { useCoarsePointer, usePhone } from '@/lib/viewport'
 import { useStore } from '@/store'
 import { PersonAvatar } from './PersonAvatar'
+import { InitiativeInvolvement } from './item-panel/InitiativeInvolvement'
 
 const MIN_SCALE = 0.35
 const MAX_SCALE = 2.5
@@ -39,6 +41,7 @@ export function WorkMapView({ boardId }: { boardId: string }) {
   const boards = useStore((s) => s.boards)
   const items = useStore((s) => s.items)
   const edges = useStore((s) => s.edges)
+  const links = useStore((s) => s.links)
   const placements = useStore((s) => s.placements)
   const lanes = useStore((s) => s.lanes)
   const issueTypes = useStore((s) => s.issueTypes)
@@ -51,6 +54,7 @@ export function WorkMapView({ boardId }: { boardId: string }) {
     [boardId, items, edges, placements, lanes, issueTypes, users],
   )
   const layout = useMemo(() => layoutWorkMap(map), [map])
+  const graph = useMemo(() => ({ items, edges, links, placements, lanes }), [items, edges, links, placements, lanes])
 
   const [view, setView] = useState<'map' | 'list'>(() => (phone ? 'list' : 'map'))
   const [query, setQuery] = useState('')
@@ -122,7 +126,7 @@ export function WorkMapView({ boardId }: { boardId: string }) {
             <h2 className="mt-0.5 text-heading font-semibold tracking-tight text-slate-900">Who’s working on what?</h2>
             <p className="mt-1 max-w-2xl text-meta leading-snug text-slate-600">
               The team’s live initiatives and the people working on them — directly assigned, or through the cards
-              that roll up beneath them. Cards stay on the board.
+              that roll up beneath them.
             </p>
           </div>
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
@@ -204,7 +208,7 @@ export function WorkMapView({ boardId }: { boardId: string }) {
           {map.edges.length === 1 ? 'connection' : 'connections'}
         </span>
         <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-slate-200 bg-surface px-2 py-0.5 text-slate-600">
-          <Lock size={11} aria-hidden /> Read-only · derived live
+          <Lock size={11} aria-hidden /> Read-only
         </span>
       </div>
 
@@ -254,9 +258,10 @@ export function WorkMapView({ boardId }: { boardId: string }) {
             <WorkInspector
               work={selectedWork}
               map={map}
+              graph={graph}
+              users={users}
               onSelect={select}
               onOpenInitiative={(itemId) => openItem(itemId, boardId)}
-              selectedId={selectedId}
             />
           ) : selectedPerson ? (
             <PersonInspector person={selectedPerson} map={map} onSelect={select} selectedId={selectedId} />
@@ -286,10 +291,6 @@ export function WorkMapView({ boardId }: { boardId: string }) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 text-micro leading-snug text-slate-600">
-                People appear when they are assigned to an initiative or to a live card that rolls up to one. A card with
-                no initiative parent is left off this map.
-              </p>
             </div>
           )}
         </aside>
@@ -309,17 +310,20 @@ function stageWord(stage: WorkMapWorkNode['stage']) {
 function WorkInspector({
   work,
   map,
+  graph,
+  users,
   onSelect,
   onOpenInitiative,
-  selectedId,
 }: {
   work: WorkMapWorkNode
   map: ReturnType<typeof buildWorkMap>
+  graph: Parameters<typeof buildBoardModel>[0]
+  users: Parameters<typeof InitiativeInvolvement>[0]['users']
   onSelect: (id: string) => void
   onOpenInitiative: (itemId: string) => void
-  selectedId: string | null
 }) {
-  const people = peopleOnWork(map, work.id)
+  const model = useMemo(() => buildBoardModel(graph), [graph])
+  const selectable = useMemo(() => new Set(map.people.map((person) => person.personId)), [map.people])
   return (
     <div>
       <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">Selected initiative</p>
@@ -339,41 +343,17 @@ function WorkInspector({
           <PanelRight size={13} aria-hidden /> Open initiative
         </button>
       </div>
-      <h4 className="mt-4 text-micro font-semibold uppercase tracking-wide text-slate-600">
-        People on this initiative <span className="ml-1 rounded-full bg-slate-100 px-1.5 font-semibold tabular-nums">{people.length}</span>
-      </h4>
-      {people.length === 0 ? (
-        <p className="mt-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-meta text-slate-600">
-          Nobody is assigned to this initiative or its cards yet.
-        </p>
-      ) : (
-        <ul className="mt-2 space-y-1">
-          {people.map((person) => (
-            <li key={person.id}>
-              <button
-                type="button"
-                data-inspector-person={person.personId}
-                onClick={() => onSelect(person.id)}
-                title={`Select ${person.name}`}
-                aria-pressed={selectedId === person.id}
-                className={cn(
-                  'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
-                  selectedId === person.id
-                    ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
-                    : 'border-slate-200 bg-surface text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40',
-                )}
-              >
-                <PersonAvatar user={personUser(person)} gone={person.gone} small />
-                <span className="min-w-0 flex-1 truncate font-medium">{person.name}</span>
-                <span className="shrink-0 text-micro text-slate-600">
-                  {person.workNodeIds.length} {person.workNodeIds.length === 1 ? 'initiative' : 'initiatives'}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-4 text-micro leading-snug text-slate-600">Read-only map. Open initiative to read or change it in its full drawer.</p>
+      <div data-workmap-involved className="mt-4">
+        <InitiativeInvolvement
+          itemId={work.itemId}
+          graph={graph}
+          users={users}
+          model={model}
+          headingLevel="h4"
+          onSelectPerson={(personId) => onSelect(`person:${personId}`)}
+          selectablePersonIds={selectable}
+        />
+      </div>
     </div>
   )
 }

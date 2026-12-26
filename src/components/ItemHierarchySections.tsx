@@ -15,18 +15,20 @@ export function Section({
   count,
   aside,
   action,
+  headingLevel: Heading = 'h3',
   children,
 }: {
   label: string
   count?: number
   aside?: React.ReactNode
   action?: React.ReactNode
+  headingLevel?: 'h2' | 'h3' | 'h4'
   children: React.ReactNode
 }) {
   return (
     <section className="space-y-2">
       <div className="flex min-h-6 items-center gap-2">
-        <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-600">{label}</h3>
+        <Heading className="text-micro font-semibold uppercase tracking-wide text-slate-600">{label}</Heading>
         {count !== undefined && count > 0 && (
           <span className="rounded-full bg-slate-100 px-1.5 text-micro font-semibold tabular-nums text-slate-600">{count}</span>
         )}

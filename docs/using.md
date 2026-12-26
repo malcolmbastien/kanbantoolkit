@@ -290,7 +290,7 @@ warns: its **N/limit** counts the initiatives whose rollup put them there, and n
 
 A cell can also list **exit criteria** — the steps an item must complete before it moves forward. In
 **Edit layout**, open the cell's **Column properties** and add, rename or remove criteria. The cell's info icon
-shows its own policy and, below it, a new **Exit criteria** section listing its own criteria. A
+is tinted with its column stage's offset ink and shows its own policy and, below it, a new **Exit criteria** section listing its own criteria. A
 subcolumn that only inherits a parent's criteria gets no info icon of its own and does not repeat
 the parent's list in its tooltip. A card in that cell shows all applicable criteria under **Exit
 criteria** in its drawer; tick each one as it is done. A parent lane's criteria are inherited by
@@ -349,7 +349,7 @@ palette — for the full sheet, grouped by where each key works.
 
 ## A card
 
-On Full and Summary a card's type sits in a `4px` coloured cap over a soft-tinted header strip,
+On Full and Summary a card's type sits in a `3px` coloured cap over a soft-tinted header strip,
 with its icon and uppercase name on the left and its status and priority marks on the right, so a
 long type name is never clipped. Every card face insets its header, priority marks, title and
 details 6px from its left and right edges. A **Blocked** card gives up its type colours and takes
@@ -545,8 +545,10 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   appear. Choose **Map** to see people and initiatives as connected nodes, or **List** for the same
   reading grouped by initiative (the default on a phone). Use the search field to light a person
   or initiative and their links, select a node to read its inspector, and clear the selection with
-  Escape or a click on empty map space. With an initiative selected, **Open initiative** opens its
-  full item drawer beside the map. The map pans by left- or right-button dragging, including a
+  Escape or a click on empty map space. An initiative's inspector shows **Everyone involved** like
+  the Relationships tab — each person with the work they carry beneath them, and unassigned leaf
+  work at the end. With an initiative selected, **Open initiative** opens its full item drawer
+  beside the map. The map pans by left- or right-button dragging, including a
   right-button drag started over a node, and zooms by wheel, pinch or the zoom and Fit map controls. The view is read-only and derived live; nothing is saved there. Program and
   portfolio boards do not offer it.
 - **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
@@ -605,10 +607,10 @@ toolbar.
 
 To move a card, **press and hold** it for a moment: it lifts. Drag it to the cell you want, or hold it at the
 edge of the flow and the board pages to the next column; hold it at the top or bottom
-of the board and the board scrolls. Every top-level column keeps its stage-tinted header. A nested
-split container wears a slightly deeper tint of that stage, a layout glyph and a no-drop cursor, so
-it reads as a group rather than a drop target; the leaf cells inside splits keep the plain solid
-cell header and take the card. Let go to drop it. A press that you let go without moving opens the
+of the board and the board scrolls. Every top-level column keeps its stage-tinted header. A split
+container — top-level or nested — shares that stage tint, a layout glyph and a no-drop cursor, so it
+reads as a group rather than a drop target; the leaf cells inside splits keep the plain solid cell
+header and take the card. Let go to drop it. A press that you let go without moving opens the
 card's menu instead, and a swipe that starts on a card scrolls the board and lifts nothing. If you would
 rather not drag, the card's menu has **Move to**, which lists every column the card can go to, and the
 card panel has a **Column** control beside **Status** on every device. A mouse still drags after a few
@@ -636,7 +638,8 @@ top, above every cards flow. A team's template also carries its **initiative kin
 icon included — so a board made from it starts with the same labels. **Edit** opens the design as a draft: **Save** keeps it,
 and **Cancel** (or closing the dialog) reverts to what was there. The app ships a collection: **Basic Kanban**, **Personal
 Kanban**, **Scrumban**, **Shape Up**, **Incident Response**, **Design Sprint**, **Feature Flow**,
-**Scrum** and **Upstream Kanban** (discovery and delivery as the four stages of one flow). A template is used from the **Templates**
+**Scrum**, **Upstream Kanban** (discovery and delivery as the four stages of one flow), **Marketing**,
+**Sales Pipeline**, **Hiring** and **Onboarding**. A template is used from the **Templates**
 tab — **Use template** on its card, or the same button in its preview — so the new-board dialog itself
 asks only for a name and a board type.
 

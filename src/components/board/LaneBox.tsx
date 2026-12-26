@@ -617,7 +617,6 @@ export function LaneBox({
     // A limit is an alarm, so at/over keeps its tinted pill; a top-level stage column wears its
     // stage tint and a white count; a nested cell keeps the quiet white count.
     const stageTone = Boolean(stage) && (top || !isLeafCell)
-    const groupCell = Boolean(stage) && !isLeafCell && !top
     const pill = over
       ? WIP_PILL.over
       : at
@@ -634,6 +633,13 @@ export function LaneBox({
         ? STAGE_COLUMN[stage].fold
         : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
     const groupTone = darkHeader ? 'text-white/80' : stageTone && stage ? STAGE_COLUMN[stage].fold.split(' ')[0] : 'text-slate-500'
+    const infoTone = darkHeader
+      ? 'text-white hover:bg-white/20'
+      : collapsed
+        ? 'text-slate-500 hover:bg-slate-200'
+        : stage
+          ? STAGE_COLUMN[stage].info
+          : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
     // A top-level column is in capitals one type step up; a cell of a split stays at micro in normal case.
     const titleType = top ? LANE_TITLE : LANE_SUBTITLE
     return (
@@ -654,13 +660,11 @@ export function LaneBox({
               // header and only adds the quiet band along its top.
               over
               ? OVER_HEAD
-              : groupCell && stage
-                ? STAGE_COLUMN[stage].groupHeader
-                : stageTone && stage
-                  ? STAGE_COLUMN[stage].header
-                  : top
-                    ? 'bg-surface/60 text-slate-700'
-                    : 'border border-slate-200 bg-surface/75 text-slate-700',
+              : stageTone && stage
+                ? STAGE_COLUMN[stage].header
+                : top
+                  ? 'bg-surface/60 text-slate-700'
+                  : 'border border-slate-200 bg-surface/75 text-slate-700',
           ctx.drag.itemId && !isLeafCell && 'cursor-not-allowed',
         )}
       >
@@ -768,7 +772,7 @@ export function LaneBox({
             )}
             {(lane.description || (lane.exitCriteria?.length ?? 0) > 0) && (
               <span className={cn('contents', roomy, denseControls)}>
-                <LaneInfo policy={lane.description} criteria={lane.exitCriteria} onDark={darkHeader} />
+                <LaneInfo policy={lane.description} criteria={lane.exitCriteria} tone={infoTone} />
               </span>
             )}
             {editMode && !isRoot && (

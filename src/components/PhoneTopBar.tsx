@@ -99,7 +99,7 @@ export function PhoneTopBar(props: TopBarProps) {
           onClick={onGoToBoards}
           aria-label="Kanban Toolkit"
           title="Workspace home"
-          className={cn(ICON_BUTTON, (showBoards || showToday || showFiles || showAdmin) && 'bg-surface ring-1 ring-indigo-300')}
+          className={cn(ICON_BUTTON, (showBoards || showToday || showFiles || showAdmin) && 'bg-surface')}
         >
           <BrandMark className="h-7 w-7" />
         </button>

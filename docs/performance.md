@@ -6,12 +6,13 @@ is measured, how, and the decisions that follow.
 ## What is gated
 
 - **The first download.** `npm run size` reads Vite's manifest, follows the entry's static
-  imports, and fails above **222 KB** compressed. It also names the largest dynamic chunks, so a
+  imports, and fails above **224 KB** compressed. It also names the largest dynamic chunks, so a
   screen that quietly doubles is visible without becoming a second ceiling. The measured first
   download fell from **226.4 KB** to **220.2 KB** after the connections overlay, column-properties
-  popover and stress-board generator were split off the entry path, and later board affordances
-  took it to **222.0 KB** (the Work map is a lazy 39 KB chunk). A raise is a deliberate edit to the comment in
-  `scripts/bundle-size.mjs`, with a reason.
+  popover and stress-board generator were split off the entry path; later board affordances took
+  it to **222.0 KB**, and the built-in Marketing, Sales Pipeline, Hiring and Onboarding templates
+  took it to **223.4 KB** (the Work map is a lazy chunk). A raise is a deliberate edit to the
+  comment in `scripts/bundle-size.mjs`, with a reason.
 - **A 1,000-card board.** `e2e/detail.spec.ts` loads the stress board at Mini and expects more than
   800 tiles to draw without windowing. It is a usability floor, not a timing benchmark.
 

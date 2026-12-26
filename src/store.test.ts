@@ -891,7 +891,7 @@ describe('store actions', () => {
 
     // Older state simply has no collection; the migration supplies the built-ins.
     const migrated = migrateState({ boards: [] }) as { boardTemplates: { id: string }[] }
-    expect(migrated.boardTemplates.map((t) => t.id)).toEqual(['tpl-feature-flow', 'tpl-scrum', 'tpl-upstream-kanban', 'tpl-basic-kanban', 'tpl-personal-kanban', 'tpl-scrumban', 'tpl-shape-up', 'tpl-incident-response', 'tpl-design-sprint'])
+    expect(migrated.boardTemplates.map((t) => t.id)).toEqual(['tpl-feature-flow', 'tpl-scrum', 'tpl-upstream-kanban', 'tpl-basic-kanban', 'tpl-personal-kanban', 'tpl-scrumban', 'tpl-shape-up', 'tpl-incident-response', 'tpl-design-sprint', 'tpl-marketing', 'tpl-sales-pipeline', 'tpl-hiring', 'tpl-onboarding'])
   })
 
   it('the migration adds built-in templates without duplicating them', () => {
@@ -915,8 +915,12 @@ describe('store actions', () => {
       'tpl-basic-kanban',
       'tpl-design-sprint',
       'tpl-feature-flow',
+      'tpl-hiring',
       'tpl-incident-response',
+      'tpl-marketing',
+      'tpl-onboarding',
       'tpl-personal-kanban',
+      'tpl-sales-pipeline',
       'tpl-scrum',
       'tpl-scrumban',
       'tpl-shape-up',
