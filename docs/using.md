@@ -198,8 +198,8 @@ stage is the team's. **Edit layout** splits a column into cells, renames them, a
 one. Every editable lane header carries two controls, **Layout options** then **Column
 properties**: Layout options opens its structural actions — split this cell into columns or rows,
 add a column or row to a split, flip columns ↔ rows, move, insert a sibling after, duplicate, and
-**Remove lane** in the danger treatment — while Column properties opens its name, WIP limit, kind,
-policy and exit criteria. Typed top-level columns stay fixed in place, so their layout menu offers
+**Remove lane** in the danger treatment — while Column properties opens its name, WIP limit and
+Kind side by side (the kind choices are simply **Active** and **Queue**), policy and exit criteria. Typed top-level columns stay fixed in place, so their layout menu offers
 only split, add and flip. The amber **edit mode** badge sits in the middle of the secondary bar. **Save** stays disabled until the design actually differs from the board it was drafted from —
 changing a name back disables it again — so **Cancel** is the only way out of an untouched edit. A lane is removed only while it is **empty**: deleting a column never moves a card, and a split
 whose remaining cell holds cards is left as it is rather than folded over them. Removing an empty

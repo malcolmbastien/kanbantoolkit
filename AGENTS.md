@@ -259,8 +259,9 @@ task-master list            # terminal 2
   only in **edit mode**. On every editable lane header those controls are just two, **Layout
   options** then **Column properties**: Layout options opens a menu holding every structural
   action the lane allows (split, add, flip, move, insert, duplicate, remove), with Remove lane in
-  the danger treatment, and Column properties opens the lane's settings popover (name, WIP limit,
-  kind, policy, exit criteria). Cards flows, the initiatives flow and the template editor share
+  the danger treatment, and Column properties opens the lane's settings popover (name, WIP limit
+  and Kind on one row, policy, exit criteria), with the kind options simply **Active** and
+  **Queue**. Cards flows, the initiatives flow and the template editor share
   that one component; edit-mode headers keep the read-mode height and centring. A top-level
   column name is `text-meta` in capitals, a step above the `text-micro` sub-columns; workflow
   headers use `text-title`, clearly above the top-level columns. **A workflow row

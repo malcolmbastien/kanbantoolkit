@@ -126,11 +126,19 @@ test('a saved URL sits at the right of the card footer, beside the people', asyn
 
   const box = async (locator: typeof footer) => (await locator.boundingBox())!
   const footerBox = await box(footer)
+  const factsBox = await box(footer.locator(':scope > div').first())
+  const endBox = await box(footer.locator('[data-card-footer-end]'))
   const linkBox = await box(link)
   const peopleBox = await box(footer.locator('[data-card-people]'))
-  expect(linkBox.x, 'the link sits in the right half of the footer').toBeGreaterThan(footerBox.x + footerBox.width / 2)
+  expect(factsBox.x, 'the due date and age stay on the left').toBeLessThan(footerBox.x + footerBox.width / 2)
+  expect(linkBox.x, 'the link follows the left facts').toBeGreaterThanOrEqual(factsBox.x + factsBox.width)
   expect(linkBox.x + linkBox.width, 'the link stays inside the card').toBeLessThanOrEqual(footerBox.x + footerBox.width + 1)
   expect(peopleBox.x, 'people remain the rightmost foot item').toBeGreaterThanOrEqual(linkBox.x + linkBox.width)
+  // The link and people form one right-aligned group, so a longer link label may extend past the
+  // footer's midpoint while the group itself stays flush with the card's right padding.
+  const rightGap = footerBox.x + footerBox.width - (endBox.x + endBox.width)
+  expect(rightGap, 'the link and people sit flush with the footer right edge').toBeGreaterThanOrEqual(0)
+  expect(rightGap, 'the group keeps the footer right padding').toBeLessThanOrEqual(8)
 })
 
 test('sub-tasks are the first fact in the Full card’s meta row', async ({ page }) => {

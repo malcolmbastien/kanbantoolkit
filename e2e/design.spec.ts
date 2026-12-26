@@ -719,6 +719,12 @@ test('column properties holds fields and layout options holds the structure', as
   await expect(properties.locator('#lane-name')).toBeVisible()
   await expect(properties.locator('#lane-wip')).toBeVisible()
   await expect(properties.locator('#lane-kind')).toBeVisible()
+  // WIP limit and Kind share one row, and the kind options are named without extra description.
+  const wipBox = (await properties.locator('#lane-wip').boundingBox())!
+  const kindBox = (await properties.locator('#lane-kind').boundingBox())!
+  expect(Math.abs(wipBox.y - kindBox.y), 'WIP limit and Kind share a row').toBeLessThanOrEqual(1)
+  expect(kindBox.x, 'Kind sits beside WIP limit').toBeGreaterThan(wipBox.x + wipBox.width)
+  await expect(properties.locator('#lane-kind option')).toHaveText(['Active', 'Queue'])
   await expect(properties.locator('#lane-policy')).toBeVisible()
   await expect(properties.getByText('Exit criteria', { exact: true })).toBeVisible()
   await expect(properties.getByRole('button', { name: 'Remove lane' })).toHaveCount(0)

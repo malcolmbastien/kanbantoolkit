@@ -32,7 +32,7 @@ interface LaneSettingsProps {
 }
 
 /**
- * The column properties popover: name, WIP limit, kind, policy and exit criteria.
+ * The column properties popover: name, WIP limit and kind side by side, policy and exit criteria.
  * Fields commit on blur / Enter; it closes on Escape, a click away, or Done. Structural actions
  * — including removing the lane — live in the lane's Layout options menu instead.
  */
@@ -144,41 +144,45 @@ export function LaneSettings({
         </div>
       )}
 
-      {!wipHidden && (
-        <div>
-          <label className={label} htmlFor="lane-wip">
-            WIP limit
-          </label>
-          <input
-            id="lane-wip"
-            type="number"
-            min={0}
-            value={wip}
-            onChange={(e) => {
-              setWipDraft(e.target.value)
-              const v = e.target.value.trim()
-              setWip(v === '' ? undefined : Math.max(0, Math.floor(Number(v) || 0)))
-            }}
-            placeholder="none"
-            className={`${field} w-20`}
-          />
-        </div>
-      )}
+      {(!wipHidden || setKind) && (
+        <div className="flex items-start gap-2">
+          {!wipHidden && (
+            <div className="w-20 shrink-0">
+              <label className={label} htmlFor="lane-wip">
+                WIP limit
+              </label>
+              <input
+                id="lane-wip"
+                type="number"
+                min={0}
+                value={wip}
+                onChange={(e) => {
+                  setWipDraft(e.target.value)
+                  const v = e.target.value.trim()
+                  setWip(v === '' ? undefined : Math.max(0, Math.floor(Number(v) || 0)))
+                }}
+                placeholder="none"
+                className={field}
+              />
+            </div>
+          )}
 
-      {setKind && (
-        <div>
-          <label className={label} htmlFor="lane-kind">
-            Kind
-          </label>
-          <select
-            id="lane-kind"
-            value={effectiveKind ?? lane.kind ?? 'active'}
-            onChange={(e) => setKind(e.target.value as LaneKind)}
-            className={field}
-          >
-            <option value="active">Active — work is done here</option>
-            <option value="queue">Queue — work waits here</option>
-          </select>
+          {setKind && (
+            <div className="min-w-0 flex-1">
+              <label className={label} htmlFor="lane-kind">
+                Kind
+              </label>
+              <select
+                id="lane-kind"
+                value={effectiveKind ?? lane.kind ?? 'active'}
+                onChange={(e) => setKind(e.target.value as LaneKind)}
+                className={field}
+              >
+                <option value="active">Active</option>
+                <option value="queue">Queue</option>
+              </select>
+            </div>
+          )}
         </div>
       )}
 
