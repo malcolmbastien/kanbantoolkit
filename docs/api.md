@@ -199,8 +199,8 @@ labels (`None`, `Initiative`) are the app's and are refused when the document fo
 How long finished work stays on a board is **not** in this document: it is the product's constant
 (`AUTO_ARCHIVE_DAYS`, seven days), not a word the workspace chooses.
 
-`savedFilters` and `collapsedLanes` are **not** in the document. They are one device's view and stay
-in that browser.
+`savedFilters` (saved views), the per-board reading choices and `collapsedLanes` are **not** in the
+document. They are one device's view and stay in that browser.
 
 ### Writing an item
 

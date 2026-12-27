@@ -80,21 +80,29 @@ test('a type, a template and an objective outlive the browser', async ({ page })
   await expect(creator.getByLabel('New board template')).toHaveCount(0)
   await creator.getByRole('button', { name: /^Portfolio/ }).click()
   await creator.getByRole('button', { name: 'Create board' }).click()
-  // Creating opens the portfolio: its objectives, with nothing committed yet.
+  // Creating opens the portfolio: its objectives, with nothing committed yet. Periods are
+  // managed in the Periods window beside Edit objectives.
   await expect(page.getByRole('button', { name: 'Edit objectives' })).toBeVisible()
-
-  await page.getByRole('button', { name: 'Edit objectives' }).click()
-  await page.getByRole('button', { name: 'New period' }).click()
-  await page.getByLabel('New period', { exact: true }).fill('FY27 Q1')
+  await page.getByRole('button', { name: 'Periods', exact: true }).click()
+  const periods = page.locator('[data-periods-dialog]')
+  await periods.getByRole('button', { name: 'New period' }).click()
+  await periods.getByLabel('New period', { exact: true }).fill('FY27 Q1')
   const periodSave = saved(page, 'FY27 Q1')
-  await page.getByRole('button', { name: 'Create period' }).click()
+  await periods.getByRole('button', { name: 'Create period' }).click()
+  await expect(periods.getByLabel('New period start')).toHaveCount(0)
+  await expect(periods.locator('[data-period-row]').filter({ hasText: 'FY27 Q1' })).toBeVisible()
+  await periods.getByRole('button', { name: 'Done' }).click()
+  await expect(periods).toHaveCount(0)
   await periodSave
 
+  await page.getByRole('button', { name: 'Edit objectives' }).click()
   landing = saved(page, 'A probe objective')
   const objective = 'A probe objective'
   await page.getByPlaceholder(/New objective in/).fill(objective)
   await page.getByRole('button', { name: 'New objective' }).click()
   await expect(page.getByLabel(`Title of ${objective}`).first()).toHaveValue(objective)
+  // The objective editor is a draft like Edit layout: Save commits the objective.
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await landing
 
   // Nothing above was in this browser's storage for the reload to keep: the account has it.
@@ -161,17 +169,17 @@ test('mapping a portfolio initiative on an instance survives a reload', async ({
   )
   await page.locator('[data-item-picker]').getByRole('option', { name: /Probe outcome/ }).click()
   expect((await mapped).status()).toBe(200)
-  await expect(objective).toContainText('1 mapped')
-  await expect(objective.locator('[data-objective-mapped]')).toContainText('Probe outcome')
+  await expect(objective).toContainText('Mapped initiatives (1)')
+  // The mapped work is read in the objective's mapped initiative list, never a second pill list by the picker.
+  await expect(objective.locator('[data-objective-mapped]')).toHaveCount(0)
 
   // Reloading adopts the server's workspace, so this is the attribution the server kept.
   await page.reload()
   const reloaded = await openStrategy()
-  await expect(reloaded).toContainText('1 mapped')
-  await expect(reloaded.locator('[data-objective-mapped]')).toContainText('Probe outcome')
-
-  // No little unmap button lives on the portfolio objective; clearing happens from the drawer.
-  await expect(reloaded.locator('[data-objective-mapped] button')).toHaveCount(0)
+  await expect(reloaded).toContainText('Mapped initiatives (1)')
+  // The mapped work is read in the objective's mapped initiative list, not a pill list beside the picker; no
+  // little unmap button lives on the portfolio objective either — clearing happens from the drawer.
+  await expect(reloaded.locator('[data-objective-mapped]')).toHaveCount(0)
   await expect(reloaded.getByRole('button', { name: /^Remove / })).toHaveCount(0)
 })
 

@@ -113,11 +113,38 @@ test('a board card reads the work, and its doors have names', async ({ page }) =
   await page.goto(HOME)
 
   const card = page.locator('[data-board-card="b-atlas"]')
-  await expect(card.locator('[data-board-reading="b-atlas"]')).toContainText(/\d+ open/)
+  const reading = card.locator('[data-board-reading="b-atlas"]')
+  await expect(reading).toContainText(/\d+ open/)
+  const open = reading.locator('[data-board-reading-stat="open"]')
+  await expect(open).toContainText('12 open')
+  await expect(open.locator('svg')).toBeVisible()
+  const blocked = reading.locator('[data-board-reading-stat="blocked"]')
+  await expect(blocked).toContainText('2 blocked')
+  await expect(blocked.locator('svg')).toBeVisible()
+  const waiting = reading.locator('[data-board-reading-stat="waiting"]')
+  await expect(waiting).toContainText('1 waiting')
+  await expect(waiting.locator('svg')).toBeVisible()
+  await expect(reading).toHaveClass(/rounded-lg/)
 
   await expect(card.getByRole('link', { name: "Open Team Atlas's dashboard" })).toBeVisible()
   await expect(card.getByRole('link', { name: "Open Team Atlas's timeline" })).toBeVisible()
   await expect(card.getByRole('button', { name: 'More for Team Atlas' })).toBeVisible()
+})
+
+test('a quiet board says nothing is open without inventing a warning', async ({ page }) => {
+  await page.goto(HOME)
+  await page.getByRole('button', { name: 'New board' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'New board' })
+  await dialog.getByLabel('New board name').fill('Quiet board')
+  await dialog.getByRole('button', { name: 'Create board' }).click()
+  await opened(page)
+  await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
+
+  const card = page.locator('[data-board-card]').filter({ hasText: 'Quiet board' })
+  const reading = card.locator('[data-board-reading]')
+  await expect(reading).toContainText('Nothing open')
+  await expect(reading.locator('[data-board-reading-stat="blocked"]')).toHaveCount(0)
+  await expect(reading.locator('[data-board-reading-stat="waiting"]')).toHaveCount(0)
 })
 
 test('the kebab closes on Escape, and search finds descriptions and clears back to the list', async ({ page }) => {

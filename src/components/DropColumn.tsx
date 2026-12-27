@@ -31,8 +31,8 @@ export function DropColumn({
   contained = false,
 }: {
   laneId: string
-  /** The cards in this lane, in order. */
-  items: Array<{ id: string; node: React.ReactNode }>
+  /** The cards in this lane, in order. A group labels the section each card belongs under. */
+  items: Array<{ id: string; node: React.ReactNode; group?: { key: string; label: string } }>
   /** The card in the air, if any — lifted out, so the lane previews where the drop lands. */
   draggingId?: string | null
   /** The whole group being carried: a selection lifts together, not only the grabbed card. */
@@ -62,6 +62,12 @@ export function DropColumn({
   // the whole selection out of the lane, because that is what will land as one block.
   const carried = new Set(draggingIds && draggingIds.length > 0 ? draggingIds : draggingId ? [draggingId] : [])
   const remaining = carried.size > 0 ? items.filter((i) => !carried.has(i.id)) : items
+  const groupCounts = new Map<string, number>()
+  for (const item of remaining) {
+    if (!item.group) continue
+    groupCounts.set(item.group.key, (groupCounts.get(item.group.key) ?? 0) + 1)
+  }
+  const seenGroup = { key: undefined as string | undefined }
 
   // A shadow, not a box: the lifted card is the thing you are holding, so what it leaves
   // behind is the shape it will occupy — recessed, the way a shadow is, and the card's own
@@ -83,12 +89,28 @@ export function DropColumn({
         refused && 'cursor-not-allowed',
       )}
     >
-      {remaining.map((item, i) => (
-        <Fragment key={item.id}>
-          {at === i ? placeholder : null}
-          {item.node}
-        </Fragment>
-      ))}
+      {remaining.map((item, i) => {
+        const heading = item.group && item.group.key !== seenGroup.key ? item.group : undefined
+        if (item.group) seenGroup.key = item.group.key
+        else seenGroup.key = undefined
+        return (
+          <Fragment key={item.id}>
+            {heading && (
+              <div
+                data-card-group={heading.key}
+                className="flex w-full items-center gap-1.5 px-1 pt-1 text-micro font-semibold uppercase tracking-wide text-slate-500 first:pt-0"
+              >
+                <span className="min-w-0 truncate">{heading.label}</span>
+                <span className="rounded-full bg-slate-100 px-1.5 py-px text-micro tabular-nums text-slate-600">
+                  {groupCounts.get(heading.key) ?? 0}
+                </span>
+              </div>
+            )}
+            {at === i ? placeholder : null}
+            {item.node}
+          </Fragment>
+        )
+      })}
       {typeof at === 'number' && at >= remaining.length ? placeholder : null}
       {footer}
     </div>

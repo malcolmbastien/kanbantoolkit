@@ -18,6 +18,7 @@ import { leafMinWidth, type BoardDetail } from '@/domain/boardDetail'
 import { lateStartDay } from '@/domain/due'
 import { childrenOf, effectiveLaneKind, effectiveStage, isTopLevel, laneDepth, laneHoldsCards, subtreeIds, wipState } from '@/domain/lanes'
 import { matchesFilters, type CardFilters, type FilterDisplay } from '@/domain/filters'
+import { arrangeCards, type CardGrouping, type CardSort } from '@/domain/boardView'
 import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import type { Board, ExitCriterion, IssueType, Item, Lane, LaneKind, User } from '@/domain/types'
@@ -276,6 +277,10 @@ export interface Ctx {
   filters: CardFilters
   /** How cards outside the filters read: dimmed in place, or not drawn at all. */
   filterDisplay: FilterDisplay
+  /** Card order inside each lane. */
+  sort: CardSort
+  /** Optional grouping of cards inside each lane. */
+  grouping: CardGrouping
   /** External dependency (the boundary workflow) whose local dependents are highlighted. */
   boundaryId: string | null
   /** Multi-select group (shift+click). */
@@ -1092,6 +1097,11 @@ export function LaneBox({
   const cards = boardItems
     .filter((i) => effectiveLane.get(i.id) === lane.id)
     .filter((i) => ctx.filterDisplay === 'dim' || matches(i))
+  const arranged = arrangeCards(cards, {
+    sort: ctx.sort,
+    grouping: ctx.grouping,
+    issueTypes,
+  })
 
   return (
     <div
@@ -1127,7 +1137,7 @@ export function LaneBox({
         draggingHeight={ctx.drag.height}
         at={ctx.drag.laneId === lane.id ? ctx.drag.index : null}
         refusal={ctx.drag.laneId === lane.id ? ctx.drag.refusal : null}
-        items={cards.map((c) => {
+        items={arranged.map(({ card: c, group }) => {
           const pid = ctx.model.parentOf.get(c.id)
           const p = pid ? ctx.model.itemsById.get(pid) : undefined
           const parent: CardParent | undefined = p ? { id: p.id, title: p.title, type: typeOf(p.typeId) } : undefined
@@ -1161,6 +1171,7 @@ export function LaneBox({
                 (typeOf(c.typeId).name === 'Initiative' || ctx.model.parentOf.get(c.id) === ctx.childPickId)))
           return {
             id: c.id,
+            ...(group ? { group } : {}),
             node: (
             <Card
               key={c.id}

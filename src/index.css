@@ -189,6 +189,24 @@
 }
 
 /*
+ * Compact board density: the same tokens, tightened a step. It is a per-board reading choice
+ * (and part of a saved view), so it rides on the board surface rather than on :root; every
+ * spacing utility inside inherits the tighter values, and nothing about the work changes.
+ */
+[data-board-density='compact'] {
+  --spacing-card-pad: 6px;
+  --spacing-card-gap: 4px;
+  --spacing-card-gap-tight: 2px;
+  --spacing-board-gap: 6px;
+  --spacing-lane-head: 24px;
+  --spacing-flow-head: 28px;
+  --spacing-cell-floor: 42px;
+  --spacing-cell-floor-tight: 28px;
+  --spacing-cell-floor-mini: 26px;
+  --spacing-compact-row: 22px;
+}
+
+/*
  * The phone's type. A phone is read at arm's length, a step larger than a laptop is, so under
  * `phone` every step of the scale gains from a pixel to two, and the names and their order stay.
  * Written on `:root` after the theme so it wins over `@theme`'s own value.

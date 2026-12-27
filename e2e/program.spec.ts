@@ -240,6 +240,22 @@ test('a programme links a team cards workflow and edits it from the band', async
   await expect(page.getByText('2 workflows roll up here', { exact: true })).toBeVisible()
 })
 
+test('Board settings on a program board omits WIP limit enforcement', async ({ page }) => {
+  await page.goto('/app?board=b-delivery')
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  const dialog = page.locator('[data-board-settings]')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('tab', { name: 'General', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByLabel('Title')).toHaveValue('Product Delivery')
+  await expect(dialog.getByLabel('Description')).toBeVisible()
+  // A program makes no cards flow of its own; linked cards bands keep their owning board's WIP policy.
+  await expect(dialog.getByLabel('WIP limit enforcement')).toHaveCount(0)
+  await expect(dialog.locator('#board-wip')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: /Save as template/ })).toBeVisible()
+  await dialog.getByRole('tab', { name: 'Boards', exact: true }).click()
+  await expect(dialog.getByText('Linked workflows', { exact: true })).toBeVisible()
+})
+
 test('Board settings lists and toggles linked workflows without disturbing the others', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()

@@ -164,10 +164,7 @@ Flow limits (per column/lane) — don't start more than N:
 - L2: epics per value stream
 - L3: stories
 
-Commitment limits (per period) — don't adopt more than N in a time-box:
-- L1: objectives and key results
-
-Objectives and KRs are **not flow items**. They are not started, in progress, or done; they exist for a period and get scored. Putting them in columns builds a measurement register wearing a kanban costume, and it lies within a quarter. "3–5 objectives" was always a commitment limit, not a WIP limit.
+Objectives and KRs are **not flow items** and have **no per-period commitment limit**. They are not started, in progress, or done; they exist for a period and get scored. Putting them in columns builds a measurement register wearing a kanban costume, and it lies within a quarter. "3–5 objectives" was guidance, not a WIP limit; a period holds as many objectives as the team commits to.
 
 Limit policy:
 
@@ -256,7 +253,7 @@ The demo is one enterprise. Three flights, one graph.
 - Dependency lifecycle: raise → computed state → Closed (no confirm/reject gate). Slippage computed from forecasts.
 - Boundary pins and ghost lanes.
 - Optional, configurable limits per (resolution, item type, scope), with inheritance, override, versioning, and effective dates.
-- Objectives and key results as commitment-limited entities, never in columns.
+- Objectives and key results as period-committed planning entities, never in columns.
 - Computed portfolio rollup: an initiative's status derives from its committed epics and its own decisions.
 - **Computed portfolio rollup, not auto-status.** An initiative's status derives from committed work and is shown on a management board dashboard — the board stops lying without removing judgement.
 

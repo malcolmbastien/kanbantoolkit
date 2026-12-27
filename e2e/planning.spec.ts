@@ -177,7 +177,7 @@ test('a board with no delivered history says so instead of forecasting', async (
 
 test('a portfolio reads its strategy map, and a planning link lands there with no empty view', async ({ page }) => {
   await page.goto('/app?board=b-strategy&view=planning')
-  await expect(page.getByRole('heading', { name: 'Portfolio at a glance' })).toBeVisible()
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
   await expect(page.locator('[data-planning-view]')).toHaveCount(0)
   await expect(page).not.toHaveURL(/view=planning/)
 })

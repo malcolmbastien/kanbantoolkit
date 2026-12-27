@@ -382,7 +382,10 @@ task-master list            # terminal 2
   (content scrolls inside), so switching tabs never moves the window. Team and program boards show
   **General**, **Cards**, **Initiatives**, **Tags**; team boards add a rarely used **Export** tab,
   program boards add **Boards**, and a portfolio shows only **General**. Card types live on Cards
-  and initiative kinds on Initiatives.
+  and initiative kinds on Initiatives. **WIP limit enforcement** is offered on General only for
+  **team** boards: a program board makes no cards flow of its own and each linked cards band
+  follows its owning board's policy, so its settings omit the control and `setBoardWipEnforcement`
+  refuses a non-team board; a program keeps its template, while a portfolio keeps its identity.
 - **A blocked item states itself once in the drawer.** A rose `data-blocked-callout` under the
   title carries **Blocked**, the blocker reason when recorded, and **Unblock** while editable,
   staying above the tabs on every tab; the warning summary counts and lists only the remaining
@@ -452,48 +455,87 @@ task-master list            # terminal 2
   The **Filters** control carries no count badge; the drawer's active-filter bar and closed-drawer
   notice carry the counts. With no filter active the drawer shows no card-count summary. When any
   filter is active, an active-filter bar is pinned in the drawer header above the scrolling body,
-  naming the matching saved filter (or **Filters active**), stating the matched count (and dimmed
+  naming the matching saved view (or **Filters active**), stating the matched count (and dimmed
   count in Dim mode), and offering **Clear filters**, so context stays visible while scrolling.
   In Dim mode non-matching cards stay in their lanes as context only: they cannot be opened,
-  dragged, selected, focused, right-clicked, hover-previewed or ticked until cleared. In the
-  filter drawer a saved filter matching the active filters is highlighted with a check and an
-  **Active** label; every saved-filter row shows how many cards on the board its own filters
-  match, independent of the live filters. The bar's **Clear filters** deactivates the filter
-  without deleting saved entries, while deleting a saved entry is a trash action behind
-  confirmation. Deleting the active saved entry clears the active filters it stood for; deleting
-  any other entry leaves them alone.
-  Card filter choices stay selectable even when no current card matches them —
-  types, initiatives, priorities, tags, statuses, Date created and Time in lane buckets, and a
-  searchable assignee picker with removable chips and capped results plus Unassigned — so a preset
-  can be saved for future work. The board Search view's person field is the same searchable picker
-  with removable chips, capped results and Unassigned, not a native list of every person. The
+  dragged, selected, focused, right-clicked, hover-previewed or ticked until cleared.
+- **Quick filters are additive facets, shared by the drawer and Search.** `QuickFilterChips`
+  renders **My items**, **Urgent**, **Blocked**, **Due soon** and **Unassigned** in one labelled
+  group. Each toggles only its corresponding `CardFilters` facet (`assigneeIds` for the current
+  person, `urgent` in `priorities`, `blocked`, `dueSoon`, `unassigned`) through
+  `toggleQuickFilter` in `src/domain/filters.ts`; every other filter stays active, including the
+  union of picked people and Unassigned. **My items** requires `meUserId`: with no current person
+  the chip is disabled and a hint says to set who you are. The drawer places the group near the
+  top and Search puts the same chips in the filter block inside its folded controls on a phone.
+- **Board reading choices are per-board view state, not facts about work.** `src/domain/boardView.ts`
+  owns the pure sort, grouping and density choices; `boardDetail` already owns the level.
+  `boardSort`, `boardGrouping`, `boardDensity` are persisted per-board maps beside `boardDetail`
+  (missing = Manual order, No grouping, Comfortable; `filterDisplay` stays global and transient at
+  Default Dim). The **View** section of the Card filters drawer offers **Card detail** (disabled in
+  Edit layout, which draws Full), **Sort cards** (Manual order, Priority, Due date, Recently
+  updated, Newest created, Title), **Group cards** (No grouping, Priority, Card type) and
+  **Density** (Comfortable, Compact). `arrangeCards` orders and sections cards inside each lane at
+  render time: priority/date sorts put unprioritised/undated cards last, ties keep lane order;
+  priority groups run Urgent, High, Medium, Low, No priority, type groups follow workspace type
+  order with unknown types last. `DropColumn` draws section headings with counts (`data-card-group`)
+  and keeps drag/drop and opening working; sorting/grouping never changes placements, rank, rollup,
+  WIP, exit criteria, dependencies or warnings. Compact density rides `data-board-density` on the
+  board surface and tightens the existing spacing tokens in `src/index.css` without touching fields
+  or derived state.
+- **Saved views remember the whole reading.** `SavedFilter` (aliased `SavedView`) keeps its filters,
+  board scope and optional legacy absence, and now also stores `detail`, `sort`, `grouping`,
+  `density` and `filterDisplay` when saved or updated. `sameSavedView` requires matching filters and
+  matches the layout only for fields the entry carries, so a legacy filter-only entry stays active
+  under any layout and applying it leaves current reading choices alone; new entries carry all
+  fields and applying one restores every choice. `PERSIST_VERSION` is 47; migration sanitises the
+  maps and strips unknown layout values from old saved entries without dropping them. In the
+  drawer and Search, saved rows are **Saved views** with the same `SavedFiltersSection`: apply a
+  row (check + **Active** when filters and carried layout match), **Update saved view** replaces
+  filters/text/layout in place keeping name/id/board, **Delete saved view** confirms with the same
+  words (deleting the active view clears active filters; an inactive one leaves them), and every
+  row shows its own matching count independent of live filters and reading choices. **Save current
+  view** reveals **Name this view**, with Save/Cancel, only when a filter is active.
+- **Shareable view links are self-contained.** `snapshotOfView`/`snapshotOfSavedView` clone filters
+  and the five reading choices; `encodeViewSnapshot` writes URL-safe base64 JSON into the
+  `viewState` URL intention, and `decodeViewSnapshot` refuses malformed or unknown tokens as a
+  whole. `shareViewUrl` writes the canonical board/Search place plus the token; **Copy link to
+  saved view** on each row and **Copy link to this view** in `SavedFiltersSection` copy it to the
+  clipboard and say **Link copied**. `useUrl` applies it through `applyViewSnapshot` before
+  normalising the URL away; on Search its snapshot text becomes the Search query. Links carry no
+  identity, saved entry or role check; role-scoped shared views stored on an instance are out of
+  scope. Saved views and view maps stay this browser's own.
+- **Card filter choices stay selectable before matching work exists.** They remain enabled even when
+  no current card matches them — types, initiatives, priorities, tags, statuses, Date created and
+  Time in lane buckets, and a searchable assignee picker with removable chips and capped results
+  plus Unassigned — so a saved view can be made for future work. The board Search view's person field is the same searchable
+  picker with removable chips, capped results and Unassigned, not a native list of every person.
   The Search filter card puts the query field, its result summary and the keyboard hint inside the
-  same labelled block as the search properties: on a wide window the header with **No filters** /
-  **Filters active** and **Clear filters** sits at the top, then the **Saved filters** row, the
-  query field, the seven fields, and **Stage** and **Signals**. The query counts as an active
-  filter; **Clear filters** clears the query, property filters and stage while leaving saved
-  filters stored. On a phone the saved filters row and query stay visible while the filter controls
-  fold behind the **Filters** toggle. The Search scroller reserves a stable vertical scrollbar
-  gutter so the filter card, query field and results table do not shift when the list starts or
-  stops scrolling. Results are always ordered by relevance, with the board order breaking ties,
-  and there is no sort preference. The compact **Saved filters** menu sits in its own row above
-  the query, containing the same board and shared saved filters through the shared
-  `SavedFiltersSection` with the same active marker, save and delete confirmation as the drawer;
-  the saved list is not a full-width block above the fields. Each saved-filter row also shows how
-  many live items its own stored text and filters match under Search rules, independent of the
-  current query, filters and stage, reading 0 when nothing matches. **No filters** or **Filters
-  active** sits beside **Clear filters** at the right of the header unless a saved set matches;
-  then the Saved filters control itself shows that set's name (truncated with full title) with no
-  separate status label, and the phone Filters toggle names it too. Neither ever counts
-  categories, so the active saved filter is visible without opening its menu. Deleting the active
-  saved filter clears the active filters, Search query and stage; deleting an inactive one leaves
-  them unchanged.
-  **Save current filters** reveals the filter-name field, with Save and Cancel, in both surfaces.
-  Saved filters store the current text filter too — the drawer's Text field or Search's query —
-  and applying one in Search restores that query (or clears it when the set has none); a text-only
-  set is savable. Each saved row's Update control replaces its stored filters and text with the
-  active ones (Search passes its query), preserving the name/id/board scope and marking it active;
-  it is disabled when no filter is active.
+  same labelled block as the Quick filters and search properties: on a wide window the header with
+  **No filters** / **Filters active** and **Clear filters** sits at the top, then the **Saved
+  views** row, the query field, **Quick** filters, the eight fields, and **Stage** and **Signals**.
+  The query counts as an active filter; **Clear filters** clears the query, property filters and
+  stage while leaving saved views stored. On a phone the saved views row and query stay visible
+  while the filter controls and quick chips fold behind the **Filters** toggle. The Search scroller
+  reserves a stable vertical scrollbar gutter so the filter card, query field and results table do
+  not shift when the list starts or stops scrolling. Results are always ordered by relevance, with
+  the board order breaking ties, and there is no sort preference. The compact **Saved views** menu
+  sits in its own row above the query, containing the same board and shared saved views through
+  the shared `SavedFiltersSection` with the same active marker, update, share, save and delete
+  confirmation as the drawer; the saved list is not a full-width block above the fields. Each
+  saved-view row also shows how many live items its own stored text and filters match under Search
+  rules, independent of the current query, filters, reading choices and stage, reading 0 when
+  nothing matches. **No filters** or **Filters active** sits beside **Clear filters** at the right
+  of the header unless a saved view matches filters and live layout; then the Saved views control
+  itself shows that view's name (truncated with full title) with no separate status label, and the
+  phone Filters toggle names it too. Neither ever counts categories, so the active saved view is
+  visible without opening its menu. Deleting the active saved view clears the active filters,
+  Search query and stage; deleting an inactive one leaves them unchanged. **Save current view**
+  reveals the view-name field, with Save and Cancel, in both surfaces. Saved views store the
+  current text filter too — the drawer's Text field or Search's query — and applying one in Search
+  restores that query (or clears it when the set has none); a text-only set is savable. Each saved
+  row's Update control replaces its stored filters, text and reading choices with the active ones
+  (Search passes its query), preserving the name/id/board scope and marking it active; it is
+  disabled when no filter is active.
   Search's Type, Priority, Tag and Initiative fields use styled listbox menus for card-type marks,
   priority chevrons/tones, tag colour/icon marks and initiative kind marks (falling back to the
   Initiative type mark). Every Search filter dropdown shows how many matching items each choice
@@ -532,12 +574,96 @@ task-master list            # terminal 2
   **initiatives flow** (`BoardSummary` narrowed with `onlyIds`) holding the initiatives attributed
   to it — from any board, not only this one — with an objective nothing serves named in words.
   `portfolioInitiatives` reads only the root initiatives mapped to an objective, never unmapped
-  roots or work reached through a board link. With `objective.write`, each objective maps
-  eligible root initiatives directly in read mode as well as Edit objectives; only root active
-  initiatives are selectable, a searched nested match is disabled saying **Nested under <root> —
-  map <root> instead**, and the picker states the inheritance rule. Portfolio objective cards
-  offer no unmap buttons: an initiative's objective is changed or cleared from the side drawer's
-  Parent selector. Attribution rides `POST`/`DELETE /api/workspace/objectives/:objectiveId/initiatives/:itemId` (`item.attribute`)
+  roots or work reached through a board link. With `objective.write`, each focused objective maps
+  eligible root initiatives directly in read mode only — **Edit objectives** does not offer **Map an
+  initiative**; only root active initiatives are selectable, a searched nested match is disabled
+  saying **Nested under <root> — map <root> instead**, and the picker states the inheritance rule.
+  The mapped initiatives are read only in the focused objective's mapped-initiative rows below —
+  one row per initiative with its own stage badge and expandable rollup, never status-grouped
+  sections and never a second pill list beside **Map an initiative**. **Edit objectives** stays in the main
+  board UI as a non-persisted draft (`objectiveDraft` in the store, like the board `draft`): the
+  period summary, its period picker, the **Objectives** rail and the focused panel all remain on
+  screen, `ObjectiveEditActions` swaps **Edit objectives** for `SaveCancelActions` in the secondary
+  bar (Save disabled until changed; Cancel or Escape drops the draft and returns to reading), and
+  `PeriodToolbar` (New objective field for the period selected in the summary picker, no duplicate
+  picker) appears above the inspector. The rail lists the selected period's objectives and chooses
+  which one is open; the focused panel turns into plain field chrome showing only objective name,
+  description and key results as editable fields (compact `max-w-*`), compact reorder/delete
+  buttons and a per-card `details[data-objective-period-options]` disclosure for moving or copying
+  to another period. It does not render `ObjectiveWarning` or its callout, warning/progress
+  reading tiles, status pickers, mapping controls, mapped initiative details or initiative flows;
+  editing cards carry no Soft Tint + Cap header. There is no separate editor dialog or full-screen surface. Save commits
+  periods/objectives/keyResults plus removed attribution edges, the Periods action is hidden while
+  drafting, and switching boards while drafting is refused. Periods are managed in their own
+  `PeriodsDialog`, opened from the secondary-bar **Periods** action beside **Edit objectives**
+  while reading: it lists every period with name, dates, phase and committed objective count,
+  offers **New period**, inline `PeriodEditor` edit and **Delete period** always visible — disabled
+  with a reason while objectives are committed — and is not shown on the board as inline
+  management controls. `PeriodPicker` is a wide dropdown whose trigger and options draw the period
+  name on one line above its date range so neither is clipped; the read summary's picker switches
+  the displayed period and is also the selected period while editing. Each objective has exactly
+  one period (`Objective.periodId`); the selected period drives the visible rail/objective
+  readings and editing set, and `PeriodToolbar` is controlled by the same selected period. In Edit
+  objectives each card's period-options disclosure exposes `PeriodPicker` to move the objective to
+  another period (`moveObjectiveToPeriod`, appending to target order and keeping id/key
+  results/attribution) and **Copy to next period** (`copyObjectiveToPeriod`) copies title,
+  description and key results into the next chronological period without attribution; both stay in
+  the objective draft. `PeriodToolbar` keeps only the New objective field and vocabulary save
+  error, and the map draws no period headings. There is no objective commitment limit or
+  over-limit warning, and the focused read objective detail shows one **Mapped initiatives (N)**
+  heading with its rows and the hint **Click any row to expand rolled-up issues** within it. Read-mode portfolio objective cards and the period summary
+  wear the same Soft Tint + Cap header as team-board cards — a 3px violet cap over a soft violet
+  strip inside a uniform 1px border (`data-objective-cap`, `data-period-summary-cap`) — never the
+  older 4px left-edge accent border. Editing objective fields use plain form chrome without that
+  header. Portfolio objective cards offer no unmap buttons: an initiative's objective is changed
+  or cleared from the side drawer's Parent selector. The read-mode `StrategyMap` is a master–detail
+  inspector under the period summary, with no separate **Portfolio at a glance** table:
+  `data-objective-rail` lists every selected-period objective in uniform `h-24` buttons
+  (`data-objective-rail-item`, `aria-pressed`, with `data-objective-rail-health` and
+  `data-objective-rail-progress` readings): each card has title + health pill on top, a full-width
+  segmented `StageProgressBar` (`stageCountsOf(roll)`, done/in-progress/not-started/backlog) in the
+  middle, and `percent% · done/total done` opposite a bordered **N Initiative(s)** count pill at the
+  bottom (`No mapped work` when unserved) — there is no **Mapped initiatives** line in the rail;
+  selecting a rail item sets `selectedObjectiveId` and renders the single focused detail
+  (`data-objective-id`, `data-objective-detail`, plus `data-objective-cap`) on the right
+  (`lg:flex-row`, stacked below on narrow windows). The rail carries the objective's health and
+  progress reading; the focused detail does not repeat them as Health or Progress tiles. Static
+  objective information leads the focused detail — description and key results as inline
+  statements in `data-objective-static` — followed by `ObjectiveWarning` only when the row is
+  atRisk/watch: a compact `max-w-md` `data-objective-health-callout` naming serving initiatives and
+  their health-rule causes (no stored field backs the reading), and then the mapped initiatives
+  section **Mapped initiatives (N)** with the hint **Click any row to expand
+  rolled-up issues**, the `Map an initiative` picker and `data-objective-initiatives` /
+  `data-objective-initiative-list`: one row per mapped initiative in stage reading order
+  (`inProgress`, `notStarted`, `backlog`, `done`, preserving mapped order within a stage) from
+  `objectiveInitiativeRows`/`objectiveInitiativeStatus` in `src/domain/portfolio.ts` (pure,
+  unit-tested). Each row (`data-inspector-initiative` with `data-inspector-initiative-stage`/
+  `-state`) shows its stage badge, title button carrying `data-card-id`, board origin icon + name,
+  bounded progress bar + percent, derived state (`N issues rolled up` in rose/amber for
+  risk/watch, `On schedule · 0 issues`, `Scheduled`, `In backlog`, `Unassigned`, or `Completed
+  <day>` for done) and assignee faces or an unassigned dash. Clicking the row or its chevron
+  expands `data-inspector-rollup`: **Issue rollup (done of total done)**, the band badge + board
+  origin, and `data-inspector-risks` from `initiativeWarningReading` (pure, unit-tested): specific
+  issues named by health flags in `data-inspector-issue` rows (warning chips with rule labels and
+  `title` from `why`, title button carrying `data-card-id` opening the item in its origin board's
+  context, board name, and an **Open in board** button `data-open-in-board` calling `selectBoard`
+  for the issue's origin board); subtree-level findings that name no issue (`stale` and own
+  warnings) stay in `data-inspector-general-risks` with label and `why`; a quiet row says `No
+  rolled-up issues.` The row title opens the initiative item, right-click opens the card menu, and
+  no status-group headings are drawn. Key results are statements and never create work or
+  coverage.
+  At the top of `StrategyMap`, `PortfolioPeriodSummary` reads `focusPeriod` (running period, else
+  nearest upcoming, most recent past, or undated) through `periodProgress` and
+  `periodPortfolioSummary`: period name, `Past`/`Active`/`Upcoming` chip, time left/starts/ended,
+  short `w-24` elapsed bar on the left. On the right (`data-period-dashboard`), four separate
+  objective-health tiles (`data-period-health` with `data-period-health-count`: On track, Watch,
+  At risk, No coverage) each show a count and status tone — not grouped tags in one Health cell.
+  The period card does not repeat objective/key-result/mapped-initiative counts or a
+  `[data-period-count]` tile; those statistics live in the rail and focused detail below. The
+  health dashboard drops below on narrow windows. `periodTimeReading` is the one wording for the
+  clock. The period summary defaults to `focusPeriod` until its picker selects another period,
+  and that selection drives the visible objective set and `PeriodToolbar`. Attribution rides
+  `POST`/`DELETE /api/workspace/objectives/:objectiveId/initiatives/:itemId` (`item.attribute`)
   so an instance keeps it across reloads; a refusal or unreachable server puts the local edge back
   and says why. The portfolio never sets or clears parent decomposition edges. The map is the portfolio's flow and OKR-coverage section, grouped by what the
   work is for, and it carries **no bands**: a portfolio is read for what the work is *for*.
@@ -584,7 +710,9 @@ task-master list            # terminal 2
   initiative's progress bar and percentage show without an item-count line; the title shares its
   row with the top-right marks and the percentage sits beside the bar, keeping the face compact.
 - **A key result is a statement, not a measurement.** It is an id, an objective and a line of
-  text — what the objective means, in the words of the people who set it — and nothing else. A
+  text — what the objective means, in the words of the people who set it — and nothing else. The
+  focused objective fields in Edit objectives edit the list, and the focused read detail lists the
+  statements on the objective. A
   number entered by hand cannot be connected to the work, so it can disagree with the work and no
   test can find the disagreement. **An objective's completeness comes from the work that serves
   it**: `objectiveRollup` returns the same `Rollup` an item gets, over the union of the leaves
@@ -719,6 +847,10 @@ task-master list            # terminal 2
   code: `npm run typecheck`, `npm run lint`, `npm test`, `npm run spec:validate`, `npm run scan` and
   `npm run portable`. Changes to the build, the site, the docs or the Node entry also need
   `npm run build`, `npm run size`, `npm run site:check`, `npm run docs:check` and `npm run smoke:node`.
+  **Before pushing any commit to GitHub, run the full Playwright matrix locally with
+  `CI=1 npm run test:e2e`** — fresh servers, every project and every spec, not just the specs touched
+  or a passing targeted run. Fix every local failure before pushing; `npm run ci:local -- --no-install`
+  is the whole CI mirror when you also want the code checks in the same pass.
 
 ## Persisted state (localStorage)
 
@@ -746,5 +878,6 @@ npm test             # vitest: the unit and server tests
 npm run scan         # the forbidden-services rule (scripts/scan-deps.sh)
 npm run portable     # the portable core imports no Cloudflare binding
 npm run test:e2e     # Playwright, against the built app
+CI=1 npm run test:e2e # full fresh-server browser matrix, required before every push
 npm run ci:local     # the CI checks and browser matrix, with CI=1
 ```

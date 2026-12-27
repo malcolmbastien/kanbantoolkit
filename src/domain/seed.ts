@@ -588,7 +588,7 @@ export function createSeed(): FlowState {
   tagWith('init-audit', novaTags.get('security'))
 
   /* ---------------------------------------------------------------- *
-   * Objectives & Key Results — commitment-limited, never in columns.
+   * Objectives & Key Results — period-committed, never in columns.
    * An objective attaches to a root initiative; everything below it
    * inherits through the decomposition.
    * ---------------------------------------------------------------- */

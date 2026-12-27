@@ -164,7 +164,11 @@ test('commands by touch', async ({ page }) => {
   await expect(sheet(page)).toHaveCount(0)
   await expect(palette.getByRole('button', { name: 'Close', exact: true })).toBeVisible()
   await expect(palette).not.toContainText('⌘')
-  await expect(palette).not.toContainText('esc')
+  // A touch screen has no keyboard, so the key hints are not shown: neither the header's keycap
+  // nor the keyboard footer (the action hints themselves may contain the letters "esc").
+  await expect(palette.getByText('esc', { exact: true })).toHaveCount(0)
+  await expect(palette).not.toContainText('K to toggle')
+  await expect(palette).not.toContainText('to choose')
   await inWindow(palette, 390)
   expect(Math.round((await palette.boundingBox())!.width)).toBe(390)
 

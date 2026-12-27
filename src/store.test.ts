@@ -4,7 +4,7 @@ import { boardCardTypeId, boardInitiativeTypes, boardInitiatives, cardTypes, def
 import { cardsFlows } from './domain/flows'
 import { ancestorsOf, childrenOf, effectiveLaneKind, effectiveStage, isLeaf, laneCardCount, leafLanes, placementsInOrder, rootLane, topLevelLanes } from './domain/lanes'
 import type { Board, FlowKind, Item, Lane, Placement, Stage } from './domain/types'
-import { activeFilterCount, ageDays, hasActiveFilters, matchesFilters, NO_FILTERS, type SavedFilter } from './domain/filters'
+import { activeFilterCount, ageDays, hasActiveFilters, matchesFilters, NO_FILTERS, type SavedFilter, type ViewSnapshot } from './domain/filters'
 import { cumulativeFlow, flowRecord, flowSummary, throughput, weeklyBuckets } from './domain/metrics'
 import { SEED_TODAY } from './domain/seed'
 import { STRESS_BOARD_ID, STRESS_PREFIX } from './domain/stressBoard'
@@ -1604,6 +1604,108 @@ describe('store actions', () => {
     expect(s().periods.some((p) => p.id === empty)).toBe(false)
   })
 
+  it('moves an objective between periods and copies it with its key results into the next period', () => {
+    s().selectBoard('b-strategy')
+    const target = s().addPeriod('FY27 Q2', '2027-04-01', '2027-06-30')!
+    s().addObjective('Existing next step', target)
+    const beforeActivation = s().objectives.find((o) => o.id === 'obj-activation')!
+    const beforeKeys = s().keyResults.filter((k) => k.objectiveId === 'obj-activation')
+
+    // Moving keeps the objective's identity, relations and key results, and appends it to the
+    // target period. The old period no longer lists it.
+    s().moveObjectiveToPeriod('obj-activation', target)
+    const moved = s().objectives.find((o) => o.id === 'obj-activation')!
+    expect(moved.periodId).toBe(target)
+    expect(moved.order).toBe(1)
+    const nextPeers = s()
+      .objectives.filter((o) => o.periodId === target)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    expect(nextPeers.map((o) => o.order)).toEqual([0, 1])
+    expect(nextPeers[1].id).toBe('obj-activation')
+    expect(s().keyResults.filter((k) => k.objectiveId === 'obj-activation')).toEqual(beforeKeys)
+
+    // Moving again to the same period is a no-op.
+    const snapshot = JSON.stringify(s().objectives)
+    s().moveObjectiveToPeriod('obj-activation', target)
+    expect(JSON.stringify(s().objectives)).toBe(snapshot)
+
+    // Copying creates a new objective in the target period with its own copied key results and
+    // leaves the source objective and its attribution untouched.
+    const copyId = s().copyObjectiveToPeriod('obj-activation', target)!
+    expect(copyId).not.toBe('obj-activation')
+    const copy = s().objectives.find((o) => o.id === copyId)!
+    expect(copy.title).toBe('Grow activation')
+    expect(copy.periodId).toBe(target)
+    expect(s().keyResults.filter((k) => k.objectiveId === copyId).map((k) => k.title)).toEqual(
+      beforeKeys.map((k) => k.title),
+    )
+    expect(s().edges.some((e) => e.kind === 'attribution' && e.from === copyId)).toBe(false)
+    expect(s().edges.some((e) => e.kind === 'attribution' && e.from === 'obj-activation')).toBe(true)
+    expect(s().objectives.find((o) => o.id === 'obj-activation')?.title).toBe(beforeActivation.title)
+
+    // Both actions participate in the Edit objectives draft and are committed or discarded with it.
+    const saved = JSON.stringify({
+      objectives: s().objectives,
+      keyResults: s().keyResults,
+    })
+    s().beginObjectiveEdit()
+    s().moveObjectiveToPeriod(copyId, 'p-fy26-q1' as string)
+    s().copyObjectiveToPeriod('obj-efficiency', target)
+    expect(JSON.stringify({ objectives: s().objectives, keyResults: s().keyResults })).toBe(saved)
+    s().cancelObjectiveEdit()
+    expect(JSON.stringify({ objectives: s().objectives, keyResults: s().keyResults })).toBe(saved)
+  })
+
+  it('Edit objectives edits a draft until Save commits or Cancel drops it', () => {
+    // Fixture portfolio board b-strategy carries the objectives and attribution edges.
+    s().selectBoard('b-strategy')
+    const snapshot = () =>
+      JSON.stringify({
+        periods: s().periods,
+        objectives: s().objectives,
+        keyResults: s().keyResults,
+        edges: s().edges,
+      })
+    const before = snapshot()
+
+    s().beginObjectiveEdit()
+    expect(s().objectiveDraft?.boardId).toBe('b-strategy')
+    const periodId = s().addPeriod('Draft period', '2027-01-01', '2027-03-31')!
+    s().addObjective('Draft objective', periodId)
+    const draftObjective = s().objectiveDraft!.objectives.find((o) => o.title === 'Draft objective')!
+    s().addKeyResult(draftObjective.id, 'Draft key result')
+    s().updateObjective('obj-activation', { title: 'Draft title' })
+    s().updatePeriod(periodId, { end: '2027-04-15' })
+
+    // Everything stays in the draft; the live workspace and its edges are untouched.
+    expect(snapshot()).toBe(before)
+    expect(s().objectiveDraft!.objectives.find((o) => o.id === draftObjective.id)).toBeDefined()
+    expect(s().objectiveDraft!.keyResults.some((k) => k.title === 'Draft key result')).toBe(true)
+    expect(s().objectiveDraft!.periods.find((p) => p.id === periodId)?.end).toBe('2027-04-15')
+    // Switching boards while drafting is refused until Save or Cancel.
+    s().selectBoard('b-atlas')
+    expect(s().boardId).toBe('b-strategy')
+
+    s().cancelObjectiveEdit()
+    expect(s().objectiveDraft).toBeNull()
+    expect(snapshot()).toBe(before)
+
+    // Saving a removal also removes its attribution edge; saving an unchanged draft is a no-op.
+    s().beginObjectiveEdit()
+    s().removeObjective('obj-activation')
+    expect(snapshot()).toBe(before)
+    s().saveObjectiveEdit()
+    expect(s().objectiveDraft).toBeNull()
+    expect(s().objectives.some((o) => o.id === 'obj-activation')).toBe(false)
+    expect(s().edges.some((e) => e.kind === 'attribution' && e.from === 'obj-activation')).toBe(false)
+
+    const saved = snapshot()
+    s().beginObjectiveEdit()
+    s().saveObjectiveEdit()
+    expect(snapshot()).toBe(saved)
+    expect(s().objectiveDraft).toBeNull()
+  })
+
   it('migrateState turns a period label into a record, and drops the objective’s score', () => {
     const migrated = migrateState({
       objectives: [
@@ -1756,6 +1858,14 @@ describe('store actions', () => {
     s().setBoardWipEnforcement('b-atlas', 'visualize')
     s().moveCard('st-signup-form', 'b-atlas', ns.id)
     expect(s().placements.find((p) => p.itemId === 'st-signup-form')?.laneId).toBe(ns.id)
+
+    // Only a team board has cards flows for a policy to govern. A program's linked cards bands
+    // follow their owning boards, so setting a program's WIP policy is refused and the program
+    // does not gain one.
+    const program = s().boards.find((b) => b.id === 'b-delivery')!
+    const policyBefore = program.wipEnforcement
+    s().setBoardWipEnforcement('b-delivery', 'justify')
+    expect(s().boards.find((b) => b.id === 'b-delivery')?.wipEnforcement).toBe(policyBefore)
   })
 
   it('global search matches by title, and nothing on an empty query', () => {
@@ -4589,6 +4699,194 @@ describe('saved filters', () => {
     delete pre.savedFilters
     const out = migratePersisted(pre, 27) as Record<string, unknown>
     expect(out.savedFilters).toEqual([])
+  })
+})
+
+describe('saved views and board view options', () => {
+  beforeEach(() => resetToFixture())
+
+  const setLayout = (
+    detail: 'mini' | 'compact' | 'summary' | 'full',
+    sort: 'manual' | 'priority' | 'due' | 'updated' | 'created' | 'title',
+    grouping: 'none' | 'priority' | 'type',
+    density: 'comfortable' | 'compact',
+    filterDisplay: 'dim' | 'hide',
+  ) => {
+    s().setBoardDetail('b-atlas', detail)
+    s().setBoardSort('b-atlas', sort)
+    s().setBoardGrouping('b-atlas', grouping)
+    s().setBoardDensity('b-atlas', density)
+    s().setFilterDisplay(filterDisplay)
+  }
+
+  it('saves and restores the board reading choices with the filters', () => {
+    s().selectBoard('b-atlas')
+    setLayout('summary', 'priority', 'type', 'compact', 'hide')
+    s().setFilters({ blocked: true })
+    s().saveFilter('Compact blockers')
+    const saved = s().savedFilters[0]
+    expect(saved).toMatchObject({
+      name: 'Compact blockers',
+      boardId: 'b-atlas',
+      detail: 'summary',
+      sort: 'priority',
+      grouping: 'type',
+      density: 'compact',
+      filterDisplay: 'hide',
+    })
+
+    // Return to every default, then applying the view adopts all of it.
+    setLayout('full', 'manual', 'none', 'comfortable', 'dim')
+    s().clearFilters()
+    s().applySavedFilter(saved.id)
+    expect(s().boardDetail['b-atlas']).toBe('summary')
+    expect(s().boardSort['b-atlas']).toBe('priority')
+    expect(s().boardGrouping['b-atlas']).toBe('type')
+    expect(s().boardDensity['b-atlas']).toBe('compact')
+    expect(s().filterDisplay).toBe('hide')
+    expect(s().filters.blocked).toBe(true)
+
+    // Updating replaces the stored choices with the live ones, keeping the name.
+    s().setBoardSort('b-atlas', 'title')
+    s().setBoardDensity('b-atlas', 'comfortable')
+    s().setFilterDisplay('dim')
+    s().setFilters({ overdue: true })
+    s().updateSavedFilter(saved.id)
+    const updated = s().savedFilters[0]
+    expect(updated).toMatchObject({
+      id: saved.id,
+      name: 'Compact blockers',
+      detail: 'summary',
+      sort: 'title',
+      grouping: 'type',
+      density: 'comfortable',
+      filterDisplay: 'dim',
+    })
+    expect(updated.filters.overdue).toBe(true)
+  })
+
+  it('removes a saved view as active only when its layout also matches', () => {
+    s().selectBoard('b-atlas')
+    setLayout('mini', 'due', 'priority', 'compact', 'hide')
+    s().setFilters({ blocked: true })
+    s().saveFilter('Due blockers')
+    const saved = s().savedFilters[0]
+    expect(saved.boardId).toBe('b-atlas')
+
+    // The filters still match, but a different layout means the named view is not active.
+    s().setBoardSort('b-atlas', 'title')
+    s().removeSavedFilter(saved.id)
+    expect(s().savedFilters).toHaveLength(0)
+    expect(s().filters.blocked).toBe(true)
+
+    // When both filters and layout match, deleting clears the filters it stood for.
+    s().setFilters({ overdue: true })
+    s().saveFilter('Overdue view')
+    const active = s().savedFilters[0]
+    expect(s().filters.overdue).toBe(true)
+    s().removeSavedFilter(active.id)
+    expect(s().savedFilters).toHaveLength(0)
+    expect(s().filters.overdue).toBe(false)
+  })
+
+  it('adopts a shared snapshot whole, clearing filters the snapshot omits', () => {
+    s().selectBoard('b-atlas')
+    s().setFilters({ blocked: true, initiativeId: 'init-signup', minAgeDays: 7 })
+    const snapshot: ViewSnapshot = {
+      filters: { ...NO_FILTERS, overdue: true, priorities: ['high'] },
+      detail: 'mini',
+      sort: 'due',
+      grouping: 'priority',
+      density: 'compact',
+      filterDisplay: 'hide',
+    }
+    s().applyViewSnapshot(snapshot)
+    expect(s().filters).toEqual({ ...NO_FILTERS, overdue: true, priorities: ['high'] })
+    expect(s().filters.initiativeId).toBeUndefined()
+    expect(s().filters.minAgeDays).toBeUndefined()
+    expect(s().boardDetail['b-atlas']).toBe('mini')
+    expect(s().boardSort['b-atlas']).toBe('due')
+    expect(s().boardGrouping['b-atlas']).toBe('priority')
+    expect(s().boardDensity['b-atlas']).toBe('compact')
+    expect(s().filterDisplay).toBe('hide')
+    // A snapshot of the defaults removes the per-board entries rather than storing defaults.
+    s().applyViewSnapshot({
+      filters: NO_FILTERS,
+      detail: 'full',
+      sort: 'manual',
+      grouping: 'none',
+      density: 'comfortable',
+      filterDisplay: 'dim',
+    })
+    expect(s().boardDetail['b-atlas']).toBeUndefined()
+    expect(s().boardSort['b-atlas']).toBeUndefined()
+    expect(s().boardGrouping['b-atlas']).toBeUndefined()
+    expect(s().boardDensity['b-atlas']).toBeUndefined()
+  })
+
+  it('moves a shared snapshot’s text into the Search query', () => {
+    s().selectBoard('b-atlas')
+    s().openBoardSearch('old')
+    s().setFilters({ blocked: true })
+    s().applyViewSnapshot({
+      filters: { ...NO_FILTERS, text: '  gateway  ', priorities: ['urgent'] },
+      detail: 'summary',
+      sort: 'priority',
+      grouping: 'type',
+      density: 'compact',
+      filterDisplay: 'hide',
+    })
+    expect(s().boardSearch).toBe('gateway')
+    expect(s().filters.text).toBeUndefined()
+    expect(s().filters.priorities).toEqual(['urgent'])
+    expect(s().filters.blocked).toBe(false)
+    expect(s().boardDetail['b-atlas']).toBe('summary')
+    expect(s().boardSort['b-atlas']).toBe('priority')
+  })
+
+  it('migrates the v47 view maps and sanitises stored saved views', () => {
+    const oldFilter = { id: 'old', name: 'Old', filters: NO_FILTERS }
+    const migrated = migrateState({
+      boardDetail: { 'b-atlas': 'summary', bad: 'huge' },
+      boardSort: { 'b-atlas': 'priority', bad: 'random' },
+      boardGrouping: { 'b-atlas': 'type', bad: 'tag' },
+      boardDensity: { 'b-atlas': 'compact', bad: 'spacious' },
+      savedFilters: [
+        oldFilter,
+        {
+          id: 'new',
+          name: 'New',
+          boardId: 'b-atlas',
+          filters: NO_FILTERS,
+          detail: 'mini',
+          sort: 'due',
+          grouping: 'priority',
+          density: 'compact',
+          filterDisplay: 'blur',
+        },
+      ],
+    }) as Record<string, unknown>
+    expect(migrated.boardDetail).toEqual({ 'b-atlas': 'summary' })
+    expect(migrated.boardSort).toEqual({ 'b-atlas': 'priority' })
+    expect(migrated.boardGrouping).toEqual({ 'b-atlas': 'type' })
+    expect(migrated.boardDensity).toEqual({ 'b-atlas': 'compact' })
+    const saved = migrated.savedFilters as SavedFilter[]
+    expect(saved[0]).toEqual(oldFilter)
+    expect(saved[0].detail).toBeUndefined()
+    expect(saved[1]).toMatchObject({
+      id: 'new',
+      detail: 'mini',
+      sort: 'due',
+      grouping: 'priority',
+      density: 'compact',
+    })
+    expect(saved[1].filterDisplay).toBeUndefined()
+
+    // Old state with no maps gains empty maps, and persisted round-trips keep them.
+    const empty = migrateState({}) as Record<string, unknown>
+    expect(empty.boardSort).toEqual({})
+    expect(empty.boardGrouping).toEqual({})
+    expect(empty.boardDensity).toEqual({})
   })
 })
 

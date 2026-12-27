@@ -73,6 +73,50 @@ export function periodProgress(period: Period, now = Date.now()): PeriodProgress
   return { state: 'running', daysLeft: dayCount(today, end!) }
 }
 
+/** How a period's window sits against today. */
+export type PeriodPhase = 'past' | 'active' | 'upcoming' | 'undated'
+
+/** The phase a reader sees: a window before today, containing today, after today, or unset. */
+export function periodPhase(progress: PeriodProgress): PeriodPhase {
+  switch (progress.state) {
+    case 'ended':
+      return 'past'
+    case 'running':
+      return 'active'
+    case 'upcoming':
+      return 'upcoming'
+    default:
+      return 'undated'
+  }
+}
+
+/** The period a portfolio's top summary draws: the active one, else nearest upcoming/past. */
+export interface FocusedPeriod {
+  period: Period
+  progress: PeriodProgress
+}
+
+/**
+ * Which period a read-only portfolio summary should speak about. A running period wins (the one
+ * most recently begun when several overlap), then the nearest upcoming, then the most recently
+ * ended, and finally an undated period when that is all there is.
+ */
+export function focusPeriod(periods: Period[], now = Date.now()): FocusedPeriod | undefined {
+  const entries = periodsInOrder(periods).map((period) => ({ period, progress: periodProgress(period, now) }))
+  if (entries.length === 0) return undefined
+  const running = entries.filter((entry) => entry.progress.state === 'running')
+  if (running.length > 0) return running[running.length - 1]
+  const upcoming = entries
+    .filter((entry) => entry.progress.state === 'upcoming')
+    .sort((a, b) => (a.progress.daysUntilStart ?? Infinity) - (b.progress.daysUntilStart ?? Infinity))
+  if (upcoming.length > 0) return upcoming[0]
+  const ended = entries
+    .filter((entry) => entry.progress.state === 'ended')
+    .sort((a, b) => (a.progress.daysSinceEnd ?? Infinity) - (b.progress.daysSinceEnd ?? Infinity))
+  if (ended.length > 0) return ended[0]
+  return entries[0]
+}
+
 /** The period a record names, or `undefined` when the id is stale (a period removed under it). */
 export function periodById(periods: Period[], id: string | undefined): Period | undefined {
   return id ? periods.find((p) => p.id === id) : undefined
@@ -98,7 +142,7 @@ export function comparePeriods(a: Period, b: Period): number {
   return a.name.localeCompare(b.name)
 }
 
-/** Every period in reading order — what a select, a heading and the heatmap all list. */
+/** Every period in reading order — what a select, a heading and the portfolio rail all list. */
 export function periodsInOrder(periods: Period[]): Period[] {
   return [...periods].sort(comparePeriods)
 }

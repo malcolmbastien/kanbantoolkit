@@ -44,9 +44,11 @@ file storage.
 
 *Files is a read-only index of attachments across the workspace; opening a file goes through its signed download address.*
 
-The rows above the band filter on Workspace Home are **yours**: a star on a board card keeps it
-under **Favourites**, and a favourite steps aside while you search the full list or read the
-templates. **Recent boards** live on **Today**, not here; they and Favourites are this browser's —
+Each board card on **Workspace Home** carries a quiet summary strip of its work: **open**,
+**blocked** and **waiting** counts with small marks, derived from the dashboard's attention rules;
+a board with nothing open says **Nothing open**. The rows above the band filter on Workspace Home
+are **yours**: a star on a board card keeps it under **Favourites**, and a favourite steps aside
+while you search the full list or read the templates. **Recent boards** live on **Today**, not here; they and Favourites are this browser's —
 they survive a reload and follow no one to another device.
 
 On a browser-only build, the browser holds the whole workspace and nothing is sent anywhere. On an
@@ -84,7 +86,9 @@ shows it but does not offer to change it.
 
 **Board settings** is a tabbed dialog whose width and height stay put as you switch tabs, so the
 window never jumps; a long tab scrolls inside it. **General** holds the board’s name and
-description, its WIP enforcement and the template a board design can be saved as; **Cards** its
+description, the template a board design can be saved as, and — on a **team** board — its WIP
+enforcement; a **program** board makes no cards flow of its own, so its General tab omits WIP
+enforcement and each linked cards workflow follows its owning board’s policy; **Cards** its
 card types and the type new cards default to; **Initiatives** this board’s own initiative kinds;
 **Tags** its tags; **Boards** the workflows a program reads beneath it; and **Export**,
 its own rarely used tab on a team board, writes the board’s cards as a CSV table. A type, kind or tag takes its colour from a named
@@ -127,55 +131,68 @@ blocked. On a wide window a Mini column is only as wide as its header needs, kee
 whole and wrapping its tiles, and the flow scrolls sideways if the columns together outgrow the
 window. Hover or focus a Mini tile or a Compact row to read the card it stands for. It is one person's reading,
 remembered in this browser per board. It changes only the drawing. **Edit layout** always shows
-Full and disables the dial.
+Full and disables the dial. The same **View** section in the Card filters drawer offers **Card
+detail**, **Sort cards** (Manual order, Priority, Due date, Recently updated, Newest created or
+Title), **Group cards** (No grouping, Priority or Card type) and **Density** (Comfortable or
+Compact). Sorting and grouping change only how cards are drawn inside each lane: grouped lanes show
+a labelled section with a count, and Priority, Due date, Recently updated, Newest created and Title
+order cards inside it while ties keep lane order. Compact tightens card padding, gaps, headers and
+cell floors without changing any field, placement, rollup, WIP or warning. These choices are
+remembered per board in this browser.
 
-**Filters** opens the board’s **Card filters** drawer: text, type, initiative, assignee, priority,
-tag, date created, last updated, time in lane, blocked, overdue, due-soon, late start and unowned,
-plus saved sets. The **Filters** control opens the drawer and carries no count badge. With no
-filter active the drawer shows no card-count summary. When a filter is active, a pinned active-filter bar
-in the drawer header names the matching saved filter (or **Filters active**), states how many
+**Filters** opens the board’s **Card filters** drawer: quick filters, **View** reading choices,
+saved views, then text, type, initiative, assignee, priority, tag, date created, last updated,
+time in lane, blocked, overdue, due-soon, late start and unowned. The **Filters** control opens the
+drawer and carries no count badge. The **Quick filters** row has one-click chips for **My items**
+(the current person in the assignee filter), **Urgent**, **Blocked**, **Due soon** and
+**Unassigned**; each chip toggles its own facet and leaves every other active filter alone, and
+**My items** stays disabled with an explanation when no current person is known. With no filter
+active the drawer shows no card-count summary. When a filter is active, a pinned active-filter bar
+in the drawer header names the matching saved view (or reads **Filters active**), states how many
 cards match (and how many are dimmed in Dim mode), and offers **Clear filters**; it stays visible
-while the drawer body scrolls. Saved filters are applied from their row in the drawer or the
-**Saved filters** menu in the board Search view; the row matching the current filters is
-highlighted with a check and an **Active** label. Both surfaces list the same board and shared
-saved filters; **Save current filters** reveals the name field, with Save and Cancel, rather than
-showing the name field all the time. A saved filter keeps the current text filter alongside its
-property filters: the **Text** field in the drawer and the Search query in Search, so applying a set
-from Search restores its query (or clears the query when the set has none) and applying it in the
-drawer restores the Text field. Each saved row has an update control that replaces that saved set with
-the current filters — including the Search query when updated from Search — while keeping its
-name. Each saved row shows how many cards the saved filter itself matches in the drawer, and how
-many live items its stored text and filters match in Search, independent of the live filters,
-query and stage; it reads 0 when nothing matches. Deleting uses the same confirmation in both.
-**Clear filters** in the active-filter bar turns the filter off without deleting the saved set.
-Deleting a saved filter is a separate trash action behind confirmation: deleting the active saved
-filter clears the active filters it stood for, while deleting any other saved filter leaves them
-alone. In Search, the saved filters row sits above the query field, and the query, its summary and
-hint sit in the same filter block as the search properties; the query counts as an active filter:
-**Clear filters** sits at the top and clears the query, property filters and stage without
-deleting saved entries. Results are always ordered by relevance with no sort preference, and a
-stable scrollbar gutter keeps the filter card and table from shifting when results scroll. Every
-filter dropdown shows how many matching items each choice holds under the current query, stage and
-other filters, ignoring that field's own filter, right-aligned in one column with a reserved check
-slot so selection never moves a count; Sub-task items and the Sub-task Type choice are
-left out of Search. The filters narrow the cards workflow only; the initiatives and
-external-dependency
-workflows stay whole as context and say **Not filtered** in their headers while a filter is
-active. Every choice the board defines stays selectable even when no current card matches it —
-card types, initiatives, priorities, tags, statuses, date created, last updated and time-in-lane
-thresholds, and workspace people through a search picker of removable chips with Unassigned
-alongside — so a saved filter can be made for work that has not arrived yet. **Date created**
-filters by age since the card was made: Any time, 7+ days old, 14+ days old or 30+ days old.
-**Last updated** filters by days since the card last changed — an edit, move, note, checklist or
-criterion change, block or filing — with the same choices. **Time in lane** filters by days since
-the card entered its current lane, and the Search view names that field **Time in lane** instead
-of Age. At the top, **Filter mode**
-chooses what
-happens to the cards outside the filter. **Dim** is the default: they stay in their lanes and recede
-visually as context only — they cannot be opened, dragged, selected, focused, right-clicked or
-ticked until the filter is cleared or they match; counts and WIP continue to describe the whole
-lane. **Hide** narrows the board to the matches. The choice is view state with the filters, so it
-resets on a reload; it is not written into the workspace or the URL.
+while the drawer body scrolls. Saved views are applied from their row in the drawer or the **Saved
+views** menu in the board Search view; the row matching the active filters and the reading choices
+it carries is highlighted with a check and an **Active** label. Both surfaces list the same board
+and shared saved views; **Save current view** reveals the name field, with Save and Cancel, rather
+than showing the name field all the time. A saved view keeps the current text filter, property
+filters, card detail, sort, grouping, density and filter mode: the **Text** field in the drawer and
+the Search query in Search, so applying a saved view from Search restores its query (or clears the
+query when it has none) and applying it in the drawer restores the Text field and reading choices.
+Each saved row has an update control that replaces the stored view with the current one — including
+the Search query when updated from Search — while keeping its name, id and board scope. Each saved
+row shows how many cards the saved view’s filters match in the drawer, and how many live items its
+stored text and filters match in Search, independent of the live filters, query, reading choices
+and stage; it reads 0 when nothing matches. **Copy link to saved view** sits beside each row, and
+**Copy link to this view** copies the live view; the link carries a self-contained snapshot of the
+filters, text and reading choices so another browser opens the same view without having the saved
+entry, and the token is consumed from the address after opening. Deleting uses the same
+confirmation in both surfaces. **Clear filters** in the active-filter bar turns the filter off
+without deleting the saved view. Deleting a saved view is a separate trash action behind
+confirmation: deleting the active saved view clears the active filters it stood for, while
+deleting any other saved view leaves them alone. In Search, the saved views row sits above the
+query field, and the query, its summary and hint sit in the same filter block as the quick
+filters and search properties; the query counts as an active filter: **Clear filters** sits at the
+top and clears the query, property filters and stage without deleting saved entries. Results are
+always ordered by relevance with no sort preference, and a stable scrollbar gutter keeps the
+filter card and table from shifting when results scroll. Every filter dropdown shows how many
+matching items each choice holds under the current query, stage and other filters, ignoring that
+field's own filter, right-aligned in one column with a reserved check slot so selection never
+moves a count; Sub-task items and the Sub-task Type choice are left out of Search. The filters
+narrow the cards workflow only; the initiatives and external-dependency workflows stay whole as
+context and say **Not filtered** in their headers while a filter is active. Every choice the board
+defines stays selectable even when no current card matches it — card types, initiatives,
+priorities, tags, statuses, date created, last updated and time-in-lane thresholds, and workspace
+people through a search picker of removable chips with Unassigned alongside — so a saved view can
+be made for work that has not arrived yet. **Date created** filters by age since the card was
+made: Any time, 7+ days old, 14+ days old or 30+ days old. **Last updated** filters by days since
+the card last changed — an edit, move, note, checklist or criterion change, block or filing — with
+the same choices. **Time in lane** filters by days since the card entered its current lane, and
+the Search view names that field **Time in lane** instead of Age. **Filter mode** chooses what
+happens to the cards outside the filter. **Dim** is the default: they stay in their lanes and
+recede visually as context only — they cannot be opened, dragged, selected, focused, right-clicked
+or ticked until the filter is cleared or they match; counts and WIP continue to describe the whole
+lane. **Hide** narrows the board to the matches. The mode is view state and resets on a reload
+unless stored in a saved view or shared link; it is not written into the workspace or the URL.
 
 While a filter is active, a floating **Filters active** notice sits over the board, showing
 **Showing X of Y cards** (plus how many are dimmed in Dim mode), and a
@@ -234,11 +251,36 @@ four stages, and the cards' progress rolls into the initiatives above them.*
 
 A **portfolio** board has no **Edit layout** in the lane sense and links no workflows: its Board
 settings show only **General**, and its surface is based only on the initiatives mapped to its
-objectives. Its shape comes from its objectives, which are edited on the board itself:
-**Edit objectives** makes the strategy map editable and brings the period controls, key results
-and re-order controls into it. Read mode stays the map of objectives and the initiatives that
-serve them; its navigation is **Board** alone, because the dashboard, timeline and archive report on
-work a portfolio does not hold itself.
+objectives. Each objective belongs to one period, and the board reads one period's objective set
+at a time: changing the period picker changes the objectives shown in the **Objectives** rail and
+focused detail. Below the period summary, the board uses a master–detail inspector: a uniform
+**Objectives** rail on the left keeps every objective the same compact height: title and health
+pill at the top, a full-width segmented progress bar through done, in progress, not started and
+backlog, and `38% · 12/32 done` opposite an **N Initiatives** count pill. The focused detail panel
+on the right leads with the objective's static information — description and key results — then a
+warning callout when the work below is at risk or on watch, then one row per mapped initiative
+with its own stage badge, board origin, progress, derived status (issues rolled up, on schedule,
+scheduled, in backlog, unassigned or completed) and assignee. Clicking a
+row expands its issue rollup: how much of the work below is done, the band and board it sits on,
+and the specific issues with warnings — each linking to the issue and offering **Open in board**
+— plus any whole-subtree findings. Choosing a rail item focuses the detail. On narrow windows the
+rail sits above the detail.
+
+Its shape comes from its objectives: **Edit objectives** edits in place in the main board UI rather
+than opening another screen. The period summary and its picker remain above, **Save** and
+**Cancel** replace **Edit objectives** in the secondary bar, and an **Add objective** field appears
+for the selected period. The **Objectives** rail still chooses which objective is open; the
+focused panel becomes plain fields for that objective's name, description and key results, with
+compact reorder/delete actions and a per-objective period-options menu for moving or copying to
+another period. It is a draft: Cancel or Escape discards the changes and returns to reading, Save
+commits them, and nothing is stored until Save. Fields stay to compact widths; reading dashboards,
+status controls, mapped initiatives and initiative flows are hidden while editing. Periods are
+managed in their own window opened from the secondary bar beside **Edit objectives** while
+reading, while the period summary keeps a wide picker to switch the displayed period and objective
+set; its trigger and options show the period name above its dates. **Map an initiative** remains a
+read-mode action only. Read mode stays the map of objectives and the initiatives that serve them;
+its navigation is **Board** alone, because the dashboard, timeline and archive report on work a
+portfolio does not hold itself.
 
 The top bar is **one line at every window width**, so the board never loses height to its own
 navigation. It carries the board switcher, the views, the inbox and search, and the appearance and
@@ -303,10 +345,10 @@ and it takes the Initiative type, with the old type recorded in its history. Its
 the cards flow for the initiatives section of the same stage; its kind is left for you to choose.
 It is one card at a time, and offered only where the board has an initiatives cell. Drag a card to
 another cell to move it — including into another cards flow, where the target flow's WIP limit
-applies. A column can carry a **WIP limit**; **Board settings** decides what a limit does — show a soft amber
+applies. A column can carry a **WIP limit**; on a team board, **Board settings** decides what a limit does — show a soft amber
 **At limit** line and count when full, and mark a breach with hazard tape (**visualize**),
 hold the move until a reason is given (**justify**), or refuse it (**block**) — and that policy covers
-every cards flow on the board. An initiatives **section** can carry a WIP limit too, but it only
+every cards flow on the board. A program board offers no WIP enforcement of its own: its linked cards bands follow the board that owns each workflow. An initiatives **section** can carry a WIP limit too, but it only
 warns: its **N/limit** counts the initiatives whose rollup put them there, and no move is held by it.
 
 A cell can also list **exit criteria** — the steps an item must complete before it moves forward. In
@@ -606,15 +648,33 @@ board. Clicking a card opens its item panel
 beside the list; My work stays where it is, so navigating the work does not lose the list.
 
 Objectives and key results live on a **Portfolio** board: each objective can map an eligible
-top-level initiative directly while reading, without changing any initiative's parent; to move or
-clear its objective, open the initiative and use the **Parent** selector in the side drawer. A
-nested initiative searched there is shown disabled with **Nested under &lt;top-level initiative&gt;
-— map &lt;top-level initiative&gt; instead**.
-Choose **Edit objectives** to manage periods, write the objectives, their key results and
-descriptions, and order them. A **period** is a record with a window: choose it in the **Period**
-field, set its start and end dates once, and every objective committed for it is due then. An
-objective has no target date of its own. [Board types](board-types.md) walks through periods, key
-results and mapping an initiative to an objective.
+top-level initiative directly while reading, without changing any initiative's parent; mapped
+initiatives are read in the focused objective's mapped-initiative rows beneath, not repeated
+beside the picker. The **Objectives** rail and the focused detail read each objective's key
+results, coverage, completeness and health as one master–detail inspector: the rail carries the
+health, progress and done count, while the focused detail shows its description, key results, a
+warning callout naming the work behind any warning, and one row per mapped initiative beneath;
+each row expands to show its issue rollup, naming the specific issues with warnings with links to
+the issue and to its board. At the top
+of the board, a period summary names the active period (or the nearest upcoming or most recent
+past one), shows time left or ended, an elapsed bar, and a right-side health dashboard with four
+separate objective-health status tiles (objective, key-result and mapped-initiative counts stay in
+the rail, mapped-initiative heading and focused detail below); past, active and upcoming periods are labelled wherever
+periods are read. To move or clear its objective, open the initiative and use the **Parent**
+selector in the side drawer. A nested initiative searched there is shown disabled with **Nested
+under &lt;top-level initiative&gt; — map &lt;top-level initiative&gt; instead**.
+Choose **Edit objectives** to add, move, copy or reorder the selected period's objectives and
+write their key results and descriptions; editing stays in the main board UI and changes wait in
+a draft until **Save**, while **Cancel** or Escape discards them. Choose **Periods** beside it to
+open the separate Periods window, where periods are named, dated, edited and deleted without
+entering Edit objectives; Delete period stays visible and is disabled while an objective is
+committed to that period. The read-mode period summary keeps a wide **Period** picker to switch
+the displayed period and its objective set, showing each period’s name on its own line above its
+dates. A **period** is a record with a window: set its start and end dates once, and every
+objective committed for it is due then. A period reads as **Active**, **Upcoming** or **Past**
+against today (or **No window** when undated); its header shows the time left or countdown and an
+elapsed bar. An objective has no target date of its own. [Board types](board-types.md)
+walks through periods, key results and mapping an initiative to an objective.
 
 ## On a phone
 
@@ -696,8 +756,10 @@ changing the attribution itself. A
 change the server refuses is said in words beside the control that made it, and the edit stays in
 this browser.
 
-**Saved filters** and **collapsed columns** stay on the device: they describe one person's screen, not
-the workspace, so neither is written back to it.
+**Saved views**, the per-board card detail, sort, grouping and density, and **collapsed columns** stay
+on the device: they describe one person's screen, not the workspace, so none is written back to
+it. A shared view link carries only a self-contained snapshot of the view, with no identity, saved
+entry or role check; role-scoped shared views stored on an instance are not offered.
 
 Accounts, invitations and roles belong to the instance: they are managed on its **Admin** screen,
 reached from the account menu or the workspace home. **Admin** is an organisation-level place, not a

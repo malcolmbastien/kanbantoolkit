@@ -188,14 +188,14 @@ test('the Search person filter searches a large directory and composes with Unas
   await expect(filters).toContainText('No filters')
 })
 
-test('the Search filter block uses the same saved filters as the Card filters drawer', async ({ page }) => {
+test('the Search filter block uses the same saved views as the Card filters drawer', async ({ page }) => {
   await openBoard(page)
   // Save a preset in the drawer, then close it.
   await page.locator('[data-filters-toggle]').click()
   const drawer = page.locator('[data-filters-panel]')
   await drawer.getByRole('checkbox', { name: 'Bug', exact: true }).check()
-  await drawer.getByRole('button', { name: 'Save current filters' }).click()
-  await drawer.getByPlaceholder('Name these filters').fill('Bug work')
+  await drawer.getByRole('button', { name: 'Save current view' }).click()
+  await drawer.getByPlaceholder('Name this view').fill('Bug work')
   await drawer.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(drawer.locator('[data-saved-filter]').filter({ hasText: 'Bug work' })).toHaveAttribute('data-saved-filter-active', '')
   await page.getByTitle('Close filters').click()
@@ -205,9 +205,9 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   const filters = page.locator('#board-search-filters')
   await view.locator('[data-board-search-input]').fill('signup')
   await expect(filters.locator('[data-saved-filter]')).toHaveCount(0)
-  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
+  const savedButton = filters.getByRole('button', { name: 'Saved views' })
   await savedButton.click()
-  const savedPanel = page.getByRole('group', { name: 'Saved filters' })
+  const savedPanel = page.getByRole('group', { name: 'Saved views' })
   const savedRow = () => savedPanel.locator('[data-saved-filter]').filter({ hasText: 'Bug work' })
   await expect(savedRow()).toBeVisible()
 
@@ -217,8 +217,8 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
   await expect(savedButton).toContainText('Bug work')
-  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Bug work')
-  await expect(filters).not.toContainText('Saved filter:')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved views: Bug work')
+  await expect(filters).not.toContainText('Saved view:')
   await expect(filters).not.toContainText(/\b\d+ filters?\b/)
 
   // The reopened menu marks the applied row active.
@@ -235,46 +235,46 @@ test('the Search filter block uses the same saved filters as the Card filters dr
   await expect(savedRow()).not.toHaveAttribute('data-saved-filter-active', '')
   await expect(savedRow()).toContainText('Bug work')
 
-  // Deleting the active saved filter clears the active filters it stood for.
+  // Deleting the active saved view clears the active filters it stood for.
   await savedRow().getByRole('button', { name: 'Bug work', exact: true }).click()
   await expect(savedPanel).toHaveCount(0)
-  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Bug work')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved views: Bug work')
   await savedButton.click()
-  await savedRow().getByRole('button', { name: 'Delete saved filter Bug work' }).click()
+  await savedRow().getByRole('button', { name: 'Delete saved view Bug work' }).click()
   const confirm = page.locator('[data-confirm-dialog]')
-  await expect(confirm.getByRole('dialog', { name: 'Delete the saved filter “Bug work”?' })).toBeVisible()
+  await expect(confirm.getByRole('dialog', { name: 'Delete the saved view “Bug work”?' })).toBeVisible()
   await expect(confirm).toContainText('clears the active filters')
-  await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await confirm.getByRole('button', { name: 'Delete saved view' }).click()
   await expect(filters).toContainText('No filters')
-  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved views')
   await savedButton.click()
   await expect(savedPanel.locator('[data-saved-filter]').filter({ hasText: 'Bug work' })).toHaveCount(0)
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
 })
 
-test('deleting the active saved filter clears Search filters, stage and query', async ({ page }) => {
+test('deleting the active saved view clears Search filters, stage and query', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
-  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
-  const panel = page.getByRole('group', { name: 'Saved filters' })
+  const savedButton = filters.getByRole('button', { name: 'Saved views' })
+  const panel = page.getByRole('group', { name: 'Saved views' })
 
   // Save a text + type set, then a separate type-only set.
   await input.fill('signup')
   await pickFilter(page, 'type', 'Bug')
   await savedButton.click()
-  await panel.getByRole('button', { name: 'Save current filters' }).click()
-  await panel.getByPlaceholder('Name these filters').fill('Signup bugs')
+  await panel.getByRole('button', { name: 'Save current view' }).click()
+  await panel.getByPlaceholder('Name this view').fill('Signup bugs')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await page.keyboard.press('Escape')
   await filters.getByRole('button', { name: 'Clear filters' }).click()
   await input.fill('')
   await pickFilter(page, 'type', 'User Story')
   await savedButton.click()
-  await panel.getByRole('button', { name: 'Save current filters' }).click()
-  await panel.getByPlaceholder('Name these filters').fill('Story only')
+  await panel.getByRole('button', { name: 'Save current view' }).click()
+  await panel.getByPlaceholder('Name this view').fill('Story only')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await page.keyboard.press('Escape')
 
@@ -287,37 +287,37 @@ test('deleting the active saved filter clears Search filters, stage and query', 
   const confirm = page.locator('[data-confirm-dialog]')
 
   await savedButton.click()
-  await rowFor('Story only').getByRole('button', { name: 'Delete saved filter Story only' }).click()
+  await rowFor('Story only').getByRole('button', { name: 'Delete saved view Story only' }).click()
   await expect(confirm).toContainText('stay as they are')
-  await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await confirm.getByRole('button', { name: 'Delete saved view' }).click()
   await expect(input).toHaveValue('signup')
-  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Signup bugs')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved views: Signup bugs')
   await expect(view.getByRole('group', { name: 'Stage' }).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true')
 
   await savedButton.click()
-  await rowFor('Signup bugs').getByRole('button', { name: 'Delete saved filter Signup bugs' }).click()
+  await rowFor('Signup bugs').getByRole('button', { name: 'Delete saved view Signup bugs' }).click()
   await expect(confirm).toContainText('clears the active filters')
-  await confirm.getByRole('button', { name: 'Delete saved filter' }).click()
+  await confirm.getByRole('button', { name: 'Delete saved view' }).click()
   await expect(input).toHaveValue('')
   await expect(filters).toContainText('No filters')
   await expect(view.getByRole('group', { name: 'Stage' }).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('a saved filter keeps the Search text alongside the property filters', async ({ page }) => {
+test('a saved view keeps the Search text alongside the property filters', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
-  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
-  const panel = page.getByRole('group', { name: 'Saved filters' })
+  const savedButton = filters.getByRole('button', { name: 'Saved views' })
+  const panel = page.getByRole('group', { name: 'Saved views' })
 
   await input.fill('signup')
   // A query alone is savable text.
   await savedButton.click()
-  await expect(panel.getByRole('button', { name: 'Save current filters' })).toBeEnabled()
-  await panel.getByRole('button', { name: 'Save current filters' }).click()
-  await panel.getByPlaceholder('Name these filters').fill('Signup words')
+  await expect(panel.getByRole('button', { name: 'Save current view' })).toBeEnabled()
+  await panel.getByRole('button', { name: 'Save current view' }).click()
+  await panel.getByPlaceholder('Name this view').fill('Signup words')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Signup words' })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -325,8 +325,8 @@ test('a saved filter keeps the Search text alongside the property filters', asyn
   // Save the query and a property filter together, then clear and apply the saved set.
   await pickFilter(page, 'type', 'Bug')
   await savedButton.click()
-  await panel.getByRole('button', { name: 'Save current filters' }).click()
-  await panel.getByPlaceholder('Name these filters').fill('Signup bugs')
+  await panel.getByRole('button', { name: 'Save current view' }).click()
+  await panel.getByPlaceholder('Name this view').fill('Signup bugs')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Signup bugs' })).toHaveAttribute(
     'data-saved-filter-active',
@@ -343,7 +343,7 @@ test('a saved filter keeps the Search text alongside the property filters', asyn
     .getByRole('button', { name: 'Signup bugs', exact: true })
     .click()
   await expect(input).toHaveValue('signup')
-  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Signup bugs')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved views: Signup bugs')
   await expect(view.locator('[data-search-row="st-signup-validation"]')).toBeVisible()
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
 
@@ -360,29 +360,29 @@ test('a saved filter keeps the Search text alongside the property filters', asyn
   await expect(drawer.getByRole('checkbox', { name: 'Bug', exact: true })).toBeChecked()
 })
 
-test('a saved filter can be updated from the Search view', async ({ page }) => {
+test('a saved view can be updated from the Search view', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
-  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
-  const panel = page.getByRole('group', { name: 'Saved filters' })
+  const savedButton = filters.getByRole('button', { name: 'Saved views' })
+  const panel = page.getByRole('group', { name: 'Saved views' })
 
   await input.fill('billing')
   await pickFilter(page, 'type', 'User Story')
   await savedButton.click()
-  await panel.getByRole('button', { name: 'Save current filters' }).click()
-  await panel.getByPlaceholder('Name these filters').fill('Billing stories')
+  await panel.getByRole('button', { name: 'Save current view' }).click()
+  await panel.getByPlaceholder('Name this view').fill('Billing stories')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await page.keyboard.press('Escape')
   const row = () => panel.locator('[data-saved-filter]').filter({ hasText: 'Billing stories' })
 
-  // Change both text and property filter, then update the existing saved filter in place.
+  // Change both text and property filter, then update the existing saved view in place.
   await input.fill('invoice')
   await pickFilter(page, 'type', 'Bug')
   await savedButton.click()
-  await row().getByRole('button', { name: 'Update saved filter Billing stories' }).click()
+  await row().getByRole('button', { name: 'Update saved view Billing stories' }).click()
   await expect(row()).toHaveAttribute('data-saved-filter-active', '')
   await expect(panel.locator('[data-saved-filter]').filter({ hasText: 'Billing stories' })).toHaveCount(1)
   await page.keyboard.press('Escape')
@@ -392,7 +392,7 @@ test('a saved filter can be updated from the Search view', async ({ page }) => {
   await row().getByRole('button', { name: 'Billing stories', exact: true }).click()
   await expect(input).toHaveValue('invoice')
   await expect(filters.getByRole('button', { name: 'Filter by type: Bug' })).toBeVisible()
-  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Billing stories')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved views: Billing stories')
 })
 
 test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
@@ -411,8 +411,8 @@ test('the search filters are grouped, aligned and clear from their header', asyn
   const searchBox = (await input.boundingBox())!
   expect(searchBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
 
-  // Saved filters sits above the query field, in its own row below the header.
-  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
+  // Saved views sits above the query field, in its own row below the header.
+  const savedButton = filters.getByRole('button', { name: 'Saved views' })
   const savedBox = (await savedButton.boundingBox())!
   expect(savedBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
   expect(savedBox.y + savedBox.height).toBeLessThanOrEqual(searchBox.y)
@@ -635,22 +635,22 @@ test('Search filter dropdowns show how many matching items each choice holds', a
   await expect(page.getByLabel('Filter by last updated').locator('option').first()).toContainText(`Any time (${queryTotal})`)
 })
 
-test('saved filters show how many live items they match in Search', async ({ page }) => {
+test('saved views show how many live items they match in Search', async ({ page }) => {
   await openBoard(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
-  const savedButton = filters.getByRole('button', { name: 'Saved filters' })
-  const panel = page.getByRole('group', { name: 'Saved filters' })
+  const savedButton = filters.getByRole('button', { name: 'Saved views' })
+  const panel = page.getByRole('group', { name: 'Saved views' })
   const rowFor = (name: string) => panel.locator('[data-saved-filter]').filter({ hasText: name })
 
   // Save a query + type set and read its count against the matching rows.
   await input.fill('signup')
   await pickFilter(page, 'type', 'Bug')
   await savedButton.click()
-  await panel.getByRole('button', { name: 'Save current filters' }).click()
-  await panel.getByPlaceholder('Name these filters').fill('Signup bugs')
+  await panel.getByRole('button', { name: 'Save current view' }).click()
+  await panel.getByPlaceholder('Name this view').fill('Signup bugs')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   const matched = await view.locator('tbody tr').count()
   expect(matched).toBeGreaterThan(0)
@@ -667,7 +667,7 @@ test('saved filters show how many live items they match in Search', async ({ pag
   // Applying the saved set restores its query, type and matching row count.
   await rowFor('Signup bugs').getByRole('button', { name: 'Signup bugs', exact: true }).click()
   await expect(input).toHaveValue('signup')
-  await expect(savedButton).toHaveAttribute('aria-label', 'Saved filters: Signup bugs')
+  await expect(savedButton).toHaveAttribute('aria-label', 'Saved views: Signup bugs')
   await expect(view.locator('tbody tr')).toHaveCount(matched)
   await savedButton.click()
   await expect(count).toHaveAttribute('data-saved-filter-count', String(matched))
@@ -677,8 +677,8 @@ test('saved filters show how many live items they match in Search', async ({ pag
   await filters.getByRole('button', { name: 'Clear filters' }).click()
   await input.fill('no-such-word-anywhere')
   await savedButton.click()
-  await panel.getByRole('button', { name: 'Save current filters' }).click()
-  await panel.getByPlaceholder('Name these filters').fill('Empty set')
+  await panel.getByRole('button', { name: 'Save current view' }).click()
+  await panel.getByPlaceholder('Name this view').fill('Empty set')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(rowFor('Empty set').locator('[data-saved-filter-count]')).toHaveAttribute(
     'data-saved-filter-count',
@@ -839,4 +839,59 @@ test('a thousand-card board stays responsive', async ({ page }) => {
   await input.fill('the')
   await expect(view.locator('[data-search-page]')).toContainText('Page 1 of')
   expect(Date.now() - started).toBeLessThan(4_000)
+})
+
+
+test('quick filters work alongside Search filters and the shared Search view restores them', async ({ page, browser, context }) => {
+  const ORIGIN = 'http://localhost:4173'
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN })
+  await openBoard(page)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const view = page.locator('[data-board-search]')
+  const filters = page.locator('#board-search-filters')
+  const quick = filters.getByRole('group', { name: 'Quick filters' })
+  const blocked = quick.getByRole('button', { name: 'Blocked' })
+  const urgent = quick.getByRole('button', { name: 'Urgent' })
+  await expect(blocked).toHaveAttribute('aria-pressed', 'false')
+  await blocked.click()
+  await expect(blocked).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    filters.getByRole('group', { name: 'Signals' }).getByRole('button', { name: 'Blocked' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await urgent.click()
+  await expect(urgent).toHaveAttribute('aria-pressed', 'true')
+  await expect(blocked).toHaveAttribute('aria-pressed', 'true')
+  await expect(filters).toContainText('Filters active')
+
+  // Save a query + quick filter as a view, then share it from Search.
+  await view.getByRole('button', { name: 'Clear filters' }).click()
+  const input = view.locator('[data-board-search-input]')
+  await input.fill('enterprise')
+  await blocked.click()
+  await expect(view.locator('[data-search-row="st-enterprise-sso"]')).toBeVisible()
+  await filters.getByRole('button', { name: 'Saved views' }).click()
+  const savedPanel = page.getByRole('group', { name: 'Saved views' })
+  await savedPanel.getByRole('button', { name: 'Save current view' }).click()
+  await savedPanel.getByPlaceholder('Name this view').fill('Enterprise blockers')
+  await savedPanel.getByRole('button', { name: 'Save', exact: true }).click()
+  const row = savedPanel.locator('[data-saved-filter]').filter({ hasText: 'Enterprise blockers' })
+  await expect(row).toHaveAttribute('data-saved-filter-active', '')
+  await row.getByRole('button', { name: 'Copy link to saved view Enterprise blockers' }).click()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  expect(link).toContain('view=search')
+  expect(link).toContain('q=enterprise')
+  expect(link).toContain('viewState=')
+
+  // A browser with no saved entry opens the same query, filter and view.
+  const fresh = await browser.newContext()
+  const other = await fresh.newPage()
+  await other.goto(link)
+  const otherView = other.locator('[data-board-search]')
+  await expect(otherView).toBeVisible()
+  await expect(otherView.locator('[data-board-search-input]')).toHaveValue('enterprise')
+  const otherFilters = other.locator('#board-search-filters')
+  const otherBlocked = otherFilters.getByRole('group', { name: 'Quick filters' }).getByRole('button', { name: 'Blocked' })
+  await expect(otherBlocked).toHaveAttribute('aria-pressed', 'true')
+  await expect(otherView.locator('[data-search-row="st-enterprise-sso"]')).toBeVisible()
+  await fresh.close()
 })

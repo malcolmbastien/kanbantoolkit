@@ -323,10 +323,13 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
             id: 'action:settings',
             kind: 'action' as PaletteKind,
             label: 'Board settings',
-            // A portfolio's settings are its identity alone: no WIP, landing cell or linked workflows.
+            // A portfolio's settings are its identity alone; a program keeps its template and
+            // linked workflows but makes no cards flow for a WIP policy of its own.
             hint: isPortfolio(boards.find((b) => b.id === boardId))
               ? 'Title and description'
-              : 'Band, WIP enforcement',
+              : boards.find((b) => b.id === boardId)?.band === 'program'
+                ? 'Title, description and templates'
+                : 'Title, description and WIP enforcement',
             keywords: 'configure',
             run: toggleBoardSettings,
           }]

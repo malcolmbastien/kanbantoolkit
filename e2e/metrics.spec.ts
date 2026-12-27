@@ -33,7 +33,7 @@ test('a program board offers Flow across its linked workflows, and a portfolio h
   // A Flow link on a portfolio is not an empty report: it lands on the strategy map and the URL is
   // normalised to the place actually shown.
   await page.goto('/app?board=b-strategy&view=flow')
-  await expect(page.getByRole('heading', { name: 'Portfolio at a glance' })).toBeVisible()
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
   await expect(page.locator('[data-flow-view]')).toHaveCount(0)
   await expect(page).not.toHaveURL(/view=flow/)
 })

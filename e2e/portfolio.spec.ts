@@ -2,42 +2,296 @@ import { expect, test } from '@playwright/test'
 import { openOverviewDetails } from './support'
 
 /**
- * A portfolio's risk at a glance.
+ * A portfolio's risk reading.
  *
- * The strategy map's flows answer what serves what; the heatmap above them answers where the risk
- * is. It is derived like every other reading, so the demo's deliberately unserved objective is
- * visible as a coverage gap, and a row is a way into the flow below it.
+ * The strategy map's flows answer what serves what; the master-detail inspector's rail and
+ * focused detail answer where the risk is. It is derived like every other reading, so the demo's
+ * deliberately unserved objective is visible as a coverage gap, and a rail item is a way into the
+ * focused detail.
  */
-test('the portfolio heatmap shows coverage, health and a way into each objective', async ({ page }) => {
+test('the portfolio inspector shows each objective and its coverage without a glance table', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
-  const heatmap = page.locator('[data-portfolio-heatmap]')
-  await expect(heatmap).toBeVisible()
-  await expect(heatmap).toContainText('Portfolio at a glance')
-  await expect(heatmap.locator('[data-portfolio-row]')).toHaveCount(3)
+  await expect(page.locator('[data-portfolio-heatmap]')).toHaveCount(0)
+  await expect(page.getByText('Portfolio at a glance')).toHaveCount(0)
+  const inspector = page.locator('[data-portfolio-inspector]')
+  await expect(inspector).toBeVisible()
+  const rail = inspector.locator('[data-objective-rail]')
+  await expect(rail.locator('[data-objective-rail-item]')).toHaveCount(3)
 
-  // The demo leaves one objective with no initiative mapped: the heatmap names the gap rather than
-  // drawing 0%.
-  const gap = heatmap.locator('[data-portfolio-row][data-risk="unserved"]')
-  await expect(gap).toHaveCount(1)
-  await expect(gap).toContainText('Improve reliability')
-  await expect(gap).toContainText('None mapped')
+  // The demo leaves one objective with no initiative mapped: the focused detail names the gap
+  // rather than drawing 0%, and its rail entry says No coverage.
+  await rail.locator('[data-objective-rail-item="obj-reliability"]').click()
+  const gap = page.locator('[data-objective-id="obj-reliability"]')
+  await expect(rail.locator('[data-objective-rail-item="obj-reliability"]')).toContainText('No coverage')
+  await expect(gap).toContainText('No initiative is mapped to this objective.')
+  await expect(gap.locator('[data-objective-health-tile]')).toHaveCount(0)
+  await expect(gap.locator('[data-objective-progress-tile]')).toHaveCount(0)
+  await expect(gap.locator('[role="progressbar"]')).toHaveCount(0)
 
-  // An objective has no target date of its own: the date reading is the period's window, and the
-  // health pill is said once rather than repeated as a legend.
-  await expect(heatmap.locator('thead')).not.toContainText('Target')
-  await expect(heatmap).toContainText('FY26 Q4')
+  // Choosing another rail item swaps the focused detail panel.
+  await rail.locator('[data-objective-rail-item="obj-activation"]').click()
+  const activation = page.locator('[data-objective-id="obj-activation"]')
+  await expect(activation).toContainText('Grow activation')
+  await expect(activation).toContainText('Signup completion 85%')
+  await expect(activation).toContainText('Trial to paid 12%')
+  await expect(activation).toContainText('Recurring revenue engine')
+  await rail.locator('[data-objective-rail-item="obj-efficiency"]').click()
+  await expect(activation).toHaveCount(0)
+  await expect(page.locator('[data-objective-id="obj-efficiency"]')).toContainText('Reduce cost to serve')
+})
 
-  // An outcome that lives on a programme board is drawn in the objective's flow: the portfolio
-  // holds no initiatives of its own — it reads the link.
-  await expect(page.locator('[data-objective-group="Grow activation"]')).toContainText('Recurring revenue engine')
+test('objective cards carry the same health, progress and reasons as the rail', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
 
-  // A row's objective is a door into the flow below, not only a label.
-  await heatmap.getByRole('button', { name: 'Grow activation' }).click()
-  await expect(page.locator('#objective-obj-activation')).toBeInViewport()
+  // The top summary speaks about the focused period and always shows its temporal reading.
+  const summary = page.locator('[data-portfolio-period-summary]')
+  await expect(summary).toBeVisible()
+  await expect(summary.locator('[data-period-summary-cap]')).toBeVisible()
+  await expect(summary.locator('[data-period-phase]')).toHaveAttribute('data-period-phase', /^(past|active|upcoming|undated)$/)
+  await expect(summary.locator('[data-period-time]')).not.toHaveText('')
+  // The period's progress bar is a bounded glance bar, not a page-wide rule.
+  const periodBar = (await summary.getByRole('progressbar').boundingBox())!
+  expect(periodBar.width).toBeLessThan(160)
+  // The objective-health breakdown forms a dashboard on the right of the period identity and clock;
+  // the objective, key-result and initiative-mapped counts stay in the glance and map below.
+  const summaryMain = summary.locator('[data-period-summary-main]')
+  const dashboard = summary.locator('[data-period-dashboard]')
+  const mainBox = (await summaryMain.boundingBox())!
+  const dashboardBox = (await dashboard.boundingBox())!
+  expect(dashboardBox.x).toBeGreaterThanOrEqual(mainBox.x + mainBox.width - 1)
+  await expect(summary.locator('[data-period-count]')).toHaveCount(0)
+  await expect(summary).not.toContainText('Initiatives mapped')
+  // Health is four equal status tiles rather than one cell of grouped tags.
+  await expect(dashboard.locator('[data-period-health-summary]')).toContainText('Objective health')
+  await expect(dashboard.locator('[data-period-health-summary] [data-period-health]')).toHaveCount(4)
+  for (const key of ['onTrack', 'watch', 'atRisk', 'unserved']) {
+    await expect(dashboard.locator(`[data-period-health="${key}"] [data-period-health-count]`)).toHaveText(/^\d+$/)
+  }
+  await expect(dashboard.locator('[data-period-health="atRisk"] [data-period-health-count]')).toHaveText('2')
+
+  // Master-detail: a uniform rail on the left and one focused detail panel on the right.
+  const inspector = page.locator('[data-portfolio-inspector]')
+  const rail = inspector.locator('[data-objective-rail]')
+  const railItems = rail.locator('[data-objective-rail-item]')
+  await expect(railItems).toHaveCount(3)
+  const railHeights = await railItems.evaluateAll((items) =>
+    items.map((item) => Math.round(item.getBoundingClientRect().height)),
+  )
+  expect(new Set(railHeights).size).toBe(1)
+  const railActivation = rail.locator('[data-objective-rail-item="obj-activation"]')
+  await expect(railActivation).toContainText('At risk')
+  await expect(railActivation).toContainText('9% · 1/11 done')
+  await expect(railActivation).toContainText('1 Initiative')
+  await expect(railActivation.locator('[data-stage-progress]')).toBeVisible()
+  await expect(railActivation.locator('[data-stage-segment]')).toHaveCount(4)
+  await expect(railActivation).not.toContainText('Mapped initiatives')
+  const detailPanel = inspector.locator('[data-objective-detail]')
+  await expect(detailPanel).toHaveCount(1)
+  const railBox = (await rail.boundingBox())!
+  const detailBox = (await detailPanel.boundingBox())!
+  expect(detailBox.x).toBeGreaterThanOrEqual(railBox.x + railBox.width - 1)
+
+  // Selecting each rail item focuses its detail; the rail carries the reading and only a
+  // warning callout is repeated in the focused panel when the work below raises one.
+  for (const id of ['obj-activation', 'obj-efficiency', 'obj-reliability']) {
+    const item = rail.locator(`[data-objective-rail-item="${id}"]`)
+    await item.click()
+    await expect(item).toHaveAttribute('aria-pressed', 'true')
+    const detail = page.locator(`[data-objective-id="${id}"]`)
+    await expect(detail).toHaveCount(1)
+    const health = await item.getAttribute('data-objective-rail-health')
+    if (health === 'atRisk' || health === 'watch') {
+      await expect(detail.locator('[data-objective-health-callout]')).toBeVisible()
+    } else {
+      await expect(detail.locator('[data-objective-health-callout]')).toHaveCount(0)
+    }
+  }
+
+  // At risk is named on the selected objective's detail card, with the work and rule behind it.
+  await rail.locator('[data-objective-rail-item="obj-activation"]').click()
+  const activationCard = page.locator('[data-objective-id="obj-activation"]')
+  // Objective cards wear the team boards' Soft Tint + Cap header, never an older left accent.
+  const objectiveCap = activationCard.locator('[data-objective-cap]')
+  await expect(objectiveCap).toBeVisible()
+  const cardEdges = await activationCard.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { left: style.borderLeftWidth, top: style.borderTopWidth }
+  })
+  expect(cardEdges.left).toBe(cardEdges.top)
+  const objectiveCapBox = (await objectiveCap.boundingBox())!
+  const objectiveCardBox = (await activationCard.boundingBox())!
+  expect(Math.round(objectiveCapBox.height)).toBe(3)
+  expect(objectiveCapBox.width).toBeGreaterThan(objectiveCardBox.width - 8)
+  // Health and progress are not repeated as tiles here; the rail carries them, and the focused
+  // detail keeps only the rolled-up warning callout when there is one.
+  const activationWarning = activationCard.locator('[data-objective-health-callout]')
+  await expect(activationWarning).toHaveAttribute('data-objective-health-callout', 'atRisk')
+  await expect(activationWarning).toContainText('Rolled-up issues (At risk)')
+  await expect(activationWarning).toContainText('Recurring revenue engine')
+  await expect(activationWarning).toContainText('blocked')
+  await expect(activationCard.locator('[data-objective-health-tile]')).toHaveCount(0)
+  await expect(activationCard.locator('[data-objective-progress-tile]')).toHaveCount(0)
+  expect((await activationWarning.boundingBox())!.width).toBeLessThan(480)
+
+  // Static objective information leads the focused detail: description and key results come
+  // before the warning callout and the mapped initiatives below.
+  const staticInfo = activationCard.locator('[data-objective-static]')
+  await expect(staticInfo).toBeVisible()
+  await expect(staticInfo).toContainText('Signup completion 85%')
+  await expect(staticInfo).toContainText('Trial to paid 12%')
+  const initiatives = activationCard.locator('[data-objective-initiatives]')
+  await expect(initiatives).toBeVisible()
+  const staticBox = (await staticInfo.boundingBox())!
+  const initiativesBox = (await initiatives.boundingBox())!
+  expect(initiativesBox.y).toBeGreaterThanOrEqual(staticBox.y + staticBox.height - 1)
+  await expect(initiatives).toContainText('Mapped initiatives (1)')
+  await expect(initiatives).toContainText('Click any row to expand rolled-up issues')
+  await expect(initiatives.locator('[data-objective-connect]')).toHaveCount(1)
+  // One row per initiative, not status-grouped sections; each row carries its own stage badge,
+  // origin, progress, derived status and assignee face.
+  const list = activationCard.locator('[data-objective-initiative-list]')
+  await expect(list.locator('[data-inspector-stage]')).toHaveCount(0)
+  const initiativeRow = list.locator('[data-inspector-initiative="init-revenue"]')
+  await expect(initiativeRow).toHaveAttribute('data-inspector-initiative-stage', 'inProgress')
+  await expect(initiativeRow).toContainText('In Progress')
+  await expect(initiativeRow).toContainText('Recurring revenue engine')
+  await expect(initiativeRow).toContainText('Digital line of business')
+  await expect(initiativeRow).toContainText(/\d+%/)
+  await expect(initiativeRow).toContainText(/\d+ issues? rolled up/)
+  await expect(initiativeRow.getByRole('progressbar', { name: /Recurring revenue engine work progress/ })).toHaveAttribute(
+    'aria-valuenow',
+    /\d+/,
+  )
+  await expect(initiativeRow.locator('[data-card-id="init-revenue"]')).toBeVisible()
+  // Clicking the row reveals the rolled-up issue detail, band origin and plain-English findings.
+  await initiativeRow.getByText(/\d+ issues? rolled up/).click()
+  const rollup = initiativeRow.locator('[data-inspector-rollup]')
+  await expect(rollup).toBeVisible()
+  await expect(rollup).toContainText('Issue rollup (1 of 11 done)')
+  await expect(rollup).toContainText('Program')
+  await expect(rollup).toContainText('Digital line of business')
+  // Findings name the specific issues with warnings and offer a direct link to each one's board.
+  const blockedIssue = rollup.locator('[data-inspector-issue="st-coupon-retire"]')
+  await expect(blockedIssue).toContainText('Retire the legacy coupon service')
+  await expect(blockedIssue).toContainText('Blocked')
+  await expect(blockedIssue.locator('[data-open-in-board="st-coupon-retire"]')).toContainText('Open in board')
+  await expect(rollup.locator('[data-inspector-issue="st-pricing-cache"]')).toContainText('Cache the pricing catalogue')
+  await expect(rollup.locator('[data-inspector-issue="st-invoice-numbering"]')).toContainText('Migrate invoice numbering')
+  await expect(rollup.locator('[data-inspector-issue="st-pricing-experiment"]')).toContainText(
+    'Split the pricing experiment framework',
+  )
+  await expect(rollup.locator('[data-inspector-issue-list]')).not.toContainText('1 card')
+  // Findings about the whole subtree keep their summary line.
+  await expect(rollup.locator('[data-inspector-general-risks]')).toContainText(/Stale/)
+  await initiativeRow.getByRole('button', { name: /Collapse rolled-up issues for Recurring revenue engine/ }).click()
+  await expect(rollup).toHaveCount(0)
+
+  // An objective nothing serves says No coverage on its rail item and draws no reading tiles or
+  // empty progress bar in its focused detail.
+  await rail.locator('[data-objective-rail-item="obj-reliability"]').click()
+  const reliability = page.locator('[data-objective-id="obj-reliability"]')
+  await expect(rail.locator('[data-objective-rail-item="obj-reliability"]')).toContainText('No coverage')
+  await expect(reliability).toContainText('No initiative is mapped to this objective.')
+  await expect(reliability.locator('[data-objective-health-tile]')).toHaveCount(0)
+  await expect(reliability.locator('[role="progressbar"]')).toHaveCount(0)
+})
+
+test('rolled-up issue links open the specific issue or its board', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  const row = page.locator('[data-inspector-initiative="init-revenue"]')
+  await row.getByRole('button', { name: /Expand rolled-up issues for Recurring revenue engine/ }).click()
+  const issue = row.locator('[data-inspector-issue="st-coupon-retire"]')
+  await issue.locator('[data-card-id="st-coupon-retire"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel).toContainText('Retire the legacy coupon service')
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+  await issue.locator('[data-open-in-board="st-coupon-retire"]').click()
+  await expect(page).toHaveURL(/board=b-atlas/)
+  await expect(page.locator('[data-portfolio-inspector]')).toHaveCount(0)
+})
+
+test('the period summary shows time left now and marks past, active and upcoming periods', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
+  await page.waitForFunction(() => Boolean(localStorage.getItem('kanbantoolkit-state-v3')))
+
+  const iso = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const periods = [
+    { id: 'p-past-probe', name: 'Past quarter', start: iso(-30), end: iso(-2) },
+    { id: 'p-active-probe', name: 'Active quarter', start: iso(-5), end: iso(5) },
+    { id: 'p-next-probe', name: 'Next quarter', start: iso(2), end: iso(20) },
+  ]
+  await page.evaluate((periods) => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) throw new Error('The workspace did not seed.')
+    const stored = JSON.parse(raw) as {
+      state?: {
+        periods?: Array<{ id: string; name: string; start?: string; end?: string }>
+        objectives?: Array<{ id: string; periodId: string }>
+      }
+    }
+    if (!stored.state) throw new Error('The workspace has no state.')
+    stored.state.periods = periods
+    const mapping: Record<string, string> = {
+      'obj-activation': 'p-active-probe',
+      'obj-efficiency': 'p-past-probe',
+      'obj-reliability': 'p-next-probe',
+    }
+    stored.state.objectives = (stored.state.objectives ?? []).map((objective) => ({
+      ...objective,
+      periodId: mapping[objective.id] ?? objective.periodId,
+    }))
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, periods)
+
+  await page.reload()
+  const summary = page.locator('[data-portfolio-period-summary]')
+  await expect(summary).toBeVisible()
+  await expect(summary).toContainText('Current period')
+  await expect(summary).toContainText('Active quarter')
+  await expect(summary.locator('[data-period-phase="active"]')).toHaveText('Active')
+  await expect(summary.locator('[data-period-time]')).toContainText(/\d+ days? left|Ends today/)
+  const dashboard = summary.locator('[data-period-dashboard]')
+  await expect(summary.locator('[data-period-count]')).toHaveCount(0)
+  await expect(dashboard.locator('[data-period-health="atRisk"] [data-period-health-count]')).toHaveText('1')
+
+  // The selected period is the only objective set the inspector shows.
+  const picker = summary.locator('[data-period-picker]')
+  await expect(page.locator('[data-objective-rail-item]')).toHaveCount(1)
+  await expect(page.locator('[data-objective-rail-item="obj-activation"]')).toBeVisible()
+  await expect(page.locator('[data-objective-id]')).toHaveCount(1)
+  await expect(page.locator('[data-objective-id="obj-activation"]')).toBeVisible()
+
+  const pickPeriod = async (name: string) => {
+    await picker.click()
+    await page
+      .locator('[data-period-picker-panel] [data-period-option]')
+      .filter({ hasText: name })
+      .click()
+    await expect(picker.locator('[data-period-picker-name]')).toHaveText(name)
+  }
+
+  await pickPeriod('Past quarter')
+  await expect(summary.locator('[data-period-phase="past"]')).toHaveText('Past')
+  await expect(summary.locator('[data-period-time]')).toContainText(/Ended \d+ days ago/)
+  await expect(page.locator('[data-objective-rail-item]')).toHaveCount(1)
+  await expect(page.locator('[data-objective-rail-item="obj-efficiency"]')).toBeVisible()
+  await expect(page.locator('[data-objective-id="obj-efficiency"]')).toBeVisible()
+
+  await pickPeriod('Next quarter')
+  await expect(summary.locator('[data-period-phase="upcoming"]')).toHaveText('Upcoming')
+  await expect(summary.locator('[data-period-time]')).toContainText(/Starts in \d+ days|Starts tomorrow/)
+  await expect(page.locator('[data-objective-rail-item]')).toHaveCount(1)
+  await expect(page.locator('[data-objective-rail-item="obj-reliability"]')).toBeVisible()
+  await expect(page.locator('[data-objective-id="obj-reliability"]')).toBeVisible()
 })
 
 test('a portfolio maps eligible initiatives directly and explains nested candidates', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
+  await page.locator('[data-objective-rail-item="obj-reliability"]').click()
   const group = page.locator('[data-objective-id="obj-reliability"]')
   await expect(group).toContainText('No initiative is mapped to this objective.')
 
@@ -73,7 +327,7 @@ test('a portfolio maps eligible initiatives directly and explains nested candida
   // Its top-level root is eligible and maps directly from the portfolio.
   await page.getByLabel('Search initiatives').fill('Enterprise trust')
   await picker.getByRole('option', { name: /Enterprise trust/ }).click()
-  await expect(group).toContainText('1 mapped')
+  await expect(group).toContainText('Mapped initiatives (1)')
   await expect(group.locator('[data-card-id="init-trust"]')).toBeVisible()
   await expect(group).not.toContainText('No initiative is mapped to this objective.')
   expect(await decompositionEdges()).toEqual(parentsBefore)
@@ -88,14 +342,17 @@ test('a portfolio maps eligible initiatives directly and explains nested candida
   await expect(picker).toHaveCount(0)
 
   await page.reload()
+  await page.locator('[data-objective-rail-item="obj-reliability"]').click()
   const reloaded = page.locator('[data-objective-id="obj-reliability"]')
-  await expect(reloaded).toContainText('1 mapped')
+  await expect(reloaded).toContainText('Mapped initiatives (1)')
   await expect(reloaded.locator('[data-card-id="init-trust"]')).toBeVisible()
   expect(await decompositionEdges()).toEqual(parentsBefore)
 
-  // The portfolio card offers no little unmap buttons; the mapped initiative's sidebar Parent
-  // selector is where its objective is changed or cleared. No parent relationship is touched.
-  await expect(reloaded.locator('[data-objective-mapped] button')).toHaveCount(0)
+  // The connected work is read in the objective's flow below, not repeated as a pill list beside
+  // the picker; there are no little unmap buttons either. Its sidebar Parent selector changes or
+  // clears the objective, and no parent relationship is touched.
+  await expect(reloaded.locator('[data-objective-mapped]')).toHaveCount(0)
+  await expect(reloaded.locator('[data-objective-connect]')).toHaveCount(1)
   await expect(reloaded.getByRole('button', { name: /^Remove / })).toHaveCount(0)
   await reloaded.locator('[data-card-id="init-trust"]').click()
   const panel = page.locator('[data-item-panel]')
@@ -130,10 +387,10 @@ test('an initiative on a team board links to a portfolio objective', async ({ pa
   await expect(option).toContainText('Team Atlas')
   await option.click()
 
-  // It is counted, drawn in the objective's flow and named in the mapped list, without being
-  // on the portfolio board.
-  await expect(group.getByText('2 mapped')).toBeVisible()
-  await expect(group.locator('[data-objective-mapped]')).toContainText('New initiative')
+  // It is counted and drawn in the objective's flow, without a second mapped-initiative list
+  // beside the picker and without being on the portfolio board itself.
+  await expect(group.getByText('Mapped initiatives (2)')).toBeVisible()
+  await expect(group.locator('[data-objective-mapped]')).toHaveCount(0)
   await expect(group.locator('[data-card-id]').filter({ hasText: 'New initiative' }).first()).toBeVisible()
 })
 

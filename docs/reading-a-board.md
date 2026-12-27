@@ -53,7 +53,12 @@ becomes a button naming the current level, and the reading and design controls f
 icons with the same tooltip and accessible name; the create buttons keep their words. The **Card**
 and **Initiative** create buttons lead with a prominent plus icon as the add cue, with their words
 naming what is added and no separate subject glyph. On a wide window the compact button opens a
-small anchored menu of the four levels, not a full-width sheet.
+small anchored menu of the four levels, not a full-width sheet. The **View** section of the Card
+filters drawer carries the same detail choice beside **Sort cards**, **Group cards** and
+**Density**: cards sort by manual order, priority, due date, recent change, creation or title, and
+group into labelled, counted sections by priority or card type; **Compact** density tightens the
+board's spacing. These per-board reading choices change only the drawing and are remembered in this
+browser.
 
 **Filters** opens the filter drawer from a single button with no count badge. The secondary bar
 adds no Clear filters button, so its controls keep their positions as a filter turns on. The
@@ -219,49 +224,55 @@ board's view switcher is a **reading**: it searches only the live work this boar
 result set in front of you, and shows the metadata a reader needs to judge a row without opening it.
 
 With no query, the board Search view lists that board's live cards and initiatives, paginated,
-without a summary line or match excerpts; the same filters, saved filters, and **Stage** control
-narrow that list. Typing a query narrows it further and brings back the result summary and match
-excerpts. Navigating between a board's top-nav views clears every active card filter and the
-Search query, so filters never follow between the Board view and Search or another section, and
-switching boards clears them as well. The top-bar finder's **Search this board** action still
-opens Search with its words and no active card filters. A board with no live work, or filters
-matching nothing, says so instead of drawing an empty table.
+without a summary line or match excerpts; the same filters, saved views, quick filters and
+**Stage** control narrow that list. Typing a query narrows it further and brings back the result
+summary and match excerpts. Navigating between a board's top-nav views clears every active card
+filter and the Search query, so filters never follow between the Board view and Search or another
+section, and switching boards clears them as well. The top-bar finder's **Search this board**
+action still opens Search with its words and no active card filters. A board with no live work,
+or filters matching nothing, says so instead of drawing an empty table.
 
 The query searches titles, descriptions, external-link labels and comments — reading inline card
-and teammate references by their `#Title` / `@Name` labels, never their stored ids — in the same words the
-top-bar finder uses. A comment the browser does not hold is asked of the server, scoped to this
-board's work; a static deployment searches what it has. Archived work stays in the Archive, which has
-its own search — this view reads live work only.
+and teammate references by their `#Title` / `@Name` labels, never their stored ids — in the same
+words the top-bar finder uses. A comment the browser does not hold is asked of the server, scoped
+to this board's work; a static deployment searches what it has. Archived work stays in the
+Archive, which has its own search — this view reads live work only.
 
 The board's filters and query share one labelled block: the header carries **No filters** or
-**Filters active** with **Clear filters** at the top, then the **Saved filters** row, the query
-field with its summary and hint, eight aligned fields for type, person, priority, tag, initiative,
-time in lane, created and last updated, then separate **Stage** and **Signals** rows. The query is an active filter;
-**Clear filters** clears the query, property filters and stage without deleting the saved entry. When a
-saved filter matches, the **Saved filters** control itself shows that filter's name (truncated if
-long) rather than drawing a second saved-filter label. Type, Priority, Tag and Initiative open styled lists showing card-type marks,
-priority chevrons and tones, tag colour/icon marks and initiative kind marks (or the Initiative
-type's default rocket mark when a kind is absent), and the selected trigger wears the same mark. Every filter
-dropdown shows how many matching items each choice holds under the current query, stage and other
-filters, ignoring that field's own filter; its **Any** or **All** choice counts every item
-matching the other filters, and counts align in one right-aligned column with a reserved check
-slot so selection never moves them. Sub-task items are left out of Search and its Type choices. The **Saved
-filters** menu opens the board's saved filters (and shared ones):
-apply one, mark it **Active**, update it in place with the current filters, delete it with the same
-confirmation as the drawer, or choose **Save current filters** to reveal the name field and save
-the active set. Each saved-filter row shows how many cards the saved filter itself matches (and in
-Search, how many live items its stored text and filters match, independent of the current query,
-filters and stage), reading 0 when nothing matches. A saved set includes the
-current Search query as its text filter, and applying it restores that query; sets saved before the
-query existed apply their property filters and clear the query. The person field
-searches the workspace and keeps chosen people as removable chips — with **Unassigned** beside the
-picker and results capped with a type-to-narrow hint — matching the Card filters drawer.
-**Signals** are blocked, overdue, due soon, late start and unowned. On a phone the saved filters
-row and query stay visible while the filter controls stay folded behind **Filters** until it is
-asked for; that toggle shows the same status and the active saved filter's name without opening
-the controls.
-Deleting the active saved filter clears the active filters, Search query and stage, while deleting
-another saved filter leaves them unchanged.
+**Filters active** with **Clear filters** at the top, then the **Saved views** row, the query
+field with its summary and hint, the **Quick filters** chips (**My items**, **Urgent**,
+**Blocked**, **Due soon**, **Unassigned**) and eight aligned fields for type, person, priority,
+tag, initiative, time in lane, created and last updated, then separate **Stage** and **Signals**
+rows. The query is an active filter; **Clear filters** clears the query, property filters and
+stage without deleting the saved entry. When a saved view matches the active filters and reading
+choices, the **Saved views** control itself shows that view's name (truncated if long) rather than
+drawing a second saved-view label. Type, Priority, Tag and Initiative open styled lists showing
+card-type marks, priority chevrons and tones, tag colour/icon marks and initiative kind marks (or
+the Initiative type's default rocket mark when a kind is absent), and the selected trigger wears
+the same mark. Every filter dropdown shows how many matching items each choice holds under the
+current query, stage and other filters, ignoring that field's own filter; its **Any** or **All**
+choice counts every item matching the other filters, and counts align in one right-aligned column
+with a reserved check slot so selection never moves them. Sub-task items are left out of Search
+and its Type choices. The **Saved views** menu opens the board's saved views (and shared ones):
+apply one, mark it **Active**, update it in place with the current filters, query and reading
+choices, copy its self-contained link, delete it with the same confirmation as the drawer, or
+choose **Save current view** to reveal the name field and save the active view. Each saved-view
+row shows how many cards the view itself matches (and in Search, how many live items its stored
+text and filters match, independent of the current query, filters, reading choices and stage),
+reading 0 when nothing matches. A saved view includes the current Search query as its text
+filter, and applying it restores that query and the board's reading choices; sets saved before
+the query existed apply their property filters and clear the query. The person field searches the
+workspace and keeps chosen people as removable chips — with **Unassigned** beside the picker and
+results capped with a type-to-narrow hint — matching the Card filters drawer. Quick filters in
+Search are the same additive chips as the drawer, with **My items** disabled until a current
+person is known. **Signals** are blocked, overdue, due soon, late start and unowned. On a phone
+the saved views row and query stay visible while the filter controls and quick chips stay folded
+behind **Filters** until it is asked for; that toggle shows the same status and the active saved
+view's name without opening the controls. Deleting the active saved view clears the active
+filters, Search query and stage, while deleting another saved view leaves them unchanged. **Copy
+link to this view** and a saved view's share control copy a link carrying the Search place, stored
+query and view snapshot; opening it in another browser restores the same view and consumes the
+token from the address. Role-scoped shared views stored on an instance are out of scope.
 The table splits **Type** and **Name** into separate columns, so every title starts at the same left
 edge whatever the type label's width; the Name column shows the title with a marked excerpt when
 the hit came from the description, link or comment, while **Blocked** sits with **Status** ahead of
@@ -336,8 +347,9 @@ A board has exactly **one initiatives flow** and **one or more cards flows**.
   removed while it is empty, and while another cards flow remains. On a **team** board the initiatives
   flow can also be renamed in place; its typed sections stay fixed, and a coordination board keeps
   the standard heading.
-- The board's **WIP enforcement** is board-wide, so a card moved from elsewhere follows the policy
-  of the column it lands in. A new card is made from a workflow's own Backlog, or from the board's
+- A team board's **WIP enforcement** is board-wide, so a card moved from elsewhere follows the policy
+  of the column it lands in. A program board makes no cards flow of its own and offers no WIP
+  enforcement setting; its linked cards bands follow the owning board's policy. A new card is made from a workflow's own Backlog, or from the board's
   secondary bar with its workflow chosen. The Flow view can be narrowed to one cards flow, and to one card type
   within it. On a **program** board, Flow instead compares the linked workflows at a high level,
   one cards workflow or initiatives workflow at a time over the same window, without the team

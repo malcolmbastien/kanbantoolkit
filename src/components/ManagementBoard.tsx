@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Check, ExternalLink, Link2, MoreHorizontal, Pencil, X } from 'lucide-react'
+import { ExternalLink, Link2, MoreHorizontal, X } from 'lucide-react'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { BoardCanvas } from './BoardCanvas'
 import { BandBadge } from './BandBadge'
@@ -17,17 +17,21 @@ import { BAND_ACCENT } from '@/lib/colors'
 import { linkableWorkflows } from '@/domain/board'
 import { FLOW_DEFAULT_COLORS, flowColor, flowLabel as linkedFlowLabel, initiativesFlow } from '@/domain/flows'
 import { cn } from '@/lib/utils'
-import { useStore } from '@/store'
+import { objectiveDraftChanged, useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
 import { usePanScroll } from '@/lib/usePanScroll'
 import { useRevealSelection } from '@/lib/useRevealSelection'
 import { useHandheld, usePhone } from '@/lib/viewport'
 import { useBoardBarMode } from '@/lib/useBoardBarMode'
-import { BoardCreateActions, BoardDesignActions } from './BoardActions'
+import { BoardCreateActions, BoardDesignActions, ObjectiveEditActions, PeriodsAction } from './BoardActions'
 
 // A board is linked only in Edit layout, so the picker is not part of the first download.
 const LinkBoardDialog = lazy(() =>
   import('./LinkBoardDialog').then((module) => ({ default: module.LinkBoardDialog })),
+)
+// Period management lives in its own window, loaded only when a writer opens it.
+const PeriodsDialog = lazy(() =>
+  import('./PeriodsDialog').then((module) => ({ default: module.PeriodsDialog })),
 )
 
 /**
@@ -70,17 +74,30 @@ export function ManagementBoard({
   const editable = may('item.write')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [linkOpen, setLinkOpen] = useState(false)
-  const [editingObjectives, setEditingObjectives] = useState(false)
+  const editingObjectives = useStore((s) => s.objectiveDraft !== null)
+  const beginObjectiveEdit = useStore((s) => s.beginObjectiveEdit)
+  const saveObjectiveEdit = useStore((s) => s.saveObjectiveEdit)
+  const cancelObjectiveEdit = useStore((s) => s.cancelObjectiveEdit)
+  const objectiveEditChanged = useStore((s) =>
+    objectiveDraftChanged(s.objectiveDraft, {
+      periods: s.periods,
+      objectives: s.objectives,
+      keyResults: s.keyResults,
+    }),
+  )
+  const [objectivePeriodId, setObjectivePeriodId] = useState<string | undefined>(undefined)
   // A handheld screen keeps the bar to one row, as a team board's does.
   const handheld = useHandheld()
   const phone = usePhone()
   const rootRef = useRef<HTMLDivElement>(null)
   const barMode = useBoardBarMode(rootRef, boardId)
   const [actionsOpen, setActionsOpen] = useState(false)
+  const [periodsOpen, setPeriodsOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
-  // Editing OKRs belongs to the board in front of the reader; switching boards puts the reading
-  // view back rather than carrying the editor onto a program board.
-  useEffect(() => setEditingObjectives(false), [boardId])
+  useEffect(() => {
+    setPeriodsOpen(false)
+    setObjectivePeriodId(undefined)
+  }, [boardId])
 
   const board = boards.find((b) => b.id === boardId)
   if (!board) return null
@@ -142,28 +159,34 @@ export function ManagementBoard({
     )
   }
 
-  const editObjectivesButton =
-    portfolio && may('objective.write') ? (
-      <button
-        type="button"
-        onClick={() => setEditingObjectives((editing) => !editing)}
-        aria-pressed={editingObjectives}
-        className="tap group flex shrink-0 items-center justify-center"
-        title={editingObjectives ? 'Finish editing the objectives' : 'Edit the periods, objectives and key results'}
-      >
-        <span
-          className={cn(
-            'flex items-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition',
-            editingObjectives
-              ? 'border-violet-300 bg-violet-50 text-violet-700'
-              : 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
-          )}
-        >
-          {editingObjectives ? <Check size={12} /> : <Pencil size={12} />}
-          {editingObjectives ? 'Done' : 'Edit objectives'}
-        </span>
-      </button>
-    ) : null
+  const handObjectiveActions = portfolio && may('objective.write') ? (
+    <>
+      <ObjectiveEditActions
+        editing={editingObjectives}
+        changed={objectiveEditChanged}
+        onEdit={beginObjectiveEdit}
+        onSave={saveObjectiveEdit}
+        onCancel={cancelObjectiveEdit}
+        showLabels
+      />
+      {!editingObjectives && <PeriodsAction onOpen={() => setPeriodsOpen(true)} showLabels />}
+    </>
+  ) : null
+  const objectiveActions = portfolio && may('objective.write') ? (
+    <>
+      <ObjectiveEditActions
+        editing={editingObjectives}
+        changed={objectiveEditChanged}
+        onEdit={beginObjectiveEdit}
+        onSave={saveObjectiveEdit}
+        onCancel={cancelObjectiveEdit}
+        showLabels={barMode !== 'icons'}
+      />
+      {!editingObjectives && (
+        <PeriodsAction onOpen={() => setPeriodsOpen(true)} showLabels={barMode !== 'icons'} />
+      )}
+    </>
+  ) : null
 
   return (
     // The same ground a team board uses. `slate-200` was the same colour an unsplit Backlog
@@ -201,8 +224,8 @@ export function ManagementBoard({
           data-board-bar-tools
           className={cn('flex items-center', handheld ? 'shrink-0 gap-1' : 'ml-auto min-w-0 flex-nowrap gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}
         >
-          {handheld && editObjectivesButton}
-          {handheld && !phone && (
+          {handheld && handObjectiveActions}
+          {handheld && !phone && !(portfolio && editingObjectives) && (
             <BoardDesignActions
               editMode={editMode}
               editChanged={editChanged}
@@ -253,16 +276,18 @@ export function ManagementBoard({
                 </span>
               )}
               {!portfolio && <ConnectionsToggle boardId={board.id} showLabel={barMode !== 'icons'} />}
-              {editObjectivesButton}
-              <BoardDesignActions
-                editMode={editMode}
-                editChanged={editChanged}
-                onEditBoard={onEditBoard}
-                onSaveEdit={onSaveEdit}
-                onCancelEdit={onCancelEdit}
-                onOpenBoardSettings={onOpenBoardSettings}
-                showLabels={barMode !== 'icons'}
-              />
+              {objectiveActions}
+              {!(portfolio && editingObjectives) && (
+                <BoardDesignActions
+                  editMode={editMode}
+                  editChanged={editChanged}
+                  onEditBoard={onEditBoard}
+                  onSaveEdit={onSaveEdit}
+                  onCancelEdit={onCancelEdit}
+                  onOpenBoardSettings={onOpenBoardSettings}
+                  showLabels={barMode !== 'icons'}
+                />
+              )}
             </>
           )}
         </div>
@@ -273,7 +298,12 @@ export function ManagementBoard({
         {/* A portfolio leads with strategy: objectives and the initiatives that serve
             them on one page. Other coordination boards show the initiatives workflow. */}
         {portfolio ? (
-          <StrategyMap boardId={board.id} editing={editingObjectives} />
+          <StrategyMap
+            boardId={board.id}
+            editing={editingObjectives}
+            selectedPeriodId={objectivePeriodId}
+            onSelectPeriod={setObjectivePeriodId}
+          />
         ) : (
           section(
             `${board.id}-initiatives`,
@@ -437,6 +467,12 @@ export function ManagementBoard({
             }}
             onClose={() => setLinkOpen(false)}
           />
+        </Suspense>
+      )}
+
+      {periodsOpen && (
+        <Suspense fallback={null}>
+          <PeriodsDialog onClose={() => setPeriodsOpen(false)} />
         </Suspense>
       )}
     </div>

@@ -25,6 +25,7 @@ import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { FlowAppearancePicker } from './FlowAppearance'
 import { DEFAULT_INITIATIVE_KIND_ICON, flowIconKey } from '@/domain/typeIcons'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
+import { boardDensityFor } from '@/domain/boardView'
 import { hasActiveFilters } from '@/domain/filters'
 import { canRemoveFlow, canRenameFlow, cardsFlows, FLOW_DEFAULT_COLORS, FLOW_DESCRIPTION_LIMIT, flowColor, flowTitle, initiativesFlow } from '@/domain/flows'
 import { stillScrolling, useStillScroll } from '@/lib/useStillScroll'
@@ -103,6 +104,8 @@ export function BoardView({
   const [actionsOpen, setActionsOpen] = useState(false)
 
   const board = boards.find((b) => b.id === boardId)
+  const boardDensity = useStore((s) => s.boardDensity)
+  const density = boardDensityFor(boardDensity, boardId)
   // A Viewer reads a board and comments on it, and is offered nothing that writes to it. The
   // server refuses the writes either way; offering the control would be the lie.
   const may = useMay()
@@ -140,20 +143,22 @@ export function BoardView({
   // Coordination/strategic boards aggregate; operational boards render the flow.
   if (isAggregating(board)) {
     return (
-      <Suspense fallback={<div className="min-h-[24rem]" aria-busy="true" />}>
-        <ManagementBoard
-          boardId={boardId}
-          requestMove={requestMove}
-          cardFlows={cardFlows}
-          onAddCard={onAddCard}
-          onAddInitiative={onAddInitiative}
-          editChanged={editChanged}
-          onEditBoard={onEditBoard}
-          onSaveEdit={onSaveEdit}
-          onCancelEdit={onCancelEdit}
-          onOpenBoardSettings={onOpenBoardSettings}
-        />
-      </Suspense>
+      <div data-board-density={density} className="h-full min-h-0">
+        <Suspense fallback={<div className="min-h-[24rem]" aria-busy="true" />}>
+          <ManagementBoard
+            boardId={boardId}
+            requestMove={requestMove}
+            cardFlows={cardFlows}
+            onAddCard={onAddCard}
+            onAddInitiative={onAddInitiative}
+            editChanged={editChanged}
+            onEditBoard={onEditBoard}
+            onSaveEdit={onSaveEdit}
+            onCancelEdit={onCancelEdit}
+            onOpenBoardSettings={onOpenBoardSettings}
+          />
+        </Suspense>
+      </div>
     )
   }
 
@@ -211,7 +216,7 @@ export function BoardView({
   // the board's state; Filters sits at the far right, in the corner where its panel opens —
   // a control belongs against the surface it commands.
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-board-ground">
+    <div ref={rootRef} data-board-density={density} className="flex h-full min-h-0 flex-col bg-board-ground">
       {handheld ? (
         // One row on a handheld screen: the state takes what is left and ends in an ellipsis, so
         // the three controls are always on screen. A solid ground and no blur: a blurring bar is a

@@ -221,6 +221,11 @@ const workspace: Workspace = {
       id: 'f-1',
       name: 'Blocked and mine',
       boardId: 'b-atlas',
+      detail: 'summary' as const,
+      sort: 'priority' as const,
+      grouping: 'type' as const,
+      density: 'compact' as const,
+      filterDisplay: 'hide' as const,
       filters: {
         text: 'acme',
         typeIds: ['t-card'],

@@ -81,20 +81,23 @@ icon and lanes can also be changed, saving to the workflow that owns them on the
 
 ## Portfolio boards
 
-The strategy board. It leads with the **strategy map**: the initiatives grouped by the
-**objectives** they serve, with key results and the coverage gap — an objective nothing serves.
-Objectives and key results are authored here; an initiative serves one objective, and mapping it to
-another moves it.
+The strategy board. It reads **objectives** as a master–detail inspector: the left **Objectives**
+rail carries each objective's health, segmented progress bar, done count and initiative count, and
+the focused detail on the right leads with its key results, then its warning callout when the work
+below is at risk or on watch, and mapped initiatives.
+Key results and the coverage gap — an objective nothing serves — are read there too. Objectives
+and key results are authored here; an initiative serves one objective, and mapping it to another
+moves it.
 
 A portfolio has no cards flow, no linked workflows and no bands. It reads only the initiatives
 mapped to its objectives, so a reader sees whether the strategy is covered rather than which squad
 is busiest. Its dashboard does not show a cards-flow reading either; cards live on the team boards
 beneath it.
 
-<img src="img/guide/portfolio-overview.webp" alt="The Company Strategy portfolio board: Portfolio at a glance above objective flows for Grow activation, Improve reliability and Reduce cost to serve" width="1100">
+<img src="img/guide/portfolio-overview.webp" alt="The Company Strategy portfolio board: the period summary above the Objectives rail and the focused objective detail for Grow activation" width="1100">
 
-*A portfolio board: the risk reading at the top, then each objective with the initiatives mapped to
-it in the board's own four-stage flow.*
+*A portfolio board: the period summary, the Objectives rail and the focused detail for the
+selected objective, with the initiatives mapped to it beneath.*
 
 **Its settings.** A portfolio board's settings are its title and description: **General** is its
 only tab. It has none of the work-shaped settings a team board has — no card types, no initiative
@@ -103,51 +106,81 @@ tab, because it holds no cards, arranges no lanes and links no workflows.
 
 ### Using objectives on a portfolio board
 
-Open the portfolio board and choose **Edit objectives**. The board stays in place: the objectives you
-are already reading become editable, and the period controls appear above them. Objectives and key
-results are authored here; there is no separate Objectives screen.
+Each objective belongs to exactly one period, and each period has its own objective set. The
+portfolio board reads one period at a time: the **Objectives** rail and focused objective detail
+show only the objectives committed for the period selected in the period picker. Switching the
+period picker switches the whole objective set, so next quarter can have a different set of
+priorities from this quarter. Choosing **Edit objectives** edits that same selected period's
+objectives in place on the board, and a new period starts with no objectives of its own.
+
+Open the portfolio board and choose **Edit objectives**. Editing stays in the main board UI: the
+period summary and its picker remain above, **Save** and **Cancel** replace **Edit objectives** in
+the secondary bar, and an **Add objective** field appears for the selected period. The period's
+objectives stay in the **Objectives** rail; selecting one turns the focused panel on the right
+into plain fields for its **name**, **description** and **key results**, with compact
+reorder/delete actions. An objective's period-options menu can move or copy it to another period.
+Reading dashboards, status controls, mapped initiatives and initiative flows are not shown here.
+Save is disabled until something changes; Save commits the objectives and key results, while
+Cancel or Escape discards the draft and returns to the reading board. Nothing is committed until
+Save. Objectives and key results are authored here; there is no separate Objectives screen.
 
 **Periods.** A period is a record with a name and the window it covers, not a label typed onto each
-objective. Choose one in **Period**, or press **New period**, name it (for example `FY27 Q1`) and give
-it a **Starts** and **Ends** date; its first objective joins it. The selected period has its own
-header — name, window, and how many days into the window today sits, with a progress bar. The window
-belongs to the period, so setting it once is the deadline for every objective committed for it: an
-objective has no target date of its own. The name and dates are read-only until **Edit period** is
-pressed; **Save period** writes them, and **Cancel** leaves the record as it was. A period can be
-deleted only while no objective is committed for it. Periods read in calendar order — start date,
-then name — and a period with no window yet sorts after the dated ones.
+objective. A writer manages periods in the separate **Periods** window opened from the secondary
+bar beside **Edit objectives** while reading. Press **New period**, name it (for example `FY27 Q1`)
+and give it a **Starts** and **Ends** date; its first objective joins it. Each period row shows its
+name, phase, window and how many objectives are committed to it, with **Edit period** and
+**Delete period** always in the same place. **Edit period** opens its name and dates;
+**Save period** writes them, and **Cancel** leaves the record as it was. **Delete period** is
+disabled with the reason while any objective is committed for that period. The selected period has
+its own header — name, window, phase, time left or countdown, and an elapsed bar. A period is read
+against today as **Active**, **Upcoming** or **Past** (or **No window** when it has no dates). The
+window belongs to the period, so setting it once is the deadline for every objective committed for
+it: an objective has no target date of its own. The period summary keeps a wide **Period** picker
+that switches which period is displayed — and with it the objective set in the rail, focused
+detail and editing board: each option and the trigger show the period name on its own line above
+its dates, so both are read unobstructed. Periods read in calendar order — start date, then name —
+and a period with no window yet sorts after the dated ones.
 
-**Add an objective.** With the period chosen, type the outcome beside **New objective** and press
-Enter or the button. The card's title and description are editable in place. Aim for three to five
-objectives in a period; the view warns above five, because the limit is a commitment rather than a
-capacity. The arrow buttons on an objective move it up or down inside its period, in the map's reading
-order, and that order is what the map keeps. An objective is **Draft** while it is being written,
-**Active** while its period is running, **Archived** once that period is done, or **Cancelled** if it
-was dropped. There is no score: the completeness read from the work below is the measure.
+**Add an objective.** With the period chosen in the summary picker, type the outcome beside
+**Add objective** and press Enter or **New objective**. The focused objective's title, description
+and key results are editable in place, with the fields kept to compact widths rather than
+stretching across the workspace. There is no cap on how many objectives a period may hold. An
+objective's period-options **Period** picker moves it to another existing period, appending it
+there and keeping its identity, key results and mapped initiatives. When a later period exists in
+reading order, **Copy to next period** creates a new objective in the next period with copies of
+its title, description and key results; mapped initiatives stay with the original because an
+initiative serves one objective. The arrow buttons on the editing card move an objective up or
+down inside its period, in reading order, and that order is what the rail keeps. An objective is
+**Draft** while it is being written, **Active** while its period is running, **Archived** once
+that period is done, or **Cancelled** if it was dropped. There is no score: the completeness read
+from the work below is the measure.
 
 **Key results.** Add the statements that say what the objective means. A key result is a line of
-text, not a number or a target: the objective's completeness is computed from the work below the
-initiatives that serve it, so there is no hand-entered percentage that can disagree with the work.
+text, not a number or a target: it is read as a statement on the focused objective's detail, and
+the objective's completeness is computed from the work below the initiatives that serve it, so
+there is no hand-entered percentage that can disagree with the work.
 
 **Connect an initiative.** Any initiative that is a **top-level outcome** — one that is not part
 of another initiative — can be mapped to an objective, wherever its board sits: a team's own
-initiative, a program's, or one placed on the portfolio. Each objective card offers **Map an
-initiative** directly while reading the portfolio (no need to enter **Edit objectives**) and again
-inside **Edit objectives**. The searchable list narrows by title or board; choose an eligible root
-initiative to map it. Its title appears in the objective's mapped list, and its work appears in
-the flow beneath. To move or clear that objective, open the initiative and use the **Parent**
-selector in its side drawer; the portfolio card itself offers no unmap button. The picker explains
-that only parentless
-initiatives can serve an objective; searching a nested initiative shows it disabled with **Nested
-under &lt;top-level initiative&gt; — map &lt;top-level initiative&gt; instead**, so it is clear
-which outcome to map instead. Archived initiatives are disabled as archived. An initiative serves one objective, so choosing one that
-already serves another moves it; the row says “moves from …” before you commit. Mapping is
-attribution: it never sets or changes a parent, does not count as WIP, and does not move a card.
-Only users with `objective.write` see the direct **Map an initiative** control.
+initiative, a program's, or one placed on the portfolio. Each focused objective offers
+**Map an initiative** directly while reading the portfolio — mapping is a read-mode action, and
+**Edit objectives** does not offer it. The searchable list narrows by title or board; choose an
+eligible root initiative to map it. Its work appears in the objective's mapped-initiative rows
+beneath, which is the one place the mapped initiatives are listed; the objective's mapped count
+says how many are mapped, and no second list of pills sits beside the picker. To move or clear
+that objective, open the initiative and use the **Parent** selector in its side drawer; the
+portfolio objective detail itself offers no unmap button. The picker explains that only
+parentless initiatives can serve an objective; searching a nested initiative shows it disabled
+with **Nested under &lt;top-level initiative&gt; — map &lt;top-level initiative&gt; instead**, so
+it is clear which outcome to map instead. Archived initiatives are disabled as archived. An
+initiative serves one objective, so choosing one that already serves another moves it; the row
+says “moves from …” before you commit. Mapping is attribution: it never sets or changes a parent,
+does not count as WIP, and does not move a card. Only users with `objective.write` see the direct
+**Map an initiative** control.
 
-In **Edit objectives**, each mapped initiative also shows its kind, progress, the board that
-carries it (team or program) and that board's name, how many direct children sit below it, and its
-assignees. Clearing or moving its objective is done from its side drawer's **Parent** selector.
+Mapped initiative details and the initiative rows are read in the normal portfolio view; **Edit
+objectives** hides them so only objective names, descriptions and key results are being managed.
+Clearing or moving an initiative's objective is done from its side drawer's **Parent** selector.
 
 **Why only a top-level outcome.** An objective's completeness is the work below its mapped
 initiatives. A nested initiative inherits its parent's objective through the hierarchy, so mapping it
@@ -172,16 +205,43 @@ portfolio itself it scrolls straight to the objective's card. A root initiative 
 editable objective picker there; a nested initiative with no mapped ancestor gets no **Roll up
 into** section at all.
 
-**Read the risk.** Above the flows, **Portfolio at a glance** is one row per objective, grouped by
-period: the period's window, how many initiatives are mapped to it, its completeness and the health
-of those initiatives. The four readings — **No coverage**, **At risk**, **Watch** and **On track** —
-are derived from the same rules the cards and the strategy map use, and every cell says its reading
-in words as well as colour. Choosing an objective takes you to its flow below.
+**Read the objective.** Below the period summary, the board uses a master–detail inspector. The
+left **Objectives** rail lists every objective in the selected period at the same compact height:
+title and health pill, a full-width segmented progress bar, then `9% · 1/11 done` opposite a
+bordered **N Initiatives** count pill; adding objectives lengthens the rail without stretching
+neighbours. Choosing a rail item focuses the detail panel on the right. The rail carries the
+objective's health and progress reading, so the focused detail does not repeat it as Health and
+Progress tiles: it leads with the objective's static information — description and key results as
+inline statements — then a compact warning callout when the work below is at risk or on watch,
+then the mapped initiatives as one row per initiative, each with its own stage badge, board
+origin, progress bar and percentage, derived status (how many issues are rolled up, on schedule,
+scheduled, in backlog, unassigned or completed on a day) and assignee faces. Clicking
+a row or its chevron expands an **Issue rollup** showing how much of the work below is done, the
+band and board it sits on, and the specific issues with warnings — each named with a warning label,
+linking to the issue and offering **Open in board** — plus any whole-subtree findings that name no
+single issue; a quiet initiative says **No rolled-up issues.** Choosing a row's initiative title
+opens the initiative and right-clicking keeps its context menu; choosing a specific issue opens
+its item panel or its own board. On narrow windows the rail sits above the focused panel. The
+focused detail panel and the period summary wear the same Soft Tint + Cap header as team-board
+cards — a 3px violet cap over the soft violet strip — rather than an older left-edge accent
+border; rail entries stay quiet compact cards. The editing objective's fields are plain form fields
+without card chrome. When the work raises a warning, a compact amber or rose tile names the
+serving initiative and the health rule behind it rather than stretching across the card. The four
+health readings — **No coverage**, **At risk**, **Watch** and **On track** — are derived from the
+same rules the cards and the strategy map use, and every reading says its words as well as colour.
+The detail and the rail all read the same derived row, so they cannot disagree.
 
-<img src="img/guide/portfolio-heatmap.webp" alt="Portfolio at a glance: three objectives by period with coverage, progress and health columns" width="1000">
-
-*The heatmap is a reading, not a second report: one row per objective, with the period's window,
-coverage, progress and health all derived from the work below.*
+**Read the period.** At the top of the portfolio board, the period summary names the current
+period — or the nearest upcoming, most recent past, or an undated one when no period is running —
+in a wide period picker that also switches which period the summary displays. The period's name is
+shown above its dates. Its identity, phase chip, time left/starts/ended reading and short elapsed
+bar sit on the left. On the right, four separate objective-health tiles — **On track**, **Watch**,
+**At risk** and **No coverage** — each carry their own count and status colour rather than a bundle
+of tags in one cell. The period card does not repeat objective, key-result or mapped-initiative
+counts, because those statistics are already read in the **Objectives** rail, mapped-initiative
+heading and focused detail below. On narrow windows the health dashboard drops below the period identity. The period picker
+and summary carry the **Past**, **Active** or **Upcoming** phase and its time reading, so a
+finished or future period is never mistaken for the one in flight.
 
 ## Choosing a type
 

@@ -131,11 +131,10 @@ async function main(): Promise<void> {
     await page.waitForTimeout(300)
     await save(page, 'boundary-workflow', boundary, 1000)
 
-    // 5. The portfolio: the strategy map and the risk reading above it.
+    // 5. The portfolio: the period summary and its master-detail objective inspector.
     await page.goto(`${ORIGIN}/app?board=b-strategy`)
     await waitForApp(page, false)
     await save(page, 'portfolio-overview')
-    await save(page, 'portfolio-heatmap', page.locator('[data-portfolio-heatmap]'), 1100)
 
     // 6. The Flow view, with the demo's ten weeks of history behind it.
     await page.goto(`${ORIGIN}/app?board=b-atlas&view=flow`)

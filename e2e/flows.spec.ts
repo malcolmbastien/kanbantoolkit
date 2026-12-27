@@ -156,8 +156,10 @@ test('the workflow appearance popup stays open while wheel or scrollbar moves in
   await page.mouse.wheel(0, 240)
   await expect(appearance).toBeVisible()
 
-  // In a short window the popup scrolls inside itself; wheel and its scrollbar never dismiss it.
+  // A resize dismisses the open popup; once that has landed, reopen it in a short window where it
+  // scrolls inside itself — wheel and its scrollbar never dismiss it.
   await page.setViewportSize({ width: 1280, height: 330 })
+  await expect(appearance).toHaveCount(0)
   await trigger.click()
   await expect(appearance).toBeVisible()
   const short = await appearance.evaluate((el) => ({

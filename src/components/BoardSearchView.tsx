@@ -12,7 +12,7 @@ import {
   type BoardSearchHit,
   type BoardSearchNote,
 } from '@/domain/boardSearch'
-import { hasActiveFilters, sameFilters, savedFiltersForBoard, type SavedFilter } from '@/domain/filters'
+import { hasActiveFilters, sameSavedView, savedFiltersForBoard, snapshotOfSavedView, snapshotOfView, type SavedFilter } from '@/domain/filters'
 import { dueState } from '@/domain/due'
 import { STAGES, STAGE_LABELS } from '@/domain/lanes'
 import { peopleOf } from '@/domain/users'
@@ -27,6 +27,9 @@ import { PersonAvatar } from './PersonAvatar'
 import { PersonPicker } from './PersonPicker'
 import { PRIORITY_META, PRIORITY_ORDER, PriorityBadge } from './PriorityBadge'
 import { SavedFiltersSection } from './SavedFiltersSection'
+import { QuickFilterChips } from './QuickFilterChips'
+import { useViewConfig } from '@/lib/useViewConfig'
+import { shareViewUrl } from '@/lib/shareView'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
 import { RowList, RowListItem } from './RowList'
 
@@ -102,11 +105,14 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   const [page, setPage] = useState(0)
   const [active, setActive] = useState(-1)
   const presets = savedFiltersForBoard(savedFilters, boardId)
+  const view = useViewConfig(boardId)
   // The Search box is this view's text filter: it is saved with the property filters, marks a
-  // matching saved filter active, and is restored when one is applied.
+  // matching saved view active, and is restored when one is applied.
   const savableFilters = { ...filters, text: query.trim() || undefined }
   const hasSavableFilters = hasActiveFilters(savableFilters)
-  const activeSaved = hasSavableFilters ? presets.find((saved) => sameFilters(saved.filters, savableFilters)) : undefined
+  const activeSaved = hasSavableFilters
+    ? presets.find((saved) => sameSavedView(saved, savableFilters, view))
+    : undefined
   const applySearchSavedFilter = (id: string) => {
     const saved = savedFilters.find((entry) => entry.id === id)
     if (!saved) return
@@ -114,6 +120,11 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
     // Search has no visible board Text field; its query carries the saved text instead.
     setFilters({ text: undefined })
     setBoardSearch(saved.filters.text?.trim() ?? '')
+  }
+  const shareUrl = (saved?: SavedFilter) => {
+    const snapshot = saved ? snapshotOfSavedView(saved, view) : snapshotOfView(savableFilters, view)
+    const q = snapshot.filters.text?.trim() ?? ''
+    return shareViewUrl({ boardId, view: 'search', ...(q ? { q } : {}) }, snapshot)
   }
   const [notes, setNotes] = useState<BoardSearchNote[]>([])
   const [notesState, setNotesState] = useState<'idle' | 'loading' | 'ready'>('idle')
@@ -235,7 +246,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
   const filtersOn = hasSavableFilters || stage !== NO_STAGE
   const statusActive = filtersOn || Boolean(activeSaved)
   const filterStatus = activeSaved
-    ? `Saved filter: ${activeSaved.name}`
+    ? `Saved view: ${activeSaved.name}`
     : filtersOn
       ? 'Filters active'
       : 'No filters'
@@ -300,16 +311,17 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               activeId={activeSaved?.id}
               onApply={applySearchSavedFilter}
               onUpdate={(id) => updateSavedFilter(id, query.trim())}
+              shareUrl={shareUrl}
               onRemove={(id) => {
                 const saved = savedFilters.find((entry) => entry.id === id)
                 if (!saved) return
                 const active = activeSaved?.id === id
                 askConfirm({
-                  title: `Delete the saved filter “${saved.name}”?`,
+                  title: `Delete the saved view “${saved.name}”?`,
                   body: active
-                    ? 'This removes the saved filter from this browser and clears the active filters that match it.'
-                    : 'This removes the saved filter from this browser. The active filters stay as they are.',
-                  confirmLabel: 'Delete saved filter',
+                    ? 'This removes the saved view from this browser and clears the active filters that match it.'
+                    : 'This removes the saved view from this browser. The active filters stay as they are.',
+                  confirmLabel: 'Delete saved view',
                   danger: true,
                   onConfirm: () => {
                     removeSavedFilter(id)
@@ -329,7 +341,7 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
               canUpdate={hasSavableFilters}
             />
             <span className="min-w-0 text-micro leading-snug text-slate-500">
-              Apply a saved set, or save and update the current filters.
+              Apply a saved view, or save and update the current filters and board layout.
             </span>
           </div>
           <div className="mt-2">
@@ -395,6 +407,12 @@ export function BoardSearchView({ boardId }: { boardId: string }) {
           {(!phone || filtersOpen) && (
           <div id={phone ? 'board-search-filters' : undefined} className="mt-2">
             {phone && filterHeader}
+          <div className="mt-2 flex flex-wrap items-start gap-x-2 gap-y-1 border-t border-slate-100 pt-2">
+            <span className="w-16 shrink-0 pt-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500">
+              Quick
+            </span>
+            <QuickFilterChips className="min-w-0 flex-1" />
+          </div>
           <div className={cn('grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3 lg:grid-cols-8')}>
             <SearchFilterMenu
               label="Type"
@@ -1016,6 +1034,7 @@ function SearchSavedFilters({
   onApply,
   onUpdate,
   onRemove,
+  shareUrl,
   name,
   onName,
   onSave,
@@ -1029,6 +1048,7 @@ function SearchSavedFilters({
   onApply: (id: string) => void
   onUpdate: (id: string) => void
   onRemove: (id: string) => void
+  shareUrl: (saved?: SavedFilter) => string
   name: string
   onName: (n: string) => void
   onSave: () => void
@@ -1108,12 +1128,12 @@ function SearchSavedFilters({
       <button
         ref={triggerRef}
         type="button"
-        aria-label={activeSaved ? `Saved filters: ${activeSaved.name}` : 'Saved filters'}
+        aria-label={activeSaved ? `Saved views: ${activeSaved.name}` : 'Saved views'}
         aria-expanded={open}
         aria-controls={open ? 'board-search-saved-filters-panel' : undefined}
         data-search-active-saved={activeSaved?.name}
         onClick={() => (open ? close() : show())}
-        title={activeSaved ? `Saved filters · Active: ${activeSaved.name}` : 'Apply or save a filter'}
+        title={activeSaved ? `Saved views · Active: ${activeSaved.name}` : 'Apply or save a view'}
         className={cn(
           'tap inline-flex max-w-[18rem] items-center gap-1.5 rounded-md border px-2.5 py-1 text-meta font-medium shadow-sm transition',
           activeSaved
@@ -1122,7 +1142,7 @@ function SearchSavedFilters({
         )}
       >
         <Bookmark size={13} aria-hidden className="shrink-0" />
-        <span className="min-w-0 truncate">{activeSaved ? activeSaved.name : 'Saved filters'}</span>
+        <span className="min-w-0 truncate">{activeSaved ? activeSaved.name : 'Saved views'}</span>
         {activeSaved && <Check size={11} aria-hidden className="shrink-0" />}
       </button>
       {open && at && (
@@ -1130,7 +1150,7 @@ function SearchSavedFilters({
           ref={panelRef}
           id="board-search-saved-filters-panel"
           role="group"
-          aria-label="Saved filters"
+          aria-label="Saved views"
           style={{
             left: at.left,
             width: at.width,
@@ -1148,6 +1168,7 @@ function SearchSavedFilters({
             }}
             onUpdate={onUpdate}
             onRemove={onRemove}
+            shareUrl={shareUrl}
             name={name}
             onName={onName}
             onSave={onSave}

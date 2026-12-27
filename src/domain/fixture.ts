@@ -17,7 +17,7 @@ const DAY = 86_400_000
 export function createFixture(): FlowState {
   const { users, issueTypes, boards, flows, lanes, boardTemplates, lob, del, p, a, n } = demoWorkspace()
   /* ------------------------------------------------------------------ *
-   * Objectives & Key Results (commitment-limited; never in columns)
+   * Objectives & Key Results (period-committed; never in columns)
    * ------------------------------------------------------------------ */
   const periods: Period[] = [
     { id: 'p-fy26-q1', name: 'FY26 Q1', start: '2026-01-01', end: '2026-03-31' },

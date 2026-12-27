@@ -18,8 +18,9 @@ type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'ex
 
 /**
  * Board settings, in the order a person reads it: **General** holds who the board is — its title
- * and description — beside how it treats work (its WIP enforcement) and what it can become (a
- * template). **Cards** holds the workspace's card types and the type new cards default to;
+ * and description — beside what it can become (a template), and on a team board how it treats
+ * work (its WIP enforcement). **Cards** holds the workspace's card types and the type new cards
+ * default to;
  * **Initiatives** holds this board's own initiative kinds; **Tags** is the board's other set of
  * labels; **Boards** is the workflows a program board reads beneath it; **Export** is the rarely
  * used CSV download. The dialog keeps one fixed size across its tabs so switching sections never
@@ -32,7 +33,9 @@ type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'ex
  * A **portfolio** board has none of the work-shaped settings: it renders no cards workflow, makes no
  * initiatives of its own, arranges no lanes and links no workflows, so a default card type, its own
  * kinds, its own tags, a WIP policy, a template of its columns and a Boards tab would all be
- * settings with nothing to act on. What it keeps is its identity.
+ * settings with nothing to act on. What it keeps is its identity. A **program** board makes no
+ * cards flows of its own either, and each linked cards workflow follows its owning board's WIP
+ * policy, so its General tab omits WIP enforcement while keeping its template.
  */
 export function BoardSettings() {
   const boards = useStore((s) => s.boards)
@@ -348,9 +351,11 @@ export function BoardSettings() {
             />
           </div>
 
-          {/* WIP enforcement — the board's policy for its own lanes, offered beside the identity
-              because it is how this board treats its work rather than a property of one column. */}
-          {!portfolio && (
+          {/* WIP enforcement — a team board's policy for its own cards flows, offered beside the
+              identity because it is how this board treats its work rather than a property of one
+              column. A program board makes no cards flows of its own; its linked cards bands follow
+              their owning board's policy, so only team boards offer this. */}
+          {board.band === 'team' && (
             <div>
               <label className={label} htmlFor="board-wip">
                 WIP limit enforcement

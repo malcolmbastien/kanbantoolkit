@@ -143,7 +143,7 @@ short paragraph plus one screenshot, in this order: automatic roll-ups; flows sh
 (four stages, split cells, WIP policies, Queue/Active, exit criteria and flow appearance); the four
 levels of detail and light/dark appearance; connections and external dependencies; the drawer
 (inline mentions and card references, comments, relationships, Files, blocked call-out and history);
-initiatives computed from the work below; objectives, the strategy map and Portfolio at a glance; flow
+initiatives computed from the work below; objectives, the strategy map and its objective inspector; flow
 measured from the moves, including flow efficiency; the same model read at every altitude and board
 import; Today, Files and the workspace; the inbox, including direct mention and assignment/removal
 notices and email; and what is deliberately not automated (no generated cards, no guesses — the app

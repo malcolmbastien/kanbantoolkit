@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { laneAges, medianOf } from './filters'
-import { activeFilterCount, ageDays, createdAgeDays, filtersFromParam, hasActiveFilters, isDueSoon, isOverdue, lastUpdatedAt, matchesFilters, NO_FILTERS, parseDay, sameFilters, savedFiltersForBoard, updatedAgeDays, type CardFilters } from './filters'
+import { activeFilterCount, ageDays, createdAgeDays, decodeViewSnapshot, encodeViewSnapshot, filtersFromParam, hasActiveFilters, isDueSoon, isOverdue, lastUpdatedAt, matchesFilters, NO_FILTERS, parseDay, quickFilterActive, sameFilters, sameSavedView, savedFiltersForBoard, snapshotOfSavedView, snapshotOfView, toggleQuickFilter, updatedAgeDays, type CardFilters, type SavedFilter, type ViewConfiguration, type ViewSnapshot } from './filters'
 import { initiativeScope } from './filters'
 import type { Edge, Item, Lane, Placement } from './types'
 import type { Graph } from './derive'
@@ -444,5 +444,109 @@ describe('the domain import graph', () => {
     }
     const cycle = findCycle(graph)
     expect(cycle).toBeUndefined()
+  })
+})
+
+
+describe('quick filters', () => {
+  it('toggles each facet without discarding the other active filters', () => {
+    const start = with_({ typeIds: ['t-bug'], priorities: ['high'], blocked: true, assigneeIds: ['u-other'] })
+    const mine = toggleQuickFilter(start, 'mine', 'u-me')
+    expect(mine).toMatchObject({ typeIds: ['t-bug'], priorities: ['high'], blocked: true, assigneeIds: ['u-other', 'u-me'] })
+    expect(quickFilterActive(mine, 'mine', 'u-me')).toBe(true)
+    // Removing My items leaves the other person, the type and the other filters alone.
+    expect(toggleQuickFilter(mine, 'mine', 'u-me')).toMatchObject({
+      typeIds: ['t-bug'],
+      priorities: ['high'],
+      blocked: true,
+      assigneeIds: ['u-other'],
+    })
+
+    const urgent = toggleQuickFilter(start, 'urgent', 'u-me')
+    expect(urgent.priorities).toEqual(['high', 'urgent'])
+    expect(quickFilterActive(urgent, 'urgent')).toBe(true)
+    expect(toggleQuickFilter(urgent, 'urgent').priorities).toEqual(['high'])
+
+    expect(toggleQuickFilter(start, 'dueSoon').dueSoon).toBe(true)
+    expect(quickFilterActive(with_({ dueSoon: true }), 'dueSoon')).toBe(true)
+    expect(toggleQuickFilter(start, 'unassigned').unassigned).toBe(true)
+    expect(quickFilterActive(with_({ unassigned: true }), 'unassigned')).toBe(true)
+    expect(toggleQuickFilter(with_({ blocked: true }), 'blocked').blocked).toBe(false)
+  })
+
+  it('keeps My items inactive and unchanged without a current person', () => {
+    const filters = with_({ blocked: true })
+    expect(quickFilterActive(filters, 'mine', undefined)).toBe(false)
+    expect(toggleQuickFilter(filters, 'mine', undefined)).toBe(filters)
+  })
+})
+
+describe('saved view snapshots', () => {
+  const view: ViewConfiguration = {
+    detail: 'summary',
+    sort: 'priority',
+    grouping: 'type',
+    density: 'compact',
+    filterDisplay: 'hide',
+  }
+
+  it('round-trips a whole board view through a URL-safe token', () => {
+    const filters = with_({ text: '  gateway ', blocked: true, priorities: ['high'], tagIds: ['tag-1'] })
+    const snapshot: ViewSnapshot = snapshotOfView(filters, view)
+    const token = encodeViewSnapshot(snapshot)
+    expect(token).toMatch(/^[A-Za-z0-9_-]+$/)
+    expect(decodeViewSnapshot(token)).toEqual({
+      filters: { ...filters, text: 'gateway' },
+      ...view,
+    })
+  })
+
+  it('ignores malformed, truncated or unknown tokens instead of guessing', () => {
+    expect(decodeViewSnapshot(undefined)).toBeUndefined()
+    expect(decodeViewSnapshot('')).toBeUndefined()
+    expect(decodeViewSnapshot('not-valid-base64!!')).toBeUndefined()
+    const token = encodeViewSnapshot(snapshotOfView(NO_FILTERS, view))
+    expect(decodeViewSnapshot(token.slice(0, 6))).toBeUndefined()
+    // Any field outside the vocabulary refuses the whole token; it does not partly apply.
+    expect(decodeViewSnapshot(encodeViewSnapshot({ ...snapshotOfView(NO_FILTERS, view), detail: 'huge' as never }))).toBeUndefined()
+    expect(decodeViewSnapshot(encodeViewSnapshot({ ...snapshotOfView(NO_FILTERS, view), sort: 'random' as never }))).toBeUndefined()
+    expect(decodeViewSnapshot(encodeViewSnapshot({ ...snapshotOfView(NO_FILTERS, view), grouping: 'tag' as never }))).toBeUndefined()
+    expect(decodeViewSnapshot(encodeViewSnapshot({ ...snapshotOfView(NO_FILTERS, view), density: 'spacious' as never }))).toBeUndefined()
+    expect(decodeViewSnapshot(encodeViewSnapshot({ ...snapshotOfView(NO_FILTERS, view), filterDisplay: 'fade' as never }))).toBeUndefined()
+    expect(
+      decodeViewSnapshot(encodeViewSnapshot({ ...snapshotOfView(NO_FILTERS, view), filters: { ...NO_FILTERS, blocked: 'yes' as never } })),
+    ).toBeUndefined()
+  })
+
+  it('matches a saved view only when its carried layout matches too', () => {
+    const saved: SavedFilter = {
+      id: 'v1',
+      name: 'Compact bugs',
+      boardId: 'b-atlas',
+      filters: with_({ blocked: true }),
+      ...view,
+    }
+    expect(sameSavedView(saved, with_({ blocked: true }), view)).toBe(true)
+    expect(sameSavedView(saved, with_({ blocked: true }), { ...view, sort: 'title' })).toBe(false)
+    expect(sameSavedView(saved, with_({ overdue: true }), view)).toBe(false)
+    // A legacy filter-only saved entry matches under any layout and leaves it alone on apply.
+    const legacy: SavedFilter = { id: 'v0', name: 'Legacy', filters: with_({ blocked: true }) }
+    expect(sameSavedView(legacy, with_({ blocked: true }), { ...view, detail: 'mini' })).toBe(true)
+  })
+
+  it('fills a legacy saved view snapshot from the reader’s fallback layout', () => {
+    const legacy: SavedFilter = { id: 'v0', name: 'Legacy', filters: with_({ blocked: true }) }
+    expect(snapshotOfSavedView(legacy, view)).toEqual({
+      filters: { ...legacy.filters },
+      ...view,
+    })
+    const carried: SavedFilter = { ...legacy, detail: 'mini', sort: 'due', grouping: 'priority', density: 'comfortable', filterDisplay: 'dim' }
+    expect(snapshotOfSavedView(carried, view)).toMatchObject({
+      detail: 'mini',
+      sort: 'due',
+      grouping: 'priority',
+      density: 'comfortable',
+      filterDisplay: 'dim',
+    })
   })
 })

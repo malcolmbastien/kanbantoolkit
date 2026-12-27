@@ -12,6 +12,7 @@ import { defaultColumns, effectiveStage } from '@/domain/lanes'
 import { normalizeObjectiveStatus } from '@/domain/objectives'
 import { withInitiatives } from '@/domain/template'
 import { isBoardDetail } from '@/domain/boardDetail'
+import { isBoardDensity, isCardGrouping, isCardSort } from '@/domain/boardView'
 import { pruneFavourites, pruneVisits, type BoardVisit } from '@/domain/boardShortcuts'
 import { uid as makeUid } from '@/lib/utils'
 import type { Store } from '../store'
@@ -33,6 +34,7 @@ import type {
   TemplateFlow,
   User,
 } from '@/domain/types'
+import type { SavedFilter } from '@/domain/filters'
 
 const uid = makeUid
 
@@ -73,8 +75,12 @@ const uid = makeUid
  *
  * 46 is portfolios without workflow links: a portfolio reads only the initiatives mapped to its
  * objectives, never boards beneath it. Old portfolio links are dropped; programs keep theirs.
+ *
+ * 47 is saved views with their board reading choices. Old saved filters have no layout fields and
+ * stay filter-only; old states have no per-board sort, grouping or density maps and default to
+ * manual, none and comfortable.
  */
-export const PERSIST_VERSION = 46
+export const PERSIST_VERSION = 47
 /**
  * The oldest shape this build can migrate. Below it there is no migration, only a guess — and a
  * guess is not what a person's workspace gets.
@@ -325,6 +331,25 @@ export function migrateState(persisted: unknown): Partial<Store> {
     p.boardDetail = Object.fromEntries(
       Object.entries(p.boardDetail as Record<string, unknown>).filter(([, detail]) => isBoardDetail(detail)),
     )
+  }
+  // v47: the rest of a saved view's board reading. Missing maps mean the defaults.
+  const cleanMap = <T>(value: unknown, valid: (entry: unknown) => entry is T): Record<string, T> =>
+    (value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([, entry]) => valid(entry)))
+      : {}) as Record<string, T>
+  p.boardSort = cleanMap(p.boardSort, isCardSort)
+  p.boardGrouping = cleanMap(p.boardGrouping, isCardGrouping)
+  p.boardDensity = cleanMap(p.boardDensity, isBoardDensity)
+  if (Array.isArray(p.savedFilters)) {
+    p.savedFilters = (p.savedFilters as SavedFilter[]).map((saved) => {
+      const next = { ...saved }
+      if (!isBoardDetail(next.detail)) delete next.detail
+      if (!isCardSort(next.sort)) delete next.sort
+      if (!isCardGrouping(next.grouping)) delete next.grouping
+      if (!isBoardDensity(next.density)) delete next.density
+      if (next.filterDisplay !== 'dim' && next.filterDisplay !== 'hide') delete next.filterDisplay
+      return next
+    })
   }
   if (!p.watchStartedAt || typeof p.watchStartedAt !== 'object' || Array.isArray(p.watchStartedAt)) {
     // A watch written before this migration has no start. It takes now, which is the same one-time

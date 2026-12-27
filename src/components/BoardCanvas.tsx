@@ -6,6 +6,7 @@ import type { Graph } from '@/domain/derive'
 import { boardCardTypeId } from '@/domain/board'
 import { exitCriteriaMoveBlock } from '@/domain/exitCriteria'
 import { detailFor, type BoardDetail } from '@/domain/boardDetail'
+import { cardGroupingFor, cardSortFor, type CardGrouping, type CardSort } from '@/domain/boardView'
 import { rootLane } from '@/domain/lanes'
 import { ageDays, initiativeScope } from '@/domain/filters'
 import { useCardLift } from '@/lib/useCardLift'
@@ -66,6 +67,8 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
   const selectedItemId = useStore((s) => s.selectedItemId)
   const connectionScopeId = useStore((s) => s.connectionScopeId)
   const boardDetail = useStore((s) => s.boardDetail)
+  const boardSort = useStore((s) => s.boardSort)
+  const boardGrouping = useStore((s) => s.boardGrouping)
   const storeEdit = useStore((s) => s.editMode)
   const openItem = useStore((s) => s.openItem)
   const openItemDependencies = useStore((s) => s.openItemDependencies)
@@ -110,6 +113,8 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
   // Designing a board needs the full card: a Mini tile has no fields to compare across a split.
   // The chosen level is untouched and returns when design mode ends.
   const detail: BoardDetail = editMode ? 'full' : detailFor(boardDetail, viewedBoardId ?? boardId)
+  const sort: CardSort = cardSortFor(boardSort, viewedBoardId ?? boardId)
+  const grouping: CardGrouping = cardGroupingFor(boardGrouping, viewedBoardId ?? boardId)
   const rowRef = useRef<HTMLDivElement>(null)
   // The row of columns when the gesture began. A lift takes its card out of the lane and the gap
   // only appears under the pointer, so the tallest column can shrink mid-drag. Hold that row —
@@ -304,6 +309,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
   }, [placements, boardId])
   const ctx: Ctx = {
     lanes, items, issueTypes, graph, users, boards, editMode, detail, filters, filterDisplay, boundaryId, boardId, multiSelect, connectionScopeId, toggleMultiSelect, toggleCriterionCheck, selectedItemId, boardItems, effectiveLane,
+    sort, grouping,
     model,
     ageOf: (itemId) => ageDays(boardPlacement.get(itemId)),
     initiativeScope: initiativeScope(filters, graph),

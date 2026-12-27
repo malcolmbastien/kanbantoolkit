@@ -57,6 +57,9 @@ export function AppearancePicker({
   const panelId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  // A click can scroll its trigger into view just as the panel opens; that scroll belongs to the
+  // act of opening, not to dismissing the panel.
+  const openedAt = useRef(0)
   const valid = isTypeIconKey(icon)
   const effective = typeIconKey(icon, fallback)
   const resetLabel = fallback ? 'Default icon' : 'No icon'
@@ -81,6 +84,7 @@ export function AppearancePicker({
       nameCancelled.current = false
     }
     setAt({ left, top, maxHeight })
+    openedAt.current = Date.now()
     setOpen(true)
   }
   const commitName = () => {
@@ -112,6 +116,7 @@ export function AppearancePicker({
       // moves the trigger away from a fixed popover.
       const target = event.target
       if (target instanceof Node && panelRef.current?.contains(target)) return
+      if (Date.now() - openedAt.current < 200) return
       setOpen(false)
     }
     document.addEventListener('mousedown', away)

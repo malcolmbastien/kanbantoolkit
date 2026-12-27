@@ -191,7 +191,7 @@ test('objectives live on the portfolio board, not in the top bar', async ({ page
   await expect(page.getByRole('button', { name: 'Objectives', exact: true })).toHaveCount(0)
 
   await page.goto('/app?board=b-strategy')
-  await expect(page.getByText('Portfolio at a glance')).toBeVisible()
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
   await expect(page.getByRole('banner').getByRole('button', { name: 'Objectives', exact: true })).toHaveCount(0)
   // There is no separate workflow header, and mapping an eligible initiative is available directly
   // on the portfolio rather than only inside Edit objectives.
@@ -204,12 +204,18 @@ test('objectives live on the portfolio board, not in the top bar', async ({ page
     await expect(page.getByRole('banner').getByRole('button', { name, exact: true })).toHaveCount(0)
   }
 
-  // Editing OKRs is a mode on the map itself: the period controls and the in-place editors appear.
+  // Editing OKRs stays in the main UI: the inspector shows editable fields with Save / Cancel in
+  // the secondary bar, and mapping controls are absent while editing.
   await page.getByRole('button', { name: 'Edit objectives' }).click()
-  await expect(page.getByLabel('Period', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Map an initiative' }).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByText('Portfolio at a glance')).toBeVisible()
+  await expect(page.locator('[data-objective-editor-dialog]')).toHaveCount(0)
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
+  await expect(page.locator('[data-period-toolbar]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Map an initiative' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit objectives' })).toBeVisible()
 })
 
 test('the demo is reset from the workspace home, and the demo has no Admin section', async ({ page }) => {

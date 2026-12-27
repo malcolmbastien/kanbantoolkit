@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comparePeriods, periodById, periodNameOf, periodProgress, periodRank, periodsInOrder } from './periods'
+import { comparePeriods, focusPeriod, periodById, periodNameOf, periodPhase, periodProgress, periodRank, periodsInOrder } from './periods'
 import type { Period } from './types'
 
 const q4: Period = { id: 'p-q4', name: 'FY26 Q4', start: '2026-10-01', end: '2026-12-31' }
@@ -53,5 +53,34 @@ describe('periods', () => {
       daysLeft: 5,
     })
     expect(periodProgress(undated, Date.UTC(2026, 9, 15))).toEqual({ state: 'no-window' })
+  })
+})
+
+
+describe('period phases and the current-period focus', () => {
+  it('names a window as active, upcoming or past from where today sits', () => {
+    expect(periodPhase(periodProgress(q4, Date.UTC(2026, 9, 15)))).toBe('active')
+    expect(periodPhase(periodProgress(q4, Date.UTC(2026, 8, 20)))).toBe('upcoming')
+    expect(periodPhase(periodProgress(q4, Date.UTC(2027, 0, 5)))).toBe('past')
+    expect(periodPhase(periodProgress(undated, Date.UTC(2026, 9, 15)))).toBe('undated')
+  })
+
+  it('focuses the running period, else the nearest upcoming, most recent past, or undated', () => {
+    // A running period wins over both a future and a past one.
+    expect(focusPeriod([q1, q4], Date.UTC(2026, 9, 15))).toMatchObject({
+      period: { id: 'p-q4' },
+      progress: { state: 'running' },
+    })
+    // When two overlap, the more recently begun one is the current focus.
+    const annual = { id: 'p-year', name: 'FY26', start: '2026-01-01', end: '2026-12-31' }
+    expect(focusPeriod([annual, q4], Date.UTC(2026, 9, 15))?.period.id).toBe('p-q4')
+    // With nothing running, the nearest upcoming period is next.
+    expect(focusPeriod([q4, q1], Date.UTC(2027, 0, 5))?.period.id).toBe('p-q1')
+    // With only past windows, the most recently ended is the last reading.
+    const old = { id: 'p-old', name: 'FY26 Q2', start: '2026-04-01', end: '2026-06-30' }
+    expect(focusPeriod([old, q4], Date.UTC(2027, 0, 5))?.period.id).toBe('p-q4')
+    // An undated period is still the only period there is.
+    expect(focusPeriod([undated], Date.UTC(2026, 9, 15))?.period.id).toBe('p-x')
+    expect(focusPeriod([], Date.UTC(2026, 9, 15))).toBeUndefined()
   })
 })

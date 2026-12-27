@@ -21,11 +21,14 @@ const DIST = 'dist'
  * Onboarding starter templates are vocabulary the app must carry on first load; they took it to
  * 223.4 KB. Combined appearance pickers (shared across Board settings, templates and workflow
  * headers) took it to 223.7 KB; keeping wheel/scrollbar movement inside those popups from closing
- * them and fitting the panel took it to 224.1 KB, so the ceiling is 225 KB — room for gzip variance
+ * them and fitting the panel took it to 224.1 KB. Saved views and quick filters added per-board
+ * sort/grouping/density (`boardView` is read by the eagerly loaded board canvas), the snapshot URL
+ * decoder and the view actions to the eager shell, while the filter drawer, Search and share-link
+ * writer stay lazy; they took it to 227.6 KB, so the ceiling is 230 KB — room for gzip variance
  * while still catching a regression from a new eager import. A raise belongs in this comment with
  * the reason, so the budget is a decision rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 225)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 230)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

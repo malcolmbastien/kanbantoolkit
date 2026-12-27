@@ -106,12 +106,13 @@ your browser. No account, nothing collected.
   - Flow metrics on team boards: lead and cycle time, throughput, distributions, weekly ranges,
     aging and WIP by age, net flow, flow efficiency, a two-way service level and a forecast.
   - Strategy map on portfolio boards: objectives, key results, the initiatives that serve them,
-    coverage gaps and the **Portfolio at a glance** coverage/risk table. An objective's completeness
-    comes from the work below it.
+    coverage gaps and a master–detail objective inspector whose **Objectives** rail and focused
+    detail show each objective's derived health, progress and mapped work. An objective's
+    completeness comes from the work below it.
   - Archive of completed and discarded work, with restore; finished cards are filed a week after
     they are done.
   - **My work** for the signed-in person, including **Mentions** from comments and description tags;
-    search across every board; a command palette; and saved filters kept per device.
+    search across every board; a command palette; and saved views kept per device.
   - An **inbox** for the cards and initiatives you watch: the earlier record stays on the card, and
     the inbox shows what happens next — moved, blocked, edited, commented, filed, a due-date change
     or an initiative's health. Mentions in comments or descriptions, assignments and removals also
@@ -120,7 +121,8 @@ your browser. No account, nothing collected.
   - The palette also acts on the open card: assign to me, move to Done, block with a reason, watch,
     set the due date or open the panel, through the same rules the board enforces.
   - Filters for text, type, assignee or unassigned, priority, tags, blocked, overdue, due soon, late
-    start, unowned, age and initiative; with Dim or Hide modes and saved sets.
+    start, unowned, age and initiative; with Dim or Hide modes, quick filters, saved views,
+    per-board sort, grouping, detail and density, and shareable view links.
   - The address bar names the board, the view and the open card, so a link can be shared.
 - **Accounts and collaboration** (instance)
   - Viewer, editor and administrator roles, checked on every request.

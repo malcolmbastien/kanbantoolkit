@@ -5,7 +5,22 @@ import { peopleOf } from '@/domain/users'
 import { lineageOf, statusOf, type Graph } from '@/domain/derive'
 import { effectiveStage } from '@/domain/lanes'
 import { cardsFlows } from '@/domain/flows'
-import { ageDays, hasActiveFilters, initiativeScope, matchesFilters, sameFilters, savedFiltersForBoard } from '@/domain/filters'
+import { ageDays, hasActiveFilters, initiativeScope, matchesFilters, sameSavedView, savedFiltersForBoard, snapshotOfSavedView, snapshotOfView, type SavedFilter } from '@/domain/filters'
+import { BOARD_DETAIL_LABEL, BOARD_DETAIL_LEVELS } from '@/domain/boardDetail'
+import {
+  BOARD_DENSITIES,
+  BOARD_DENSITY_HINT,
+  BOARD_DENSITY_LABEL,
+  CARD_GROUPINGS,
+  CARD_GROUPING_HINT,
+  CARD_GROUPING_LABEL,
+  CARD_SORTS,
+  CARD_SORT_HINT,
+  CARD_SORT_LABEL,
+} from '@/domain/boardView'
+import { useViewConfig } from '@/lib/useViewConfig'
+import { shareViewUrl } from '@/lib/shareView'
+import { QuickFilterChips } from './QuickFilterChips'
 import { PRIORITY_META, PRIORITY_ORDER, type Priority } from './PriorityBadge'
 import { chipColors } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -22,9 +37,9 @@ const OPTION_CLS =
   'flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1 hover:bg-slate-50 pointer-coarse:min-h-11'
 
 /**
- * The board filter panel — a right-side panel (like the item panel) with a few
- * basic filters: a text query, one per card type, plus blocked / overdue / due soon,
- * and the named filter sets a board can re-apply.
+ * The board filter panel — a right-side panel (like the item panel) with quick filters, a text
+ * query, one per card type, plus blocked / overdue / due soon, the board's reading choices, and
+ * the named saved views a board can re-apply or share.
  */
 export function FilterPanel() {
   const boardId = useStore((s) => s.boardId)
@@ -42,6 +57,11 @@ export function FilterPanel() {
   const toggleFilterType = useStore((s) => s.toggleFilterType)
   const setFilters = useStore((s) => s.setFilters)
   const clearFilters = useStore((s) => s.clearFilters)
+  const editMode = useStore((s) => s.editMode)
+  const setBoardDetail = useStore((s) => s.setBoardDetail)
+  const setBoardSort = useStore((s) => s.setBoardSort)
+  const setBoardGrouping = useStore((s) => s.setBoardGrouping)
+  const setBoardDensity = useStore((s) => s.setBoardDensity)
   const savedFilters = useStore((s) => s.savedFilters)
   const saveFilter = useStore((s) => s.saveFilter)
   const updateSavedFilter = useStore((s) => s.updateSavedFilter)
@@ -129,7 +149,13 @@ export function FilterPanel() {
   const panelRef = useRef<HTMLElement>(null)
   const layer = usePanelLayer(panelRef, toggleFilters)
   const filtersActive = hasActiveFilters(filters)
-  const activeSaved = filtersActive ? presets.find((s) => sameFilters(s.filters, filters)) : undefined
+  const view = useViewConfig(boardId)
+  const activeSaved = filtersActive ? presets.find((s) => sameSavedView(s, filters, view)) : undefined
+  const shareUrl = (saved?: SavedFilter) =>
+    shareViewUrl(
+      { boardId, view: 'board' },
+      saved ? snapshotOfSavedView(saved, view) : snapshotOfView(filters, view),
+    )
 
   return (
     <aside
@@ -162,7 +188,7 @@ export function FilterPanel() {
             <p className="flex min-w-0 items-baseline gap-1.5 text-meta font-semibold text-indigo-900">
               {activeSaved ? (
                 <>
-                  <span className="shrink-0 text-micro font-semibold uppercase tracking-wide text-indigo-600">Saved filter</span>
+                  <span className="shrink-0 text-micro font-semibold uppercase tracking-wide text-indigo-600">Saved view</span>
                   <span data-filter-active-name={activeSaved.id} className="min-w-0 truncate" title={activeSaved.name}>
                     {activeSaved.name}
                   </span>
@@ -190,6 +216,11 @@ export function FilterPanel() {
       )}
 
       <div data-filters-scroll className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 text-meta">
+        <section>
+          <SectionLabel>Quick filters</SectionLabel>
+          <QuickFilterChips />
+        </section>
+
         <div
           role="group"
           aria-label="Filter mode"
@@ -230,16 +261,17 @@ export function FilterPanel() {
           activeId={activeSaved?.id}
           onApply={applySavedFilter}
           onUpdate={updateSavedFilter}
+          shareUrl={shareUrl}
           onRemove={(id) => {
             const saved = savedFilters.find((s) => s.id === id)
             if (!saved) return
             const active = activeSaved?.id === id
             askConfirm({
-              title: `Delete the saved filter “${saved.name}”?`,
+              title: `Delete the saved view “${saved.name}”?`,
               body: active
-                ? 'This removes the saved filter from this browser and clears the active filters that match it.'
-                : 'This removes the saved filter from this browser. The active filters stay as they are.',
-              confirmLabel: 'Delete saved filter',
+                ? 'This removes the saved view from this browser and clears the active filters that match it.'
+                : 'This removes the saved view from this browser. The active filters stay as they are.',
+              confirmLabel: 'Delete saved view',
               danger: true,
               onConfirm: () => removeSavedFilter(id),
             })
@@ -254,6 +286,85 @@ export function FilterPanel() {
           canStartSave={hasActiveFilters(filters)}
           canUpdate={hasActiveFilters(filters)}
         />
+
+        <section>
+          <SectionLabel>View</SectionLabel>
+          <div data-board-view-options className="space-y-2 rounded-md border border-slate-200 bg-surface px-2.5 py-2 text-meta text-slate-700">
+            <label className="flex items-center justify-between gap-2">
+              <span>Card detail</span>
+              <select
+                aria-label="Card detail"
+                value={view.detail}
+                disabled={editMode}
+                title={editMode ? 'Finish editing to change the level' : 'How much of each card the board draws'}
+                onChange={(e) => setBoardDetail(boardId, e.target.value as typeof view.detail)}
+                className="rounded-md border border-slate-300 bg-surface px-2 py-0.5 text-meta text-slate-700 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-11"
+              >
+                {BOARD_DETAIL_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {BOARD_DETAIL_LABEL[level]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center justify-between gap-2">
+              <span>Sort cards</span>
+              <select
+                aria-label="Sort cards"
+                value={view.sort}
+                onChange={(e) => setBoardSort(boardId, e.target.value as typeof view.sort)}
+                title={CARD_SORT_HINT[view.sort]}
+                className="rounded-md border border-slate-300 bg-surface px-2 py-0.5 text-meta text-slate-700 pointer-coarse:min-h-11"
+              >
+                {CARD_SORTS.map((sort) => (
+                  <option key={sort} value={sort}>
+                    {CARD_SORT_LABEL[sort]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center justify-between gap-2">
+              <span>Group cards</span>
+              <select
+                aria-label="Group cards"
+                value={view.grouping}
+                onChange={(e) => setBoardGrouping(boardId, e.target.value as typeof view.grouping)}
+                title={CARD_GROUPING_HINT[view.grouping]}
+                className="rounded-md border border-slate-300 bg-surface px-2 py-0.5 text-meta text-slate-700 pointer-coarse:min-h-11"
+              >
+                {CARD_GROUPINGS.map((grouping) => (
+                  <option key={grouping} value={grouping}>
+                    {CARD_GROUPING_LABEL[grouping]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center justify-between gap-2">
+              <span>Density</span>
+              <div role="group" aria-label="Density" className="flex overflow-hidden rounded-md border border-slate-200 bg-slate-50 p-0.5">
+                {BOARD_DENSITIES.map((density) => (
+                  <button
+                    key={density}
+                    type="button"
+                    aria-pressed={view.density === density}
+                    onClick={() => setBoardDensity(boardId, density)}
+                    title={BOARD_DENSITY_HINT[density]}
+                    className={cn(
+                      'rounded-md px-2 py-0.5 text-micro font-medium transition pointer-coarse:min-h-11 pointer-coarse:px-4',
+                      view.density === density ? 'bg-solid-indigo-600 text-white' : 'text-slate-600 hover:bg-surface',
+                    )}
+                  >
+                    {BOARD_DENSITY_LABEL[density]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="mt-1 text-micro text-slate-600">
+            Reading choices for this board. Save a view to remember them with its filters, or copy a link to share them.
+          </p>
+        </section>
+
         <section>
           <SectionLabel>Text</SectionLabel>
           <input

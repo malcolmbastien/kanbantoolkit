@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowRight, CalendarCheck, ChartNoAxesGantt, CopyPlus, Database, Info, LayoutDashboard, LayoutTemplate, MoreVertical, Paperclip, Plus, Ruler, Search, Star, Trash2, Users } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowRight, Ban, CalendarCheck, ChartNoAxesGantt, CheckCircle2, CopyPlus, Database, Hourglass, Info, LayoutDashboard, LayoutTemplate, ListChecks, MoreVertical, Paperclip, Plus, Ruler, Search, Star, Trash2, Users } from 'lucide-react'
 import { BAND_STYLES, BOARD_BANDS } from './BandBadge'
 import { NewBoardDialog } from './NewBoardDialog'
 import { TemplateEditor } from './TemplateEditor'
@@ -94,7 +94,8 @@ export function BoardWorkspace() {
 
   /**
    * One reading per board, in the dashboard's own attention rules. The graph is indexed once per
-   * change to the work; the home only asks for three counts, and stores none of them.
+   * change to the work; the home asks for three counts and stores none of them. The card turns
+   * them into a quiet summary strip: open first, then only the warnings the board carries.
    */
   const readings = useMemo(() => {
     const graph = { items, edges, links, placements, lanes }
@@ -497,13 +498,55 @@ export function BoardWorkspace() {
                     {(() => {
                       const reading = readings.get(b.id)
                       if (!reading) return null
-                      const parts = [`${reading.open} open`]
-                      if (reading.blocked > 0) parts.push(`${reading.blocked} blocked`)
-                      if (reading.waiting > 0) parts.push(`${reading.waiting} waiting`)
                       return (
-                        <p data-board-reading={b.id} className="text-micro text-slate-500">
-                          {parts.join(' · ')}
-                        </p>
+                        <div
+                          data-board-reading={b.id}
+                          className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2 py-1.5 text-micro leading-none"
+                        >
+                          {reading.open === 0 ? (
+                            <span data-board-reading-stat="open" className="inline-flex items-center gap-1 text-slate-500">
+                              <CheckCircle2 size={11} aria-hidden className="shrink-0 text-emerald-600" />
+                              Nothing open
+                            </span>
+                          ) : (
+                            <>
+                              <span
+                                data-board-reading-stat="open"
+                                className="inline-flex items-center gap-1 text-slate-600"
+                                title={`${reading.open} open on this board`}
+                              >
+                                <ListChecks size={11} aria-hidden className="shrink-0 text-slate-400" />
+                                <span>
+                                  <span className="font-semibold tabular-nums text-slate-800">{reading.open}</span> open
+                                </span>
+                              </span>
+                              {reading.blocked > 0 && (
+                                <span
+                                  data-board-reading-stat="blocked"
+                                  className="inline-flex items-center gap-1 text-rose-700"
+                                  title={`${reading.blocked} blocked on this board`}
+                                >
+                                  <Ban size={10} aria-hidden className="shrink-0" />
+                                  <span>
+                                    <span className="font-semibold tabular-nums">{reading.blocked}</span> blocked
+                                  </span>
+                                </span>
+                              )}
+                              {reading.waiting > 0 && (
+                                <span
+                                  data-board-reading-stat="waiting"
+                                  className="inline-flex items-center gap-1 text-amber-800"
+                                  title={`${reading.waiting} waiting on this board`}
+                                >
+                                  <Hourglass size={10} aria-hidden className="shrink-0" />
+                                  <span>
+                                    <span className="font-semibold tabular-nums">{reading.waiting}</span> waiting
+                                  </span>
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </div>
                       )
                     })()}
                     <div className="mt-auto flex items-center gap-1 border-t border-slate-100 pt-2">

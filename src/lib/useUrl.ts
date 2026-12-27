@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { filtersFromParam } from '@/domain/filters'
+import { decodeViewSnapshot, filtersFromParam } from '@/domain/filters'
 import { useStore } from '@/store'
 import { DEFAULT_FLOW_WINDOW } from '@/domain/flowWindow'
 import { DEFAULT_PLANNING_WINDOW } from '@/domain/planningWindow'
@@ -111,6 +111,18 @@ export function useUrl() {
     useStore.getState().setTimelineZoom(place.zoom ?? DEFAULT_TIMELINE_ZOOM)
   }, [])
 
+  /**
+   * Apply a self-contained shared view snapshot, then let the URL normalise away the intention.
+   * The snapshot carries filters and the board's layout choices, so a link works in a browser
+   * that has never saved the view.
+   */
+  const applyViewState = useCallback(() => {
+    const params = new URLSearchParams(window.location.search)
+    const snapshot = decodeViewSnapshot(params.get('viewState'))
+    if (!snapshot) return
+    useStore.getState().applyViewSnapshot(snapshot)
+  }, [])
+
   // ---- On the way in: what the link asked for ----
   // A layout effect, so the place is applied before the first paint. The app's home and a board are
   // different screens, and a link to one must not flash the other — or download it — on the way in.
@@ -163,6 +175,8 @@ export function useUrl() {
       const parsed = filtersFromParam(filtersParam)
       if (parsed) s().setFilters(parsed)
     }
+    // A shared view link carries the whole snapshot in one URL-safe token.
+    applyViewState()
     // Idempotent: StrictMode double-invokes this effect, and toggleCollapse would flip twice.
     for (const id of params.getAll('collapse')) {
       if (!s().collapsedLanes[id]) s().toggleCollapse(id)
@@ -173,7 +187,7 @@ export function useUrl() {
     if (stress !== null) void s().addStressBoard(Math.max(1, Math.min(2000, Number(stress) || 300)))
 
     ready.current = true
-  }, [applyFlowReading, applyPlanningReading, applyTimelineReading])
+  }, [applyFlowReading, applyPlanningReading, applyTimelineReading, applyViewState])
 
   // ---- On the way out: the place, as a query ----
   useEffect(() => {
@@ -222,6 +236,7 @@ export function useUrl() {
       applyPlanningReading(place)
       applyTimelineReading(place)
       if (place.view === 'search') s.setBoardSearch(place.q ?? '')
+      applyViewState()
       // Whatever the URL says about the open card is the truth, including saying nothing.
       const open = useStore.getState().selectedItemId
       if (place.itemId && place.itemId !== open && s.items.some((i) => i.id === place.itemId)) s.openItem(place.itemId)
@@ -229,5 +244,5 @@ export function useUrl() {
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [applyFlowReading, applyPlanningReading, applyTimelineReading])
+  }, [applyFlowReading, applyPlanningReading, applyTimelineReading, applyViewState])
 }

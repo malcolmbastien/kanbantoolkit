@@ -1,30 +1,30 @@
-import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, Plus, Target, Trash2, TriangleAlert, X } from 'lucide-react'
-import { BoardSummary } from './BoardSummary'
-import { PortfolioHeatmap } from './PortfolioHeatmap'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, ChevronUp, CopyPlus, ExternalLink, MoreHorizontal, Plus, Target, Trash2, TriangleAlert, X } from 'lucide-react'
+import { ObjectiveWarning } from './ObjectiveWarning'
+import { PortfolioPeriodSummary } from './PortfolioPeriodSummary'
 import { isInitiativeItem, objectiveInitiatives } from '@/domain/board'
+import { HEALTH_META } from '@/domain/health'
+import { STAGE_LABELS } from '@/domain/lanes'
 import { OBJECTIVE_STATUS_LABELS } from '@/domain/objectives'
-import { portfolioHeatmap } from '@/domain/portfolio'
-import { lineageOf, objectiveRollup, okrCoverage, type Graph } from '@/domain/derive'
-import { periodById, periodNameOf, periodRank } from '@/domain/periods'
-import { periodRangeLabel } from '@/lib/periodRange'
-import { OBJECTIVE_STATUS_STYLES, OBJECTIVE_STATUS_DOT } from '@/lib/colors'
+import { initiativeWarningReading, objectiveInitiativeRows, objectiveInitiativeStatus, periodPortfolioSummary, portfolioHeatmap, type ObjectiveInitiativeRow } from '@/domain/portfolio'
+import { lineageOf, okrCoverage, type Graph } from '@/domain/derive'
+import { focusPeriod, periodById, periodProgress, periodRank, periodsInOrder } from '@/domain/periods'
+import { OBJECTIVE_STATUS_STYLES, OBJECTIVE_STATUS_DOT, stageChip } from '@/lib/colors'
+import { BAND_STYLES } from './BandBadge'
+import { PersonAvatar } from './PersonAvatar'
+import { StageProgressBar, stageCountsOf } from './StageProgressBar'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
 import { ItemPicker } from './ItemPicker'
+import { PeriodPicker } from './PeriodPicker'
 import type { Item, Objective } from '@/domain/types'
 
-// The remaining authoring pieces are only drawn in Edit objectives, so they load when that mode is
-// entered rather than with the board's first paint. Mapping an initiative is also offered in read
-// mode, so its picker is part of this surface.
-const MappedInitiativeDetails = lazy(() =>
-  import('./MappedInitiativeDetails').then((module) => ({ default: module.MappedInitiativeDetails })),
-)
-const ObjectiveStatusPicker = lazy(() =>
-  import('./ObjectiveStatusPicker').then((module) => ({ default: module.ObjectiveStatusPicker })),
-)
+// The Add objective bar is only drawn while editing objectives, so it loads when that mode is
+// entered rather than with the board's first paint.
 const PeriodToolbar = lazy(() => import('./PeriodToolbar').then((module) => ({ default: module.PeriodToolbar })))
+
+const INSPECTOR_NO_COVERAGE = 'bg-amber-50 text-amber-800 ring-amber-300'
 
 /**
  * The Strategy map — a portfolio board's surface, and the portfolio's own initiatives flow.
@@ -39,30 +39,51 @@ const PeriodToolbar = lazy(() => import('./PeriodToolbar').then((module) => ({ d
  *
  * The coverage gap is first-class and inline: an objective no initiative serves says so in words
  * instead of drawing four empty columns. A portfolio reads only the initiatives mapped to its
- * objectives; nothing comes in through a board link.
+ * objectives; nothing comes in through a board link. Mapped initiatives are read as one row per
+ * initiative, each with its own stage badge and expandable rolled-up issues, never filed under
+ * status groups.
  *
  * Attribution edges are the same ones the portfolio board edits ("one relation, two homes"). With
  * `objective.write`, each objective maps eligible root initiatives directly in read mode;
- * **Edit objectives** adds title, description, status, key-result, period and ordering editing in
- * place. A mapped initiative is unmapped from the drawer's Parent selector, not from this card.
+ * **Edit objectives** switches the same right-hand panel to plain fields for the selected
+ * objective's title, description, key results, period and ordering while the rail and period
+ * summary stay in place. A mapped initiative is unmapped from the drawer's Parent selector, not
+ * from this card.
  * Parent relationships stay on the initiative's own board. An objective has no score of its own:
  * how far along it is comes from the work that serves it, and it is due when its period ends
  * rather than on a date somebody typed for it.
  */
-export function StrategyMap({ boardId, editing = false }: { boardId: string; editing?: boolean }) {
+export function StrategyMap({
+  boardId,
+  editing = false,
+  selectedPeriodId,
+  onSelectPeriod,
+}: {
+  boardId: string
+  editing?: boolean
+  selectedPeriodId?: string
+  onSelectPeriod: (id: string) => void
+}) {
   const items = useStore((s) => s.items)
-  const edges = useStore((s) => s.edges)
+  const storedEdges = useStore((s) => s.edges)
   const placements = useStore((s) => s.placements)
   const issueTypes = useStore((s) => s.issueTypes)
   const links = useStore((s) => s.links)
   const lanes = useStore((s) => s.lanes)
-  const objectives = useStore((s) => s.objectives)
-  const periods = useStore((s) => s.periods)
-  const keyResults = useStore((s) => s.keyResults)
+  const storedObjectives = useStore((s) => s.objectives)
+  const storedPeriods = useStore((s) => s.periods)
+  const storedKeyResults = useStore((s) => s.keyResults)
+  const objectiveDraft = useStore((s) => s.objectiveDraft)
   const boards = useStore((s) => s.boards)
+  const users = useStore((s) => s.users)
   const setAttribution = useStore((s) => s.setAttribution)
+  const openItem = useStore((s) => s.openItem)
+  const selectBoard = useStore((s) => s.selectBoard)
+  const openCardMenu = useStore((s) => s.openCardMenu)
   const updateObjective = useStore((s) => s.updateObjective)
   const moveObjective = useStore((s) => s.moveObjective)
+  const moveObjectiveToPeriod = useStore((s) => s.moveObjectiveToPeriod)
+  const copyObjectiveToPeriod = useStore((s) => s.copyObjectiveToPeriod)
   const removeObjective = useStore((s) => s.removeObjective)
   const addKeyResult = useStore((s) => s.addKeyResult)
   const updateKeyResult = useStore((s) => s.updateKeyResult)
@@ -70,6 +91,20 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
   const may = useMay()
   const canMap = may('objective.write')
   const [krDraft, setKrDraft] = useState<Record<string, string>>({})
+  const [selectedObjectiveId, setSelectedObjectiveId] = useState<string | undefined>(undefined)
+  const [expandedInitiativeIds, setExpandedInitiativeIds] = useState<ReadonlySet<string>>(new Set())
+  // The draft belongs to Edit objectives only; reading mode stays on the live workspace and
+  // never previews unsaved edits.
+  const draft = editing ? objectiveDraft : null
+  const periods = draft?.periods ?? storedPeriods
+  const objectives = draft?.objectives ?? storedObjectives
+  const keyResults = draft?.keyResults ?? storedKeyResults
+  const edges = useMemo(() => {
+    const removed = draft?.removedAttribution
+    if (!removed?.length) return storedEdges
+    const ids = new Set(removed.map((edge) => edge.id))
+    return storedEdges.filter((edge) => !ids.has(edge.id))
+  }, [storedEdges, draft])
 
   const graph: Graph = { items, edges, links, placements, lanes }
 
@@ -90,9 +125,13 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
       else attributedByObjective.set(edge.from, [edge.to])
     }
     const itemById = new Map(items.map((item) => [item.id, item]))
+    const now = Date.now()
 
-    // The portfolio's risk reading, from the same attribution edges the flows below draw.
-    const heatmap = portfolioHeatmap(objectives, periods, graph)
+    // The portfolio's risk reading, from the same attribution edges the flows below draw, with
+    // each objective's key results read beside its coverage and progress.
+    const heatmap = portfolioHeatmap(objectives, periods, graph, now, keyResults)
+    const focused = focusPeriod(periods, now)
+    const objectiveRows = new Map(heatmap.rows.map((row) => [row.objective.id, row]))
 
     // An objective with no mapped initiative is the coverage gap this portfolio shows.
     const { unserved } = okrCoverage(candidates, objectives, edges)
@@ -106,18 +145,71 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
         (a.order ?? 0) - (b.order ?? 0) ||
         a.title.localeCompare(b.title),
     )
-    const periodCount = new Set(ordered.map((o) => o.periodId)).size
-    const objectiveRolls = new Map(objectives.map((o) => [o.id, objectiveRollup(o.id, graph)]))
+    return {
+      attribution,
+      attributedByObjective,
+      itemById,
+      candidates,
+      heatmap,
+      focused,
+      objectiveRows,
+      unservedIds,
+      ordered,
+      now,
+    }
+  }, [items, edges, links, placements, lanes, boards, issueTypes, objectives, periods, keyResults])
+  const {
+    attribution,
+    attributedByObjective,
+    itemById,
+    candidates,
+    heatmap,
+    focused,
+    objectiveRows,
+    unservedIds,
+    ordered,
+    now,
+  } = reading
 
-    return { attribution, attributedByObjective, itemById, candidates, heatmap, unservedIds, ordered, periodCount, objectiveRolls }
-  }, [items, edges, links, placements, lanes, boards, issueTypes, objectives, periods])
-  const { attribution, attributedByObjective, itemById, candidates, heatmap, unservedIds, ordered, periodCount, objectiveRolls } = reading
+  const orderedPeriods = periodsInOrder(periods)
+  const selectedPeriod =
+    periodById(periods, selectedPeriodId) ?? focused?.period ?? orderedPeriods[0]
+  const selectedProgress = selectedPeriod ? periodProgress(selectedPeriod, now) : undefined
+  const selectedSummary = selectedPeriod ? periodPortfolioSummary(heatmap.rows, selectedPeriod.id) : undefined
+  const visibleObjectives = selectedPeriod
+    ? ordered.filter((objective) => objective.periodId === selectedPeriod.id)
+    : []
+  const selectedObjective =
+    visibleObjectives.find((objective) => objective.id === selectedObjectiveId) ?? visibleObjectives[0]
 
-  /** The board an initiative is carried by, for the picker — where the work actually lives. */
-  const boardNameOf = (itemId: string): string | undefined => {
-    const placement = placements.find((p) => p.itemId === itemId)
-    return placement ? boards.find((b) => b.id === placement.boardId)?.name : undefined
+  const selectPeriodFromSummary = (id: string) => {
+    setSelectedObjectiveId(undefined)
+    onSelectPeriod(id)
   }
+
+  const toggleInitiativeExpanded = (id: string) => {
+    setExpandedInitiativeIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const openIssueInBoard = (itemId: string) => {
+    const origin = originOf(itemId)
+    if (origin) selectBoard(origin.id)
+  }
+
+  /** The board an initiative is carried by, and its band label, for origin and the picker. */
+  const originOf = (itemId: string) => {
+    const placement = placements.find((p) => p.itemId === itemId)
+    const board = placement ? boards.find((b) => b.id === placement.boardId) : undefined
+    return board
+      ? { id: board.id, name: board.name, band: BAND_STYLES[board.band]?.label ?? board.band, bandKey: board.band }
+      : undefined
+  }
+  const boardNameOf = (itemId: string): string | undefined => originOf(itemId)?.name
 
   /** Everything attributed to an objective — the initiatives whose outcome it names. */
   const serving = (objectiveId: string): Item[] =>
@@ -127,81 +219,85 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
 
   const subLabel = 'mb-1 text-micro font-bold uppercase tracking-wide text-slate-600'
 
+  const objectiveRailItem = (o: Objective) => {
+    const row = objectiveRows.get(o.id)
+    if (!row) return null
+    const level = row.health.level
+    const healthLabel = level === 'none' ? 'No coverage' : HEALTH_META[level].label
+    const healthChip = level === 'none' ? INSPECTOR_NO_COVERAGE : HEALTH_META[level].chip
+    const roll = row.rollup
+    const selected = selectedObjective?.id === o.id
+    return (
+      <button
+        key={o.id}
+        type="button"
+        data-objective-rail-item={o.id}
+        data-objective-rail-health={level}
+        data-objective-rail-progress={roll?.percent}
+        data-objective-rail-selected={selected ? '' : undefined}
+        aria-pressed={selected}
+        title={o.title}
+        onClick={() => setSelectedObjectiveId(o.id)}
+        className={cn(
+          'flex h-24 w-full shrink-0 flex-col justify-between rounded-lg border px-3 py-2 text-left transition',
+          selected
+            ? 'border-indigo-400 bg-violet-50/40 ring-1 ring-indigo-200'
+            : 'border-slate-200 bg-surface hover:border-indigo-300 hover:bg-slate-50',
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-body font-semibold text-slate-900">{o.title}</span>
+          <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-micro font-bold uppercase tracking-wide ring-1', healthChip)}>
+            {healthLabel}
+          </span>
+        </span>
+        {roll ? (
+          <StageProgressBar counts={stageCountsOf(roll)} className="w-full" height="h-1.5" />
+        ) : (
+          <span aria-hidden="true" className="block h-1.5 w-full rounded-full bg-slate-200" />
+        )}
+        <span className="flex min-w-0 items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-micro font-semibold tabular-nums text-indigo-600">
+            {roll ? `${roll.percent}% · ${roll.done}/${roll.total} done` : 'No mapped work'}
+          </span>
+          <span className="inline-flex shrink-0 items-center rounded-md border border-slate-200 bg-surface px-2 py-0.5 text-micro font-semibold text-slate-700">
+            {row.serving.length} Initiative{row.serving.length === 1 ? '' : 's'}
+          </span>
+        </span>
+      </button>
+    )
+  }
+
   const objectiveGroup = (o: Objective) => {
     const krs = keyResults.filter((k) => k.objectiveId === o.id)
-    const rows = serving(o.id)
-    const available = candidates.filter((i) => !rows.some((r) => r.id === i.id))
-    // Initiatives a search may expect but which cannot serve this objective, with the reason that
-    // keeps the hierarchy a partition. Nested work is disabled and names the root to map instead.
-    const unavailable: Array<{ item: Item; reason: string }> = []
-    for (const item of items) {
-      if (!isInitiativeItem(item, issueTypes)) continue
-      if (rows.some((row) => row.id === item.id)) {
-        unavailable.push({ item, reason: 'Already mapped to this objective' })
-        continue
-      }
-      if (available.some((candidate) => candidate.id === item.id)) continue
-      if (item.archived) {
-        unavailable.push({ item, reason: 'Archived' })
-        continue
-      }
-      const root = lineageOf(item.id, graph)[0]
-      if (root) {
-        unavailable.push({ item, reason: `Nested under ${root.title} — map ${root.title} instead` })
-      }
-    }
-    const pickerNote =
-      'Only initiatives without a parent can serve an objective. Nested initiatives inherit their parent’s objective.'
-    const roll = objectiveRolls.get(o.id)
     const peers = ordered.filter((peer) => peer.periodId === o.periodId)
     const peerIndex = peers.findIndex((peer) => peer.id === o.id)
-    return (
-      <div
-        key={o.id}
-        id={`objective-${o.id}`}
-        data-objective-id={o.id}
-        data-objective-group={o.title}
-        // A flow in here sits inside the card's border and padding, 2.5rem narrower than a board's
-        // own flow, so a page of it is that much narrower: a whole column fits, and the next one's
-        // edge is still in view.
-        className="flex scroll-mt-2 flex-col overflow-hidden [--spacing-lane-page:min(calc(86vw-2.5rem),22rem)] rounded-lg border border-slate-300 border-l-4 border-l-violet-500 bg-surface shadow-sm"
-      >
-        <div className="flex items-center gap-2 border-b border-violet-100 bg-violet-50/70 px-3 py-2">
-          <Target size={15} className="shrink-0 text-violet-600" />
-          {editing ? (
-            <input
-              value={o.title}
-              onChange={(e) => updateObjective(o.id, { title: e.target.value })}
-              aria-label={`Title of ${o.title}`}
-              className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent text-heading font-semibold tracking-tight text-slate-900 hover:border-violet-200 focus:border-indigo-300 focus:outline-none"
-            />
-          ) : (
-            <span className="min-w-0 flex-1 truncate text-left text-heading font-semibold tracking-tight text-slate-900">
-              {o.title}
-            </span>
-          )}
-          {/* What is connected, in one number, before the columns say it in detail — and how far
-              along the work that serves it is, from the same rollup an initiative uses. */}
-          <span className="shrink-0 text-micro text-slate-600" title="Initiatives mapped to this objective">
-            {rows.length} mapped
-          </span>
-          {roll && (
-            <span
-              className="shrink-0 text-title font-bold tabular-nums text-violet-700"
-              title="The work below this objective's initiatives"
-            >
-              {roll.percent}%
-            </span>
-          )}
-          {editing ? (
-            <>
-              <Suspense fallback={<span className={cn('h-5 w-16 shrink-0 rounded-md', OBJECTIVE_STATUS_STYLES[o.status])} />}>
-                <ObjectiveStatusPicker
-                  value={o.status}
-                  onChange={(status) => updateObjective(o.id, { status })}
-                  label={`Status of ${o.title}`}
-                />
-              </Suspense>
+    const periodIndex = orderedPeriods.findIndex((period) => period.id === o.periodId)
+    const nextPeriod = periodIndex >= 0 ? orderedPeriods[periodIndex + 1] : undefined
+
+    if (editing) {
+      const field =
+        'w-full rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-700 outline-none focus:border-indigo-300 focus:ring-2 focus:ring-violet-200'
+      return (
+        <div
+          key={o.id}
+          id={`objective-${o.id}`}
+          data-objective-id={o.id}
+          data-objective-group={o.title}
+          data-dense
+          className="rounded-lg border border-slate-200 bg-surface p-3 shadow-sm"
+        >
+          <div className="flex items-start gap-2">
+            <label className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className={subLabel}>Objective name</span>
+              <input
+                value={o.title}
+                onChange={(e) => updateObjective(o.id, { title: e.target.value })}
+                aria-label={`Title of ${o.title}`}
+                className="w-full max-w-lg rounded-md border border-slate-200 bg-surface px-2 py-1 text-title font-semibold tracking-tight text-slate-900 outline-none focus:border-indigo-300 focus:ring-2 focus:ring-violet-200"
+              />
+            </label>
+            <div className="flex shrink-0 items-center gap-1 pt-5">
               <button
                 onClick={() => moveObjective(o.id, -1)}
                 disabled={peerIndex <= 0}
@@ -228,18 +324,11 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
               >
                 <Trash2 size={12} />
               </button>
-            </>
-          ) : (
-            <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-px text-micro font-semibold uppercase ring-1', OBJECTIVE_STATUS_STYLES[o.status])}>
-              <span className={cn('h-1.5 w-1.5 rounded-full', OBJECTIVE_STATUS_DOT[o.status])} aria-hidden="true" />
-              {OBJECTIVE_STATUS_LABELS[o.status]}
-            </span>
-          )}
-        </div>
+            </div>
+          </div>
 
-        <div className="flex flex-1 flex-col gap-2 p-2.5">
-          {editing ? (
-            <label className="flex flex-col gap-1">
+          <div className="mt-3 flex flex-col gap-3">
+            <label className="flex max-w-xl flex-col gap-1">
               <span className={subLabel}>Description</span>
               <textarea
                 value={o.description ?? ''}
@@ -247,15 +336,11 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                 aria-label={`Description of ${o.title}`}
                 placeholder="What this objective means…"
                 rows={2}
-                className="min-w-0 resize-y rounded-md border border-slate-200 px-1.5 py-1 text-meta text-slate-700 placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:outline-none"
+                className={cn(field, 'min-w-0 w-full resize-y')}
               />
             </label>
-          ) : (
-            o.description && <p className="whitespace-pre-line text-meta leading-relaxed text-slate-600">{o.description}</p>
-          )}
 
-          {editing ? (
-            <div>
+            <div className="max-w-xl">
               <div className={subLabel}>Key results</div>
               <div className="space-y-1">
                 {krs.map((k) => (
@@ -264,12 +349,13 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                       value={k.title}
                       onChange={(e) => updateKeyResult(k.id, { title: e.target.value })}
                       aria-label={`Key result ${k.title}`}
-                      className="min-w-0 flex-1 rounded-md border border-transparent px-1 py-px text-meta text-slate-700 hover:border-slate-200 focus:border-indigo-300 focus:outline-none"
+                      className={cn(field, 'min-w-0 flex-1')}
                     />
                     <button
                       onClick={() => removeKeyResult(k.id)}
-                      className="text-slate-400 hover:text-rose-500"
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-500"
                       title="Remove this key result"
+                      aria-label={`Remove key result ${k.title}`}
                     >
                       <X size={12} />
                     </button>
@@ -281,7 +367,7 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                   value={krDraft[o.id] ?? ''}
                   onChange={(e) => setKrDraft((draft) => ({ ...draft, [o.id]: e.target.value }))}
                   placeholder="Add a key result…"
-                  className="min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-0.5 text-meta"
+                  className={cn(field, 'min-w-0 flex-1')}
                 />
                 <button
                   disabled={(krDraft[o.id] ?? '').trim().length < 2}
@@ -289,153 +375,461 @@ export function StrategyMap({ boardId, editing = false }: { boardId: string; edi
                     addKeyResult(o.id, (krDraft[o.id] ?? '').trim())
                     setKrDraft((draft) => ({ ...draft, [o.id]: '' }))
                   }}
-                  className="flex items-center gap-1 rounded-md bg-solid-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
+                  className="flex items-center gap-1 rounded-md bg-solid-slate-800 px-2 py-1 text-meta font-medium text-white disabled:opacity-40"
                 >
                   <Plus size={11} /> Add
                 </button>
               </div>
             </div>
-          ) : (
-            krs.length > 0 && (
-              <div>
-                <div className={subLabel}>Key results</div>
-                {/* A key result is a sentence a person reads, not a column of the flow: chips wrap
-                    beside each other so two short statements share a line instead of each taking the
-                    full width. The chip carries the whole text as its title for a long one. */}
-                <ul className="flex flex-wrap gap-1">
-                  {krs.map((k) => (
-                    <li
-                      key={k.id}
-                      className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-meta text-slate-600"
-                      title={k.title}
-                    >
-                      <span className="h-1 w-1 shrink-0 rounded-full bg-violet-400" aria-hidden="true" />
-                      <span className="truncate">{k.title}</span>
-                    </li>
-                  ))}
-                </ul>
+
+            <details data-objective-period-options className="text-meta">
+              <summary
+                aria-label={`Move or copy ${o.title} to another period`}
+                title="Move or copy to another period"
+                className="inline-flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <MoreHorizontal size={14} aria-hidden />
+              </summary>
+              <div className="mt-2 flex flex-wrap items-end gap-2">
+                <div className="min-w-0">
+                  <div className={subLabel}>Period</div>
+                  <PeriodPicker
+                    periods={periods}
+                    value={o.periodId}
+                    onChange={(periodId) => moveObjectiveToPeriod(o.id, periodId)}
+                  />
+                </div>
+                {nextPeriod && (
+                  <button
+                    type="button"
+                    onClick={() => copyObjectiveToPeriod(o.id, nextPeriod.id)}
+                    title={`Copy ${o.title} into ${nextPeriod.name}`}
+                    className="tap flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-700 transition hover:border-violet-300 hover:text-violet-700"
+                  >
+                    <CopyPlus size={12} aria-hidden /> Copy to next period
+                  </button>
+                )}
               </div>
-            )
-          )}
+            </details>
+          </div>
+        </div>
+      )
+    }
 
-          {editing && (
-            <Suspense fallback={null}>
-              <MappedInitiativeDetails objectiveId={o.id} />
-            </Suspense>
-          )}
+    const rows = serving(o.id)
+    const available = candidates.filter((i) => !rows.some((r) => r.id === i.id))
+    // Initiatives a search may expect but which cannot serve this objective, with the reason that
+    // keeps the hierarchy a partition. Nested work is disabled and names the root to map instead.
+    const unavailable: Array<{ item: Item; reason: string }> = []
+    for (const item of items) {
+      if (!isInitiativeItem(item, issueTypes)) continue
+      if (rows.some((row) => row.id === item.id)) {
+        unavailable.push({ item, reason: 'Already mapped to this objective' })
+        continue
+      }
+      if (available.some((candidate) => candidate.id === item.id)) continue
+      if (item.archived) {
+        unavailable.push({ item, reason: 'Archived' })
+        continue
+      }
+      const root = lineageOf(item.id, graph)[0]
+      if (root) {
+        unavailable.push({ item, reason: `Nested under ${root.title} — map ${root.title} instead` })
+      }
+    }
+    const pickerNote =
+      'Only initiatives without a parent can serve an objective. Nested initiatives inherit their parent’s objective.'
+    const objectiveReading = objectiveRows.get(o.id)
+    const mapped = objectiveInitiativeRows(rows, graph, now)
+    const shortDay = (at: number) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
-          {!editing && canMap && (
-            <div
-              data-objective-connect
-              className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1.5"
+    const initiativeRow = (row: ObjectiveInitiativeRow) => {
+      const { item, rollup, health, stage, tone } = row
+      const origin = originOf(item.id)
+      const bandStyle = origin ? (BAND_STYLES[origin.bandKey] ?? BAND_STYLES.team) : undefined
+      const OriginIcon = bandStyle?.icon
+      const expanded = expandedInitiativeIds.has(item.id)
+      const warningReading = initiativeWarningReading(health, itemById)
+      const assignees = (item.assignees ?? []).map((id) => users.find((user) => user.id === id))
+      const statusText =
+        row.state === 'completed' && row.completedAt !== undefined
+          ? `${objectiveInitiativeStatus(row)} ${shortDay(row.completedAt)}`
+          : objectiveInitiativeStatus(row)
+      const statusTone = {
+        risk: 'text-rose-700',
+        watch: 'text-amber-700',
+        done: 'text-emerald-700',
+        healthy: 'text-emerald-700',
+        muted: 'text-slate-500',
+      }[tone]
+      const rollupTone =
+        tone === 'risk'
+          ? 'border-rose-200 bg-rose-50/70 text-rose-800'
+          : tone === 'watch'
+            ? 'border-amber-200 bg-amber-50/70 text-amber-800'
+            : 'border-slate-200 bg-slate-50 text-slate-700'
+
+      return (
+        <li
+          key={item.id}
+          data-inspector-initiative={item.id}
+          data-inspector-initiative-stage={stage}
+          data-inspector-initiative-state={row.state}
+          className="bg-surface"
+        >
+          <div
+            onClick={() => toggleInitiativeExpanded(item.id)}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              openCardMenu(item.id, event.clientX, event.clientY, boardId)
+            }}
+            className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 transition hover:bg-slate-50"
+          >
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-label={`${expanded ? 'Collapse' : 'Expand'} rolled-up issues for ${item.title}`}
+              onClick={(event) => {
+                event.stopPropagation()
+                toggleInitiativeExpanded(item.id)
+              }}
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
             >
-              <ItemPicker
-                items={available}
-                unavailable={unavailable}
-                note={pickerNote}
-                boardOf={boardNameOf}
-                movesFrom={(itemId) =>
-                  ordered.find((objective) =>
-                    attribution.some((e) => e.from === objective.id && e.to === itemId),
-                  )?.title
-                }
-                onPick={(itemId) => setAttribution(itemId, o.id, true)}
-                triggerClassName="w-full sm:w-56"
-              />
-              {rows.length > 0 && (
-                <div data-objective-mapped className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-                  {rows.map((item) => (
-                    <span
-                      key={item.id}
-                      className="inline-flex max-w-full items-center rounded-full border border-slate-200 bg-surface px-2 py-0.5 text-micro text-slate-700"
-                    >
-                      <span className="truncate" title={item.title}>
-                        {item.title}
-                      </span>
+              <ChevronRight size={14} aria-hidden className={cn('transition-transform', expanded && 'rotate-90')} />
+            </button>
+            <span className={cn('shrink-0 rounded-md px-1.5 py-px text-micro font-bold uppercase tracking-wide ring-1', stageChip(stage))}>
+              {STAGE_LABELS[stage]}
+            </span>
+            <button
+              type="button"
+              data-card-id={item.id}
+              onClick={(event) => {
+                event.stopPropagation()
+                openItem(item.id, boardId)
+              }}
+              className="flex min-h-6 min-w-24 max-w-full flex-1 basis-40 items-center truncate text-left text-meta font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline"
+            >
+              {item.title}
+            </button>
+            {origin && OriginIcon && bandStyle && (
+              <span
+                className="inline-flex min-w-0 max-w-36 shrink items-center gap-1 text-micro text-slate-500"
+                title={`Carried by ${origin.band} · ${origin.name}`}
+              >
+                <OriginIcon size={11} aria-hidden className={cn('shrink-0', bandStyle.iconClass)} />
+                <span className="truncate">{origin.name}</span>
+              </span>
+            )}
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span
+                role="progressbar"
+                aria-label={`${item.title} work progress`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={rollup.percent}
+                className="block h-1.5 w-16 overflow-hidden rounded-full bg-slate-200"
+              >
+                <span className="block h-full rounded-full bg-solid-emerald-500" style={{ width: `${rollup.percent}%` }} />
+              </span>
+              <span className="w-8 shrink-0 text-right text-micro font-semibold tabular-nums text-slate-700">{rollup.percent}%</span>
+            </span>
+            <span className={cn('inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-micro font-semibold', statusTone)}>
+              {(tone === 'risk' || tone === 'watch') && <TriangleAlert size={11} aria-hidden />}
+              {statusText}
+            </span>
+            {assignees.length > 0 ? (
+              <span
+                className="flex shrink-0 items-center -space-x-1"
+                title={assignees.map((person) => person?.name ?? 'Former member').join(', ')}
+              >
+                {assignees.slice(0, 2).map((person, index) =>
+                  person ? (
+                    <PersonAvatar key={person.id} user={person} className="ring-2 ring-surface" />
+                  ) : (
+                    <PersonAvatar key={`gone-${index}`} user={{ name: 'Former member' }} gone className="ring-2 ring-surface" />
+                  ),
+                )}
+                {assignees.length > 2 && <span className="ml-2 text-micro text-slate-500">+{assignees.length - 2}</span>}
+              </span>
+            ) : (
+              <span
+                data-inspector-unassigned
+                title="Unassigned"
+                aria-label="Unassigned"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-500"
+              >
+                —
+              </span>
+            )}
+          </div>
+          {expanded && (
+            <div data-inspector-rollup className={cn('mx-2.5 mb-2 rounded-lg border px-2.5 py-2', rollupTone)}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-micro font-semibold text-slate-700">
+                  Issue rollup ({rollup.done} of {rollup.total} done)
+                </span>
+                {origin && bandStyle && (
+                  <span className="inline-flex items-center gap-1.5 text-micro text-slate-700">
+                    <span className={cn('rounded px-1.5 py-px text-micro font-bold uppercase tracking-wide', bandStyle.chip)}>
+                      {origin.band}
                     </span>
-                  ))}
+                    <span>{origin.name}</span>
+                  </span>
+                )}
+              </div>
+              {health.flags.length === 0 ? (
+                <p className="mt-1 text-micro text-slate-500">No rolled-up issues.</p>
+              ) : (
+                <div data-inspector-risks className="mt-1.5 space-y-1.5">
+                  {warningReading.issues.length > 0 && (
+                    <ul data-inspector-issue-list className="space-y-1">
+                      {warningReading.issues.map(({ item: issue, warnings }) => {
+                        const issueOrigin = originOf(issue.id)
+                        return (
+                          <li
+                            key={issue.id}
+                            data-inspector-issue={issue.id}
+                            className="flex flex-wrap items-center gap-x-2 gap-y-1"
+                          >
+                            <span className="flex shrink-0 flex-wrap items-center gap-1">
+                              {warnings.map((warning) => (
+                                <span
+                                  key={warning.flag}
+                                  title={warning.why}
+                                  data-inspector-issue-warning={warning.flag}
+                                  className={cn(
+                                    'inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-px text-micro font-semibold ring-1',
+                                    warning.tone === 'risk'
+                                      ? 'bg-rose-50 text-rose-700 ring-rose-200'
+                                      : 'bg-amber-50 text-amber-800 ring-amber-200',
+                                  )}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                      'h-1.5 w-1.5 shrink-0 rounded-full',
+                                      warning.tone === 'risk' ? 'bg-solid-rose-500' : 'bg-solid-amber-500',
+                                    )}
+                                  />
+                                  {warning.label}
+                                </span>
+                              ))}
+                            </span>
+                            <button
+                              type="button"
+                              data-card-id={issue.id}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                openItem(issue.id, issueOrigin?.id ?? boardId)
+                              }}
+                              className="flex min-h-6 min-w-24 max-w-full flex-1 basis-36 items-center truncate text-left text-micro font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline"
+                            >
+                              {issue.title}
+                            </button>
+                            {issueOrigin && (
+                              <>
+                                <span className="shrink-0 text-micro text-slate-500">{issueOrigin.name}</span>
+                                <button
+                                  type="button"
+                                  data-open-in-board={issue.id}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    openIssueInBoard(issue.id)
+                                  }}
+                                  title={`Open ${issue.title} in ${issueOrigin.name}`}
+                                  className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-micro font-medium text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-900"
+                                >
+                                  Open in board <ExternalLink size={10} aria-hidden />
+                                </button>
+                              </>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                  {warningReading.general.length > 0 && (
+                    <ul data-inspector-general-risks className="space-y-1">
+                      {warningReading.general.map((warning) => (
+                        <li
+                          key={warning.flag}
+                          data-inspector-flag={warning.flag}
+                          className={cn(
+                            'flex items-start gap-1.5 text-micro leading-snug',
+                            warning.tone === 'risk' ? 'text-rose-800' : 'text-amber-800',
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'mt-1 h-1.5 w-1.5 shrink-0 rounded-full',
+                              warning.tone === 'risk' ? 'bg-solid-rose-500' : 'bg-solid-amber-500',
+                            )}
+                          />
+                          <span>
+                            <span className="font-semibold">{warning.label}</span>
+                            <span> — {warning.why}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </li>
+      )
+    }
+
+    return (
+      <div
+        key={o.id}
+        id={`objective-${o.id}`}
+        data-objective-id={o.id}
+        data-objective-group={o.title}
+        data-objective-detail
+        className="flex scroll-mt-2 flex-col overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm"
+      >
+        <span aria-hidden data-objective-cap className="block h-[3px] w-full shrink-0 bg-solid-violet-500" />
+        <div className="flex items-center gap-2 border-b border-violet-100 bg-violet-50/70 px-3 py-2">
+          <Target size={15} className="shrink-0 text-violet-600" />
+          <span className="min-w-0 flex-1 truncate text-left text-heading font-semibold tracking-tight text-slate-900">
+            {o.title}
+          </span>
+          <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-px text-micro font-semibold uppercase ring-1', OBJECTIVE_STATUS_STYLES[o.status])}>
+            <span className={cn('h-1.5 w-1.5 rounded-full', OBJECTIVE_STATUS_DOT[o.status])} aria-hidden="true" />
+            {OBJECTIVE_STATUS_LABELS[o.status]}
+          </span>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-2 p-3">
+          {(o.description || krs.length > 0) && (
+            <div data-objective-static className="space-y-2">
+              {o.description && <p className="whitespace-pre-line text-meta leading-relaxed text-slate-600">{o.description}</p>}
+
+              {krs.length > 0 && (
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className={cn(subLabel, 'mb-0 shrink-0')}>Key results</span>
+                  {/* Key results are statements: a violet mark and the objective's own words,
+                      wrapping rather than truncating. */}
+                  <ul className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    {krs.map((k) => (
+                      <li key={k.id} className="flex items-start gap-1.5 text-meta text-slate-700">
+                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-violet-400" aria-hidden="true" />
+                        <span className="min-w-0 break-words leading-snug">{k.title}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </div>
           )}
 
-          {/* The objective's own flow: this board's typed columns, the same ones a team board
-              shows, narrowed to the initiatives attributed to this objective — wherever they live.
-              The columns appear when there is something to read in them; an objective nobody
-              serves says so in words instead of drawing four empty boxes. */}
-          {unservedIds.has(o.id) && (
-            <div className="flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-meta text-amber-800">
-              <TriangleAlert size={11} className="shrink-0" /> No initiative is mapped to this objective.
-            </div>
-          )}
+          {objectiveReading && <ObjectiveWarning reading={objectiveReading} />}
 
-          {rows.length > 0 && <BoardSummary boardId={boardId} onlyIds={rows.map((r) => r.id)} variant="initiatives" />}
-
-          {editing && canMap && (
-            <div className="mt-auto">
-              <div className="mt-1">
-                <ItemPicker
-                  items={available}
-                  unavailable={unavailable}
-                  note={pickerNote}
-                  boardOf={boardNameOf}
-                  movesFrom={(itemId) =>
-                    ordered.find((objective) => attribution.some((e) => e.from === objective.id && e.to === itemId))?.title
-                  }
-                  onPick={(itemId) => setAttribution(itemId, o.id, true)}
-                />
+          <div data-objective-initiatives className="mt-auto space-y-2 border-t border-slate-100 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="text-micro font-bold uppercase tracking-wide text-slate-600">
+                  Mapped initiatives ({rows.length})
+                </span>
+                {rows.length > 0 && (
+                  <span className="text-micro text-slate-500">Click any row to expand rolled-up issues</span>
+                )}
               </div>
+              {canMap && (
+                <div data-objective-connect>
+                  <ItemPicker
+                    items={available}
+                    unavailable={unavailable}
+                    note={pickerNote}
+                    boardOf={boardNameOf}
+                    movesFrom={(itemId) =>
+                      ordered.find((objective) =>
+                        attribution.some((e) => e.from === objective.id && e.to === itemId),
+                      )?.title
+                    }
+                    onPick={(itemId) => setAttribution(itemId, o.id, true)}
+                    triggerClassName="w-full sm:w-48"
+                  />
+                </div>
+              )}
             </div>
-          )}
+
+            {unservedIds.has(o.id) && (
+              <div className="flex w-fit max-w-full items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-meta text-amber-800">
+                <TriangleAlert size={11} className="shrink-0" /> No initiative is mapped to this objective.
+              </div>
+            )}
+
+            {mapped.length > 0 && (
+              <ul
+                data-objective-initiative-list
+                data-dense
+                aria-label="Mapped initiatives"
+                className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200"
+              >
+                {mapped.map(initiativeRow)}
+              </ul>
+            )}
+          </div>
         </div>
       </div>
     )
   }
-
   return (
-    <div className="space-y-2 p-2">
+    <div className={editing ? 'space-y-3' : 'space-y-2 p-2'}>
+      {selectedPeriod && selectedProgress && selectedSummary && (
+        <PortfolioPeriodSummary
+          period={selectedPeriod}
+          periods={periods}
+          progress={selectedProgress}
+          summary={selectedSummary}
+          isFocused={selectedPeriod.id === focused?.period.id}
+          onSelectPeriod={selectPeriodFromSummary}
+        />
+      )}
+
       {editing && (
         <Suspense fallback={null}>
-          <PeriodToolbar />
+          <PeriodToolbar
+            periods={periods}
+            periodId={selectedPeriod?.id ?? ''}
+            onAdded={(id) => setSelectedObjectiveId(id)}
+          />
         </Suspense>
       )}
 
-      <PortfolioHeatmap heatmap={heatmap} />
-
-      {objectives.length === 0 && (
+      {visibleObjectives.length === 0 && (
         <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta text-slate-600">
           {periods.length === 0
             ? editing
-              ? 'No periods yet. Name one above, set its window, then add an objective.'
-              : 'No periods yet. Choose Edit objectives to name one, then commit an objective to it.'
+              ? 'No periods yet. Cancel editing and open Periods to add one.'
+              : 'No periods yet. Open Periods to add one, then choose Edit objectives to add an objective.'
             : editing
-              ? 'No objectives yet — name one above, with the period it is committed for.'
-              : 'No objectives yet — choose Edit objectives to add one.'}
+              ? `No objectives in ${selectedPeriod?.name ?? 'this period'} yet — add one above.`
+              : `No objectives in ${selectedPeriod?.name ?? 'this period'} yet — choose Edit objectives to add one.`}
         </div>
       )}
 
-      {/* One objective per row. A flow needs the width: three objectives side by side gave each
-          column a twelfth of the page, which is narrower than the card it has to hold. */}
-      <div className="space-y-3">
-        {ordered.map((o, i) => {
-          const period = periodById(periods, o.periodId)
-          const range = periodRangeLabel(period)
-          return (
-            <Fragment key={o.id}>
-              {periodCount > 1 && (i === 0 || ordered[i - 1].periodId !== o.periodId) && (
-                <div className="col-span-full flex flex-wrap items-baseline gap-2 px-1 pt-1">
-                  <span className="text-micro font-bold uppercase tracking-wide text-slate-600">
-                    {periodNameOf(periods, o.periodId)}
-                  </span>
-                  {range && <span className="text-micro text-slate-500">{range}</span>}
-                </div>
-              )}
-              {objectiveGroup(o)}
-            </Fragment>
-          )
-        })}
-
-      </div>
+      {visibleObjectives.length > 0 && (
+        <div data-portfolio-inspector className="flex flex-col gap-3 lg:flex-row lg:items-start">
+          <aside data-objective-rail aria-label="Objectives" className="flex w-full shrink-0 flex-col gap-2 lg:w-80 xl:w-[22rem]">
+            <div className="flex items-center justify-between px-1 text-micro font-bold uppercase tracking-wide text-slate-500">
+              <span>Objectives</span>
+              <span>{visibleObjectives.length}</span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {visibleObjectives.map((o) => objectiveRailItem(o))}
+            </div>
+          </aside>
+          <div className="min-w-0 flex-1">
+            {selectedObjective && objectiveGroup(selectedObjective)}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

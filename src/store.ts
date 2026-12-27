@@ -20,7 +20,8 @@ import {
 } from '@/domain/flows'
 import { isTypeIconKey } from '@/domain/typeIcons'
 import { isIsoDay, targetWindowReversed } from '@/domain/dates'
-import { hasActiveFilters, NO_FILTERS, sameFilters, type CardFilters, type FilterDisplay, type SavedFilter } from '@/domain/filters'
+import { hasActiveFilters, NO_FILTERS, sameSavedView, type CardFilters, type FilterDisplay, type SavedFilter, type ViewSnapshot, viewConfigOf } from '@/domain/filters'
+import { isBoardDensity, isCardGrouping, isCardSort, type BoardDensity, type CardGrouping, type CardSort } from '@/domain/boardView'
 import { createSeed } from '@/domain/seed'
 import { templateAddFlow, withInitiatives } from '@/domain/template'
 import { workspaceVocabulary } from '@/domain/demo'
@@ -105,6 +106,34 @@ export function draftChanged(draft: Draft | null, current: Draft): boolean {
     !same(draft.flows, current.flows) ||
     !same(draft.lanes, current.lanes) ||
     !same(draft.placements, current.placements)
+  )
+}
+
+/**
+ * An open **Edit objectives** session: a snapshot of the portfolio vocabulary being arranged.
+ * Changes stay in this draft until Save; Cancel drops it, and the vocabulary sync never sees an
+ * unsaved edit. Objectives can be removed, so the attribution edges that leave with them ride
+ * along to be removed only when the draft is saved.
+ */
+export interface ObjectiveDraft {
+  boardId: string
+  periods: Period[]
+  objectives: Objective[]
+  keyResults: KeyResult[]
+  removedAttribution: Edge[]
+}
+
+/** Whether an Edit objectives draft differs from the live vocabulary. */
+export function objectiveDraftChanged(
+  draft: ObjectiveDraft | null,
+  current: { periods: Period[]; objectives: Objective[]; keyResults: KeyResult[] },
+): boolean {
+  if (!draft) return false
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  return (
+    !same(draft.periods, current.periods) ||
+    !same(draft.objectives, current.objectives) ||
+    !same(draft.keyResults, current.keyResults)
   )
 }
 
@@ -220,6 +249,8 @@ export interface ViewState {
   editMode: boolean
   /** Snapshot taken on entering edit mode; Cancel restores it, Save drops it. */
   draft: Draft | null
+  /** Snapshot taken on entering Edit objectives; Save commits it, Cancel drops it. */
+  objectiveDraft: ObjectiveDraft | null
   /** Show the board settings dialog. */
   showBoardSettings: boolean
   /** Show the management dashboard for the current board (management boards only). */
@@ -283,6 +314,12 @@ export interface ViewState {
    * people on one board may choose different levels, and a missing board is `full`.
    */
   boardDetail: Record<string, BoardDetail>
+  /** How cards are ordered inside each lane, per board. Missing = Manual order. */
+  boardSort: Record<string, CardSort>
+  /** Whether lane cards are grouped into sections, per board. Missing = no grouping. */
+  boardGrouping: Record<string, CardGrouping>
+  /** Board spacing density, per board. Missing = comfortable. */
+  boardDensity: Record<string, BoardDensity>
   /**
    * Whether the Connections lens is on, by board id. A browser reading like the Detail level,
    * but deliberately kept outside the persisted workspace slice: a link shared with somebody
@@ -416,6 +453,10 @@ export interface Actions {
   beginEdit: () => void
   saveEdit: () => void
   cancelEdit: () => void
+  /** Open the portfolio objectives editor with a draft of periods, objectives and key results. */
+  beginObjectiveEdit: () => void
+  saveObjectiveEdit: () => void
+  cancelObjectiveEdit: () => void
   /** The board itself as the active view — a tab, not a toggle: every view flag clears. */
   setBoard: () => void
   /** Go to a view by name — the URL's names, and the one door for all seven. */
@@ -447,6 +488,12 @@ export interface Actions {
   setPlanningKind: (kindId: string | null) => void
   /** How much of a card one board draws. Remembered in this browser, per board. */
   setBoardDetail: (boardId: string, detail: BoardDetail) => void
+  /** How cards are ordered inside a lane on one board. */
+  setBoardSort: (boardId: string, sort: CardSort) => void
+  /** Whether cards are grouped into sections inside a lane on one board. */
+  setBoardGrouping: (boardId: string, grouping: CardGrouping) => void
+  /** How tight one board draws its card padding, headers and gaps. */
+  setBoardDensity: (boardId: string, density: BoardDensity) => void
   /** Show or hide every hierarchy and dependency edge on one board. */
   setBoardConnections: (boardId: string, on: boolean) => void
   /** Narrow the Connections lens to one item's strings, or clear it with `null`. */
@@ -483,6 +530,11 @@ export interface Actions {
   updateSavedFilter: (id: string, text?: string) => void
   /** Apply a saved filter set in full — it replaces whatever is active. */
   applySavedFilter: (id: string) => void
+  /**
+   * Adopt a self-contained view snapshot (a shared link): its filters, detail, sort, grouping,
+   * density and filter mode, all at once. In Search its text becomes the query.
+   */
+  applyViewSnapshot: (snapshot: ViewSnapshot) => void
   /** Forget a saved filter set. */
   removeSavedFilter: (id: string) => void
   /** Add/remove a card type from the type filter. */
@@ -561,10 +613,14 @@ export interface Actions {
   openCardMenu: (itemId: string, x: number, y: number, boardId?: string) => void
   closeCardMenu: () => void
 
-  addObjective: (title: string, periodId: string) => void
+  addObjective: (title: string, periodId: string) => string | undefined
   updateObjective: (id: string, patch: Partial<Objective>) => void
   /** Move an objective one place earlier or later among the objectives of its own period. */
   moveObjective: (id: string, direction: -1 | 1) => void
+  /** Reassign an objective to another period, placing it last among that period's objectives. */
+  moveObjectiveToPeriod: (id: string, periodId: string) => void
+  /** Copy an objective and its key results into another period, returning the new objective's id. */
+  copyObjectiveToPeriod: (id: string, periodId: string) => string | undefined
   removeObjective: (id: string) => void
   /** A new period, refused when the name is already taken (two periods called Q4 are one period). */
   addPeriod: (name: string, start?: string, end?: string) => string | undefined
@@ -985,7 +1041,7 @@ export const useStore = create<Store>()(
         // A board design is an unsaved draft of the board's own structure. Opening another board
         // would leave that draft behind without saying so, so the one door every switcher uses
         // refuses until the design is saved or cancelled.
-        if (state.editMode) {
+        if (state.editMode || state.objectiveDraft) {
           announce('Save or cancel first.')
           return
         }
@@ -1191,29 +1247,54 @@ export const useStore = create<Store>()(
         })
       },
       saveFilter: (name, text) => {
+        const state = get()
         const trimmed = name.trim()
         if (!trimmed) return
-        const current = get().filters
+        const current = state.filters
         const f = text === undefined ? current : { ...current, text }
         if (!hasActiveFilters(f)) return
         const filters = snapshotFilters(f)
+        const view = viewConfigOf(state, state.boardId)
         // Saved against the board it was built on: a preset is one board's way of reading itself.
-        set({ savedFilters: [...get().savedFilters, { id: uid(), name: trimmed, boardId: get().boardId, filters }] })
+        set({
+          savedFilters: [
+            ...state.savedFilters,
+            { id: uid(), name: trimmed, boardId: state.boardId, filters, ...view },
+          ],
+        })
       },
       updateSavedFilter: (id, text) => {
-        if (!get().savedFilters.some((s) => s.id === id)) return
-        const current = get().filters
+        const state = get()
+        if (!state.savedFilters.some((s) => s.id === id)) return
+        const current = state.filters
         const f = text === undefined ? current : { ...current, text }
         if (!hasActiveFilters(f)) return
         const filters = snapshotFilters(f)
+        const view = viewConfigOf(state, state.boardId)
         set({
-          savedFilters: get().savedFilters.map((saved) => (saved.id === id ? { ...saved, filters } : saved)),
+          savedFilters: state.savedFilters.map((saved) =>
+            saved.id === id ? { ...saved, filters, ...view } : saved,
+          ),
         })
       },
       applySavedFilter: (id) => {
-        const saved = get().savedFilters.find((s) => s.id === id)
+        const state = get()
+        const saved = state.savedFilters.find((s) => s.id === id)
         if (!saved) return
-        // A full replacement, not a merge — applying a named set means adopting it, and
+        const boardId = state.boardId
+        const nextDetail = { ...state.boardDetail }
+        if (saved.detail === 'full') delete nextDetail[boardId]
+        else if (saved.detail) nextDetail[boardId] = saved.detail
+        const nextSort = { ...state.boardSort }
+        if (saved.sort === 'manual') delete nextSort[boardId]
+        else if (saved.sort) nextSort[boardId] = saved.sort
+        const nextGrouping = { ...state.boardGrouping }
+        if (saved.grouping === 'none') delete nextGrouping[boardId]
+        else if (saved.grouping) nextGrouping[boardId] = saved.grouping
+        const nextDensity = { ...state.boardDensity }
+        if (saved.density === 'comfortable') delete nextDensity[boardId]
+        else if (saved.density) nextDensity[boardId] = saved.density
+        // A full replacement, not a merge — applying a named view means adopting it, and
         // clearing afterwards leaves exactly NO_FILTERS, so no residue can linger.
         set({
           filters: {
@@ -1223,6 +1304,46 @@ export const useStore = create<Store>()(
             priorities: [...saved.filters.priorities],
             tagIds: [...saved.filters.tagIds],
           },
+          ...(saved.filterDisplay ? { filterDisplay: saved.filterDisplay } : {}),
+          boardDetail: nextDetail,
+          boardSort: nextSort,
+          boardGrouping: nextGrouping,
+          boardDensity: nextDensity,
+        })
+      },
+      applyViewSnapshot: (snapshot) => {
+        const state = get()
+        const boardId = state.boardId
+        const filters: CardFilters = {
+          ...snapshot.filters,
+          typeIds: [...snapshot.filters.typeIds],
+          assigneeIds: [...snapshot.filters.assigneeIds],
+          priorities: [...snapshot.filters.priorities],
+          tagIds: [...snapshot.filters.tagIds],
+        }
+        const search = viewOf(state) === 'search'
+        const query = filters.text?.trim() ?? ''
+        if (search) filters.text = undefined
+        const nextDetail = { ...state.boardDetail }
+        if (snapshot.detail === 'full') delete nextDetail[boardId]
+        else nextDetail[boardId] = snapshot.detail
+        const nextSort = { ...state.boardSort }
+        if (snapshot.sort === 'manual') delete nextSort[boardId]
+        else nextSort[boardId] = snapshot.sort
+        const nextGrouping = { ...state.boardGrouping }
+        if (snapshot.grouping === 'none') delete nextGrouping[boardId]
+        else nextGrouping[boardId] = snapshot.grouping
+        const nextDensity = { ...state.boardDensity }
+        if (snapshot.density === 'comfortable') delete nextDensity[boardId]
+        else nextDensity[boardId] = snapshot.density
+        set({
+          filters,
+          filterDisplay: snapshot.filterDisplay,
+          ...(search ? { boardSearch: query } : {}),
+          boardDetail: nextDetail,
+          boardSort: nextSort,
+          boardGrouping: nextGrouping,
+          boardDensity: nextDensity,
         })
       },
       removeSavedFilter: (id) => {
@@ -1233,7 +1354,8 @@ export const useStore = create<Store>()(
         // shows active is compared against that query. Deleting that active set clears the reading
         // it stood for; deleting any other set leaves the live filters alone.
         const live = s.showSearch ? { ...s.filters, text: s.boardSearch.trim() || undefined } : s.filters
-        const active = hasActiveFilters(live) && sameFilters(saved.filters, live)
+        const view = viewConfigOf(s, s.boardId)
+        const active = hasActiveFilters(live) && sameSavedView(saved, live, view)
         set({
           savedFilters: s.savedFilters.filter((entry) => entry.id !== id),
           ...(active ? { filters: NO_FILTERS, ...(s.showSearch ? { boardSearch: '' } : {}) } : {}),
@@ -1698,7 +1820,7 @@ export const useStore = create<Store>()(
 
       beginEdit: () => {
         const s = get()
-        if (s.editMode) return
+        if (s.editMode || s.objectiveDraft) return
         // A portfolio has no design of its own to shape: its objectives are its shape, and they are
         // made in the strategy map. Refused here rather than only hidden, so no entry point — the
         // toolbar, the palette or a `?edit` link — can open an edit mode with nothing to act on.
@@ -1715,6 +1837,40 @@ export const useStore = create<Store>()(
         })
       },
       saveEdit: () => set({ editMode: false, draft: null }),
+      beginObjectiveEdit: () => {
+        const state = get()
+        if (state.objectiveDraft) return
+        const board = state.boards.find((b) => b.id === state.boardId)
+        if (!board || board.band !== 'portfolio') return
+        set({
+          objectiveDraft: {
+            boardId: state.boardId,
+            periods: structuredClone(state.periods),
+            objectives: structuredClone(state.objectives),
+            keyResults: structuredClone(state.keyResults),
+            removedAttribution: [],
+          },
+        })
+      },
+      saveObjectiveEdit: () => {
+        const state = get()
+        const draft = state.objectiveDraft
+        if (!draft) return
+        const removed = new Set(draft.removedAttribution.map((edge) => edge.id))
+        const changed = objectiveDraftChanged(draft, state) || removed.size > 0
+        if (!changed) {
+          set({ objectiveDraft: null })
+          return
+        }
+        set({
+          objectiveDraft: null,
+          periods: draft.periods,
+          objectives: draft.objectives,
+          keyResults: draft.keyResults,
+          ...(removed.size ? { edges: state.edges.filter((edge) => !removed.has(edge.id)) } : {}),
+        })
+      },
+      cancelObjectiveEdit: () => set({ objectiveDraft: null }),
       toggleBoardSettings: () => set({ showBoardSettings: !get().showBoardSettings }),
       // My work is a secondary sidebar: it opens beside whatever work is being read, and closing
       // it leaves the card, filter or activity panel where it was.
@@ -1828,6 +1984,27 @@ export const useStore = create<Store>()(
         else next[boardId] = detail
         set({ boardDetail: next })
       },
+      setBoardSort: (boardId, sort) => {
+        if (!isCardSort(sort)) return
+        const next = { ...get().boardSort }
+        if (sort === 'manual') delete next[boardId]
+        else next[boardId] = sort
+        set({ boardSort: next })
+      },
+      setBoardGrouping: (boardId, grouping) => {
+        if (!isCardGrouping(grouping)) return
+        const next = { ...get().boardGrouping }
+        if (grouping === 'none') delete next[boardId]
+        else next[boardId] = grouping
+        set({ boardGrouping: next })
+      },
+      setBoardDensity: (boardId, density) => {
+        if (!isBoardDensity(density)) return
+        const next = { ...get().boardDensity }
+        if (density === 'comfortable') delete next[boardId]
+        else next[boardId] = density
+        set({ boardDensity: next })
+      },
       setBoardConnections: (boardId, on) => {
         const next = { ...get().connectionsOn }
         if (on) next[boardId] = true
@@ -1884,40 +2061,62 @@ export const useStore = create<Store>()(
 
       addPeriod: (name, start, end) => {
         const state = get()
+        const draft = state.objectiveDraft
+        const periods = draft?.periods ?? state.periods
         const label = name.trim()
         // Two periods called "Q4" would be two windows a reader cannot tell apart in a select.
-        if (!label || state.periods.some((p) => p.name.trim().toLowerCase() === label.toLowerCase())) return undefined
+        if (!label || periods.some((p) => p.name.trim().toLowerCase() === label.toLowerCase())) return undefined
         const id = uid()
-        set({
-          periods: [
-            ...state.periods,
-            { id, name: label, ...(start ? { start } : {}), ...(end ? { end } : {}) },
-          ],
-        })
+        const next = [...periods, { id, name: label, ...(start ? { start } : {}), ...(end ? { end } : {}) }]
+        if (draft) set({ objectiveDraft: { ...draft, periods: next } })
+        else set({ periods: next })
         return id
       },
-      updatePeriod: (id, patch) =>
-        set({ periods: get().periods.map((p) => (p.id === id ? { ...p, ...patch } : p)) }),
+      updatePeriod: (id, patch) => {
+        const state = get()
+        const draft = state.objectiveDraft
+        const periods = draft?.periods ?? state.periods
+        const next = periods.map((p) => (p.id === id ? { ...p, ...patch } : p))
+        if (draft) set({ objectiveDraft: { ...draft, periods: next } })
+        else set({ periods: next })
+      },
       removePeriod: (id) => {
         const state = get()
+        const draft = state.objectiveDraft
+        const objectives = draft?.objectives ?? state.objectives
         // A period retires with its last objective: an objective never loses the window it is
         // committed for, and a period nobody is working for is just a leftover in a select.
-        if (state.objectives.some((o) => o.periodId === id)) return
-        set({ periods: state.periods.filter((p) => p.id !== id) })
+        if (objectives.some((o) => o.periodId === id)) return
+        const periods = (draft?.periods ?? state.periods).filter((p) => p.id !== id)
+        if (draft) set({ objectiveDraft: { ...draft, periods } })
+        else set({ periods })
       },
       addObjective: (title, periodId) => {
         const state = get()
-        const peers = state.objectives.filter((o) => o.periodId === periodId)
+        const draft = state.objectiveDraft
+        const objectives = draft?.objectives ?? state.objectives
+        const peers = objectives.filter((o) => o.periodId === periodId)
         const order = peers.reduce((last, o) => Math.max(last, o.order ?? 0), -1) + 1
-        set({ objectives: [...state.objectives, { id: uid(), title, periodId, status: 'active', order }] })
+        const id = uid()
+        const next = [...objectives, { id, title, periodId, status: 'active' as const, order }]
+        if (draft) set({ objectiveDraft: { ...draft, objectives: next } })
+        else set({ objectives: next })
+        return id
       },
-      updateObjective: (id, patch) =>
-        set({ objectives: get().objectives.map((o) => (o.id === id ? { ...o, ...patch } : o)) }),
+      updateObjective: (id, patch) => {
+        const state = get()
+        const draft = state.objectiveDraft
+        const objectives = (draft?.objectives ?? state.objectives).map((o) => (o.id === id ? { ...o, ...patch } : o))
+        if (draft) set({ objectiveDraft: { ...draft, objectives } })
+        else set({ objectives })
+      },
       moveObjective: (id, direction) => {
         const state = get()
-        const target = state.objectives.find((o) => o.id === id)
+        const draft = state.objectiveDraft
+        const objectives = draft?.objectives ?? state.objectives
+        const target = objectives.find((o) => o.id === id)
         if (!target) return
-        const peers = state.objectives
+        const peers = objectives
           .filter((o) => o.periodId === target.periodId)
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
         const at = peers.findIndex((o) => o.id === id)
@@ -1928,24 +2127,100 @@ export const useStore = create<Store>()(
         // Rewrite the whole period as 0…n-1: the swap leaves the same set, and a contiguous rank
         // is what a later insert, a reload and the server all read the same way.
         const rank = new Map(ordered.map((o, index) => [o.id, index]))
+        const next = objectives.map((o) => {
+          const nextOrder = rank.get(o.id)
+          return nextOrder === undefined ? o : { ...o, order: nextOrder }
+        })
+        if (draft) set({ objectiveDraft: { ...draft, objectives: next } })
+        else set({ objectives: next })
+      },
+      moveObjectiveToPeriod: (id, periodId) => {
+        const state = get()
+        const draft = state.objectiveDraft
+        const periods = draft?.periods ?? state.periods
+        const targetPeriod = periods.find((p) => p.id === periodId)
+        if (!targetPeriod) return
+        const objectives = draft?.objectives ?? state.objectives
+        const target = objectives.find((o) => o.id === id)
+        if (!target || target.periodId === periodId) return
+        const peers = objectives.filter((o) => o.periodId === periodId)
+        const order = peers.reduce((last, o) => Math.max(last, o.order ?? 0), -1) + 1
+        const next = objectives.map((o) => (o.id === id ? { ...o, periodId, order } : o))
+        if (draft) set({ objectiveDraft: { ...draft, objectives: next } })
+        else set({ objectives: next })
+        announce(`“${target.title}” moved to ${targetPeriod.name}.`)
+      },
+      copyObjectiveToPeriod: (id, periodId) => {
+        const state = get()
+        const draft = state.objectiveDraft
+        const periods = draft?.periods ?? state.periods
+        const targetPeriod = periods.find((p) => p.id === periodId)
+        if (!targetPeriod) return undefined
+        const objectives = draft?.objectives ?? state.objectives
+        const keyResults = draft?.keyResults ?? state.keyResults
+        const source = objectives.find((o) => o.id === id)
+        if (!source) return undefined
+        const nextId = uid()
+        const peers = objectives.filter((o) => o.periodId === periodId)
+        const order = peers.reduce((last, o) => Math.max(last, o.order ?? 0), -1) + 1
+        const clone: Objective = { ...source, id: nextId, periodId, order }
+        const copiedKeyResults = keyResults
+          .filter((k) => k.objectiveId === id)
+          .map((k) => ({ ...k, id: uid(), objectiveId: nextId }))
+        const nextObjectives = [...objectives, clone]
+        const nextKeyResults = [...keyResults, ...copiedKeyResults]
+        if (draft) set({ objectiveDraft: { ...draft, objectives: nextObjectives, keyResults: nextKeyResults } })
+        else set({ objectives: nextObjectives, keyResults: nextKeyResults })
+        announce(`“${source.title}” copied to ${targetPeriod.name}.`)
+        return nextId
+      },
+      removeObjective: (id) => {
+        const state = get()
+        const draft = state.objectiveDraft
+        if (draft) {
+          const gone = state.edges.filter(
+            (edge) =>
+              edge.kind === 'attribution' &&
+              edge.from === id &&
+              !draft.removedAttribution.some((removed) => removed.id === edge.id),
+          )
+          set({
+            objectiveDraft: {
+              ...draft,
+              objectives: draft.objectives.filter((o) => o.id !== id),
+              keyResults: draft.keyResults.filter((k) => k.objectiveId !== id),
+              ...(gone.length ? { removedAttribution: [...draft.removedAttribution, ...gone] } : {}),
+            },
+          })
+          return
+        }
         set({
-          objectives: state.objectives.map((o) => {
-            const next = rank.get(o.id)
-            return next === undefined ? o : { ...o, order: next }
-          }),
+          objectives: state.objectives.filter((o) => o.id !== id),
+          keyResults: state.keyResults.filter((k) => k.objectiveId !== id),
+          edges: state.edges.filter((e) => !(e.kind === 'attribution' && e.from === id)),
         })
       },
-      removeObjective: (id) =>
-        set({
-          objectives: get().objectives.filter((o) => o.id !== id),
-          keyResults: get().keyResults.filter((k) => k.objectiveId !== id),
-          edges: get().edges.filter((e) => !(e.kind === 'attribution' && e.from === id)),
-        }),
-      addKeyResult: (objectiveId, title) =>
-        set({ keyResults: [...get().keyResults, { id: uid(), objectiveId, title }] }),
-      updateKeyResult: (id, patch) =>
-        set({ keyResults: get().keyResults.map((k) => (k.id === id ? { ...k, ...patch } : k)) }),
-      removeKeyResult: (id) => set({ keyResults: get().keyResults.filter((k) => k.id !== id) }),
+      addKeyResult: (objectiveId, title) => {
+        const state = get()
+        const draft = state.objectiveDraft
+        const next = [...(draft?.keyResults ?? state.keyResults), { id: uid(), objectiveId, title }]
+        if (draft) set({ objectiveDraft: { ...draft, keyResults: next } })
+        else set({ keyResults: next })
+      },
+      updateKeyResult: (id, patch) => {
+        const state = get()
+        const draft = state.objectiveDraft
+        const next = (draft?.keyResults ?? state.keyResults).map((k) => (k.id === id ? { ...k, ...patch } : k))
+        if (draft) set({ objectiveDraft: { ...draft, keyResults: next } })
+        else set({ keyResults: next })
+      },
+      removeKeyResult: (id) => {
+        const state = get()
+        const draft = state.objectiveDraft
+        const next = (draft?.keyResults ?? state.keyResults).filter((k) => k.id !== id)
+        if (draft) set({ objectiveDraft: { ...draft, keyResults: next } })
+        else set({ keyResults: next })
+      },
 
       addLinkedWorkflow: (parentId, boardId, flowId) => {
         const state = get()
@@ -2491,6 +2766,10 @@ export const useStore = create<Store>()(
       },
 
       setBoardWipEnforcement: (id, wipEnforcement) => {
+        const board = get().boards.find((b) => b.id === id)
+        // Only a team board makes the cards flows a WIP policy governs; linked cards bands on a
+        // program board follow the owning board's policy, so a stale caller cannot set one there.
+        if (!board || board.band !== 'team') return
         set({ boards: get().boards.map((b) => (b.id === id ? { ...b, wipEnforcement } : b)) })
         recordBoardChange(id, `changed the WIP policy to ${wipEnforcement}`)
       },

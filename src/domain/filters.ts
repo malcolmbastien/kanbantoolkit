@@ -2,6 +2,18 @@ import { descendants, type Graph } from './derive'
 import { lateStartDay } from './due'
 import { subtreeIds } from './lanes'
 import { ageDays, createdAgeDays, isDueSoon, isOverdue, updatedAgeDays } from './dates'
+import { detailFor, isBoardDetail, type BoardDetail } from './boardDetail'
+import {
+  boardDensityFor,
+  cardGroupingFor,
+  cardSortFor,
+  isBoardDensity,
+  isCardGrouping,
+  isCardSort,
+  type BoardDensity,
+  type CardGrouping,
+  type CardSort,
+} from './boardView'
 import type { Item, Lane, Placement, Stage } from './types'
 
 export { ageDays, createdAgeDays, DUE_SOON_DAYS, isDueSoon, isOverdue, lastUpdatedAt, parseDay, STALE_AFTER_DAYS, updatedAgeDays } from './dates'
@@ -232,6 +244,251 @@ export interface SavedFilter {
    */
   boardId?: string
   filters: CardFilters
+  /** The view choices the set was saved with. Absent on an older filter-only saved entry. */
+  detail?: BoardDetail
+  sort?: CardSort
+  grouping?: CardGrouping
+  density?: BoardDensity
+  filterDisplay?: FilterDisplay
+}
+
+/** Alias for the user-facing name: a saved filter now remembers its whole board view. */
+export type SavedView = SavedFilter
+
+/** The current board's view choices, read from the per-board maps with safe defaults. */
+export interface ViewConfiguration {
+  detail: BoardDetail
+  sort: CardSort
+  grouping: CardGrouping
+  density: BoardDensity
+  filterDisplay: FilterDisplay
+}
+
+export interface ViewConfigState {
+  boardDetail: Record<string, BoardDetail>
+  boardSort: Record<string, CardSort>
+  boardGrouping: Record<string, CardGrouping>
+  boardDensity: Record<string, BoardDensity>
+  filterDisplay: FilterDisplay
+}
+
+export function viewConfigOf(state: ViewConfigState, boardId: string): ViewConfiguration {
+  return {
+    detail: detailFor(state.boardDetail, boardId),
+    sort: cardSortFor(state.boardSort, boardId),
+    grouping: cardGroupingFor(state.boardGrouping, boardId),
+    density: boardDensityFor(state.boardDensity, boardId),
+    filterDisplay: state.filterDisplay,
+  }
+}
+
+/** A snapshot of the live board view, ready to save or share. */
+export function snapshotOfView(filters: CardFilters, view: ViewConfiguration): ViewSnapshot {
+  return {
+    filters: cloneFilters(filters),
+    detail: view.detail,
+    sort: view.sort,
+    grouping: view.grouping,
+    density: view.density,
+    filterDisplay: view.filterDisplay,
+  }
+}
+
+/**
+ * A snapshot of a saved view. Entries saved before view choices existed use the fallback for
+ * whichever fields they do not carry, so sharing one still reproduces the reader's screen.
+ */
+export function snapshotOfSavedView(saved: SavedFilter, fallback: ViewConfiguration): ViewSnapshot {
+  return {
+    filters: cloneFilters(saved.filters),
+    detail: saved.detail ?? fallback.detail,
+    sort: saved.sort ?? fallback.sort,
+    grouping: saved.grouping ?? fallback.grouping,
+    density: saved.density ?? fallback.density,
+    filterDisplay: saved.filterDisplay ?? fallback.filterDisplay,
+  }
+}
+
+/**
+ * Whether a saved view matches what is live. Filters must match; view choices match only when
+ * the saved entry carries them, so an older filter-only preset stays active under any layout.
+ */
+export function sameSavedView(saved: SavedFilter, filters: CardFilters, view: ViewConfiguration): boolean {
+  return (
+    sameFilters(saved.filters, filters) &&
+    (saved.detail === undefined || saved.detail === view.detail) &&
+    (saved.sort === undefined || saved.sort === view.sort) &&
+    (saved.grouping === undefined || saved.grouping === view.grouping) &&
+    (saved.density === undefined || saved.density === view.density) &&
+    (saved.filterDisplay === undefined || saved.filterDisplay === view.filterDisplay)
+  )
+}
+
+/** One-click baseline filters built into the card filter drawer and Search. */
+export type QuickFilterKey = 'mine' | 'urgent' | 'blocked' | 'dueSoon' | 'unassigned'
+
+export const QUICK_FILTERS: ReadonlyArray<{ key: QuickFilterKey; label: string; hint: string }> = [
+  { key: 'mine', label: 'My items', hint: 'Assigned to you' },
+  { key: 'urgent', label: 'Urgent', hint: 'Priority Urgent' },
+  { key: 'blocked', label: 'Blocked', hint: 'Explicitly blocked' },
+  { key: 'dueSoon', label: 'Due soon', hint: 'Due within the next week' },
+  { key: 'unassigned', label: 'Unassigned', hint: 'Nobody is assigned' },
+]
+
+export function quickFilterActive(f: CardFilters, key: QuickFilterKey, meUserId?: string): boolean {
+  if (key === 'mine') return Boolean(meUserId && f.assigneeIds.includes(meUserId))
+  if (key === 'urgent') return f.priorities.includes('urgent')
+  if (key === 'blocked') return f.blocked
+  if (key === 'dueSoon') return f.dueSoon
+  return f.unassigned
+}
+
+/**
+ * Toggle one quick filter while preserving every other choice. A quick filter is a shortcut for
+ * its own facet, not a replacement: adding My items adds the current person to the assignee
+ * union instead of discarding the people or status filters already chosen.
+ */
+export function toggleQuickFilter(f: CardFilters, key: QuickFilterKey, meUserId?: string): CardFilters {
+  if (key === 'mine') {
+    if (!meUserId) return f
+    const on = f.assigneeIds.includes(meUserId)
+    return {
+      ...f,
+      assigneeIds: on ? f.assigneeIds.filter((id) => id !== meUserId) : [...f.assigneeIds, meUserId],
+    }
+  }
+  if (key === 'urgent') {
+    const on = f.priorities.includes('urgent')
+    return { ...f, priorities: on ? f.priorities.filter((p) => p !== 'urgent') : [...f.priorities, 'urgent'] }
+  }
+  if (key === 'blocked') return { ...f, blocked: !f.blocked }
+  if (key === 'dueSoon') return { ...f, dueSoon: !f.dueSoon }
+  return { ...f, unassigned: !f.unassigned }
+}
+
+/** A self-contained view snapshot suitable for a shared link. */
+export interface ViewSnapshot {
+  filters: CardFilters
+  detail: BoardDetail
+  sort: CardSort
+  grouping: CardGrouping
+  density: BoardDensity
+  filterDisplay: FilterDisplay
+}
+
+const cloneFilters = (f: CardFilters): CardFilters => ({
+  ...f,
+  text: f.text?.trim() || undefined,
+  typeIds: [...f.typeIds],
+  assigneeIds: [...f.assigneeIds],
+  priorities: [...f.priorities],
+  tagIds: [...f.tagIds],
+})
+
+function parseFiltersValue(raw: unknown): CardFilters | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const r = raw as Record<string, unknown>
+  const list = (value: unknown): string[] | undefined => {
+    if (value === undefined) return []
+    if (!Array.isArray(value) || !value.every((entry) => typeof entry === 'string')) return undefined
+    return [...new Set(value)]
+  }
+  const bool = (value: unknown): boolean | undefined => {
+    if (value === undefined) return false
+    return typeof value === 'boolean' ? value : undefined
+  }
+  const age = (value: unknown): number | undefined | null => {
+    if (value === undefined) return undefined
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null
+    return value
+  }
+  const text = r.text
+  if (text !== undefined && typeof text !== 'string') return undefined
+  const initiativeId = r.initiativeId
+  if (initiativeId !== undefined && typeof initiativeId !== 'string') return undefined
+  const typeIds = list(r.typeIds)
+  const assigneeIds = list(r.assigneeIds)
+  const priorities = list(r.priorities)
+  const tagIds = list(r.tagIds)
+  const blocked = bool(r.blocked)
+  const overdue = bool(r.overdue)
+  const dueSoon = bool(r.dueSoon)
+  const lateStart = bool(r.lateStart)
+  const unassigned = bool(r.unassigned)
+  const unowned = bool(r.unowned)
+  const minAgeDays = age(r.minAgeDays)
+  const minCreatedDays = age(r.minCreatedDays)
+  const minUpdatedDays = age(r.minUpdatedDays)
+  if (
+    !typeIds || !assigneeIds || !priorities || !tagIds ||
+    blocked === undefined || overdue === undefined || dueSoon === undefined ||
+    lateStart === undefined || unassigned === undefined || unowned === undefined ||
+    minAgeDays === null || minCreatedDays === null || minUpdatedDays === null
+  ) {
+    return undefined
+  }
+  return {
+    typeIds,
+    blocked,
+    overdue,
+    dueSoon,
+    lateStart,
+    unassigned,
+    unowned,
+    assigneeIds,
+    priorities,
+    tagIds,
+    ...(initiativeId ? { initiativeId } : {}),
+    ...(minAgeDays !== undefined ? { minAgeDays } : {}),
+    ...(minCreatedDays !== undefined ? { minCreatedDays } : {}),
+    ...(minUpdatedDays !== undefined ? { minUpdatedDays } : {}),
+    ...(typeof text === 'string' && text.trim() ? { text: text.trim() } : {}),
+  }
+}
+
+/** Encode a view snapshot into one URL-safe token. */
+export function encodeViewSnapshot(view: ViewSnapshot): string {
+  const json = JSON.stringify({
+    filters: cloneFilters(view.filters),
+    detail: view.detail,
+    sort: view.sort,
+    grouping: view.grouping,
+    density: view.density,
+    filterDisplay: view.filterDisplay,
+  })
+  const bytes = new TextEncoder().encode(json)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+/** Decode a shared view token; anything malformed or unknown is ignored rather than guessed. */
+export function decodeViewSnapshot(token: string | null | undefined): ViewSnapshot | undefined {
+  if (!token) return undefined
+  try {
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (token.length % 4)) % 4)
+    const binary = atob(padded)
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+    const raw: unknown = JSON.parse(new TextDecoder().decode(bytes))
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+    const r = raw as Record<string, unknown>
+    const filters = parseFiltersValue(r.filters)
+    if (!filters) return undefined
+    if (!isBoardDetail(r.detail) || !isCardSort(r.sort) || !isCardGrouping(r.grouping) || !isBoardDensity(r.density)) {
+      return undefined
+    }
+    if (r.filterDisplay !== 'dim' && r.filterDisplay !== 'hide') return undefined
+    return {
+      filters,
+      detail: r.detail,
+      sort: r.sort,
+      grouping: r.grouping,
+      density: r.density,
+      filterDisplay: r.filterDisplay,
+    }
+  } catch {
+    return undefined
+  }
 }
 
 /**

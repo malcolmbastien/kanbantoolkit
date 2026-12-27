@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Pencil, Plus, Settings, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, Pencil, Plus, Settings, X } from 'lucide-react'
 import { canAddInitiative, canDesignBoard, isAggregating } from '@/domain/board'
 import { useMay } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
@@ -138,6 +138,118 @@ export function BoardCreateActions({
 }
 
 /**
+ * The shared Save / Cancel pair shown while a board design or portfolio objectives are being
+ * edited. Both modes use the same emerald Save and rose Cancel actions in the secondary bar.
+ */
+export function SaveCancelActions({
+  changed,
+  saveTitle,
+  cancelTitle,
+  onSave,
+  onCancel,
+  showLabels = true,
+}: {
+  changed: boolean
+  saveTitle: string
+  cancelTitle: string
+  onSave: () => void
+  onCancel: () => void
+  showLabels?: boolean
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onSave}
+        disabled={!changed}
+        title={changed ? saveTitle : 'No changes to save'}
+        aria-label="Save"
+        className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-emerald-600 px-2.5 text-meta font-semibold text-white transition hover:bg-solid-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-solid-emerald-600"
+      >
+        <Check size={13} aria-hidden /> {showLabels && <span>Save</span>}
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        title={cancelTitle}
+        aria-label="Cancel"
+        className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-rose-600 px-2.5 text-meta font-semibold text-white transition hover:bg-solid-rose-500"
+      >
+        <X size={13} aria-hidden /> {showLabels && <span>Cancel</span>}
+      </button>
+    </>
+  )
+}
+
+/**
+ * The portfolio's Periods window control: periods are managed in their own dialog from the
+ * secondary bar rather than by crowding the board with inline create, edit and delete controls.
+ */
+export function PeriodsAction({
+  onOpen,
+  showLabels = true,
+}: {
+  onOpen: () => void
+  showLabels?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title="Periods — add, edit and delete periods"
+      aria-label="Periods"
+      className="tap group flex h-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+    >
+      <CalendarDays size={13} aria-hidden className="mr-1" /> {showLabels && <span>Periods</span>}
+    </button>
+  )
+}
+
+/**
+ * The portfolio objectives editor's controls: **Edit objectives** while reading, replaced in the
+ * secondary bar by the same Save / Cancel pair Edit layout uses while the draft is open.
+ */
+export function ObjectiveEditActions({
+  editing,
+  changed,
+  onEdit,
+  onSave,
+  onCancel,
+  showLabels = true,
+}: {
+  editing: boolean
+  changed: boolean
+  onEdit: () => void
+  onSave: () => void
+  onCancel: () => void
+  showLabels?: boolean
+}) {
+  if (editing) {
+    return (
+      <SaveCancelActions
+        changed={changed}
+        saveTitle="Save the objectives"
+        cancelTitle="Discard the objective changes"
+        onSave={onSave}
+        onCancel={onCancel}
+        showLabels={showLabels}
+      />
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      title="Edit the objectives, key results and their order"
+      aria-label="Edit objectives"
+      className="tap group flex h-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+    >
+      <Pencil size={13} aria-hidden className="mr-1" /> {showLabels && <span>Edit objectives</span>}
+    </button>
+  )
+}
+
+/**
  * Changing the board itself: **Edit layout**, **Board settings**, and while a design is being
  * edited the **Save** / **Cancel** pair that replaces them. Kept in the board's secondary bar
  * with the create actions, so the top bar belongs to navigation and the app's global tools.
@@ -176,27 +288,14 @@ export function BoardDesignActions({
     <>
       <span aria-hidden className="h-4 w-px bg-slate-200" />
       {inEditMode ? (
-        <>
-          <button
-            type="button"
-            onClick={onSaveEdit}
-            disabled={!editChanged}
-            title={editChanged ? 'Save the layout' : 'No changes to save'}
-            aria-label="Save"
-            className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-emerald-600 px-2.5 text-meta font-semibold text-white transition hover:bg-solid-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-solid-emerald-600"
-          >
-            <Check size={13} aria-hidden /> {showLabels && <span>Save</span>}
-          </button>
-          <button
-            type="button"
-            onClick={onCancelEdit}
-            title="Discard the changes"
-            aria-label="Cancel"
-            className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-rose-600 px-2.5 text-meta font-semibold text-white transition hover:bg-solid-rose-500"
-          >
-            <X size={13} aria-hidden /> {showLabels && <span>Cancel</span>}
-          </button>
-        </>
+        <SaveCancelActions
+          changed={editChanged}
+          saveTitle="Save the layout"
+          cancelTitle="Discard the changes"
+          onSave={onSaveEdit}
+          onCancel={onCancelEdit}
+          showLabels={showLabels}
+        />
       ) : (
         <>
           {mayDesignThisBoard && (

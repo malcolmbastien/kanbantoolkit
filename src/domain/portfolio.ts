@@ -1,11 +1,11 @@
-import { objectiveRollup, type Graph, type Rollup } from './derive'
+import { objectiveRollup, progressLeaves, type Graph, type Rollup } from './derive'
 import { buildBoardModel, type BoardModel } from './boardModel'
-import { initiativeHealth, type HealthFlag, type HealthLevel } from './health'
+import { initiativeHealth, type HealthFlag, type HealthLevel, type InitiativeHealth } from './health'
 import { periodRank, periodsInOrder } from './periods'
-import type { Item, Objective, Period } from './types'
+import type { Item, KeyResult, Objective, Period, Stage } from './types'
 
 /**
- * The portfolio at a glance: one row per objective, where the risk is concentrated.
+ * The portfolio's objective readings: one row per objective, where the risk is concentrated.
  *
  * The strategy map answers "what serves what"; a leadership review also asks "where is it going
  * wrong, and which window is it in". This module answers the second question from the same data —
@@ -22,11 +22,22 @@ import type { Item, Objective, Period } from './types'
 
 export type PortfolioRisk = 'unserved' | 'atRisk' | 'watch' | 'onTrack'
 
+export interface PortfolioFlagCause {
+  initiativeId: string
+  initiativeTitle: string
+  /** The rule's own badge for this initiative, e.g. `1 blocked`. */
+  label: string
+  /** Why this initiative raised it, in the rule's words. */
+  why: string
+}
+
 export interface PortfolioFlag {
   flag: HealthFlag
   tone: 'risk' | 'watch'
   /** How many serving initiatives raise it. The rule is the same on every initiative. */
   initiatives: number
+  /** Each serving initiative that raised it, so the card can name the work behind the risk. */
+  causes: PortfolioFlagCause[]
 }
 
 export interface PortfolioHealth {
@@ -39,6 +50,8 @@ export interface PortfolioHealth {
 
 export interface PortfolioRow {
   objective: Objective
+  /** The objective's own key results — statements of what it means, in authored order. */
+  keyResults: KeyResult[]
   /** The window it is committed for. Absent only when the period id is stale. */
   period?: Period
   /** The initiatives attributed to this objective — wherever their board sits. */
@@ -65,6 +78,13 @@ export interface PortfolioHeatmap {
   counts: PortfolioCounts
 }
 
+/** One period's high-level summary: objective work, key results and the health of the commitment. */
+export interface PeriodPortfolioSummary extends PortfolioCounts {
+  keyResults: number
+  /** Distinct serving initiatives attributed across the period's objectives. */
+  initiatives: number
+}
+
 /** One objective's row, from the initiatives that serve it. */
 function rowOf(
   objective: Objective,
@@ -74,6 +94,7 @@ function rowOf(
   attributed: Set<string>,
   itemById: Map<string, Item>,
   model: BoardModel,
+  keyResults: KeyResult[],
 ): PortfolioRow {
   // The work an objective is committed for may live on any board: a mapped initiative names the
   // outcome, wherever the team or programme that carries it sits.
@@ -95,9 +116,19 @@ function rowOf(
     for (const flag of health.flags) {
       if (flag.tone === 'risk') risk++
       else watch++
+      const cause: PortfolioFlagCause = {
+        initiativeId: initiative.id,
+        initiativeTitle: initiative.title,
+        label: flag.label,
+        why: flag.why,
+      }
       const seen = flags.get(flag.flag)
-      if (seen) seen.initiatives++
-      else flags.set(flag.flag, { flag: flag.flag, tone: flag.tone, initiatives: 1 })
+      if (seen) {
+        seen.initiatives++
+        seen.causes.push(cause)
+      } else {
+        flags.set(flag.flag, { flag: flag.flag, tone: flag.tone, initiatives: 1, causes: [cause] })
+      }
     }
   }
   const level: PortfolioHealth['level'] =
@@ -110,6 +141,7 @@ function rowOf(
 
   return {
     objective,
+    keyResults,
     ...(period ? { period } : {}),
     serving,
     coverageGap: serving.length === 0,
@@ -135,10 +167,11 @@ export function portfolioHeatmap(
   periods: Period[],
   graph: Graph,
   now = Date.now(),
+  keyResults: KeyResult[] = [],
   model: BoardModel = buildBoardModel(graph),
 ): PortfolioHeatmap {
-  // One pass over the attribution edges and the items, so a portfolio of many objectives does not
-  // rescan the whole workspace once per row.
+  // One pass over the attribution edges, key results and items, so a portfolio of many objectives
+  // does not rescan the whole workspace once per row.
   const attributedByObjective = new Map<string, Set<string>>()
   for (const edge of graph.edges) {
     if (edge.kind !== 'attribution') continue
@@ -147,10 +180,25 @@ export function portfolioHeatmap(
     else attributedByObjective.set(edge.from, new Set([edge.to]))
   }
   const itemById = new Map(graph.items.map((item) => [item.id, item] as const))
+  const keyResultsByObjective = new Map<string, KeyResult[]>()
+  for (const keyResult of keyResults) {
+    const list = keyResultsByObjective.get(keyResult.objectiveId)
+    if (list) list.push(keyResult)
+    else keyResultsByObjective.set(keyResult.objectiveId, [keyResult])
+  }
 
   const rows = objectives
     .map((objective) =>
-      rowOf(objective, periods, graph, now, attributedByObjective.get(objective.id) ?? new Set(), itemById, model),
+      rowOf(
+        objective,
+        periods,
+        graph,
+        now,
+        attributedByObjective.get(objective.id) ?? new Set(),
+        itemById,
+        model,
+        keyResultsByObjective.get(objective.id) ?? [],
+      ),
     )
     .sort(
       (a, b) =>
@@ -170,4 +218,214 @@ export function portfolioHeatmap(
     onTrack: rows.filter((row) => row.risk === 'onTrack').length,
   }
   return { rows, periods: read, counts }
+}
+
+
+/**
+ * The high-level summary of one period: what is committed for it and how the commitment is
+ * reading today. Every number comes from the same rows the rail and focused objective cards draw,
+ * so the period summary cannot tell a different story.
+ */
+export function periodPortfolioSummary(rows: PortfolioRow[], periodId: string): PeriodPortfolioSummary {
+  const own = rows.filter((row) => row.objective.periodId === periodId)
+  const initiatives = new Set<string>()
+  for (const row of own) for (const item of row.serving) initiatives.add(item.id)
+  return {
+    objectives: own.length,
+    unserved: own.filter((row) => row.risk === 'unserved').length,
+    atRisk: own.filter((row) => row.risk === 'atRisk').length,
+    watch: own.filter((row) => row.risk === 'watch').length,
+    onTrack: own.filter((row) => row.risk === 'onTrack').length,
+    keyResults: own.reduce((count, row) => count + row.keyResults.length, 0),
+    initiatives: initiatives.size,
+  }
+}
+
+/** The order the focused objective's mapped initiatives read in: active first, delivered last. */
+export const OBJECTIVE_INITIATIVE_STAGES: Stage[] = ['inProgress', 'notStarted', 'backlog', 'done']
+
+/** The row's single derived reading in the mapped-initiative list. */
+export type ObjectiveInitiativeState = 'rolledUp' | 'completed' | 'unassigned' | 'scheduled' | 'backlog' | 'onSchedule'
+
+export type ObjectiveInitiativeTone = 'risk' | 'watch' | 'done' | 'healthy' | 'muted'
+
+/**
+ * One mapped initiative, read as its own row rather than filed under a status group. The row
+ * carries the initiative's stage badge, its derived state and the issues rolled up beneath it;
+ * expanding the row shows the health rules behind the state.
+ */
+export interface ObjectiveInitiativeRow {
+  item: Item
+  rollup: Rollup
+  health: InitiativeHealth
+  /** The initiative's derived stage — also the badge on its row. */
+  stage: Stage
+  /** Number of rolled-up health findings. */
+  issueCount: number
+  state: ObjectiveInitiativeState
+  tone: ObjectiveInitiativeTone
+  /** Latest resolved leaf when the initiative is delivered; absent when the date is unknown. */
+  completedAt?: number
+}
+
+const pluralIssue = (n: number) => (n === 1 ? '' : 's')
+
+function completedAtOf(item: Item, graph: Graph): number | undefined {
+  if (typeof item.resolvedAt === 'number') return item.resolvedAt
+  const resolved = progressLeaves(item.id, graph)
+    .map((leaf) => leaf.resolvedAt)
+    .filter((at): at is number => typeof at === 'number')
+  return resolved.length > 0 ? Math.max(...resolved) : undefined
+}
+
+/**
+ * The selected objective's mapped initiatives, one row each, in stage reading order while keeping
+ * their mapped order inside a stage. No status groups are formed: the status is a badge on the
+ * initiative's own row, and its rolled-up findings are what expanding the row reveals.
+ */
+export function objectiveInitiativeRows(
+  serving: Item[],
+  graph: Graph,
+  now = Date.now(),
+  model: BoardModel = buildBoardModel(graph),
+): ObjectiveInitiativeRow[] {
+  const rows = serving.flatMap((item) => {
+    const rollup = model.rollup.get(item.id)
+    if (!rollup) return []
+    const health = initiativeHealth(item.id, graph, now, model)
+    const issueCount = health.flags.length
+    const hasOwner = (item.assignees ?? []).length > 0
+    const stage = rollup.bucket
+    let state: ObjectiveInitiativeState
+    let tone: ObjectiveInitiativeTone
+    if (issueCount > 0) {
+      state = 'rolledUp'
+      tone = health.level === 'atRisk' ? 'risk' : 'watch'
+    } else if (stage === 'done') {
+      state = 'completed'
+      tone = 'done'
+    } else if (!hasOwner) {
+      state = 'unassigned'
+      tone = 'muted'
+    } else if (stage === 'notStarted') {
+      state = 'scheduled'
+      tone = 'muted'
+    } else if (stage === 'backlog') {
+      state = 'backlog'
+      tone = 'muted'
+    } else {
+      state = 'onSchedule'
+      tone = 'healthy'
+    }
+    const completedAt = stage === 'done' ? completedAtOf(item, graph) : undefined
+    return [
+      {
+        item,
+        rollup,
+        health,
+        stage,
+        issueCount,
+        state,
+        tone,
+        ...(completedAt !== undefined ? { completedAt } : {}),
+      },
+    ]
+  })
+  const rank = (stage: Stage) => {
+    const index = OBJECTIVE_INITIATIVE_STAGES.indexOf(stage)
+    return index < 0 ? OBJECTIVE_INITIATIVE_STAGES.length : index
+  }
+  return rows.sort((a, b) => rank(a.stage) - rank(b.stage))
+}
+
+/** The plain-language reading on a mapped initiative's row, before any date formatting. */
+export function objectiveInitiativeStatus(row: ObjectiveInitiativeRow): string {
+  switch (row.state) {
+    case 'rolledUp':
+      return `${row.issueCount} issue${pluralIssue(row.issueCount)} rolled up`
+    case 'completed':
+      return 'Completed'
+    case 'unassigned':
+      return 'Unassigned'
+    case 'scheduled':
+      return 'Scheduled'
+    case 'backlog':
+      return 'In backlog'
+    case 'onSchedule':
+      return 'On schedule · 0 issues'
+  }
+}
+
+/** One warning label attached to a specific issue; its `why` is the rule's own sentence. */
+export interface InitiativeIssueWarning {
+  flag: HealthFlag
+  label: string
+  why: string
+  tone: 'risk' | 'watch'
+}
+
+/** A specific issue named by one or more health rules. */
+export interface InitiativeWarningIssue {
+  item: Item
+  warnings: InitiativeIssueWarning[]
+}
+
+/**
+ * An expanded initiative's findings, split into the specific issues a reader can open and the
+ * findings about the whole subtree or initiative itself that name no one issue.
+ */
+export interface InitiativeWarningReading {
+  issues: InitiativeWarningIssue[]
+  general: InitiativeIssueWarning[]
+}
+
+const ISSUE_WARNING_LABELS: Partial<Record<HealthFlag, string>> = {
+  blocked: 'Blocked',
+  waiting: 'Waiting',
+  discarded: 'Discarded',
+  unowned: 'Unowned',
+  lateStart: 'Late start',
+  uncommitted: 'In backlog',
+  outlasted: 'Ends later',
+  ownDependents: 'Depends on it',
+}
+
+/**
+ * The specific issues behind an initiative's health findings. A rule that names items keeps its
+ * items in the order the rule found them; an issue named by more than one rule is one row with
+ * every warning label. Rules about the whole subtree (`stale`) or the initiative itself stay in
+ * `general` because they name no particular issue.
+ */
+export function initiativeWarningReading(
+  health: InitiativeHealth,
+  itemsById: ReadonlyMap<string, Item>,
+): InitiativeWarningReading {
+  const issues: InitiativeWarningIssue[] = []
+  const byIssue = new Map<string, InitiativeWarningIssue>()
+  const general: InitiativeIssueWarning[] = []
+  for (const flag of health.flags) {
+    const warning: InitiativeIssueWarning = {
+      flag: flag.flag,
+      label: ISSUE_WARNING_LABELS[flag.flag] ?? flag.label,
+      why: flag.why,
+      tone: flag.tone,
+    }
+    const named = (flag.items ?? [])
+      .map((id) => itemsById.get(id))
+      .filter((item): item is Item => item !== undefined)
+    if (named.length === 0) {
+      general.push(warning)
+      continue
+    }
+    for (const item of named) {
+      let entry = byIssue.get(item.id)
+      if (!entry) {
+        entry = { item, warnings: [] }
+        byIssue.set(item.id, entry)
+        issues.push(entry)
+      }
+      if (!entry.warnings.some((existing) => existing.flag === warning.flag)) entry.warnings.push(warning)
+    }
+  }
+  return { issues, general }
 }

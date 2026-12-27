@@ -120,7 +120,7 @@ test('search shows its results first, and its filters on request', async ({ page
   await expect(toggle).toContainText('Filters active')
   const input = page.locator('[data-board-search-input]')
   await expect(input).toBeVisible()
-  const saved = page.getByRole('button', { name: 'Saved filters' })
+  const saved = page.getByRole('button', { name: 'Saved views' })
   await expect(saved).toBeVisible()
   expect((await saved.boundingBox())!.y).toBeLessThan((await input.boundingBox())!.y)
   await expect(page.locator('#board-search-filters')).toHaveCount(0)
@@ -312,18 +312,16 @@ test('tab rows scroll sideways', async ({ page }) => {
   }
 })
 
-test('the heat map keeps its first column in view', async ({ page }) => {
+test('the portfolio rail stacks above its focused detail without overflow', async ({ page }) => {
   await page.goto(board('b-strategy'))
-  const map = page.locator('[data-portfolio-heatmap]')
-  await expect(map).toBeVisible()
-  const scroller = map.locator('[data-heatmap-scroll]')
-  const first = map.locator('[data-portfolio-row] th').first()
-  const before = (await first.boundingBox())!
-  await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
-  await page.waitForTimeout(100)
-  expect(await scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
-  const after = (await first.boundingBox())!
-  expect(Math.round(after.x)).toBe(Math.round(before.x))
+  await expect(page.locator('[data-portfolio-heatmap]')).toHaveCount(0)
+  const rail = page.locator('[data-objective-rail]')
+  const detail = page.locator('[data-objective-detail]')
+  await expect(rail).toBeVisible()
+  await expect(detail).toBeVisible()
+  const railBox = (await rail.boundingBox())!
+  const detailBox = (await detail.boundingBox())!
+  expect(detailBox.y).toBeGreaterThanOrEqual(railBox.y + railBox.height - 1)
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })
 
@@ -385,6 +383,15 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'b-strategy board', open: async (page) => { await page.goto(board('b-strategy')); await page.waitForLoadState('networkidle') } },
+  {
+    name: 'b-strategy periods',
+    open: async (page) => {
+      await page.goto(board('b-strategy'))
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('button', { name: 'Periods', exact: true }).tap()
+      await expect(page.locator('[data-periods-dialog]')).toBeVisible()
+    },
+  },
   ...view('b-strategy', 'search'),
   { name: 'b-portfolio board', open: async (page) => { await page.goto(board('b-portfolio')); await page.waitForLoadState('networkidle') } },
   ...['dashboard', 'timeline', 'planning', 'archive', 'search'].flatMap((name) => view('b-portfolio', name)),

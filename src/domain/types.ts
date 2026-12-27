@@ -606,7 +606,7 @@ export interface Edge {
 /** The lifecycle of an objective: being written, committed, closed, or dropped. */
 export type ObjectiveStatus = 'draft' | 'active' | 'archived' | 'cancelled'
 
-/** Objectives and KRs are commitment-limited entities, never cards. */
+/** Objectives and KRs are period-committed planning entities, never cards. */
 export interface Objective {
   id: string
   title: string

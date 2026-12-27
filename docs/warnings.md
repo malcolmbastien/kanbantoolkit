@@ -154,7 +154,6 @@ The portfolio board and its **Edit objectives** mode add warnings about coverage
 | What you see | What it means | What clears it |
 | --- | --- | --- |
 | **No initiative is mapped to this objective**, an amber line on an objective | The objective has no work mapped to it, and no completeness figure. | Map a top-level initiative to the objective. |
-| **over the commitment limit**, a red badge in the period toolbar | The period holds more than five objectives. The limit is a commitment, not a capacity: the view warns, it does not block. | Move an objective to another period or remove one. |
 
 Mapping is attribution, never WIP: moving an initiative between objectives does not move a card or
 raise a limit.

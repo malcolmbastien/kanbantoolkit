@@ -1,4 +1,3 @@
-import type { PortfolioRisk } from '@/domain/portfolio'
 import type { BoardBand, Objective, Stage } from '@/domain/types'
 
 /*
@@ -71,18 +70,6 @@ export const OBJECTIVE_STATUS_DOT: Record<Objective['status'], string> = {
   active: 'bg-solid-indigo-500',
   archived: 'bg-solid-emerald-500',
   cancelled: 'bg-solid-rose-500',
-}
-
-/**
- * The portfolio heatmap's five readings, as a tint on the objective's row. The words live in the
- * row's own cells — Coverage says "No initiative", Health names its level, Target says how many are
- * overdue — so the tint is the glance and the cells are the answer, never the colour alone.
- */
-export const PORTFOLIO_RISK_STYLES: Record<PortfolioRisk, { row: string }> = {
-  unserved: { row: 'bg-amber-50/50' },
-  atRisk: { row: 'bg-rose-50/50' },
-  watch: { row: 'bg-yellow-50/40' },
-  onTrack: { row: 'bg-surface' },
 }
 
 /** WCAG relative luminance. */

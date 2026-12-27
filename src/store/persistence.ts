@@ -42,6 +42,9 @@ export function persistedSlice(s: Store): Partial<Store> {
     savedFilters: s.savedFilters,
     // The board's own density: this browser's choice, per board, not a fact about the workspace.
     boardDetail: s.boardDetail,
+    boardSort: s.boardSort,
+    boardGrouping: s.boardGrouping,
+    boardDensity: s.boardDensity,
     // The demo's watch list and cursor — this browser's, like a saved filter, and replaced by the
     // account's answer on an instance.
     watchedItemIds: s.watchedItemIds,
@@ -79,6 +82,9 @@ export const WORKSPACE_KEYS = [
   'boardActivity',
   'savedFilters',
   'boardDetail',
+  'boardSort',
+  'boardGrouping',
+  'boardDensity',
   'watchedItemIds',
   'watchStartedAt',
   'inboxReadAt',
