@@ -1,6 +1,6 @@
 import { objectiveRollup, progressLeaves, type Graph, type Rollup } from './derive'
 import { buildBoardModel, type BoardModel } from './boardModel'
-import { initiativeHealth, type HealthFlag, type HealthLevel, type InitiativeHealth } from './health'
+import { initiativeHealth, isOwnHealthFlag, type HealthFlag, type HealthLevel, type InitiativeHealth } from './health'
 import { periodRank, periodsInOrder } from './periods'
 import type { Item, KeyResult, Objective, Period, Stage } from './types'
 
@@ -294,7 +294,7 @@ export function objectiveInitiativeRows(
     if (!rollup) return []
     const health = initiativeHealth(item.id, graph, now, model)
     const warningReading = initiativeWarningReading(health, model.itemsById)
-    const warningCount = warningReading.issues.length + warningReading.general.length
+    const warningCount = warningReading.own.length + warningReading.issues.length + warningReading.general.length
     const hasOwner = (item.assignees ?? []).length > 0
     const stage = rollup.bucket
     let state: ObjectiveInitiativeState
@@ -372,11 +372,16 @@ export interface InitiativeWarningIssue {
 }
 
 /**
- * An expanded initiative's findings, split into the specific issues a reader can open and the
- * findings about the whole subtree or initiative itself that name no one issue.
+ * An expanded initiative's findings, split by what they are about: warnings on the initiative
+ * itself, specific connected issues a reader can open, and findings about the whole subtree that
+ * name no one issue.
  */
 export interface InitiativeWarningReading {
+  /** Warnings on the initiative itself — its own dates or blocker. */
+  own: InitiativeIssueWarning[]
+  /** Specific connected issues named by one or more work-below health rules. */
   issues: InitiativeWarningIssue[]
+  /** Subtree-level findings that name no particular issue, such as stale work below. */
   general: InitiativeIssueWarning[]
 }
 
@@ -388,19 +393,20 @@ const ISSUE_WARNING_LABELS: Partial<Record<HealthFlag, string>> = {
   lateStart: 'Late start',
   uncommitted: 'In backlog',
   outlasted: 'Ends later',
-  ownDependents: 'Depends on it',
 }
 
 /**
- * The specific issues behind an initiative's health findings. A rule that names items keeps its
- * items in the order the rule found them; an issue named by more than one rule is one row with
- * every warning label. Rules about the whole subtree (`stale`) or the initiative itself stay in
- * `general` because they name no particular issue.
+ * The findings behind an initiative's health reading, split into the initiative's own warnings,
+ * the specific connected issues they name, and subtree findings that name no issue. A rule that
+ * names items keeps its items in the order the rule found them; an issue named by more than one
+ * rule is one row with every warning label. The initiative's own rules stay in `own` even when
+ * they name dependent cards, so they never read as warnings on the work below.
  */
 export function initiativeWarningReading(
   health: InitiativeHealth,
   itemsById: ReadonlyMap<string, Item>,
 ): InitiativeWarningReading {
+  const own: InitiativeIssueWarning[] = []
   const issues: InitiativeWarningIssue[] = []
   const byIssue = new Map<string, InitiativeWarningIssue>()
   const general: InitiativeIssueWarning[] = []
@@ -410,6 +416,10 @@ export function initiativeWarningReading(
       label: ISSUE_WARNING_LABELS[flag.flag] ?? flag.label,
       why: flag.why,
       tone: flag.tone,
+    }
+    if (isOwnHealthFlag(flag.flag)) {
+      own.push(warning)
+      continue
     }
     const named = (flag.items ?? [])
       .map((id) => itemsById.get(id))
@@ -428,5 +438,5 @@ export function initiativeWarningReading(
       if (!entry.warnings.some((existing) => existing.flag === warning.flag)) entry.warnings.push(warning)
     }
   }
-  return { issues, general }
+  return { own, issues, general }
 }

@@ -344,6 +344,7 @@ describe('an initiative’s warning issues', () => {
         items: ['c-blocked'],
       },
       { flag: 'stale' as const, label: 'Stale 74d', why: 'Nothing below it has moved for 74 days', tone: 'watch' as const },
+      { flag: 'ownOverdue' as const, label: 'Overdue', why: "This initiative's due date has passed", tone: 'risk' as const },
       {
         flag: 'unowned' as const,
         label: '1 unowned',
@@ -367,5 +368,14 @@ describe('an initiative’s warning issues', () => {
     expect(reading.general).toEqual([
       { flag: 'stale', label: 'Stale 74d', why: 'Nothing below it has moved for 74 days', tone: 'watch' },
     ])
+  })
+
+  it('keeps warnings on the initiative itself apart from connected issues', () => {
+    const reading = initiativeWarningReading(health, items)
+    expect(reading.own).toEqual([
+      { flag: 'ownOverdue', label: 'Overdue', why: "This initiative's due date has passed", tone: 'risk' },
+    ])
+    // The own warning is not repeated against any connected issue.
+    expect(reading.issues.flatMap((entry) => entry.warnings.map((warning) => warning.flag))).not.toContain('ownOverdue')
   })
 })

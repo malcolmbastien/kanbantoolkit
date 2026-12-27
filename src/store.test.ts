@@ -14,6 +14,7 @@ import { poll, stopLive } from './lib/live'
 import { queue } from './lib/queue'
 import { useAuth } from './lib/auth'
 import { useSync } from './lib/sync'
+import { usePresence } from './lib/presence'
 // The seam's guard reads the source it is guarding. `?raw` keeps the test in the browser project
 // rather than reaching for node's filesystem, which the app's own config does not allow.
 import storeSource from './store.ts?raw'
@@ -3851,6 +3852,69 @@ describe('store actions', () => {
     expect(ids.map((id) => s().items.find((i) => i.id === id)?.tagIds)).toEqual([undefined, undefined])
   })
 
+  it('reschedules through one atomic seam, logging dates and refusing the whole write', () => {
+    const datesOf = (id: string) => {
+      const item = s().items.find((entry) => entry.id === id)!
+      return { start: item.targetStartDate, end: item.targetEndDate, due: item.dueDate, rev: item.rev ?? 0, log: item.log ?? [] }
+    }
+    expect(s().setSchedule([{ id: 'st-email', patch: { targetStartDate: '2026-11-02', targetEndDate: '2026-11-27' } }])).toBe(true)
+    const changed = datesOf('st-email')
+    expect([changed.start, changed.end]).toEqual(['2026-11-02', '2026-11-27'])
+    expect(changed.log.some((entry) => entry.note === 'target start: none → 2026-11-02')).toBe(true)
+    expect(changed.log.some((entry) => entry.note === 'target end: none → 2026-11-27')).toBe(true)
+
+    // A reversed window anywhere refuses the batch; neither item moves or revises.
+    const beforeEmail = datesOf('st-email')
+    const beforeSso = datesOf('st-sso')
+    expect(
+      s().setSchedule([
+        { id: 'st-email', patch: { dueDate: '2026-12-01' } },
+        { id: 'st-sso', patch: { targetStartDate: '2026-12-05', targetEndDate: '2026-12-01' } },
+      ]),
+    ).toBe(false)
+    expect(datesOf('st-email').due).toBe(beforeEmail.due)
+    expect(datesOf('st-email').rev).toBe(beforeEmail.rev)
+    expect(datesOf('st-sso').rev).toBe(beforeSso.rev)
+
+    // Malformed days and unknown items are refused too.
+    expect(s().setSchedule([{ id: 'st-email', patch: { dueDate: '2026-02-30' } }])).toBe(false)
+    expect(s().setSchedule([{ id: 'nope', patch: { dueDate: '2026-12-01' } }])).toBe(false)
+
+    // A viewing role, a filed-away item and somebody else's lease each refuse untouched.
+    try {
+      useAuth.setState({
+        user: { id: 'u-viewer', name: 'Viewer', email: 'v@example.com', role: 'viewer', instanceRole: 'member' },
+      } as never)
+      expect(s().setSchedule([{ id: 'st-email', patch: { dueDate: '2026-12-01' } }])).toBe(false)
+      expect(datesOf('st-email').due).toBe(beforeEmail.due)
+    } finally {
+      useAuth.setState({ user: null })
+    }
+    s().archiveItems(['st-sso'])
+    expect(s().setSchedule([{ id: 'st-sso', patch: { dueDate: '2026-12-01' } }])).toBe(false)
+    usePresence.setState({
+      locks: {
+        'st-email': {
+          itemId: 'st-email',
+          userId: 'u-other',
+          sessionId: 'other-session',
+          holderName: 'Someone else',
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        },
+      },
+    })
+    try {
+      expect(s().setSchedule([{ id: 'st-email', patch: { dueDate: '2026-12-01' } }])).toBe(false)
+      expect(datesOf('st-email').due).toBe(beforeEmail.due)
+    } finally {
+      usePresence.setState({ locks: {} })
+    }
+
+    // The milestone convention is just collapsing both target dates to one day.
+    expect(s().setSchedule([{ id: 'st-email', patch: { targetEndDate: '2026-11-02' } }])).toBe(true)
+    expect([datesOf('st-email').start, datesOf('st-email').end]).toEqual(['2026-11-02', '2026-11-02'])
+  })
+
   it('a due date is one day, written to the log, and the same on an initiative', () => {
     const rollBefore = rollupOf('init-signup', graph())
     const statusBefore = statusOf('init-signup', graph())
@@ -4063,6 +4127,7 @@ describe("an item's revision", () => {
 
   const mutators: { name: string; run: () => void; target: string }[] = [
     { name: 'setItemFields', run: () => s().setItemFields(card, { title: 'Renamed' }), target: card },
+    { name: 'setSchedule', run: () => s().setSchedule([{ id: card, patch: { targetStartDate: '2026-11-02' } }]), target: card },
     { name: 'toggleItemTag', run: () => s().toggleItemTag('b-atlas', card, freshTag()), target: card },
     { name: 'addAssignee', run: () => s().addAssignee(card, freshPerson()), target: card },
     { name: 'addItemsAssignee', run: () => s().addItemsAssignee([card, other], 'u-jt'), target: other },

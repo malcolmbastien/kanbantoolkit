@@ -212,10 +212,6 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
   /** The boards a program links, with their initiative counts by derived status. */
   const linkedWork = useMemo(() => {
     if (!board || board.band !== 'program') return []
-    const flagged = new Map<string, number>()
-    for (const row of attention.rows) {
-      if (row.boardId && row.signals.length > 0) flagged.set(row.boardId, (flagged.get(row.boardId) ?? 0) + 1)
-    }
     return linkedBoardIdsOf(board)
       .map((id) => boardIndex.get(id))
       .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry && !entry.archived))
@@ -223,9 +219,9 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
         const population = boardInitiatives(graph, linked.id, issueTypes)
         const counts = { total: population.length, backlog: 0, notStarted: 0, inProgress: 0, done: 0 }
         for (const item of population) counts[rollupOf(item.id, graph).bucket] += 1
-        return { board: linked, counts, open: counts.total - counts.done, flagged: flagged.get(linked.id) ?? 0 }
+        return { board: linked, counts, open: counts.total - counts.done }
       })
-  }, [attention, board, boards, graph, issueTypes])
+  }, [board, boardIndex, boards, graph, issueTypes])
   const signalRows = useMemo(() => attention.rows.filter((r) => r.signals.length > 0), [attention])
   const attentionTiles = ATTENTION_TILES
   const activeSignal = attentionFilter === 'all' ? null : attentionFilter
@@ -721,7 +717,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
               </div>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
-              {linkedWork.map(({ board: linked, counts, open, flagged }) => (
+              {linkedWork.map(({ board: linked, counts, open }) => (
                 <button
                   key={linked.id}
                   type="button"
@@ -743,9 +739,6 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                     <span>{counts.notStarted} not started</span>
                     <span aria-hidden>·</span>
                     <span>{counts.backlog} backlog</span>
-                    {flagged > 0 && (
-                      <span className="font-semibold text-amber-700">{flagged} need attention</span>
-                    )}
                   </div>
                 </button>
               ))}

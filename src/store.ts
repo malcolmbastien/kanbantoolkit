@@ -20,6 +20,15 @@ import {
 } from '@/domain/flows'
 import { isTypeIconKey } from '@/domain/typeIcons'
 import { isIsoDay, targetWindowReversed } from '@/domain/dates'
+import {
+  applySchedulePatch,
+  pickSchedulePatch,
+  schedulePatchChanged,
+  scheduleRefusalMessage,
+  scheduleValidationError,
+  type SchedulePatch,
+} from '@/domain/timelineSchedule'
+import { can } from '@/domain/roles'
 import { hasActiveFilters, NO_FILTERS, sameSavedView, type CardFilters, type FilterDisplay, type SavedFilter, type ViewSnapshot, viewConfigOf } from '@/domain/filters'
 import { isBoardDensity, isCardGrouping, isCardSort, type BoardDensity, type CardGrouping, type CardSort } from '@/domain/boardView'
 import { createSeed } from '@/domain/seed'
@@ -63,6 +72,7 @@ import { appendHistory, mergeLog, postBoardActivity } from '@/lib/history'
 import { saveAttribution } from '@/lib/attribution'
 import { queue } from '@/lib/queue'
 import { useAuth } from '@/lib/auth'
+import { heldByOther, usePresence } from '@/lib/presence'
 import { useSync } from '@/lib/sync'
 import { onFeedExpired, onLiveItem, startLive, stopLive } from '@/lib/live'
 import { reflectAccount } from '@/lib/workspaceSync'
@@ -71,7 +81,8 @@ import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE, viewOf, type ViewName } f
 import type { FlowWindow } from '@/domain/flowWindow'
 import { isPlanningWindow, type PlanningWindow } from '@/domain/planningWindow'
 import type { ServiceBasis } from '@/domain/metrics'
-import type { TimelineZoom } from '@/domain/timelineZoom'
+import type { TimelineScale } from '@/domain/timelineScale'
+import type { TimelineColourBy, TimelineColumn, TimelineFilters, TimelineGrouping, TimelineGroupState, TimelineSort } from '@/domain/timelineFilter'
 import { AUTO_ARCHIVE_DAYS } from '@/domain/autoArchive'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import { isBoardDetail, type BoardDetail } from '@/domain/boardDetail'
@@ -335,10 +346,24 @@ export interface ViewState {
    */
   connectionScopeId: string | null
   /**
-   * How wide the timeline draws a day. A lens on the board rather than workspace data: it is written
-   * into the place (the URL) and never into the vocabulary, so a link is what reproduces it.
+   * The timeline's semantic time scale (day/week/month/quarter/year). A lens on the board rather
+   * than workspace data: it is written into the place (the URL) and never into the vocabulary, so a
+   * link is what reproduces it.
    */
-  timelineZoom: TimelineZoom
+  timelineScale: TimelineScale
+  /** The timeline's grouping, sort, filters, columns and dependency layer — all view state. */
+  timelineFilters: TimelineFilters
+  timelineGrouping: TimelineGrouping
+  timelineSort: TimelineSort
+  timelineShowDependencies: boolean
+  timelineConflictsOnly: boolean
+  timelineCriticalPath: boolean
+  timelineCascade: boolean
+  timelineWeekdays: boolean
+  timelineColourBy: TimelineColourBy
+  timelineColumns: TimelineColumn[]
+  timelineGroupState: TimelineGroupState
+  timelineManualOrder: string[]
   /**
    * Items opened lately, newest first — the command palette's empty state. View state, and
    * deliberately not persisted: it is about this session, not about the work.
@@ -502,8 +527,20 @@ export interface Actions {
   setBoardConnections: (boardId: string, on: boolean) => void
   /** Narrow the Connections lens to one item's strings, or clear it with `null`. */
   setConnectionScope: (id: string | null) => void
-  /** The timeline's zoom — a lens on the board, kept in the URL rather than in the workspace. */
-  setTimelineZoom: (zoom: TimelineZoom) => void
+  /** The timeline's scale — a lens on the board, kept in the URL rather than in the workspace. */
+  setTimelineScale: (scale: TimelineScale) => void
+  setTimelineFilters: (filters: TimelineFilters) => void
+  setTimelineGrouping: (grouping: TimelineGrouping) => void
+  setTimelineSort: (sort: TimelineSort) => void
+  setTimelineShowDependencies: (show: boolean) => void
+  setTimelineConflictsOnly: (conflictsOnly: boolean) => void
+  setTimelineCriticalPath: (on: boolean) => void
+  setTimelineCascade: (on: boolean) => void
+  setTimelineWeekdays: (on: boolean) => void
+  setTimelineColourBy: (colourBy: TimelineColourBy) => void
+  setTimelineColumns: (columns: TimelineColumn[]) => void
+  setTimelineGroupState: (groupState: TimelineGroupState) => void
+  setTimelineManualOrder: (order: string[]) => void
   toggleBoards: () => void
   setBoards: (v: boolean) => void
   setHomeTab: (tab: 'boards' | 'templates') => void
@@ -860,6 +897,13 @@ export interface Actions {
   moveCardToIndex: (itemId: string, boardId: string, laneId: string, index: number) => void
   setItemFields: (id: string, patch: Partial<Item>) => boolean
   /**
+   * The timeline's scheduling door: one date patch or an atomic batch of them. Every target is
+   * validated, permission-checked, archive-checked and lease-checked before anything is written;
+   * a refusal leaves every bar where it was and says why. Accepted changes log each item through
+   * the normal field-edit history and enter the ordinary sync/offline queue.
+   */
+  setSchedule: (changes: Array<{ id: string; patch: SchedulePatch }>) => boolean
+  /**
    * Ticks one exit criterion on a card, or unticks it. The tick stays on the card when it leaves
    * the cell. Refused for a filed-away card and for a criterion no cell lists (unticking is always allowed).
    */
@@ -1075,6 +1119,8 @@ export const useStore = create<Store>()(
           planningKindId: null,
           metricsServiceBasis: DEFAULT_SERVICE_BASIS,
           metricsServiceShare: DEFAULT_SERVICE_SHARE,
+          timelineGroupState: {},
+          timelineManualOrder: [],
           boundaryId: null,
           connectionScopeId: null,
           moveBlocked: null,
@@ -2018,7 +2064,19 @@ export const useStore = create<Store>()(
         set({ connectionsOn: next, ...(on ? {} : { connectionScopeId: null }) })
       },
       setConnectionScope: (id) => set({ connectionScopeId: id }),
-      setTimelineZoom: (timelineZoom) => set({ timelineZoom }),
+      setTimelineScale: (timelineScale) => set({ timelineScale }),
+      setTimelineFilters: (timelineFilters) => set({ timelineFilters }),
+      setTimelineGrouping: (timelineGrouping) => set({ timelineGrouping }),
+      setTimelineSort: (timelineSort) => set({ timelineSort }),
+      setTimelineShowDependencies: (timelineShowDependencies) => set({ timelineShowDependencies }),
+      setTimelineConflictsOnly: (timelineConflictsOnly) => set({ timelineConflictsOnly }),
+      setTimelineCriticalPath: (timelineCriticalPath) => set({ timelineCriticalPath }),
+      setTimelineCascade: (timelineCascade) => set({ timelineCascade }),
+      setTimelineWeekdays: (timelineWeekdays) => set({ timelineWeekdays }),
+      setTimelineColourBy: (timelineColourBy) => set({ timelineColourBy }),
+      setTimelineColumns: (timelineColumns) => set({ timelineColumns }),
+      setTimelineGroupState: (timelineGroupState) => set({ timelineGroupState }),
+      setTimelineManualOrder: (timelineManualOrder) => set({ timelineManualOrder }),
       toggleBoards: () => {
         const on = !get().showBoards
         set({
@@ -3473,6 +3531,75 @@ export const useStore = create<Store>()(
             return entries.length > 0 ? { ...next, log: [...(next.log ?? []), ...entries] } : next
           }),
         })
+        return true
+      },
+
+      setSchedule: (changes) => {
+        const state = get()
+        if (changes.length === 0) return false
+        const account = useAuth.getState().user
+        if (account && !can(account.role, 'item.write')) {
+          announce('Your role cannot change dates in this workspace.')
+          return false
+        }
+        const merged = new Map<string, SchedulePatch>()
+        for (const change of changes) {
+          const patch = pickSchedulePatch(change.patch)
+          const previous = merged.get(change.id)
+          merged.set(change.id, previous ? { ...previous, ...patch } : patch)
+        }
+        const locks = usePresence.getState().locks
+        const planned = new Map<string, { title: string; next: Item }>()
+        for (const [id, raw] of merged) {
+          const current = state.items.find((item) => item.id === id)
+          if (!current) {
+            announce('That item is no longer in the workspace.')
+            return false
+          }
+          if (current.archived) {
+            announce(`“${current.title}” is filed away; restore it before changing its dates.`)
+            return false
+          }
+          const held = heldByOther(locks, id)
+          if (held) {
+            announce(
+              `“${current.title}” is open in another tab${held.holderName ? ` (${held.holderName})` : ''}; its dates cannot be changed here.`,
+            )
+            return false
+          }
+          const patch = pickSchedulePatch(raw)
+          if (!schedulePatchChanged(current, patch)) continue
+          const dates = applySchedulePatch(current, patch)
+          const refusal = scheduleValidationError(dates)
+          if (refusal) {
+            announce(scheduleRefusalMessage(refusal))
+            return false
+          }
+          planned.set(id, {
+            title: current.title,
+            next: {
+              ...current,
+              ...(dates.targetStartDate !== undefined ? { targetStartDate: dates.targetStartDate } : { targetStartDate: undefined }),
+              ...(dates.targetEndDate !== undefined ? { targetEndDate: dates.targetEndDate } : { targetEndDate: undefined }),
+              ...(dates.dueDate !== undefined ? { dueDate: dates.dueDate } : { dueDate: undefined }),
+            },
+          })
+        }
+        if (planned.size === 0) return false
+        set({
+          items: writeItems(state, (item) => {
+            const plan = planned.get(item.id)
+            if (!plan) return item
+            const entries = fieldEditEntries(item, plan.next, state)
+            return entries.length > 0 ? { ...plan.next, log: [...(plan.next.log ?? []), ...entries] } : plan.next
+          }),
+        })
+        if (planned.size === 1) {
+          const [only] = planned.values()
+          announce(`Dates changed for “${only.title}”.`)
+        } else {
+          announce(`${planned.size} items rescheduled.`)
+        }
         return true
       },
 

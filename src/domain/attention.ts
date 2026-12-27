@@ -4,6 +4,7 @@ import { ageDays, isOverdue, STALE_AFTER_DAYS } from './filters'
 import { dueDay, dueState, lateStartDay, lateSubtasks } from './due'
 import { initiativeHealth } from './health'
 import { buildBoardModel, type BoardModel } from './boardModel'
+import { quoted, waitingReason, type WarningReference } from './warningText'
 import { cardsFlows } from './flows'
 import { effectiveStage, lanePath, STAGE_LABELS, workflowLanes } from './lanes'
 import type { Board, BoardFlow, IssueType, Item, Placement, Stage } from './types'
@@ -49,6 +50,8 @@ export interface AttentionSignal {
   /** Why the rule raised it, in the rule's own words — the chip's title. */
   why: string
   tone: 'risk' | 'watch'
+  /** Items named in this reason, so a surface can make each title a way to open it. */
+  refs?: WarningReference[]
 }
 
 export interface AttentionRow {
@@ -247,8 +250,9 @@ export function attentionSignals(
     signals.push({
       key: 'waiting',
       label: 'Waiting on',
-      why: `Waits on ${waiting.length} item${waiting.length === 1 ? '' : 's'} that ${waiting.length === 1 ? 'is' : 'are'} not done`,
+      why: waitingReason(waiting.map((entry) => entry.dependency.title)),
       tone: 'risk',
+      refs: waiting.map((entry) => ({ id: entry.dependency.id, title: entry.dependency.title })),
     })
   }
 
@@ -283,7 +287,10 @@ export function attentionSignals(
     signals.push({
       key: 'lateSubtask',
       label: `${late.length} late sub-task${late.length === 1 ? '' : 's'}`,
-      why: `${late.length} open sub-task${late.length === 1 ? ' is' : 's are'} past ${late.length === 1 ? 'its' : 'their'} due date${late.length === 1 ? '' : 's'}`,
+      why:
+        late.length === 1
+          ? `Sub-task ${quoted(late[0].text)} is past its due date${late[0].dueDate ? ` (${dueDay(late[0].dueDate)})` : ''}`
+          : `${late.length} open sub-tasks are past their due dates`,
       tone: 'risk',
     })
   }
@@ -415,11 +422,18 @@ function initiativeRow(graph: Graph, item: Item, boardId: string, now: number, m
     signals.push({
       key: 'waiting',
       label: 'Waiting on',
-      why: `Waits on ${ownWaits.length} item${ownWaits.length === 1 ? '' : 's'} that ${ownWaits.length === 1 ? 'is' : 'are'} not done`,
+      why: waitingReason(ownWaits.map((entry) => entry.dependency.title)),
       tone: 'risk',
+      refs: ownWaits.map((entry) => ({ id: entry.dependency.id, title: entry.dependency.title })),
     })
   } else if (waitingFlag) {
-    signals.push({ key: 'waiting', label: 'Waiting on', why: waitingFlag.why, tone: 'risk' })
+    signals.push({
+      key: 'waiting',
+      label: 'Waiting on',
+      why: waitingFlag.why,
+      tone: 'risk',
+      ...(waitingFlag.refs ? { refs: waitingFlag.refs } : {}),
+    })
   }
 
   if (isOverdue(item, false, now)) {

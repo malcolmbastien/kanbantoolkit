@@ -51,6 +51,41 @@ test('a programme keeps the connections door on its own flow and drops it from l
   await expect(band.locator('[data-open-connections]')).toHaveCount(0)
 })
 
+test('a card opened in a linked band scopes cross-board connections without leaving the program board', async ({ page }) => {
+  await page.goto('/app?board=b-delivery')
+  const band = page.locator('[data-linked-workflow="flow-b-nova-initiatives"]')
+  const card = band.locator('[data-card-id="init-lakehouse"]')
+  await expect(card).toBeVisible()
+  await card.click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  const notice = panel.locator('[data-panel-offboard]')
+  await expect(notice).toHaveAttribute('data-panel-offboard-context', 'linked')
+  await expect(notice).toContainText('This card is on Team Nova')
+  await expect(notice.locator('[data-panel-offboard-detail]')).toHaveText(
+    'Shown here in a linked workflow on Product Delivery. Edits here still change this card on Team Nova.',
+  )
+
+  const connections = panel.getByRole('button', { name: 'Connections', exact: true })
+  await expect(connections).toHaveAttribute('title', 'Show this item’s connections')
+  await connections.click()
+
+  // The program board stays in front with the drawer open, and its own initiative connects
+  // across the linked band to the Team Nova initiative.
+  await expect(page.getByRole('main', { name: 'Product Delivery' })).toBeVisible()
+  await expect(panel).toBeVisible()
+  await expect(connections).toHaveAttribute('aria-pressed', 'true')
+  const crossBoard = page.locator(
+    '[data-connection-link][data-connection-from="init-data"][data-connection-to="init-lakehouse"]',
+  )
+  await expect(crossBoard).toHaveCount(1)
+  await expect(crossBoard.locator('path')).toBeVisible()
+
+  await connections.click()
+  await expect(connections).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-connection-link]')).toHaveCount(0)
+})
+
 test('a linked band keeps the initiative kind banner', async ({ page }) => {
   await page.goto('/app?board=b-lob')
   await expect(page.getByText('Linked workflows', { exact: true })).toBeVisible()
@@ -137,7 +172,7 @@ test('a linked cards workflow is editable from the program board', async ({ page
 
   // A card opened from the band uses its own board's fields while staying on the program board.
   await band.locator('[data-card-id="st-triage-request"]').click()
-  await expect(page.locator('[data-item-panel] [data-panel-board]')).toHaveText('Team Atlas')
+  await expect(page.locator('[data-item-panel] [data-panel-offboard]')).toContainText('This card is on Team Atlas')
   await page.locator('[data-item-panel]').getByRole('button', { name: 'Close' }).click()
 
   // Moves, added work and menu edits survive a reload.
@@ -227,7 +262,8 @@ test('a programme links a team cards workflow and edits it from the band', async
   await band.locator('[data-card-id="st-reproduce-report"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
-  await expect(panel.locator('[data-panel-board]')).toHaveText('Team Atlas')
+  await expect(panel.locator('[data-panel-offboard]')).toHaveAttribute('data-panel-offboard-context', 'linked')
+  await expect(panel.locator('[data-panel-offboard]')).toContainText('This card is on Team Atlas')
   await expect(panel.getByLabel('Title')).toHaveValue('Reproduce the customer report')
   await panel.getByRole('button', { name: 'Close' }).click()
 

@@ -9,6 +9,8 @@
 
 import { useMemo } from 'react'
 import type { Graph } from '@/domain/derive'
+import type { WarningReference } from '@/domain/warningText'
+
 import { buildBoardModel } from '@/domain/boardModel'
 import { initiativeHealth } from '@/domain/health'
 import { attentionSignals } from '@/domain/attention'
@@ -43,6 +45,7 @@ export interface WarningRow {
   label: string
   why: string
   tone: 'risk' | 'watch'
+  refs?: WarningReference[]
   cards: Item[]
 }
 
@@ -79,6 +82,7 @@ export function useItemWarnings(input: ItemWarningInput) {
       label: f.label,
       why: f.why,
       tone: f.tone,
+      ...(f.refs ? { refs: f.refs } : {}),
       cards: (f.items ?? []).map((id) => items.find((i) => i.id === id)).filter((i): i is Item => Boolean(i)),
     }))
   }, [isInitiative, item.id, item.archived, complete, items, edges, links, placements, lanes, issueTypes, today, scopedStage, boardPlacement, healthModel])

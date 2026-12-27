@@ -41,7 +41,7 @@ test('a card type’s icon stands beside its name on the card and in the type me
   await bug.click()
   const panel = page.locator('[data-item-panel]')
   await openOverviewDetails(panel)
-  await expect(panel.locator('[data-type-icon]')).toHaveCount(1)
+  await expect(panel.locator('[data-overview-fields] [data-type-icon]')).toHaveCount(1)
   // The button's own box is the hit target: pressing just outside it, on the properties ground,
   // must not open the menu or dismiss the drawer.
   const typeButton = panel.getByRole('button', { name: 'Type: Bug' })

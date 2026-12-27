@@ -284,3 +284,73 @@ it SHALL NOT say "Its due date".
 
 - **WHEN** an overdue card's warning or My work signal explains itself
 - **THEN** the reason reads `This card's due date (date) has passed`
+
+### Requirement: A warning that points at one item names it
+
+A card warning that points at one item SHALL name that item in its reason instead of giving only
+a count. A card waiting on one open dependency SHALL say `Waits on “<title>” — not done yet`; a
+single late sub-task SHALL name that sub-task's text. Several items SHALL keep count wording and
+name the items where the reason lists them.
+
+#### Scenario: A card waits on one dependency
+
+- **WHEN** a card waits on one open card called Lakehouse ingest pipeline
+- **THEN** its waiting warning reason reads `Waits on “Lakehouse ingest pipeline” — not done yet`
+- **AND** its warning label still reads **Waiting on**
+
+#### Scenario: A single late sub-task
+
+- **WHEN** one open sub-task on a card is past its due date
+- **THEN** the late sub-task warning reason names that sub-task's text
+
+#### Scenario: Several dependencies
+
+- **WHEN** a card waits on two open items
+- **THEN** the warning reason keeps the count and lists the two titles
+
+### Requirement: Named warning items are links
+
+A quoted item title in a warning's reason SHALL be an inline control that opens that item, in the
+item drawer's card warnings, expanded initiative warnings and parent warnings. Named card and
+initiative titles SHALL use curly quotation marks wherever they are linked in a warning, including
+a parent warning's named initiative. Unnamed reasons SHALL remain plain text.
+
+#### Scenario: Opening a named blocker
+
+- **WHEN** a card's waiting warning reads `Waits on “Lakehouse ingest pipeline” — not done yet`
+- **THEN** the quoted title is a control
+- **AND** activating it opens Lakehouse ingest pipeline in the item panel
+
+#### Scenario: A named item in an initiative warning
+
+- **WHEN** an initiative warning reason names one card below and its blocker
+- **THEN** both quoted titles open their items
+
+#### Scenario: A parent warning names its initiative
+
+- **WHEN** a card shows a finding from its parent initiative
+- **THEN** the parent title is quoted and opens that initiative
+
+### Requirement: Card warnings stack each pill above its reason with dividers
+
+A card's drawer warning box and its parent-initiative warning box SHALL stack each warning as a
+pill above its explanation, all sharing one left edge. Rows after the first SHALL carry a subtle
+divider with padding above the next pill, and long reasons or named warning references SHALL wrap
+inside the box without widening it.
+
+#### Scenario: Reading several card warnings
+
+- **WHEN** a person opens a card carrying several warnings with different labels and reason lengths
+- **THEN** each warning pill sits above its explanation at the same left edge as the reasons
+- **AND** a subtle divider with padding separates each later warning
+
+#### Scenario: A warning of any length
+
+- **WHEN** a card warning has a long reason naming a long dependency or blocker
+- **THEN** the explanation and the named reference wrap inside the warning box
+- **AND** the warning row and warning box do not overflow or widen
+
+#### Scenario: A parent warning
+
+- **WHEN** a card shows findings under From the parent initiative
+- **THEN** those warnings use the same stacked pill-above-reason rows with dividers

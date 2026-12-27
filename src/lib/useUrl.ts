@@ -3,7 +3,8 @@ import { decodeViewSnapshot, filtersFromParam } from '@/domain/filters'
 import { useStore } from '@/store'
 import { DEFAULT_FLOW_WINDOW } from '@/domain/flowWindow'
 import { DEFAULT_PLANNING_WINDOW } from '@/domain/planningWindow'
-import { DEFAULT_TIMELINE_ZOOM } from '@/domain/timelineZoom'
+import { DEFAULT_TIMELINE_SCALE } from '@/domain/timelineScale'
+import { DEFAULT_TIMELINE_COLUMNS, EMPTY_TIMELINE_FILTERS } from '@/domain/timelineViewConfig'
 import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE, placeFromQuery, urlQuery, viewOf, type Place } from './url'
 import { titleFor } from './title'
 
@@ -43,7 +44,19 @@ export function useUrl() {
   const planningWindow = useStore((s) => s.planningWindow)
   const planningKindId = useStore((s) => s.planningKindId)
   // The Timeline's reading, subscribed for the same reason: a change to it changes the place.
-  const timelineZoom = useStore((s) => s.timelineZoom)
+  const timelineScale = useStore((s) => s.timelineScale)
+  const timelineFilters = useStore((s) => s.timelineFilters)
+  const timelineGrouping = useStore((s) => s.timelineGrouping)
+  const timelineSort = useStore((s) => s.timelineSort)
+  const timelineShowDependencies = useStore((s) => s.timelineShowDependencies)
+  const timelineConflictsOnly = useStore((s) => s.timelineConflictsOnly)
+  const timelineCriticalPath = useStore((s) => s.timelineCriticalPath)
+  const timelineCascade = useStore((s) => s.timelineCascade)
+  const timelineWeekdays = useStore((s) => s.timelineWeekdays)
+  const timelineColourBy = useStore((s) => s.timelineColourBy)
+  const timelineColumns = useStore((s) => s.timelineColumns)
+  const timelineGroupState = useStore((s) => s.timelineGroupState)
+  const timelineManualOrder = useStore((s) => s.timelineManualOrder)
   // The board search's query is part of the Search place: typing changes the URL, and a link
   // that names words opens on them.
   const boardSearch = useStore((s) => s.boardSearch)
@@ -102,13 +115,35 @@ export function useUrl() {
   }, [])
 
   /**
-   * Apply the Timeline's reading from a place: the width it asked for, or the default. A step this
+   * Apply the Timeline's reading from a place: the scale it asked for, or the default. A scale this
    * build does not know never arrives here (the query reader drops it), and a place that is not the
-   * Timeline keeps the step it had.
+   * Timeline keeps the scale it had.
    */
   const applyTimelineReading = useCallback((place: Partial<Place>) => {
     if (place.view !== 'timeline') return
-    useStore.getState().setTimelineZoom(place.zoom ?? DEFAULT_TIMELINE_ZOOM)
+    const state = useStore.getState()
+    state.setTimelineScale(place.scale ?? DEFAULT_TIMELINE_SCALE)
+    state.setTimelineGrouping(place.timelineGrouping ?? 'hierarchy')
+    state.setTimelineSort(place.timelineSort ?? 'start')
+    state.setTimelineShowDependencies(place.timelineShowDependencies ?? true)
+    state.setTimelineConflictsOnly(place.timelineConflictsOnly ?? false)
+    state.setTimelineCriticalPath(place.timelineCriticalPath ?? false)
+    state.setTimelineCascade(place.timelineCascade ?? false)
+    state.setTimelineWeekdays(place.timelineWeekdays ?? false)
+    state.setTimelineColourBy(place.timelineColourBy ?? 'stage')
+    state.setTimelineColumns(place.timelineColumns ?? DEFAULT_TIMELINE_COLUMNS)
+    state.setTimelineGroupState(place.timelineGroupState ?? {})
+    state.setTimelineManualOrder(place.timelineManualOrder ?? [])
+    state.setTimelineFilters({
+      ...EMPTY_TIMELINE_FILTERS,
+      ...(place.timelineQuery ? { query: place.timelineQuery } : {}),
+      ...(place.timelineOwnerId ? { ownerId: place.timelineOwnerId } : {}),
+      ...(place.timelineBoard ? { boardName: place.timelineBoard } : {}),
+      ...(place.timelineStage ? { stage: place.timelineStage } : {}),
+      ...(place.timelinePriority ? { priority: place.timelinePriority } : {}),
+      ...(place.timelineWarningsOnly ? { warningsOnly: true } : {}),
+      ...(place.timelineHideDone ? { hideDone: true } : {}),
+    })
   }, [])
 
   /**
@@ -203,7 +238,29 @@ export function useUrl() {
       itemId: s.selectedItemId,
       ...(flow ? { range: s.flowWindow, flowId: s.metricsFlowId, typeId: s.metricsTypeId, serviceBasis: s.metricsServiceBasis, serviceShare: s.metricsServiceShare } : {}),
       ...(currentView === 'planning' ? { planningWindow: s.planningWindow, planningKindId: s.planningKindId } : {}),
-      ...(currentView === 'timeline' ? { zoom: s.timelineZoom } : {}),
+      ...(currentView === 'timeline'
+        ? {
+            scale: s.timelineScale,
+            timelineGrouping: s.timelineGrouping,
+            timelineSort: s.timelineSort,
+            timelineQuery: s.timelineFilters.query,
+            ...(s.timelineFilters.ownerId ? { timelineOwnerId: s.timelineFilters.ownerId } : {}),
+            ...(s.timelineFilters.boardName ? { timelineBoard: s.timelineFilters.boardName } : {}),
+            ...(s.timelineFilters.stage ? { timelineStage: s.timelineFilters.stage } : {}),
+            ...(s.timelineFilters.priority ? { timelinePriority: s.timelineFilters.priority } : {}),
+            ...(s.timelineFilters.warningsOnly ? { timelineWarningsOnly: true } : {}),
+            ...(s.timelineFilters.hideDone ? { timelineHideDone: true } : {}),
+            timelineShowDependencies: s.timelineShowDependencies,
+            timelineConflictsOnly: s.timelineConflictsOnly,
+            timelineCriticalPath: s.timelineCriticalPath,
+            timelineCascade: s.timelineCascade,
+            timelineWeekdays: s.timelineWeekdays,
+            timelineColourBy: s.timelineColourBy,
+            timelineColumns: s.timelineColumns,
+            timelineGroupState: s.timelineGroupState,
+            timelineManualOrder: s.timelineManualOrder,
+          }
+        : {}),
       ...(currentView === 'search' ? { q: s.boardSearch } : {}),
       ...(currentView === 'boards' && s.homeTab === 'templates' ? { tab: 'templates' as const } : {}),
     }
@@ -219,7 +276,7 @@ export function useUrl() {
     const samePlace = before !== null && before.boardId === place.boardId && before.view === place.view
     if (wasFirst || samePlace) window.history.replaceState(null, '', query)
     else window.history.pushState(null, '', query)
-  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningKindId, timelineZoom, boardSearch])
+  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningKindId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineCascade, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
 
   // ---- And back: the places the app has been ----
   useEffect(() => {

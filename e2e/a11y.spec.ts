@@ -108,8 +108,8 @@ test('the Planning view has no barrier a machine can find', async ({ page }) => 
 test('the Timeline view has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  // The blocks' people are images with the names for a name, and the zoom is a named group.
-  await expect(page.getByRole('group', { name: 'Zoom' })).toBeVisible()
+  // The blocks' people are images with the names for a name, and the scale is a named group.
+  await expect(page.getByRole('group', { name: 'Timeline scale' })).toBeVisible()
   expect(await barriers(page)).toEqual([])
 })
 

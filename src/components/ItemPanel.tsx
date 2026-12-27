@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useItemWarnings } from './item-panel/useItemWarnings'
+import { WarningReason } from './WarningReason'
 import { CardActionsMenu, type CardAction } from './item-panel/CardActionsMenu'
 import { BoardTarget, IconButton, PANEL_LAYER, PlanRow, stageCount, usePanelLayer, whenLabel } from './item-panel/parts'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
@@ -26,6 +27,7 @@ import { targetWindowReversed } from '@/domain/dates'
 import { criteriaStates } from '@/domain/exitCriteria'
 import { attentionSignals } from '@/domain/attention'
 import { itemHasConnections } from '@/domain/connections'
+import { offBoardContext } from '@/domain/offBoardNotice'
 import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
 import { blockedSpans, cardFlowReading, cycleTimes, deliveredSince, flowRecordFromMoves, MIN_SAMPLE, percentile, windowStart, type StageMove } from '@/domain/metrics'
@@ -874,6 +876,7 @@ export function ItemPanel({ itemId }: Props) {
   // another board, a search result. That difference is the only thing the header has to say about
   // it, so it is the only time it says anything.
   const itemBoard = boardOf(item.id)
+  const viewedBoard = boards.find((b) => b.id === viewedBoardId)
   // Each initiative in the hierarchy reads as what it is and what its board calls it:
   // "Initiative · Bet" says more about a parent or a chain row than its title alone can.
   const itemKindLabel = (node: Item) =>
@@ -904,6 +907,30 @@ export function ItemPanel({ itemId }: Props) {
     const there = boardOf(id)
     if (there && there.id !== viewedBoardId) goTo(id)
     else close(id)
+  }
+
+  const connectionsTitle = !hasConnections
+    ? 'This item has no connections'
+    : connectionsOnItem
+      ? 'Hide this item’s connections'
+      : boardSurface
+        ? 'Show this item’s connections'
+        : `Open ${itemBoard?.name ?? 'its board'} and show this item’s connections`
+
+  /**
+   * Toggle the connections lens for this card on the surface in front of the reader. A program
+   * board draws connected cards from linked workflows too, so a card from another board stays
+   * where it is opened instead of navigating away to its own board. Only away from a board, where
+   * no surface can draw the lens, does opening it take the reader to the card's board first.
+   */
+  const toggleConnections = () => {
+    if (!hasConnections) return
+    if (connectionsOnItem) {
+      setConnectionScope(null)
+      return
+    }
+    if (!boardSurface && itemBoard) goTo(item.id)
+    setConnectionScope(item.id)
   }
 
   /**
@@ -1033,9 +1060,7 @@ export function ItemPanel({ itemId }: Props) {
    *
    * The rules and the words are `initiativeHealth`'s — the same the card's badge row and the
    * dashboard's Health column read — and each one brings the cards it found, so the drawer can
-   * point at the work rather than only describe it. The dependents signal joins them: it is a
-   * fact about this item rather than a health rule, and the card already draws it as one of the
-   * same badges.
+   * point at the work rather than only describe it.
    *
    * Memoized on the store's own arrays, because health is the one derivation here that is not
    * linear in the size of the initiative — and a drawer that recomputed it on every keystroke in
@@ -1127,6 +1152,15 @@ export function ItemPanel({ itemId }: Props) {
 
   // A board to go to only when it is not the one already in front of us.
   const somewhereToGo = boardSurface === false || boardOf(item.id)?.id !== viewedBoardId
+  // Where a card that is not on the board in front of the reader is actually coming from: a
+  // program linked workflow, the external dependencies band, another surface, or nowhere visible.
+  const noticeContext = useMemo(
+    () =>
+      somewhereToGo && itemBoard
+        ? offBoardContext(graph, boards, flows, issueTypes, viewedBoardId, item.id, boardSurface)
+        : null,
+    [somewhereToGo, itemBoard, items, edges, links, placements, lanes, boards, flows, issueTypes, viewedBoardId, item.id, boardSurface],
+  )
   /** How many of a warning's cards are named before the rest are counted. */
   const WARN_CARDS = 4
 
@@ -1798,37 +1832,8 @@ export function ItemPanel({ itemId }: Props) {
                 {type.name}
               </span>
             )}
-            {/* A chip that repeats the board behind the panel says nothing. When the card sits
-                somewhere else the board chip itself is the way there: one control names the board
-                and opens the card on it, instead of an Open on board button and a second chip
-                competing for the same narrow row. */}
-            {itemBoard && itemBoard.id !== viewedBoardId ? (
-              <button
-                type="button"
-                onClick={() => goTo(item.id)}
-                title={`Open this card on ${itemBoard.name}`}
-                aria-label={`Open this card on ${itemBoard.name}`}
-                className="tap group flex max-w-full min-w-0 shrink-0 items-center"
-              >
-                <span className="flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-micro font-medium text-slate-600 transition group-hover:border-indigo-300 group-hover:bg-indigo-50 group-hover:text-indigo-700">
-                  <SquareArrowOutUpRight size={11} aria-hidden className="shrink-0" />
-                  <span data-panel-board className="truncate">{itemBoard.name}</span>
-                </span>
-              </button>
-            ) : somewhereToGo ? (
-              <button
-                type="button"
-                onClick={() => goTo(item.id)}
-                title={`Open this card on ${itemBoard?.name ?? 'its board'}`}
-                aria-label="Open on board"
-                className="tap group flex max-w-full shrink-0 items-center"
-              >
-                <span className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-micro font-semibold text-indigo-700 transition group-hover:bg-indigo-100">
-                  <SquareArrowOutUpRight size={12} aria-hidden />{' '}
-                  <span className="handheld:hidden">Open on board</span>
-                </span>
-              </button>
-            ) : null}
+            {/* The notice below the title names where an off-board card lives and offers the
+                one way there, so the utility row keeps only what the card is. */}
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             <IconButton
@@ -1843,15 +1848,9 @@ export function ItemPanel({ itemId }: Props) {
                 type="button"
                 data-item-connections
                 disabled={!hasConnections}
-                title={
-                  !hasConnections
-                    ? 'This item has no connections'
-                    : connectionsOnItem
-                      ? 'Hide this item’s connections'
-                      : 'Show this item’s connections on the board'
-                }
+                title={connectionsTitle}
                 aria-pressed={hasConnections && connectionsOnItem}
-                onClick={() => setConnectionScope(connectionsOnItem ? null : item.id)}
+                onClick={toggleConnections}
                 className="tap group flex shrink-0 items-center disabled:cursor-not-allowed"
               >
                 <span
@@ -1951,6 +1950,39 @@ export function ItemPanel({ itemId }: Props) {
           )}
         </div>
 
+        {somewhereToGo && itemBoard && noticeContext && (
+          <div
+            data-panel-offboard
+            data-panel-offboard-context={noticeContext}
+            className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-micro text-indigo-900"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">
+                {itemBoard.id !== viewedBoardId
+                  ? `This card is on ${itemBoard.name}`
+                  : `This card is on the ${itemBoard.name} board`}
+              </p>
+              <p data-panel-offboard-detail className="mt-0.5 leading-snug text-indigo-800">
+                {noticeContext === 'away'
+                  ? `Opened away from a board. Edits here still change this card${itemBoard.id !== viewedBoardId ? ` on ${itemBoard.name}` : ''}.`
+                  : noticeContext === 'linked'
+                    ? `Shown here in a linked workflow on ${viewedBoard?.name ?? 'this board'}. Edits here still change this card on ${itemBoard.name}.`
+                    : noticeContext === 'boundary'
+                      ? `Shown here as an external dependency on ${viewedBoard?.name ?? 'this board'}. Edits here still change this card on ${itemBoard.name}.`
+                      : `Not shown on ${viewedBoard?.name ?? 'this board'}. Edits here still change this card on ${itemBoard.name}.`}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-panel-offboard-open
+              onClick={() => goTo(item.id)}
+              className="tap inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-300 bg-surface px-2 py-1 text-micro font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              <SquareArrowOutUpRight size={11} aria-hidden />
+              Open on {itemBoard.name}
+            </button>
+          </div>
+        )}
         {!archived && item.blocked && (
           <div
             data-blocked-callout
@@ -2151,7 +2183,9 @@ export function ItemPanel({ itemId }: Props) {
 
                 {openWarningRow && (
                   <div className="mt-2 rounded-lg bg-surface/80 p-2 ring-1 ring-amber-200">
-                    <p className="text-meta text-slate-700">{openWarningRow.why}</p>
+                    <p className="text-meta text-slate-700">
+                      <WarningReason why={openWarningRow.why} refs={openWarningRow.refs} onOpen={openOrGo} />
+                    </p>
                     {openWarningRow.cards.length > 0 && (
                       <div className="mt-1 space-y-0.5">
                         {openWarningRow.cards.slice(0, WARN_CARDS).map((c) => {
@@ -2188,19 +2222,36 @@ export function ItemPanel({ itemId }: Props) {
               <section
                 data-card-warnings
                 aria-label={`${shownCardWarnings.length} warning${shownCardWarnings.length === 1 ? '' : 's'}`}
-                className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200"
+                className="flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-3.5"
               >
-                <div className="flex items-center gap-2">
-                  <span className="flex items-center gap-1.5 text-meta font-semibold text-amber-900">
-                    <TriangleAlert size={14} className="shrink-0" />
+                <div className="flex items-center gap-1.5 text-amber-900">
+                  <TriangleAlert size={16} className="shrink-0" />
+                  <span className="text-meta font-bold">
                     {shownCardWarnings.length} {shownCardWarnings.length === 1 ? 'warning' : 'warnings'}
                   </span>
                 </div>
-                <ul className="mt-2 space-y-1.5">
-                  {shownCardWarnings.map((warning) => (
-                    <li key={warning.key} data-card-warning={warning.key} className="flex flex-wrap items-start gap-1.5">
-                      <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[warning.tone], 'shrink-0')}>{warning.label}</span>
-                      <span className="min-w-0 flex-1 text-meta leading-snug text-slate-700">{warning.why}</span>
+                <ul data-card-warning-list className="flex flex-col gap-2">
+                  {shownCardWarnings.map((warning, index) => (
+                    <li
+                      key={warning.key}
+                      data-card-warning={warning.key}
+                      className={cn(
+                        'flex min-w-0 flex-col items-start gap-1',
+                        index > 0 && 'border-t border-amber-200/70 pt-2',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          FLAG_BADGE_SHAPE,
+                          FLAG_BADGE[warning.tone],
+                          'max-w-full whitespace-normal text-left leading-snug',
+                        )}
+                      >
+                        {warning.label}
+                      </span>
+                      <p className="min-w-0 break-words text-meta leading-relaxed text-slate-700">
+                        <WarningReason why={warning.why} refs={'refs' in warning ? warning.refs : undefined} onOpen={openOrGo} />
+                      </p>
                     </li>
                   ))}
                 </ul>
@@ -2211,36 +2262,46 @@ export function ItemPanel({ itemId }: Props) {
               <section
                 data-parent-warnings
                 aria-label={`${parentWarnings.length} parent initiative warning${parentWarnings.length === 1 ? '' : 's'}`}
-                className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200"
+                className="flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-3.5"
               >
-                <div className="flex items-center gap-1.5 text-meta font-semibold text-amber-900">
-                  <TriangleAlert size={14} className="shrink-0" />
-                  From the parent initiative
+                <div className="flex items-center gap-1.5 text-amber-900">
+                  <TriangleAlert size={16} className="shrink-0" />
+                  <span className="text-meta font-bold">From the parent initiative</span>
                 </div>
-                <ul className="mt-2 space-y-1.5">
-                  {parentWarnings.map((warning) => (
+                <ul data-parent-warning-list className="flex flex-col gap-2">
+                  {parentWarnings.map((warning, index) => (
                     <li
                       key={warning.key}
                       data-parent-warning={warning.key}
-                      className="flex flex-wrap items-start gap-1.5"
+                      className={cn(
+                        'flex min-w-0 flex-col items-start gap-1',
+                        index > 0 && 'border-t border-amber-200/70 pt-2',
+                      )}
                     >
-                      <span className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[warning.tone], 'shrink-0')}>
+                      <span
+                        className={cn(
+                          FLAG_BADGE_SHAPE,
+                          FLAG_BADGE[warning.tone],
+                          'max-w-full whitespace-normal text-left leading-snug',
+                        )}
+                      >
                         {warning.label}
                       </span>
-                      <span className="min-w-0 flex-1 text-meta leading-snug text-slate-700">
+                      <div className="min-w-0 break-words text-meta leading-relaxed text-slate-700">
                         <button
                           type="button"
+                          data-warning-reference={warning.parent.id}
                           onClick={() => goTo(warning.parent.id)}
-                          title={`Open ${warning.parent.title}`}
+                          title={`Open “${warning.parent.title}”`}
                           // Under a finger the name is a line of its own, tall enough to tap, and
                           // the reason follows on the next; in a sentence it would be 18 px tall.
-                          className="tap font-medium text-indigo-700 hover:underline pointer-coarse:flex pointer-coarse:items-center pointer-coarse:text-left"
+                          className="tap cursor-pointer font-medium text-indigo-700 hover:underline pointer-coarse:flex pointer-coarse:items-center pointer-coarse:text-left"
                         >
-                          {warning.parent.title}
+                          “{warning.parent.title}”
                         </button>
                         <span className="pointer-coarse:hidden">{' \u00b7 '}</span>
-                        {warning.why}
-                      </span>
+                        <WarningReason why={warning.why} refs={warning.refs} onOpen={openOrGo} />
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -2297,6 +2358,18 @@ export function ItemPanel({ itemId }: Props) {
                           return <Icon size={12} className={cn('shrink-0', PRIORITY_META[item.priority].dot)} />
                         })()}
                         <span className="font-medium">{PRIORITY_META[item.priority].label}</span>
+                      </dd>
+                    </div>
+                  )}
+
+                  {!isInitiative && (
+                    <div data-overview-summary-type={item.typeId} className="col-span-2 min-w-0">
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Type</dt>
+                      <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
+                        {item.typeId !== NONE_TYPE_ID && (
+                          <VocabularyMark icon={issueTypeIconKey(type)} color={type.color} size={13} swatch="type" />
+                        )}
+                        <span className="truncate font-medium">{type.name}</span>
                       </dd>
                     </div>
                   )}

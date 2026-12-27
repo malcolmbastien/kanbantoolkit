@@ -10,7 +10,7 @@
  *     /app?board=b-atlas&view=flow&flow=f-cards   the Flow view of one cards flow
  *     /app?board=b-atlas&view=flow&type=t-bug     the Flow view of one card type
  *     /app?board=b-atlas&view=flow&sle=lead&sle-share=90  its service level on lead time at 90%
- *     /app?board=b-atlas&view=timeline&zoom=wide  the Timeline drawn day by day
+ *     /app?board=b-atlas&view=timeline&scale=week  the Timeline drawn week by week
  *     /app?board=b-atlas&view=search&q=signup    the board's search view on those words
  *     /app?board=b-atlas&item=init-signup         a card or initiative open on it
  *     /app?board=b-atlas&view=dashboard&item=…    both at once
@@ -35,11 +35,25 @@ import {
   type PlanningWindow,
 } from '@/domain/planningWindow'
 import {
-  DEFAULT_TIMELINE_ZOOM,
-  isTimelineZoom,
-  timelineZoomParam,
-  type TimelineZoom,
-} from '@/domain/timelineZoom'
+  DEFAULT_TIMELINE_SCALE,
+  isTimelineScale,
+  timelineScaleParam,
+  type TimelineScale,
+} from '@/domain/timelineScale'
+import {
+  DEFAULT_TIMELINE_COLUMNS,
+  isTimelineColourBy,
+  isTimelineColumn,
+  isTimelineGrouping,
+  isTimelineSort,
+  sameTimelineColumns,
+  type TimelineColourBy,
+  type TimelineColumn,
+  type TimelineGrouping,
+  type TimelineSort,
+} from '@/domain/timelineViewConfig'
+import type { RollupBucket } from '@/domain/derive'
+import type { Item } from '@/domain/types'
 
 /** Every view the app can be in. `board` is the board's own flow — the Board tab. */
 export type ViewName = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'workmap' | 'archive' | 'search' | 'boards' | 'today' | 'files' | 'admin'
@@ -91,12 +105,31 @@ export interface Place {
   /** The Flow view's service-level confidence, when it is not the default 85 percent. */
   serviceShare?: number
   /**
-   * The Timeline's zoom, when it is not the default. Like the Flow view's window, it is part of the
-   * place: a link that opens the axis a week at a time must open that, not the default width.
+   * The Timeline's semantic scale, when it is not the default. Like the Flow view's window, it is
+   * part of the place: a link that opens the axis by weeks or quarters must open that.
    */
-  zoom?: TimelineZoom
+  scale?: TimelineScale
   /** The board search's query, when the place is the Search view. */
   q?: string
+  /** Timeline reading beyond scale: all optional, defaults applied by the store. */
+  timelineGrouping?: TimelineGrouping
+  timelineSort?: TimelineSort
+  timelineQuery?: string
+  timelineOwnerId?: string
+  timelineBoard?: string
+  timelineStage?: RollupBucket
+  timelinePriority?: NonNullable<Item['priority']>
+  timelineWarningsOnly?: boolean
+  timelineHideDone?: boolean
+  timelineShowDependencies?: boolean
+  timelineConflictsOnly?: boolean
+  timelineCriticalPath?: boolean
+  timelineCascade?: boolean
+  timelineWeekdays?: boolean
+  timelineColourBy?: TimelineColourBy
+  timelineGroupState?: Record<string, boolean>
+  timelineManualOrder?: string[]
+  timelineColumns?: TimelineColumn[]
   /** Which workspace-home list a `view=boards` link names. */
   tab?: 'boards' | 'templates'
 }
@@ -151,10 +184,36 @@ export function urlQuery(place: Place): string {
     }
     if (place.planningKindId) params.set('kind', place.planningKindId)
   }
-  // The same rule for the Timeline's width: the default is left out, so an ordinary link stays
+  // The same rule for the Timeline's scale: the default is left out, so an ordinary link stays
   // the shortest true thing to say.
-  if (place.view === 'timeline' && place.zoom !== undefined && place.zoom !== DEFAULT_TIMELINE_ZOOM) {
-    params.set('zoom', timelineZoomParam(place.zoom))
+  if (place.view === 'timeline') {
+    if (place.scale !== undefined && place.scale !== DEFAULT_TIMELINE_SCALE) params.set('scale', timelineScaleParam(place.scale))
+    if (place.timelineGrouping && place.timelineGrouping !== 'hierarchy') params.set('tlgroup', place.timelineGrouping)
+    if (place.timelineSort && place.timelineSort !== 'start') params.set('tlsort', place.timelineSort)
+    if (place.timelineQuery?.trim()) params.set('tlq', place.timelineQuery.trim())
+    if (place.timelineOwnerId) params.set('tlowner', place.timelineOwnerId)
+    if (place.timelineBoard) params.set('tlboard', place.timelineBoard)
+    if (place.timelineStage) params.set('tlstage', place.timelineStage)
+    if (place.timelinePriority) params.set('tlpriority', place.timelinePriority)
+    if (place.timelineWarningsOnly) params.set('tlwarn', '1')
+    if (place.timelineHideDone) params.set('tldone', '1')
+    if (place.timelineShowDependencies === false) params.set('tldeps', 'off')
+    if (place.timelineConflictsOnly) params.set('tlconflict', '1')
+    if (place.timelineCriticalPath) params.set('tlcritical', '1')
+    if (place.timelineCascade) params.set('tlcascade', '1')
+    if (place.timelineWeekdays) params.set('tlweekdays', '1')
+    if (place.timelineColourBy && place.timelineColourBy !== 'stage') params.set('tlcolor', place.timelineColourBy)
+    if (place.timelineColumns && !sameTimelineColumns(place.timelineColumns, DEFAULT_TIMELINE_COLUMNS)) {
+      params.set('tlcols', place.timelineColumns.join(','))
+    }
+    if (place.timelineGroupState) {
+      for (const [id, collapsed] of Object.entries(place.timelineGroupState).sort(([a], [b]) => a.localeCompare(b))) {
+        params.append(collapsed ? 'tlclosed' : 'tlopen', id)
+      }
+    }
+    if (place.timelineManualOrder?.length) {
+      for (const id of place.timelineManualOrder) params.append('tlorder', id)
+    }
   }
   // The Search view's query is part of the place: a link that found something must open on the
   // same words. A blank query is the view's empty state, so it is not written.
@@ -238,8 +297,59 @@ export function placeFromQuery(search: string): Partial<Place> {
     const share = Number(sleShare)
     if (Number.isFinite(share) && share >= 1 && share <= 99) place.serviceShare = Math.round(share * 10) / 10
   }
-  const zoom = params.get('zoom')
-  if (zoom !== null && isTimelineZoom(zoom)) place.zoom = zoom
+  // Semantic scale is the current Timeline reading. Old `zoom` links still land: compact was the
+  // week-like reading and normal/wide stay on the day-by-day scale.
+  const scale = params.get('scale')
+  if (scale !== null && isTimelineScale(scale)) place.scale = scale
+  else {
+    const legacyZoom = params.get('zoom')
+    if (legacyZoom === 'compact') place.scale = 'week'
+    else if (legacyZoom === 'normal' || legacyZoom === 'wide') place.scale = 'day'
+  }
+  if (view === 'timeline') {
+    const group = params.get('tlgroup')
+    if (group !== null && isTimelineGrouping(group)) place.timelineGrouping = group
+    const sort = params.get('tlsort')
+    if (sort !== null && isTimelineSort(sort)) place.timelineSort = sort
+    const query = params.get('tlq')
+    if (query) place.timelineQuery = query
+    const owner = params.get('tlowner')
+    if (owner) place.timelineOwnerId = owner
+    const board = params.get('tlboard')
+    if (board) place.timelineBoard = board
+    const stage = params.get('tlstage')
+    if (stage === 'backlog' || stage === 'notStarted' || stage === 'inProgress' || stage === 'done') {
+      place.timelineStage = stage
+    }
+    const priority = params.get('tlpriority')
+    if (priority === 'urgent' || priority === 'high' || priority === 'medium' || priority === 'low') {
+      place.timelinePriority = priority
+    }
+    if (params.get('tlwarn') === '1') place.timelineWarningsOnly = true
+    if (params.get('tldone') === '1') place.timelineHideDone = true
+    if (params.get('tldeps') === 'off') place.timelineShowDependencies = false
+    if (params.get('tlconflict') === '1') place.timelineConflictsOnly = true
+    if (params.get('tlcritical') === '1') place.timelineCriticalPath = true
+    if (params.get('tlcascade') === '1') place.timelineCascade = true
+    if (params.get('tlweekdays') === '1') place.timelineWeekdays = true
+    const colourBy = params.get('tlcolor')
+    if (colourBy !== null && isTimelineColourBy(colourBy)) place.timelineColourBy = colourBy
+    const columns = params.get('tlcols')
+    if (columns !== null) {
+      const parsed = columns.split(',').filter(isTimelineColumn)
+      if (parsed.length > 0) place.timelineColumns = parsed
+    }
+    const open = params.getAll('tlopen')
+    const closed = params.getAll('tlclosed')
+    if (open.length > 0 || closed.length > 0) {
+      const groupState: Record<string, boolean> = {}
+      for (const id of open) if (id) groupState[id] = false
+      for (const id of closed) if (id) groupState[id] = true
+      if (Object.keys(groupState).length > 0) place.timelineGroupState = groupState
+    }
+    const order = [...new Set(params.getAll('tlorder').filter(Boolean))]
+    if (order.length > 0) place.timelineManualOrder = order
+  }
   // The Search view's query is a place, not a one-shot intention: back/forward and a shared link
   // must restore the words. On any other view `?q=` keeps its old meaning as an intention.
   if (view === 'search') {

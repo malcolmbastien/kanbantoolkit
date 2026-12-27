@@ -84,14 +84,14 @@ describe('the query a place writes', () => {
     )
   })
 
-  it('writes the Timeline’s zoom, but not the default, and only for the Timeline', () => {
-    expect(urlQuery(place({ view: 'timeline', zoom: 'wide' }))).toBe('?board=b-atlas&view=timeline&zoom=wide')
-    expect(urlQuery(place({ view: 'timeline', zoom: 'compact' }))).toBe('?board=b-atlas&view=timeline&zoom=compact')
+  it('writes the Timeline’s scale, but not the default, and only for the Timeline', () => {
+    expect(urlQuery(place({ view: 'timeline', scale: 'week' }))).toBe('?board=b-atlas&view=timeline&scale=week')
+    expect(urlQuery(place({ view: 'timeline', scale: 'year' }))).toBe('?board=b-atlas&view=timeline&scale=year')
     // The default is what a link without the parameter already means.
-    expect(urlQuery(place({ view: 'timeline', zoom: 'normal' }))).toBe('?board=b-atlas&view=timeline')
-    // A width means nothing on another view: one place, one URL.
-    expect(urlQuery(place({ zoom: 'wide' }))).toBe('?board=b-atlas')
-    expect(urlQuery(place({ view: 'dashboard', zoom: 'wide' }))).toBe('?board=b-atlas&view=dashboard')
+    expect(urlQuery(place({ view: 'timeline', scale: 'day' }))).toBe('?board=b-atlas&view=timeline')
+    // A scale means nothing on another view: one place, one URL.
+    expect(urlQuery(place({ scale: 'week' }))).toBe('?board=b-atlas')
+    expect(urlQuery(place({ view: 'dashboard', scale: 'week' }))).toBe('?board=b-atlas&view=dashboard')
   })
 
   it('writes the Search view’s query, and only for the Search view', () => {
@@ -131,8 +131,8 @@ describe('the query a place writes', () => {
       place({ view: 'flow' }),
       place({ view: 'flow', range: 4 }),
       place({ view: 'flow', range: 'all' }),
-      place({ view: 'timeline', zoom: 'compact' }),
-      place({ view: 'timeline', zoom: 'wide' }),
+      place({ view: 'timeline', scale: 'week' }),
+      place({ view: 'timeline', scale: 'year' }),
       place({ view: 'flow', flowId: 'f-support' }),
       place({ boardId: 'b-nova' }),
       place({ itemId: 'init-signup' }),
@@ -207,16 +207,112 @@ describe('the place a query names', () => {
     expect(placeFromQuery('?view=flow&sle-share=nonsense').serviceShare).toBeUndefined()
   })
 
-  it('reads a Timeline zoom, dropping the ones it does not know', () => {
-    expect(placeFromQuery('?board=b-atlas&view=timeline&zoom=wide')).toEqual({
+  it('reads a Timeline scale, dropping the ones it does not know and mapping old zoom links', () => {
+    expect(placeFromQuery('?board=b-atlas&view=timeline&scale=quarter')).toEqual({
       boardId: 'b-atlas',
       view: 'timeline',
-      zoom: 'wide',
+      scale: 'quarter',
     })
-    expect(placeFromQuery('?view=timeline&zoom=compact').zoom).toBe('compact')
-    expect(placeFromQuery('?view=timeline&zoom=year').zoom).toBeUndefined()
-    expect(placeFromQuery('?view=timeline&zoom=28').zoom).toBeUndefined()
-    expect(placeFromQuery('?view=timeline&zoom=').zoom).toBeUndefined()
+    expect(placeFromQuery('?view=timeline&scale=week').scale).toBe('week')
+    expect(placeFromQuery('?view=timeline&scale=year').scale).toBe('year')
+    expect(placeFromQuery('?view=timeline&scale=normal').scale).toBeUndefined()
+    expect(placeFromQuery('?view=timeline&scale=28').scale).toBeUndefined()
+    expect(placeFromQuery('?view=timeline&scale=').scale).toBeUndefined()
+    expect(placeFromQuery('?view=timeline&zoom=compact').scale).toBe('week')
+    expect(placeFromQuery('?view=timeline&zoom=wide').scale).toBe('day')
+    expect(placeFromQuery('?view=timeline&zoom=year').scale).toBeUndefined()
+  })
+
+  it('reads and writes timeline grouping, filters, columns and dependency visibility', () => {
+    const query = urlQuery(
+      place({
+        view: 'timeline',
+        scale: 'week',
+        timelineGrouping: 'stage',
+        timelineSort: 'title',
+        timelineQuery: 'invoice',
+        timelineOwnerId: 'u-1',
+        timelineBoard: 'Team Atlas',
+        timelineStage: 'inProgress',
+        timelinePriority: 'high',
+        timelineWarningsOnly: true,
+        timelineHideDone: true,
+        timelineShowDependencies: false,
+        timelineConflictsOnly: true,
+        timelineCriticalPath: true,
+        timelineCascade: true,
+        timelineWeekdays: true,
+        timelineColourBy: 'health',
+        timelineColumns: ['dates', 'owner'],
+        timelineGroupState: { 'init-billing': false, 'group:stage:s:done': true },
+        timelineManualOrder: ['st-a', 'st-b'],
+      }),
+    )
+    expect(query).toContain('scale=week')
+    expect(query).toContain('tlgroup=stage')
+    expect(query).toContain('tlsort=title')
+    expect(query).toContain('tlq=invoice')
+    expect(query).toContain('tlowner=u-1')
+    expect(query).toContain('tlboard=Team+Atlas')
+    expect(query).toContain('tlstage=inProgress')
+    expect(query).toContain('tlpriority=high')
+    expect(query).toContain('tlwarn=1')
+    expect(query).toContain('tldone=1')
+    expect(query).toContain('tldeps=off')
+    expect(query).toContain('tlconflict=1')
+    expect(query).toContain('tlcritical=1')
+    expect(query).toContain('tlcascade=1')
+    expect(query).toContain('tlweekdays=1')
+    expect(query).toContain('tlcolor=health')
+    expect(query).toContain('tlcols=dates%2Cowner')
+    expect(query).toContain('tlclosed=group%3Astage%3As%3Adone')
+    expect(query).toContain('tlopen=init-billing')
+    expect(query).toContain('tlorder=st-a&tlorder=st-b')
+    const back = placeFromQuery(query)
+    expect(back).toMatchObject({
+      view: 'timeline',
+      scale: 'week',
+      timelineGrouping: 'stage',
+      timelineSort: 'title',
+      timelineQuery: 'invoice',
+      timelineOwnerId: 'u-1',
+      timelineBoard: 'Team Atlas',
+      timelineStage: 'inProgress',
+      timelinePriority: 'high',
+      timelineWarningsOnly: true,
+      timelineHideDone: true,
+      timelineShowDependencies: false,
+      timelineConflictsOnly: true,
+      timelineCriticalPath: true,
+      timelineCascade: true,
+      timelineWeekdays: true,
+      timelineColourBy: 'health',
+      timelineColumns: ['dates', 'owner'],
+      timelineGroupState: { 'init-billing': false, 'group:stage:s:done': true },
+      timelineManualOrder: ['st-a', 'st-b'],
+    })
+    // Defaults stay out of the URL; junk values are dropped.
+    expect(
+      urlQuery(
+        place({
+          view: 'timeline',
+          timelineGrouping: 'hierarchy',
+          timelineSort: 'start',
+          timelineShowDependencies: true,
+          timelineConflictsOnly: false,
+          timelineCriticalPath: false,
+          timelineCascade: false,
+          timelineWeekdays: false,
+          timelineColourBy: 'stage',
+        }),
+      ),
+    ).toBe(
+      '?board=b-atlas&view=timeline',
+    )
+    expect(placeFromQuery('?view=timeline&tlgroup=nope&tlsort=nope&tlstage=nope&tlpriority=nope&tldeps=1&tlcolor=nope&tlcols=nope&tlclosed=&tlopen=')).toMatchObject({
+      view: 'timeline',
+    })
+    expect(placeFromQuery('?view=timeline&tlgroup=nope').timelineGrouping).toBeUndefined()
   })
 
   it('accepts the store’s older word for the Flow view', () => {
@@ -280,7 +376,7 @@ describe('a place survives the round trip', () => {
       expect(back.boardId).toBe(p.boardId)
       expect(back.view).toBe(p.view)
       expect(back.itemId ?? null).toBe(p.itemId)
-      if (p.view === 'timeline') expect(back.zoom ?? 'normal').toBe(p.zoom ?? 'normal')
+      if (p.view === 'timeline') expect(back.scale ?? 'day').toBe(p.scale ?? 'day')
       if (p.view === 'search') expect(back.q ?? '').toBe(p.q ?? '')
     }
   })

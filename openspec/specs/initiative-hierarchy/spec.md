@@ -599,7 +599,7 @@ The focused detail panel SHALL list each mapped initiative as its own stage-orde
 Progress, Not Started, Backlog, Done; mapped order within a stage), with no status-group headings
 and aligned columns (badge, title, origin, bar, percentage, status, assignee) at wide widths. Each
 row shows its single-line badge, title, origin, bounded bar and percentage, derived status and
-assignee; expanding it shows its **Issues with warnings** and links.
+assignee; expanding it shows its warnings and links.
 
 #### Scenario: Reading mapped initiatives across stages
 
@@ -618,7 +618,7 @@ assignee; expanding it shows its **Issues with warnings** and links.
 
 - **WHEN** an initiative carries health warnings
 - **THEN** its row's derived status reads **N warnings** in the risk or watch tone
-- **AND** N matches the warning findings shown when the row expands: each specific warning issue plus each general finding
+- **AND** N matches the warning findings shown when the row expands: own warnings, specific warning issues and subtree findings
 
 #### Scenario: A quiet on-track initiative
 
@@ -634,17 +634,19 @@ assignee; expanding it shows its **Issues with warnings** and links.
 #### Scenario: Expanding a rolled-up initiative
 
 - **WHEN** a person clicks an initiative row or its chevron
-- **THEN** the row expands under the heading **Issues with warnings** with the specific issues named by health rules
+- **THEN** the row expands under its non-empty warning sections: **Initiative warnings**, **Work below with warnings** and **General warnings**
 - **AND** the expanded header does not repeat the initiative's own band or board origin
-- **AND** no done-of-total count appears beside the heading
+- **AND** no done-of-total count appears beside the headings
 - **AND** each specific issue shows its warning labels, its title, its board origin and an **Open in board** link
 - **AND** findings that name no specific issue stay as summary lines
 - **AND** clicking the row or chevron again collapses it
 
 #### Scenario: A quiet initiative has no rolled-up issues
 
-- **WHEN** a person expands an initiative with no health findings
-- **THEN** the rollup says **No issues with warnings.**
+- **WHEN** a person reads an initiative with no health findings
+- **THEN** its row draws no expand chevron and opens no rollup
+- **AND** no **No issues with warnings.** filler message is drawn
+- **AND** its row keeps its derived quiet status
 
 #### Scenario: Opening a mapped initiative
 
@@ -663,9 +665,9 @@ assignee; expanding it shows its **Issues with warnings** and links.
 
 The Objectives rail SHALL carry each objective's health pill, segmented stage progress bar
 (`done/in-progress/not-started/backlog`), `percent% · done/total done` and initiative count. The
-focused objective detail SHALL lead with static information — a **Description** heading above the
-paragraph when a description exists, then inline **Key results** — then mapped initiatives; it
-SHALL NOT repeat Health or Progress cards or draw a warning callout.
+focused detail SHALL lead with static information as cards — Description with Show more for long
+text and Key results with statement tiles — then mapped initiatives; it SHALL NOT repeat Health or
+Progress cards or draw a warning callout.
 
 #### Scenario: Card reading matches the rail
 
@@ -676,14 +678,26 @@ SHALL NOT repeat Health or Progress cards or draw a warning callout.
 #### Scenario: Static information leads the focused detail
 
 - **WHEN** a person reads a focused objective detail with description and key results
-- **THEN** a **Description** heading appears above the description paragraph
-- **AND** the **Key results** label and inline statements follow, above the mapped initiatives
-- **AND** no Health tile, Progress card or warning callout sits between them and the mapped initiatives
+- **THEN** the Description and Key results cards sit side by side with equal height
+- **AND** the Description card shows a Show more toggle when long and toggles to Show less
+- **AND** Key results shows statement tiles with trailing `%` or `pp` targets as badges, without a counter or period-target label
 
 #### Scenario: An objective without a description
 
-- **WHEN** an objective has no description
-- **THEN** no Description heading is drawn in its focused detail
+- **WHEN** an objective has key results but no description
+- **THEN** the Key results card spans the full static width with statements tiled horizontally
+- **AND** no Description card is drawn
+
+#### Scenario: Only description exists
+
+- **WHEN** an objective has a description but no key results
+- **THEN** the Description card spans the full static width and no Key results card is drawn
+
+#### Scenario: Neither description nor key results exists
+
+- **WHEN** an objective has neither description nor key results
+- **THEN** no static cards or empty placeholder are drawn
+- **AND** mapped initiatives still follow directly
 
 #### Scenario: At-risk work is explained on the card
 
@@ -701,7 +715,7 @@ SHALL NOT repeat Health or Progress cards or draw a warning callout.
 #### Scenario: An objective card is a mini dashboard
 
 - **WHEN** a person reads a selected objective's detail panel on a wide portfolio board
-- **THEN** the static information leads, then the mapped initiative rows and mapping picker
+- **THEN** the static cards lead, then the mapped initiative rows and mapping picker
 - **AND** no Health tile, detailed Progress card or warning callout is drawn
 
 ### Requirement: Edit objectives edits in place without an objective status
@@ -761,24 +775,24 @@ item's placements and cells.
 - **WHEN** a person opens the Relationships tab for an item
 - **THEN** no On these boards heading or placement list is drawn
 
-### Requirement: Issues with warnings rows align and stay compact
+### Requirement: Work below with warnings rows align and stay compact
 
-Expanded **Issues with warnings** rows SHALL align their warning labels, issue titles, board
-origins and **Open in board** links in columns at wide widths, independent of how many warning
-labels an issue carries, and SHALL stay compact rather than stretching each row vertically. The
-card's type SHALL be a step larger than surrounding micro meta: body-size heading and general
-findings, meta-size chips, origins and action links, and body-size issue titles.
+Expanded **Work below with warnings** rows SHALL align warning labels, issue titles, board origins
+and **Open in board** links in columns independent of warning count, and stay compact. At container
+widths of at least 56rem the board-origin column SHALL align with the larger table's board-origin
+column and carry the same board icon, and **Open in board** SHALL end at the right edge. Headings
+and issue titles SHALL be body size; chips, origins and action links SHALL be meta size.
 
 #### Scenario: Reading several warning issue rows
 
-- **WHEN** a person expands an initiative whose specific issues carry different numbers of warning labels
-- **THEN** every issue title starts at the same left edge, and the board origin and Open in board columns end at the same right edge
+- **WHEN** a person expands an initiative whose issues carry different numbers of warning labels
+- **THEN** issue titles share a left edge, the board origin column matches the mapped initiative table's board-origin column, and Open in board links end at the same right edge
 - **AND** each issue row stays one compact line
 
 #### Scenario: Reading the warning card type
 
-- **WHEN** a person reads the expanded Issues with warnings card
-- **THEN** issue titles and the heading read at body size, and warning chips, board origins and Open in board links read at meta size
+- **WHEN** a person reads the expanded Work below with warnings card
+- **THEN** issue titles and headings read at body size, and chips, origins and action links read at meta size
 
 ### Requirement: Portfolio board typography uses weight and size hierarchy
 
@@ -846,13 +860,13 @@ button and an issue's **Open in board** link SHALL navigate to the item's origin
 
 ### Requirement: Warning issue titles stay whole in narrow containers
 
-The **Issues with warnings** card SHALL enable its aligned issue-row grid only when the card itself
-is at least `44rem` wide. In a narrower container, issue rows SHALL wrap and the issue title SHALL
-wrap whole rather than clipping.
+The **Work below with warnings** card SHALL enable its aligned issue-row grid only when the card
+itself is at least `44rem` wide. In a narrower container, issue rows SHALL wrap and the issue title
+SHALL wrap whole rather than clipping.
 
 #### Scenario: A narrower warning card container
 
-- **WHEN** a person views the expanded Issues with warnings card in a container narrower than `44rem`
+- **WHEN** a person views the expanded Work below with warnings card in a container narrower than `44rem`
 - **THEN** the issue row switches to the wrapping layout
 - **AND** the issue title stays whole without being clipped
 
@@ -874,3 +888,42 @@ Rail entries stay quiet compact cards, and Edit objectives fields keep plain for
 - **WHEN** a writer opens Edit objectives
 - **THEN** the period summary keeps its uniform border with no top cap
 - **AND** the objective fields show plain form chrome with no card header
+
+### Requirement: Initiative warnings read separately from connected issue warnings
+
+The expanded warning rollup SHALL split findings into **Initiative warnings** for warnings on the
+initiative itself, **Work below with warnings** for specific connected cards, and **General
+warnings** for subtree findings that name no issue. Each section SHALL appear only when it has
+findings, and the row's warning count SHALL sum all three. All three headings SHALL use the same
+normal-case body-size bold style.
+
+#### Scenario: An initiative with its own warning and connected issues
+
+- **WHEN** an initiative has both an own warning and specific connected issues
+- **THEN** Initiative warnings shows the own warning above Work below with warnings
+- **AND** the own warning is not repeated in the connected issue list
+- **AND** the row's warning count matches all findings shown
+
+#### Scenario: Reading a whole-subtree finding
+
+- **WHEN** a person expands an initiative whose only remaining finding names no specific issue
+- **THEN** **General warnings** shows the finding as a summary line
+- **AND** its heading is normal case at the same body size as the other warning headings
+
+### Requirement: Portfolio open-in-board actions open the item on its home board
+
+The mapped initiative's board-origin button and an issue's **Open in board** action SHALL open
+the item on its origin board: navigate to that board and open the item in its drawer there. The
+portfolio board itself SHALL still render no card drawer, and item titles on it SHALL remain
+read-only in place.
+
+#### Scenario: Opening a mapped initiative
+
+- **WHEN** a person chooses a mapped initiative's board-origin button on a portfolio board
+- **THEN** the initiative's home board opens
+- **AND** the initiative's drawer is open there showing that initiative
+
+#### Scenario: Opening a warning issue
+
+- **WHEN** a person chooses **Open in board** on a warning issue in the expanded rollup
+- **THEN** the issue's home board opens with that issue's drawer open

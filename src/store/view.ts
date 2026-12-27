@@ -8,7 +8,8 @@
 import { NO_FILTERS } from '@/domain/filters'
 import { DEFAULT_FLOW_WINDOW } from '@/domain/flowWindow'
 import { DEFAULT_PLANNING_WINDOW } from '@/domain/planningWindow'
-import { DEFAULT_TIMELINE_ZOOM } from '@/domain/timelineZoom'
+import { DEFAULT_TIMELINE_SCALE } from '@/domain/timelineScale'
+import { DEFAULT_TIMELINE_COLUMNS, EMPTY_TIMELINE_FILTERS } from '@/domain/timelineFilter'
 import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE } from '@/lib/url'
 import type { InboxState, ViewState } from '../store'
 
@@ -47,7 +48,19 @@ export const initialView: ViewState = {
   boardDensity: {},
   connectionsOn: {},
   connectionScopeId: null,
-  timelineZoom: DEFAULT_TIMELINE_ZOOM,
+  timelineScale: DEFAULT_TIMELINE_SCALE,
+  timelineFilters: EMPTY_TIMELINE_FILTERS,
+  timelineGrouping: 'hierarchy',
+  timelineSort: 'start',
+  timelineShowDependencies: true,
+  timelineConflictsOnly: false,
+  timelineCriticalPath: false,
+  timelineCascade: false,
+  timelineWeekdays: false,
+  timelineColourBy: 'stage',
+  timelineColumns: DEFAULT_TIMELINE_COLUMNS,
+  timelineGroupState: {},
+  timelineManualOrder: [],
   recentItemIds: [],
   favouriteBoardIds: [],
   recentBoards: [],

@@ -39,6 +39,9 @@ flow of its own: the work belongs to the team that does it.
 
 A program answers what a single team cannot: which initiatives are moving, which are blocked or
 waiting, which teams depend on each other, and how another team's chosen cards flow is running.
+Its **Connections** lens draws strings between every card the surface renders, including its own
+initiatives and the cards in linked workflows, so cross-board dependencies and hierarchy are read
+in one place without leaving the program.
 
 **Link a workflow** opens a two-step picker: choose the board whose workflow to read, then choose
 one of that board's workflows still available to link. A back control returns to the board list.
@@ -46,8 +49,8 @@ one of that board's workflows still available to link. A back control returns to
 On the **Dashboard**, the Initiatives table is the program's own tracked work; **Needs attention**
 reads the initiatives from the boards it links, names the board that carries each one, and opens that
 board when a row is chosen. In place of a cards-flow reading, **Linked work** summarises each linked
-board: its initiatives by derived status, how many are open, and how many need attention. Choosing a
-card opens that board. An initiative row shows its board's **Kind** where one is set; the generic
+board: its initiatives by derived status and how many are open. Choosing a card opens that board. An
+initiative row shows its board's **Kind** where one is set; the generic
 **Initiative** type is not repeated.
 
 On **Planning**, a program board reads the delivery history and forecasts of its own initiatives,
@@ -69,7 +72,21 @@ carries it. An initiative with work below it also shows a dashed child range —
 descendant's start to its latest descendant's end; when the initiative has no dates of its own, that
 derived range is its bar. A due date is a rose diamond on the row, separate from the target window.
 Work with neither a target date nor a due date is counted on the lane rather than given an invented
-day, and a top-level initiative with no dated work at all stays in the unscheduled tray.
+day, and a top-level initiative with no dated work at all stays in the unscheduled tray. The
+timeline can switch semantic scales (Day/Week/Month/Quarter/Year) or Fit the whole span, use Expand all and Collapse all to open or fold every group chevron, filters
+its rows by search, board, owner, stage, priority, warnings and done state with matching counts,
+groups by hierarchy, board, owner, stage or priority, sorts within groups including manual row
+order with buttons, keyboard and a drag grip, toggles label columns, colours bars by
+stage, health, owner or board with a legend, saves view readings in this browser and draws
+dependency lines between visible bars — red when target dates overlap, with a conflicts-only
+filter and notices for collapsed or off-screen endpoints — and, with write permission, edits
+dates by dragging bars, edges, milestones, due markers or unscheduled work, by a small date editor
+with undo/redo, shift-click selection, keyboard nudging and dependency authoring from a bar
+handle. An optional critical-path lens draws float for non-critical bars, an opt-in cascade
+previews and moves unstarted dependents while leaving started/done work as conflicts, and an
+exclude-weekends option counts working days without hiding the calendar. The complete
+reading is in the URL, **Copy link** copies it and **Export CSV** downloads the filtered visible
+columns. A single-day target is labelled as a milestone.
 
 An initiatives linked band is **read-only** in place: it is a rollup of that board's initiatives, and
 the band says so at its header. To move an initiative or change its details, use **Open board**. The
@@ -215,24 +232,28 @@ title and health pill, a full-width segmented progress bar, then `9% · 1/11 don
 bordered **N Initiatives** count pill; adding objectives lengthens the rail without stretching
 neighbours. Choosing a rail item focuses the detail panel on the right. The rail carries the
 objective's health and progress reading, so the focused detail does not repeat it as Health and
-Progress tiles or a detailed Progress card: it leads with the objective's static information — a
-**Description** heading above the paragraph when one exists, then inline **Key results** — then the
-mapped initiatives as one row per
+Progress tiles or a detailed Progress card: it leads with the objective's static information as
+**Description** and **Key results** cards — side by side when both exist, full-width when only
+one does, and absent when neither does; key results carry a tile per statement with any trailing
+target shown as a badge — then the mapped initiatives as one row per
 initiative, each with its own stage badge, board origin, progress bar and percentage, derived
-status (a warning count matching the specific issues and general findings shown when expanded, on
-schedule, scheduled, in backlog, unassigned or completed on a day) and assignee faces. On wide
-windows each row aligns its stage badge, title, board origin, progress bar, percentage, status and
-avatar into columns across initiatives; on narrow windows the facts wrap inside the row. Stage
-badges stay on one line, and a quiet on-track initiative reads **On schedule** without a zero
-count. Clicking
-a row or its chevron expands **Issues with warnings** with the specific issues named by health
-rules — compact rows at a larger type step, whose warning labels, issue title, board origin and
-**Open in board** link line up in columns when the panel is wide enough, and wrap whole when the
-panel narrows — plus any whole-subtree findings that name no single issue, without repeating the
-initiative's own board origin; a quiet initiative says **No issues with warnings.** The portfolio
+status (a warning count matching the own warnings, specific issues and subtree findings shown when
+expanded, on schedule, scheduled, in backlog, unassigned or completed on a day) and assignee faces.
+On wide windows each row aligns its stage badge, title, board origin, progress bar, percentage,
+status and avatar into columns across initiatives; on narrow windows the facts wrap inside the
+row. Stage badges stay on one line, and a quiet on-track initiative reads **On schedule** without a
+zero count or an expand control. Only an initiative with warnings draws a chevron and expands:
+**Initiative warnings** lists warnings on the initiative itself (its own blocker or dates) as
+warning rows; **Work below with warnings** lists the specific connected cards named by health rules
+in compact rows at a larger type step, whose warning labels, issue title, board origin and **Open in
+board** link line up in columns when the panel is wide enough, with the board-origin column lined
+up with the mapped initiatives' board-origin column, and wrap whole when it narrows;
+**General warnings** lists whole-subtree findings that name no single issue. Each section appears
+only when it has findings, and a quiet initiative shows no rollup or filler message. The portfolio
 board opens no card side drawer: initiative and issue titles are read in place, right-clicking
 keeps the card context menu available, and the board-origin link beside a mapped initiative (or
-**Open in board** on an issue) takes the reader to that item's own board if they choose to leave.
+**Open in board** on an issue) opens that item on its own board, with its drawer already open, if
+they choose to leave.
 On narrow windows the rail sits above the focused panel. The focused detail panel and the period
 summary carry no top accent cap, just their tinted header/body inside a uniform 1px border rather
 than an older left-edge accent border; rail entries stay quiet compact cards. The editing objective's fields are plain form fields without card chrome. The four health

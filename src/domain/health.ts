@@ -3,6 +3,7 @@ import { buildBoardModel, type BoardModel } from './boardModel'
 import type { Item } from './types'
 import { isOverdue, parseDay, STALE_AFTER_DAYS } from './filters'
 import { dueBeforeTargetWarning, dueDay, dueState, lateStartDay } from './due'
+import { quoted, waitsOnPhrase, type WarningReference } from './warningText'
 
 /**
  * Initiative health: the signals that say an initiative is in trouble, derived and never stored.
@@ -16,10 +17,11 @@ import { dueBeforeTargetWarning, dueDay, dueState, lateStartDay } from './due'
  *
  * The flags below the initiative (`blocked`, `waiting`, `discarded`, `stale`, `unowned`,
  * `lateStart`, `outlasted`, `uncommitted`) and the warnings about the initiative itself
- * (`ownBlocked`, `ownOverdue`, `ownDueSoon`, `ownLateStart`, `ownDueBeforeTarget`,
- * `ownDependents`) are one list, so the side drawer's warning section and the dashboard's Health
- * column cannot tell two stories. A no-work initiative raises no rollup finding, but its own
- * dates, blocker and promises still speak.
+ * (`ownBlocked`, `ownOverdue`, `ownDueSoon`, `ownLateStart`, `ownDueBeforeTarget`) are one list, so
+ * the side drawer's warning section and the dashboard's Health column cannot tell two stories. A
+ * no-work initiative raises no rollup finding, but its own dates, blocker and promises still
+ * speak. Items that depend on an initiative are a reading of those dependents, not a warning on
+ * the initiative itself.
  */
 
 export type HealthFlag =
@@ -36,7 +38,6 @@ export type HealthFlag =
   | 'ownDueSoon'
   | 'ownLateStart'
   | 'ownDueBeforeTarget'
-  | 'ownDependents'
 
 /** Whether a flag is a warning about the initiative itself rather than the work below it. */
 export const isOwnHealthFlag = (flag: HealthFlag): boolean => flag.startsWith('own')
@@ -48,6 +49,8 @@ export interface HealthFlagInfo {
   /** Why the rule raised it, in the rule's own words — the badge's title. */
   why: string
   tone: 'risk' | 'watch'
+  /** Items named in the reason, so a surface can open them directly. */
+  refs?: WarningReference[]
   /**
    * The items the rule found, where it found particular ones — what a surface needs to take a
    * reader *to* the work rather than only tell them it exists.
@@ -69,7 +72,6 @@ export interface InitiativeHealth {
 }
 
 const DAY_MS = 86_400_000
-const plural = (n: number) => (n === 1 ? '' : 's')
 
 /**
  * The health of one initiative, as the rules find it.
@@ -93,6 +95,13 @@ export function initiativeHealth(
   const flags: HealthFlagInfo[] = []
   const stageOf = (childId: string) => model.stage.get(childId)
   const openDependenciesOf = (childId: string) => model.openDependencies.get(childId)?.size ?? 0
+  const blockerRefsOf = (childId: string): WarningReference[] =>
+    [...(model.openDependencies.get(childId) ?? [])].map((depId) => ({
+      id: depId,
+      title: model.itemsById.get(depId)?.title ?? depId,
+    }))
+  const blockerTitlesOf = (childId: string): string[] => blockerRefsOf(childId).map((ref) => ref.title)
+  const refOf = (entry: Item): WarningReference => ({ id: entry.id, title: entry.title })
 
   // A hard stop, and the one signal that is a person's own word rather than a derivation.
   const blocked = open.filter((child) => child.blocked === true)
@@ -100,8 +109,14 @@ export function initiativeHealth(
     flags.push({
       flag: 'blocked',
       label: `${blocked.length} blocked`,
-      why: `${blocked.length} card${plural(blocked.length)} below ${blocked.length === 1 ? 'is' : 'are'} explicitly blocked`,
+      why:
+        blocked.length === 1
+          ? blocked[0].blockedReason
+            ? `${quoted(blocked[0].title)} below is blocked — ${blocked[0].blockedReason}`
+            : `${quoted(blocked[0].title)} below is explicitly blocked`
+          : `${blocked.length} cards below are explicitly blocked`,
       tone: 'risk',
+      ...(blocked.length === 1 ? { refs: [refOf(blocked[0])] } : {}),
       items: blocked.map((i) => i.id),
     })
   }
@@ -112,8 +127,14 @@ export function initiativeHealth(
     flags.push({
       flag: 'waiting',
       label: `${waiting.length} waiting`,
-      why: `${waiting.length} card${plural(waiting.length)} below ${waiting.length === 1 ? 'waits' : 'wait'} on work that is not done`,
+      why:
+        waiting.length === 1
+          ? `${quoted(waiting[0].title)} below ${waitsOnPhrase(blockerTitlesOf(waiting[0].id))}`
+          : `${waiting.length} cards below wait on work that is not done`,
       tone: 'risk',
+      ...(waiting.length === 1
+        ? { refs: [refOf(waiting[0]), ...blockerRefsOf(waiting[0].id)] }
+        : {}),
       items: waiting.map((i) => i.id),
     })
   }
@@ -149,8 +170,12 @@ export function initiativeHealth(
     flags.push({
       flag: 'discarded',
       label: `${discarded.length} discarded`,
-      why: `${discarded.length} item${plural(discarded.length)} below ${discarded.length === 1 ? 'was' : 'were'} discarded and ${discarded.length === 1 ? 'is' : 'are'} not counted in progress`,
+      why:
+        discarded.length === 1
+          ? `${quoted(discarded[0].title)} below was discarded and is not counted in progress`
+          : `${discarded.length} items below were discarded and are not counted in progress`,
       tone: 'watch',
+      ...(discarded.length === 1 ? { refs: [refOf(discarded[0])] } : {}),
       items: discarded.map((i) => i.id),
     })
   }
@@ -176,8 +201,12 @@ export function initiativeHealth(
     flags.push({
       flag: 'unowned',
       label: `${unowned.length} unowned`,
-      why: `${unowned.length} card${plural(unowned.length)} in progress below ${unowned.length === 1 ? 'has' : 'have'} no owner`,
+      why:
+        unowned.length === 1
+          ? `${quoted(unowned[0].title)} below is in progress with no owner`
+          : `${unowned.length} cards in progress below have no owner`,
       tone: 'watch',
+      ...(unowned.length === 1 ? { refs: [refOf(unowned[0])] } : {}),
       items: unowned.map((i) => i.id),
     })
   }
@@ -212,18 +241,6 @@ export function initiativeHealth(
     if (early) {
       flags.push({ flag: 'ownDueBeforeTarget', label: early.label, why: early.why, tone: early.tone })
     }
-    const dependentIds = (model.dependentsOf.get(id) ?? []).filter((dependentId) =>
-      Boolean(model.itemsById.get(dependentId)),
-    )
-    if (dependentIds.length > 0) {
-      flags.push({
-        flag: 'ownDependents',
-        label: `${dependentIds.length} depend${dependentIds.length === 1 ? 's' : ''} on it`,
-        why: `${dependentIds.length} item${plural(dependentIds.length)} ${dependentIds.length === 1 ? 'depends' : 'depend'} on this — if it slips, they are blocked`,
-        tone: 'watch',
-        items: [...dependentIds],
-      })
-    }
   }
 
   // A plan that slipped before the work began: a leaf's target start passed while its derived
@@ -235,8 +252,12 @@ export function initiativeHealth(
     flags.push({
       flag: 'lateStart',
       label: late.length === 1 ? '1 late start' : `${late.length} late starts`,
-      why: `${late.length} card${plural(late.length)} below ${late.length === 1 ? 'is' : 'are'} past a planned start that has not begun`,
+      why:
+        late.length === 1
+          ? `${quoted(late[0].title)} below is past a planned start${late[0].targetStartDate ? ` (${dueDay(late[0].targetStartDate)})` : ''} that has not begun`
+          : `${late.length} cards below are past a planned start that has not begun`,
       tone: 'watch',
+      ...(late.length === 1 ? { refs: [refOf(late[0])] } : {}),
       items: late.map((i) => i.id),
     })
   }
@@ -255,8 +276,12 @@ export function initiativeHealth(
       flags.push({
         flag: 'outlasted',
         label: `${later.length} ending later`,
-        why: `${later.length} card${plural(later.length)} below ${later.length === 1 ? 'is' : 'are'} planned to end after this initiative`,
+        why:
+          later.length === 1
+            ? `${quoted(later[0].title)} below is planned to end after this initiative`
+            : `${later.length} cards below are planned to end after this initiative`,
         tone: 'watch',
+        ...(later.length === 1 ? { refs: [refOf(later[0])] } : {}),
         items: later.map((i) => i.id),
       })
     }
@@ -270,8 +295,12 @@ export function initiativeHealth(
     flags.push({
       flag: 'uncommitted',
       label: `${backlog.length} backlog`,
-      why: `${backlog.length} card${plural(backlog.length)} below ${backlog.length === 1 ? 'is' : 'are'} still in Backlog while this initiative is committed`,
+      why:
+        backlog.length === 1
+          ? `${quoted(backlog[0].title)} below is still in Backlog while this initiative is committed`
+          : `${backlog.length} cards below are still in Backlog while this initiative is committed`,
       tone: 'watch',
+      ...(backlog.length === 1 ? { refs: [refOf(backlog[0])] } : {}),
       items: backlog.map((i) => i.id),
     })
   }

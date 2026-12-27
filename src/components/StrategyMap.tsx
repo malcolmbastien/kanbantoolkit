@@ -7,6 +7,7 @@ import { STAGE_LABELS } from '@/domain/lanes'
 import { initiativeWarningReading, objectiveInitiativeRows, objectiveInitiativeStatus, periodPortfolioSummary, portfolioHeatmap, type ObjectiveInitiativeRow } from '@/domain/portfolio'
 import { lineageOf, okrCoverage, type Graph } from '@/domain/derive'
 import { focusPeriod, periodById, periodProgress, periodRank, periodsInOrder } from '@/domain/periods'
+import { splitKeyResultTitle } from '@/domain/keyResultDisplay'
 import { stageChip } from '@/lib/colors'
 import { BAND_STYLES } from './BandBadge'
 import { PersonAvatar } from './PersonAvatar'
@@ -92,6 +93,7 @@ export function StrategyMap({
   const [krDraft, setKrDraft] = useState<Record<string, string>>({})
   const [selectedObjectiveId, setSelectedObjectiveId] = useState<string | undefined>(() => useStore.getState().objectiveFocusId)
   const [expandedInitiativeIds, setExpandedInitiativeIds] = useState<ReadonlySet<string>>(new Set())
+  const [expandedDescriptions, setExpandedDescriptions] = useState<ReadonlySet<string>>(new Set())
   // The draft belongs to Edit objectives only; reading mode stays on the live workspace and
   // never previews unsaved edits.
   const draft = editing ? objectiveDraft : null
@@ -212,9 +214,11 @@ export function StrategyMap({
     })
   }
 
-  const openIssueInBoard = (itemId: string) => {
+  const openItemInBoard = (itemId: string) => {
     const origin = originOf(itemId)
-    if (origin) selectBoard(origin.id)
+    if (!origin) return
+    selectBoard(origin.id)
+    useStore.getState().openItem(itemId, origin.id)
   }
 
   /** The board an initiative is carried by, and its band label, for origin and the picker. */
@@ -284,8 +288,21 @@ export function StrategyMap({
     )
   }
 
+  const toggleDescription = (id: string) => {
+    setExpandedDescriptions((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
   const objectiveGroup = (o: Objective) => {
     const krs = keyResults.filter((k) => k.objectiveId === o.id)
+    const description = o.description?.trim() ?? ''
+    const hasDescription = description.length > 0
+    const descriptionExpanded = expandedDescriptions.has(o.id)
+    const descriptionLong = description.length > 140
     const peers = ordered.filter((peer) => peer.periodId === o.periodId)
     const peerIndex = peers.findIndex((peer) => peer.id === o.id)
     const periodIndex = orderedPeriods.findIndex((period) => period.id === o.periodId)
@@ -479,6 +496,8 @@ export function StrategyMap({
       const OriginIcon = bandStyle?.icon
       const expanded = expandedInitiativeIds.has(item.id)
       const warningReading = initiativeWarningReading(health, itemById)
+      const hasWarnings =
+        warningReading.own.length + warningReading.issues.length + warningReading.general.length > 0
       const assignees = (item.assignees ?? []).map((id) => users.find((user) => user.id === id))
       const statusText =
         row.state === 'completed' && row.completedAt !== undefined
@@ -507,26 +526,35 @@ export function StrategyMap({
           className="bg-surface"
         >
           <div
-            onClick={() => toggleInitiativeExpanded(item.id)}
+            onClick={() => {
+              if (hasWarnings) toggleInitiativeExpanded(item.id)
+            }}
             onContextMenu={(event) => {
               event.preventDefault()
               event.stopPropagation()
               openCardMenu(item.id, event.clientX, event.clientY, boardId)
             }}
-            className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 transition hover:bg-slate-50 lg:grid lg:grid-cols-[1.25rem_6.5rem_minmax(0,1fr)_8.5rem_3.5rem_2.25rem_8.5rem_2.5rem] lg:flex-nowrap lg:items-center lg:gap-x-1.5 lg:gap-y-0"
+            className={cn(
+              'flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 transition lg:grid lg:grid-cols-[1.25rem_6.5rem_minmax(0,1fr)_8.5rem_3.5rem_2.25rem_8.5rem_2.5rem] lg:flex-nowrap lg:items-center lg:gap-x-1.5 lg:gap-y-0',
+              hasWarnings && 'cursor-pointer hover:bg-slate-50',
+            )}
           >
-            <button
-              type="button"
-              aria-expanded={expanded}
-              aria-label={`${expanded ? 'Collapse' : 'Expand'} issues with warnings for ${item.title}`}
-              onClick={(event) => {
-                event.stopPropagation()
-                toggleInitiativeExpanded(item.id)
-              }}
-              className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-            >
-              <ChevronRight size={14} aria-hidden className={cn('transition-transform', expanded && 'rotate-90')} />
-            </button>
+            {hasWarnings ? (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-label={`${expanded ? 'Collapse' : 'Expand'} warnings for ${item.title}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  toggleInitiativeExpanded(item.id)
+                }}
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <ChevronRight size={14} aria-hidden className={cn('transition-transform', expanded && 'rotate-90')} />
+              </button>
+            ) : (
+              <span aria-hidden="true" className="h-6 w-6 shrink-0" />
+            )}
             <span
               data-inspector-stage-badge
               className={cn('shrink-0 whitespace-nowrap rounded-md px-1.5 py-px text-micro font-bold uppercase tracking-wide ring-1 lg:justify-self-start', stageChip(stage))}
@@ -547,10 +575,10 @@ export function StrategyMap({
                 data-open-in-board={item.id}
                 onClick={(event) => {
                   event.stopPropagation()
-                  openIssueInBoard(item.id)
+                  openItemInBoard(item.id)
                 }}
-                title={`Open ${item.title} on ${origin.name}`}
-                aria-label={`Open ${item.title} on ${origin.name}`}
+                title={`Open ${item.title} in ${origin.name}`}
+                aria-label={`Open ${item.title} in ${origin.name}`}
                 className="inline-flex min-w-0 max-w-36 shrink cursor-pointer items-center gap-1 rounded-md text-micro font-medium text-slate-600 transition hover:text-indigo-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 pointer-coarse:min-h-6 lg:w-full lg:max-w-none lg:justify-self-start"
               >
                 <OriginIcon size={11} aria-hidden className={cn('shrink-0', bandStyle.iconClass)} />
@@ -612,22 +640,48 @@ export function StrategyMap({
               </span>
             )}
           </div>
-          {expanded && (
-            <div data-inspector-rollup className={cn('@container mx-2.5 mb-1.5 rounded-lg border px-2 py-1.5', rollupTone)}>
-              <div className="text-body font-bold leading-tight text-slate-800">Issues with warnings</div>
-              {health.flags.length === 0 ? (
-                <p className="mt-1 text-body font-medium text-slate-600">No issues with warnings.</p>
-              ) : (
-                <div data-inspector-risks className="mt-1 space-y-1">
-                  {warningReading.issues.length > 0 && (
+          {expanded && hasWarnings && (
+            <div data-inspector-rollup className={cn('@container mx-1 mb-1.5 rounded-lg border px-[5px] py-1.5', rollupTone)}>
+              <div data-inspector-risks className="space-y-1.5">
+                {warningReading.own.length > 0 && (
+                  <section data-inspector-own-warnings className="space-y-1">
+                    <div className="text-body font-bold leading-tight text-slate-800">Initiative warnings</div>
+                    <ul data-inspector-own-risks className="space-y-0.5">
+                      {warningReading.own.map((warning) => (
+                        <li
+                          key={warning.flag}
+                          data-inspector-own-warning={warning.flag}
+                          title={warning.why}
+                          className={cn(
+                            'flex items-start gap-1.5 text-body font-medium leading-snug',
+                            warning.tone === 'risk' ? 'text-rose-800' : 'text-amber-800',
+                          )}
+                        >
+                          <TriangleAlert size={12} aria-hidden className="mt-0.5 shrink-0" />
+                          <span>
+                            <span className="font-bold">{warning.label}</span>
+                            <span> — {warning.why}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {warningReading.issues.length > 0 && (
+                  <section data-inspector-issue-section className="space-y-1">
+                    <div className="text-body font-bold leading-tight text-slate-800">Work below with warnings</div>
                     <ul data-inspector-issue-list className="space-y-0.5">
                       {warningReading.issues.map(({ item: issue, warnings }) => {
                         const issueOrigin = originOf(issue.id)
+                        const issueBandStyle = issueOrigin
+                          ? (BAND_STYLES[issueOrigin.bandKey] ?? BAND_STYLES.team)
+                          : undefined
+                        const IssueOriginIcon = issueBandStyle?.icon
                         return (
                           <li
                             key={issue.id}
                             data-inspector-issue={issue.id}
-                            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 @[44rem]:grid @[44rem]:grid-cols-[12rem_minmax(0,1fr)_8rem_8rem] @[44rem]:gap-x-3"
+                            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 @[44rem]:grid @[44rem]:grid-cols-[12rem_minmax(0,1fr)_8rem_8rem] @[44rem]:gap-x-3 @[56rem]:grid-cols-[12rem_minmax(0,1fr)_8.5rem_3.5rem_2.25rem_8.5rem_2.5rem] @[56rem]:gap-x-1.5"
                           >
                             <span className="flex min-w-0 flex-wrap items-center gap-1 @[44rem]:col-start-1 @[44rem]:row-start-1">
                               {warnings.map((warning) => (
@@ -665,19 +719,26 @@ export function StrategyMap({
                                 <span
                                   data-inspector-issue-origin={issue.id}
                                   title={issueOrigin.name}
-                                  className="shrink-0 text-meta font-medium text-slate-600 @[44rem]:col-start-3 @[44rem]:row-start-1 @[44rem]:w-full @[44rem]:truncate @[44rem]:text-right"
+                                  className="inline-flex min-w-0 shrink-0 items-center gap-1 text-meta font-medium text-slate-600 @[44rem]:col-start-3 @[44rem]:row-start-1 @[44rem]:w-full @[44rem]:justify-self-start"
                                 >
-                                  {issueOrigin.name}
+                                  {IssueOriginIcon && issueBandStyle && (
+                                    <IssueOriginIcon
+                                      size={11}
+                                      aria-hidden
+                                      className={cn('shrink-0', issueBandStyle.iconClass)}
+                                    />
+                                  )}
+                                  <span className="min-w-0 truncate">{issueOrigin.name}</span>
                                 </span>
                                 <button
                                   type="button"
                                   data-open-in-board={issue.id}
                                   onClick={(event) => {
                                     event.stopPropagation()
-                                    openIssueInBoard(issue.id)
+                                    openItemInBoard(issue.id)
                                   }}
                                   title={`Open ${issue.title} in ${issueOrigin.name}`}
-                                  className="inline-flex min-h-5 shrink-0 items-center gap-1 rounded-md px-1 text-meta font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-900 @[44rem]:col-start-4 @[44rem]:row-start-1 @[44rem]:justify-self-end"
+                                  className="inline-flex min-h-5 shrink-0 items-center gap-1 rounded-md px-1 text-meta font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-900 @[44rem]:col-start-4 @[44rem]:row-start-1 @[44rem]:justify-self-end @[56rem]:col-start-6 @[56rem]:col-end-8"
                                 >
                                   Open in board <ExternalLink size={12} aria-hidden />
                                 </button>
@@ -687,8 +748,11 @@ export function StrategyMap({
                         )
                       })}
                     </ul>
-                  )}
-                  {warningReading.general.length > 0 && (
+                  </section>
+                )}
+                {warningReading.general.length > 0 && (
+                  <section data-inspector-general-section className="space-y-1">
+                    <div className="text-body font-bold leading-tight text-slate-800">General warnings</div>
                     <ul data-inspector-general-risks className="space-y-0.5">
                       {warningReading.general.map((warning) => (
                         <li
@@ -713,9 +777,9 @@ export function StrategyMap({
                         </li>
                       ))}
                     </ul>
-                  )}
-                </div>
-              )}
+                  </section>
+                )}
+              </div>
             </div>
           )}
         </li>
@@ -739,29 +803,81 @@ export function StrategyMap({
         </div>
 
         <div className="flex flex-1 flex-col gap-2 p-3">
-          {(o.description || krs.length > 0) && (
-            <div data-objective-static className="space-y-2">
-              {o.description && (
-                <div className="space-y-1">
-                  <div className={cn(subLabel, 'mb-0')}>Description</div>
-                  <p className="whitespace-pre-line text-body font-medium leading-relaxed text-slate-700">{o.description}</p>
-                </div>
+          {(hasDescription || krs.length > 0) && (
+            <div
+              data-objective-static
+              className={cn(
+                'grid grid-cols-1 items-stretch gap-3',
+                hasDescription && krs.length > 0 && 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]',
+              )}
+            >
+              {hasDescription && (
+                <section
+                  data-objective-description-card
+                  className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={cn(subLabel, 'mb-0')}>Description</span>
+                    {descriptionLong && (
+                      <button
+                        type="button"
+                        data-description-toggle={o.id}
+                        aria-expanded={descriptionExpanded}
+                        onClick={() => toggleDescription(o.id)}
+                        className="tap -my-1 rounded px-1 text-meta font-medium text-indigo-700 transition hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
+                      >
+                        {descriptionExpanded ? 'Show less' : 'Show more'}
+                      </button>
+                    )}
+                  </div>
+                  <p
+                    data-objective-description
+                    className={cn(
+                      'mt-1 whitespace-pre-line text-body font-medium leading-relaxed text-slate-700',
+                      descriptionLong && !descriptionExpanded && 'line-clamp-3',
+                    )}
+                  >
+                    {description}
+                  </p>
+                </section>
               )}
 
               {krs.length > 0 && (
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className={cn(subLabel, 'mb-0 shrink-0')}>Key results</span>
-                  {/* Key results are statements: a violet mark and the objective's own words,
-                      wrapping rather than truncating. */}
-                  <ul className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    {krs.map((k) => (
-                      <li key={k.id} className="flex items-start gap-1.5 text-body font-medium text-slate-700">
-                        <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-violet-400" aria-hidden="true" />
-                        <span className="min-w-0 break-words leading-snug">{k.title}</span>
-                      </li>
-                    ))}
+                <section
+                  data-objective-key-results
+                  className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5"
+                >
+                  <div>
+                    <span className={cn(subLabel, 'mb-0')}>Key results</span>
+                  </div>
+                  <ul className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-1.5">
+                    {krs.map((k) => {
+                      const shown = splitKeyResultTitle(k.title)
+                      return (
+                        <li
+                          key={k.id}
+                          data-key-result={k.id}
+                          title={shown.target ? `${shown.statement} — ${shown.target}` : shown.statement}
+                          className="flex min-h-9 min-w-0 items-center gap-2 rounded-md border border-slate-200 bg-surface px-2.5 py-1.5 text-body font-medium text-slate-800"
+                        >
+                          <Target size={13} aria-hidden className="shrink-0 text-violet-600" />
+                          <span className="min-w-0 flex-1 break-words leading-snug">{shown.statement}</span>
+                          {shown.target && (
+                            <>
+                              {' '}
+                              <span
+                                data-key-result-target
+                                className="shrink-0 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-micro font-bold tabular-nums text-indigo-700"
+                              >
+                                {shown.target}
+                              </span>
+                            </>
+                          )}
+                        </li>
+                      )
+                    })}
                   </ul>
-                </div>
+                </section>
               )}
             </div>
           )}

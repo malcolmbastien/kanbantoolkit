@@ -184,6 +184,7 @@ export default function App() {
       const target = e.target as HTMLElement | null
       if (
         target?.closest('[data-card-id]') ||
+        target?.closest('[data-boundary-card]') ||
         target?.closest('[data-today-item]') ||
         target?.closest('[data-item-row]') ||
         target?.closest('[data-bulk-actions]') ||

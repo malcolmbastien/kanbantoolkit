@@ -217,7 +217,8 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   await initiativeRow.getByText(/\d+ warnings?/).click()
   const rollup = initiativeRow.locator('[data-inspector-rollup]')
   await expect(rollup).toBeVisible()
-  await expect(rollup).toContainText('Issues with warnings')
+  await expect(rollup).toContainText('Work below with warnings')
+  await expect(rollup).not.toContainText('Issues with warnings')
   await expect(rollup).not.toContainText('Issue rollup')
   await expect(rollup).not.toContainText('1 of 11 done')
   // The rollup does not repeat the initiative's own board origin; issue rows keep theirs.
@@ -236,12 +237,17 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   await expect(rollup.locator('[data-inspector-issue-list]')).not.toContainText('1 card')
   // The row count names the warning findings the expanded rollup shows: each specific issue plus
   // each general finding.
+  const ownWarnings = await rollup.locator('[data-inspector-own-risks] > li').count()
   const issueWarnings = await rollup.locator('[data-inspector-issue]').count()
   const generalWarnings = await rollup.locator('[data-inspector-general-risks] > li').count()
-  await expect(initiativeRow).toContainText(`${issueWarnings + generalWarnings} warnings`)
-  // Findings about the whole subtree keep their summary line.
+  await expect(initiativeRow).toContainText(`${ownWarnings + issueWarnings + generalWarnings} warnings`)
+  // Findings about the whole subtree keep their summary line under a normal-case heading.
+  const overall = rollup.locator('[data-inspector-general-section]')
+  await expect(overall).toContainText('General warnings')
+  await expect(overall.getByText('General warnings')).toHaveCSS('text-transform', 'none')
+  await expect(rollup).not.toContainText('Overall work below')
   await expect(rollup.locator('[data-inspector-general-risks]')).toContainText(/Stale/)
-  await initiativeRow.getByRole('button', { name: /Collapse issues with warnings for Recurring revenue engine/ }).click()
+  await initiativeRow.getByRole('button', { name: /Collapse warnings for Recurring revenue engine/ }).click()
   await expect(rollup).toHaveCount(0)
 
   // An objective nothing serves says No coverage on its rail item and draws no reading tiles or
@@ -282,7 +288,7 @@ test('portfolio typography steps down from the detail title to meta labels', asy
 test('issues with warnings align their columns and read as compact rows', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   const row = page.locator('[data-inspector-initiative="init-revenue"]')
-  await row.getByRole('button', { name: /Expand issues with warnings for Recurring revenue engine/ }).click()
+  await row.getByRole('button', { name: /Expand warnings for Recurring revenue engine/ }).click()
   const issues = row.locator('[data-inspector-issue]')
   await expect(issues.first()).toBeVisible()
   expect(await issues.count()).toBeGreaterThan(1)
@@ -302,6 +308,15 @@ test('issues with warnings align their columns and read as compact rows', async 
     )
   expect(new Set(warningLefts).size, 'warning chips share a left edge').toBe(1)
 
+  // The issue origin column aligns with the larger table's board-origin column.
+  const outerOrigin = (await row.locator('[data-inspector-origin]').boundingBox())!
+  const issueOrigins = await issues.locator('[data-inspector-issue-origin]').evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect()),
+  )
+  for (const box of issueOrigins) {
+    expect(Math.abs(box.left - outerOrigin.x), 'issue board origin starts with the table origin').toBeLessThanOrEqual(1)
+    expect(Math.abs(box.right - (outerOrigin.x + outerOrigin.width)), 'issue board origin column matches width').toBeLessThanOrEqual(1)
+  }
   // The board origin and Open in board columns line up on their right edges.
   for (const selector of ['[data-inspector-issue-origin]', '[data-open-in-board]']) {
     const rights = await issues
@@ -319,7 +334,7 @@ test('issues with warnings align their columns and read as compact rows', async 
 test('rolled-up issue links stay in place and Open in board reaches the origin board', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   const row = page.locator('[data-inspector-initiative="init-revenue"]')
-  await row.getByRole('button', { name: /Expand issues with warnings for Recurring revenue engine/ }).click()
+  await row.getByRole('button', { name: /Expand warnings for Recurring revenue engine/ }).click()
   const issue = row.locator('[data-inspector-issue="st-coupon-retire"]')
   await issue.locator('[data-card-id="st-coupon-retire"]').click()
   // A portfolio opens no card drawer: the issue title keeps the focus on the portfolio board.
@@ -332,6 +347,9 @@ test('rolled-up issue links stay in place and Open in board reaches the origin b
   await issue.locator('[data-open-in-board="st-coupon-retire"]').click()
   await expect(page).toHaveURL(/board=b-atlas/)
   await expect(page.locator('[data-portfolio-inspector]')).toHaveCount(0)
+  const issuePanel = page.locator('[data-item-panel]')
+  await expect(issuePanel).toBeVisible()
+  await expect(issuePanel.getByLabel('Title')).toHaveValue('Retire the legacy coupon service')
 })
 
 test('the period summary shows time left now and marks past, active and upcoming periods', async ({ page }) => {
@@ -488,10 +506,10 @@ test('a portfolio maps eligible initiatives directly and explains nested candida
   // own board, where its Parent selector can clear the objective.
   await reloaded.locator('[data-open-in-board="init-trust"]').click()
   await expect(page).toHaveURL(/board=b-portfolio/)
-  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
-  await page.locator('[data-workflow="initiatives"] [data-card-id="init-trust"]').click()
+  await expect(page.locator('[data-portfolio-inspector]')).toHaveCount(0)
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Enterprise trust')
   await openOverviewDetails(panel)
   const parent = panel.locator('[data-parent-picker]')
   await expect(parent).toHaveAccessibleName(/^Parent: Improve reliability/)
@@ -530,6 +548,44 @@ test('an initiative on a team board links to a portfolio objective', async ({ pa
   await expect(group.getByText('Mapped initiatives (2)')).toBeVisible()
   await expect(group.locator('[data-objective-mapped]')).toHaveCount(0)
   await expect(group.locator('[data-card-id]').filter({ hasText: 'New initiative' }).first()).toBeVisible()
+
+  // A quiet initiative has nothing to expand: no chevron, no rollup and no filler message.
+  const quiet = group.locator('[data-inspector-initiative]').filter({ hasText: 'New initiative' })
+  await expect(quiet.getByRole('button', { name: /warnings? for/i })).toHaveCount(0)
+  await expect(quiet).not.toContainText('No issues with warnings')
+  await quiet.click()
+  await expect(quiet.locator('[data-inspector-rollup]')).toHaveCount(0)
+})
+
+test('initiative-owned warnings read separately from connected issue warnings', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  await page.waitForFunction(() => Boolean(localStorage.getItem('kanbantoolkit-state-v3')))
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) throw new Error('The workspace did not seed.')
+    const stored = JSON.parse(raw) as { state?: { items?: Array<{ id: string; dueDate?: string }> } }
+    const item = stored.state?.items?.find((entry) => entry.id === 'init-revenue')
+    if (!item) throw new Error('The mapped initiative is missing.')
+    item.dueDate = '2020-01-01'
+    localStorage.setItem(key, JSON.stringify(stored))
+  })
+  await page.reload()
+  const row = page.locator('[data-inspector-initiative="init-revenue"]')
+  await row.getByRole('button', { name: /Expand warnings for Recurring revenue engine/ }).click()
+  const rollup = row.locator('[data-inspector-rollup]')
+  const own = rollup.locator('[data-inspector-own-warnings]')
+  const issues = rollup.locator('[data-inspector-issue-section]')
+  await expect(own).toBeVisible()
+  await expect(own).toContainText('Initiative warnings')
+  await expect(own.locator('[data-inspector-own-warning="ownOverdue"]')).toContainText('Overdue')
+  await expect(issues).toBeVisible()
+  await expect(issues).toContainText('Work below with warnings')
+  const ownBox = (await own.boundingBox())!
+  const issuesBox = (await issues.boundingBox())!
+  expect(ownBox.y + ownBox.height).toBeLessThanOrEqual(issuesBox.y + 1)
+  // The initiative's own warning is not repeated as a connected-card issue row.
+  await expect(rollup.locator('[data-inspector-issue-list] [data-inspector-issue-warning="ownOverdue"]')).toHaveCount(0)
 })
 
 test('an objective on a program initiative’s lineage opens its portfolio board', async ({ page }) => {
@@ -574,6 +630,9 @@ test('a portfolio offers no Connections button and opens no card drawer', async 
   await row.locator('[data-open-in-board="init-revenue"]').click()
   await expect(page).toHaveURL(/board=b-lob/)
   await expect(page.locator('[data-portfolio-inspector]')).toHaveCount(0)
+  const opened = page.locator('[data-item-panel]')
+  await expect(opened).toBeVisible()
+  await expect(opened.getByLabel('Title')).toHaveValue('Recurring revenue engine')
 
   // Even a URL naming an item keeps the portfolio board free of the card drawer.
   await page.goto('/app?board=b-strategy&item=init-revenue')
@@ -697,4 +756,106 @@ test('the portfolio Search page reads objectives, key results and periods instea
   await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
   await expect(page.locator('[data-objective-rail-item="obj-reliability"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-objective-id="obj-reliability"]')).toBeVisible()
+})
+
+
+test('objective static information adapts to description and key result presence', async ({ page }) => {
+  const longDescription =
+    'Increase self-serve activation by streamlining first-run onboarding, reducing friction in workspace setup, and guiding trial users to their first completed workflow within 48 hours of signup. Key focus areas this quarter include automated trial nudges, sample workspaces, and faster billing handoff.'
+  await page.goto('/app?board=b-strategy')
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
+
+  // Neither present: no static cards at all, and mapped initiatives remain.
+  await page.locator('[data-objective-rail-item="obj-reliability"]').click()
+  const reliability = page.locator('[data-objective-id="obj-reliability"]')
+  await expect(reliability.locator('[data-objective-static]')).toHaveCount(0)
+  await expect(reliability.locator('[data-objective-initiatives]')).toBeVisible()
+
+  await page.evaluate(
+    ({ key, long }: { key: string; long: string }) => {
+      const stored = JSON.parse(localStorage.getItem(key)!) as {
+        state: {
+          objectives: Array<{ id: string; description?: string }>
+          keyResults: Array<{ id: string; objectiveId: string; title: string }>
+        }
+      }
+      stored.state.objectives.find((entry) => entry.id === 'obj-activation')!.description = long
+      stored.state.objectives.find((entry) => entry.id === 'obj-reliability')!.description = long
+      stored.state.keyResults.push({
+        id: 'kr-infra',
+        objectiveId: 'obj-efficiency',
+        title: 'Infra spend / ARR < 8%',
+      })
+      localStorage.setItem(key, JSON.stringify(stored))
+    },
+    { key: 'kanbantoolkit-state-v3', long: longDescription },
+  )
+  await page.reload()
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
+
+  // Both present: description and key results sit side by side, at the same height.
+  await page.locator('[data-objective-rail-item="obj-activation"]').click()
+  const activation = page.locator('[data-objective-id="obj-activation"]')
+  const staticBoth = activation.locator('[data-objective-static]')
+  const descriptionCard = staticBoth.locator('[data-objective-description-card]')
+  const keyResultsCard = staticBoth.locator('[data-objective-key-results]')
+  await expect(descriptionCard).toBeVisible()
+  await expect(keyResultsCard).toBeVisible()
+  const [descriptionBox, keyResultsBox] = await Promise.all([
+    descriptionCard.boundingBox(),
+    keyResultsCard.boundingBox(),
+  ])
+  expect(descriptionBox!.x + descriptionBox!.width).toBeLessThanOrEqual(keyResultsBox!.x)
+  expect(Math.abs(descriptionBox!.y - keyResultsBox!.y), 'cards share a top edge').toBeLessThanOrEqual(1)
+  expect(Math.abs(descriptionBox!.height - keyResultsBox!.height), 'cards share a row height').toBeLessThanOrEqual(1)
+  await expect(keyResultsCard.locator('[data-objective-static]')).toHaveCount(0)
+  await expect(keyResultsCard).toContainText('Key results')
+  await expect(keyResultsCard).not.toContainText('Key results (2)')
+  await expect(keyResultsCard.locator('[data-key-results-targets]')).toHaveCount(0)
+  await expect(keyResultsCard).not.toContainText('Q4 targets')
+  const activationKrs = keyResultsCard.locator('[data-key-result]')
+  await expect(activationKrs).toHaveCount(2)
+  await expect(activationKrs.first().locator('[data-key-result-target]')).toHaveText('85%')
+  await expect(activationKrs.nth(1).locator('[data-key-result-target]')).toHaveText('12%')
+  const stacked = await activationKrs.evaluateAll((elements) =>
+    elements.map((element) => Math.round(element.getBoundingClientRect().top)),
+  )
+  expect(stacked[1]).toBeGreaterThan(stacked[0])
+  const toggle = descriptionCard.locator('[data-description-toggle]')
+  await expect(toggle).toContainText('Show more')
+  await toggle.click()
+  await expect(toggle).toContainText('Show less')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+  // Description only: the card spans the full static width and keeps its toggle.
+  await page.locator('[data-objective-rail-item="obj-reliability"]').click()
+  const statOnly = page.locator('[data-objective-id="obj-reliability"] [data-objective-static]')
+  await expect(statOnly.locator('[data-objective-key-results]')).toHaveCount(0)
+  const onlyDescriptionBox = (await statOnly.locator('[data-objective-description-card]').boundingBox())!
+  const statOnlyBox = (await statOnly.boundingBox())!
+  expect(Math.abs(onlyDescriptionBox.width - statOnlyBox.width)).toBeLessThanOrEqual(1)
+
+  // Key results only: the card spans the full width and tiles its three statements horizontally.
+  await page.locator('[data-objective-rail-item="obj-efficiency"]').click()
+  const efficiency = page.locator('[data-objective-id="obj-efficiency"]')
+  const krOnly = efficiency.locator('[data-objective-static]')
+  await expect(krOnly.locator('[data-objective-description-card]')).toHaveCount(0)
+  const krCard = krOnly.locator('[data-objective-key-results]')
+  const krCardBox = (await krCard.boundingBox())!
+  const krStaticBox = (await krOnly.boundingBox())!
+  expect(Math.abs(krCardBox.width - krStaticBox.width)).toBeLessThanOrEqual(1)
+  const krs = krCard.locator('[data-key-result]')
+  await expect(krs).toHaveCount(3)
+  const boxes = await krs.evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect()
+      return { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width) }
+    }),
+  )
+  expect(new Set(boxes.map((box) => box.y)).size, 'key results share a row').toBe(1)
+  expect(boxes[0].x).toBeLessThan(boxes[1].x)
+  expect(boxes[1].x).toBeLessThan(boxes[2].x)
+  await expect(krs.nth(0).locator('[data-key-result-target]')).toHaveText('78%')
+  await expect(krs.nth(1).locator('[data-key-result-target]')).toHaveText('-25%')
+  await expect(krs.nth(2).locator('[data-key-result-target]')).toHaveText('< 8%')
 })

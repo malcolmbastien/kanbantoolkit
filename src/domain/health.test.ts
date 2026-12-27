@@ -62,7 +62,7 @@ describe('initiative health', () => {
     expect(h.level).toBe('atRisk')
     expect(h.flags.map((f) => f.flag)).toEqual(['blocked'])
     expect(h.flags[0].label).toBe('1 blocked')
-    expect(h.flags[0].why).toBe('1 card below is explicitly blocked')
+    expect(h.flags[0].why).toBe('“b” below is blocked — waiting on legal')
 
     // The block lifted: the rule stops speaking, because the state it reads stopped saying so.
     graph.items[2] = { ...graph.items[2], blocked: false }
@@ -113,7 +113,7 @@ describe('initiative health', () => {
     expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
   })
 
-  it('keeps the initiative’s own promises, blocker and dependents in health', () => {
+  it('keeps the initiative’s own promises and blocker in health without warning on dependents', () => {
     const graph = healthy()
     graph.placements = graph.placements.map((p) => ({ ...p, laneId: 'ns' }))
     graph.items[0] = {
@@ -132,7 +132,6 @@ describe('initiative health', () => {
       'ownOverdue',
       'ownLateStart',
       'ownDueBeforeTarget',
-      'ownDependents',
     ])
     expect(flags[0]).toMatchObject({ label: 'Blocked', why: 'Blocked — Waiting for legal', tone: 'risk' })
     expect(flags[1]).toMatchObject({
@@ -144,7 +143,8 @@ describe('initiative health', () => {
     expect(flags[3].label).toBe('Due before target')
     expect(flags[3].why).toContain('falls before its planned finish')
     expect(flags[3].why).not.toContain('plan would finish')
-    expect(flags[4]).toMatchObject({ label: '1 depends on it', tone: 'watch', items: ['dependent'] })
+    // Items that depend on the initiative are read on those items, not raised here as a warning.
+    expect(flags.some((flag) => /depend/i.test(flag.label))).toBe(false)
     expect(initiativeHealth('init', graph, NOW).level).toBe('atRisk')
 
     // A promise inside the week is Due soon; once the target and promise line up, both clear.
@@ -267,8 +267,15 @@ describe('initiative health', () => {
     const by = Object.fromEntries(flags.map((f) => [f.flag, f]))
     expect(by.blocked.items).toEqual(['b'])
     expect(by.waiting.items).toEqual(['a'])
+    expect(by.waiting.why).toBe('“a” below waits on “gate” — not done yet')
+    expect(by.waiting.refs).toEqual([
+      { id: 'a', title: 'a' },
+      { id: 'gate', title: 'gate' },
+    ])
     expect(by.unowned.items).toEqual(['c'])
+    expect(by.unowned.why).toBe('“c” below is in progress with no owner')
     expect(by.uncommitted.items).toEqual(['d'])
+    expect(by.uncommitted.why).toBe('“d” below is still in Backlog while this initiative is committed')
     // The count in the badge and the cards it points at are the same fact, so they cannot drift.
     for (const f of flags) {
       if (!f.items) continue
@@ -295,7 +302,7 @@ describe('initiative health', () => {
     graph.items[1] = { ...graph.items[1], targetEndDate: '2026-11-15' }
     const late = initiativeHealth('init', graph, NOW)
     expect(late.flags.map((f) => f.flag)).toEqual(['outlasted'])
-    expect(late.flags[0].why).toBe('1 card below is planned to end after this initiative')
+    expect(late.flags[0].why).toBe('“a” below is planned to end after this initiative')
 
     // Push the initiative's own deadline past it and that clears too.
     graph.items[0] = { ...graph.items[0], targetEndDate: '2026-12-31' }

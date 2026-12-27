@@ -2085,7 +2085,11 @@ the open menu.
 
 ### Requirement: The drawer header keeps type, title and blocking in two rows
 
-The drawer header SHALL put the type chip, when present, and the board chip on the utility row with watch, **Connections**, **More** and Close; the title and **Mark blocked** sit below. On a card from another board, the board chip SHALL name that board and open the card there; away from a board, **Open on board** appears. Chip labels SHALL stay whole and wrap rather than clip; an untyped item leaves no blank band and a long title wraps in full.
+The drawer header SHALL put the type chip, when present, on the utility row with watch,
+**Connections**, **More** and Close; the title and **Mark blocked** sit below. A card from another
+board SHALL NOT draw a board chip or an Open on board button beside the type; the notice under
+the title is the one board link in the drawer. Type chip labels SHALL stay whole and wrap rather
+than clip; an untyped item leaves no blank band and a long title wraps in full.
 
 #### Scenario: A typed card
 
@@ -2096,14 +2100,14 @@ The drawer header SHALL put the type chip, when present, and the board chip on t
 #### Scenario: A card from another board
 
 - **WHEN** a person opens a card whose board differs from the board in front of them
-- **THEN** its type chip and the chip naming its board show their full labels
-- **AND** the board chip is the control that opens the card on its own board
-- **AND** no separate Open on board button crowds the utility row
+- **THEN** its type chip shows its full label
+- **AND** no board chip or Open on board control sits in the utility row
+- **AND** the notice under the title carries the Open on action for its board
 
 #### Scenario: A narrow utility row
 
-- **WHEN** the type and board chips do not fit beside the controls
-- **THEN** the chips wrap whole onto another line within the utility row
+- **WHEN** the type chip and the utility-row controls share a narrow drawer
+- **THEN** the type chip wraps whole rather than clipping
 - **AND** the controls keep their size and remain visible
 
 #### Scenario: A card with no type
@@ -2825,16 +2829,29 @@ callout and warning sections SHALL stay above the Details card.
 ### Requirement: The Details summary shows populated facts only
 
 The collapsed summary SHALL show **Status & column** (or **Status** where there is no column),
-**Priority**, **Parent** and **People**, and SHALL add **Tags**, **Target window**, **Due**,
-**External link** and **Created by** when those facts have values. Empty optional fields SHALL stay
-in the expanded properties grid rather than appearing in the summary.
+**Priority**, **Type** for a card (with the type's mark, or bare **None** when unset), **Parent**
+and **People**, and SHALL add **Tags**, **Target window**, **Due**, **External link** and
+**Created by** when those facts have values. Empty optional fields SHALL stay in the expanded
+properties grid rather than appearing in the summary.
 
 #### Scenario: A card with summary facts
 
-- **WHEN** a card has status, priority, a parent, people, tags, dates, a link or a creator
+- **WHEN** a card has status, priority, a type, a parent, people, tags, dates, a link or a creator
 - **THEN** each populated fact appears in the summary with its label and value
 - **WHEN** an optional fact is cleared
 - **THEN** its summary row disappears while the field remains in the expanded properties grid
+
+#### Scenario: A typed card and a card with no type
+
+- **WHEN** a person reads a typed card's collapsed summary
+- **THEN** **Type** shows the type's name with its icon or swatch in the type's colour
+- **WHEN** the card has type None
+- **THEN** **Type** shows bare **None** with no mark
+
+#### Scenario: An initiative summary
+
+- **WHEN** a person reads an initiative's collapsed summary
+- **THEN** no Type row is drawn and its editable Kind remains in the expanded properties
 
 ### Requirement: The Details control expands the existing properties in place
 
@@ -3029,17 +3046,6 @@ A selected card SHALL wear a layered indigo frame above its header and footer wi
 
 - **WHEN** a card is boundary-highlighted, part of a multi-select group or a drop target
 - **THEN** its existing slate outline, multi-select outline or drop-target ring is unchanged
-
-### Requirement: The drawer board chip reads the board's own name
-
-On a card from another board, the drawer's board chip label SHALL be the board's own name with no
-**On** prefix, while its accessible name and action still open the card on that board.
-
-#### Scenario: A card from another board
-
-- **WHEN** a person opens a card whose board differs from the board in front of them
-- **THEN** the board chip reads the board's own name with no **On** prefix
-- **AND** choosing it opens the card on that board
 
 ### Requirement: An active saved view is marked and cleared without deleting it
 
@@ -3311,3 +3317,88 @@ because a program board's linked cards bands follow their owning board's policy.
 
 - **WHEN** the store is asked to set WIP enforcement on a program board
 - **THEN** the board keeps its previous value
+
+### Requirement: A drawer opened off the card's page says where it lives
+
+When a card is opened on another board, or away from a board view, the drawer SHALL show a
+full-width notice under the title on every tab with a bold line naming the card's board, short
+detail copy, and an **Open on <board>** control carrying an external-link icon. The utility row
+SHALL NOT repeat the board link or draw an Open on board button.
+
+#### Scenario: A card from another board
+
+- **WHEN** a person opens a card on Team Nova while viewing Team Atlas
+- **THEN** the notice names Team Nova and offers Open on Team Nova with an external-link icon
+- **AND** its Open on control opens the card there
+
+#### Scenario: A card opened away from a board
+
+- **WHEN** a person opens a card while viewing a non-board view
+- **THEN** the notice names its board and offers Open on that board
+- **AND** its Open on control opens the card on that board
+
+### Requirement: Connections on an off-board card scopes the current board
+
+Activating **Connections** on a card whose own board differs from the board in front of the
+reader SHALL keep the reader on that current board, keep the drawer open, and scope its
+connections lens to the card. Its tooltip SHALL say it shows the item's connections rather than
+naming another board. On a program board the lens SHALL include edges to connected cards the
+board renders, including cards from linked workflows across boards.
+
+#### Scenario: Connections from another board
+
+- **WHEN** a person opens Connections on a card from Team Nova while viewing Team Atlas
+- **THEN** Team Atlas stays in the board view with the drawer still open
+- **AND** the card's notice still names Team Nova and the connections lens is active on Team Atlas
+
+#### Scenario: Connections across a program board
+
+- **WHEN** a person opens Connections on a card from a linked Team Nova workflow band on the Product Delivery program board
+- **THEN** the program board stays in view with its drawer open
+- **AND** the lens draws the edge between that card and its connected initiative on the program board
+
+#### Scenario: Connections on the card's own board
+
+- **WHEN** the card is already on the board in front of the reader
+- **THEN** Connections toggles the lens on that board without navigating
+
+### Requirement: Connections away from a board opens the card's board
+
+Away from a board surface, activating **Connections** SHALL open the card's board in the board
+view with the drawer still open, scope the lens there and name that board in the tooltip.
+
+#### Scenario: Connections away from a board
+
+- **WHEN** a person opens Connections on a card while viewing a non-board view
+- **THEN** the card's board opens in the board view with the drawer still open and the lens scoped there
+
+### Requirement: Off-board notice copy matches how the card reaches the view
+
+The off-board notice's short detail copy SHALL adapt to how the card reaches the drawer: a card
+shown in a program board's linked workflow, a card in the external dependencies band, a card the
+current board does not show, or a card opened away from a board. Every case SHALL say edits here
+still change the card on its own board and SHALL NOT use "Viewed from".
+
+#### Scenario: A card shown in a program linked workflow
+
+- **WHEN** a person opens a Team Nova card from a linked workflow on the Product Delivery program board
+- **THEN** the detail says the card is shown here in a linked workflow on Product Delivery
+- **AND** it says edits here still change the card on Team Nova
+
+#### Scenario: A card in the external dependencies band
+
+- **WHEN** a person opens Team Nova's Identity platform from Team Atlas's external dependencies band
+- **THEN** the detail says it is shown here as an external dependency on Team Atlas
+- **AND** it says edits here still change the card on Team Nova
+
+#### Scenario: A card the current board does not show
+
+- **WHEN** a person opens a Team Nova card on Team Atlas outside a linked workflow or the boundary band
+- **THEN** the detail says the card is not shown on Team Atlas
+- **AND** it says edits here still change the card on Team Nova
+
+#### Scenario: A card opened away from a board
+
+- **WHEN** a person opens a card while viewing a non-board view
+- **THEN** the detail says the card was opened away from a board
+- **AND** says edits here still change the card

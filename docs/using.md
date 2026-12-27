@@ -218,11 +218,14 @@ Card filters or Board activity.
 The same secondary bar has a **Connections** toggle, except on a portfolio board (whose focus is
 how initiatives roll up to objectives and which draws no connections between them). It is a
 reading aid: off whenever a board is loaded, and it does not change the work or intercept a click. Its strings follow the cards when a flow scrolls sideways and always stay drawn, even when
-an endpoint scrolls outside the flow's visible area. A card's drawer adds a **Connections** button
-that narrows the same lens to that item's own strings until the drawer closes or the board changes;
-a card with no hierarchy or dependency connections keeps the button disabled. An initiative card's
-hierarchy and connections badge scopes the same lens to that initiative without opening the side
-drawer, so its hierarchy stays in view; pressing it again clears the scope.
+an endpoint scrolls outside the flow's visible area. On a program board the strings run between
+every card the surface renders, including cards from linked workflows, so cross-board connections
+show without leaving the program. A card's drawer adds a **Connections** button
+that narrows the same lens to that item's own strings on the board in front of the reader until the
+drawer closes or the board changes; a card with no hierarchy or dependency connections keeps the
+button disabled. An initiative card's hierarchy and connections badge scopes the same lens to that
+initiative without opening the side drawer, so its hierarchy stays in view; pressing it again
+clears the scope.
 
 Every board has four fixed stages: **Backlog**, **Not Started**, **In Progress** and **Done**. The
 stage belongs to the column, so a card's status is never a word somebody chose; the shape inside a
@@ -263,22 +266,27 @@ focused detail. Below the period summary, the board uses a master–detail inspe
 **Objectives** rail on the left keeps every objective the same compact height: title and health
 pill at the top, a full-width segmented progress bar through done, in progress, not started and
 backlog, and `38% · 12/32 done` opposite an **N Initiatives** count pill. The focused detail panel
-on the right leads with the objective's static information — a **Description** heading and
-paragraph when one is set, then **Key results** — then one row per mapped initiative with its own
-stage badge, board origin, progress, derived status
+on the right leads with the objective's static information as cards: **Description** with a
+**Show more** toggle for long text and **Key results** with a tile per statement (the trailing
+target such as `85%` reads as a badge). When both are
+present they sit side by side; description alone or key results alone takes the full width, with
+key results tiling horizontally; neither draws no static card. Then comes one row per mapped
+initiative with its own stage badge, board origin, progress, derived status
 (a count of warnings, on schedule, scheduled, in backlog, unassigned or completed) and assignee.
 On a wide window those columns line up across every initiative row; on a narrow window the facts
 wrap inside each row. Stage badges stay on one line, and a quiet on-track initiative reads **On
-schedule** without a zero count.
-Clicking a row expands its **Issues with warnings** in compact, larger-type rows: the warning
-labels, issue title, board origin and **Open in board** link sit in aligned columns on a wide
-panel, whatever number of warnings the issue carries; when the panel narrows the row wraps and the
-issue title stays whole. It also lists any whole-subtree findings, without repeating the
-initiative's own board origin. The row's warning count matches the warning findings shown when it
-is expanded. The portfolio board keeps its focus and opens no card side drawer: choosing a mapped
-initiative's board origin, or **Open in board** on one of its warning issues, navigates to that
-item's own board when you want to leave. Choosing a rail item focuses the detail. On narrow
-windows the rail sits above the detail.
+schedule** without a zero count or an expand chevron.
+Only an initiative with warnings expands: **Initiative warnings** shows warnings on the initiative
+itself, **Work below with warnings** shows the specific connected cards in compact, larger-type rows
+(warning labels, issue title, board origin and **Open in board** link aligned on a wide panel and
+wrapping whole when narrow; on a wide panel the board-origin column lines up with the mapped
+initiatives' board-origin column above), and **General warnings** shows subtree findings that
+name no single issue. Empty sections disappear, and a quiet initiative simply shows its quiet status with no rollup
+or filler message. The row's warning count matches all warning findings shown when it is expanded.
+The portfolio board keeps its focus and opens no card side drawer: choosing a mapped
+initiative's board origin, or **Open in board** on one of its warning issues, opens that item on
+its own board — the board loads with the item's drawer already open. Choosing a rail item focuses
+the detail. On narrow windows the rail sits above the detail.
 
 Its shape comes from its objectives: **Edit objectives** edits in place in the main board UI rather
 than opening another screen. The period summary and its picker remain above, **Save** and
@@ -440,19 +448,25 @@ one up for **High**, a dash for **Medium**, one down for **Low**, in stronger to
 The Mini tile draws no priority mark; hovering or focusing it shows the priority in the reading
 layer.
 
-Choose a card to open its panel. The drawer header keeps the card's type, and when the card lives
-on another board a chip naming that board, beside the controls (watch, **Connections**, **More** and
-Close). The board chip reads the board's own name and opens the card on it; a panel opened away
-from a board shows **Open on board** instead, and chips wrap whole rather than clipping in the
-narrow row. The title
+Choose a card to open its panel. The drawer header keeps the card's type beside the controls
+(watch, **Connections**, **More** and Close); no board chip or Open on board button sits beside it,
+and the type label stays whole rather than clipping in the narrow row. When the card is not on the
+page in front of you, a short notice under the title says which board it is on and how it reached
+this view — through a linked workflow on a program board, as an external dependency, from a board
+that does not show it, or away from a board — and that edits here still change that card on its
+own board; its **Open on** button carries an external-link icon and is the one way there. **Connections** on a card from
+another board scopes the board's lens where you are reading, so a program board shows its
+cross-board connections; away from a board it opens the card's board with the drawer still open and
+turns the lens on there. The title
 sits on the next row with **Mark blocked** beside it; a long title wraps onto as many lines as it
 needs, and a card with no type simply starts with its title, with no empty band where the type
 would be. **More** at the top of the drawer opens a small anchored menu for
 **Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
 back to **More**. **Overview** opens with a compact **Details** summary — status and column,
-priority, parent, people and, when set, tags, target window, due date, external link and the
-creator — with **Expand** / **Collapse** replacing that summary with the full fields in place. When
+priority, type for a card, parent, people and, when set, tags, target window, due date, external
+link and the creator — with **Expand** / **Collapse** replacing that summary with the full fields
+in place. When
 a due date is overdue, due today or due soon, the summary shows the date itself beside the relative
 due chip:
 status and column, then priority and type sharing one row, then **Parent**, then people, tags,
@@ -491,7 +505,7 @@ provider mark beside it. At the top of
 **Flow & History**, a **Flow** section reduces the card's own time to three numbers — open or lead, cycle, and the current
 cell or delivery day.
 
-<img src="img/guide/card-drawer.webp" alt="The card drawer for Rebuild the signup form: type, title, Overview, Comments, Relationships and Flow & History tabs, and the collapsed Details summary with status and column, priority, parent, people and creator" width="420">
+<img src="img/guide/card-drawer.webp" alt="The card drawer for Rebuild the signup form: type, title, Overview, Comments, Relationships and Flow & History tabs, and the collapsed Details summary with status and column, priority, type, parent, people and creator" width="420">
 
 *The side drawer, with the board still behind it: the fields in Overview, the conversation in
 Comments, the parent in Relationships, and the Flow reading and changes in Flow & History.*
@@ -594,14 +608,53 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   first and last month headers cover only the days inside that span, and a milestone on the final day
   labels itself to the left so its name stays in the grid. When no initiative has a date yet, the
   current-month axis still draws and its empty message sits above the weekend shading rather than
-  behind it. The zoom switch shows **Compact**, **Normal** and **Wide** at once; **Today** scrolls
-  back to today, and a board opens centered on today when today is inside its dates. On a **Program** board the timeline goes below
+  behind it. The scale switch offers **Day**, **Week**, **Month**, **Quarter** and **Year** at
+  once, with a **Fit** button for the whole work span; keyboard `+/-` steps the scale, the wheel with
+  ⌘/Ctrl zooms, and `T` returns to today. **Today** scrolls back to today, and a board opens
+  centered on today when today is inside its dates. **Expand all** and **Collapse all** sit in the
+  frozen column just below the Initiative header and above the rows; they open or fold every
+  visible initiative group and update each group chevron at once, disabling the action with
+  nothing left to change. A single-day target reads as a milestone in
+  its row and tooltip. The timeline also draws wait-for dependencies between visible bars with an
+  arrow and a legend, turns a line red when the dependent's target start falls before the blocker's
+  target finish, lets a line be selected for its explanation, and can hide the dependency layer.
+  Search and a Filters panel narrow the plan by text, board, owner, stage, priority, warnings-only
+  and hide-done without changing the work; each choice carries its matching count and the result
+  count stays beside the controls. The same panel groups by hierarchy, board, primary owner, stage
+  or priority, sorts within groups (including **Manual order**), and toggles the optional label
+  columns (dates, board, type, status, owner, progress). In Manual order each row inside a group
+  carries up/down buttons, a drag grip on a wide window and Alt+↑/↓ on its name; that order lives
+  in the link (`tlorder`) and saved views, never in the work. The scale, grouping, sort, filters,
+  columns, group expand/collapse state (`tlopen`, `tlclosed`) and dependency layer live in the URL,
+  and **Views** saves named readings in this browser with Update, Delete and restore.
+  A **Colour by** lens paints bars by stage (default), health, owner or board with a legend, and
+  **Conflicts only** narrows dependency lines to overlapping dates. A dependency whose endpoint is
+  collapsed or scrolled off screen keeps a compact notice that opens the same detail as the line.
+  With write permission, drag a bar body to move its target window, drag an edge to resize it
+  (clamping at the opposite edge), drag a milestone or due diamond to move that date, or drag an
+  unscheduled item's **Schedule** control onto a day. Hover handles, press Enter on them, or hold a
+  bar on touch for the small date editor: **Save dates**, **Mark as milestone** and **Clear
+  dates**. **Undo** and **Redo** step back through recent date changes. Drag the link handle at the
+  end of a bar onto another bar to add a wait-for dependency — or click, tap or press Enter on
+  that handle for a searchable picker of the items that can wait on it — and select a line to
+  inspect it or **Remove dependency**. A filing, another person's lease or a Viewer role refuses the change and
+  says why; every accepted change is logged and uses the normal sync queue. Shift-click selects
+  editable bars; dragging any selected bar moves the whole selection in one undoable batch, and
+  a focused bar or resize handle moves or resizes a day with ←/→. **Critical path** highlights the
+  controlling chain in rose and draws dashed float on non-critical bars, with a legend and a notice
+  when missing dates leave a link out. **Reschedule dependents** is opt-in: dragging a blocker
+  previews dashed ghosts for unstarted dependents, moves them in the same atomic batch, leaves
+  started or done work fixed as a conflict, and Alt/Option moves only the dragged item. **Exclude
+  weekends from scheduling** counts working days and pushes weekend work to the next working day
+  without hiding the calendar columns. **Copy link** copies the complete reading, and **Export
+  CSV** downloads the filtered visible rows with the chosen label columns.
+  On a **Program** board the timeline goes below
   the board's top-level initiatives: each heads a collapsible swimlane, guides in the frozen column
   tie every child to its parent, and every dated descendant — a nested initiative or a team card —
   sits on an indented row beneath it, naming the board that carries it. An initiative with work
   below it also carries a dashed child range — the earliest start and latest end its descendants
   cover. When the initiative has no dates of its own, that range is its bar, dashed and marked
-  **rolled up from children**; it is derived, never written onto the initiative. Undated descendants are counted on the heading rather than given a day. On a **Team** or **Portfolio** board every initiative with work below has an expand control as well: it starts folded, and expanding shows its dated child cards and nested initiatives on indented rows — opening one opens its panel, where its target and due dates can be adjusted.
+  **rolled up from children**; it is derived, never written onto the initiative. Undated descendants are counted on the heading rather than given a day. On a **Team** board every initiative with work below has an expand control as well: it starts folded, and expanding shows its dated child cards and nested initiatives on indented rows — opening one opens its panel, or its date handles edit the same target and due dates in place.
 - **Planning** — on a team or program board, how the board's initiatives have actually been
   delivered and when its open ones are likely to finish. Commitment is the first leaf leaving
   Backlog and delivery is when the last leaf reaches Done; archived completed initiatives stay in

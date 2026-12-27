@@ -179,13 +179,14 @@ A program or portfolio dashboard SHALL NOT render the Time in column card column
 
 ### Requirement: A program dashboard summarises linked work
 
-A program dashboard SHALL show a **Linked work** card for each active board the program links. Each card SHALL name the board, show its initiatives' derived status counts, how many are open, and how many carry at least one attention signal. Choosing a card SHALL open that board.
+A program dashboard SHALL show a **Linked work** card for each active board the program links. Each card SHALL name the board, show its initiatives' derived status counts and how many are open. It SHALL NOT show an attention count. Choosing a card SHALL open that board.
 
 #### Scenario: A program links team boards
 
 - **WHEN** a person opens a program board's dashboard
 - **THEN** Linked work has one card per linked board
-- **AND** each card shows that board's open initiatives, status counts and attention count
+- **AND** each card shows that board's open initiatives and status counts
+- **AND** the card does not show an attention count
 - **AND** choosing a card opens the board
 
 #### Scenario: A linked board has no initiatives
@@ -211,10 +212,10 @@ An initiative row SHALL show its board's **Kind** when one is set, in both the t
 ### Requirement: Initiative Health and the drawer carry the same warnings
 
 The dashboard's **Health** column SHALL show every warning the initiative's side drawer shows,
-including the initiative's own **Blocked**, **Overdue**, **Due soon**, **Late start**, **Due before
-target** and **N depends on it** warnings alongside the rollup findings about the work below. The
-label, reason and tone SHALL match, and own warnings SHALL count toward the Health level. A
-completed or archived initiative SHALL carry no own warning.
+including the initiative's own **Blocked**, **Overdue**, **Due soon**, **Late start** and **Due
+before target** warnings alongside the rollup findings about the work below. The label, reason and
+tone SHALL match, and own warnings SHALL count toward the Health level. A completed or archived
+initiative SHALL carry no own warning.
 
 #### Scenario: A past target start on a not-started initiative
 
@@ -237,8 +238,7 @@ completed or archived initiative SHALL carry no own warning.
 #### Scenario: A completed initiative
 
 - **WHEN** an initiative is Done or archived
-- **THEN** its own overdue, due-soon, late-start, due-before-target and dependent warnings are not
-  raised
+- **THEN** its own overdue, due-soon, late-start and due-before-target warnings are not raised
 
 ### Requirement: Attention tile labels stay on one line
 
@@ -263,3 +263,38 @@ copy.
 - **WHEN** a person opens a team board's dashboard
 - **THEN** Time in column, Needs attention and Initiatives are visible headings
 - **AND** no Cards per column, Every initiative this board reads or Unfinished work sentence sits under them
+
+### Requirement: Dependents are not an initiative warning
+
+Items that depend on an initiative SHALL NOT raise a warning on that initiative. The dependency
+SHALL be read from the items that wait on it and in Connections.
+
+#### Scenario: Another item depends on the initiative
+
+- **WHEN** another item depends on an initiative
+- **THEN** the initiative raises no warning for it in Health or its drawer
+- **AND** the dependent item still reads its own waiting state while the initiative is unfinished
+
+### Requirement: An initiative health reason names a single card below
+
+When an initiative health flag names exactly one card below it — blocked, waiting, discarded,
+unowned, late start, ending later or still in Backlog — the reason SHALL name that card's title.
+A single waiting reason SHALL also name the blocker(s) it waits on; a single blocked reason SHALL
+include its blocker reason when present. Labels, counts, tones and the `items` list SHALL stay
+unchanged, and several cards SHALL keep count wording.
+
+#### Scenario: One card below is waiting
+
+- **WHEN** one card below an initiative waits on an open card called Gate
+- **THEN** the initiative's waiting reason names both the waiting card and `“Gate” — not done yet`
+
+#### Scenario: One card below is blocked
+
+- **WHEN** one card below is blocked with the reason "waiting on legal"
+- **THEN** the blocked reason names that card and the blocker reason
+- **AND** the badge still reads **1 blocked**
+
+#### Scenario: Several cards below wait
+
+- **WHEN** two cards below wait on open work
+- **THEN** the reason keeps the count wording and the `items` list names both cards

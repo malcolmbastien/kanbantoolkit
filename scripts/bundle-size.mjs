@@ -24,11 +24,16 @@ const DIST = 'dist'
  * them and fitting the panel took it to 224.1 KB. Saved views and quick filters added per-board
  * sort/grouping/density (`boardView` is read by the eagerly loaded board canvas), the snapshot URL
  * decoder and the view actions to the eager shell, while the filter drawer, Search and share-link
- * writer stay lazy; they took it to 227.6 KB, so the ceiling is 230 KB — room for gzip variance
- * while still catching a regression from a new eager import. A raise belongs in this comment with
- * the reason, so the budget is a decision rather than drift.
+ * writer stay lazy; they took it to 227.6 KB. The timeline's full reading state — semantic
+ * scales, grouping/sorting, filters, label columns, colour lenses, dependency layers and locally
+ * saved views — added its URL codec and store fields to the eager shell, taking it to 231.2 KB.
+ * Phase 2's validated schedule seam (`timelineSchedule.ts` in the eager store, with its presence
+ * and role read) and the timeline's scheduling lenses took it to 232.5 KB; warning references for
+ * named items in attention/health took it to 233.1 KB, so the ceiling is 234 KB — room for gzip
+ * variance while still catching a regression from a new eager import. A raise belongs in this
+ * comment with the reason, so the budget is a decision rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 230)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 234)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

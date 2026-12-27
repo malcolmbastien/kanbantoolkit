@@ -45,6 +45,10 @@ test('Overview opens with a structured Details summary and keeps the fields behi
   await expect(summary.getByText('In Progress › Dev', { exact: true })).toBeVisible()
   await expect(summary.getByText('Priority', { exact: true })).toBeVisible()
   await expect(summary.getByText('High', { exact: true })).toBeVisible()
+  const summaryType = summary.locator('[data-overview-summary-type="t-story"]')
+  await expect(summaryType).toContainText('Type')
+  await expect(summaryType).toContainText('User Story')
+  await expect(summaryType.locator('[data-type-icon]')).toHaveCSS('color', 'rgb(14, 165, 233)')
   await expect(summary.getByText('Parent', { exact: true })).toBeVisible()
   await expect(summary.getByText('Signup redesign', { exact: true })).toBeVisible()
   await expect(summary.getByText('People', { exact: true })).toBeVisible()
@@ -198,37 +202,81 @@ test('the drawer header keeps the type, title, controls and block action in two 
   expect(Math.abs(untyped.title!.cy - untyped.block!.cy)).toBeLessThanOrEqual(2)
 })
 
-test('a card from another board shows its type and board chip whole, and the chip opens it there', async ({ page }) => {
+test('a card from another board keeps its type and the notice carries the external-link Open action', async ({ page }) => {
   await openBoard(page)
   await page.getByTitle('Open Identity platform on Team Nova').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel.locator('[data-panel-type]')).toHaveText('Initiative')
-  await expect(panel.locator('[data-panel-board]')).toHaveText('Team Nova')
-  await expect(panel.locator('[data-panel-board]')).not.toContainText('On ')
+  await expect(panel.locator('[data-panel-board]')).toHaveCount(0)
 
-  // Neither the type nor the board chip is clipped or ellipsized in the narrow utility row.
-  const chips = await panel.locator('[data-panel-type], [data-panel-board]').evaluateAll((elements) =>
-    elements.map((element) => ({
-      text: element.textContent?.trim() ?? '',
-      scroll: element.scrollWidth,
-      client: element.clientWidth,
-    })),
+  // The notice names both boards in short copy and is the one place that opens the card's board.
+  const notice = panel.locator('[data-panel-offboard]')
+  await expect(notice).toHaveAttribute('data-panel-offboard-context', 'boundary')
+  await expect(notice).toContainText('This card is on Team Nova')
+  await expect(notice.locator('[data-panel-offboard-detail]')).toHaveText(
+    'Shown here as an external dependency on Team Atlas. Edits here still change this card on Team Nova.',
   )
-  for (const chip of chips) {
-    expect(chip.scroll, `${chip.text} is not clipped`).toBeLessThanOrEqual(chip.client + 1)
-  }
-
-  // The board chip itself is the Open on board action, not a second truncated chip beside it.
-  const open = panel.getByRole('button', { name: 'Open this card on Team Nova' })
-  await expect(open).toContainText('Team Nova')
-  await expect(open).not.toContainText('On Team Nova')
+  await expect(notice).not.toContainText('Viewed from')
+  const open = notice.locator('[data-panel-offboard-open]')
+  await expect(open).toContainText('Open on Team Nova')
+  await expect(open.locator('svg')).toHaveCount(1)
+  await expect(notice.locator('svg')).toHaveCount(1)
   await expect(panel.getByRole('button', { name: 'Open on board' })).toHaveCount(0)
-  await expect(panel.getByRole('button', { name: 'Connections', exact: true })).toBeVisible()
 
+  // The type chip is whole and not clipped in the utility row.
+  const typeChip = await panel.locator('[data-panel-type]').evaluate((element) => ({
+    scroll: element.scrollWidth,
+    client: element.clientWidth,
+  }))
+  expect(typeChip.scroll).toBeLessThanOrEqual(typeChip.client + 1)
+
+  await expect(panel.getByRole('button', { name: 'Connections', exact: true })).toBeVisible()
   await open.click()
   await expect(panel).toBeVisible()
   await expect(page.getByRole('main', { name: 'Team Nova' })).toBeVisible()
-  await expect(panel.locator('[data-panel-board]')).toHaveCount(0)
+  await expect(panel.locator('[data-panel-offboard]')).toHaveCount(0)
+})
+
+test('off-board notice distinguishes a card absent from the board and an away-from-board view', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&item=st-lakehouse-ingest')
+  const panel = page.locator('[data-item-panel]')
+  const absent = panel.locator('[data-panel-offboard]')
+  await expect(absent).toHaveAttribute('data-panel-offboard-context', 'not-shown')
+  await expect(absent).toContainText('This card is on Team Nova')
+  await expect(absent.locator('[data-panel-offboard-detail]')).toHaveText(
+    'Not shown on Team Atlas. Edits here still change this card on Team Nova.',
+  )
+  await expect(absent).not.toContainText('Viewed from')
+
+  await page.goto('/app?board=b-atlas&view=dashboard&item=st-signup-rebuild')
+  const away = page.locator('[data-item-panel] [data-panel-offboard]')
+  await expect(away).toHaveAttribute('data-panel-offboard-context', 'away')
+  await expect(away.locator('[data-panel-offboard-detail]')).toHaveText(
+    'Opened away from a board. Edits here still change this card.',
+  )
+  await expect(away).not.toContainText('Viewed from')
+})
+
+test('Connections on an off-board card stays on the board in front of the reader and scopes the lens there', async ({ page }) => {
+  await openBoard(page)
+  await page.getByTitle('Open Identity platform on Team Nova').click()
+  const panel = page.locator('[data-item-panel]')
+  const connections = panel.getByRole('button', { name: 'Connections', exact: true })
+  await expect(panel.locator('[data-panel-offboard]')).toContainText('This card is on Team Nova')
+  await expect(connections).toHaveAttribute('title', 'Show this item’s connections')
+
+  await connections.click()
+  await expect(page.getByRole('main', { name: 'Team Atlas' })).toBeVisible()
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-panel-offboard]')).toContainText('This card is on Team Nova')
+  await expect(connections).toHaveAttribute('aria-pressed', 'true')
+  await expect(connections).toHaveAttribute('title', 'Hide this item’s connections')
+  // The boundary connection to the card on Team Atlas is drawn on the board behind the drawer.
+  await expect(page.locator('[data-connection-link="boundary:init-identity:st-enterprise-sso"]')).toBeVisible()
+
+  await connections.click()
+  await expect(connections).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-connection-link]')).toHaveCount(0)
 })
 
 test('a long title wraps onto multiple lines in the drawer instead of being cut off', async ({ page }) => {
@@ -624,6 +672,115 @@ test('the drawer refuses a backwards target window and warns when a promise prec
   await expect(panel.locator('[data-date-warning="dueBeforeTarget"]')).toHaveCount(0)
 })
 
+test('card warning rows stack labels above reasons with dividers and wrap warnings of any length', async ({ page }) => {
+  await openBoard(page)
+  const longTitle =
+    'A deliberately long dependency title that must wrap cleanly inside the warning reason column without pushing the box sideways'
+  const changed = await page.evaluate((title) => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: {
+        items?: Array<{ id: string; title: string; dueDate?: string; targetStartDate?: string; targetEndDate?: string }>
+        links?: Array<{ id: string; from: string; to: string }>
+      }
+    }
+    const item = parsed.state?.items?.find((entry) => entry.id === 'st-signup-rebuild')
+    const blocker = parsed.state?.items?.find((entry) => entry.id === 'st-lakehouse-ingest')
+    if (!item || !blocker || !parsed.state?.links) return false
+    item.dueDate = '2020-01-02'
+    item.targetStartDate = '2020-01-10'
+    item.targetEndDate = '2020-01-20'
+    blocker.title = title
+    parsed.state.links.push({ id: 'lnk-long-warning', from: 'st-lakehouse-ingest', to: 'st-signup-rebuild' })
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  }, longTitle)
+  expect(changed).toBe(true)
+
+  await page.goto('/app?board=b-atlas&item=st-signup-rebuild')
+  const panel = page.locator('[data-item-panel]')
+  const warnings = panel.locator('[data-card-warnings]')
+  const rows = warnings.locator('[data-card-warning]')
+  await expect(rows.first()).toBeVisible()
+  expect(await rows.count()).toBeGreaterThanOrEqual(3)
+
+  const layout = await rows.evaluateAll((elements) =>
+    elements.map((element, index) => {
+      const chip = element.children[0].getBoundingClientRect()
+      const reason = element.children[1].getBoundingClientRect()
+      const row = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return {
+        index,
+        key: (element as HTMLElement).dataset.cardWarning ?? '',
+        direction: style.flexDirection,
+        borderTop: style.borderTopWidth,
+        paddingTop: style.paddingTop,
+        chipLeft: Math.round(chip.left),
+        chipBottom: chip.bottom,
+        reasonLeft: Math.round(reason.left),
+        reasonTop: reason.top,
+        reasonRight: Math.round(reason.right),
+        reasonHeight: Math.round(reason.height),
+        rowTop: row.top,
+        rowLeft: Math.round(row.left),
+        rowRight: Math.round(row.right),
+        scroll: element.scrollWidth,
+        client: element.clientWidth,
+      }
+    }),
+  )
+  expect(new Set(layout.map((row) => row.chipLeft)).size, 'labels share one left edge').toBe(1)
+  expect(new Set(layout.map((row) => row.reasonLeft)).size, 'reasons share one left edge').toBe(1)
+  for (const row of layout) {
+    expect(row.direction, 'each warning stacks label above reason').toBe('column')
+    expect(row.reasonLeft).toBe(row.chipLeft)
+    expect(row.reasonTop, 'the reason sits below its pill').toBeGreaterThanOrEqual(row.chipBottom + 2)
+    expect(row.reasonRight).toBeLessThanOrEqual(row.rowRight + 1)
+    expect(row.scroll, 'a long warning never overflows the box').toBeLessThanOrEqual(row.client + 1)
+    if (row.index === 0) {
+      expect(row.borderTop).toBe('0px')
+      expect(row.paddingTop).toBe('0px')
+    } else {
+      expect(row.borderTop, 'a subtle divider sits above each later warning').toBe('1px')
+      expect(row.paddingTop, 'the divider has space below it').toBe('8px')
+      expect(row.rowTop, 'rows stack downward').toBeGreaterThan(layout[row.index - 1].rowTop)
+    }
+  }
+  const waiting = warnings.locator('[data-card-warning="waiting"]')
+  const longReason = waiting.locator('xpath=./p')
+  await expect(longReason).toContainText(longTitle)
+  const longLayout = layout.find((row) => row.key === 'waiting')!
+  expect(longLayout.reasonHeight, 'the long reason wraps onto several lines').toBeGreaterThan(40)
+  const reference = waiting.locator('[data-warning-reference="st-lakehouse-ingest"]')
+  const referenceBox = (await reference.boundingBox())!
+  expect(referenceBox.x + referenceBox.width, 'the named blocker wraps inside the warning box').toBeLessThanOrEqual(
+    longLayout.reasonRight + 1,
+  )
+  expect(await warnings.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+
+  // The parent-initiative box uses the same stacked rows.
+  await page.goto('/app?board=b-nova&item=st-cost-attribution')
+  const parentRows = page.locator('[data-item-panel] [data-parent-warning]')
+  await expect(parentRows.first()).toBeVisible()
+  const parentLayout = await parentRows.first().evaluate((element) => {
+    const chip = element.children[0].getBoundingClientRect()
+    const reason = element.children[1].getBoundingClientRect()
+    return {
+      direction: getComputedStyle(element).flexDirection,
+      chipLeft: Math.round(chip.left),
+      chipBottom: chip.bottom,
+      reasonLeft: Math.round(reason.left),
+      reasonTop: reason.top,
+    }
+  })
+  expect(parentLayout.direction).toBe('column')
+  expect(parentLayout.reasonLeft).toBe(parentLayout.chipLeft)
+  expect(parentLayout.reasonTop).toBeGreaterThanOrEqual(parentLayout.chipBottom + 2)
+})
+
 test('the Column dropdown stays inside the window with a long column name', async ({ page }) => {
   await openBoard(page)
   const changed = await page.evaluate(() => {
@@ -755,6 +912,14 @@ test('the type and priority menus colour their options and keep None bare', asyn
   await expect(type).toHaveAttribute('data-type-id', 't-none')
   await expect(type.locator('[data-type-none], [data-type-icon], [data-type-swatch]')).toHaveCount(0)
   await expect(type).toContainText('None')
+
+  // The collapsed Details summary also carries the editable type, with None left bare.
+  await panel.locator('[data-overview-summary]').click()
+  const summaryType = panel.locator('[data-overview-summary-type="t-none"]')
+  await expect(summaryType).toContainText('Type')
+  await expect(summaryType).toContainText('None')
+  await expect(summaryType.locator('[data-type-none], [data-type-icon], [data-type-swatch]')).toHaveCount(0)
+  await panel.locator('[data-overview-summary]').click()
 
   // Priority does the same: coloured marks for each level, and None with no icon.
   const priority = panel.locator('label', { hasText: 'Priority' }).getByRole('button').first()
@@ -1336,4 +1501,22 @@ test('the Files section says files need a server in the demo', async ({ page }) 
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel.getByText('Files need a server; this workspace keeps its data in this browser.')).toBeVisible()
+})
+
+
+test('a waiting warning names the item the card waits on', async ({ page }) => {
+  await page.goto('/app?board=b-nova&item=st-cost-attribution')
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  const warning = panel.locator('[data-card-warning="waiting"]')
+  await expect(warning).toContainText('Lakehouse ingest pipeline')
+  await expect(warning).toContainText('not done yet')
+  await expect(warning).not.toContainText('Waits on 1 item')
+
+  // The named item in the reason is a way to open it, like the cards a parent warning lists.
+  const blocker = warning.locator('[data-warning-reference="st-lakehouse-ingest"]')
+  await expect(blocker).toHaveText('“Lakehouse ingest pipeline”')
+  await expect(blocker).toHaveCSS('cursor', 'pointer')
+  await blocker.click()
+  await expect(panel.getByLabel('Title')).toHaveValue('Lakehouse ingest pipeline')
 })

@@ -115,7 +115,8 @@ uncluttered.
   with the top-right marks, and the percentage sits beside the bar, so the Summary stays close to
   a card's own height instead of leaving blank rows. It carries no **warning words**: a small red or amber triangle
   marks that warnings exist, with their sentences in its title — and opening the card gathers those
-  warnings at the top of the drawer, whichever detail level drew it. The description, tags, checklist,
+  warnings at the top of the drawer, whichever detail level drew it, with each warning pill stacked
+  above its explanation with a subtle divider so long text wraps inside the box. The description, tags, checklist,
   links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
   its **Blocked** badge, with no warning triangle beside it.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour and one
@@ -328,14 +329,17 @@ its strings always stay drawn and follow their cards, including when an endpoint
 the flow's visible area; the overlay clips at the board's content edges.
 
 A card's drawer has a **Connections** button. It narrows the lens to that item's own strings — its
-parent and children, and any blocker or dependent either way — while the board stays whole. A card
-with no hierarchy or dependency connections anywhere in the workspace keeps the button visible but
-disabled, with a title saying it has no connections. Closing the drawer or opening another board
-ends that item reading; the board-wide toggle still controls every string on the board.
+parent and children, and any blocker or dependent either way — on the board in front of the reader
+while the board stays whole. A card from another board does not navigate away: on a program board
+its strings connect to the cards the surface renders, including linked workflows, so cross-board
+connections stay readable. A card with no hierarchy or dependency connections anywhere in the
+workspace keeps the button visible but disabled, with a title saying it has no connections.
+Closing the drawer or opening another board ends that item reading; the board-wide toggle still
+controls every string on the board.
 
-Only edges with **both ends rendered on this board** are drawn. A card that is archived, filtered
-out or in a folded flow has no element to connect to; attribution to an objective is not a
-card-to-card edge. A live **external dependency** link is included: it is the same dependency
+Only edges with **both ends rendered on the surface** are drawn, including cards from linked
+workflows on a program board. A card that is archived, filtered out or in a folded flow has no
+element to connect to; attribution to an objective is not a card-to-card edge. A live **external dependency** link is included: it is the same dependency
 string, running from the card here that waits to the external dependency card below — circle on the
 waiting card, arrow on the external card. A resolved external dependency has no card in the
 three-stage dependency workflow, so it draws no string. The strings sit above the workflow headers,
@@ -419,19 +423,27 @@ it reads at the title's scale rather than as a small accessory.
 Clicking a card or an initiative opens the **side drawer** on the right; the board stays visible
 beside it. A **portfolio** board is the exception: it opens no card side drawer and keeps its focus
 on the objectives and mapped initiatives, with a mapped initiative's board-origin button or an
-issue's **Open in board** link taking the reader to that item's own board. The same drawer opens
+issue's **Open in board** link opening that item on its own board and in its drawer there. The same drawer opens
 from search, the dashboard, the timeline and the archive. On a
 wide board, clicking the board's own empty ground dismisses whichever side drawer is open — a
 card, **Card filters** or **Board activity** — while a press inside the drawer leaves it open. Its
 header puts the type chip, when the item has one, on the utility row with watch, **Connections**,
-**More** and Close. When the item lives on another board, the board chip beside the type names that
-board by its own name — with no **On** prefix — and is the control that opens the card there; a
-panel opened away from a board shows **Open on board** instead. Chip labels stay whole and wrap as chips rather than clipping when the row is
-narrow. The title sits below with **Mark blocked** beside it, wraps onto more lines when it is long,
-and an untyped card leaves no blank band for the missing chip.
+**More** and Close; no board chip or Open on board button sits beside it, and the type label stays
+whole rather than clipping when the row is narrow. When the card is not on the page the reader is
+looking at, a full-width notice under the title names its board and says how it is showing here —
+in a linked workflow on a program board, as an external dependency, as a card the current board
+does not show, or opened away from a board — in short copy saying edits here still change that
+card on its own board; its **Open on** button with an external-link icon is the one place that
+opens the card there. **Connections** on such a
+card scopes the lens on the board in front of the reader — a program board draws cross-board
+strings across its own flow and linked workflows — without navigating away; away from a board it
+opens the card's board with the drawer open and shows its connections there. The title sits below
+with **Mark blocked** beside it, wraps onto more lines when it is long, and an untyped card leaves
+no blank band for the missing chip.
 
 - **Overview** opens with a compact **Details** summary at the top: status and column, priority,
-  parent, people, and — when set — tags, target window, due date, external link and the creator.
+  type for a card, parent, people, and — when set — tags, target window, due date, external link
+  and the creator.
   When the due chip reads a relative day — how many days overdue, due today or due in N days — the
   summary shows the absolute due date beside it as well.
   The summary shows only populated facts; **Expand** / **Collapse** replaces the summary with the

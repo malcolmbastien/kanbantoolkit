@@ -157,7 +157,8 @@ describe('board attention on a cards board', () => {
     expect(blocked.signals[0].tone).toBe('risk')
     const waits = attention.rows.find((r) => r.item.id === 'waits')!
     expect(waits.signals.map((s) => s.key)).toEqual(['waiting'])
-    expect(waits.signals[0].why).toContain('not done')
+    expect(waits.signals[0].why).toBe('Waits on “dep” — not done yet')
+    expect(waits.signals[0].refs).toEqual([{ id: 'dep', title: 'dep' }])
 
     // Due soon is the forward-looking half of the promise, and an overdue card never carries it.
     const soon = attention.rows.find((r) => r.item.id === 'soon')!
@@ -204,6 +205,14 @@ describe('board attention on a cards board', () => {
     expect(a.signals[0].tone).toBe('risk')
     expect(attention.rows.find((r) => r.item.id === 'b')!.signals).toEqual([])
     expect(attention.counts.lateSubtask).toBe(1)
+
+    const single = cardsBoard(
+      [card('one', { assignees: ['u'], checklist: [entry('wire the API', false, iso(NOW - DAY))] })],
+      [at('one', 'ip')],
+    )
+    const signal = boardAttention(single, 'b', [], flows(), { now: NOW }).rows[0].signals[0]
+    expect(signal.why).toContain('Sub-task “wire the API”')
+    expect(signal.why).toContain('past its due date')
   })
 
   it('never calls a card stale without a stamp, and never pulls Backlog backwards', () => {

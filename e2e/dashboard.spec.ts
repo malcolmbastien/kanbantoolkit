@@ -82,6 +82,9 @@ test('a program dashboard separates its own initiatives from linked attention', 
   await expect(linkedWork).toHaveCount(2)
   await expect(linkedWork.filter({ hasText: 'Team Atlas' })).toBeVisible()
   await expect(linkedWork.filter({ hasText: 'Team Nova' })).toBeVisible()
+  // Linked work summary keeps to status counts; an attention count belongs to the board's own
+  // dashboard, whose Needs attention reads that board's population.
+  await expect(linkedWork.filter({ hasText: /need(s)? attention/i })).toHaveCount(0)
   await expect(page.getByText('Cards per column, and how long they have sat there.')).toHaveCount(0)
 
   const own = page
@@ -273,6 +276,8 @@ test('a parent initiative warning is visible on the child card', async ({ page }
   const parentWarnings = panel.locator('[data-parent-warnings]')
   await expect(parentWarnings).toBeVisible()
   await expect(parentWarnings).toContainText('Still in Backlog')
+  await expect(parentWarnings).toContainText('“Lakehouse cutover”')
+  await expect(parentWarnings.locator('[data-warning-reference="init-lakehouse"]')).toHaveCSS('cursor', 'pointer')
   await expect(parentWarnings).toContainText("This card's initiative is committed, so this card should be too")
 })
 

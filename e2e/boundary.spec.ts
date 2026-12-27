@@ -198,6 +198,34 @@ test('a dependency card names the cards here that wait on it, and each counts wh
   await expect(identity).toContainText('linked')
 })
 
+test('an external dependency Open link opens it without dismissing the open drawer first', async ({ page }) => {
+  await openBoard(page)
+  // Open one of this board's cards so the drawer is already showing another item.
+  await page.locator('[data-card-id="st-enterprise-sso"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel.getByLabel('Title')).toHaveValue('Add SSO for enterprise tenants')
+
+  // The dependency card is not selected; its Open link must switch the drawer straight to it.
+  const identity = page.locator('[data-boundary-card="init-identity"]')
+  await expect(identity).not.toContainText('linked')
+  const open = identity.getByRole('button', { name: 'Open', exact: true })
+  await open.scrollIntoViewIfNeeded()
+  await open.click()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Identity platform')
+  await expect(page.getByRole('main', { name: 'Team Atlas' })).toBeVisible()
+  await expect(panel.locator('[data-panel-offboard]')).toHaveAttribute('data-panel-offboard-context', 'boundary')
+
+  // The same link works when the dependency is selected and its dependents are highlighted.
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await identity.getByRole('button', { name: 'Identity platform', exact: true }).click()
+  await expect(identity).toContainText('linked')
+  await open.click()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Identity platform')
+})
+
 test('the count includes work this board waits on itself, not only its external dependencies', async ({ page }) => {
   // Cost attribution waits on the lakehouse pipeline, and both live on Team Nova.
   await openBoard(page, '/app?board=b-nova')

@@ -149,7 +149,7 @@ test('warning chips stay on one row when expanding a warning brings up the scrol
   }
 
   await warnings.locator('button[aria-expanded]').filter({ hasText: '1 unowned' }).click()
-  await expect(warnings).toContainText('1 card in progress below has no owner')
+  await expect(warnings).toContainText('“Cache the pricing catalogue” below is in progress with no owner')
 
   const after = await read()
   expect(after.overflow, 'expanding the warning makes the drawer scroll').toBe(true)

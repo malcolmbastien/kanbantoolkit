@@ -20,6 +20,7 @@ import type { AttentionSignal } from './attention'
 import { attentionSignals } from './attention'
 import { initiativeHealth, isOwnHealthFlag } from './health'
 import { buildBoardModel, type BoardModel } from './boardModel'
+import type { WarningReference } from './warningText'
 
 /** Where a warning was found: on the card, on an ancestor, or in the work below an initiative. */
 export type WarningProvenance = 'own' | 'parent' | 'below'
@@ -30,6 +31,8 @@ export interface ProvenanceWarning {
   why: string
   tone: 'risk' | 'watch'
   provenance: WarningProvenance
+  /** Items named in the reason, so a surface can open them directly. */
+  refs?: WarningReference[]
   /** The cards the rule found, when it names particular ones. */
   itemIds?: string[]
   /** For `parent`: the ancestor that raised it. */
@@ -55,6 +58,7 @@ export function ownWarningRows(
     label: signal.label,
     why: signal.why,
     tone: signal.tone,
+    ...(signal.refs ? { refs: signal.refs } : {}),
     provenance: 'own' as const,
   }))
 }
@@ -74,6 +78,7 @@ export function belowWarningRows(
       why: flag.why,
       tone: flag.tone,
       provenance: 'below' as const,
+      ...(flag.refs ? { refs: flag.refs } : {}),
       ...(flag.items ? { itemIds: flag.items } : {}),
     }))
 }
@@ -117,6 +122,7 @@ export function parentWarningRows(
         why: fromCard ? "This card's initiative is committed, so this card should be too." : flag.why,
         tone: flag.tone,
         provenance: 'parent',
+        ...(!fromCard && flag.refs ? { refs: flag.refs } : {}),
         ...(flag.items ? { itemIds: flag.items } : {}),
       })
     }

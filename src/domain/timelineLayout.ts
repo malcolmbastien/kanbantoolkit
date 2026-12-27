@@ -1,6 +1,7 @@
 import type { RollupBucket } from './derive'
 import { dueBeforeTarget as promiseBeforeTarget } from './due'
 import { parseDay } from './filters'
+import type { Item } from './types'
 
 /**
  * Laying a board's initiatives out over time, as pure arithmetic.
@@ -38,6 +39,16 @@ export interface TimelineEntry {
   typeName?: string
   /** A promise day, marked on the row in addition to any target window. */
   dueDate?: string
+  /** Optional reading metadata used by the timeline's filters (never geometry). */
+  description?: string
+  assignees?: string[]
+  priority?: Item['priority']
+  /** Number of health warnings carried by the item, computed by the caller for the warnings lens. */
+  warningCount?: number
+  /** The highest warning tone carried by the item, for the health colour lens. */
+  warningTone?: 'risk' | 'watch'
+  /** A synthetic heading row for a grouped timeline (owner, board, stage or priority). */
+  isGroup?: boolean
   /** The earliest and latest days the dated work below covers; derived, never stored. */
   rollupStartDate?: string
   rollupEndDate?: string
@@ -86,6 +97,12 @@ export interface TimelineBar {
   boardName?: string
   /** Grouped timeline: a card's type name, when the workspace defines one. */
   typeName?: string
+  /** The item's people, for the owner colour lens. */
+  assignees?: string[]
+  /** Number of health warnings carried by the item, for the health colour lens. */
+  warningCount?: number
+  /** The highest warning tone carried by the item, for the health colour lens. */
+  warningTone?: 'risk' | 'watch'
 }
 
 /** One swimlane: the top-level initiative and the descendants to draw beneath it. */
@@ -192,6 +209,8 @@ export interface TimelineOptions {
 export interface ProgramTimelineOptions extends TimelineOptions {
   /** Swimlanes the reader has closed. A closed lane hides its descendant rows. */
   collapsed?: ReadonlySet<string>
+  /** Keep the caller's group order (grouped timelines) rather than sorting by earliest date. */
+  keepGroupOrder?: boolean
 }
 
 const DAY = 86_400_000
@@ -404,6 +423,9 @@ function barOf(placed: Placed, row: number, origin: Date, groupId?: string): Tim
     ...(placed.entry.itemKind ? { itemKind: placed.entry.itemKind } : {}),
     ...(placed.entry.boardName ? { boardName: placed.entry.boardName } : {}),
     ...(placed.entry.typeName ? { typeName: placed.entry.typeName } : {}),
+    ...(placed.entry.assignees?.length ? { assignees: placed.entry.assignees } : {}),
+    ...(placed.entry.warningCount ? { warningCount: placed.entry.warningCount } : {}),
+    ...(placed.entry.warningTone ? { warningTone: placed.entry.warningTone } : {}),
     ...(placed.dueIso ? { dueIso: placed.dueIso, due: daysBetween(placed.due!, origin), dueBeforeTarget } : {}),
     ...(placed.rollupStart && placed.rollupEnd
       ? {
@@ -491,6 +513,7 @@ export function layoutProgramTimeline(
   const onAxis: typeof normalised = []
   for (const value of normalised) {
     if (value.root || value.children.length > 0) onAxis.push(value)
+    else if (value.group.root.isGroup) unscheduled.push(...value.group.children)
     else unscheduled.push(value.group.root)
   }
 
@@ -503,7 +526,9 @@ export function layoutProgramTimeline(
   // borrows its earliest dated descendant's place. Ordering by a card below the heading would let
   // one early team card reorder the whole program.
   const order = (value: (typeof normalised)[number]): number => (value.root ? value.root.start.getTime() : earliest(value))
-  onAxis.sort((a, b) => order(a) - order(b) || a.group.root.title.localeCompare(b.group.root.title))
+  if (!options.keepGroupOrder) {
+    onAxis.sort((a, b) => order(a) - order(b) || a.group.root.title.localeCompare(b.group.root.title))
+  }
 
   const rows: TimelineRow[] = []
   const lanes: TimelineGroupLayout[] = []

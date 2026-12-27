@@ -62,7 +62,7 @@ test('the timeline gives the chart room', async ({ page }) => {
   await expect(label.getByText(/\d+%$/)).toBeVisible()
 
   await inWindow(page.getByRole('button', { name: 'Go to today' }), 'Today')
-  await inWindow(page.getByRole('group', { name: 'Zoom' }), 'the zoom control')
+  await inWindow(page.getByRole('group', { name: 'Timeline scale' }), 'the timeline scale control')
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })
 
@@ -515,4 +515,32 @@ test('a wide window keeps its tables', async ({ page }) => {
   await searchFor(page, 'billing')
   await expect(page.locator('tr[data-search-row]').first()).toBeVisible()
   expect(await shownTables(page), 'the search results').toBe(1)
+})
+
+
+test('a date is edited from the timeline handle on a phone', async ({ page }) => {
+  await openView(page, 'timeline')
+  await page.locator('[data-timeline-group-toggle="init-billing"]').tap()
+  const handle = page.locator('[data-timeline-resize-handle="end"][data-timeline-handle-id="st-invoice-numbering"]')
+  await expect(handle).toBeVisible()
+  await handle.scrollIntoViewIfNeeded()
+  await handle.tap()
+  const editor = page.locator('[data-timeline-schedule-editor]')
+  await expect(editor).toBeVisible()
+  expect(await smallTargets(page, { within: '[data-timeline-schedule-editor]' })).toEqual([])
+  expect(await smallFields(page)).toEqual([])
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  await editor.locator('[data-timeline-schedule-due]').fill('2027-03-15')
+  await editor.locator('[data-timeline-schedule-save]').tap()
+  await expect(editor).toHaveCount(0)
+  await expect
+    .poll(() =>
+      page.evaluate((key) => {
+        const stored = JSON.parse(localStorage.getItem(key)!) as {
+          state: { items: Array<{ id: string; dueDate?: string }> }
+        }
+        return stored.state.items.find((item) => item.id === 'st-invoice-numbering')?.dueDate
+      }, 'kanbantoolkit-state-v3'),
+    )
+    .toBe('2027-03-15')
 })
