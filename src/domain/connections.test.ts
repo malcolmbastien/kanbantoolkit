@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardConnections } from './connections'
+import { boardConnections, itemHasConnections } from './connections'
 import type { Graph } from './derive'
 
 const item = (id: string, over: Record<string, unknown> = {}) => ({
@@ -79,6 +79,16 @@ describe('the edges a board can draw', () => {
     expect(boardConnections(graph(), 'b-strategy', rendered)).toEqual([
       { id: 'h-1', kind: 'hierarchy', from: 'init', to: 'child' },
     ])
+  })
+
+  it('knows which items have any connection at all', () => {
+    const graph_ = graph()
+    expect(itemHasConnections(graph_, 'child')).toBe(true) // decomposition child
+    expect(itemHasConnections(graph_, 'init')).toBe(true) // decomposition parent
+    expect(itemHasConnections(graph_, 'blocker')).toBe(true) // dependency blocker
+    expect(itemHasConnections(graph_, 'dependent')).toBe(true) // dependency waiter
+    expect(itemHasConnections(graph_, 'objective')).toBe(false) // attribution is not a connection
+    expect(itemHasConnections(graph_, 'solo')).toBe(false)
   })
 
   it('still refuses an archived item and drops an edge with one end not rendered', () => {

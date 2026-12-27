@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowRight, Ban, CalendarCheck, ChartNoAxesGantt, CheckCircle2, CopyPlus, Database, Hourglass, Info, LayoutDashboard, LayoutTemplate, ListChecks, MoreVertical, Paperclip, Plus, Ruler, Search, Star, Trash2, Users } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowRight, Ban, CalendarCheck, ChartNoAxesGantt, CheckCircle2, CircleAlert, CopyPlus, Database, Eye, Hourglass, Info, LayoutDashboard, LayoutTemplate, ListChecks, MoreVertical, Paperclip, Plus, Ruler, Search, Star, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { BAND_STYLES, BOARD_BANDS } from './BandBadge'
 import { NewBoardDialog } from './NewBoardDialog'
 import { TemplateEditor } from './TemplateEditor'
 import { ImportBoardButton } from './ImportBoardButton'
 import { boardsByBand, isPortfolio } from '@/domain/board'
 import { boardAttention } from '@/domain/attention'
+import { buildBoardModel } from '@/domain/boardModel'
 import { favouriteBoardList } from '@/domain/boardShortcuts'
+import { focusPeriod } from '@/domain/periods'
+import { periodPortfolioSummary, portfolioHeatmap } from '@/domain/portfolio'
 import { useMay } from '@/lib/permissions'
 import { useAuth } from '@/lib/auth'
 import { DemoResetButton } from './DemoResetButton'
@@ -34,6 +37,9 @@ export function BoardWorkspace() {
   const lanes = useStore((s) => s.lanes)
   const flows = useStore((s) => s.flows)
   const issueTypes = useStore((s) => s.issueTypes)
+  const objectives = useStore((s) => s.objectives)
+  const periods = useStore((s) => s.periods)
+  const keyResults = useStore((s) => s.keyResults)
   const selectBoard = useStore((s) => s.selectBoard)
   const favouriteBoardIds = useStore((s) => s.favouriteBoardIds)
   const toggleFavouriteBoard = useStore((s) => s.toggleFavouriteBoard)
@@ -93,23 +99,46 @@ export function BoardWorkspace() {
   const lastBoard = boards.length <= 1
 
   /**
-   * One reading per board, in the dashboard's own attention rules. The graph is indexed once per
-   * change to the work; the home asks for three counts and stores none of them. The card turns
-   * them into a quiet summary strip: open first, then only the warnings the board carries.
+   * One reading per board. A work board reads the dashboard's attention rules; a portfolio instead
+   * reads the objectives of the period the board opens on, from the same health rows its summary
+   * and rail draw. The graph is indexed once per change to the work; the home stores none of these
+   * counts. The card turns them into a quiet summary strip: the population first, then the
+   * warnings or health readings it actually carries.
    */
   const readings = useMemo(() => {
     const graph = { items, edges, links, placements, lanes }
-    const found = new Map<string, { open: number; blocked: number; waiting: number }>()
+    const model = buildBoardModel(graph)
+    const now = Date.now()
+    const found = new Map<
+      string,
+      | { kind: 'work'; open: number; blocked: number; waiting: number }
+      | { kind: 'portfolio'; objectives: number; onTrack: number; watch: number; atRisk: number; unserved: number }
+    >()
     for (const board of boards) {
-      const attention = boardAttention(graph, board.id, issueTypes, flows, { boards })
+      if (isPortfolio(board)) {
+        const heatmap = portfolioHeatmap(objectives, periods, graph, now, keyResults, model)
+        const focused = focusPeriod(periods, now)
+        const summary = focused ? periodPortfolioSummary(heatmap.rows, focused.period.id) : heatmap.counts
+        found.set(board.id, {
+          kind: 'portfolio',
+          objectives: summary.objectives,
+          onTrack: summary.onTrack,
+          watch: summary.watch,
+          atRisk: summary.atRisk,
+          unserved: summary.unserved,
+        })
+        continue
+      }
+      const attention = boardAttention(graph, board.id, issueTypes, flows, { boards, model })
       found.set(board.id, {
+        kind: 'work',
         open: attention.rows.length,
         blocked: attention.counts.blocked,
         waiting: attention.counts.waiting,
       })
     }
     return found
-  }, [items, edges, links, placements, lanes, boards, issueTypes, flows])
+  }, [items, edges, links, placements, lanes, boards, issueTypes, flows, objectives, periods, keyResults])
 
   // The home's kebab is a menu: Escape closes it before the app's own dismissal sees the key.
   useEffect(() => {
@@ -503,7 +532,76 @@ export function BoardWorkspace() {
                           data-board-reading={b.id}
                           className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2 py-1.5 text-micro leading-none"
                         >
-                          {reading.open === 0 ? (
+                          {reading.kind === 'portfolio' ? (
+                            reading.objectives === 0 ? (
+                              <span data-board-reading-stat="objectives" className="inline-flex items-center gap-1 text-slate-500">
+                                <ListChecks size={11} aria-hidden className="shrink-0 text-slate-400" />
+                                No objectives
+                              </span>
+                            ) : (
+                              <>
+                                <span
+                                  data-board-reading-stat="objectives"
+                                  className="inline-flex items-center gap-1 text-slate-600"
+                                  title={`${reading.objectives} objective${reading.objectives === 1 ? '' : 's'} on this portfolio`}
+                                >
+                                  <ListChecks size={11} aria-hidden className="shrink-0 text-slate-400" />
+                                  <span>
+                                    <span className="font-semibold tabular-nums text-slate-800">{reading.objectives}</span>{' '}
+                                    objective{reading.objectives === 1 ? '' : 's'}
+                                  </span>
+                                </span>
+                                {reading.onTrack > 0 && (
+                                  <span
+                                    data-board-reading-stat="onTrack"
+                                    className="inline-flex items-center gap-1 text-emerald-700"
+                                    title={`${reading.onTrack} on track`}
+                                  >
+                                    <CheckCircle2 size={11} aria-hidden className="shrink-0" />
+                                    <span>
+                                      <span className="font-semibold tabular-nums">{reading.onTrack}</span> on track
+                                    </span>
+                                  </span>
+                                )}
+                                {reading.watch > 0 && (
+                                  <span
+                                    data-board-reading-stat="watch"
+                                    className="inline-flex items-center gap-1 text-amber-800"
+                                    title={`${reading.watch} on watch`}
+                                  >
+                                    <Eye size={11} aria-hidden className="shrink-0" />
+                                    <span>
+                                      <span className="font-semibold tabular-nums">{reading.watch}</span> watch
+                                    </span>
+                                  </span>
+                                )}
+                                {reading.atRisk > 0 && (
+                                  <span
+                                    data-board-reading-stat="atRisk"
+                                    className="inline-flex items-center gap-1 text-rose-700"
+                                    title={`${reading.atRisk} at risk`}
+                                  >
+                                    <TriangleAlert size={10} aria-hidden className="shrink-0" />
+                                    <span>
+                                      <span className="font-semibold tabular-nums">{reading.atRisk}</span> at risk
+                                    </span>
+                                  </span>
+                                )}
+                                {reading.unserved > 0 && (
+                                  <span
+                                    data-board-reading-stat="unserved"
+                                    className="inline-flex items-center gap-1 text-amber-800"
+                                    title={`${reading.unserved} with no coverage`}
+                                  >
+                                    <CircleAlert size={10} aria-hidden className="shrink-0" />
+                                    <span>
+                                      <span className="font-semibold tabular-nums">{reading.unserved}</span> no coverage
+                                    </span>
+                                  </span>
+                                )}
+                              </>
+                            )
+                          ) : reading.open === 0 ? (
                             <span data-board-reading-stat="open" className="inline-flex items-center gap-1 text-slate-500">
                               <CheckCircle2 size={11} aria-hidden className="shrink-0 text-emerald-600" />
                               Nothing open

@@ -20,6 +20,10 @@ async function hierarchyOf(page: import('@playwright/test').Page, url: string) {
 test('an initiative reads progress and planned dates above its children', async ({ page }) => {
   const panel = await hierarchyOf(page, '/app?board=b-atlas&item=init-billing')
 
+  // The tab ends after mentions; it does not repeat the boards the item is placed on.
+  await expect(panel.getByRole('heading', { name: 'On these boards' })).toHaveCount(0)
+  await expect(panel.getByText('Not on any board yet.')).toHaveCount(0)
+
   const progress = panel.locator('[data-hierarchy-progress]')
   await expect(progress).toContainText('0%')
   await expect(progress).toContainText('0 of 5 done')
@@ -60,8 +64,8 @@ test('an initiative reads progress and planned dates above its children', async 
   expect(childrenHeading.y).toBeLessThan(everyoneHeading.y)
 
   // The plan is the items' target window, beside the initiative's own. Actual dates appear only
-  // because the demo's move history supports them.
-  await expect(panel.getByText('4 of 5 dated')).toBeVisible()
+  // because the demo's move history supports them. The heading carries no dated-count filler.
+  await expect(panel.getByText(/\d+ of \d+ dated/)).toHaveCount(0)
   const plan = panel.locator('[data-hierarchy-plan]')
   await expect(plan).toContainText('Planned start')
   await expect(plan).toContainText('Oct 5')
@@ -186,7 +190,7 @@ test('an initiative with nothing below it says so, and a card has no breaks-down
   const card = await hierarchyOf(page, '/app?board=b-atlas&item=st-signup-rebuild')
   await expect(card.locator('[data-hierarchy-progress]')).toHaveCount(0)
   await expect(card.locator('[data-hierarchy-plan]')).toHaveCount(0)
-  await expect(card.getByRole('heading', { name: 'Roll up into' })).toBeVisible()
+  await expect(card.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
   await expect(card.locator('[data-objective-chain]')).toContainText('Rebuild the signup form')
   // Only an initiative can be a parent, so a card never breaks down into anything.
   await expect(card.getByRole('heading', { name: 'Breaks down into' })).toHaveCount(0)

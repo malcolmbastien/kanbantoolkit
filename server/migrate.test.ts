@@ -111,18 +111,18 @@ describe('the server schema', () => {
       ['FY27 Q1', null, null],
     ])
 
-    const objectives = await db.all<{ id: string; period_id: string; status: string }>(
-      'SELECT id, period_id, status FROM objectives ORDER BY id',
+    const objectives = await db.all<{ id: string; period_id: string }>(
+      'SELECT id, period_id FROM objectives ORDER BY id',
     )
     expect(objectives[0].period_id).toBe(objectives[1].period_id)
     expect(objectives[0].period_id).toBe(periods[0].id)
     expect(objectives[2].period_id).toBe(periods[1].id)
-    // `scored` was the old word for a reviewed objective; the lifecycle now calls that archived.
-    expect(objectives[0].status).toBe('archived')
 
     const columns = (await db.all<{ name: string }>('PRAGMA table_info(objectives)')).map((column) => column.name)
     expect(columns).not.toContain('score')
     expect(columns).not.toContain('period')
+    // The old lifecycle status was dropped with the unused field it named.
+    expect(columns).not.toContain('status')
   })
 
   it('takes the bill away and keeps the workspace it belonged to', async () => {

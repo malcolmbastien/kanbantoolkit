@@ -97,7 +97,7 @@ export function PeriodPicker({
         disabled
         aria-label={label}
         className={cn(
-          'flex min-h-[34px] w-80 max-w-full items-center rounded-md border border-slate-200 bg-surface px-2 py-1 text-left text-meta text-slate-500 opacity-60 pointer-coarse:min-h-11',
+          'flex min-h-[34px] w-80 max-w-full items-center rounded-md border border-slate-200 bg-surface px-2 py-1 text-left text-body font-medium text-slate-500 opacity-60 pointer-coarse:min-h-11',
           className,
         )}
       >
@@ -153,10 +153,10 @@ export function PeriodPicker({
       >
         <span className="min-w-0 flex-1">
           <span className="sr-only">{label}: </span>
-          <span data-period-picker-name className="block whitespace-normal break-words text-meta font-semibold leading-snug text-slate-800">
+          <span data-period-picker-name className="block whitespace-normal break-words text-body font-semibold leading-tight text-slate-900">
             {current?.name}
           </span>
-          <span data-period-picker-range className="block whitespace-normal break-words text-micro leading-snug text-slate-600">
+          <span data-period-picker-range className="block whitespace-normal break-words text-micro font-medium leading-snug text-slate-600">
             {range ?? 'No window set'}
           </span>
         </span>
@@ -200,10 +200,10 @@ export function PeriodPicker({
                   )}
                 >
                   <span className="min-w-0 flex-1">
-                    <span data-period-option-name className="block whitespace-normal break-words text-meta font-medium leading-snug text-slate-800">
+                    <span data-period-option-name className="block whitespace-normal break-words text-body font-semibold leading-snug text-slate-800">
                       {period.name}
                     </span>
-                    <span data-period-option-range className="mt-0.5 block whitespace-normal break-words text-micro leading-snug text-slate-600">
+                    <span data-period-option-range className="mt-0.5 block whitespace-normal break-words text-micro font-medium leading-snug text-slate-600">
                       {optionRange ?? 'No window set'}
                     </span>
                   </span>

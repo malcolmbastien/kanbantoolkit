@@ -25,6 +25,7 @@ import { dueBeforeTargetWarning, dueDay, dueLabel, dueState, dueWhy } from '@/do
 import { targetWindowReversed } from '@/domain/dates'
 import { criteriaStates } from '@/domain/exitCriteria'
 import { attentionSignals } from '@/domain/attention'
+import { itemHasConnections } from '@/domain/connections'
 import { initiativeHierarchyReading } from '@/domain/initiativeHierarchy'
 import { initiativeFlowReading } from '@/domain/initiativeFlow'
 import { blockedSpans, cardFlowReading, cycleTimes, deliveredSince, flowRecordFromMoves, MIN_SAMPLE, percentile, windowStart, type StageMove } from '@/domain/metrics'
@@ -863,6 +864,9 @@ export function ItemPanel({ itemId }: Props) {
     ).values(),
   ]
   const connectionsOnItem = connectionScopeId === item.id
+  // Connections draw hierarchy and dependency edges only: a card with neither anywhere in the
+  // workspace has nothing for this button to scope, so it stays visible but disabled.
+  const hasConnections = itemHasConnections(graph, item.id)
   const boardOf = (id: string) =>
     boards.find((b) => b.id === placements.find((p) => p.itemId === id)?.boardId)
   // Where this item actually sits — its own board, never the one behind the panel. The two differ
@@ -1838,17 +1842,26 @@ export function ItemPanel({ itemId }: Props) {
               <button
                 type="button"
                 data-item-connections
-                title={connectionsOnItem ? 'Hide this item’s connections' : 'Show this item’s connections on the board'}
-                aria-pressed={connectionsOnItem}
+                disabled={!hasConnections}
+                title={
+                  !hasConnections
+                    ? 'This item has no connections'
+                    : connectionsOnItem
+                      ? 'Hide this item’s connections'
+                      : 'Show this item’s connections on the board'
+                }
+                aria-pressed={hasConnections && connectionsOnItem}
                 onClick={() => setConnectionScope(connectionsOnItem ? null : item.id)}
-                className="tap group flex shrink-0 items-center"
+                className="tap group flex shrink-0 items-center disabled:cursor-not-allowed"
               >
                 <span
                   className={cn(
                     'flex items-center gap-1 rounded-md border px-2 py-1 text-micro font-medium transition',
                     connectionsOnItem
                       ? 'border-rose-300 bg-rose-50 text-rose-700'
-                      : 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
+                      : hasConnections
+                        ? 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900'
+                        : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60',
                   )}
                 >
                   <ArrowLeftRight size={12} aria-hidden /> Connections
@@ -3175,7 +3188,7 @@ export function ItemPanel({ itemId }: Props) {
                 the toolbar formats in place, and the DOM is written back as markdown. */}
 
             {/* A chain with no objective reads as its own table; with an objective it is
-                rendered inside the Roll up into table by `ObjectiveSection`. */}
+                rendered inside the Rolls up to table by `ObjectiveSection`. */}
             {lineageRows && !hasObjectiveSection && (
               <Section label="Rolls up to">
                 <div className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-surface shadow-sm ring-1 ring-slate-200">
@@ -3231,16 +3244,7 @@ export function ItemPanel({ itemId }: Props) {
                 start and finish the move history supports. It sits directly beneath Progress
                 below, before the children, so progress and plan read together. */}
             {hierarchy && (
-              <Section
-                label="Planned dates"
-                aside={
-                  hierarchy.plan.total > 0 ? (
-                    <span className="text-micro tabular-nums text-slate-600" title="Leaves carrying a target start or target end">
-                      {hierarchy.plan.dated} of {hierarchy.plan.total} dated
-                    </span>
-                  ) : undefined
-                }
-              >
+              <Section label="Planned dates">
                 {hierarchy.plan.total === 0 ? (
                   <p className="text-meta text-slate-600">Nothing below it yet.</p>
                 ) : (
@@ -3349,37 +3353,6 @@ export function ItemPanel({ itemId }: Props) {
               )}
             </Section>
 
-            {/* Placements — the boards this item is on, and the cell in each. */}
-            <Section label="On these boards" count={itemPlacements.length}>
-              {itemPlacements.length === 0 ? (
-                <p className="text-meta text-slate-600">Not on any board yet.</p>
-              ) : (
-                <div className="space-y-1">
-                  {itemPlacements.map((p) => {
-                    const b = boards.find((bb) => bb.id === p.boardId)
-                    const here = p.boardId === boardId
-                    return (
-                      <button
-                        key={p.id}
-                        onClick={() => {
-                          selectBoard(p.boardId)
-                          close(item.id)
-                        }}
-                        title={here ? 'This board' : `Go to ${b?.name ?? 'board'}`}
-                        className={cn(
-                          'flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition pointer-coarse:min-h-11',
-                          here ? 'border-slate-200 bg-slate-50' : 'border-slate-200 hover:border-indigo-300 hover:bg-indigo-50',
-                        )}
-                      >
-                        <span className="min-w-0 flex-1 truncate text-slate-700">{b?.name ?? '—'}</span>
-                        <span className="min-w-0 max-w-[55%] truncate text-micro text-slate-600">{lanePath(lanes, p.laneId).join(' / ')}</span>
-                        {!here && <ArrowRight size={12} className="shrink-0 text-indigo-500" />}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </Section>
           </>
         )}
 

@@ -597,11 +597,11 @@ export function createSeed(): FlowState {
     { id: 'p-fy26-q4', name: 'FY26 Q4', start: '2026-10-01', end: '2026-12-31' },
   ]
   const objectives: Objective[] = [
-    { id: 'obj-activation', title: 'Grow activation', periodId: 'p-fy26-q4', status: 'active' },
-    { id: 'obj-efficiency', title: 'Reduce cost to serve', periodId: 'p-fy26-q4', status: 'active' },
+    { id: 'obj-activation', title: 'Grow activation', periodId: 'p-fy26-q4' },
+    { id: 'obj-efficiency', title: 'Reduce cost to serve', periodId: 'p-fy26-q4' },
     // Deliberately unserved: no initiative carries it, which is one of the two gaps
     // the strategy map exists to show.
-    { id: 'obj-reliability', title: 'Improve reliability', periodId: 'p-fy26-q4', status: 'active' },
+    { id: 'obj-reliability', title: 'Improve reliability', periodId: 'p-fy26-q4' },
   ]
   const keyResults = [
     { id: 'kr-completion', objectiveId: 'obj-activation', title: 'Signup completion 85%' },

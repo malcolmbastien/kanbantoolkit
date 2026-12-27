@@ -1,14 +1,13 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, ChevronUp, CopyPlus, ExternalLink, MoreHorizontal, Plus, Target, Trash2, TriangleAlert, X } from 'lucide-react'
-import { PortfolioPeriodSummary } from './PortfolioPeriodSummary'
+import { PortfolioObjectiveHealth, PortfolioPeriodSummary } from './PortfolioPeriodSummary'
 import { isInitiativeItem, objectiveInitiatives } from '@/domain/board'
 import { HEALTH_META } from '@/domain/health'
 import { STAGE_LABELS } from '@/domain/lanes'
-import { OBJECTIVE_STATUS_LABELS } from '@/domain/objectives'
 import { initiativeWarningReading, objectiveInitiativeRows, objectiveInitiativeStatus, periodPortfolioSummary, portfolioHeatmap, type ObjectiveInitiativeRow } from '@/domain/portfolio'
 import { lineageOf, okrCoverage, type Graph } from '@/domain/derive'
 import { focusPeriod, periodById, periodProgress, periodRank, periodsInOrder } from '@/domain/periods'
-import { OBJECTIVE_STATUS_STYLES, OBJECTIVE_STATUS_DOT, stageChip } from '@/lib/colors'
+import { stageChip } from '@/lib/colors'
 import { BAND_STYLES } from './BandBadge'
 import { PersonAvatar } from './PersonAvatar'
 import { StageProgressBar, stageCountsOf } from './StageProgressBar'
@@ -73,10 +72,11 @@ export function StrategyMap({
   const storedPeriods = useStore((s) => s.periods)
   const storedKeyResults = useStore((s) => s.keyResults)
   const objectiveDraft = useStore((s) => s.objectiveDraft)
+  const objectiveFocusId = useStore((s) => s.objectiveFocusId)
+  const focusObjective = useStore((s) => s.focusObjective)
   const boards = useStore((s) => s.boards)
   const users = useStore((s) => s.users)
   const setAttribution = useStore((s) => s.setAttribution)
-  const openItem = useStore((s) => s.openItem)
   const selectBoard = useStore((s) => s.selectBoard)
   const openCardMenu = useStore((s) => s.openCardMenu)
   const updateObjective = useStore((s) => s.updateObjective)
@@ -90,7 +90,7 @@ export function StrategyMap({
   const may = useMay()
   const canMap = may('objective.write')
   const [krDraft, setKrDraft] = useState<Record<string, string>>({})
-  const [selectedObjectiveId, setSelectedObjectiveId] = useState<string | undefined>(undefined)
+  const [selectedObjectiveId, setSelectedObjectiveId] = useState<string | undefined>(() => useStore.getState().objectiveFocusId)
   const [expandedInitiativeIds, setExpandedInitiativeIds] = useState<ReadonlySet<string>>(new Set())
   // The draft belongs to Edit objectives only; reading mode stays on the live workspace and
   // never previews unsaved edits.
@@ -181,6 +181,23 @@ export function StrategyMap({
   const selectedObjective =
     visibleObjectives.find((objective) => objective.id === selectedObjectiveId) ?? visibleObjectives[0]
 
+  // A portfolio search result (or another link) asks for one objective by id. Move to its period
+  // when needed, focus its rail item and detail, and scroll it into view once it has painted.
+  useEffect(() => {
+    if (!objectiveFocusId) return
+    const target = objectives.find((objective) => objective.id === objectiveFocusId)
+    if (!target) {
+      focusObjective(undefined)
+      return
+    }
+    if (selectedPeriod?.id !== target.periodId) onSelectPeriod(target.periodId)
+    setSelectedObjectiveId(target.id)
+    focusObjective(undefined)
+    requestAnimationFrame(() => {
+      document.getElementById(`objective-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }, [objectiveFocusId, objectives, selectedPeriod?.id, onSelectPeriod, focusObjective])
+
   const selectPeriodFromSummary = (id: string) => {
     setSelectedObjectiveId(undefined)
     onSelectPeriod(id)
@@ -216,7 +233,7 @@ export function StrategyMap({
       .map((id) => itemById.get(id))
       .filter((item): item is Item => item !== undefined && !item.archived)
 
-  const subLabel = 'mb-1 text-micro font-bold uppercase tracking-wide text-slate-600'
+  const subLabel = 'mb-1 text-micro font-bold uppercase tracking-wide text-slate-700'
 
   const objectiveRailItem = (o: Objective) => {
     const row = objectiveRows.get(o.id)
@@ -245,7 +262,7 @@ export function StrategyMap({
         )}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-body font-semibold text-slate-900">{o.title}</span>
+          <span data-objective-rail-title className="min-w-0 flex-1 truncate text-title font-bold leading-tight text-slate-900">{o.title}</span>
           <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-micro font-bold uppercase tracking-wide ring-1', healthChip)}>
             {healthLabel}
           </span>
@@ -256,10 +273,10 @@ export function StrategyMap({
           <span aria-hidden="true" className="block h-1.5 w-full rounded-full bg-slate-200" />
         )}
         <span className="flex min-w-0 items-center justify-between gap-2">
-          <span className="min-w-0 truncate text-micro font-semibold tabular-nums text-indigo-600">
+          <span className="min-w-0 truncate text-meta font-semibold tabular-nums text-indigo-700">
             {roll ? `${roll.percent}% · ${roll.done}/${roll.total} done` : 'No mapped work'}
           </span>
-          <span className="inline-flex shrink-0 items-center rounded-md border border-slate-200 bg-surface px-2 py-0.5 text-micro font-semibold text-slate-700">
+          <span className="inline-flex shrink-0 items-center rounded-md border border-slate-200 bg-surface px-2 py-0.5 text-micro font-bold text-slate-700">
             {row.serving.length} Initiative{row.serving.length === 1 ? '' : 's'}
           </span>
         </span>
@@ -276,7 +293,7 @@ export function StrategyMap({
 
     if (editing) {
       const field =
-        'w-full rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-700 outline-none focus:border-indigo-300 focus:ring-2 focus:ring-violet-200'
+        'w-full rounded-md border border-slate-200 bg-surface px-2 py-1 text-body font-medium text-slate-800 outline-none focus:border-indigo-300 focus:ring-2 focus:ring-violet-200'
       return (
         <div
           key={o.id}
@@ -293,35 +310,49 @@ export function StrategyMap({
                 value={o.title}
                 onChange={(e) => updateObjective(o.id, { title: e.target.value })}
                 aria-label={`Title of ${o.title}`}
-                className="w-full max-w-lg rounded-md border border-slate-200 bg-surface px-2 py-1 text-title font-semibold tracking-tight text-slate-900 outline-none focus:border-indigo-300 focus:ring-2 focus:ring-violet-200"
+                className="w-full max-w-lg rounded-md border border-slate-200 bg-surface px-2 py-1 text-title font-bold tracking-tight text-slate-900 outline-none focus:border-indigo-300 focus:ring-2 focus:ring-violet-200"
               />
             </label>
-            <div className="flex shrink-0 items-center gap-1 pt-5">
+            <div data-objective-edit-controls className="flex shrink-0 items-center gap-1.5 pt-5">
+              <span className="inline-flex overflow-hidden rounded-md border border-slate-300 bg-surface shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedObjectiveId(o.id)
+                    moveObjective(o.id, -1)
+                  }}
+                  disabled={peerIndex <= 0}
+                  aria-label={`Move ${o.title} up`}
+                  title="Move this objective up"
+                  className="flex h-8 min-w-8 items-center justify-center gap-1 border-r border-slate-200 px-2 text-micro font-semibold text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-800 disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <ChevronUp size={14} strokeWidth={2.5} aria-hidden />
+                  <span className="hidden sm:inline">Move up</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedObjectiveId(o.id)
+                    moveObjective(o.id, 1)
+                  }}
+                  disabled={peerIndex < 0 || peerIndex >= peers.length - 1}
+                  aria-label={`Move ${o.title} down`}
+                  title="Move this objective down"
+                  className="flex h-8 min-w-8 items-center justify-center gap-1 px-2 text-micro font-semibold text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-800 disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <ChevronDown size={14} strokeWidth={2.5} aria-hidden />
+                  <span className="hidden sm:inline">Move down</span>
+                </button>
+              </span>
               <button
-                onClick={() => moveObjective(o.id, -1)}
-                disabled={peerIndex <= 0}
-                aria-label={`Move ${o.title} up`}
-                title="Move this objective up"
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
-              >
-                <ChevronUp size={13} />
-              </button>
-              <button
-                onClick={() => moveObjective(o.id, 1)}
-                disabled={peerIndex < 0 || peerIndex >= peers.length - 1}
-                aria-label={`Move ${o.title} down`}
-                title="Move this objective down"
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-600 transition hover:bg-indigo-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
-              >
-                <ChevronDown size={13} />
-              </button>
-              <button
+                type="button"
                 onClick={() => removeObjective(o.id)}
                 aria-label={`Delete ${o.title}`}
                 title="Delete this objective"
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-slate-600 transition hover:bg-rose-50 hover:text-rose-600"
+                className="flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 text-micro font-semibold text-rose-700 shadow-sm transition hover:border-rose-400 hover:bg-rose-100 hover:text-rose-800"
               >
-                <Trash2 size={12} />
+                <Trash2 size={14} aria-hidden />
+                <span className="hidden sm:inline">Delete</span>
               </button>
             </div>
           </div>
@@ -374,7 +405,7 @@ export function StrategyMap({
                     addKeyResult(o.id, (krDraft[o.id] ?? '').trim())
                     setKrDraft((draft) => ({ ...draft, [o.id]: '' }))
                   }}
-                  className="flex items-center gap-1 rounded-md bg-solid-slate-800 px-2 py-1 text-meta font-medium text-white disabled:opacity-40"
+                  className="flex items-center gap-1 rounded-md bg-solid-slate-800 px-2 py-1 text-meta font-semibold text-white disabled:opacity-40"
                 >
                   <Plus size={11} /> Add
                 </button>
@@ -403,7 +434,7 @@ export function StrategyMap({
                     type="button"
                     onClick={() => copyObjectiveToPeriod(o.id, nextPeriod.id)}
                     title={`Copy ${o.title} into ${nextPeriod.name}`}
-                    className="tap flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-700 transition hover:border-violet-300 hover:text-violet-700"
+                    className="tap flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-semibold text-slate-700 transition hover:border-violet-300 hover:text-violet-700"
                   >
                     <CopyPlus size={12} aria-hidden /> Copy to next period
                   </button>
@@ -487,7 +518,7 @@ export function StrategyMap({
             <button
               type="button"
               aria-expanded={expanded}
-              aria-label={`${expanded ? 'Collapse' : 'Expand'} rolled-up issues for ${item.title}`}
+              aria-label={`${expanded ? 'Collapse' : 'Expand'} issues with warnings for ${item.title}`}
               onClick={(event) => {
                 event.stopPropagation()
                 toggleInitiativeExpanded(item.id)
@@ -502,26 +533,30 @@ export function StrategyMap({
             >
               {STAGE_LABELS[stage]}
             </span>
-            <button
-              type="button"
+            <span
               data-card-id={item.id}
-              onClick={(event) => {
-                event.stopPropagation()
-                openItem(item.id, boardId)
-              }}
-              className="flex min-h-6 min-w-24 max-w-full flex-1 basis-40 items-center truncate text-left text-meta font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline lg:min-w-0 lg:flex-none lg:basis-auto"
+              title={item.title}
+              className="flex min-h-6 min-w-24 max-w-full flex-1 basis-40 items-center truncate text-left text-body font-bold text-slate-900 lg:min-w-0 lg:flex-none lg:basis-auto"
             >
               {item.title}
-            </button>
+            </span>
             {origin && OriginIcon && bandStyle && (
-              <span
+              <button
+                type="button"
                 data-inspector-origin
-                className="inline-flex min-w-0 max-w-36 shrink items-center gap-1 text-micro text-slate-500 lg:w-full lg:max-w-none lg:justify-self-start"
-                title={`Carried by ${origin.band} · ${origin.name}`}
+                data-open-in-board={item.id}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  openIssueInBoard(item.id)
+                }}
+                title={`Open ${item.title} on ${origin.name}`}
+                aria-label={`Open ${item.title} on ${origin.name}`}
+                className="inline-flex min-w-0 max-w-36 shrink cursor-pointer items-center gap-1 rounded-md text-micro font-medium text-slate-600 transition hover:text-indigo-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 pointer-coarse:min-h-6 lg:w-full lg:max-w-none lg:justify-self-start"
               >
                 <OriginIcon size={11} aria-hidden className={cn('shrink-0', bandStyle.iconClass)} />
-                <span className="truncate">{origin.name}</span>
-              </span>
+                <span className="min-w-0 truncate">{origin.name}</span>
+                <ExternalLink size={10} aria-hidden className="shrink-0 opacity-70" />
+              </button>
             )}
             <span
               role="progressbar"
@@ -536,14 +571,14 @@ export function StrategyMap({
             </span>
             <span
               data-inspector-percent
-              className="w-8 shrink-0 text-right text-micro font-semibold tabular-nums text-slate-700 lg:w-full"
+              className="w-8 shrink-0 text-right text-meta font-semibold tabular-nums text-slate-800 lg:w-full"
             >
               {rollup.percent}%
             </span>
             <span
               data-inspector-status
               className={cn(
-                'inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-micro font-semibold lg:w-full lg:justify-self-start',
+                'inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-meta font-semibold lg:w-full lg:justify-self-start',
                 statusTone,
               )}
             >
@@ -563,7 +598,7 @@ export function StrategyMap({
                     <PersonAvatar key={`gone-${index}`} user={{ name: 'Former member' }} gone className="ring-2 ring-surface" />
                   ),
                 )}
-                {assignees.length > 2 && <span className="ml-2 text-micro text-slate-500">+{assignees.length - 2}</span>}
+                {assignees.length > 2 && <span className="ml-2 text-micro font-medium text-slate-600">+{assignees.length - 2}</span>}
               </span>
             ) : (
               <span
@@ -571,47 +606,37 @@ export function StrategyMap({
                 data-inspector-avatar
                 title="Unassigned"
                 aria-label="Unassigned"
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-500 lg:justify-self-end"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-200 text-micro font-bold text-slate-600 lg:justify-self-end"
               >
                 —
               </span>
             )}
           </div>
           {expanded && (
-            <div data-inspector-rollup className={cn('mx-2.5 mb-2 rounded-lg border px-2.5 py-2', rollupTone)}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-micro font-semibold text-slate-700">Issue rollup</span>
-                {origin && bandStyle && (
-                  <span className="inline-flex items-center gap-1.5 text-micro text-slate-700">
-                    <span className={cn('rounded px-1.5 py-px text-micro font-bold uppercase tracking-wide', bandStyle.chip)}>
-                      {origin.band}
-                    </span>
-                    <span>{origin.name}</span>
-                  </span>
-                )}
-              </div>
+            <div data-inspector-rollup className={cn('@container mx-2.5 mb-1.5 rounded-lg border px-2 py-1.5', rollupTone)}>
+              <div className="text-body font-bold leading-tight text-slate-800">Issues with warnings</div>
               {health.flags.length === 0 ? (
-                <p className="mt-1 text-micro text-slate-500">No rolled-up issues.</p>
+                <p className="mt-1 text-body font-medium text-slate-600">No issues with warnings.</p>
               ) : (
-                <div data-inspector-risks className="mt-1.5 space-y-1.5">
+                <div data-inspector-risks className="mt-1 space-y-1">
                   {warningReading.issues.length > 0 && (
-                    <ul data-inspector-issue-list className="space-y-1">
+                    <ul data-inspector-issue-list className="space-y-0.5">
                       {warningReading.issues.map(({ item: issue, warnings }) => {
                         const issueOrigin = originOf(issue.id)
                         return (
                           <li
                             key={issue.id}
                             data-inspector-issue={issue.id}
-                            className="flex flex-wrap items-center gap-x-2 gap-y-1"
+                            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 @[44rem]:grid @[44rem]:grid-cols-[12rem_minmax(0,1fr)_8rem_8rem] @[44rem]:gap-x-3"
                           >
-                            <span className="flex shrink-0 flex-wrap items-center gap-1">
+                            <span className="flex min-w-0 flex-wrap items-center gap-1 @[44rem]:col-start-1 @[44rem]:row-start-1">
                               {warnings.map((warning) => (
                                 <span
                                   key={warning.flag}
                                   title={warning.why}
                                   data-inspector-issue-warning={warning.flag}
                                   className={cn(
-                                    'inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-px text-micro font-semibold ring-1',
+                                    'inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-px text-meta font-bold leading-tight ring-1',
                                     warning.tone === 'risk'
                                       ? 'bg-rose-50 text-rose-700 ring-rose-200'
                                       : 'bg-amber-50 text-amber-800 ring-amber-200',
@@ -620,7 +645,7 @@ export function StrategyMap({
                                   <span
                                     aria-hidden="true"
                                     className={cn(
-                                      'h-1.5 w-1.5 shrink-0 rounded-full',
+                                      'h-2 w-2 shrink-0 rounded-full',
                                       warning.tone === 'risk' ? 'bg-solid-rose-500' : 'bg-solid-amber-500',
                                     )}
                                   />
@@ -628,20 +653,22 @@ export function StrategyMap({
                                 </span>
                               ))}
                             </span>
-                            <button
-                              type="button"
+                            <span
                               data-card-id={issue.id}
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                openItem(issue.id, issueOrigin?.id ?? boardId)
-                              }}
-                              className="flex min-h-6 min-w-24 max-w-full flex-1 basis-36 items-center truncate text-left text-micro font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline"
+                              title={issue.title}
+                              className="flex min-h-5 min-w-24 max-w-full flex-1 basis-36 items-center text-left text-body font-semibold text-slate-900 @[44rem]:col-start-2 @[44rem]:row-start-1 @[44rem]:basis-auto"
                             >
-                              {issue.title}
-                            </button>
+                              <span className="min-w-0 break-words @[44rem]:truncate">{issue.title}</span>
+                            </span>
                             {issueOrigin && (
                               <>
-                                <span className="shrink-0 text-micro text-slate-500">{issueOrigin.name}</span>
+                                <span
+                                  data-inspector-issue-origin={issue.id}
+                                  title={issueOrigin.name}
+                                  className="shrink-0 text-meta font-medium text-slate-600 @[44rem]:col-start-3 @[44rem]:row-start-1 @[44rem]:w-full @[44rem]:truncate @[44rem]:text-right"
+                                >
+                                  {issueOrigin.name}
+                                </span>
                                 <button
                                   type="button"
                                   data-open-in-board={issue.id}
@@ -650,9 +677,9 @@ export function StrategyMap({
                                     openIssueInBoard(issue.id)
                                   }}
                                   title={`Open ${issue.title} in ${issueOrigin.name}`}
-                                  className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-micro font-medium text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-900"
+                                  className="inline-flex min-h-5 shrink-0 items-center gap-1 rounded-md px-1 text-meta font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-900 @[44rem]:col-start-4 @[44rem]:row-start-1 @[44rem]:justify-self-end"
                                 >
-                                  Open in board <ExternalLink size={10} aria-hidden />
+                                  Open in board <ExternalLink size={12} aria-hidden />
                                 </button>
                               </>
                             )}
@@ -662,25 +689,25 @@ export function StrategyMap({
                     </ul>
                   )}
                   {warningReading.general.length > 0 && (
-                    <ul data-inspector-general-risks className="space-y-1">
+                    <ul data-inspector-general-risks className="space-y-0.5">
                       {warningReading.general.map((warning) => (
                         <li
                           key={warning.flag}
                           data-inspector-flag={warning.flag}
                           className={cn(
-                            'flex items-start gap-1.5 text-micro leading-snug',
+                            'flex items-start gap-1.5 text-body font-medium leading-snug',
                             warning.tone === 'risk' ? 'text-rose-800' : 'text-amber-800',
                           )}
                         >
                           <span
                             aria-hidden="true"
                             className={cn(
-                              'mt-1 h-1.5 w-1.5 shrink-0 rounded-full',
+                              'mt-1.5 h-2 w-2 shrink-0 rounded-full',
                               warning.tone === 'risk' ? 'bg-solid-rose-500' : 'bg-solid-amber-500',
                             )}
                           />
                           <span>
-                            <span className="font-semibold">{warning.label}</span>
+                            <span className="font-bold">{warning.label}</span>
                             <span> — {warning.why}</span>
                           </span>
                         </li>
@@ -704,22 +731,22 @@ export function StrategyMap({
         data-objective-detail
         className="flex scroll-mt-2 flex-col overflow-hidden rounded-lg border border-slate-300 bg-surface shadow-sm"
       >
-        <span aria-hidden data-objective-cap className="block h-[3px] w-full shrink-0 bg-solid-violet-500" />
         <div className="flex items-center gap-2 border-b border-violet-100 bg-violet-50/70 px-3 py-2">
           <Target size={15} className="shrink-0 text-violet-600" />
-          <span className="min-w-0 flex-1 truncate text-left text-heading font-semibold tracking-tight text-slate-900">
+          <span data-objective-detail-title className="min-w-0 flex-1 truncate text-left text-heading font-bold tracking-tight text-slate-900">
             {o.title}
-          </span>
-          <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-px text-micro font-semibold uppercase ring-1', OBJECTIVE_STATUS_STYLES[o.status])}>
-            <span className={cn('h-1.5 w-1.5 rounded-full', OBJECTIVE_STATUS_DOT[o.status])} aria-hidden="true" />
-            {OBJECTIVE_STATUS_LABELS[o.status]}
           </span>
         </div>
 
         <div className="flex flex-1 flex-col gap-2 p-3">
           {(o.description || krs.length > 0) && (
             <div data-objective-static className="space-y-2">
-              {o.description && <p className="whitespace-pre-line text-meta leading-relaxed text-slate-600">{o.description}</p>}
+              {o.description && (
+                <div className="space-y-1">
+                  <div className={cn(subLabel, 'mb-0')}>Description</div>
+                  <p className="whitespace-pre-line text-body font-medium leading-relaxed text-slate-700">{o.description}</p>
+                </div>
+              )}
 
               {krs.length > 0 && (
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -728,8 +755,8 @@ export function StrategyMap({
                       wrapping rather than truncating. */}
                   <ul className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     {krs.map((k) => (
-                      <li key={k.id} className="flex items-start gap-1.5 text-meta text-slate-700">
-                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-violet-400" aria-hidden="true" />
+                      <li key={k.id} className="flex items-start gap-1.5 text-body font-medium text-slate-700">
+                        <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-violet-400" aria-hidden="true" />
                         <span className="min-w-0 break-words leading-snug">{k.title}</span>
                       </li>
                     ))}
@@ -742,12 +769,9 @@ export function StrategyMap({
           <div data-objective-initiatives className="mt-auto space-y-2 border-t border-slate-100 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="text-micro font-bold uppercase tracking-wide text-slate-600">
+                <span className="text-meta font-bold uppercase tracking-wide text-slate-700">
                   Mapped initiatives ({rows.length})
                 </span>
-                {rows.length > 0 && (
-                  <span className="text-micro text-slate-500">Click any row to expand rolled-up issues</span>
-                )}
               </div>
               {canMap && (
                 <div data-objective-connect>
@@ -769,7 +793,7 @@ export function StrategyMap({
             </div>
 
             {unservedIds.has(o.id) && (
-              <div className="flex w-fit max-w-full items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-meta text-amber-800">
+              <div className="flex w-fit max-w-full items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-meta font-medium text-amber-800">
                 <TriangleAlert size={11} className="shrink-0" /> No initiative is mapped to this objective.
               </div>
             )}
@@ -796,7 +820,6 @@ export function StrategyMap({
           period={selectedPeriod}
           periods={periods}
           progress={selectedProgress}
-          summary={selectedSummary}
           isFocused={selectedPeriod.id === focused?.period.id}
           onSelectPeriod={selectPeriodFromSummary}
         />
@@ -813,7 +836,7 @@ export function StrategyMap({
       )}
 
       {visibleObjectives.length === 0 && (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta text-slate-600">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta font-medium text-slate-600">
           {periods.length === 0
             ? editing
               ? 'No periods yet. Cancel editing and open Periods to add one.'
@@ -827,7 +850,8 @@ export function StrategyMap({
       {visibleObjectives.length > 0 && (
         <div data-portfolio-inspector className="flex flex-col gap-3 lg:flex-row lg:items-start">
           <aside data-objective-rail aria-label="Objectives" className="flex w-full shrink-0 flex-col gap-2 lg:w-80 xl:w-[22rem]">
-            <div className="flex items-center justify-between px-1 text-micro font-bold uppercase tracking-wide text-slate-500">
+            {selectedSummary && <PortfolioObjectiveHealth summary={selectedSummary} />}
+            <div className="flex items-center justify-between px-1 text-meta font-bold uppercase tracking-wide text-slate-600">
               <span>Objectives</span>
               <span>{visibleObjectives.length}</span>
             </div>

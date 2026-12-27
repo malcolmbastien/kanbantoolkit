@@ -1,4 +1,4 @@
-import type { BoardBand, Objective, Stage } from '@/domain/types'
+import type { BoardBand, Stage } from '@/domain/types'
 
 /*
  * Colour primitives. `mix` and `tintOn` turn a colour into another colour; nothing here leaves
@@ -54,22 +54,6 @@ export function themed(light: string, dark: string): string {
  */
 export function tintOn(hex: string, alpha: number): string {
   return themed(tintOnHex(hex, alpha), tintOnHex(hex, Math.min(1, alpha * 1.25), DARK_SURFACE))
-}
-
-/** Objective status chip. */
-export const OBJECTIVE_STATUS_STYLES: Record<Objective['status'], string> = {
-  draft: 'bg-slate-100 text-slate-700 ring-slate-200',
-  active: 'bg-indigo-100 text-indigo-700 ring-indigo-200',
-  archived: 'bg-emerald-100 text-emerald-700 ring-emerald-200',
-  cancelled: 'bg-rose-100 text-rose-700 ring-rose-200',
-}
-
-/** The dot a status wears in a picker or a chip, so the four states read apart at a glance. */
-export const OBJECTIVE_STATUS_DOT: Record<Objective['status'], string> = {
-  draft: 'bg-slate-400',
-  active: 'bg-solid-indigo-500',
-  archived: 'bg-solid-emerald-500',
-  cancelled: 'bg-solid-rose-500',
 }
 
 /** WCAG relative luminance. */

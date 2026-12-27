@@ -9,7 +9,6 @@
 import { BUILT_IN_TEMPLATES } from '@/domain/seed'
 import { NONE_TYPE, initiativeTypeId } from '@/domain/board'
 import { defaultColumns, effectiveStage } from '@/domain/lanes'
-import { normalizeObjectiveStatus } from '@/domain/objectives'
 import { withInitiatives } from '@/domain/template'
 import { isBoardDetail } from '@/domain/boardDetail'
 import { isBoardDensity, isCardGrouping, isCardSort } from '@/domain/boardView'
@@ -79,8 +78,11 @@ const uid = makeUid
  * 47 is saved views with their board reading choices. Old saved filters have no layout fields and
  * stay filter-only; old states have no per-board sort, grouping or density maps and default to
  * manual, none and comfortable.
+ *
+ * 48 removes an objective's lifecycle status: its timing is the period it belongs to, so the
+ * status field and its old persisted value are dropped.
  */
-export const PERSIST_VERSION = 47
+export const PERSIST_VERSION = 48
 /**
  * The oldest shape this build can migrate. Below it there is no migration, only a guess — and a
  * guess is not what a person's workspace gets.
@@ -423,11 +425,11 @@ export function migrateState(persisted: unknown): Partial<Store> {
   // because nobody has told us its window and a date invented here would be a commitment on the
   // wrong day. The objective's score goes with the change: completeness is read from the work
   // below, and a number typed at the end of a period was a second answer to the same question.
-  type LegacyObjective = Omit<Objective, 'periodId' | 'status'> & {
+  type LegacyObjective = Omit<Objective, 'periodId'> & {
     periodId?: string
     period?: string
     score?: number
-    status: Objective['status'] | 'reviewed' | 'scored'
+    status?: unknown
   }
   if (Array.isArray(p.objectives)) {
     const periods: Period[] = Array.isArray(p.periods) ? (p.periods as Period[]) : []
@@ -441,7 +443,7 @@ export function migrateState(persisted: unknown): Partial<Store> {
     }
     const orderAt = new Map<string, number>()
     p.objectives = (p.objectives as LegacyObjective[]).map((objective) => {
-      const { period, score: _score, ...rest } = objective
+      const { period, score: _score, status: _status, ...rest } = objective
       const periodId = objective.periodId ?? idOfName(period ?? '')
       // Ordering arrived after periods did: give every existing objective a place in its period,
       // in the order the list already read. A number that is already there is kept.
@@ -451,7 +453,6 @@ export function migrateState(persisted: unknown): Partial<Store> {
       return {
         ...rest,
         periodId,
-        status: normalizeObjectiveStatus(objective.status),
         order,
       }
     })
@@ -521,6 +522,15 @@ export function migrateState(persisted: unknown): Partial<Store> {
     p.boards = (p.boards as Board[]).map((board) => {
       if (board.band !== 'portfolio' || board.linkedWorkflows === undefined) return board
       const { linkedWorkflows: _linkedWorkflows, ...rest } = board
+      return rest
+    })
+  }
+  // v48: an objective has no lifecycle status of its own; its period says when it is committed.
+  // Drop the old field so a stale status cannot come back through a reload, import or backup.
+  if (Array.isArray(p.objectives)) {
+    p.objectives = (p.objectives as (Objective & { status?: unknown })[]).map((objective) => {
+      if (!('status' in objective)) return objective
+      const { status: _status, ...rest } = objective
       return rest
     })
   }

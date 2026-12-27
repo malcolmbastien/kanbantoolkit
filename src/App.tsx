@@ -11,7 +11,7 @@ import { Overlays } from './components/Overlays'
 import { TopBar } from './components/TopBar'
 import { ViewBar } from './components/ViewBar'
 import { boardViews, viewBarSplit } from './components/boardViews'
-import { boardCardTypeId, canAddInitiative, initiativeTypeId, isAggregating } from './domain/board'
+import { boardCardTypeId, canAddInitiative, initiativeTypeId, isAggregating, isPortfolio } from './domain/board'
 import { cardsFlows, initiativesFlow } from './domain/flows'
 import { leafLanes } from './domain/lanes'
 import { useUrl } from './lib/useUrl'
@@ -241,6 +241,8 @@ export default function App() {
     }
   }, [])
 
+  // A portfolio is read for its objectives and outcomes; it keeps no card side drawer of its own.
+  const portfolioBoard = isPortfolio(boards.find((b) => b.id === boardId))
   // A card belongs to a board that renders a cards workflow; a coordination board does not.
   const makesCards = !isAggregating(boards.find((b) => b.id === boardId))
   // A portfolio connects the initiatives that already exist rather than making new ones,
@@ -257,7 +259,8 @@ export default function App() {
    * the filters or the activity cover My work, which comes back when they close.
    */
   const handheld = useHandheld()
-  const drawer = showFilters && boardSurface ? 'filters' : showBoardActivity && boardSurface ? 'activity' : selectedItemId ? 'card' : null
+  const cardPanelOpen = Boolean(selectedItemId) && !portfolioBoard
+  const drawer = showFilters && boardSurface ? 'filters' : showBoardActivity && boardSurface ? 'activity' : cardPanelOpen ? 'card' : null
   const covered = handheld && (drawer !== null || showMyWork)
   const views = boardViews({
     board: boards.find((b) => b.id === boardId),
@@ -480,7 +483,7 @@ export default function App() {
               <BoardActivityPanel />
             </Suspense>
           </ErrorBoundary>
-        ) : selectedItemId ? (
+        ) : cardPanelOpen && selectedItemId ? (
           <ErrorBoundary label="The card panel">
             <Suspense fallback={<aside aria-busy="true" className={`${PANEL_LOADING} bg-surface`} />}>
               <ItemPanel key={selectedItemId} itemId={selectedItemId} />

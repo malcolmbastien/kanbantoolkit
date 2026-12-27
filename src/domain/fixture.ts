@@ -23,10 +23,10 @@ export function createFixture(): FlowState {
     { id: 'p-fy26-q1', name: 'FY26 Q1', start: '2026-01-01', end: '2026-03-31' },
   ]
   const objectives: Objective[] = [
-    { id: 'obj-activation', title: 'Grow activation', periodId: 'p-fy26-q1', status: 'active' },
-    { id: 'obj-efficiency', title: 'Reduce cost-to-serve', periodId: 'p-fy26-q1', status: 'active' },
+    { id: 'obj-activation', title: 'Grow activation', periodId: 'p-fy26-q1' },
+    { id: 'obj-efficiency', title: 'Reduce cost-to-serve', periodId: 'p-fy26-q1' },
     // Deliberately unserved — no initiative carries it (an L3 coverage gap).
-    { id: 'obj-reliability', title: 'Improve reliability', periodId: 'p-fy26-q1', status: 'active' },
+    { id: 'obj-reliability', title: 'Improve reliability', periodId: 'p-fy26-q1' },
   ]
   const keyResults = [
     { id: 'kr-activation', objectiveId: 'obj-activation', title: 'Activation rate +10pp' },

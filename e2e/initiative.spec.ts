@@ -455,7 +455,7 @@ test('a mapped initiative keeps top-level in the Parent selector until its objec
 
   // Relationships reads the objective and chain without an objective dropdown or a Parent section.
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
-  await expect(panel.getByRole('heading', { name: 'Roll up into' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
   await expect(panel.getByRole('combobox', { name: 'Objective' })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Clear objective' })).toHaveCount(0)
   await expect(panel.getByRole('heading', { name: 'Parent' })).toHaveCount(0)
@@ -482,7 +482,7 @@ test('a mapped initiative keeps top-level in the Parent selector until its objec
   await expect(picker).toHaveAccessibleName(/^Parent: Enterprise trust/)
 
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
-  await expect(panel.getByRole('heading', { name: 'Roll up into' })).toHaveCount(0)
+  await expect(panel.locator('[data-objective-table]')).toHaveCount(0)
   await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
   await expect(panel.getByRole('button', { name: /Enterprise trust/ })).toBeVisible()
 })
@@ -518,14 +518,14 @@ test('a nested initiative inherits its objective without an empty Strategic impa
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
 
   await expect(panel.getByRole('heading', { name: 'Strategic impact' })).toHaveCount(0)
-  await expect(panel.getByRole('heading', { name: 'Roll up into' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
   const objective = panel.locator('[data-lineage-objective="obj-activation"]')
   await expect(objective).toBeVisible()
   await expect(objective).toContainText('Grow activation')
   await expect(objective).toContainText('Objective · FY26 Q4')
   await expect(objective).toContainText('Company Strategy')
   // The objective row and the chain share one table under the one section heading.
-  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toHaveCount(0)
+  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toHaveCount(1)
   const table = panel.locator('[data-objective-table]')
   await expect(table.locator('[data-lineage-objective="obj-activation"]')).toBeVisible()
   const chain = table.locator('[data-objective-chain]')
@@ -537,11 +537,11 @@ test('a nested initiative inherits its objective without an empty Strategic impa
   await expect(panel.getByRole('heading', { name: 'Parent' })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Change parent' })).toHaveCount(0)
 
-  // A nested initiative with no mapped ancestor has no Roll up into section at all.
+  // A nested initiative with no mapped ancestor has no objective table; its chain stands alone.
   await page.goto('/app?board=b-atlas&item=init-sso')
   await expect(panel).toBeVisible()
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
-  await expect(panel.getByRole('heading', { name: 'Roll up into' })).toHaveCount(0)
+  await expect(panel.locator('[data-objective-table]')).toHaveCount(0)
   await expect(panel.getByRole('heading', { name: 'Strategic impact' })).toHaveCount(0)
   await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
   await expect(panel.getByRole('heading', { name: 'Parent' })).toHaveCount(0)
@@ -554,15 +554,21 @@ test('a card under a mapped initiative features and opens its inherited objectiv
   await expect(panel).toBeVisible()
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
 
-  await expect(panel.getByRole('heading', { name: 'Roll up into' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toBeVisible()
   const objective = panel.locator('[data-lineage-objective="obj-activation"]')
   await expect(objective).toContainText('Grow activation')
   await expect(objective).toContainText('Objective · FY26 Q4')
   await expect(objective).toContainText('Company Strategy')
-  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toHaveCount(0)
+  await expect(panel.getByRole('heading', { name: 'Rolls up to' })).toHaveCount(1)
   const table = panel.locator('[data-objective-table]')
   await expect(table.locator('[data-objective-chain]')).toContainText('Recurring revenue engine')
   await expect(table.locator('[data-objective-chain]')).toContainText('Rebuild the signup form')
+  // Every board link in the table — the objective row and each ancestor row — ends at the same
+  // right edge.
+  const boardLinks = table.locator('[data-board-target]')
+  expect(await boardLinks.count()).toBeGreaterThan(1)
+  const rightEdges = await boardLinks.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)))
+  expect(Math.max(...rightEdges) - Math.min(...rightEdges), 'all board links end at the same right edge').toBeLessThanOrEqual(1)
   await expect(panel.getByRole('heading', { name: 'Parent' })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Change parent' })).toHaveCount(0)
 

@@ -136,7 +136,7 @@ function ObjectiveLink({
           : 'Objectives live on a portfolio board'
       }
       className={cn(
-        'group flex w-full items-center gap-3 bg-indigo-50 px-3 py-3 text-left transition',
+        'group flex w-full items-center gap-3 bg-indigo-50 py-3 pl-3 pr-2.5 text-left transition',
         portfolioBoard ? 'hover:bg-indigo-100/70 pointer-coarse:min-h-11' : 'cursor-default',
       )}
     >
@@ -145,8 +145,10 @@ function ObjectiveLink({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block break-words text-body font-semibold leading-snug text-indigo-950">{objective.title}</span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-indigo-800">
-          <span>
+        {/* The board link shares the chain rows' right edge: the same 10px inset as their px-2.5
+            row padding, so every board chip in the table lines up down the right side. */}
+        <span className="mt-1 flex items-center justify-between gap-2 text-micro text-indigo-800">
+          <span className="min-w-0 truncate">
             <span className="font-semibold">Objective</span> · {periodName}
           </span>
           {portfolioBoard && <BoardTarget name={portfolioBoard.name} away={!onPortfolioBoard} />}
@@ -191,7 +193,7 @@ export function ObjectiveSection({
   if (connected.length === 0) return null
 
   return (
-    <Section label="Roll up into">
+    <Section label="Rolls up to">
       <div data-objective-table className="overflow-hidden rounded-xl bg-surface shadow-sm ring-1 ring-slate-200">
         {connected.length > 0 && (
           <div className="divide-y divide-indigo-100">

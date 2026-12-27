@@ -261,6 +261,8 @@ export interface ViewState {
   showSearch: boolean
   /** The board search's query. The URL carries it (`?view=search&q=…`), so a result view is shareable. */
   boardSearch: string
+  /** The objective a portfolio search result (or link) asked to focus; consumed by the Strategy map. */
+  objectiveFocusId: string | undefined
   /** Show the Archive view (filed-away items) instead of a board. */
   showArchive: boolean
   /** Show the board workspace — every board in the organisation — instead of a board. */
@@ -448,6 +450,8 @@ export interface Actions {
   setSearch: (q: string) => void
   /** Set the board search's query, the reading the Search view shows. */
   setBoardSearch: (q: string) => void
+  /** Ask the portfolio Strategy map to focus one objective, then clear the request. */
+  focusObjective: (id: string | undefined) => void
   /** Open the board search view with a query — the bridge from the global finder. */
   openBoardSearch: (q: string) => void
   beginEdit: () => void
@@ -1049,6 +1053,7 @@ export const useStore = create<Store>()(
         set({
           boardId,
           selectedItemId: null,
+          objectiveFocusId: undefined,
           itemPanelBoardId: undefined,
           titleFocusItemId: null,
           filters: NO_FILTERS,
@@ -1192,6 +1197,7 @@ export const useStore = create<Store>()(
       },
       setSearch: (search) => set({ search }),
       setBoardSearch: (boardSearch) => set({ boardSearch }),
+      focusObjective: (objectiveFocusId) => set({ objectiveFocusId }),
       openBoardSearch: (q) =>
         set({
           showSearch: true,
@@ -2098,7 +2104,7 @@ export const useStore = create<Store>()(
         const peers = objectives.filter((o) => o.periodId === periodId)
         const order = peers.reduce((last, o) => Math.max(last, o.order ?? 0), -1) + 1
         const id = uid()
-        const next = [...objectives, { id, title, periodId, status: 'active' as const, order }]
+        const next = [...objectives, { id, title, periodId, order }]
         if (draft) set({ objectiveDraft: { ...draft, objectives: next } })
         else set({ objectives: next })
         return id

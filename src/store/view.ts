@@ -57,6 +57,7 @@ export const initialView: ViewState = {
   showBoardActivity: false,
   showSearch: false,
   boardSearch: '',
+  objectiveFocusId: undefined,
   filters: NO_FILTERS,
   filterDisplay: 'dim',
   savedFilters: [],

@@ -131,6 +131,26 @@ test('a board card reads the work, and its doors have names', async ({ page }) =
   await expect(card.getByRole('button', { name: 'More for Team Atlas' })).toBeVisible()
 })
 
+test('a portfolio board card reads its objectives and health instead of card counts', async ({ page }) => {
+  await page.goto(HOME)
+  const card = page.locator('[data-board-card="b-strategy"]')
+  const reading = card.locator('[data-board-reading="b-strategy"]')
+  await expect(reading.locator('[data-board-reading-stat="objectives"]')).toContainText('3 objectives')
+  await expect(reading.locator('[data-board-reading-stat="atRisk"]')).toContainText('2 at risk')
+  await expect(reading.locator('[data-board-reading-stat="unserved"]')).toContainText('1 no coverage')
+  await expect(reading.locator('[data-board-reading-stat="open"]')).toHaveCount(0)
+  await expect(reading.locator('[data-board-reading-stat="blocked"]')).toHaveCount(0)
+  await expect(reading.locator('[data-board-reading-stat="waiting"]')).toHaveCount(0)
+
+  // The same counts the portfolio board's objective health shows beside its objectives rail.
+  await card.getByTitle('Open Company Strategy').click()
+  const dashboard = page.locator('[data-objective-rail] [data-period-dashboard]')
+  await expect(dashboard.locator('[data-period-health="atRisk"] [data-period-health-count]')).toHaveText('2')
+  await expect(dashboard.locator('[data-period-health="unserved"] [data-period-health-count]')).toHaveText('1')
+  await expect(dashboard.locator('[data-period-health="onTrack"] [data-period-health-count]')).toHaveText('0')
+  await expect(dashboard.locator('[data-period-health="watch"] [data-period-health-count]')).toHaveText('0')
+})
+
 test('a quiet board says nothing is open without inventing a warning', async ({ page }) => {
   await page.goto(HOME)
   await page.getByRole('button', { name: 'New board' }).first().click()

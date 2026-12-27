@@ -50,6 +50,25 @@ test('a portfolio board omits level-of-detail controls', async ({ page }) => {
   await expect(page.getByRole('radiogroup', { name: 'Level of detail' })).toHaveCount(0)
 })
 
+test('an objective with a description labels it above the paragraph', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  await page.getByRole('button', { name: 'Edit objectives' }).click()
+  const editor = page.locator('[data-objective-id="obj-activation"]')
+  await editor.getByLabel('Description of Grow activation').fill('A sentence about the outcome.')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+  const detail = page.locator('[data-objective-id="obj-activation"]')
+  const staticInfo = detail.locator('[data-objective-static]')
+  await expect(staticInfo).toContainText('Description')
+  await expect(staticInfo).toContainText('A sentence about the outcome.')
+  await expect(staticInfo).toContainText('Key results')
+  const description = staticInfo.getByText('Description', { exact: true })
+  const paragraph = staticInfo.getByText('A sentence about the outcome.')
+  const descriptionBox = (await description.boundingBox())!
+  const paragraphBox = (await paragraph.boundingBox())!
+  expect(paragraphBox.y).toBeGreaterThanOrEqual(descriptionBox.y + descriptionBox.height - 1)
+})
+
 test('mapped initiative rows align their columns across initiatives', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   const card = page.locator('[data-objective-id="obj-activation"]')
@@ -84,21 +103,31 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   // The top summary speaks about the focused period and always shows its temporal reading.
   const summary = page.locator('[data-portfolio-period-summary]')
   await expect(summary).toBeVisible()
-  await expect(summary.locator('[data-period-summary-cap]')).toBeVisible()
+  await expect(summary.locator('[data-period-summary-cap]')).toHaveCount(0)
   await expect(summary.locator('[data-period-phase]')).toHaveAttribute('data-period-phase', /^(past|active|upcoming|undated)$/)
   await expect(summary.locator('[data-period-time]')).not.toHaveText('')
   // The period's progress bar is a bounded glance bar, not a page-wide rule.
   const periodBar = (await summary.getByRole('progressbar').boundingBox())!
   expect(periodBar.width).toBeLessThan(160)
-  // The objective-health breakdown forms a dashboard on the right of the period identity and clock;
-  // the objective, key-result and initiative-mapped counts stay in the glance and map below.
-  const summaryMain = summary.locator('[data-period-summary-main]')
-  const dashboard = summary.locator('[data-period-dashboard]')
-  const mainBox = (await summaryMain.boundingBox())!
-  const dashboardBox = (await dashboard.boundingBox())!
-  expect(dashboardBox.x).toBeGreaterThanOrEqual(mainBox.x + mainBox.width - 1)
+  // The period card no longer carries the objective-health dashboard; objective, key-result and
+  // initiative-mapped counts stay in the glance and map below.
   await expect(summary.locator('[data-period-count]')).toHaveCount(0)
   await expect(summary).not.toContainText('Initiatives mapped')
+  await expect(summary.locator('[data-period-dashboard]')).toHaveCount(0)
+
+  // Master-detail: a uniform rail on the left and one focused detail panel on the right. Objective
+  // health lives in the rail above the objective list, not over the selected detail card.
+  const inspector = page.locator('[data-portfolio-inspector]')
+  const rail = inspector.locator('[data-objective-rail]')
+  const dashboard = rail.locator('[data-period-dashboard]')
+  await expect(dashboard).toBeVisible()
+  const railColumnBox = (await rail.boundingBox())!
+  const dashboardBox = (await dashboard.boundingBox())!
+  const detail = inspector.locator('[data-objective-detail]')
+  const detailColumnBox = (await detail.boundingBox())!
+  expect(Math.abs(dashboardBox.x - railColumnBox.x), 'health sits in the left rail column').toBeLessThanOrEqual(1)
+  expect(dashboardBox.y).toBeGreaterThanOrEqual(railColumnBox.y - 1)
+  expect(dashboardBox.x + dashboardBox.width).toBeLessThanOrEqual(detailColumnBox.x)
   // Health is four equal status tiles rather than one cell of grouped tags.
   await expect(dashboard.locator('[data-period-health-summary]')).toContainText('Objective health')
   await expect(dashboard.locator('[data-period-health-summary] [data-period-health]')).toHaveCount(4)
@@ -107,9 +136,6 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   }
   await expect(dashboard.locator('[data-period-health="atRisk"] [data-period-health-count]')).toHaveText('2')
 
-  // Master-detail: a uniform rail on the left and one focused detail panel on the right.
-  const inspector = page.locator('[data-portfolio-inspector]')
-  const rail = inspector.locator('[data-objective-rail]')
   const railItems = rail.locator('[data-objective-rail-item]')
   await expect(railItems).toHaveCount(3)
   const railHeights = await railItems.evaluateAll((items) =>
@@ -143,18 +169,13 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   // At risk is named on the selected objective's detail card, with the work and rule behind it.
   await rail.locator('[data-objective-rail-item="obj-activation"]').click()
   const activationCard = page.locator('[data-objective-id="obj-activation"]')
-  // Objective cards wear the team boards' Soft Tint + Cap header, never an older left accent.
-  const objectiveCap = activationCard.locator('[data-objective-cap]')
-  await expect(objectiveCap).toBeVisible()
+  // Portfolio cards carry no top accent cap; their border stays a uniform 1px hairline.
+  await expect(activationCard.locator('[data-objective-cap]')).toHaveCount(0)
   const cardEdges = await activationCard.evaluate((element) => {
     const style = getComputedStyle(element)
     return { left: style.borderLeftWidth, top: style.borderTopWidth }
   })
   expect(cardEdges.left).toBe(cardEdges.top)
-  const objectiveCapBox = (await objectiveCap.boundingBox())!
-  const objectiveCardBox = (await activationCard.boundingBox())!
-  expect(Math.round(objectiveCapBox.height)).toBe(3)
-  expect(objectiveCapBox.width).toBeGreaterThan(objectiveCardBox.width - 8)
   // No Health tile, warning callout or detailed Progress card is drawn in the focused detail.
   await expect(activationCard.locator('[data-objective-health-tile]')).toHaveCount(0)
   await expect(activationCard.locator('[data-objective-progress-tile]')).toHaveCount(0)
@@ -173,7 +194,7 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   const initiativesBox = (await initiatives.boundingBox())!
   expect(initiativesBox.y).toBeGreaterThanOrEqual(staticBox.y + staticBox.height - 1)
   await expect(initiatives).toContainText('Mapped initiatives (1)')
-  await expect(initiatives).toContainText('Click any row to expand rolled-up issues')
+  await expect(initiatives).not.toContainText('Click any row')
   await expect(initiatives.locator('[data-objective-connect]')).toHaveCount(1)
   // One row per initiative, not status-grouped sections; each row carries its own stage badge,
   // origin, progress, derived status and assignee face.
@@ -196,10 +217,12 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   await initiativeRow.getByText(/\d+ warnings?/).click()
   const rollup = initiativeRow.locator('[data-inspector-rollup]')
   await expect(rollup).toBeVisible()
-  await expect(rollup).toContainText('Issue rollup')
+  await expect(rollup).toContainText('Issues with warnings')
+  await expect(rollup).not.toContainText('Issue rollup')
   await expect(rollup).not.toContainText('1 of 11 done')
-  await expect(rollup).toContainText('Program')
-  await expect(rollup).toContainText('Digital line of business')
+  // The rollup does not repeat the initiative's own board origin; issue rows keep theirs.
+  await expect(rollup).not.toContainText('Digital line of business')
+  await expect(rollup).not.toContainText('Program')
   // Findings name the specific issues with warnings and offer a direct link to each one's board.
   const blockedIssue = rollup.locator('[data-inspector-issue="st-coupon-retire"]')
   await expect(blockedIssue).toContainText('Retire the legacy coupon service')
@@ -218,7 +241,7 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   await expect(initiativeRow).toContainText(`${issueWarnings + generalWarnings} warnings`)
   // Findings about the whole subtree keep their summary line.
   await expect(rollup.locator('[data-inspector-general-risks]')).toContainText(/Stale/)
-  await initiativeRow.getByRole('button', { name: /Collapse rolled-up issues for Recurring revenue engine/ }).click()
+  await initiativeRow.getByRole('button', { name: /Collapse issues with warnings for Recurring revenue engine/ }).click()
   await expect(rollup).toHaveCount(0)
 
   // An objective nothing serves says No coverage on its rail item and draws no reading tiles or
@@ -233,17 +256,79 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   await expect(reliability.locator('[role="progressbar"]')).toHaveCount(0)
 })
 
-test('rolled-up issue links open the specific issue or its board', async ({ page }) => {
+test('portfolio typography steps down from the detail title to meta labels', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  const detail = page.locator('[data-objective-id="obj-activation"]')
+  await expect(detail).toBeVisible()
+  const title = detail.locator('[data-objective-detail-title]')
+  await expect(title).toHaveCSS('font-size', '18px')
+  await expect(title).toHaveCSS('font-weight', '700')
+
+  const railTitle = page.locator('[data-objective-rail-item="obj-activation"] [data-objective-rail-title]')
+  await expect(railTitle).toHaveCSS('font-size', '15px')
+  await expect(railTitle).toHaveCSS('font-weight', '700')
+
+  const mappedTitle = detail.locator('[data-objective-initiative-list] [data-card-id="init-revenue"]')
+  await expect(mappedTitle).toHaveCSS('font-size', '13px')
+  await expect(mappedTitle).toHaveCSS('font-weight', '700')
+
+  // Prose is a step lighter than titles but still medium weight at body size.
+  const keyResult = detail.locator('[data-objective-static] ul li').first()
+  await expect(keyResult).toHaveCSS('font-size', '13px')
+  await expect(keyResult).toHaveCSS('font-weight', '500')
+  await expect(detail.locator('[data-objective-static] .text-micro').first()).toHaveCSS('font-weight', '700')
+})
+
+test('issues with warnings align their columns and read as compact rows', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   const row = page.locator('[data-inspector-initiative="init-revenue"]')
-  await row.getByRole('button', { name: /Expand rolled-up issues for Recurring revenue engine/ }).click()
+  await row.getByRole('button', { name: /Expand issues with warnings for Recurring revenue engine/ }).click()
+  const issues = row.locator('[data-inspector-issue]')
+  await expect(issues.first()).toBeVisible()
+  expect(await issues.count()).toBeGreaterThan(1)
+
+  // The warning chips always occupy the same first column, so every issue title starts at the
+  // same x no matter how many warnings it carries.
+  const titleLefts = await issues
+    .locator('[data-card-id]')
+    .evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().left)))
+  expect(new Set(titleLefts).size, 'issue titles share a left edge').toBe(1)
+  const warningLefts = await issues
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const chip = element.querySelector('[data-inspector-issue-warning]')
+        return chip ? Math.round(chip.getBoundingClientRect().left) : -1
+      }),
+    )
+  expect(new Set(warningLefts).size, 'warning chips share a left edge').toBe(1)
+
+  // The board origin and Open in board columns line up on their right edges.
+  for (const selector of ['[data-inspector-issue-origin]', '[data-open-in-board]']) {
+    const rights = await issues
+      .locator(selector)
+      .evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().right)))
+    expect(rights.length).toBeGreaterThan(1)
+    expect(Math.max(...rights) - Math.min(...rights), `${selector} aligns at the right edge`).toBeLessThanOrEqual(1)
+  }
+
+  // Rows stay one compact line rather than stretching to the old 28px pitch.
+  const heights = await issues.evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)))
+  expect(Math.max(...heights), 'warning issue rows stay compact').toBeLessThanOrEqual(22)
+})
+
+test('rolled-up issue links stay in place and Open in board reaches the origin board', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  const row = page.locator('[data-inspector-initiative="init-revenue"]')
+  await row.getByRole('button', { name: /Expand issues with warnings for Recurring revenue engine/ }).click()
   const issue = row.locator('[data-inspector-issue="st-coupon-retire"]')
   await issue.locator('[data-card-id="st-coupon-retire"]').click()
-  const panel = page.locator('[data-item-panel]')
-  await expect(panel).toBeVisible()
-  await expect(panel).toContainText('Retire the legacy coupon service')
-  await panel.getByRole('button', { name: 'Close' }).click()
-  await expect(panel).toHaveCount(0)
+  // A portfolio opens no card drawer: the issue title keeps the focus on the portfolio board.
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await expect(page).toHaveURL(/board=b-strategy/)
+  await expect(issue.locator('[data-card-id]')).toContainText('Retire the legacy coupon service')
+  const issueTitle = issue.locator('[data-card-id] span')
+  await expect(issueTitle).toBeVisible()
+  expect(await issueTitle.evaluate((el) => el.scrollWidth > el.clientWidth + 1), 'issue title is not clipped').toBe(false)
   await issue.locator('[data-open-in-board="st-coupon-retire"]').click()
   await expect(page).toHaveURL(/board=b-atlas/)
   await expect(page.locator('[data-portfolio-inspector]')).toHaveCount(0)
@@ -291,12 +376,18 @@ test('the period summary shows time left now and marks past, active and upcoming
   await expect(summary).toContainText('Active quarter')
   await expect(summary.locator('[data-period-phase="active"]')).toHaveText('Active')
   await expect(summary.locator('[data-period-time]')).toContainText(/\d+ days? left|Ends today/)
-  const dashboard = summary.locator('[data-period-dashboard]')
+  const dashboard = page.locator('[data-period-dashboard]')
   await expect(summary.locator('[data-period-count]')).toHaveCount(0)
   await expect(dashboard.locator('[data-period-health="atRisk"] [data-period-health-count]')).toHaveText('1')
 
-  // The selected period is the only objective set the inspector shows.
+  // The selected period is the only objective set the inspector shows. The focus label sits
+  // above the picker and shares its left edge instead of reserving a gap beside it.
   const picker = summary.locator('[data-period-picker]')
+  const pickerBox = (await picker.boundingBox())!
+  const focusLabelBox = (await summary.locator('[data-period-focus-label]').boundingBox())!
+  expect(focusLabelBox.y + focusLabelBox.height).toBeLessThanOrEqual(pickerBox.y + 1)
+  expect(Math.abs(focusLabelBox.x - pickerBox.x)).toBeLessThanOrEqual(1)
+  const pickerX = Math.round(pickerBox.x)
   await expect(page.locator('[data-objective-rail-item]')).toHaveCount(1)
   await expect(page.locator('[data-objective-rail-item="obj-activation"]')).toBeVisible()
   await expect(page.locator('[data-objective-id]')).toHaveCount(1)
@@ -312,6 +403,7 @@ test('the period summary shows time left now and marks past, active and upcoming
   }
 
   await pickPeriod('Past quarter')
+  expect(Math.round((await picker.boundingBox())!.x), 'the picker keeps its x position').toBe(pickerX)
   await expect(summary.locator('[data-period-phase="past"]')).toHaveText('Past')
   await expect(summary.locator('[data-period-time]')).toContainText(/Ended \d+ days ago/)
   await expect(page.locator('[data-objective-rail-item]')).toHaveCount(1)
@@ -319,6 +411,7 @@ test('the period summary shows time left now and marks past, active and upcoming
   await expect(page.locator('[data-objective-id="obj-efficiency"]')).toBeVisible()
 
   await pickPeriod('Next quarter')
+  expect(Math.round((await picker.boundingBox())!.x), 'the picker keeps its x position').toBe(pickerX)
   await expect(summary.locator('[data-period-phase="upcoming"]')).toHaveText('Upcoming')
   await expect(summary.locator('[data-period-time]')).toContainText(/Starts in \d+ days|Starts tomorrow/)
   await expect(page.locator('[data-objective-rail-item]')).toHaveCount(1)
@@ -391,7 +484,12 @@ test('a portfolio maps eligible initiatives directly and explains nested candida
   await expect(reloaded.locator('[data-objective-mapped]')).toHaveCount(0)
   await expect(reloaded.locator('[data-objective-connect]')).toHaveCount(1)
   await expect(reloaded.getByRole('button', { name: /^Remove / })).toHaveCount(0)
-  await reloaded.locator('[data-card-id="init-trust"]').click()
+  // The portfolio board opens no card drawer; the initiative's board origin is the way to its
+  // own board, where its Parent selector can clear the objective.
+  await reloaded.locator('[data-open-in-board="init-trust"]').click()
+  await expect(page).toHaveURL(/board=b-portfolio/)
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await page.locator('[data-workflow="initiatives"] [data-card-id="init-trust"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await openOverviewDetails(panel)
@@ -401,7 +499,10 @@ test('a portfolio maps eligible initiatives directly and explains nested candida
   await page.getByRole('listbox', { name: 'Choose a parent' }).locator('[data-parent-option="none"]').click()
   await expect(parent).toHaveAccessibleName('Choose a parent')
   await panel.getByRole('button', { name: 'Close' }).click()
-  await expect(reloaded).toContainText('No initiative is mapped to this objective.')
+
+  await page.goto('/app?board=b-strategy')
+  await page.locator('[data-objective-rail-item="obj-reliability"]').click()
+  await expect(page.locator('[data-objective-id="obj-reliability"]')).toContainText('No initiative is mapped to this objective.')
   expect(await decompositionEdges()).toEqual(parentsBefore)
 })
 
@@ -457,15 +558,27 @@ test('a portfolio does not put connections doors on its cards', async ({ page })
   await expect(page.locator('[data-open-connections]')).toHaveCount(0)
 })
 
-test('a portfolio offers no Connections button in the bar or a drawer', async ({ page }) => {
+test('a portfolio offers no Connections button and opens no card drawer', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   await expect(page.locator('[data-board-toolbar]').getByRole('button', { name: 'Connections', exact: true })).toHaveCount(0)
 
-  // A mapped outcome, drawn in its objective's flow but living on a programme board.
-  await page.locator('[data-objective-group="Grow activation"] [data-card-id="init-revenue"]').click()
-  const panel = page.locator('[data-item-panel]')
-  await expect(panel).toBeVisible()
-  await expect(panel.locator('[data-item-connections]')).toHaveCount(0)
+  const row = page.locator('[data-inspector-initiative="init-revenue"]')
+  await row.locator('[data-card-id="init-revenue"]').click()
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await expect(page).toHaveURL(/board=b-strategy/)
+  await expect(row.locator('[data-inspector-rollup]')).toBeVisible()
+  await expect(page.locator('[data-item-connections]')).toHaveCount(0)
+
+  // The mapped initiative's board origin is the way to its own board if the reader wants it.
+  await expect(row.locator('[data-open-in-board="init-revenue"]')).toBeVisible()
+  await row.locator('[data-open-in-board="init-revenue"]').click()
+  await expect(page).toHaveURL(/board=b-lob/)
+  await expect(page.locator('[data-portfolio-inspector]')).toHaveCount(0)
+
+  // Even a URL naming an item keeps the portfolio board free of the card drawer.
+  await page.goto('/app?board=b-strategy&item=init-revenue')
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 })
 
 test('a portfolio draws no connection strings between the initiatives it renders', async ({ page }) => {
@@ -526,4 +639,62 @@ test('a portfolio card menu does not offer the hierarchy edit', async ({ page })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
   await expect(menu).toBeVisible()
   await expect(menu.getByText('Set parent…')).toHaveCount(0)
+})
+
+test('the portfolio Search page reads objectives, key results and periods instead of cards', async ({ page }) => {
+  await page.goto('/app?board=b-strategy&view=search')
+  const view = page.locator('[data-portfolio-search]')
+  await expect(view).toBeVisible()
+  await expect(page.locator('[data-board-search]')).toHaveCount(1)
+  await expect(view.locator('#board-search-filters')).toHaveCount(0)
+  await expect(view.getByRole('button', { name: /Filter by type/i })).toHaveCount(0)
+
+  const table = view.getByRole('table', { name: /Objectives on Company Strategy/ })
+  await expect(table).toBeVisible()
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Objective',
+    'Key results',
+    'Period',
+    'Progress',
+    'Health',
+    'Initiatives',
+  ])
+  await expect(view.locator('[data-portfolio-search-row]')).toHaveCount(3)
+
+  const activation = view.locator('[data-portfolio-search-row="obj-activation"]')
+  await expect(activation).toContainText('Grow activation')
+  await expect(activation).toContainText('Signup completion 85%')
+  await expect(activation).toContainText('Trial to paid 12%')
+  await expect(activation).toContainText('FY26 Q4')
+  await expect(activation).toContainText('At risk')
+  await expect(activation).toContainText('1 initiative')
+
+  const input = view.locator('[data-portfolio-search-input]')
+  await input.fill('Trial to paid')
+  await expect(view.locator('[data-portfolio-search-row]')).toHaveCount(1)
+  await expect(view.locator('[data-portfolio-search-summary]')).toContainText('1 result for “Trial to paid”')
+  await expect(activation.locator('[data-portfolio-search-match-text]')).toContainText('Key result')
+
+  await input.fill('Recurring revenue engine')
+  await expect(view.locator('[data-portfolio-search-row="obj-activation"]')).toHaveCount(1)
+  await expect(view.locator('[data-portfolio-search-match-text]')).toContainText('Initiative')
+
+  await input.fill('FY26 Q4')
+  await expect(view.locator('[data-portfolio-search-summary]')).toContainText('3 results for “FY26 Q4”')
+  await expect(view.locator('[data-portfolio-search-row]')).toHaveCount(3)
+
+  await view.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(input).toHaveValue('')
+  const health = view.getByRole('group', { name: 'Health' })
+  await health.getByRole('button', { name: /No coverage/ }).click()
+  await expect(view.locator('[data-portfolio-search-row]')).toHaveCount(1)
+  await expect(view.locator('[data-portfolio-search-row="obj-reliability"]')).toBeVisible()
+  await expect(view.locator('[data-portfolio-search-row="obj-activation"]')).toHaveCount(0)
+
+  // A result returns to the board with that objective focused and selected in the rail.
+  await view.locator('[data-portfolio-search-row="obj-reliability"] [data-portfolio-search-open]').click()
+  await expect(page).toHaveURL(/\/app\?board=b-strategy$/)
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
+  await expect(page.locator('[data-objective-rail-item="obj-reliability"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-objective-id="obj-reliability"]')).toBeVisible()
 })

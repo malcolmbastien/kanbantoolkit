@@ -488,7 +488,6 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
       title: objective.title,
       description: value(objective.description),
       period_id: value(objective.periodId),
-      status: objective.status,
       // The document's own order is the fallback for a client written before objectives could be
       // reordered; a number on the objective is the reader's order and wins.
       position: objective.order ?? index,

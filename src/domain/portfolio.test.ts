@@ -22,7 +22,7 @@ const decomposition = (parent: string, child: string): Edge => ({
   from: parent,
   to: child,
 })
-const objective = (id: string, periodId: string, title = id): Objective => ({ id, title, periodId, status: 'active' })
+const objective = (id: string, periodId: string, title = id): Objective => ({ id, title, periodId })
 
 const q4: Period = { id: 'p-q4', name: 'FY26 Q4', start: '2026-10-01', end: '2026-12-31' }
 const q1: Period = { id: 'p-q1', name: 'FY27 Q1', start: '2027-01-01', end: '2027-03-31' }

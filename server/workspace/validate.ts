@@ -34,7 +34,6 @@ import { MAX_CRITERIA_CHECKS } from '../../src/domain/exitCriteria'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import { isFlowColor } from '../../src/domain/flows'
-import { normalizeObjectiveStatus } from '../../src/domain/objectives'
 import type { Vocabulary, Workspace } from './types'
 
 const LIMITS = { id: 100, title: 300, description: 20_000, text: 2_000, list: 200, log: 2_000 } as const
@@ -493,9 +492,6 @@ const parseObjective = (raw: Record<string, unknown>): Objective | null => {
     title,
     ...(description ? { description } : {}),
     periodId: text(raw.periodId, LIMITS.id) ?? '',
-    // Draft, active, archived and cancelled are the current words. `reviewed` and `scored` are
-    // older names for an objective closed after its period, so they read as archived.
-    status: normalizeObjectiveStatus(raw.status),
     ...(order !== undefined ? { order } : {}),
   }
 }
@@ -564,7 +560,6 @@ export const canonicalObjective = (objective: Objective): Objective => ({
   title: objective.title,
   ...(objective.description ? { description: objective.description } : {}),
   periodId: objective.periodId,
-  status: objective.status,
   ...(objective.order !== undefined ? { order: objective.order } : {}),
 })
 

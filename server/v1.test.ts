@@ -1456,7 +1456,7 @@ describe('the workspace vocabulary', () => {
     issueTypes: Array<{ id: string; name: string; color: string }>
     boardTemplates: unknown[]
     periods: Array<{ id: string; name: string; start?: string; end?: string }>
-    objectives: Array<{ id: string; title: string; periodId: string; status: string }>
+    objectives: Array<{ id: string; title: string; periodId: string }>
     keyResults: unknown[]
   }
 
@@ -1508,7 +1508,7 @@ describe('the workspace vocabulary', () => {
       method: 'PUT',
       body: body({
         ...document,
-        objectives: [{ id: 'o-1', title: 'Grow', periodId: '', status: 'active' }],
+        objectives: [{ id: 'o-1', title: 'Grow', periodId: '' }],
       }),
     })
     expect(refused.status).toBe(403)
@@ -1590,8 +1590,8 @@ describe('paged collections stay bounded', () => {
       })),
       { sql: "INSERT INTO periods (id, name, start, end, workspace_id) VALUES ('per-1', 'Q1', '2026-01-01', '2026-03-31', 'workspace')", params: [] },
       ...Array.from({ length: 55 }, (_, index) => ({
-        sql: `INSERT INTO objectives (id, title, period_id, status, workspace_id, position)
-              VALUES (?1, ?2, 'per-1', 'active', 'workspace', ?3)`,
+        sql: `INSERT INTO objectives (id, title, period_id, workspace_id, position)
+              VALUES (?1, ?2, 'per-1', 'workspace', ?3)`,
         params: [`o-${String(index).padStart(2, '0')}`, `Objective ${index}`, index],
       })),
       {
@@ -1687,7 +1687,7 @@ describe('mapping initiatives from the app route', () => {
 
   it('maps and unmaps a root initiative, leaves its parent alone, and reads the mapping back after a reload', async () => {
     const { db, signIn } = await world({}, { workspace: attributionWorkspace() })
-    await db.run("INSERT INTO objectives (id, title, status, workspace_id) VALUES ('o-1', 'Grow', 'active', 'workspace')")
+    await db.run("INSERT INTO objectives (id, title, workspace_id) VALUES ('o-1', 'Grow', 'workspace')")
     const admin = await signIn('map-admin@example.com', 'admin')
 
     // A nested initiative inherits its parent's objective: the route refuses it without writing.
@@ -1722,7 +1722,7 @@ describe('mapping initiatives from the app route', () => {
 
   it('refuses a viewer, and lets an editor attribute from the card drawer', async () => {
     const { db, signIn } = await world({}, { workspace: attributionWorkspace() })
-    await db.run("INSERT INTO objectives (id, title, status, workspace_id) VALUES ('o-1', 'Grow', 'active', 'workspace')")
+    await db.run("INSERT INTO objectives (id, title, workspace_id) VALUES ('o-1', 'Grow', 'workspace')")
     const viewer = await signIn('map-viewer@example.com', 'viewer')
     const editor = await signIn('map-editor@example.com', 'editor')
 
@@ -1733,7 +1733,7 @@ describe('mapping initiatives from the app route', () => {
 
   it('refuses another tab while the initiative is open, and accepts the tab holding the pen', async () => {
     const { db, signIn } = await world({}, { workspace: attributionWorkspace() })
-    await db.run("INSERT INTO objectives (id, title, status, workspace_id) VALUES ('o-1', 'Grow', 'active', 'workspace')")
+    await db.run("INSERT INTO objectives (id, title, workspace_id) VALUES ('o-1', 'Grow', 'workspace')")
     const admin = await signIn('map-lock@example.com', 'admin')
 
     const pen = await admin.call('/api/workspace/items/i-init/lock', {

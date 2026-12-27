@@ -30,6 +30,23 @@ test('turning the lens on or off does not dismiss an open card', async ({ page }
   await expect(panel).toBeVisible()
 })
 
+test('a card with no connections keeps its drawer Connections button disabled', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-triage-request"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  const button = panel.locator('[data-item-connections]')
+  await expect(button).toBeVisible()
+  await expect(button).toBeDisabled()
+  await expect(button).toHaveAttribute('title', 'This item has no connections')
+  await expect(page.locator('[data-connection-link]')).toHaveCount(0)
+
+  // A card with a parent or dependency keeps the same button live.
+  await page.keyboard.press('Escape')
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await expect(panel.locator('[data-item-connections]')).toBeEnabled()
+})
+
 test('one card’s connections do not press the board lens button', async ({ page }) => {
   await onNova(page)
   await page.locator('[data-card-id="st-cost-attribution"]').click()

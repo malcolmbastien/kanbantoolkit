@@ -42,24 +42,25 @@ An initiative that no longer serves an objective SHALL be eligible for a parent,
 
 An initiative with a parent SHALL inherit its parent's objective through the decomposition and
 SHALL NOT be mapped separately. Its Relationships tab SHALL NOT offer an objective picker or an
-empty **Strategic impact** notice. When its chain serves an objective, the **Roll up into** section
-SHALL show that inherited objective as a read-only link; with no mapped ancestor, the section
-SHALL be omitted.
+empty **Strategic impact** notice. When its chain serves an objective, the **Rolls up to** table
+SHALL show that inherited objective as a read-only link; with no mapped ancestor, the objective
+row is omitted and any chain stands alone under the same heading.
 
 #### Scenario: A nested initiative in the Strategic impact section
 
 - **WHEN** a person reads the Relationships tab of a nested initiative whose root serves an objective
-- **THEN** the Roll up into section shows that inherited objective as a link to its portfolio board
+- **THEN** the Rolls up to table shows that inherited objective as a link to its portfolio board
 - **AND** it offers no objective picker and no empty Strategic impact notice
 
 #### Scenario: Nested initiative with no objective
 
 - **WHEN** a person reads the Relationships tab of a nested initiative whose chain serves no objective
-- **THEN** no Roll up into or Strategic impact section is drawn
+- **THEN** no objective row or Strategic impact section is drawn
+- **AND** any parent chain stands alone under the Rolls up to heading
 
 ### Requirement: An objective on a card's chain opens its portfolio board
 
-When a card or initiative serves an objective, its card in **Relationships → Roll up into** SHALL
+When a card or initiative serves an objective, its card in **Relationships → Rolls up to** SHALL
 open a portfolio board at that objective: the current portfolio board if on one, else the first
 active portfolio board. The drawer SHALL close and the objective SHALL be brought into view. With
 no portfolio board, the card SHALL remain non-actionable and say objectives live on a portfolio
@@ -141,25 +142,25 @@ empty **Breaks down into** section, saying nothing sits there yet.
 
 ### Requirement: Relationships leads with the connected objective
 
-The **Relationships** tab SHALL show a connected objective as one rounded **Roll up into** table:
+The **Relationships** tab SHALL show a connected objective as one rounded **Rolls up to** table:
 an indigo target row labelled **Objective** with title, period and portfolio board, then the
-**Rolls up to** chain rows in the same table, each naming its issue type and kind. A root
-initiative keeps its key results and progress; a card or nested initiative shows an inherited
-objective as a link. With no objective, the chain alone stands as **Rolls up to**.
+ancestor chain rows in the same table, each naming its issue type and kind. A root initiative
+keeps its key results and progress; a card or nested initiative shows an inherited objective as a
+link. With no objective, the chain alone stands under the same **Rolls up to** heading.
 
 #### Scenario: A card with an inherited objective
 
 - **WHEN** a person opens Relationships for a card beneath a mapped initiative
-- **THEN** one Roll up into table holds the labelled objective row followed by the chain rows, beginning with the mapped initiative
+- **THEN** one Rolls up to table holds the labelled objective row followed by the chain rows, beginning with the mapped initiative
 - **AND** each chain row names its issue type and kind
-- **AND** no separate Rolls up to heading is drawn
+- **AND** the table draws one Rolls up to heading
 - **AND** choosing the objective row opens that objective on the portfolio board
 
 #### Scenario: A nested initiative with no mapped ancestor
 
 - **WHEN** a person opens Relationships for a nested initiative whose chain serves no objective
-- **THEN** no Roll up into section is drawn
-- **AND** the chain stands alone as Rolls up to
+- **THEN** no objective row or table is drawn
+- **AND** the chain stands alone under the Rolls up to heading
 
 #### Scenario: No objective dropdown
 
@@ -190,7 +191,7 @@ current-status badge at the right. Dependency and mention rows SHALL keep their 
 
 ### Requirement: The roll-up chain reads upward and leaves None type blank
 
-In the **Rolls up to** / **Roll up into** chain, each row SHALL show a subtle, aria-hidden upward
+In the **Rolls up to** chain, each row SHALL show a subtle, aria-hidden upward
 chevron and connecting rail marking the parent-child climb toward the root. When the current
 item's type is the built-in None, its chain row SHALL omit the type line rather than printing
 **None**. The decoration SHALL NOT change clickable ancestor rows, board chips or chain text.
@@ -254,21 +255,21 @@ selecting an objective or initiative sets that relationship.
 #### Scenario: Selecting either kind
 
 - **WHEN** a root initiative chooses an objective and later an initiative (after No parent)
-- **THEN** the objective sets Roll up into and the initiative sets the decomposition parent
+- **THEN** the objective sets Rolls up to and the initiative sets the decomposition parent
 
 ### Requirement: A parented item shows its parent once and aligns board links
 
 With a parent, **Relationships** SHALL show it only as the last ancestor row of the chain, with
-no separate **Parent** section or parent-edit controls there. Every ancestor row's board link
-SHALL align at the same right edge. Changing a parent or objective happens in the Overview
-**Parent** selector.
+no separate **Parent** section or parent-edit controls there. Every board link in the **Rolls up
+to** table — the objective row's and each ancestor row's — SHALL end at the same right edge.
+Changing a parent or objective happens in the Overview **Parent** selector.
 
 #### Scenario: A parented card
 
 - **WHEN** a person opens Relationships for a card or nested initiative with a parent
 - **THEN** the parent appears once in the ancestor chain
 - **AND** no Parent heading or Change parent control is drawn
-- **AND** all ancestor board links end at the same right edge
+- **AND** all board links in the table — objective and ancestors — end at the same right edge
 
 ### Requirement: Relationship rows name their kinds
 
@@ -408,41 +409,6 @@ list of mapped initiative titles SHALL NOT sit beside the control.
 - **THEN** the mapped count and the objective's mapped initiative rows below show that work
 - **AND** no pill list of mapped initiative titles is drawn beside **Map an initiative**
 
-### Requirement: Portfolio period summary names the focus period phase and time
-
-At the top of the portfolio board SHALL sit a period summary for the focused period (running
-first, else nearest upcoming, most recent past or undated). Identity, phase, time reading and
-elapsed bar sit left. On the right, objective health is four separate status tiles — On track,
-Watch, At risk, No coverage — each with a count in its tone, not tags in one Health cell. The card
-omits objective, key-result and mapped-initiative counts (shown below) and stacks the dashboard on
-narrow windows.
-
-#### Scenario: The current period shows time left
-
-- **WHEN** a period's window contains today
-- **THEN** the top summary names it as the current period with **Active**
-- **AND** it shows the days left and the elapsed share of the window in a short bar
-- **AND** its objective-health tiles derive from the period’s rows
-
-#### Scenario: Past, active and future periods are distinguished
-
-- **WHEN** a portfolio has periods before, containing and after today
-- **THEN** choosing each one in the period picker shows **Past**, **Active** and **Upcoming** respectively
-- **AND** each shows its own time reading such as ended days ago, days left or starts in days
-
-#### Scenario: No active period
-
-- **WHEN** no period contains today
-- **THEN** the summary reads the nearest upcoming period if one exists, else the most recently ended, else the undated period
-- **AND** the summary’s wording matches that period’s phase
-
-#### Scenario: Counts and health form a right-side dashboard
-
-- **WHEN** a person reads the period summary on a wide portfolio board
-- **THEN** four separate Objective health status tiles sit on the right, each with its own count and status tone
-- **AND** no objective, key-result or mapped-initiative count tiles appear on the period card
-- **AND** no grouped tag bundle sits in a single Health cell
-
 ### Requirement: Edit objectives is a Save or Cancel draft
 
 Choosing **Edit objectives** SHALL open a non-persisted draft in place on the main board, with
@@ -508,14 +474,14 @@ over-limit warning.
 ### Requirement: Objective cards show mapped details under one Mapped initiatives heading
 
 The focused read-mode objective detail SHALL show its mapped initiatives under one **Mapped
-initiatives (N)** heading with the mapped count, the hint **Click any row to expand rolled-up
-issues** and the **Map an initiative** picker. Edit objectives SHALL NOT show mapped initiative
-details or initiative flows.
+initiatives (N)** heading with the mapped count and the **Map an initiative** picker, with no hint
+line. Edit objectives SHALL NOT show mapped initiative details or initiative flows.
 
 #### Scenario: Reading an objective's mapped work
 
 - **WHEN** a person reads a focused objective detail on a portfolio board
-- **THEN** its mapped initiatives sit under one Mapped initiatives heading with the mapped count and expand hint
+- **THEN** its mapped initiatives sit under one Mapped initiatives heading with the mapped count
+- **AND** no expand-hint line is drawn above the list
 - **AND** the mapped initiative rows are the one place those initiatives are listed
 
 #### Scenario: Editing objectives with mapped initiatives
@@ -527,10 +493,11 @@ details or initiative flows.
 ### Requirement: Portfolio period picker shows names above dates
 
 The period summary SHALL use a wide period picker whose trigger and options show the period name
-on its own line above its dates, unobstructed. The summary picker SHALL switch the displayed period
-both while reading and while **Edit objectives** is open, where the selected period is also the
-period a new objective joins. The Add objective bar SHALL NOT duplicate the period picker or offer
-period creation, edit or delete controls.
+above its dates, unobstructed. The focus label SHALL sit directly above the picker on the same
+left edge, with no fixed-width gap beside it, and the picker SHALL keep its horizontal position
+when the selected period changes. The picker SHALL switch the displayed period while reading and
+while **Edit objectives** is open; the Add objective bar SHALL NOT duplicate it or offer period
+controls.
 
 #### Scenario: Picker names and dates are unobstructed
 
@@ -538,6 +505,12 @@ period creation, edit or delete controls.
 - **THEN** the trigger shows the selected period’s name on one line and its dates on another
 - **AND** every option shows its name above its dates without clipping
 - **AND** choosing an option switches the displayed period
+
+#### Scenario: Period picker keeps its position
+
+- **WHEN** a person picks another period in the summary's period picker
+- **THEN** the focus label stays directly above the picker at the same left edge
+- **AND** the picker keeps the same horizontal position even though the focus label text changes
 
 #### Scenario: Editing objectives keeps only the picker
 
@@ -593,55 +566,6 @@ the draft's **Save**/**Cancel**.
 - **AND** mapped initiatives stay with the original objective
 - **AND** the copy can be edited, saved or discarded with the draft
 
-### Requirement: Portfolio surfaces use Soft Tint and Cap headers
-
-The focused read-mode objective detail card and the read-mode period summary SHALL wear the Soft
-Tint + Cap style used on team-board cards: a 3px violet top cap over a soft violet strip inside a
-uniform 1px border. Rail entries SHALL stay quiet compact cards, and Edit objectives fields keep
-plain form chrome with no card header. The period summary stays visible while editing.
-
-#### Scenario: Objective cards match team-board headers
-
-- **WHEN** a person opens a portfolio board
-- **THEN** the focused detail card has a 3px violet top cap over its tinted header strip
-- **AND** its left border is the same 1px hairline as its other edges, with no left accent stripe
-- **AND** rail entries and Edit objectives fields draw no card header
-
-#### Scenario: Period panels use the same cap
-
-- **WHEN** a person reads the period summary while reading or editing objectives
-- **THEN** the period summary wears a 3px violet top cap
-- **AND** it draws no left accent border
-- **AND** Edit objectives shows only objective fields with plain form chrome and no card header
-
-### Requirement: Edit objectives edits in place in the main portfolio UI
-
-**Edit objectives** SHALL edit the selected objective in the main portfolio UI's focused panel,
-keeping the summary, picker, rail and panel visible, with an Add objective bar for the selected
-period. Each editing objective shows only Objective name, Description and Key results fields,
-reorder/delete controls and a period-options disclosure. Reading tiles, status pickers, mapping
-controls, mapped initiatives, initiative flows and card headers are absent; no separate dialog
-opens.
-
-#### Scenario: Only objective fields are shown
-
-- **WHEN** a writer opens **Edit objectives**
-- **THEN** the selected objective's focused panel shows Objective name, Description and Key results fields
-- **AND** no reading health/progress tiles, warning callout, status picker, mapped initiative details, mapping control, initiative flow or objective card header is drawn while editing
-- **AND** no editor dialog or full-screen surface opens
-
-#### Scenario: Selecting and adding objectives while editing
-
-- **WHEN** a writer selects a different rail item or adds a new objective
-- **THEN** the focused panel shows that objective's editable fields
-- **AND** a newly added objective appears in the rail for the selected period and becomes the focused draft
-
-#### Scenario: Period move/copy stays tucked away
-
-- **WHEN** a writer opens an objective's period-options disclosure
-- **THEN** the period picker and Copy to next period action appear
-- **AND** they remain part of the objective draft until Save or Cancel
-
 ### Requirement: Portfolio board uses a master-detail objective inspector
 
 Below the period summary, the selected period's objectives SHALL form a master-detail inspector
@@ -675,7 +599,7 @@ The focused detail panel SHALL list each mapped initiative as its own stage-orde
 Progress, Not Started, Backlog, Done; mapped order within a stage), with no status-group headings
 and aligned columns (badge, title, origin, bar, percentage, status, assignee) at wide widths. Each
 row shows its single-line badge, title, origin, bounded bar and percentage, derived status and
-assignee; opening it expands its issue rollup with specific warning issues and links.
+assignee; expanding it shows its **Issues with warnings** and links.
 
 #### Scenario: Reading mapped initiatives across stages
 
@@ -710,35 +634,38 @@ assignee; opening it expands its issue rollup with specific warning issues and l
 #### Scenario: Expanding a rolled-up initiative
 
 - **WHEN** a person clicks an initiative row or its chevron
-- **THEN** the row expands under the heading **Issue rollup** with its band and board origin and the specific issues named by health rules
-- **AND** no done-of-total count appears beside the **Issue rollup** heading
-- **AND** each specific issue shows its warning labels, a title link opening the issue, its board origin and an **Open in board** link
+- **THEN** the row expands under the heading **Issues with warnings** with the specific issues named by health rules
+- **AND** the expanded header does not repeat the initiative's own band or board origin
+- **AND** no done-of-total count appears beside the heading
+- **AND** each specific issue shows its warning labels, its title, its board origin and an **Open in board** link
 - **AND** findings that name no specific issue stay as summary lines
 - **AND** clicking the row or chevron again collapses it
 
 #### Scenario: A quiet initiative has no rolled-up issues
 
 - **WHEN** a person expands an initiative with no health findings
-- **THEN** the rollup says **No rolled-up issues.**
+- **THEN** the rollup says **No issues with warnings.**
 
 #### Scenario: Opening a mapped initiative
 
-- **WHEN** a person chooses an initiative title in the list
-- **THEN** the initiative's item panel opens
+- **WHEN** a person reads a mapped initiative row on the portfolio board
+- **THEN** choosing its title keeps the portfolio board in place and opens no item panel
+- **AND** choosing its board-origin button opens the board that holds it
 - **AND** right-clicking the row keeps the card context menu available
 
 #### Scenario: Opening a specific issue from the rollup
 
 - **WHEN** a person chooses a specific issue title in an expanded rollup
-- **THEN** that issue's item panel opens
+- **THEN** the portfolio board stays in place and no item panel opens
 - **AND** choosing **Open in board** on that issue opens the board that holds it
 
 ### Requirement: Objective rail shows the derived reading and focused detail leads with static information
 
 The Objectives rail SHALL carry each objective's health pill, segmented stage progress bar
 (`done/in-progress/not-started/backlog`), `percent% · done/total done` and initiative count. The
-focused objective detail SHALL lead with static information (description and inline Key Results),
-then mapped initiatives; it SHALL NOT repeat Health or Progress cards or draw a warning callout.
+focused objective detail SHALL lead with static information — a **Description** heading above the
+paragraph when a description exists, then inline **Key results** — then mapped initiatives; it
+SHALL NOT repeat Health or Progress cards or draw a warning callout.
 
 #### Scenario: Card reading matches the rail
 
@@ -749,8 +676,14 @@ then mapped initiatives; it SHALL NOT repeat Health or Progress cards or draw a 
 #### Scenario: Static information leads the focused detail
 
 - **WHEN** a person reads a focused objective detail with description and key results
-- **THEN** the description and inline Key Results appear above the mapped initiatives
+- **THEN** a **Description** heading appears above the description paragraph
+- **AND** the **Key results** label and inline statements follow, above the mapped initiatives
 - **AND** no Health tile, Progress card or warning callout sits between them and the mapped initiatives
+
+#### Scenario: An objective without a description
+
+- **WHEN** an objective has no description
+- **THEN** no Description heading is drawn in its focused detail
 
 #### Scenario: At-risk work is explained on the card
 
@@ -770,3 +703,174 @@ then mapped initiatives; it SHALL NOT repeat Health or Progress cards or draw a 
 - **WHEN** a person reads a selected objective's detail panel on a wide portfolio board
 - **THEN** the static information leads, then the mapped initiative rows and mapping picker
 - **AND** no Health tile, detailed Progress card or warning callout is drawn
+
+### Requirement: Edit objectives edits in place without an objective status
+
+**Edit objectives** SHALL edit the selected objective in place in the focused panel with the
+summary, picker, rail and panel visible and an Add objective bar. Each objective shows Objective
+name, Description and Key results fields, a top-right group of **Move up**, **Move down** and rose
+**Delete** buttons, plus period options; it carries no status field or Status picker. No reading
+tiles, mapping, mapped initiatives, flows or card headers appear, and no dialog opens.
+
+#### Scenario: Only objective fields are shown
+
+- **WHEN** a writer opens **Edit objectives**
+- **THEN** the selected objective's focused panel shows Objective name, Description and Key results fields
+- **AND** no Status picker or objective status chip is drawn
+- **AND** no reading health/progress tiles, warning callout, mapped initiative details, mapping control, initiative flow or objective card header is drawn while editing
+- **AND** no editor dialog or full-screen surface opens
+
+#### Scenario: Clear top-right edit controls
+
+- **WHEN** a writer reads the editing objective card on a wide window
+- **THEN** a bordered control group in the top right shows labelled **Move up** and **Move down** buttons
+- **AND** a separate **Delete** button wears a rose/red-tinted treatment
+- **AND** on a narrow window the controls keep their accessible names while showing icons alone
+
+#### Scenario: Selecting and adding objectives while editing
+
+- **WHEN** a writer selects a different rail item or adds a new objective
+- **THEN** the focused panel shows that objective's editable fields
+- **AND** a newly added objective appears in the rail for the selected period and becomes the focused draft
+
+#### Scenario: Period move/copy stays tucked away
+
+- **WHEN** a writer opens an objective's period-options disclosure
+- **THEN** the period picker and Copy to next period action appear
+- **AND** they remain part of the objective draft until Save or Cancel
+
+### Requirement: Planned dates carries no dated-count summary
+
+In an initiative's **Relationships** tab, the **Planned dates** heading SHALL carry no
+"of dated" count summary beside it. The plan table beneath it SHALL remain the one place the
+planned and actual dates are read.
+
+#### Scenario: Reading the Planned dates heading
+
+- **WHEN** a person opens Relationships for an initiative with children
+- **THEN** the Planned dates heading shows only its label
+- **AND** no "N of M dated" summary is drawn beside it
+
+### Requirement: Relationships does not list board placements
+
+The side drawer's **Relationships** tab SHALL NOT draw an **On these boards** section or list the
+item's placements and cells.
+
+#### Scenario: Reading the end of Relationships
+
+- **WHEN** a person opens the Relationships tab for an item
+- **THEN** no On these boards heading or placement list is drawn
+
+### Requirement: Issues with warnings rows align and stay compact
+
+Expanded **Issues with warnings** rows SHALL align their warning labels, issue titles, board
+origins and **Open in board** links in columns at wide widths, independent of how many warning
+labels an issue carries, and SHALL stay compact rather than stretching each row vertically. The
+card's type SHALL be a step larger than surrounding micro meta: body-size heading and general
+findings, meta-size chips, origins and action links, and body-size issue titles.
+
+#### Scenario: Reading several warning issue rows
+
+- **WHEN** a person expands an initiative whose specific issues carry different numbers of warning labels
+- **THEN** every issue title starts at the same left edge, and the board origin and Open in board columns end at the same right edge
+- **AND** each issue row stays one compact line
+
+#### Scenario: Reading the warning card type
+
+- **WHEN** a person reads the expanded Issues with warnings card
+- **THEN** issue titles and the heading read at body size, and warning chips, board origins and Open in board links read at meta size
+
+### Requirement: Portfolio board typography uses weight and size hierarchy
+
+Portfolio board text SHALL be heavy and stepped by size: the focused objective title at heading
+size, rail titles at title size, mapped-initiative titles at body size, with medium-weight body
+prose and bold meta labels and chips. The period summary's time reading and health counts SHALL be
+bold.
+
+#### Scenario: Reading the portfolio board hierarchy
+
+- **WHEN** a person opens a portfolio board with an objective and mapped initiatives
+- **THEN** the focused objective title is 18px bold, the rail title 15px bold, and the mapped-initiative title 13px bold
+- **AND** body prose is 13px medium while meta labels stay bold
+
+### Requirement: Portfolio period summary names the focus period and time
+
+At the top of the portfolio board SHALL sit a period summary for the focused period (running
+first, else nearest upcoming, most recent past or undated). Identity, phase, time reading and
+elapsed bar sit on the left; the card carries no objective-health dashboard. It omits objective,
+key-result and mapped-initiative counts, which live below.
+
+#### Scenario: The current period shows time left
+
+- **WHEN** a period's window contains today
+- **THEN** the top summary names it as the current period with **Active**
+- **AND** it shows the days left and the elapsed share of the window in a short bar
+- **AND** it carries no Objective health dashboard
+
+#### Scenario: Past, active and future periods are distinguished
+
+- **WHEN** a portfolio has periods before, containing and after today
+- **THEN** choosing each one in the period picker shows **Past**, **Active** and **Upcoming** respectively
+- **AND** each shows its own time reading such as ended days ago, days left or starts in days
+
+#### Scenario: No active period
+
+- **WHEN** no period contains today
+- **THEN** the summary reads the nearest upcoming period if one exists, else the most recently ended, else the undated period
+- **AND** the summary’s wording matches that period’s phase
+
+### Requirement: Objective health sits above the Objectives rail
+
+Four separate Objective health tiles — On track, Watch, At risk, No coverage, each with a count
+and status tone — SHALL sit at the top of the left Objectives rail, above the Objectives heading
+and list, not on the period card or over the selected detail card.
+
+#### Scenario: Reading objective health on a wide portfolio board
+
+- **WHEN** a person opens a portfolio board with objectives in the selected period
+- **THEN** four status tiles sit in the left rail column above the Objectives list
+- **AND** the period summary carries no health dashboard
+- **AND** the health panel ends left of the focused detail column
+
+### Requirement: A portfolio board opens no card side drawer
+
+A portfolio board SHALL NOT open the card side drawer from any interaction or URL. Mapped
+initiative and warning issue titles SHALL be read-only text; the mapped initiative's board-origin
+button and an issue's **Open in board** link SHALL navigate to the item's origin board.
+
+#### Scenario: Reading a portfolio board with item interactions
+
+- **WHEN** a person clicks a mapped initiative title, a warning issue title, or opens a portfolio URL naming an item
+- **THEN** the portfolio board stays visible and no card side drawer opens
+- **AND** the board-origin button and **Open in board** link remain available to navigate to the origin board
+
+### Requirement: Warning issue titles stay whole in narrow containers
+
+The **Issues with warnings** card SHALL enable its aligned issue-row grid only when the card itself
+is at least `44rem` wide. In a narrower container, issue rows SHALL wrap and the issue title SHALL
+wrap whole rather than clipping.
+
+#### Scenario: A narrower warning card container
+
+- **WHEN** a person views the expanded Issues with warnings card in a container narrower than `44rem`
+- **THEN** the issue row switches to the wrapping layout
+- **AND** the issue title stays whole without being clipped
+
+### Requirement: Portfolio surfaces carry no top accent caps
+
+The read-mode focused objective detail card and the read-mode period summary SHALL carry no top
+accent cap. They keep their tinted surfaces inside a uniform 1px border with no left-edge accent.
+Rail entries stay quiet compact cards, and Edit objectives fields keep plain form chrome.
+
+#### Scenario: Reading portfolio surfaces
+
+- **WHEN** a person opens a portfolio board
+- **THEN** neither the focused detail card nor the period summary draws a top accent cap
+- **AND** each has the same 1px hairline on all edges with no left accent stripe
+- **AND** rail entries and Edit objectives fields draw no card header
+
+#### Scenario: Editing objectives
+
+- **WHEN** a writer opens Edit objectives
+- **THEN** the period summary keeps its uniform border with no top cap
+- **AND** the objective fields show plain form chrome with no card header

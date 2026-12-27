@@ -11,7 +11,6 @@
  */
 
 import type { SavedFilter } from '../../src/domain/filters'
-import { normalizeObjectiveStatus } from '../../src/domain/objectives'
 import type {
   Board,
   BoardBand,
@@ -650,7 +649,6 @@ export async function readWorkspace(
         title: text(row.title),
         ...(description ? { description } : {}),
         periodId: text(row.period_id),
-        status: normalizeObjectiveStatus(row.status),
         ...(order !== undefined ? { order } : {}),
       }
     }),

@@ -5,7 +5,6 @@
  */
 
 import { objectiveRollup } from '../../src/domain/derive'
-import { normalizeObjectiveStatus } from '../../src/domain/objectives'
 import type { Edge, Item, KeyResult, Lane, Objective, Period, Placement, Stage } from '../../src/domain/types'
 import type { Database } from '../db'
 import { itemFromRow } from '../workspace/read'
@@ -105,7 +104,7 @@ export async function listObjectives(
   const offset = Number.isInteger(requested) && requested > 0 ? requested : 0
   const rows = await caller.db.all<Record<string, unknown>>(
     // scoped by its workspace_id in the WHERE below
-    `SELECT o.id, o.title, o.description, o.period_id, o.status, o.position,
+    `SELECT o.id, o.title, o.description, o.period_id, o.position,
             p.id AS period_row_id, p.name AS period_name, p.start AS period_start, p.end AS period_end
        FROM objectives o -- scoped by its workspace_id in the WHERE below
        LEFT JOIN periods p ON p.id = o.period_id AND p.workspace_id = o.workspace_id
@@ -143,7 +142,6 @@ export async function listObjectives(
         title: text(row.title),
         ...(typeof row.description === 'string' && row.description ? { description: row.description } : {}),
         periodId: text(row.period_id),
-        status: normalizeObjectiveStatus(row.status),
         ...(typeof row.position === 'number' ? { order: row.position } : {}),
       }
       const periodId = maybeText(row.period_row_id)
@@ -161,7 +159,6 @@ export async function listObjectives(
         ...(objective.description ? { description: objective.description } : {}),
         periodId: objective.periodId,
         period: period ?? null,
-        status: objective.status,
         ...(objective.order !== undefined ? { order: objective.order } : {}),
         completeness: objectiveRollup(objective.id, { items: graph.items, edges: graph.edges, links: [], placements: graph.placements, lanes: graph.lanes }) ?? null,
         keyResults: (krsByObjective.get(objective.id) ?? []).map((kr) => ({ id: kr.id, title: kr.title })),

@@ -110,7 +110,7 @@ test('a period is a record with a window, and an objective is committed for it',
   await expect(page.getByLabel('Description of A new period outcome')).toHaveValue('A sentence about the outcome.')
 })
 
-test('the objectives editor shows only names, descriptions and key results', async ({ page }) => {
+test('the objectives editor shows names, descriptions and key results', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   await page.getByRole('button', { name: 'Edit objectives' }).click()
   const detail = page.locator('[data-objective-id]')
@@ -126,9 +126,11 @@ test('the objectives editor shows only names, descriptions and key results', asy
   await expect(detail.locator('[data-objective-warning]')).toHaveCount(0)
   await expect(detail.locator('[data-objective-initiatives]')).toHaveCount(0)
   await expect(detail.locator('[data-period-header]')).toHaveCount(0)
-  await expect(detail.getByLabel(/^Status of /)).toHaveCount(0)
   await expect(detail.getByRole('button', { name: 'Map an initiative' })).toHaveCount(0)
   await expect(detail.getByText('Recurring revenue engine')).toHaveCount(0)
+  // Objectives no longer carry an editable lifecycle status; their period is the timing.
+  await expect(page.getByRole('button', { name: /^Status of / })).toHaveCount(0)
+  await expect(detail).not.toContainText('Active')
 })
 
 test('objectives reorder within their period, and the order survives a reload', async ({ page }) => {
@@ -142,6 +144,13 @@ test('objectives reorder within their period, and the order survives a reload', 
 
   // Select Reduce cost to serve and move it up; the rail order follows the draft immediately.
   await page.locator('[data-objective-rail-item="obj-efficiency"]').click()
+  const controls = page.locator('[data-objective-edit-controls]')
+  await expect(controls).toContainText('Move up')
+  await expect(controls).toContainText('Move down')
+  await expect(controls).toContainText('Delete')
+  const deleteButton = controls.getByRole('button', { name: 'Delete Reduce cost to serve' })
+  await expect(deleteButton).toHaveClass(/bg-rose-50/)
+  await expect(deleteButton).toHaveClass(/text-rose-700/)
   await page.getByRole('button', { name: 'Move Reduce cost to serve up' }).click()
   expect(await order()).toEqual(['obj-efficiency', 'obj-activation', 'obj-reliability'])
   await expect(page.getByRole('button', { name: 'Move Reduce cost to serve up' })).toBeDisabled()
@@ -158,6 +167,29 @@ test('objectives reorder within their period, and the order survives a reload', 
   await page.getByRole('button', { name: 'Edit objectives' }).click()
   await expect(page.locator('[data-objective-rail-item]')).toHaveCount(3)
   expect(await order()).toEqual(['obj-efficiency', 'obj-activation', 'obj-reliability'])
+})
+
+test('moving the edited top objective down keeps that objective selected', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  await page.getByRole('button', { name: 'Edit objectives' }).click()
+
+  // Start on the top objective without touching the rail, then move it down.
+  await expect(page.locator('[data-objective-id="obj-activation"]')).toBeVisible()
+  const order = () =>
+    page
+      .locator('[data-objective-rail-item]')
+      .evaluateAll((items) => items.map((item) => item.getAttribute('data-objective-rail-item')))
+  const before = await order()
+  expect(before[0]).toBe('obj-activation')
+  await page.getByRole('button', { name: 'Move Grow activation down' }).click()
+
+  const after = await order()
+  expect(after.indexOf('obj-activation')).toBe(1)
+  // The active selection follows the moved objective instead of staying on the top row.
+  await expect(page.locator('[data-objective-rail-item="obj-activation"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-objective-rail-item="obj-reliability"]')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-objective-id]')).toHaveCount(1)
+  await expect(page.locator('[data-objective-id="obj-activation"]')).toBeVisible()
 })
 
 test('edit objectives adds a key result and deletes an objective in place', async ({ page }) => {

@@ -46,7 +46,10 @@ file storage.
 
 Each board card on **Workspace Home** carries a quiet summary strip of its work: **open**,
 **blocked** and **waiting** counts with small marks, derived from the dashboard's attention rules;
-a board with nothing open says **Nothing open**. The rows above the band filter on Workspace Home
+a board with nothing open says **Nothing open**. A **portfolio** card instead reads the objectives
+of the period the board opens on — the objective count and the non-zero health counts (on track,
+watch, at risk, no coverage) from that period's summary — so the card and the board cannot tell
+different stories. The rows above the band filter on Workspace Home
 are **yours**: a star on a board card keeps it under **Favourites**, and a favourite steps aside
 while you search the full list or read the templates. **Recent boards** live on **Today**, not here; they and Favourites are this browser's —
 they survive a reload and follow no one to another device.
@@ -71,7 +74,9 @@ the workspace, so an export does not carry it and resetting the demo does not ch
 *The dark appearance keeps each colour’s role and shortens the light; the board reads the same.*
 
 The top-bar field is a **jump**. **Search** in the board's view switcher is the **reading**: the same
-words, but scoped to this board's live work. A row opens the card and leaves the results behind it. The
+words, but scoped to this board's live work. A row opens the card and leaves the results behind it. On
+a portfolio board Search reads the objectives, key results and periods it manages instead, with
+Period and Health filters; choosing an objective focuses it on the board. The
 query is in the URL, so back and a shared link restore it. Navigating between a board's views clears
 active card filters and the Search query so each section opens fresh, and switching boards clears
 them too; the top-bar finder's **Search this board** action still opens Search with its words and no
@@ -214,7 +219,8 @@ The same secondary bar has a **Connections** toggle, except on a portfolio board
 how initiatives roll up to objectives and which draws no connections between them). It is a
 reading aid: off whenever a board is loaded, and it does not change the work or intercept a click. Its strings follow the cards when a flow scrolls sideways and always stay drawn, even when
 an endpoint scrolls outside the flow's visible area. A card's drawer adds a **Connections** button
-that narrows the same lens to that item's own strings until the drawer closes or the board changes. An initiative card's
+that narrows the same lens to that item's own strings until the drawer closes or the board changes;
+a card with no hierarchy or dependency connections keeps the button disabled. An initiative card's
 hierarchy and connections badge scopes the same lens to that initiative without opening the side
 drawer, so its hierarchy stays in view; pressing it again clears the scope.
 
@@ -257,26 +263,32 @@ focused detail. Below the period summary, the board uses a master–detail inspe
 **Objectives** rail on the left keeps every objective the same compact height: title and health
 pill at the top, a full-width segmented progress bar through done, in progress, not started and
 backlog, and `38% · 12/32 done` opposite an **N Initiatives** count pill. The focused detail panel
-on the right leads with the objective's static information — description and key results — then
-one row per mapped initiative with its own stage badge, board origin, progress, derived status
+on the right leads with the objective's static information — a **Description** heading and
+paragraph when one is set, then **Key results** — then one row per mapped initiative with its own
+stage badge, board origin, progress, derived status
 (a count of warnings, on schedule, scheduled, in backlog, unassigned or completed) and assignee.
 On a wide window those columns line up across every initiative row; on a narrow window the facts
 wrap inside each row. Stage badges stay on one line, and a quiet on-track initiative reads **On
 schedule** without a zero count.
-Clicking a row expands its **Issue rollup**: the band and board it sits on, and the specific issues
-with warnings — each linking to the issue and offering **Open in board** — plus any whole-subtree
-findings. The row's warning count matches the warning findings shown when it is expanded. Choosing
-a rail item focuses the detail. On narrow windows the rail sits above the detail.
+Clicking a row expands its **Issues with warnings** in compact, larger-type rows: the warning
+labels, issue title, board origin and **Open in board** link sit in aligned columns on a wide
+panel, whatever number of warnings the issue carries; when the panel narrows the row wraps and the
+issue title stays whole. It also lists any whole-subtree findings, without repeating the
+initiative's own board origin. The row's warning count matches the warning findings shown when it
+is expanded. The portfolio board keeps its focus and opens no card side drawer: choosing a mapped
+initiative's board origin, or **Open in board** on one of its warning issues, navigates to that
+item's own board when you want to leave. Choosing a rail item focuses the detail. On narrow
+windows the rail sits above the detail.
 
 Its shape comes from its objectives: **Edit objectives** edits in place in the main board UI rather
 than opening another screen. The period summary and its picker remain above, **Save** and
 **Cancel** replace **Edit objectives** in the secondary bar, and an **Add objective** field appears
 for the selected period. The **Objectives** rail still chooses which objective is open; the
 focused panel becomes plain fields for that objective's name, description and key results, with
-compact reorder/delete actions and a per-objective period-options menu for moving or copying to
-another period. It is a draft: Cancel or Escape discards the changes and returns to reading, Save
+a clear top-right control group for moving up or down and a rose **Delete** button, plus a
+per-objective period-options menu for moving or copying to another period. It is a draft: Cancel or Escape discards the changes and returns to reading, Save
 commits them, and nothing is stored until Save. Fields stay to compact widths; reading dashboards,
-status controls, mapped initiatives and initiative flows are hidden while editing. Periods are
+mapped initiatives and initiative flows are hidden while editing. Periods are
 managed in their own window opened from the secondary bar beside **Edit objectives** while
 reading, while the period summary keeps a wide picker to switch the displayed period and objective
 set; its trigger and options show the period name above its dates. **Map an initiative** remains a
@@ -468,8 +480,9 @@ the target’s current stage — Backlog, Not Started, In Progress or Done — u
 (or as its work rolls up on an initiative); clicking a card chip opens that card, including from
 another board, a deleted target keeps its saved label without a status badge, and a card archived
 later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
-the bottom of that tab; **Relationships** leads with a **Roll up into** table holding the connected objective and its
-**Rolls up to** chain — each ancestor row with its board link aligned at the right — then the work below, **Everyone involved** on an initiative, dependencies and
+the bottom of that tab; **Relationships** leads with a **Rolls up to** table holding the connected objective and its
+**Rolls up to** chain — the objective row and each ancestor row with its board link aligned at
+the same right edge — then the work below, **Everyone involved** on an initiative, dependencies and
 **Card mentions** — the cards this description references and the cards whose descriptions
 reference this one, with the matching sentence as context; **Flow & History** is the
 card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when.
@@ -655,15 +668,15 @@ initiatives are read in the focused objective's mapped-initiative rows beneath, 
 beside the picker. The **Objectives** rail and the focused detail read each objective's key
 results, coverage, completeness and health as one master–detail inspector: the rail carries the
 health, progress and done count, while the focused detail leads with its description and key
-results, then one row per mapped initiative beneath; each row expands to show its **Issue
-rollup**, naming the specific issues with warnings with links to the issue and to its board. At
-the top
-of the board, a period summary names the active period (or the nearest upcoming or most recent
-past one), shows time left or ended, an elapsed bar, and a right-side health dashboard with four
-separate objective-health status tiles (objective, key-result and mapped-initiative counts stay in
-the rail, mapped-initiative heading and focused detail below); past, active and upcoming periods are labelled wherever
-periods are read. To move or clear its objective, open the initiative and use the **Parent**
-selector in the side drawer. A nested initiative searched there is shown disabled with **Nested
+results, then one row per mapped initiative beneath; each row expands to show its **Issues with
+warnings**, naming the specific issues with warnings with links to the issue and to its board. At
+the top of the board, a period summary names the active period (or the nearest upcoming or most
+recent past one), shows time left or ended, and an elapsed bar. Objective health sits at the top of
+the **Objectives** rail on the left as four separate status tiles — On track, Watch, At risk and No
+coverage — so it summarizes the whole objective list rather than the selected detail card; the
+objective, key-result and mapped-initiative counts stay in the rail, mapped-initiative heading and
+focused detail below. Past, active and upcoming periods are labelled wherever periods are read. To move or clear its objective, open the initiative on its own board and use the **Parent**
+selector in the side drawer; the portfolio board itself opens no card drawer. A nested initiative searched there is shown disabled with **Nested
 under &lt;top-level initiative&gt; — map &lt;top-level initiative&gt; instead**.
 Choose **Edit objectives** to add, move, copy or reorder the selected period's objectives and
 write their key results and descriptions; editing stays in the main board UI and changes wait in
@@ -672,7 +685,9 @@ open the separate Periods window, where periods are named, dated, edited and del
 entering Edit objectives; Delete period stays visible and is disabled while an objective is
 committed to that period. The read-mode period summary keeps a wide **Period** picker to switch
 the displayed period and its objective set, showing each period’s name on its own line above its
-dates. A **period** is a record with a window: set its start and end dates once, and every
+dates; its focus label sits above the picker on the same left edge so the picker does not jump
+when the period changes. Portfolio titles are bold and stepped in size from the focused objective
+down through the rail and mapped-initiative rows, with medium-weight prose and bold labels. A **period** is a record with a window: set its start and end dates once, and every
 objective committed for it is due then. A period reads as **Active**, **Upcoming** or **Past**
 against today (or **No window** when undated); its header shows the time left or countdown and an
 elapsed bar. An objective has no target date of its own. [Board types](board-types.md)

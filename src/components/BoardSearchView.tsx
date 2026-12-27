@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { indexIssueTypes, noIssueType } from '@/domain/lookups'
-import { boardInitiatives, initiativeTypeById, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
+import { boardInitiatives, initiativeTypeById, isPortfolio, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import {
   BOARD_SEARCH_DAY_BUCKETS,
   BOARD_SEARCH_PAGE_SIZE,
@@ -32,6 +32,7 @@ import { useViewConfig } from '@/lib/useViewConfig'
 import { shareViewUrl } from '@/lib/shareView'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
 import { RowList, RowListItem } from './RowList'
+import { PortfolioSearchView } from './PortfolioSearchView'
 
 const SEARCH_FIELD_LABEL: Record<NonNullable<BoardSearchHit['match']>['field'], string> = {
   title: 'Title',
@@ -43,6 +44,17 @@ const SEARCH_FIELD_LABEL: Record<NonNullable<BoardSearchHit['match']>['field'], 
 const NO_STAGE: Stage | 'all' = 'all'
 
 /**
+ * Search a board.
+ *
+ * A portfolio manages objectives, key results and periods rather than cards, so it reads through
+ * the portfolio search; every other board searches its own live cards and initiatives.
+ */
+export function BoardSearchView({ boardId }: { boardId: string }) {
+  const portfolio = useStore((state) => isPortfolio(state.boards.find((board) => board.id === boardId)))
+  return portfolio ? <PortfolioSearchView boardId={boardId} /> : <CardBoardSearchView boardId={boardId} />
+}
+
+/**
  * Search this board's live work.
  *
  * The top-bar finder is a jump; this is the review surface. One query over the board's own cards
@@ -50,7 +62,7 @@ const NO_STAGE: Stage | 'all' = 'all'
  * judge a result without opening it. A row is a way into the card; the search stays behind the
  * drawer, so a reader can come back to the set.
  */
-export function BoardSearchView({ boardId }: { boardId: string }) {
+function CardBoardSearchView({ boardId }: { boardId: string }) {
   const phone = usePhone()
   const boards = useStore((s) => s.boards)
   const items = useStore((s) => s.items)

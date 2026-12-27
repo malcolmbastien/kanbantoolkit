@@ -394,7 +394,10 @@ task-master list            # terminal 2
   type chip when present beside the board chip and watch, **Connections**, **More** and Close, and
   the title row holds the heading with **Mark blocked** beside it; the title is a wrapping,
   auto-growing field rather than a clipped single line, and an untyped card never reserves a blank
-  band for a type chip. An initiative's warning chips stay on one non-wrapping strip (scrolling
+  band for a type chip. The drawer's **Connections** button is disabled (with `title` saying the
+  item has no connections) when `itemHasConnections` finds no decomposition or dependency edge
+  touching the item anywhere in the workspace; attribution and mentions do not count as
+  connections. An initiative's warning chips stay on one non-wrapping strip (scrolling
   sideways if needed), and the drawer's scroll region reserves a stable scrollbar gutter, so
   opening a warning cannot rewrap the chips or shift the layout. The warning strip keeps padding
   around its chips so their rings and rounded ends are not clipped by the scrollport. Every warning
@@ -556,7 +559,16 @@ task-master list            # terminal 2
   global finder's **Search this board** bridge still opens Search with its explicit words and no
   active card filters. **Date created**
   filters by whole days since `Item.createdAt` (`minCreatedDays`, `createdAgeDays`, link token
-  `created:<days>`) and Search exposes the same Created choice.
+  `created:<days>`) and Search exposes the same Created choice. **A portfolio board's Search reads
+  the entities that board manages instead of cards**: `PortfolioSearchView` searches one row per
+  objective across every period (`searchPortfolio`/`portfolioSearchFacets` in
+  `src/domain/portfolioSearch.ts`, pure) — matching objective title, key result statements,
+  description, period name and mapped initiative titles — with columns Objective, Key results,
+  Period, Progress, Health and Initiatives (a row list on a phone). Its filters are Period and
+  Health (`No coverage`/`At risk`/`Watch`/`On track`) with counts; card filters, quick filters,
+  saved views and the card table are absent. Choosing a row sets `objectiveFocusId` and returns to
+  the board view, where `StrategyMap` switches to that objective's period, selects its rail item,
+  renders its detail and scrolls it into view; the query still lives in `boardSearch`/`?q=`.
 - **Placement is explicit**: a card's board + cell is a `Placement` record (one per board).
 - **Boards show initiatives**: a board's flow renders items of the **Initiative** issue type,
   placed by rollup (card children are drill-in). **Only a board that renders cards flows makes
@@ -588,12 +600,16 @@ task-master list            # terminal 2
   bar (Save disabled until changed; Cancel or Escape drops the draft and returns to reading), and
   `PeriodToolbar` (New objective field for the period selected in the summary picker, no duplicate
   picker) appears above the inspector. The rail lists the selected period's objectives and chooses
-  which one is open; the focused panel turns into plain field chrome showing only objective name,
-  description and key results as editable fields (compact `max-w-*`), compact reorder/delete
-  buttons and a per-card `details[data-objective-period-options]` disclosure for moving or copying
-  to another period. It does not render warning/progress reading tiles, status pickers, mapping
-  controls, mapped initiative details or initiative flows; editing cards carry no Soft Tint + Cap
-  header. There is no separate editor dialog or full-screen surface. Save commits
+  which one is open; the focused panel turns into plain field chrome showing objective name,
+  description and key results as editable fields (compact `max-w-*`), a prominent top-right
+  control group (`data-objective-edit-controls`) with bordered **Move up** / **Move down** buttons
+  and a rose **Delete** button (red-tinted, icon-only labels hidden below `sm`), and a per-card
+  `details[data-objective-period-options]` disclosure for moving or copying to another period. Moving an objective selects its id before reordering, so the active rail item
+  and focused editor follow the moved objective instead of snapping to the new top fallback. It
+  does not render warning/progress reading tiles, mapping controls, mapped initiative details or
+  initiative flows; editing cards carry no Soft Tint + Cap header. Objectives carry no lifecycle
+  status field (`Objective` is id, title, description?, periodId, order?); timing comes from their
+  period, and persisted status values are stripped by the v48 migration. There is no separate editor dialog or full-screen surface. Save commits
   periods/objectives/keyResults plus removed attribution edges, the Periods action is hidden while
   drafting, and switching boards while drafting is refused. Periods are managed in their own
   `PeriodsDialog`, opened from the secondary-bar **Periods** action beside **Edit objectives**
@@ -612,11 +628,11 @@ task-master list            # terminal 2
   the objective draft. `PeriodToolbar` keeps only the New objective field and vocabulary save
   error, and the map draws no period headings. There is no objective commitment limit or
   over-limit warning, and the focused read objective detail shows one **Mapped initiatives (N)**
-  heading with its rows and the hint **Click any row to expand rolled-up issues** within it. Read-mode portfolio objective cards and the period summary
-  wear the same Soft Tint + Cap header as team-board cards — a 3px violet cap over a soft violet
-  strip inside a uniform 1px border (`data-objective-cap`, `data-period-summary-cap`) — never the
-  older 4px left-edge accent border. Editing objective fields use plain form chrome without that
-  header. Portfolio objective cards offer no unmap buttons: an initiative's objective is changed
+  heading with its rows within it, with no hint line. Read-mode portfolio objective cards and the
+  period summary carry no top accent cap (`data-objective-cap` and `data-period-summary-cap` are
+  absent); the objective detail keeps its tinted header row and the period summary its tinted body
+  inside a uniform 1px border, never the older 4px left-edge accent border. Editing objective
+  fields use plain form chrome without a card header. Portfolio objective cards offer no unmap buttons: an initiative's objective is changed
   or cleared from the side drawer's Parent selector. The read-mode `StrategyMap` is a master–detail
   inspector under the period summary, with no separate **Portfolio at a glance** table:
   `data-objective-rail` lists every selected-period objective in uniform `h-24` buttons
@@ -626,49 +642,72 @@ task-master list            # terminal 2
   middle, and `percent% · done/total done` opposite a bordered **N Initiative(s)** count pill at the
   bottom (`No mapped work` when unserved) — there is no **Mapped initiatives** line in the rail;
   selecting a rail item sets `selectedObjectiveId` and renders the single focused detail
-  (`data-objective-id`, `data-objective-detail`, plus `data-objective-cap`) on the right
+  (`data-objective-id`, `data-objective-detail`) on the right
   (`lg:flex-row`, stacked below on narrow windows). The rail carries the objective's health and
   progress reading; the focused detail does not repeat them as Health or Progress tiles and draws
   no separate warning callout or detailed Progress card. Static objective information leads the
-  focused detail — description and key results as inline statements in
-  `data-objective-static` — followed directly by the mapped initiatives section **Mapped
-  initiatives (N)** with the hint **Click any row to expand rolled-up issues**, the `Map an
-  initiative` picker and `data-objective-initiatives` /
+  focused detail in `data-objective-static` — a **Description** heading above the paragraph (only
+  when a description exists), then inline **Key results** statements — followed directly by the
+  mapped initiatives section **Mapped
+  initiatives (N)** (no hint line), the `Map an initiative` picker and `data-objective-initiatives` /
   `data-objective-initiative-list`: one row per mapped initiative in stage reading order
   (`inProgress`, `notStarted`, `backlog`, `done`, preserving mapped order within a stage) from
   `objectiveInitiativeRows`/`objectiveInitiativeStatus` in `src/domain/portfolio.ts` (pure,
   unit-tested). Each row (`data-inspector-initiative` with `data-inspector-initiative-stage`/
-  `-state`) shows its non-wrapping stage badge (`whitespace-nowrap`), title button carrying `data-card-id`, board origin icon + name,
-  bounded progress bar + percent, derived state (`N warnings` in rose/amber for risk/watch,
+  `-state`) shows its non-wrapping stage badge (`whitespace-nowrap`), static title text carrying `data-card-id`, a board-origin button (`data-inspector-origin` + `data-open-in-board`) with icon, name and external-link mark, bounded progress bar + percent, derived state (`N warnings` in rose/amber for risk/watch,
   counting the specific warning issues plus general findings the page shows when expanded, `On
   schedule`, `Scheduled`, `In backlog`, `Unassigned`, or `Completed <day>` for done)
   and assignee faces or an unassigned dash. At `lg`+ widths the row is a CSS grid whose fixed
   columns align across rows — chevron, stage badge, flexible title, board origin, progress bar,
   percentage, status and avatar — with the origin, progress, percent, status and avatar marked
   `data-inspector-origin`/`-progress`/`-percent`/`-status`/`-avatar`; narrow widths keep the
-  wrapping flex row. Clicking the row or its chevron
-  expands `data-inspector-rollup`: **Issue rollup** (with no done-of-total count beside the
-  heading), the band badge + board origin, and `data-inspector-risks` from
+  wrapping flex row. **A portfolio board opens no card side drawer:** `App` renders no `ItemPanel`
+  while the current board is a portfolio, item titles (mapped initiatives and warning issues) are
+  static text and clicking them stays on the portfolio board, and the board-origin button and the
+  issue's **Open in board** button call `selectBoard` for the origin board if the reader chooses to
+  leave. Right-click still opens the card menu. Clicking the row or its chevron
+  expands `data-inspector-rollup`: **Issues with warnings** (no done-of-total count and no
+  repeated band/board origin), and `data-inspector-risks` from
   `initiativeWarningReading` (pure, unit-tested): specific
   issues named by health flags in `data-inspector-issue` rows (warning chips with rule labels and
-  `title` from `why`, title button carrying `data-card-id` opening the item in its origin board's
-  context, board name, and an **Open in board** button `data-open-in-board` calling `selectBoard`
-  for the issue's origin board); subtree-level findings that name no issue (`stale` and own
+  `title` from `why`, static title carrying `data-card-id`, board name on
+  `data-inspector-issue-origin`, and an **Open in board** button `data-open-in-board` calling
+  `selectBoard` for the issue's origin board). The rollup is an
+  `@container`: when its own width is at least `@[44rem]` each issue row is a compact CSS grid
+  (`12rem` warning column, flexible title, `8rem` right-aligned board origin, `8rem` action) so
+  titles, origins and links align down the panel regardless of how many warning chips an issue
+  carries; below that container width the row falls back to wrapping flex and the issue title wraps
+  whole instead of clipping in a fixed column. On the grid the title truncates with its full text
+  in `title`; `min-h-5` controls and `space-y-0.5` lists keep the rows tight. The expanded card's own type is a step larger than the surrounding micro meta: the
+  `Issues with warnings` heading and general-finding prose are body size, warning chips and board
+  origins are meta size, issue titles are body size, and **Open in board** is meta with a 12px
+  icon. Subtree-level findings that name no issue (`stale` and own
   warnings) stay in `data-inspector-general-risks` with label and `why`; a quiet row says `No
-  rolled-up issues.` The row title opens the initiative item, right-click opens the card menu, and
-  no status-group headings are drawn. Key results are statements and never create work or
+  issues with warnings.` Right-click opens the card menu, and no status-group headings are drawn. Key results are statements and never create work or
   coverage.
   At the top of `StrategyMap`, `PortfolioPeriodSummary` reads `focusPeriod` (running period, else
   nearest upcoming, most recent past, or undated) through `periodProgress` and
-  `periodPortfolioSummary`: period name, `Past`/`Active`/`Upcoming` chip, time left/starts/ended,
-  short `w-24` elapsed bar on the left. On the right (`data-period-dashboard`), four separate
-  objective-health tiles (`data-period-health` with `data-period-health-count`: On track, Watch,
-  At risk, No coverage) each show a count and status tone — not grouped tags in one Health cell.
-  The period card does not repeat objective/key-result/mapped-initiative counts or a
-  `[data-period-count]` tile; those statistics live in the rail and focused detail below. The
-  health dashboard drops below on narrow windows. `periodTimeReading` is the one wording for the
-  clock. The period summary defaults to `focusPeriod` until its picker selects another period,
-  and that selection drives the visible objective set and `PeriodToolbar`. Attribution rides
+  `periodPortfolioSummary`: period name, `Past`/`Active`/`Upcoming` chip, time left/starts/ended and
+  short `w-24` elapsed bar. It carries no health dashboard. `PortfolioObjectiveHealth`
+  (`data-period-dashboard`: four separate tiles `data-period-health` with
+  `data-period-health-count` — On track, Watch, At risk, No coverage, each a count and status tone
+  rather than grouped tags) sits at the top of the left `data-objective-rail` column, directly
+  above the Objectives heading and list, in a two-column tile grid. That placement keeps objective
+  health reading as a summary of every objective on the left rather than of the selected detail
+  card on the right. The period card does not repeat objective/key-result/mapped-initiative
+  counts or a `[data-period-count]` tile; those statistics live in the rail and focused detail
+  below. `periodTimeReading` is the one wording for the clock. The period summary defaults to `focusPeriod` until its picker selects another period,
+  and that selection drives the visible objective set and `PeriodToolbar`. The focus label
+  (`Current period` / `Next period` / `Most recent period` / `Period`, `data-period-focus-label`)
+  sits directly above the period picker at the same left edge, so there is no reserved horizontal
+  gap before the dropdown and the picker still cannot shift when the label changes. Portfolio
+  board typography is heavier and uses size for hierarchy: the focused objective title is 18px
+  bold, rail titles 15px bold, mapped-initiative titles 13px bold, prose 13px medium, and meta
+  labels/chips 11–12px bold; the period summary's time reading and health counts are bold, and
+  the period picker name is body-size semibold. A **portfolio** board card on Workspace Home reads those same focused-period
+  `periodPortfolioSummary` counts — objective total plus non-zero On track, Watch, At risk and No
+  coverage counts — rather than the card-attention open/blocked/waiting strip; a portfolio with
+  no objectives says **No objectives**. Attribution rides
   `POST`/`DELETE /api/workspace/objectives/:objectiveId/initiatives/:itemId` (`item.attribute`)
   so an instance keeps it across reloads; a refusal or unreachable server puts the local edge back
   and says why. The portfolio never sets or clears parent decomposition edges. The map is the portfolio's flow and OKR-coverage section, grouped by what the
@@ -687,23 +726,26 @@ task-master list            # terminal 2
   a root. That is what keeps progress a partition: the decomposition is a single-parent forest, so
   two mapped roots never share a leaf, each leaf counts toward one objective, and a mapped
   initiative's percentage is its own rollup. In the drawer's **Relationships** tab a connected
-  objective leads as one rounded **Roll up into** table: an indigo target row labelled **Objective**
+  objective leads as one rounded **Rolls up to** table: an indigo target row labelled **Objective**
   with title, period and board, the **Rolls up to** chain rows directly beneath it in the same
-  table (each naming its issue type and kind); with no objective the chain alone stands as **Rolls
-  up to**, and with no parent chain **Rolls up to** is omitted. A parented item shows its parent
-  once, as the last ancestor row of that chain, and every ancestor row's board link aligns at the
-  same right edge; Relationships has no separate **Parent** section and no parent or objective
+  table (each naming its issue type and kind); with no objective the chain alone stands under the
+  same **Rolls up to** heading, and with neither an objective nor a parent chain no section is
+  drawn. A parented item shows its parent
+  once, as the last ancestor row of that chain, and every board link in the table — the objective
+  row's and each ancestor row's — aligns at the same right edge; Relationships has no separate **Parent** section and no parent or objective
   controls, since the **Parent** selector in Overview is where either is chosen, and its
   **No parent** clears either. A card's selector omits objectives because a card cannot serve
   one; a mapped root lists initiatives disabled with the reason to choose **No parent** before
   picking one. **Progress below** is only the detailed view of the progress bar — percentage,
   done-of-total and the four stage counts — with no separate item-count line, grouped
   waiting/working/finished text, risk chips or child-list filter; risks stay in the warning
-  summary and on the cards. **Breaks down into** lists every direct child
-  whole, and **Planned dates** follows the children. Relationships
+  summary and on the cards. **Planned dates** follows **Progress below** before **Breaks down
+  into** and carries no dated-count summary beside its heading. **Breaks down into** lists every
+  direct child whole. Relationships
   uses no leading decorative dots: **Breaks down into** is one flat list in stage order whose rows
   put the title above its issue type and kind, matching the chain, and carry a current-status
-  badge; dependency rows keep their status badge.
+  badge; dependency rows keep their status badge. Relationships does not list an item's board
+  placements (no **On these boards** section).
   **An initiative serves one objective**, so attribution
   is a choice and not a set: mapping one that already serves another *moves* it, the same shape as
   `setParent` and a board's kind, and `setAttribution` is the one door that keeps it.

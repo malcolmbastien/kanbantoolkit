@@ -581,7 +581,7 @@ describe('the planner’s questions', () => {
 
   it('maps an initiative to an objective, and refuses one that is part of another', async () => {
     const { signIn, token, db } = await world()
-    await db.run("INSERT INTO objectives (id, title, status, workspace_id) VALUES ('o-1', 'Grow', 'active', 'workspace')")
+    await db.run("INSERT INTO objectives (id, title, workspace_id) VALUES ('o-1', 'Grow', 'workspace')")
     const person = await signIn('editor@example.com', 'editor')
     const agent = await token(person, ['boards:read', 'items:read', 'items:write'], 'strategy')
 

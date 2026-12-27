@@ -193,5 +193,8 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 69 adds `items.updated_at`: when a card was last changed, backfilled from its history, creation,
  * resolution and filing. A database without it would drop the Last updated filter's clock.
+ *
+ * 70 drops `objectives.status`: an objective has no lifecycle status of its own; its period says
+ * when it is committed.
  */
-export const REQUIRED_SCHEMA = 69
+export const REQUIRED_SCHEMA = 70

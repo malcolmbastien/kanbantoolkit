@@ -239,6 +239,15 @@ words the top-bar finder uses. A comment the browser does not hold is asked of t
 to this board's work; a static deployment searches what it has. Archived work stays in the
 Archive, which has its own search — this view reads live work only.
 
+On a **portfolio** board, Search reads the entities that board manages rather than cards: one row
+per objective with **Objective**, **Key results**, **Period**, **Progress**, **Health** and
+**Initiatives** (a row list on a phone). The query matches objective titles, key-result statements,
+descriptions, period names and mapped initiative titles, and shows the matched field with its
+excerpt. Its filters are **Period** and **Health** (**No coverage**, **At risk**, **Watch**, **On
+track**) with matching counts; card filters, quick filters, saved views and the card table do not
+appear. Choosing an objective returns to the board with that objective focused and selected in the
+rail, moving to its period when needed. The query stays in the URL as `?view=search&q=…`.
+
 The board's filters and query share one labelled block: the header carries **No filters** or
 **Filters active** with **Clear filters** at the top, then the **Saved views** row, the query
 field with its summary and hint, the **Quick filters** chips (**My items**, **Urgent**,
@@ -319,9 +328,10 @@ its strings always stay drawn and follow their cards, including when an endpoint
 the flow's visible area; the overlay clips at the board's content edges.
 
 A card's drawer has a **Connections** button. It narrows the lens to that item's own strings — its
-parent and children, and any blocker or dependent either way — while the board stays whole. Closing
-the drawer or opening another board ends that item reading; the board-wide toggle still controls
-every string on the board.
+parent and children, and any blocker or dependent either way — while the board stays whole. A card
+with no hierarchy or dependency connections anywhere in the workspace keeps the button visible but
+disabled, with a title saying it has no connections. Closing the drawer or opening another board
+ends that item reading; the board-wide toggle still controls every string on the board.
 
 Only edges with **both ends rendered on this board** are drawn. A card that is archived, filtered
 out or in a folded flow has no element to connect to; attribution to an objective is not a
@@ -407,7 +417,10 @@ it reads at the title's scale rather than as a small accessory.
 ## The side drawer
 
 Clicking a card or an initiative opens the **side drawer** on the right; the board stays visible
-beside it. The same drawer opens from search, the dashboard, the timeline and the archive. On a
+beside it. A **portfolio** board is the exception: it opens no card side drawer and keeps its focus
+on the objectives and mapped initiatives, with a mapped initiative's board-origin button or an
+issue's **Open in board** link taking the reader to that item's own board. The same drawer opens
+from search, the dashboard, the timeline and the archive. On a
 wide board, clicking the board's own empty ground dismisses whichever side drawer is open — a
 card, **Card filters** or **Board activity** — while a press inside the drawer leaves it open. Its
 header puts the type chip, when the item has one, on the utility row with watch, **Connections**,
@@ -451,16 +464,16 @@ and an untyped card leaves no blank band for the missing chip.
   planned finish otherwise. A blocked item leads with one **Blocked**
   callout under its title, carrying the blocker reason and **Unblock**; the warning summary below
   counts only the other findings, so the blocker is not repeated.
-- **Relationships** leads with a **Roll up into** table for the objective the item connects to
+- **Relationships** leads with a **Rolls up to** table for the objective the item connects to
   — its indigo target row reads **Objective · period**, names the objective and links to its
   portfolio board, with the **Rolls up to** chain rows directly beneath it in the same table,
   each naming the initiative's type and kind (or the editable objective controls for a root
-  initiative). When an item serves no objective its chain, if any, stands alone as **Rolls up
-  to**; with neither there is no **Roll up into** section. Its rows carry a subtle upward trail
+  initiative). When an item serves no objective its chain, if any, stands alone under the same
+  **Rolls up to** heading; with neither there is no **Rolls up to** section. Its rows carry a subtle upward trail
   of chevrons and a rail, reading from the current item up toward its root, and the current item's
   type line is left blank when its type is None. A parented item shows its parent once, as the
-  last ancestor row of that chain, and every ancestor row's board link aligns at the same right
-  edge. Relationships has no separate **Parent** section and no parent or objective controls: the
+  last ancestor row of that chain, and every board link in the table — the objective row's and
+  each ancestor row's — aligns at the same right edge. Relationships has no separate **Parent** section and no parent or objective controls: the
   **Parent** selector in Overview's expanded Details is where a parent or objective is chosen, and its **No parent**
   clears either. A card's selector lists initiatives only; an initiative's also lists objectives. The work below follows. For
   an initiative **Progress below** is a detailed view of the progress bar — its percentage, item
@@ -633,9 +646,8 @@ An initiative's **Relationships** tab reads its work below in this order:
   and on the cards themselves.
 - **Planned dates** follows Progress below and sits above the children: the envelope over their
   target windows — the earliest target start and the latest target finish, beside the
-  initiative's own target start and end. If only some items carry a date the panel says so —
-  `8 of 12 dated` — rather than implying the envelope is complete. A due date is a promise; it is
-  never used as a plan date.
+  initiative's own target start and end. A due date is a promise; it is never used as a plan
+  date.
 - **Breaks down into** follows the plan: the direct children as one flat list in stage order,
   with no stage sub-sections or leading dots. Each row puts its title above its issue type and
   kind, matching the chain, and wears a badge for its current status. Every direct child is always listed.

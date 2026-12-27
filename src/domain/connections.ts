@@ -41,6 +41,19 @@ export interface ConnectionEdge {
  * keeps the lens drawing what a reader can see. Without it, the board's own placements are the
  * population, which is the team board's case.
  */
+/**
+ * Whether any hierarchy or dependency edge anywhere in the workspace touches this item — its
+ * parent or children, or a link where it is the blocker or the waiting card. Attribution to an
+ * objective is not a card-to-card connection, and neither is a description mention.
+ */
+export function itemHasConnections(graph: Graph, itemId: string): boolean {
+  return (
+    graph.edges.some(
+      (edge) => edge.kind === 'decomposition' && (edge.from === itemId || edge.to === itemId),
+    ) || graph.links.some((link) => link.from === itemId || link.to === itemId)
+  )
+}
+
 export function boardConnections(
   graph: Graph,
   boardId: string,

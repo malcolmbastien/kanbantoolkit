@@ -1553,10 +1553,9 @@ describe('store actions', () => {
     s().addObjective('Grow the base', id)
     const objective = s().objectives.at(-1)!
     expect(objective.periodId).toBe(id)
-    expect(objective.status).toBe('active')
     expect(objective.order).toBe(0)
-    // No score and no date of its own: an objective is a title, a period, a state and a place.
-    expect(Object.keys(objective).sort()).toEqual(['id', 'order', 'periodId', 'status', 'title'])
+    // No score, no status and no date of its own: an objective is a title, a period and a place.
+    expect(Object.keys(objective).sort()).toEqual(['id', 'order', 'periodId', 'title'])
   })
 
   it('reorders objectives inside one period, and leaves every other period alone', () => {
@@ -1714,7 +1713,7 @@ describe('store actions', () => {
         { id: 'o-3', title: 'C', period: 'FY27 Q1', status: 'active' },
       ],
     }) as {
-      objectives: { id: string; periodId: string; status: string; order?: number; score?: number; period?: string }[]
+      objectives: { id: string; periodId: string; order?: number; score?: number; period?: string; status?: string }[]
       periods: { id: string; name: string; start?: string; end?: string }[]
     }
     expect(migrated.periods.map((p) => p.name)).toEqual(['FY26 Q4', 'FY27 Q1'])
@@ -1725,9 +1724,15 @@ describe('store actions', () => {
     expect(migrated.objectives.map((o) => o.periodId)).toEqual([q4, q4, migrated.periods[1].id])
     // Ordering is backfilled inside each period, in the order the list already read.
     expect(migrated.objectives.map((o) => o.order)).toEqual([0, 1, 0])
-    // `scored` was the old word for a reviewed objective; both now name the archived state.
-    expect(migrated.objectives[1].status).toBe('archived')
+    // Objective status is gone: its timing is its period, so old stored statuses are dropped.
+    expect(migrated.objectives.every((o) => o.status === undefined)).toBe(true)
     expect(migrated.objectives.every((o) => o.score === undefined && o.period === undefined)).toBe(true)
+
+    // A workspace already past v38 drops a persisted status too (v48).
+    const current = migrateState({
+      objectives: [{ id: 'o-1', title: 'A', periodId: 'p-1', status: 'archived', order: 0 }],
+    }) as { objectives: { id: string; periodId: string; status?: string; order?: number }[] }
+    expect(current.objectives).toEqual([{ id: 'o-1', title: 'A', periodId: 'p-1', order: 0 }])
   })
 
   it('a key result is a statement: an id, an objective and a title, and nothing to measure', () => {
