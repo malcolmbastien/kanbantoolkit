@@ -92,9 +92,11 @@ An initiatives linked band is **read-only** in place: it is a rollup of that boa
 the band says so at its header. To move an initiative or change its details, use **Open board**. The
 work stays on the board that owns it.
 
-A cards linked band is **editable** in place: its cards can be opened, edited, added and moved between
-lanes under the owning board's WIP policy and exit criteria. In **Edit layout** its workflow colour,
-icon and lanes can also be changed, saving to the workflow that owns them on the team board.
+A cards linked band is **editable** in place for moves, additions and card-menu changes under the
+owning board's WIP policy and exit criteria. Opening a card from the band gives a read-only drawer
+until **Open on** takes the reader to the owning board, where its tags, type and fields belong. In
+**Edit layout** its workflow colour, icon and lanes can also be changed, saving to the workflow
+that owns them on the team board.
 
 ## Portfolio boards
 

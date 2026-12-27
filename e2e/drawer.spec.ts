@@ -212,15 +212,24 @@ test('a card from another board keeps its type and the notice carries the extern
   // The notice names both boards in short copy and is the one place that opens the card's board.
   const notice = panel.locator('[data-panel-offboard]')
   await expect(notice).toHaveAttribute('data-panel-offboard-context', 'boundary')
+  await expect(notice).toHaveAttribute('data-panel-offboard-readonly', '')
   await expect(notice).toContainText('This card is on Team Nova')
+  const lock = notice.locator('[data-panel-offboard-lock]')
+  await expect(lock).toContainText('Read-only')
+  await expect(lock.locator('svg')).toHaveCount(1)
   await expect(notice.locator('[data-panel-offboard-detail]')).toHaveText(
-    'Shown here as an external dependency on Team Atlas. Edits here still change this card on Team Nova.',
+    'Shown here as an external dependency on Team Atlas. Open it on Team Nova to edit.',
   )
   await expect(notice).not.toContainText('Viewed from')
+  // A card on another board is read-only here until it opens on its own board.
+  await expect(panel.getByLabel('Title')).toBeDisabled()
+  const connections = panel.getByRole('button', { name: 'Connections', exact: true })
+  await expect(connections).toBeDisabled()
+  await expect(connections).toHaveAttribute('title', 'Open this card on Team Nova to view its connections')
   const open = notice.locator('[data-panel-offboard-open]')
   await expect(open).toContainText('Open on Team Nova')
   await expect(open.locator('svg')).toHaveCount(1)
-  await expect(notice.locator('svg')).toHaveCount(1)
+  await expect(notice.locator('svg')).toHaveCount(2)
   await expect(panel.getByRole('button', { name: 'Open on board' })).toHaveCount(0)
 
   // The type chip is whole and not clipped in the utility row.
@@ -230,11 +239,13 @@ test('a card from another board keeps its type and the notice carries the extern
   }))
   expect(typeChip.scroll).toBeLessThanOrEqual(typeChip.client + 1)
 
-  await expect(panel.getByRole('button', { name: 'Connections', exact: true })).toBeVisible()
   await open.click()
   await expect(panel).toBeVisible()
   await expect(page.getByRole('main', { name: 'Team Nova' })).toBeVisible()
   await expect(panel.locator('[data-panel-offboard]')).toHaveCount(0)
+  await expect(panel.getByLabel('Title')).toBeEnabled()
+  await expect(connections).toBeEnabled()
+  await expect(connections).toHaveAttribute('title', 'Show this item’s connections')
 })
 
 test('off-board notice distinguishes a card absent from the board and an away-from-board view', async ({ page }) => {
@@ -242,38 +253,50 @@ test('off-board notice distinguishes a card absent from the board and an away-fr
   const panel = page.locator('[data-item-panel]')
   const absent = panel.locator('[data-panel-offboard]')
   await expect(absent).toHaveAttribute('data-panel-offboard-context', 'not-shown')
+  await expect(absent).toHaveAttribute('data-panel-offboard-readonly', '')
+  await expect(absent.locator('[data-panel-offboard-lock]')).toContainText('Read-only')
   await expect(absent).toContainText('This card is on Team Nova')
   await expect(absent.locator('[data-panel-offboard-detail]')).toHaveText(
-    'Not shown on Team Atlas. Edits here still change this card on Team Nova.',
+    'Not shown on Team Atlas. Open it on Team Nova to edit.',
   )
   await expect(absent).not.toContainText('Viewed from')
+  await expect(panel.getByLabel('Title')).toBeDisabled()
+  await expect(panel.getByRole('button', { name: 'Connections', exact: true })).toBeDisabled()
 
+  // Away from a board, a card that lives on the selected board stays editable.
   await page.goto('/app?board=b-atlas&view=dashboard&item=st-signup-rebuild')
-  const away = page.locator('[data-item-panel] [data-panel-offboard]')
+  const awayPanel = page.locator('[data-item-panel]')
+  const away = awayPanel.locator('[data-panel-offboard]')
   await expect(away).toHaveAttribute('data-panel-offboard-context', 'away')
+  await expect(away).not.toHaveAttribute('data-panel-offboard-readonly', '')
+  await expect(away.locator('[data-panel-offboard-lock]')).toHaveCount(0)
   await expect(away.locator('[data-panel-offboard-detail]')).toHaveText(
     'Opened away from a board. Edits here still change this card.',
   )
   await expect(away).not.toContainText('Viewed from')
+  await expect(awayPanel.getByLabel('Title')).toBeEnabled()
+  await expect(awayPanel.getByRole('button', { name: 'Connections', exact: true })).toBeEnabled()
 })
 
-test('Connections on an off-board card stays on the board in front of the reader and scopes the lens there', async ({ page }) => {
+test('Connections on a card that lives on another board stays disabled until it opens on that board', async ({ page }) => {
   await openBoard(page)
   await page.getByTitle('Open Identity platform on Team Nova').click()
   const panel = page.locator('[data-item-panel]')
   const connections = panel.getByRole('button', { name: 'Connections', exact: true })
   await expect(panel.locator('[data-panel-offboard]')).toContainText('This card is on Team Nova')
+  await expect(connections).toBeDisabled()
+  await expect(connections).toHaveAttribute('title', 'Open this card on Team Nova to view its connections')
+  await expect(page.locator('[data-connection-link]')).toHaveCount(0)
+
+  // Opening the card on Team Nova makes the card editable and its Connections button live.
+  await panel.locator('[data-panel-offboard-open]').click()
+  await expect(page.getByRole('main', { name: 'Team Nova' })).toBeVisible()
+  await expect(panel.locator('[data-panel-offboard]')).toHaveCount(0)
+  await expect(connections).toBeEnabled()
   await expect(connections).toHaveAttribute('title', 'Show this item’s connections')
-
   await connections.click()
-  await expect(page.getByRole('main', { name: 'Team Atlas' })).toBeVisible()
-  await expect(panel).toBeVisible()
-  await expect(panel.locator('[data-panel-offboard]')).toContainText('This card is on Team Nova')
   await expect(connections).toHaveAttribute('aria-pressed', 'true')
-  await expect(connections).toHaveAttribute('title', 'Hide this item’s connections')
-  // The boundary connection to the card on Team Atlas is drawn on the board behind the drawer.
-  await expect(page.locator('[data-connection-link="boundary:init-identity:st-enterprise-sso"]')).toBeVisible()
-
+  await expect(page.locator('[data-connection-link]').first()).toBeVisible()
   await connections.click()
   await expect(connections).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('[data-connection-link]')).toHaveCount(0)

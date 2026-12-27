@@ -51,7 +51,7 @@ test('a programme keeps the connections door on its own flow and drops it from l
   await expect(band.locator('[data-open-connections]')).toHaveCount(0)
 })
 
-test('a card opened in a linked band scopes cross-board connections without leaving the program board', async ({ page }) => {
+test('a program board reads cross-board connections while a linked-band card opens read-only', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
   const band = page.locator('[data-linked-workflow="flow-b-nova-initiatives"]')
   const card = band.locator('[data-card-id="init-lakehouse"]')
@@ -61,28 +61,27 @@ test('a card opened in a linked band scopes cross-board connections without leav
   await expect(panel).toBeVisible()
   const notice = panel.locator('[data-panel-offboard]')
   await expect(notice).toHaveAttribute('data-panel-offboard-context', 'linked')
+  await expect(notice).toHaveAttribute('data-panel-offboard-readonly', '')
+  await expect(notice.locator('[data-panel-offboard-lock]')).toContainText('Read-only')
+  await expect(notice.locator('[data-panel-offboard-lock] svg')).toHaveCount(1)
   await expect(notice).toContainText('This card is on Team Nova')
   await expect(notice.locator('[data-panel-offboard-detail]')).toHaveText(
-    'Shown here in a linked workflow on Product Delivery. Edits here still change this card on Team Nova.',
+    'Shown here in a linked workflow on Product Delivery. Open it on Team Nova to edit.',
   )
-
+  await expect(panel.getByLabel('Title')).toBeDisabled()
   const connections = panel.getByRole('button', { name: 'Connections', exact: true })
-  await expect(connections).toHaveAttribute('title', 'Show this item’s connections')
-  await connections.click()
+  await expect(connections).toBeDisabled()
+  await expect(connections).toHaveAttribute('title', 'Open this card on Team Nova to view its connections')
+  await panel.getByRole('button', { name: 'Close' }).click()
 
-  // The program board stays in front with the drawer open, and its own initiative connects
-  // across the linked band to the Team Nova initiative.
-  await expect(page.getByRole('main', { name: 'Product Delivery' })).toBeVisible()
-  await expect(panel).toBeVisible()
-  await expect(connections).toHaveAttribute('aria-pressed', 'true')
+  // The program's board-wide lens still draws its own initiative connected across the band.
+  await page.getByRole('button', { name: 'Connections', exact: true }).click()
   const crossBoard = page.locator(
     '[data-connection-link][data-connection-from="init-data"][data-connection-to="init-lakehouse"]',
   )
   await expect(crossBoard).toHaveCount(1)
   await expect(crossBoard.locator('path')).toBeVisible()
-
-  await connections.click()
-  await expect(connections).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Connections', exact: true }).click()
   await expect(page.locator('[data-connection-link]')).toHaveCount(0)
 })
 
@@ -170,9 +169,10 @@ test('a linked cards workflow is editable from the program board', async ({ page
   await expect(linkedLane(band, 'Backlog').locator('[data-card-id]')).toHaveCount(1)
   await expect(linkedLane(band, 'Backlog')).toContainText('New card')
 
-  // A card opened from the band uses its own board's fields while staying on the program board.
+  // A card opened from the band is read-only until it opens on Team Atlas.
   await band.locator('[data-card-id="st-triage-request"]').click()
   await expect(page.locator('[data-item-panel] [data-panel-offboard]')).toContainText('This card is on Team Atlas')
+  await expect(page.locator('[data-item-panel]').getByLabel('Title')).toBeDisabled()
   await page.locator('[data-item-panel]').getByRole('button', { name: 'Close' }).click()
 
   // Moves, added work and menu edits survive a reload.
@@ -258,13 +258,15 @@ test('a programme links a team cards workflow and edits it from the band', async
   await expect(band.locator('[data-card-id="st-reproduce-report"]')).toBeVisible()
   await expect(band.locator('[data-card-id="init-signup-redesign"]')).toHaveCount(0)
 
-  // Cards open and edit in the drawer from the band, under the owning board's fields.
+  // A card opened from the band opens read-only until the reader opens its own board.
   await band.locator('[data-card-id="st-reproduce-report"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.locator('[data-panel-offboard]')).toHaveAttribute('data-panel-offboard-context', 'linked')
+  await expect(panel.locator('[data-panel-offboard]')).toHaveAttribute('data-panel-offboard-readonly', '')
   await expect(panel.locator('[data-panel-offboard]')).toContainText('This card is on Team Atlas')
   await expect(panel.getByLabel('Title')).toHaveValue('Reproduce the customer report')
+  await expect(panel.getByLabel('Title')).toBeDisabled()
   await panel.getByRole('button', { name: 'Close' }).click()
 
   // Unlinking removes only that workflow's band.

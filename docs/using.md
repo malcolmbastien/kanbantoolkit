@@ -221,9 +221,10 @@ reading aid: off whenever a board is loaded, and it does not change the work or 
 an endpoint scrolls outside the flow's visible area. On a program board the strings run between
 every card the surface renders, including cards from linked workflows, so cross-board connections
 show without leaving the program. A card's drawer adds a **Connections** button
-that narrows the same lens to that item's own strings on the board in front of the reader until the
-drawer closes or the board changes; a card with no hierarchy or dependency connections keeps the
-button disabled. An initiative card's hierarchy and connections badge scopes the same lens to that
+that narrows the same lens to that item's own strings on its own board until the drawer closes or
+the board changes; a card with no hierarchy or dependency connections keeps the button disabled,
+and a card that lives on another board keeps it disabled until **Open on** takes the reader there.
+An initiative card's hierarchy and connections badge scopes the same lens to that
 initiative without opening the side drawer, so its hierarchy stays in view; pressing it again
 clears the scope.
 
@@ -453,11 +454,12 @@ Choose a card to open its panel. The drawer header keeps the card's type beside 
 and the type label stays whole rather than clipping in the narrow row. When the card is not on the
 page in front of you, a short notice under the title says which board it is on and how it reached
 this view — through a linked workflow on a program board, as an external dependency, from a board
-that does not show it, or away from a board — and that edits here still change that card on its
-own board; its **Open on** button carries an external-link icon and is the one way there. **Connections** on a card from
-another board scopes the board's lens where you are reading, so a program board shows its
-cross-board connections; away from a board it opens the card's board with the drawer still open and
-turns the lens on there. The title
+that does not show it, or away from a board. A card on another board is **read-only** here until
+**Open on** takes you to its own board: fields, edits, comments and its **Connections** button stay
+closed, so its tags and type are never edited against the wrong board's vocabulary. The notice
+wears a lock-marked **Read-only** badge beside the board name. A card opened
+away from a board that still lives on the selected board stays editable. The **Open on** button
+carries an external-link icon and is the one way there. The title
 sits on the next row with **Mark blocked** beside it; a long title wraps onto as many lines as it
 needs, and a card with no type simply starts with its title, with no empty band where the type
 would be. **More** at the top of the drawer opens a small anchored menu for

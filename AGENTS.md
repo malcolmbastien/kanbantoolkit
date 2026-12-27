@@ -398,14 +398,19 @@ task-master list            # terminal 2
   `data-panel-offboard` notice under the title on every tab: a bold line names its board, short
   detail copy (`data-panel-offboard-detail`) adapts to its context via `offBoardContext` — shown
   here in a linked workflow on the current program, shown here as an external dependency, not
-  shown on the current board, or opened away from a board — and always says edits here still
-  change the card on its own board, never "Viewed from". `data-panel-offboard-open` is the only
-  Open on action, with an external-link icon. No board chip or Open on board button sits beside
-  the type. On a board its **Connections** action scopes
-  the lens in place — a program board draws strings across its own flow and linked workflows, so a
-  card from another team stays where it is opened — rather than switching boards; away from a board
-  it opens the card's board with the drawer still open and scopes the lens there. The
-  **Connections** button is disabled (with `title` saying the
+  shown on the current board, or opened away from a board — never "Viewed from". A card whose own
+  board differs from the board in front of the reader (`offOwnBoard`) is **read-only** in the
+  drawer until opened on its own board: the fieldset, Mark blocked, More, the comment composer and
+  card edits are closed, no lease is taken, the notice carries `data-panel-offboard-readonly` and a
+  lock badge (`data-panel-offboard-lock`, with a lock icon and **Read-only**) and its detail says
+  **Open it on <board> to edit.**, and its **Connections** button is disabled
+  with a title naming that board (a board's own Connections lens still draws across its rendered
+  cards, including linked workflows). Away from a board with the card's own board still the
+  selected one, the card stays editable with the existing copy and its **Connections** action
+  opens the board with the drawer open. `data-panel-offboard-open` is the only Open on action,
+  with an external-link icon. No board chip or Open on board button sits beside the type. On its
+  own board the **Connections** action scopes the lens in place rather than switching boards. The
+  **Connections** button is also disabled (with `title` saying the
   item has no connections) when `itemHasConnections` finds no decomposition or dependency edge
   touching the item anywhere in the workspace; attribution and mentions do not count as
   connections. An initiative's warning chips stay on one non-wrapping strip (scrolling

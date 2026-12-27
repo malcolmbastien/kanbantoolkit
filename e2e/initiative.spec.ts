@@ -488,7 +488,7 @@ test('a mapped initiative keeps top-level in the Parent selector until its objec
 })
 
 test('the Parent selector lists objectives and initiatives with metadata', async ({ page }) => {
-  await page.goto('/app?board=b-atlas&item=init-trust')
+  await page.goto('/app?board=b-portfolio&item=init-trust')
   const panel = page.locator('[data-item-panel]')
   await openOverviewDetails(panel)
   const picker = panel.locator('[data-parent-picker]')

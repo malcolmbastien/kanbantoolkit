@@ -6,7 +6,7 @@ import { BoardTarget, IconButton, PANEL_LAYER, PlanRow, stageCount, usePanelLaye
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
 import { Attachments } from './item-panel/Attachments'
 import { InitiativeInvolvement } from './item-panel/InitiativeInvolvement'
-import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp, Copy, Flag, Hash, Link2, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
+import { Archive, ArchiveX, ArrowLeftRight, ArrowRight, Ban, Bell, BellOff, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp, Copy, Flag, Hash, Link2, Lock, Minus, MoreHorizontal, Plus, RotateCcw, Send, SquareArrowOutUpRight, Trash2, TriangleAlert, UserRound, X } from 'lucide-react'
 import {
   archiveOutcome,
   attributedObjectives,
@@ -215,6 +215,11 @@ export function ItemPanel({ itemId }: Props) {
   const addAssignee = useStore((s) => s.addAssignee)
   const boardId = useStore((s) => s.itemPanelBoardId ?? s.boardId)
   const viewedBoardId = useStore((s) => s.boardId)
+  // A card whose own placement is on another board is read-only here until the reader opens that
+  // board: the labels and fields on this panel belong to the board in front of them, not to the
+  // one that owns the work.
+  const homeBoardId = placements.find((placement) => placement.itemId === itemId)?.boardId
+  const offOwnBoard = Boolean(homeBoardId && homeBoardId !== viewedBoardId)
   const flowWindow = useStore((s) => s.flowWindow)
   const metricsFlowId = useStore((s) => s.metricsFlowId)
   const metricsTypeId = useStore((s) => s.metricsTypeId)
@@ -454,7 +459,7 @@ export function ItemPanel({ itemId }: Props) {
     : penRefused
       ? { holderName: penRefused.holderName, mine: penRefused.holderId === account?.id }
       : undefined
-  const locked = Boolean(pen) || !canWrite || archived
+  const locked = Boolean(pen) || !canWrite || archived || offOwnBoard
   useEffect(() => {
     if (locked) setMoreOpen(false)
   }, [locked])
@@ -465,7 +470,7 @@ export function ItemPanel({ itemId }: Props) {
   // by itself the moment the person who had it closes the card.
   const present = Boolean(item)
   useEffect(() => {
-    if (!account || !present || !canWrite || archived || held) return
+    if (!account || !present || !canWrite || archived || held || offOwnBoard) return
     let live = true
     void takeLease(itemId).then((answer) => {
       if (!live) return
@@ -479,20 +484,20 @@ export function ItemPanel({ itemId }: Props) {
     return () => {
       live = false
     }
-  }, [account, present, itemId, canWrite, archived, held])
+  }, [account, present, itemId, canWrite, archived, held, offOwnBoard])
 
   // A refusal is a snapshot, not a verdict. If the presence feed never shows the holder — a hidden
   // tab that stopped polling, a lease that lapsed unseen — ask again rather than leaving the drawer
   // closed to this person for as long as it stays open.
   useEffect(() => {
-    if (!penRefused || held || !account || !canWrite || archived) return
+    if (!penRefused || held || !account || !canWrite || archived || offOwnBoard) return
     const timer = setInterval(() => {
       void takeLease(itemId).then((answer) => {
         if (answer.ok) setPenRefused(undefined)
       })
     }, 10_000)
     return () => clearInterval(timer)
-  }, [penRefused, held, account, itemId, canWrite, archived])
+  }, [penRefused, held, account, itemId, canWrite, archived, offOwnBoard])
 
   // A card just made asks for its title once. The placeholder is selected so typing replaces it,
   // and the request is consumed even if the field cannot take focus (a reader, a held card).
@@ -877,6 +882,17 @@ export function ItemPanel({ itemId }: Props) {
   // it, so it is the only time it says anything.
   const itemBoard = boardOf(item.id)
   const viewedBoard = boards.find((b) => b.id === viewedBoardId)
+  // A board to go to only when it is not the one already in front of us.
+  const somewhereToGo = boardSurface === false || itemBoard?.id !== viewedBoardId
+  // Where a card that is not on the board in front of the reader is actually coming from: a
+  // program linked workflow, the external dependencies band, another surface, or nowhere visible.
+  const noticeContext = useMemo(
+    () =>
+      somewhereToGo && itemBoard
+        ? offBoardContext(graph, boards, flows, issueTypes, viewedBoardId, item.id, boardSurface)
+        : null,
+    [somewhereToGo, itemBoard, items, edges, links, placements, lanes, boards, flows, issueTypes, viewedBoardId, item.id, boardSurface],
+  )
   // Each initiative in the hierarchy reads as what it is and what its board calls it:
   // "Initiative · Bet" says more about a parent or a chain row than its title alone can.
   const itemKindLabel = (node: Item) =>
@@ -909,13 +925,22 @@ export function ItemPanel({ itemId }: Props) {
     else close(id)
   }
 
+  // A card that is not rendered anywhere on the board in front of the reader (not placed on it,
+  // not in a linked workflow band, not in its external dependencies band) has no endpoints there
+  // for the lens to draw, so its button is disabled rather than pretending a scope exists.
+  const connectionsShownHere = noticeContext !== 'not-shown'
+  const connectionsEnabled = hasConnections && connectionsShownHere && !offOwnBoard
   const connectionsTitle = !hasConnections
     ? 'This item has no connections'
-    : connectionsOnItem
-      ? 'Hide this item’s connections'
-      : boardSurface
-        ? 'Show this item’s connections'
-        : `Open ${itemBoard?.name ?? 'its board'} and show this item’s connections`
+    : !connectionsShownHere
+      ? `Not shown on ${viewedBoard?.name ?? 'this board'}, so its connections can’t be drawn here`
+      : offOwnBoard
+        ? `Open this card on ${itemBoard?.name ?? 'its board'} to view its connections`
+        : connectionsOnItem
+          ? 'Hide this item’s connections'
+          : boardSurface
+            ? 'Show this item’s connections'
+            : `Open ${itemBoard?.name ?? 'its board'} and show this item’s connections`
 
   /**
    * Toggle the connections lens for this card on the surface in front of the reader. A program
@@ -924,7 +949,7 @@ export function ItemPanel({ itemId }: Props) {
    * no surface can draw the lens, does opening it take the reader to the card's board first.
    */
   const toggleConnections = () => {
-    if (!hasConnections) return
+    if (!connectionsEnabled) return
     if (connectionsOnItem) {
       setConnectionScope(null)
       return
@@ -1150,17 +1175,6 @@ export function ItemPanel({ itemId }: Props) {
   // Closing the drawer — or opening another card in it — is the moment to let go.
   useEffect(() => () => void dropLease(itemId), [itemId])
 
-  // A board to go to only when it is not the one already in front of us.
-  const somewhereToGo = boardSurface === false || boardOf(item.id)?.id !== viewedBoardId
-  // Where a card that is not on the board in front of the reader is actually coming from: a
-  // program linked workflow, the external dependencies band, another surface, or nowhere visible.
-  const noticeContext = useMemo(
-    () =>
-      somewhereToGo && itemBoard
-        ? offBoardContext(graph, boards, flows, issueTypes, viewedBoardId, item.id, boardSurface)
-        : null,
-    [somewhereToGo, itemBoard, items, edges, links, placements, lanes, boards, flows, issueTypes, viewedBoardId, item.id, boardSurface],
-  )
   /** How many of a warning's cards are named before the rest are counted. */
   const WARN_CARDS = 4
 
@@ -1847,18 +1861,18 @@ export function ItemPanel({ itemId }: Props) {
               <button
                 type="button"
                 data-item-connections
-                disabled={!hasConnections}
+                disabled={!connectionsEnabled}
                 title={connectionsTitle}
-                aria-pressed={hasConnections && connectionsOnItem}
+                aria-pressed={connectionsEnabled && connectionsOnItem}
                 onClick={toggleConnections}
                 className="tap group flex shrink-0 items-center disabled:cursor-not-allowed"
               >
                 <span
                   className={cn(
                     'flex items-center gap-1 rounded-md border px-2 py-1 text-micro font-medium transition',
-                    connectionsOnItem
+                    connectionsEnabled && connectionsOnItem
                       ? 'border-rose-300 bg-rose-50 text-rose-700'
-                      : hasConnections
+                      : connectionsEnabled
                         ? 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900'
                         : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60',
                   )}
@@ -1954,22 +1968,35 @@ export function ItemPanel({ itemId }: Props) {
           <div
             data-panel-offboard
             data-panel-offboard-context={noticeContext}
+            data-panel-offboard-readonly={offOwnBoard ? '' : undefined}
             className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-micro text-indigo-900"
           >
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">
-                {itemBoard.id !== viewedBoardId
-                  ? `This card is on ${itemBoard.name}`
-                  : `This card is on the ${itemBoard.name} board`}
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {offOwnBoard && (
+                  <span
+                    data-panel-offboard-lock
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-300 bg-surface px-1.5 py-0.5 text-micro font-semibold text-indigo-800"
+                  >
+                    <Lock size={11} aria-hidden /> Read-only
+                  </span>
+                )}
+                <p className="font-semibold">
+                  {itemBoard.id !== viewedBoardId
+                    ? `This card is on ${itemBoard.name}`
+                    : `This card is on the ${itemBoard.name} board`}
+                </p>
+              </div>
               <p data-panel-offboard-detail className="mt-0.5 leading-snug text-indigo-800">
                 {noticeContext === 'away'
-                  ? `Opened away from a board. Edits here still change this card${itemBoard.id !== viewedBoardId ? ` on ${itemBoard.name}` : ''}.`
+                  ? offOwnBoard
+                    ? `Opened away from a board. Open it on ${itemBoard.name} to edit.`
+                    : 'Opened away from a board. Edits here still change this card.'
                   : noticeContext === 'linked'
-                    ? `Shown here in a linked workflow on ${viewedBoard?.name ?? 'this board'}. Edits here still change this card on ${itemBoard.name}.`
+                    ? `Shown here in a linked workflow on ${viewedBoard?.name ?? 'this board'}. Open it on ${itemBoard.name} to edit.`
                     : noticeContext === 'boundary'
-                      ? `Shown here as an external dependency on ${viewedBoard?.name ?? 'this board'}. Edits here still change this card on ${itemBoard.name}.`
-                      : `Not shown on ${viewedBoard?.name ?? 'this board'}. Edits here still change this card on ${itemBoard.name}.`}
+                      ? `Shown here as an external dependency on ${viewedBoard?.name ?? 'this board'}. Open it on ${itemBoard.name} to edit.`
+                      : `Not shown on ${viewedBoard?.name ?? 'this board'}. Open it on ${itemBoard.name} to edit.`}
               </p>
             </div>
             <button
@@ -3475,7 +3502,7 @@ export function ItemPanel({ itemId }: Props) {
           The composer lives where the conversation is, in Comments. It is outside the fieldset on
           purpose: `item.comment` is a Viewer's, so the one control a read-only role keeps is the
           one it may actually use. An archived card takes no new notes. */}
-      {tab === 'comments' && !archived && (
+      {tab === 'comments' && !archived && !offOwnBoard && (
       <div className="shrink-0 border-t border-slate-200 bg-surface px-4 py-2.5 short:sticky short:bottom-0 short:z-10">
         <div className="relative flex items-center gap-2">
           {picker && (
