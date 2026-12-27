@@ -257,14 +257,16 @@ focused detail. Below the period summary, the board uses a master–detail inspe
 **Objectives** rail on the left keeps every objective the same compact height: title and health
 pill at the top, a full-width segmented progress bar through done, in progress, not started and
 backlog, and `38% · 12/32 done` opposite an **N Initiatives** count pill. The focused detail panel
-on the right leads with the objective's static information — description and key results — then a
-warning callout when the work below is at risk or on watch, then one row per mapped initiative
-with its own stage badge, board origin, progress, derived status (issues rolled up, on schedule,
-scheduled, in backlog, unassigned or completed) and assignee. Clicking a
-row expands its issue rollup: how much of the work below is done, the band and board it sits on,
-and the specific issues with warnings — each linking to the issue and offering **Open in board**
-— plus any whole-subtree findings. Choosing a rail item focuses the detail. On narrow windows the
-rail sits above the detail.
+on the right leads with the objective's static information — description and key results — then
+one row per mapped initiative with its own stage badge, board origin, progress, derived status
+(a count of warnings, on schedule, scheduled, in backlog, unassigned or completed) and assignee.
+On a wide window those columns line up across every initiative row; on a narrow window the facts
+wrap inside each row. Stage badges stay on one line, and a quiet on-track initiative reads **On
+schedule** without a zero count.
+Clicking a row expands its **Issue rollup**: the band and board it sits on, and the specific issues
+with warnings — each linking to the issue and offering **Open in board** — plus any whole-subtree
+findings. The row's warning count matches the warning findings shown when it is expanded. Choosing
+a rail item focuses the detail. On narrow windows the rail sits above the detail.
 
 Its shape comes from its objectives: **Edit objectives** edits in place in the main board UI rather
 than opening another screen. The period summary and its picker remain above, **Save** and
@@ -652,10 +654,10 @@ top-level initiative directly while reading, without changing any initiative's p
 initiatives are read in the focused objective's mapped-initiative rows beneath, not repeated
 beside the picker. The **Objectives** rail and the focused detail read each objective's key
 results, coverage, completeness and health as one master–detail inspector: the rail carries the
-health, progress and done count, while the focused detail shows its description, key results, a
-warning callout naming the work behind any warning, and one row per mapped initiative beneath;
-each row expands to show its issue rollup, naming the specific issues with warnings with links to
-the issue and to its board. At the top
+health, progress and done count, while the focused detail leads with its description and key
+results, then one row per mapped initiative beneath; each row expands to show its **Issue
+rollup**, naming the specific issues with warnings with links to the issue and to its board. At
+the top
 of the board, a period summary names the active period (or the nearest upcoming or most recent
 past one), shows time left or ended, an elapsed bar, and a right-side health dashboard with four
 separate objective-health status tiles (objective, key-result and mapped-initiative counts stay in

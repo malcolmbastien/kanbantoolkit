@@ -83,8 +83,7 @@ icon and lanes can also be changed, saving to the workflow that owns them on the
 
 The strategy board. It reads **objectives** as a master–detail inspector: the left **Objectives**
 rail carries each objective's health, segmented progress bar, done count and initiative count, and
-the focused detail on the right leads with its key results, then its warning callout when the work
-below is at risk or on watch, and mapped initiatives.
+the focused detail on the right leads with its key results, then its mapped initiatives.
 Key results and the coverage gap — an objective nothing serves — are read there too. Objectives
 and key results are authored here; an initiative serves one objective, and mapping it to another
 moves it.
@@ -102,7 +101,9 @@ selected objective, with the initiatives mapped to it beneath.*
 **Its settings.** A portfolio board's settings are its title and description: **General** is its
 only tab. It has none of the work-shaped settings a team board has — no card types, no initiative
 kinds, no tags, no cell for new cards to land in, no WIP policy and no template — and no **Boards**
-tab, because it holds no cards, arranges no lanes and links no workflows.
+tab, because it holds no cards, arranges no lanes and links no workflows. It also has no
+level-of-detail control: its master–detail objective inspector is the one fixed reading, so the
+Detail dial and its compact button are absent on every width.
 
 ### Using objectives on a portfolio board
 
@@ -211,23 +212,25 @@ title and health pill, a full-width segmented progress bar, then `9% · 1/11 don
 bordered **N Initiatives** count pill; adding objectives lengthens the rail without stretching
 neighbours. Choosing a rail item focuses the detail panel on the right. The rail carries the
 objective's health and progress reading, so the focused detail does not repeat it as Health and
-Progress tiles: it leads with the objective's static information — description and key results as
-inline statements — then a compact warning callout when the work below is at risk or on watch,
-then the mapped initiatives as one row per initiative, each with its own stage badge, board
-origin, progress bar and percentage, derived status (how many issues are rolled up, on schedule,
-scheduled, in backlog, unassigned or completed on a day) and assignee faces. Clicking
-a row or its chevron expands an **Issue rollup** showing how much of the work below is done, the
-band and board it sits on, and the specific issues with warnings — each named with a warning label,
-linking to the issue and offering **Open in board** — plus any whole-subtree findings that name no
-single issue; a quiet initiative says **No rolled-up issues.** Choosing a row's initiative title
-opens the initiative and right-clicking keeps its context menu; choosing a specific issue opens
-its item panel or its own board. On narrow windows the rail sits above the focused panel. The
-focused detail panel and the period summary wear the same Soft Tint + Cap header as team-board
-cards — a 3px violet cap over the soft violet strip — rather than an older left-edge accent
-border; rail entries stay quiet compact cards. The editing objective's fields are plain form fields
-without card chrome. When the work raises a warning, a compact amber or rose tile names the
-serving initiative and the health rule behind it rather than stretching across the card. The four
-health readings — **No coverage**, **At risk**, **Watch** and **On track** — are derived from the
+Progress tiles or a detailed Progress card: it leads with the objective's static information —
+description and key results as inline statements — then the mapped initiatives as one row per
+initiative, each with its own stage badge, board origin, progress bar and percentage, derived
+status (a warning count matching the specific issues and general findings shown when expanded, on
+schedule, scheduled, in backlog, unassigned or completed on a day) and assignee faces. On wide
+windows each row aligns its stage badge, title, board origin, progress bar, percentage, status and
+avatar into columns across initiatives; on narrow windows the facts wrap inside the row. Stage
+badges stay on one line, and a quiet on-track initiative reads **On schedule** without a zero
+count. Clicking
+a row or its chevron expands an **Issue rollup** with the band and board it sits on, and the specific
+issues with warnings — each named with a warning label, linking to the issue and offering **Open
+in board** — plus any whole-subtree findings that name no single issue; a quiet initiative says
+**No rolled-up issues.** Choosing a row's initiative title opens the initiative and right-clicking
+keeps its context menu; choosing a specific issue opens its item panel or its own board. On
+narrow windows the rail sits above the focused panel. The focused detail panel and the period
+summary wear the same Soft Tint + Cap header as team-board cards — a 3px violet cap over the soft
+violet strip — rather than an older left-edge accent border; rail entries stay quiet compact
+cards. The editing objective's fields are plain form fields without card chrome. The four health
+readings — **No coverage**, **At risk**, **Watch** and **On track** — are derived from the
 same rules the cards and the strategy map use, and every reading says its words as well as colour.
 The detail and the rail all read the same derived row, so they cannot disagree.
 

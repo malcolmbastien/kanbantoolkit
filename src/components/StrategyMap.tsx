@@ -1,6 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, ChevronUp, CopyPlus, ExternalLink, MoreHorizontal, Plus, Target, Trash2, TriangleAlert, X } from 'lucide-react'
-import { ObjectiveWarning } from './ObjectiveWarning'
 import { PortfolioPeriodSummary } from './PortfolioPeriodSummary'
 import { isInitiativeItem, objectiveInitiatives } from '@/domain/board'
 import { HEALTH_META } from '@/domain/health'
@@ -439,7 +438,6 @@ export function StrategyMap({
     }
     const pickerNote =
       'Only initiatives without a parent can serve an objective. Nested initiatives inherit their parent’s objective.'
-    const objectiveReading = objectiveRows.get(o.id)
     const mapped = objectiveInitiativeRows(rows, graph, now)
     const shortDay = (at: number) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
@@ -484,7 +482,7 @@ export function StrategyMap({
               event.stopPropagation()
               openCardMenu(item.id, event.clientX, event.clientY, boardId)
             }}
-            className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 transition hover:bg-slate-50"
+            className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 transition hover:bg-slate-50 lg:grid lg:grid-cols-[1.25rem_6.5rem_minmax(0,1fr)_8.5rem_3.5rem_2.25rem_8.5rem_2.5rem] lg:flex-nowrap lg:items-center lg:gap-x-1.5 lg:gap-y-0"
           >
             <button
               type="button"
@@ -498,7 +496,10 @@ export function StrategyMap({
             >
               <ChevronRight size={14} aria-hidden className={cn('transition-transform', expanded && 'rotate-90')} />
             </button>
-            <span className={cn('shrink-0 rounded-md px-1.5 py-px text-micro font-bold uppercase tracking-wide ring-1', stageChip(stage))}>
+            <span
+              data-inspector-stage-badge
+              className={cn('shrink-0 whitespace-nowrap rounded-md px-1.5 py-px text-micro font-bold uppercase tracking-wide ring-1 lg:justify-self-start', stageChip(stage))}
+            >
               {STAGE_LABELS[stage]}
             </span>
             <button
@@ -508,39 +509,51 @@ export function StrategyMap({
                 event.stopPropagation()
                 openItem(item.id, boardId)
               }}
-              className="flex min-h-6 min-w-24 max-w-full flex-1 basis-40 items-center truncate text-left text-meta font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline"
+              className="flex min-h-6 min-w-24 max-w-full flex-1 basis-40 items-center truncate text-left text-meta font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline lg:min-w-0 lg:flex-none lg:basis-auto"
             >
               {item.title}
             </button>
             {origin && OriginIcon && bandStyle && (
               <span
-                className="inline-flex min-w-0 max-w-36 shrink items-center gap-1 text-micro text-slate-500"
+                data-inspector-origin
+                className="inline-flex min-w-0 max-w-36 shrink items-center gap-1 text-micro text-slate-500 lg:w-full lg:max-w-none lg:justify-self-start"
                 title={`Carried by ${origin.band} · ${origin.name}`}
               >
                 <OriginIcon size={11} aria-hidden className={cn('shrink-0', bandStyle.iconClass)} />
                 <span className="truncate">{origin.name}</span>
               </span>
             )}
-            <span className="flex shrink-0 items-center gap-1.5">
-              <span
-                role="progressbar"
-                aria-label={`${item.title} work progress`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={rollup.percent}
-                className="block h-1.5 w-16 overflow-hidden rounded-full bg-slate-200"
-              >
-                <span className="block h-full rounded-full bg-solid-emerald-500" style={{ width: `${rollup.percent}%` }} />
-              </span>
-              <span className="w-8 shrink-0 text-right text-micro font-semibold tabular-nums text-slate-700">{rollup.percent}%</span>
+            <span
+              role="progressbar"
+              data-inspector-progress
+              aria-label={`${item.title} work progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={rollup.percent}
+              className="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200 lg:w-full"
+            >
+              <span className="block h-full rounded-full bg-solid-emerald-500" style={{ width: `${rollup.percent}%` }} />
             </span>
-            <span className={cn('inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-micro font-semibold', statusTone)}>
+            <span
+              data-inspector-percent
+              className="w-8 shrink-0 text-right text-micro font-semibold tabular-nums text-slate-700 lg:w-full"
+            >
+              {rollup.percent}%
+            </span>
+            <span
+              data-inspector-status
+              className={cn(
+                'inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-micro font-semibold lg:w-full lg:justify-self-start',
+                statusTone,
+              )}
+            >
               {(tone === 'risk' || tone === 'watch') && <TriangleAlert size={11} aria-hidden />}
               {statusText}
             </span>
             {assignees.length > 0 ? (
               <span
-                className="flex shrink-0 items-center -space-x-1"
+                data-inspector-avatar
+                className="flex shrink-0 items-center -space-x-1 lg:justify-self-end"
                 title={assignees.map((person) => person?.name ?? 'Former member').join(', ')}
               >
                 {assignees.slice(0, 2).map((person, index) =>
@@ -555,9 +568,10 @@ export function StrategyMap({
             ) : (
               <span
                 data-inspector-unassigned
+                data-inspector-avatar
                 title="Unassigned"
                 aria-label="Unassigned"
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-500"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-200 text-micro font-semibold text-slate-500 lg:justify-self-end"
               >
                 —
               </span>
@@ -566,9 +580,7 @@ export function StrategyMap({
           {expanded && (
             <div data-inspector-rollup className={cn('mx-2.5 mb-2 rounded-lg border px-2.5 py-2', rollupTone)}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-micro font-semibold text-slate-700">
-                  Issue rollup ({rollup.done} of {rollup.total} done)
-                </span>
+                <span className="text-micro font-semibold text-slate-700">Issue rollup</span>
                 {origin && bandStyle && (
                   <span className="inline-flex items-center gap-1.5 text-micro text-slate-700">
                     <span className={cn('rounded px-1.5 py-px text-micro font-bold uppercase tracking-wide', bandStyle.chip)}>
@@ -726,8 +738,6 @@ export function StrategyMap({
               )}
             </div>
           )}
-
-          {objectiveReading && <ObjectiveWarning reading={objectiveReading} />}
 
           <div data-objective-initiatives className="mt-auto space-y-2 border-t border-slate-100 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-2">

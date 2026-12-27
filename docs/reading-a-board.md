@@ -46,9 +46,10 @@ restores the share. At Mini the four top-level stage columns keep their equal sh
 
 ## Level of detail
 
-Every board has a **Detail** dial in its secondary bar, beside **New card**, **New initiative**,
-**Edit layout**, **Board settings**, **Activity** and **Filters**: **Mini**, **Compact**,
-**Summary** and **Full**. The bar stays on one row when a side drawer narrows the board: the dial
+Every board except a portfolio has a **Detail** dial in its secondary bar, beside **New card**,
+**New initiative**, **Edit layout**, **Board settings**, **Activity** and **Filters**: **Mini**,
+**Compact**, **Summary** and **Full**. A portfolio's objective inspector keeps its own fixed
+reading, so no Detail control is drawn there on any width. The bar stays on one row when a side drawer narrows the board: the dial
 becomes a button naming the current level, and the reading and design controls fall back to their
 icons with the same tooltip and accessible name; the create buttons keep their words. The **Card**
 and **Initiative** create buttons lead with a prominent plus icon as the add cue, with their words

@@ -251,7 +251,7 @@ export type ObjectiveInitiativeTone = 'risk' | 'watch' | 'done' | 'healthy' | 'm
 
 /**
  * One mapped initiative, read as its own row rather than filed under a status group. The row
- * carries the initiative's stage badge, its derived state and the issues rolled up beneath it;
+ * carries the initiative's stage badge, its derived state and the health warnings beneath it;
  * expanding the row shows the health rules behind the state.
  */
 export interface ObjectiveInitiativeRow {
@@ -260,15 +260,15 @@ export interface ObjectiveInitiativeRow {
   health: InitiativeHealth
   /** The initiative's derived stage — also the badge on its row. */
   stage: Stage
-  /** Number of rolled-up health findings. */
-  issueCount: number
+  /** Number of warning findings the expanded rollup shows: specific warning issues plus general findings. */
+  warningCount: number
   state: ObjectiveInitiativeState
   tone: ObjectiveInitiativeTone
   /** Latest resolved leaf when the initiative is delivered; absent when the date is unknown. */
   completedAt?: number
 }
 
-const pluralIssue = (n: number) => (n === 1 ? '' : 's')
+const pluralWarning = (n: number) => (n === 1 ? '' : 's')
 
 function completedAtOf(item: Item, graph: Graph): number | undefined {
   if (typeof item.resolvedAt === 'number') return item.resolvedAt
@@ -293,12 +293,13 @@ export function objectiveInitiativeRows(
     const rollup = model.rollup.get(item.id)
     if (!rollup) return []
     const health = initiativeHealth(item.id, graph, now, model)
-    const issueCount = health.flags.length
+    const warningReading = initiativeWarningReading(health, model.itemsById)
+    const warningCount = warningReading.issues.length + warningReading.general.length
     const hasOwner = (item.assignees ?? []).length > 0
     const stage = rollup.bucket
     let state: ObjectiveInitiativeState
     let tone: ObjectiveInitiativeTone
-    if (issueCount > 0) {
+    if (warningCount > 0) {
       state = 'rolledUp'
       tone = health.level === 'atRisk' ? 'risk' : 'watch'
     } else if (stage === 'done') {
@@ -324,7 +325,7 @@ export function objectiveInitiativeRows(
         rollup,
         health,
         stage,
-        issueCount,
+        warningCount,
         state,
         tone,
         ...(completedAt !== undefined ? { completedAt } : {}),
@@ -342,7 +343,7 @@ export function objectiveInitiativeRows(
 export function objectiveInitiativeStatus(row: ObjectiveInitiativeRow): string {
   switch (row.state) {
     case 'rolledUp':
-      return `${row.issueCount} issue${pluralIssue(row.issueCount)} rolled up`
+      return `${row.warningCount} warning${pluralWarning(row.warningCount)}`
     case 'completed':
       return 'Completed'
     case 'unassigned':
@@ -352,7 +353,7 @@ export function objectiveInitiativeStatus(row: ObjectiveInitiativeRow): string {
     case 'backlog':
       return 'In backlog'
     case 'onSchedule':
-      return 'On schedule · 0 issues'
+      return 'On schedule'
   }
 }
 

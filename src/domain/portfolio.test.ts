@@ -285,35 +285,45 @@ describe('the mapped initiative rows', () => {
     expect(rows.map((row) => row.item.id)).toEqual(['i-healthy', 'i-risk', 'i-scheduled', 'i-gap', 'i-done'])
     expect(rows.map((row) => row.stage)).toEqual(['inProgress', 'inProgress', 'notStarted', 'backlog', 'done'])
     expect(rows.map((row) => objectiveInitiativeStatus(row))).toEqual([
-      'On schedule · 0 issues',
-      '1 issue rolled up',
+      'On schedule',
+      '1 warning',
       'Scheduled',
       'Unassigned',
       'Completed',
     ])
     expect(rows.map((row) => row.tone)).toEqual(['healthy', 'risk', 'muted', 'muted', 'done'])
-    expect(rows[1]).toMatchObject({ issueCount: 1, health: { level: 'atRisk' } })
+    expect(rows[1]).toMatchObject({ warningCount: 1, health: { level: 'atRisk' } })
     expect(rows[4].completedAt).toBe(now - 2 * 86_400_000)
   })
 
-  it('pluralises the rolled-up issue count', () => {
-    const only = readingOf('i-one')
-    const both = readingOf('i-two', { assignees: [] })
+  it('counts the specific warning issues plus general findings, and pluralises the count', () => {
+    const one = readingOf('i-one')
+    const two = readingOf('i-two', { assignees: [] })
     const graph: Graph = {
       items: [
-        only,
-        both,
+        one,
+        two,
         item('i-one-card', { typeId: 't-story', assignees: ['u-1'], blocked: true }),
+        item('i-one-other', { typeId: 't-story', assignees: ['u-1'], blocked: true }),
         item('i-two-card', { typeId: 't-story', assignees: [], blocked: true }),
       ],
-      edges: [decomposition('i-one', 'i-one-card'), decomposition('i-two', 'i-two-card')],
+      edges: [
+        decomposition('i-one', 'i-one-card'),
+        decomposition('i-one', 'i-one-other'),
+        decomposition('i-two', 'i-two-card'),
+      ],
       links: [],
-      placements: [place('i-one-card', laneFor('inProgress')), place('i-two-card', laneFor('inProgress'))],
+      placements: [
+        place('i-one-card', laneFor('inProgress')),
+        place('i-one-other', laneFor('inProgress')),
+        place('i-two-card', laneFor('inProgress')),
+      ],
       lanes: rowLanes,
     }
-    const rows = objectiveInitiativeRows([only, both], graph, now)
-    expect(objectiveInitiativeStatus(rows[0])).toBe('1 issue rolled up')
-    expect(objectiveInitiativeStatus(rows[1])).toBe('2 issues rolled up')
+    const rows = objectiveInitiativeRows([one, two], graph, now)
+    // Two specific blocked issues are two warnings; the two rules on one issue are one issue warning.
+    expect(objectiveInitiativeStatus(rows[0])).toBe('2 warnings')
+    expect(objectiveInitiativeStatus(rows[1])).toBe('1 warning')
   })
 })
 

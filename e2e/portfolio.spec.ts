@@ -40,6 +40,44 @@ test('the portfolio inspector shows each objective and its coverage without a gl
   await expect(page.locator('[data-objective-id="obj-efficiency"]')).toContainText('Reduce cost to serve')
 })
 
+test('a portfolio board omits level-of-detail controls', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  await expect(page.locator('[data-portfolio-inspector]')).toBeVisible()
+  const bar = page.locator('[data-board-toolbar]')
+  await expect(bar).toBeVisible()
+  await expect(bar.locator('[data-detail-dial]')).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: /^Detail:/ })).toHaveCount(0)
+  await expect(page.getByRole('radiogroup', { name: 'Level of detail' })).toHaveCount(0)
+})
+
+test('mapped initiative rows align their columns across initiatives', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  const card = page.locator('[data-objective-id="obj-activation"]')
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: 'Map an initiative' }).click()
+  await page.getByLabel('Search initiatives').fill('Enterprise trust')
+  await page.locator('[data-item-picker]').getByRole('option', { name: /Enterprise trust/ }).click()
+  const rows = card.locator('[data-objective-initiative-list] [data-inspector-initiative]')
+  await expect(rows).toHaveCount(2)
+  // Each column starts at the same x in every row: the badge, title, origin, bar, percent,
+  // status and avatar line up like the mock-up.
+  for (const selector of [
+    '[data-inspector-stage-badge]',
+    '[data-card-id]',
+    '[data-inspector-origin]',
+    '[data-inspector-progress]',
+    '[data-inspector-percent]',
+    '[data-inspector-status]',
+    '[data-inspector-avatar]',
+  ]) {
+    const xs = await rows
+      .locator(selector)
+      .evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().x)))
+    await expect(xs, selector).toHaveLength(2)
+    expect(new Set(xs).size, `${selector} aligns across rows`).toBe(1)
+  }
+})
+
 test('objective cards carry the same health, progress and reasons as the rail', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
 
@@ -91,20 +129,15 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   const detailBox = (await detailPanel.boundingBox())!
   expect(detailBox.x).toBeGreaterThanOrEqual(railBox.x + railBox.width - 1)
 
-  // Selecting each rail item focuses its detail; the rail carries the reading and only a
-  // warning callout is repeated in the focused panel when the work below raises one.
+  // Selecting each rail item focuses its detail; the rail carries the reading and the focused
+  // detail keeps no repeated warning callout.
   for (const id of ['obj-activation', 'obj-efficiency', 'obj-reliability']) {
     const item = rail.locator(`[data-objective-rail-item="${id}"]`)
     await item.click()
     await expect(item).toHaveAttribute('aria-pressed', 'true')
     const detail = page.locator(`[data-objective-id="${id}"]`)
     await expect(detail).toHaveCount(1)
-    const health = await item.getAttribute('data-objective-rail-health')
-    if (health === 'atRisk' || health === 'watch') {
-      await expect(detail.locator('[data-objective-health-callout]')).toBeVisible()
-    } else {
-      await expect(detail.locator('[data-objective-health-callout]')).toHaveCount(0)
-    }
+    await expect(detail.locator('[data-objective-health-callout]')).toHaveCount(0)
   }
 
   // At risk is named on the selected objective's detail card, with the work and rule behind it.
@@ -122,19 +155,14 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   const objectiveCardBox = (await activationCard.boundingBox())!
   expect(Math.round(objectiveCapBox.height)).toBe(3)
   expect(objectiveCapBox.width).toBeGreaterThan(objectiveCardBox.width - 8)
-  // Health and progress are not repeated as tiles here; the rail carries them, and the focused
-  // detail keeps only the rolled-up warning callout when there is one.
-  const activationWarning = activationCard.locator('[data-objective-health-callout]')
-  await expect(activationWarning).toHaveAttribute('data-objective-health-callout', 'atRisk')
-  await expect(activationWarning).toContainText('Rolled-up issues (At risk)')
-  await expect(activationWarning).toContainText('Recurring revenue engine')
-  await expect(activationWarning).toContainText('blocked')
+  // No Health tile, warning callout or detailed Progress card is drawn in the focused detail.
   await expect(activationCard.locator('[data-objective-health-tile]')).toHaveCount(0)
   await expect(activationCard.locator('[data-objective-progress-tile]')).toHaveCount(0)
-  expect((await activationWarning.boundingBox())!.width).toBeLessThan(480)
+  await expect(activationCard.locator('[data-objective-progress-card]')).toHaveCount(0)
+  await expect(activationCard.locator('[data-objective-health-callout]')).toHaveCount(0)
+  await expect(activationCard.locator('[data-objective-warning]')).toHaveCount(0)
 
-  // Static objective information leads the focused detail: description and key results come
-  // before the warning callout and the mapped initiatives below.
+  // Static objective information leads the focused detail, then the mapped initiatives.
   const staticInfo = activationCard.locator('[data-objective-static]')
   await expect(staticInfo).toBeVisible()
   await expect(staticInfo).toContainText('Signup completion 85%')
@@ -154,20 +182,22 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   const initiativeRow = list.locator('[data-inspector-initiative="init-revenue"]')
   await expect(initiativeRow).toHaveAttribute('data-inspector-initiative-stage', 'inProgress')
   await expect(initiativeRow).toContainText('In Progress')
+  await expect(initiativeRow.locator('[data-inspector-stage-badge]')).toHaveCSS('white-space', 'nowrap')
   await expect(initiativeRow).toContainText('Recurring revenue engine')
   await expect(initiativeRow).toContainText('Digital line of business')
   await expect(initiativeRow).toContainText(/\d+%/)
-  await expect(initiativeRow).toContainText(/\d+ issues? rolled up/)
+  await expect(initiativeRow).toContainText(/\d+ warnings?/)
   await expect(initiativeRow.getByRole('progressbar', { name: /Recurring revenue engine work progress/ })).toHaveAttribute(
     'aria-valuenow',
     /\d+/,
   )
   await expect(initiativeRow.locator('[data-card-id="init-revenue"]')).toBeVisible()
   // Clicking the row reveals the rolled-up issue detail, band origin and plain-English findings.
-  await initiativeRow.getByText(/\d+ issues? rolled up/).click()
+  await initiativeRow.getByText(/\d+ warnings?/).click()
   const rollup = initiativeRow.locator('[data-inspector-rollup]')
   await expect(rollup).toBeVisible()
-  await expect(rollup).toContainText('Issue rollup (1 of 11 done)')
+  await expect(rollup).toContainText('Issue rollup')
+  await expect(rollup).not.toContainText('1 of 11 done')
   await expect(rollup).toContainText('Program')
   await expect(rollup).toContainText('Digital line of business')
   // Findings name the specific issues with warnings and offer a direct link to each one's board.
@@ -181,6 +211,11 @@ test('objective cards carry the same health, progress and reasons as the rail', 
     'Split the pricing experiment framework',
   )
   await expect(rollup.locator('[data-inspector-issue-list]')).not.toContainText('1 card')
+  // The row count names the warning findings the expanded rollup shows: each specific issue plus
+  // each general finding.
+  const issueWarnings = await rollup.locator('[data-inspector-issue]').count()
+  const generalWarnings = await rollup.locator('[data-inspector-general-risks] > li').count()
+  await expect(initiativeRow).toContainText(`${issueWarnings + generalWarnings} warnings`)
   // Findings about the whole subtree keep their summary line.
   await expect(rollup.locator('[data-inspector-general-risks]')).toContainText(/Stale/)
   await initiativeRow.getByRole('button', { name: /Collapse rolled-up issues for Recurring revenue engine/ }).click()
@@ -193,6 +228,8 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   await expect(rail.locator('[data-objective-rail-item="obj-reliability"]')).toContainText('No coverage')
   await expect(reliability).toContainText('No initiative is mapped to this objective.')
   await expect(reliability.locator('[data-objective-health-tile]')).toHaveCount(0)
+  await expect(reliability.locator('[data-objective-progress-card]')).toHaveCount(0)
+  await expect(reliability.locator('[data-objective-progress-tile]')).toHaveCount(0)
   await expect(reliability.locator('[role="progressbar"]')).toHaveCount(0)
 })
 

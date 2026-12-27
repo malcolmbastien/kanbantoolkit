@@ -1352,11 +1352,10 @@ bar; a phone SHALL keep its top-bar **New** and **More**.
 ### Requirement: The board secondary bar never wraps
 
 The board's secondary bar SHALL stay on one row when a side drawer or a narrow board reduces its
-width. When the full controls do not fit, the **Detail** dial SHALL become the compact named
-button, and reading and design controls SHALL fall back to icons while keeping their tooltips and
-accessible names. The create buttons SHALL keep their visible words, and every action SHALL remain
-in the bar and reachable. Program, portfolio and short-wide secondary bars SHALL follow the same
-one-row rule.
+width. When full controls do not fit, a board with a **Detail** dial SHALL show it as the compact
+named button and fall back reading and design controls to icons with their tooltips and accessible
+names. Create buttons SHALL keep their words, and every action SHALL remain in the bar and
+reachable. Program, portfolio and short-wide bars SHALL follow the same one-row rule.
 
 #### Scenario: Opening the card drawer
 
@@ -1375,6 +1374,7 @@ one-row rule.
 
 - **WHEN** a drawer narrows a program or portfolio board
 - **THEN** its secondary bar also stays on one row with the actions that board permits
+- **AND** the portfolio bar draws no Detail control
 
 ### Requirement: The compact Detail button opens an anchored menu on wide windows
 
@@ -1956,9 +1956,9 @@ the meta top-level column names.
 
 On a wide window, a program board's secondary bar SHALL follow the team order: Detail and
 Connections first, then design actions, with **Save** and **Cancel** replacing them in edit mode.
-Where offered, **Edit objectives** precedes **Board settings**. A portfolio board SHALL order
-Detail, **Edit objectives** where offered and **Board settings**. Permissions and offers SHALL
-NOT change.
+Where offered, **Edit objectives** precedes **Board settings**. A portfolio board SHALL omit Detail
+and Connections, ordering **Edit objectives** where offered then **Board settings**. Permissions
+and offers SHALL NOT change.
 
 #### Scenario: A program board
 
@@ -1970,7 +1970,7 @@ NOT change.
 
 - **WHEN** a person opens a portfolio board on a wide window
 - **THEN** no Connections control is drawn
-- **AND** Detail precedes Edit objectives
+- **AND** no Detail control is drawn
 - **AND** Edit objectives precedes Board settings
 
 #### Scenario: Entering edit mode

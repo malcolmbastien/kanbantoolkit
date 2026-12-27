@@ -435,18 +435,19 @@ task-master list            # terminal 2
   is tight. A short-wide window keeps the same board actions in its one-row secondary bar; the
   phone top bar keeps **New** and **More**, including Board settings and Edit board. Appearance
   stays in the top bar among its right-hand actions, after Keyboard shortcuts where shown. The
-  secondary bar never wraps: when a side drawer narrows the board, Detail becomes a button and the
-  reading/design controls fall back to icons with their tooltips and names, while the create
-  buttons keep their words. The **Card** and **Initiative** create actions lead with a prominent
+  secondary bar never wraps: when a side drawer narrows the board, Detail (on a board that has the
+  dial) becomes a button and the reading/design controls fall back to icons with their tooltips and
+  names, while the create buttons keep their words. The **Card** and **Initiative** create actions lead with a prominent
   `14px` plus at a `2.5` stroke as the add cue; the words **Card** and **Initiative** name what is
   being added, with no separate subject glyph.
   Create and design actions share the same 24px height as Activity, Connections and Filters. A
   program board keeps the team secondary-bar order — Detail and
   Connections first, then design actions at the right. A portfolio board omits **Connections**
-  everywhere (bar, handheld actions and card drawer) and draws no connections between initiatives
-  — its focus is how they roll up to objectives — keeping Detail, **Edit objectives** where
-  offered, and **Board settings** in that order. That compact Detail button opens an
-  anchored popover menu on a wide window and the existing sheet on a phone. There is no bulk Archive done control on any board or
+  everywhere (bar, handheld actions and card drawer), draws no connections between initiatives,
+  and omits the **Detail** dial and its compact button on every width — its objective inspector has
+  one fixed reading — keeping **Edit objectives** where offered and **Board settings** in that
+  order. On team and program boards that compact Detail button opens an anchored popover menu on a
+  wide window and the existing sheet on a phone. There is no bulk Archive done control on any board or
   sheet: finished work files automatically or an item is archived/discarded from its own menu.
   When a card filter is active on a team board and the filter drawer is closed, a floating notice
   over the board reads **Filters active**, states how many cards are shown out of the board's live
@@ -590,9 +591,9 @@ task-master list            # terminal 2
   which one is open; the focused panel turns into plain field chrome showing only objective name,
   description and key results as editable fields (compact `max-w-*`), compact reorder/delete
   buttons and a per-card `details[data-objective-period-options]` disclosure for moving or copying
-  to another period. It does not render `ObjectiveWarning` or its callout, warning/progress
-  reading tiles, status pickers, mapping controls, mapped initiative details or initiative flows;
-  editing cards carry no Soft Tint + Cap header. There is no separate editor dialog or full-screen surface. Save commits
+  to another period. It does not render warning/progress reading tiles, status pickers, mapping
+  controls, mapped initiative details or initiative flows; editing cards carry no Soft Tint + Cap
+  header. There is no separate editor dialog or full-screen surface. Save commits
   periods/objectives/keyResults plus removed attribution edges, the Periods action is hidden while
   drafting, and switching boards while drafting is refused. Periods are managed in their own
   `PeriodsDialog`, opened from the secondary-bar **Periods** action beside **Edit objectives**
@@ -627,23 +628,28 @@ task-master list            # terminal 2
   selecting a rail item sets `selectedObjectiveId` and renders the single focused detail
   (`data-objective-id`, `data-objective-detail`, plus `data-objective-cap`) on the right
   (`lg:flex-row`, stacked below on narrow windows). The rail carries the objective's health and
-  progress reading; the focused detail does not repeat them as Health or Progress tiles. Static
-  objective information leads the focused detail — description and key results as inline
-  statements in `data-objective-static` — followed by `ObjectiveWarning` only when the row is
-  atRisk/watch: a compact `max-w-md` `data-objective-health-callout` naming serving initiatives and
-  their health-rule causes (no stored field backs the reading), and then the mapped initiatives
-  section **Mapped initiatives (N)** with the hint **Click any row to expand
-  rolled-up issues**, the `Map an initiative` picker and `data-objective-initiatives` /
+  progress reading; the focused detail does not repeat them as Health or Progress tiles and draws
+  no separate warning callout or detailed Progress card. Static objective information leads the
+  focused detail — description and key results as inline statements in
+  `data-objective-static` — followed directly by the mapped initiatives section **Mapped
+  initiatives (N)** with the hint **Click any row to expand rolled-up issues**, the `Map an
+  initiative` picker and `data-objective-initiatives` /
   `data-objective-initiative-list`: one row per mapped initiative in stage reading order
   (`inProgress`, `notStarted`, `backlog`, `done`, preserving mapped order within a stage) from
   `objectiveInitiativeRows`/`objectiveInitiativeStatus` in `src/domain/portfolio.ts` (pure,
   unit-tested). Each row (`data-inspector-initiative` with `data-inspector-initiative-stage`/
-  `-state`) shows its stage badge, title button carrying `data-card-id`, board origin icon + name,
-  bounded progress bar + percent, derived state (`N issues rolled up` in rose/amber for
-  risk/watch, `On schedule · 0 issues`, `Scheduled`, `In backlog`, `Unassigned`, or `Completed
-  <day>` for done) and assignee faces or an unassigned dash. Clicking the row or its chevron
-  expands `data-inspector-rollup`: **Issue rollup (done of total done)**, the band badge + board
-  origin, and `data-inspector-risks` from `initiativeWarningReading` (pure, unit-tested): specific
+  `-state`) shows its non-wrapping stage badge (`whitespace-nowrap`), title button carrying `data-card-id`, board origin icon + name,
+  bounded progress bar + percent, derived state (`N warnings` in rose/amber for risk/watch,
+  counting the specific warning issues plus general findings the page shows when expanded, `On
+  schedule`, `Scheduled`, `In backlog`, `Unassigned`, or `Completed <day>` for done)
+  and assignee faces or an unassigned dash. At `lg`+ widths the row is a CSS grid whose fixed
+  columns align across rows — chevron, stage badge, flexible title, board origin, progress bar,
+  percentage, status and avatar — with the origin, progress, percent, status and avatar marked
+  `data-inspector-origin`/`-progress`/`-percent`/`-status`/`-avatar`; narrow widths keep the
+  wrapping flex row. Clicking the row or its chevron
+  expands `data-inspector-rollup`: **Issue rollup** (with no done-of-total count beside the
+  heading), the band badge + board origin, and `data-inspector-risks` from
+  `initiativeWarningReading` (pure, unit-tested): specific
   issues named by health flags in `data-inspector-issue` rows (warning chips with rule labels and
   `title` from `why`, title button carrying `data-card-id` opening the item in its origin board's
   context, board name, and an **Open in board** button `data-open-in-board` calling `selectBoard`

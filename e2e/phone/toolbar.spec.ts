@@ -113,6 +113,16 @@ test('a program board follows the same rule', async ({ page }) => {
   expect(await smallTargets(page, { within: '[data-board-toolbar]' })).toEqual([])
 })
 
+test('a portfolio board omits the detail level', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openAtlas(page, 'b-strategy')
+  await expect(detail(page)).toHaveCount(0)
+  await expect(toolbar(page).locator('[data-detail-dial]')).toHaveCount(0)
+  const box = (await toolbar(page).boundingBox())!
+  expect(box.height).toBeLessThanOrEqual(56)
+  expect(await smallTargets(page, { within: '[data-board-toolbar]' })).toEqual([])
+})
+
 test('a wide window keeps the dial', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openAtlas(page)

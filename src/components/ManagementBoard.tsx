@@ -238,7 +238,7 @@ export function ManagementBoard({
           )}
           {handheld ? (
             <>
-              <DetailButton boardId={board.id} editMode={editMode} />
+              {!portfolio && <DetailButton boardId={board.id} editMode={editMode} />}
               {!portfolio && (
                 <>
                   <button
@@ -268,13 +268,14 @@ export function ManagementBoard({
           ) : (
             <>
               {!portfolio && barMode === 'full' && <ConnectionsLegend boardId={board.id} />}
-              {barMode === 'full' ? (
-                <DetailDial boardId={board.id} editMode={editMode} />
-              ) : (
-                <span className="inline-flex shrink-0">
-                  <DetailButton boardId={board.id} editMode={editMode} labelClassName={barMode === 'icons' ? 'hidden' : undefined} />
-                </span>
-              )}
+              {!portfolio &&
+                (barMode === 'full' ? (
+                  <DetailDial boardId={board.id} editMode={editMode} />
+                ) : (
+                  <span className="inline-flex shrink-0">
+                    <DetailButton boardId={board.id} editMode={editMode} labelClassName={barMode === 'icons' ? 'hidden' : undefined} />
+                  </span>
+                ))}
               {!portfolio && <ConnectionsToggle boardId={board.id} showLabel={barMode !== 'icons'} />}
               {objectiveActions}
               {!(portfolio && editingObjectives) && (

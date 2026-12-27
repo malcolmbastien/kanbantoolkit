@@ -645,17 +645,16 @@ opens.
 ### Requirement: Portfolio board uses a master-detail objective inspector
 
 Below the period summary, the selected period's objectives SHALL form a master-detail inspector
-with no Portfolio at a glance table. A left **Objectives** rail shows each objective at a uniform
-compact height with title, health pill, segmented stage progress bar and
-`percent% · done/total done` opposite a bordered **N Initiative(s)** pill, with no Mapped
-initiatives line. The right renders one focused detail panel; rail items focus their objective.
-Narrow windows stack rail above detail.
+with no Portfolio at a glance table. A left **Objectives** rail shows each objective uniformly
+with title, health pill, a full-width segmented stage bar, `percent% · done/total done` and a
+bordered initiative-count pill, without a Mapped initiatives line. The right renders one focused
+detail panel focused by rail selection. Narrow windows stack rail above detail.
 
 #### Scenario: Uniform objective rail
 
 - **WHEN** a portfolio period contains several objectives
 - **THEN** every rail item has the same compact height
-- **AND** each shows its objective title, health pill, full-width segmented stage progress bar, and `percent% · done/total done` opposite a bordered initiative count pill
+- **AND** each shows its objective title, health pill, full-width segmented stage progress bar and `percent% · done/total done` opposite a bordered initiative count pill
 - **AND** no rail item draws a Mapped initiatives line
 
 #### Scenario: No duplicate glance table
@@ -667,16 +666,16 @@ Narrow windows stack rail above detail.
 #### Scenario: Selecting an objective focuses its detail
 
 - **WHEN** a person selects a different objective in the rail
-- **THEN** the right detail panel shows only that objective's warning when present, key results and mapped initiatives
+- **THEN** the right detail panel shows only that objective's key results and mapped initiatives
 - **AND** the selected rail item is marked pressed
 
 ### Requirement: Focused objective detail lists mapped initiatives with expandable rollups
 
-The focused detail panel SHALL list every mapped initiative as its own row, ordered by stage
-(In Progress, Not Started, Backlog, Done) while keeping mapped order within a stage, with no
-separate status-group headings. Each row SHALL show its stage badge, title, board origin, bounded
-progress bar and percentage, derived status, and assignee faces or an unassigned mark; opening a
-row SHALL expand its issue rollup with specific warning issues and links.
+The focused detail panel SHALL list each mapped initiative as its own stage-ordered row (In
+Progress, Not Started, Backlog, Done; mapped order within a stage), with no status-group headings
+and aligned columns (badge, title, origin, bar, percentage, status, assignee) at wide widths. Each
+row shows its single-line badge, title, origin, bounded bar and percentage, derived status and
+assignee; opening it expands its issue rollup with specific warning issues and links.
 
 #### Scenario: Reading mapped initiatives across stages
 
@@ -685,10 +684,34 @@ row SHALL expand its issue rollup with specific warning issues and links.
 - **AND** no separate status-group headings are drawn
 - **AND** each row shows its stage badge, board origin, progress, derived status and assignee
 
+#### Scenario: Wide rows align their columns
+
+- **WHEN** an objective has several mapped initiatives on a wide window
+- **THEN** the stage badge, title, board origin, progress bar, percentage, status and avatar each start in the same column on every row
+- **AND** on a narrow window the facts wrap inside each row
+
+#### Scenario: Reading a row with health warnings
+
+- **WHEN** an initiative carries health warnings
+- **THEN** its row's derived status reads **N warnings** in the risk or watch tone
+- **AND** N matches the warning findings shown when the row expands: each specific warning issue plus each general finding
+
+#### Scenario: A quiet on-track initiative
+
+- **WHEN** an in-progress initiative carries no warnings
+- **THEN** its row's derived status reads **On schedule**
+- **AND** no **0 issues** count is printed
+
+#### Scenario: Stage badges stay on one line
+
+- **WHEN** a mapped initiative row draws its stage badge at any width
+- **THEN** the badge text does not wrap onto a second line
+
 #### Scenario: Expanding a rolled-up initiative
 
 - **WHEN** a person clicks an initiative row or its chevron
-- **THEN** the row expands showing **Issue rollup (done of total done)**, its band and board origin, and the specific issues named by health rules
+- **THEN** the row expands under the heading **Issue rollup** with its band and board origin and the specific issues named by health rules
+- **AND** no done-of-total count appears beside the **Issue rollup** heading
 - **AND** each specific issue shows its warning labels, a title link opening the issue, its board origin and an **Open in board** link
 - **AND** findings that name no specific issue stay as summary lines
 - **AND** clicking the row or chevron again collapses it
@@ -710,41 +733,40 @@ row SHALL expand its issue rollup with specific warning issues and links.
 - **THEN** that issue's item panel opens
 - **AND** choosing **Open in board** on that issue opens the board that holds it
 
-### Requirement: Objective rail shows the derived reading and focused detail keeps warnings
+### Requirement: Objective rail shows the derived reading and focused detail leads with static information
 
-The Objectives rail SHALL carry each objective's health pill, segmented progress bar,
-`percent% · done/total done` and initiative count. The focused objective detail SHALL lead with
-static information (description and inline Key Results), then the rolled-up warning callout when
-at Risk or Watch, then mapped initiatives. It SHALL NOT repeat Health or Progress tiles.
+The Objectives rail SHALL carry each objective's health pill, segmented stage progress bar
+(`done/in-progress/not-started/backlog`), `percent% · done/total done` and initiative count. The
+focused objective detail SHALL lead with static information (description and inline Key Results),
+then mapped initiatives; it SHALL NOT repeat Health or Progress cards or draw a warning callout.
 
 #### Scenario: Card reading matches the rail
 
 - **WHEN** a person selects an objective on a portfolio board
 - **THEN** its rail item shows its health level, segmented progress bar and `percent% · done/total done`
-- **AND** the focused detail draws no Health or Progress tiles
+- **AND** the focused detail draws no Health tile, detailed Progress card or warning callout
 
 #### Scenario: Static information leads the focused detail
 
 - **WHEN** a person reads a focused objective detail with description and key results
-- **THEN** the description and inline Key Results appear above the warning callout and mapped initiatives
-- **AND** the mapped initiatives section follows them
+- **THEN** the description and inline Key Results appear above the mapped initiatives
+- **AND** no Health tile, Progress card or warning callout sits between them and the mapped initiatives
 
 #### Scenario: At-risk work is explained on the card
 
 - **WHEN** an objective’s serving initiative raises a risk rule such as a blocked card below it
-- **THEN** its focused detail shows the rolled-up warning callout naming the initiative and that rule
-- **AND** the same reason is behind the rail item's At risk reading
+- **THEN** its rail item shows **At risk** and the mapped initiative row shows its warning count
+- **AND** expanding that row names the specific issue and warning rule behind it
 
 #### Scenario: An objective with no mapping
 
 - **WHEN** no initiative is mapped to an objective
 - **THEN** its rail item shows **No coverage** and **No mapped work**
-- **AND** its focused detail draws no Health or Progress tiles, warning callout or progress bar
+- **AND** its focused detail draws no Health tile, Progress card, warning callout or progress bar
 - **AND** it says that no initiative is mapped to it
 
 #### Scenario: An objective card is a mini dashboard
 
 - **WHEN** a person reads a selected objective's detail panel on a wide portfolio board
-- **THEN** the warning callout is compact rather than spanning the panel
-- **AND** no Health or Progress tiles are repeated from the rail
-- **AND** the static information leads, then the warning callout, then the mapped initiative rows and mapping picker
+- **THEN** the static information leads, then the mapped initiative rows and mapping picker
+- **AND** no Health tile, detailed Progress card or warning callout is drawn

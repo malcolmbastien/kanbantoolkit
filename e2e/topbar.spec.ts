@@ -184,10 +184,15 @@ test('edit mode reads edit mode on a centred badge and keeps the bar one row', a
 test('program and portfolio boards follow the team board secondary-bar order', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   const toolbar = page.locator('[data-board-toolbar]')
-  const ordered = async (names: string[]) => {
-    const detail = await toolbar.locator('[data-detail-dial]').boundingBox()
-    expect(detail, 'the Detail control is in the bar').not.toBeNull()
-    const xs = [detail!.x]
+  const ordered = async (names: string[], withDetail = true) => {
+    const xs: number[] = []
+    if (withDetail) {
+      const detail = await toolbar.locator('[data-detail-dial]').boundingBox()
+      expect(detail, 'the Detail control is in the bar').not.toBeNull()
+      xs.push(detail!.x)
+    } else {
+      await expect(toolbar.locator('[data-detail-dial]')).toHaveCount(0)
+    }
     for (const name of names) {
       const box = await toolbar.getByRole('button', { name, exact: true }).boundingBox()
       expect(box, `${name} is in the bar`).not.toBeNull()
@@ -208,7 +213,8 @@ test('program and portfolio boards follow the team board secondary-bar order', a
   await page.goto('/app?board=b-strategy')
   await expect(toolbar).toBeVisible()
   await expect(toolbar.getByRole('button', { name: 'Connections', exact: true })).toHaveCount(0)
-  expect(await ordered(['Edit objectives', 'Board settings']), 'portfolio keeps Detail and its design order').toBe(true)
+  await expect(toolbar.locator('[data-detail-dial]')).toHaveCount(0)
+  expect(await ordered(['Edit objectives', 'Board settings'], false), 'portfolio keeps its design order without Detail').toBe(true)
 })
 
 test('the secondary bar stays one row when the side drawer narrows the board', async ({ page }) => {
