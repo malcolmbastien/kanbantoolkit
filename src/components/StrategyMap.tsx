@@ -719,11 +719,11 @@ export function StrategyMap({
                             className={cn(
                               'flex flex-wrap items-center gap-x-2 gap-y-0.5 @[44rem]:grid @[44rem]:gap-x-3 @[56rem]:gap-x-1.5',
                               showIssueRowOrigins
-                                ? '@[44rem]:grid-cols-[12rem_minmax(0,1fr)_8rem] @[56rem]:grid-cols-[20rem_minmax(0,1fr)_8.5rem]'
-                                : '@[44rem]:grid-cols-[12rem_minmax(0,1fr)] @[56rem]:grid-cols-[20rem_minmax(0,1fr)]',
+                                ? '@[44rem]:grid-cols-[16rem_minmax(0,1fr)_8rem] @[56rem]:grid-cols-[24rem_minmax(0,1fr)_8.5rem]'
+                                : '@[44rem]:grid-cols-[16rem_minmax(0,1fr)] @[56rem]:grid-cols-[24rem_minmax(0,1fr)]',
                             )}
                           >
-                            <span className="flex min-w-0 flex-wrap items-center gap-1 @[44rem]:col-start-1 @[44rem]:row-start-1">
+                            <span className="flex min-w-0 flex-wrap items-center gap-1 @[44rem]:col-start-1 @[44rem]:row-start-1 @[44rem]:flex-nowrap">
                               {warnings.map((warning) => (
                                 <span
                                   key={warning.flag}

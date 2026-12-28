@@ -796,10 +796,10 @@ task-master list            # terminal 2
   only if it differs from the mapped initiative's origin; the shared board matching the mapped
   initiative is omitted and rows never repeat it. No done-of-total count or repeated band/board
   origin appears, and no separate Open in board action sits beside the issue title. The rollup is
-  an `@container`: from `@[44rem]` each issue row is a compact CSS grid (`12rem` warning column,
+  an `@container`: from `@[44rem]` each issue row is a compact CSS grid (`16rem` warning column,
   flexible title link and optional origin) so titles and origins align down the panel; from
-  `@[56rem]` the warning column widens to `20rem` so up to three warning chips stay on one compact
-  line. Below `@[44rem]` the row falls back to wrapping flex and the issue title wraps whole
+  `@[56rem]` the warning column widens to `24rem` so up to three warning chips stay on one compact
+  line whatever the platform's font metrics. Below `@[44rem]` the row falls back to wrapping flex and the issue title wraps whole
   instead of clipping in a fixed column. On the grid the title truncates with its full text
   in `title`; `min-h-5` controls and `space-y-0.5` lists keep the rows tight. The expanded card's own type is a step larger than the surrounding micro meta: the
   section headings and warning prose are body size (the **General warnings** heading is normal-case
