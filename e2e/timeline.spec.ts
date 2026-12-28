@@ -22,11 +22,12 @@ test('the label column carries the dates, and its focus control snaps the timeli
   await page.goto('/app?board=b-strategy&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
 
-  // The frozen column names the window, so a row whose bar is out of view is not a blank mystery.
+  // The frozen column shows the dates inline as editable fields, even when the bar is out of view.
   const revenue = page.locator('[data-timeline-label-id="init-revenue"]')
-  await expect(revenue).toContainText('Oct 1, 2026 – Mar 31, 2027')
+  await expect(revenue.locator('[data-timeline-inline-date-start]')).toHaveValue('2026-10-01')
+  await expect(revenue.locator('[data-timeline-inline-date-end]')).toHaveValue('2027-03-31')
   const margin = page.locator('[data-timeline-label-id="init-margin"]')
-  await expect(margin).toContainText('Jun 30')
+  await expect(margin.locator('[data-timeline-inline-date-end]')).not.toHaveValue('')
   await expect(page.locator('[data-timeline-edge-hint]')).toHaveCount(0)
 
   // This milestone is months to the right of the opening view. The row's subtle focus control
@@ -151,9 +152,6 @@ test('the timeline controls act without dismissing an open item panel', async ({
     .locator('[data-timeline-label-id="init-signup-redesign"]')
     .getByRole('button', { name: /^Signup redesign/ })
     .click()
-  const editor = page.locator('[data-timeline-date-editor]')
-  await expect(editor).toBeVisible()
-  await editor.locator('[data-timeline-date-open]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
 
@@ -207,17 +205,13 @@ test('a Team board timeline expands an initiative to its child cards, where thei
   await expect(child).toContainText('User Story')
   await expect(page.locator('[data-timeline-bar-id="st-invoice-numbering"]')).toBeVisible()
 
-  // A child row opens the inline date editor, where its target dates can be adjusted.
-  await child.getByRole('button', { name: /^Migrate invoice numbering/ }).click()
-  const editor = page.locator('[data-timeline-date-editor]')
-  await expect(editor).toContainText('Dates · Migrate invoice numbering')
-  // Widen the plan before moving its start forward; both valid edits reach the row.
-  await editor.locator('[data-timeline-date-end]').fill('2026-12-15')
-  await editor.locator('[data-timeline-date-start]').fill('2026-12-01')
-  await editor.locator('[data-timeline-date-save]').click()
-  await expect(editor).toHaveCount(0)
-  await expect(child).toContainText('Dec 15')
-  await expect(child).toContainText('Dec 1')
+  // A child row edits its target dates in the inline fields directly.
+  await child.locator('[data-timeline-inline-date-end]').fill('2026-12-15')
+  await child.locator('[data-timeline-inline-date-start]').fill('2026-12-01')
+  await expect(child.locator('[data-timeline-inline-date-start]')).toHaveValue('2026-12-01')
+  await expect(child.locator('[data-timeline-inline-date-end]')).toHaveValue('2026-12-15')
+  await expect(page.locator('[data-timeline-date-editor]')).toHaveCount(0)
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 
   // Collapsing the initiative hides the child rows again.
   await toggle.click()
@@ -277,7 +271,7 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   // the axis, even though the task's target end is a later day. A promise before that target is
   // called out; a promise on the target end is not.
   const redesign = page.locator('[data-timeline-label-id="init-signup-redesign"]')
-  await expect(redesign).toContainText(/due Nov 4/)
+  await expect(redesign.locator('[data-timeline-inline-date-due]')).toHaveValue('2026-11-04')
   await expect(redesign).toContainText('due before target')
   await expect(page.locator('[data-timeline-due-id="init-signup-redesign"]')).toHaveAttribute(
     'data-timeline-due-before-target',
@@ -311,10 +305,10 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   await page.locator('[data-timeline-group-toggle="init-revenue"]').click()
   await expect(selfserve).toBeVisible()
 
-  // A child row opens the inline date editor, not the whole drawer.
+  // A child row's title opens its drawer intentionally; dates edit inline on the row itself.
   await selfserve.getByRole('button', { name: /^Self-serve growth/ }).click()
-  await expect(page.locator('[data-timeline-date-editor]')).toContainText('Dates · Self-serve growth')
-  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  await expect(page.locator('[data-timeline-date-editor]')).toHaveCount(0)
 })
 
 test('an empty timeline paints its message above the weekend columns', async ({ page }) => {
@@ -543,7 +537,6 @@ test('undated descendants are listed in the tray and can be given dates there', 
     .locator('[data-timeline-label-id="init-audit"]')
     .getByRole('button', { name: 'Audit & compliance', exact: true })
     .click()
-  await page.locator('[data-timeline-date-editor] [data-timeline-date-open]').click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
   await expect(jump).toHaveText('2 undated')
   await jump.click()
@@ -560,10 +553,12 @@ test('undated descendants are listed in the tray and can be given dates there', 
   await expect(scimCard.locator('[data-timeline-undated-type]')).toContainText('Spike')
   await expect(scimCard.locator('[data-timeline-undated-parent]')).toContainText('Identity platform')
   await expect(scimCard.locator('[data-timeline-undated-status]')).toHaveText('In Progress')
-  await expect(tray.locator('[data-timeline-unscheduled-schedule="st-scim"]')).toBeVisible()
-  // The lane's undated work is highlighted and its first Schedule control takes focus.
+  // Inline date fields are visible on the undated row, with no Schedule button or popup.
+  await expect(scimCard.locator('[data-timeline-inline-date-start]')).toBeVisible()
+  await expect(tray.locator('[data-timeline-unscheduled-schedule]')).toHaveCount(0)
+  // The lane's undated work is highlighted and its first date field takes focus.
   await expect(tray.locator('[data-timeline-undated-highlight="true"]')).toHaveCount(2)
-  await expect(tray.locator('[data-timeline-unscheduled-schedule="st-identity-contract-v1"]')).toBeFocused()
+  await expect(contractCard.locator('[data-timeline-inline-date-start]')).toBeFocused()
 
   // Selecting one card moves the outline to that item alone, not the lane's link choice.
   await contractCard.getByRole('button', { name: 'Identity contract v1', exact: true }).click()
@@ -575,25 +570,13 @@ test('undated descendants are listed in the tray and can be given dates there', 
   await jump.click()
   await expect(tray.locator('[data-timeline-undated-highlight="true"]')).toHaveCount(2)
 
-  // Clicking Schedule opens the compact date editor, and clicking another Schedule switches
-  // straight to that item without opening the side drawer.
-  const inlineEditor = page.locator('[data-timeline-date-editor]')
-  await tray.locator('[data-timeline-unscheduled-schedule="st-identity-contract-v1"]').click()
-  await expect(inlineEditor).toBeVisible()
-  await expect(inlineEditor).toContainText('Identity contract v1')
+  // Scheduling an undated child through its inline fields gives it real dates, removes it from
+  // the tray and adds its row. No popup or drawer opens.
+  await scimCard.locator('[data-timeline-inline-date-end]').fill('2027-01-08')
+  await scimCard.locator('[data-timeline-inline-date-start]').fill('2027-01-04')
+  await tray.click({ position: { x: 5, y: 5 } })
+  await expect(page.locator('[data-timeline-date-editor]')).toHaveCount(0)
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
-  await tray.locator('[data-timeline-unscheduled-schedule="st-scim"]').click()
-  await expect(inlineEditor).toContainText('SCIM provisioning spike')
-  await expect(inlineEditor).toHaveCount(1)
-  await expect(tray.locator('[data-timeline-undated-highlight="true"]')).toHaveCount(1)
-  await expect(scimCard).toHaveAttribute('data-timeline-undated-highlight', 'true')
-
-  // Scheduling an undated child inline gives it real dates, removes it from the tray and adds
-  // its row.
-  await inlineEditor.locator('[data-timeline-date-end]').fill('2027-01-08')
-  await inlineEditor.locator('[data-timeline-date-start]').fill('2027-01-04')
-  await inlineEditor.locator('[data-timeline-date-save]').click()
-  await expect(inlineEditor).toHaveCount(0)
   await expect
     .poll(async () => storedItemDates(page, 'st-scim'))
     .toMatchObject({ start: '2027-01-04', end: '2027-01-08' })
@@ -612,7 +595,7 @@ test('undated descendants are listed in the tray and can be given dates there', 
   await expect(page.locator('[data-timeline-label-id="st-scim"]')).toBeVisible()
 })
 
-test('timeline entries open a compact inline date editor with no hover icons', async ({ page }) => {
+test('timeline rows edit dates inline without a popup', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   await page.locator('[data-timeline-group-toggle="init-billing"]').click()
@@ -621,77 +604,60 @@ test('timeline entries open a compact inline date editor with no hover icons', a
   await bar.scrollIntoViewIfNeeded()
   await bar.hover({ position: { x: 12, y: 18 } })
 
-  // The old hover actions and resize strips are gone.
+  // No hover actions, resize strips, or popup date editor are needed.
   await expect(page.locator('[data-timeline-link-handle]')).toHaveCount(0)
   await expect(page.locator('[data-timeline-edit-dates]')).toHaveCount(0)
   await expect(page.locator('[data-timeline-resize-handle]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-date-editor]')).toHaveCount(0)
 
-  await bar.click()
-  const editor = page.locator('[data-timeline-date-editor]')
-  await expect(editor).toBeVisible()
-  await expect(editor).toContainText('Dates · Migrate invoice numbering')
-  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
-  await expect(editor.locator('[data-timeline-date-start]')).toBeFocused()
-
-  // Invalid windows stay open with a reason; a valid save closes the editor.
+  const row = page.locator('[data-timeline-label-id="st-invoice-numbering"]')
+  const start = row.locator('[data-timeline-inline-date-start]')
+  const end = row.locator('[data-timeline-inline-date-end]')
+  const due = row.locator('[data-timeline-inline-date-due]')
+  await expect(start).toBeVisible()
   const initial = await storedItemDates(page, 'st-invoice-numbering')
-  await editor.locator('[data-timeline-date-start]').fill('2027-01-02')
-  await editor.locator('[data-timeline-date-save]').click()
-  await expect(editor.locator('[data-timeline-date-error]')).toContainText('Target start cannot be after target end.')
-  await expect(editor).toBeVisible()
-  await editor.locator('[data-timeline-date-start]').fill(initial.start!)
-  await editor.locator('[data-timeline-date-due]').fill('2027-01-15')
-  await editor.locator('[data-timeline-date-save]').click()
-  await expect(editor).toHaveCount(0)
+  await due.fill('2027-01-15')
   await expect
     .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
     .toMatchObject({ start: initial.start, end: initial.end, due: '2027-01-15' })
 
-  // Clicking outside closes it without acting on the timeline underneath.
-  await bar.click()
-  await expect(editor).toBeVisible()
-  await page.locator('[data-timeline-label-header]').click()
-  await expect(editor).toHaveCount(0)
-  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  // An invalid target window keeps the typed value, shows a reason and leaves stored dates alone.
+  await start.fill('2027-01-02')
+  await expect(row.locator('[data-timeline-date-error]')).toContainText('Target start cannot be after target end.')
+  await expect
+    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
+    .toMatchObject({ start: initial.start, end: initial.end, due: '2027-01-15' })
+  await start.fill(initial.start!)
 
-  // A click on another bar switches directly to that item's editor; Open details reaches the drawer.
-  await bar.click()
-  const otherBar = page.locator('[data-timeline-bar-id="st-payment-retries"]')
-  await otherBar.click()
-  await expect(editor).toContainText('Payment retries on soft decline')
-  await editor.locator('[data-timeline-date-open]').click()
-  await expect(editor).toHaveCount(0)
-  const panel = page.locator('[data-item-panel]')
-  await expect(panel).toBeVisible()
-  await expect(panel.getByLabel('Title')).toHaveValue('Payment retries on soft decline')
-  await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
-  await expect(page.locator('[data-timeline-link-picker]')).toHaveCount(0)
+  // A valid change saves immediately, with no drawer or popup.
+  const typedEnd = addIsoDays(initial.end!, 6)
+  await end.fill(typedEnd)
+  await start.fill(addIsoDays(initial.start!, 5))
+  await expect(row.locator('[data-timeline-date-error]')).toHaveCount(0)
+  await expect
+    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
+    .toMatchObject({ start: addIsoDays(initial.start!, 5), end: typedEnd, due: '2027-01-15' })
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-date-editor]')).toHaveCount(0)
 })
 
-test('a label row opens the inline date editor and Open details opens the drawer', async ({ page }) => {
+test('a label title opens the drawer intentionally while its date fields stay inline', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  const row = page.locator('[data-timeline-label-id="init-billing"]')
   const panel = page.locator('[data-item-panel]')
-  const editor = page.locator('[data-timeline-date-editor]')
 
-  // Clicking a label row — its title or its date line — opens the compact date editor.
-  const billing = page.locator('[data-timeline-label-id="init-billing"]')
-  await billing.getByRole('button', { name: 'Billing migration', exact: true }).click()
-  await expect(editor).toBeVisible()
-  await expect(editor).toContainText('Dates · Billing migration')
+  // Editing in place does not open the drawer.
+  await row.locator('[data-timeline-inline-date-start]').fill('2026-10-01')
   await expect(panel).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(editor).toHaveCount(0)
+  await expect(page.locator('[data-timeline-date-editor]')).toHaveCount(0)
 
-  await billing.locator('[data-timeline-label-dates]').click()
-  await expect(editor).toContainText('Dates · Billing migration')
-  await editor.locator('[data-timeline-date-open]').click()
-  await expect(editor).toHaveCount(0)
+  // The title is the intentional door to the full drawer.
+  await row.getByRole('button', { name: 'Billing migration', exact: true }).click()
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Billing migration')
 
-  // Pressing down on another label keeps the current drawer until the click lands; the click
-  // switches to that item's inline editor and closes the unrelated drawer.
+  // Pressing down on another label keeps the open drawer until the click lands.
   const trial = page
     .locator('[data-timeline-label-id="init-trial"]')
     .getByRole('button', { name: 'Trial experience', exact: true })
@@ -701,8 +667,7 @@ test('a label row opens the inline date editor and Open details opens the drawer
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Billing migration')
   await page.mouse.up()
-  await expect(panel).toHaveCount(0)
-  await expect(editor).toContainText('Dates · Trial experience')
+  await expect(panel.getByLabel('Title')).toHaveValue('Trial experience')
 })
 
 test('timeline marks are described, including the dashed rolled-up mark', async ({ page }) => {
@@ -740,7 +705,8 @@ test('a single-day target reads as its date in the row and tooltip', async ({ pa
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   const row = page.locator('[data-timeline-label-id="st-cost-attribution"]')
-  await expect(row).toContainText(/Team Nova · [A-Z][a-z]{2} \d+/)
+  await expect(row).toContainText('Team Nova')
+  await expect(row.locator('[data-timeline-inline-date-end]')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/)
   await expect(row).not.toContainText('Milestone')
   // The tooltip names the same day without jargon either.
   const marker = page.locator('[data-timeline-milestone-id="st-cost-attribution"]')
@@ -1034,7 +1000,7 @@ async function storedItemDates(page: Page, id: string): Promise<{ start?: string
   )
 }
 
-test('timeline bars cannot drag but open the inline date editor on click', async ({ page }) => {
+test('timeline bars stay undraggable and clicking one opens its drawer intentionally', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   await page.locator('[data-timeline-group-toggle="init-billing"]').click()
@@ -1048,7 +1014,7 @@ test('timeline bars cannot drag but open the inline date editor on click', async
   const dayPx = Number(await scroller.getAttribute('data-timeline-day-px'))
   const initial = await storedItemDates(page, 'st-invoice-numbering')
 
-  // Dragging a bar no longer moves or edits it.
+  // Dragging a bar does not move or edit it.
   const box = (await bar.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
@@ -1063,30 +1029,12 @@ test('timeline bars cannot drag but open the inline date editor on click', async
   await expect(page.locator('[data-timeline-link-handle]')).toHaveCount(0)
   await expect(page.locator('[data-timeline-edit-dates]')).toHaveCount(0)
 
-  // Clicking the bar opens the three-field inline editor; saving writes through the date seam.
+  // Clicking the bar is a deliberate door to the full drawer.
   await bar.click()
-  const editor = page.locator('[data-timeline-date-editor]')
-  await expect(editor).toBeVisible()
-  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
-  const typedStart = addIsoDays(initial.start!, 5)
-  const typedEnd = addIsoDays(initial.end!, 6)
-  await editor.locator('[data-timeline-date-end]').fill(typedEnd)
-  await editor.locator('[data-timeline-date-start]').fill(typedStart)
-  await editor.locator('[data-timeline-date-save]').click()
-  await expect(editor).toHaveCount(0)
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: typedStart, end: typedEnd, due: initial.due })
-
-  // The row's date line reopens the editor and Clear dates writes empty fields.
-  const row = page.locator('[data-timeline-label-id="st-invoice-numbering"]')
-  await row.locator('[data-timeline-label-dates]').click()
-  await expect(editor).toBeVisible()
-  await editor.locator('[data-timeline-date-clear]').click()
-  await expect(editor).toHaveCount(0)
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: undefined, end: undefined, due: undefined })
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  await expect(page.locator('[data-timeline-date-editor]')).toHaveCount(0)
 })
 
 test('a dependency line can be selected to read its detail without editing links', async ({ page }) => {

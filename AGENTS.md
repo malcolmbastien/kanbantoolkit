@@ -482,43 +482,33 @@ task-master list            # terminal 2
   layer, filters and saved views never write work; Phase 2 adds the write path. The frozen column
   keeps a card from repeating the board being read, shows a card's type and an initiative's
   kind, shows progress only on initiatives, counts dated, undated and archived work below an
-  initiative (or hidden dated rows when folded), and
-  leaves the child range in the tooltip; top-level initiative headings share the same left edge
-  whether or not they have expandable children; a subtle focus control on every row with a bar
-  centres that bar in the chart, with no floating edge pills; clicking anywhere on a label cell opens its
-  drawer except its own controls (a press on another label cell keeps the open drawer until the
-  click lands), and its undated count highlights that lane's items in the **Items with no dates**
-  tray (which lists wholly undated roots and every undated descendant with title, issue type,
-  parent, status and the same **Schedule** control even while folded), scrolls the first into view
-  and focuses its Schedule control; selecting an item's card moves the outline to that card alone.
-  A lane with one undated item selects and opens that card's drawer when its count is pressed; a
-  multi-item lane highlights its cards and dismisses any drawer showing another item. A
-  single-day target reads as its day without a **Milestone** label, and due-only stays **Due**.
-  Derived rows keep their explanation in the tooltip, not a visible "from children" note. Timeline
-  is offered on Team and Program boards only, not Portfolio.
-- **The timeline edits dates inline and keeps drag and link authoring off.** Clicking a bar,
-  milestone, due marker, label title/background/date line or undated **Schedule** control opens
-  an anchored `TimelineDateEditor` with **Target start**, **Target end**, **Due date**, **Save
-  dates**, **Clear dates** and **Open details**; read-only or locked items fall back to the side
-  drawer. Label date lines carry a dotted underline cue. Saving and clearing write through the validated
-  `timelineSchedule.ts` / `setSchedule` seam and close on success; invalid windows keep the editor
-  open with a reason. An outside press closes it without acting underneath, another Timeline date
-  trigger switches directly, and **Open details** hands off to the drawer. There are no hover
-  link/calendar actions, resize handles, drag scheduling, keyboard date nudging, bar selection,
-  undo/redo, cascade controls or link authoring. Dependency lines remain visible and selectable
-  for their detail, with no timeline edit action. A **Marks** legend
+  initiative (or hidden dated rows when folded), and leaves the child range in the tooltip.
+  A single-day target reads as its day without a **Milestone** label, and due-only stays **Due**.
+  Timeline is offered on Team and Program boards only, not Portfolio.
+- **The timeline edits dates inline on its rows and keeps drag and link authoring off.** Every
+  dated label row shows `TimelineInlineDates` controls for **Target start**, **Target end** and
+  **Due date**; same-row edits save immediately through the validated `timelineSchedule.ts` /
+  `setSchedule` seam, invalid windows show a reason and leave stored dates unchanged, and
+  read-only or locked fields are disabled. **Items with no dates** is a bottom Timeline section of
+  rows with the same fields, committing the row's changes together when focus leaves. No date
+  popup appears on the main Timeline; a narrow phone column keeps the compact `TimelineDateEditor`
+  sheet opened by tapping a bar. The side drawer opens deliberately from a label title, a
+  bar/marker click or an undated row title — never from editing a date field or clicking row
+  background. There are no hover link/calendar actions, resize handles, drag scheduling, keyboard
+  date nudging, bar selection, undo/redo, cascade controls or link authoring. Dependency lines
+  remain visible and selectable for their detail, with no timeline edit action. A **Marks** legend
   describes target windows, single-day targets, due dates and the dashed rolled-up-from-children
   mark; derived rows keep that explanation in their tooltip. The frozen column shows stage dots
   matching the Stage legend's fill and border, aligns top-level initiative headings whether or
   not they have expandable children, and offers a subtle focus control on every row with a bar
-  that centres it in the chart with no floating edge pills; clicking a label cell opens its inline date editor
-  except its own controls, pressing another label cell keeps the open drawer until the click
-  lands, and the undated count highlights that lane's items in the **Items with no dates** tray
+  that centres it in the chart with no floating edge pills; clicking a label title opens its
+  drawer while the date fields edit inline, pressing another label title keeps the open drawer
+  until the click lands, and the undated count highlights that lane's items in the **Items with no dates** section
   (which lists wholly undated roots and every undated descendant with title, issue type, parent,
-  status and a **Schedule** control even while folded), scrolls the first into view and focuses
-  its Schedule control; selecting an item's card moves the outline to that card alone. A lane
-  with one undated item selects and opens that card's drawer when its count is pressed; a
-  multi-item lane highlights its cards and dismisses any drawer showing another item. A
+  status and the same inline date fields even while folded), scrolls the first into view and
+  focuses its first date field; selecting an item's row moves the outline to that row alone. A lane
+  with one undated item selects and opens that row's drawer when its count is pressed; a
+  multi-item lane highlights its rows and dismisses any drawer showing another item. A
   single-day target reads as its day without a **Milestone** label, and due-only stays **Due**;
   derived rows keep their explanation in the tooltip, not a visible "from children" note. **Critical path and float are derived readings**:
   `timelineScheduling.ts` runs a pure forward/backward pass over target windows and wait-for links —

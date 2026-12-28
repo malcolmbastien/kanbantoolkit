@@ -647,18 +647,19 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   narrows dependency lines to overlapping dates. Dependencies with collapsed or off-screen
   endpoints simply leave the visible layer; there is no hidden-dependency control, notice or
   secondary menu.
-  Dates edit inline, without the whole side drawer: clicking a bar, milestone, due marker, or any
-  part of a label row (title, date line or background) opens a compact editor anchored beside it
-  with **Target start**, **Target end**, **Due date**, **Save dates**, **Clear dates** and **Open
-  details**. An undated item's **Schedule** button opens the same editor. Invalid windows stay open
-  with a reason; clicking outside closes it without acting on the board, and clicking another date
-  control switches straight to that item. **Open details** opens the full side drawer; dependencies
-  live on Relationships. There are no hover link or calendar icons, resize handles, drag
-  scheduling, keyboard date nudging, selection, undo/redo, cascade or link authoring on the chart.
-  Dependency lines remain visible and selectable for their detail, while editing a link stays in
-  the drawer. A label's group chevron, reorder buttons and undated count keep their own actions;
-  pressing another label cell keeps an open drawer until the click lands. Date lines carry a dotted
-  underline cue. **Critical path**
+  Dates edit inline on every Timeline row: each dated label row shows **Target start**, **Target
+  end** and **Due date** fields directly, and valid changes save at once. Invalid windows show a
+  reason and leave stored dates unchanged. On a narrow phone column dates keep the compact date
+  sheet opened by tapping a bar. The side drawer opens deliberately from an item's title, a
+  bar or marker click, or an undated row title — not from editing date fields or clicking row
+  background. **Items with no dates** is a bottom Timeline section of rows with type, parent,
+  status and the same inline date fields; those fields commit together when focus leaves, so a
+  plan can be completed before the row moves onto the chart. There are no hover link or calendar
+  icons, resize handles, drag scheduling, keyboard date nudging, selection, undo/redo, cascade or
+  link authoring on the chart. Dependency lines remain visible and selectable for their detail,
+  while editing a link stays in the drawer. A label's group chevron, reorder buttons and undated
+  count keep their own actions; pressing another label title keeps an open drawer until the click
+  lands. **Critical path**
   highlights the controlling chain in rose and draws dashed float on non-critical bars, with a
   legend and a notice when missing dates leave a link out. **Exclude weekends from scheduling**
   counts working days in the critical-path reading without hiding the calendar columns. **Copy
@@ -675,15 +676,15 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   written onto the initiative, and the row itself does not repeat "from children". A heading counts
   its dated, undated and archived descendants — or hidden dated rows while folded — so the rows on
   the chart and the drawer's breakdown reconcile. Pressing the undated count highlights that lane's
-  items in the **Items with no dates** tray, scrolls the first into view and focuses its
-  **Schedule** control; each compact card names its issue type, parent and status, and selecting a
-  card moves the outline to that card alone and opens its drawer. A lane with one undated item
-  selects it and opens its drawer from the count link; a multi-item lane highlights its cards and
-  dismisses any drawer showing an unrelated item. The tray lists wholly undated roots and every
-  undated descendant — its **Schedule** button opens the inline date editor — so undated work can
-  be placed without opening the chart. On a **Team** board every initiative with work below has an
-  expand control as well: it starts folded, and expanding shows its dated child cards and nested
-  initiatives on indented rows — opening one opens its panel, where its dates are edited.
+  rows in the **Items with no dates** section, scrolls the first into view and focuses its first
+  date field; each row names its issue type, parent and status, shows the inline date fields, and
+  opens its drawer from the title. A lane with one undated item selects it and opens its drawer
+  from the count link; a multi-item lane highlights its rows and dismisses any drawer showing an
+  unrelated item. The section lists wholly undated roots and every undated descendant with inline
+  date fields, so undated work can be placed without opening the chart. On a **Team** board every
+  initiative with work below has an expand control as well: it starts folded, and expanding shows
+  its dated child cards and nested initiatives on indented rows — their dates are edited inline on
+  the row, and the title opens the panel.
 - **Planning** — on a team or program board, how the board's initiatives have actually been
   delivered and when its open ones are likely to finish. Commitment is the first leaf leaving
   Backlog and delivery is when the last leaf reaches Done; archived completed initiatives stay in

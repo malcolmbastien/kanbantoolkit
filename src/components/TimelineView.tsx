@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CalendarDays, ChartNoAxesGantt, ChevronDown, ChevronRight, ChevronUp, ChevronsDown, ChevronsRight, Copy, Download, GripVertical, LocateFixed, Search, SlidersHorizontal, X } from 'lucide-react'
 import { VocabularyMark } from './TypeIcon'
 import { PersonAvatar } from './PersonAvatar'
 import { TimelineDateEditor, type DateEditorAnchor } from './TimelineDateEditor'
+import { TimelineInlineDates } from './TimelineInlineDates'
 import { boardInitiatives, initiativeTypeId, isPortfolio, portfolioInitiatives } from '@/domain/board'
 import { initiativeHealth } from '@/domain/health'
 import { issueTypeIconKey } from '@/domain/typeIcons'
@@ -60,6 +61,7 @@ import { chipColors, STAGE_BAR, stageChip, VOCABULARY_PALETTE } from '@/lib/colo
 import { cn } from '@/lib/utils'
 import { parseTimelineSavedViews, sameTimelineReading, TIMELINE_VIEWS_STORAGE_KEY, type TimelineSavedView } from '@/domain/timelineSavedView'
 import { timelineScheduling } from '@/domain/timelineScheduling'
+import type { SchedulePatch } from '@/domain/timelineSchedule'
 import { timelineCsv } from '@/domain/timelineExport'
 import { downloadText } from '@/lib/download'
 import { appBaseUrl } from '@/lib/shareView'
@@ -77,7 +79,7 @@ const PEOPLE_MIN_PX = 140
 /** The room a milestone's label and faces need; near the axis end the label flips to its left. */
 const MILESTONE_LABEL_PX = 260
 /** The height of one row — the bar's band, and the label beside it. */
-const ROW_PX = 56
+const ROW_PX = 92
 /** The horizontal step between a parent's name and a child's, used by both indentation and guides. */
 const TREE_STEP = 14
 /** The centre of a child's status dot at a depth; the branch ends here. */
@@ -85,7 +87,7 @@ const childDotX = (depth: number): number => 33 + depth * TREE_STEP
 /** The vertical guide that enters a depth; it descends from the parent's dot. */
 const trunkX = (level: number): number => (level === 1 ? 34 : 33 + (level - 1) * TREE_STEP)
 /** The initiative column: every row's own name, frozen while the axis scrolls under it. */
-const LABEL_PX = 360
+const LABEL_PX = 420
 /**
  * The same column in a narrow window: the name on up to two lines and its percentage. At 280 it would
  * leave a phone's chart under a hundred pixels; the dates it gives up are the bar's own to say.
@@ -223,8 +225,10 @@ function TimelineLabelRow({
   people,
   percent,
   nextDepth,
-  onEditDates,
+  onOpen,
   onToggle,
+  editable,
+  onSaveDates,
   narrow = false,
   columns,
   viewedBoardName,
@@ -238,16 +242,15 @@ function TimelineLabelRow({
   percent?: number
   /** The depth of the next row, so a tree trunk knows whether it continues. */
   nextDepth?: number
-  onEditDates?: (id: string, anchor: HTMLElement) => void
+  onOpen: (id: string) => void
   onToggle: (id: string) => void
-  /** Takes the reader to this lane's undated work in the tray, highlights it and focuses Schedule. */
+  editable: boolean
+  onSaveDates: (id: string, patch: SchedulePatch) => boolean
+  /** Takes the reader to this lane's undated work in the tray, highlights it and focuses its first date field. */
   onShowUndated?: (groupId: string) => void
   /** Scrolls the axis so this row's bar sits in the middle of the visible chart. */
   onFocusBar?: (id: string) => void
-  /**
-   * A narrow window's column: the name on up to two lines, and nothing under it. The dates and the
-   * state are the bar's to show and the panel's to say; the whole row still opens the item.
-   */
+  /** A narrow window's column keeps only the name and share; dates edit in the compact sheet there. */
   narrow?: boolean
   /** Which optional frozen-column facts are shown beside the name. */
   columns: ReadonlySet<TimelineColumn>
@@ -261,6 +264,7 @@ function TimelineLabelRow({
     onDragStart: (event: ReactPointerEvent<HTMLElement>) => void
   }
 }) {
+  const [dateError, setDateError] = useState<string | null>(null)
   const name = narrow ? 'block line-clamp-2 [overflow-wrap:anywhere]' : 'block truncate'
   const shown = row.bar ? barDates(row.bar) : 'No target dates'
   const who = people.map((person) => person.name).join(', ')
@@ -279,12 +283,6 @@ function TimelineLabelRow({
   ]
     .filter(Boolean)
     .join(' \u00b7 ')
-  const openCell = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (row.entry.isGroup) return
-    const target = event.target as HTMLElement | null
-    if (target?.closest('button, a, input, select, textarea, summary')) return
-    onEditDates?.(row.entry.id, event.currentTarget)
-  }
   const dot = STAGE_BAR[row.entry.bucket]
   const synthetic = row.entry.isGroup === true
   const showDates = columns.has('dates')
@@ -333,6 +331,11 @@ function TimelineLabelRow({
           return { level, x: trunkX(level), continues: nextDepth !== undefined && nextDepth >= level }
         })
       : []
+  const dates = {
+    targetStartDate: row.entry.targetStartDate,
+    targetEndDate: row.entry.targetEndDate,
+    dueDate: row.entry.dueDate,
+  }
 
   if (row.header) {
     const expandable = Boolean(group && group.below > 0)
@@ -361,10 +364,9 @@ function TimelineLabelRow({
         data-timeline-group-id={row.groupId}
         data-timeline-label-id={row.entry.id}
         title={title}
-        onClick={openCell}
         className={cn(
           'relative flex items-center gap-1.5 border-b border-slate-200 pr-2',
-          synthetic ? 'bg-slate-100' : 'cursor-pointer bg-slate-50',
+          synthetic ? 'bg-slate-100' : 'bg-slate-50',
         )}
         style={{ height: ROW_PX, paddingLeft: 30 }}
       >
@@ -395,42 +397,46 @@ function TimelineLabelRow({
             style={{ background: dot.background, borderColor: dot.border }}
           />
         )}
-        {synthetic ? (
-          <span className={cn('min-w-0 flex-1 text-left', narrow && 'flex flex-col justify-center self-stretch')}>
-            <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800')}>{row.entry.title}</span>
-            {!narrow && <span className="block truncate text-micro leading-tight text-slate-500">{syntheticNotes}</span>}
-          </span>
-        ) : (
-          <>
-            <div className={cn('min-w-0 flex-1 text-left', narrow && 'flex flex-col justify-center self-stretch')}>
-              <button
-                type="button"
-                onClick={(event) => onEditDates?.(row.entry.id, event.currentTarget)}
-                className="block max-w-full text-left"
-              >
-                <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700')}>
-                  {row.entry.title}
-                </span>
-              </button>
-              {!narrow && (
-                <>
-                  {(showDates || boardName) && (
-                    <button
-                      type="button"
-                      data-timeline-label-dates
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        onEditDates?.(row.entry.id, event.currentTarget)
-                      }}
-                      title="Edit dates"
-                      className="block max-w-full truncate text-left text-micro leading-tight text-slate-500 underline decoration-slate-300 decoration-dotted underline-offset-2 hover:text-indigo-700 hover:decoration-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
-                    >
-                      {boardName}
-                      {boardName && showDates ? ' \u00b7 ' : ''}
-                      {showDates ? shown : ''}
-                    </button>
-                  )}
-                  {(showStatus || headerKind || workSegments.length > 0 || early) && (
+        <div className={cn('flex min-w-0 flex-1 flex-col justify-center gap-0.5', narrow && 'self-stretch')}>
+          {synthetic ? (
+            <>
+              <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800')}>{row.entry.title}</span>
+              {!narrow && <span className="block truncate text-micro leading-tight text-slate-500">{syntheticNotes}</span>}
+            </>
+          ) : (
+            <>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onOpen(row.entry.id)}
+                  title="Open details"
+                  className="min-w-0 max-w-full text-left"
+                >
+                  <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700')}>
+                    {row.entry.title}
+                  </span>
+                </button>
+                {!narrow && share}
+                {focusControl}
+              </div>
+              {narrow && share}
+              {!narrow && showDates && (
+                <TimelineInlineDates
+                  itemId={row.entry.id}
+                  itemTitle={row.entry.title}
+                  dates={dates}
+                  editable={editable}
+                  onSave={onSaveDates}
+                  onError={setDateError}
+                />
+              )}
+              {!narrow &&
+                (dateError ? (
+                  <span role="alert" data-timeline-date-error className="block truncate text-micro font-medium leading-tight text-rose-700">
+                    {dateError}
+                  </span>
+                ) : (
+                  (showStatus || headerKind || workSegments.length > 0 || early || boardName) && (
                     <span className="flex min-w-0 items-center gap-1 text-micro leading-tight text-slate-500">
                       <span className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
                         {showStatus && <span className="shrink-0">{STAGE_LABELS[row.entry.bucket]}</span>}
@@ -440,16 +446,22 @@ function TimelineLabelRow({
                             <span data-timeline-label-kind className="shrink-0">{headerKind}</span>
                           </>
                         )}
+                        {boardName && (
+                          <>
+                            {(showStatus || headerKind) && <span aria-hidden>·</span>}
+                            <span className="truncate">{boardName}</span>
+                          </>
+                        )}
                         {workSegments.length > 0 ? (
                           workSegments.map((segment, index) => (
                             <span key={segment.key} className="inline-flex shrink-0 items-center gap-1">
-                              {(showStatus || headerKind || index > 0) && <span aria-hidden>·</span>}
+                              {(showStatus || headerKind || boardName || index > 0) && <span aria-hidden>·</span>}
                               {segment.action ? (
                                 <button
                                   type="button"
                                   data-timeline-undated-jump={row.groupId}
                                   onClick={() => onShowUndated?.(row.groupId ?? row.entry.id)}
-                                  title="Show undated work and its Schedule controls"
+                                  title="Show undated work and its date fields"
                                   className="rounded px-0.5 text-indigo-700 underline decoration-dotted underline-offset-2 hover:bg-indigo-50 hover:text-indigo-900"
                                 >
                                   {segment.text}
@@ -460,20 +472,16 @@ function TimelineLabelRow({
                             </span>
                           ))
                         ) : (
-                          !showStatus && !headerKind && <span>No work below</span>
+                          !showStatus && !headerKind && !boardName && <span>No work below</span>
                         )}
                       </span>
                       {early && <span className="shrink-0 font-medium text-amber-700">due before target</span>}
                     </span>
-                  )}
-                </>
-              )}
-              {narrow && share}
-            </div>
-            {!narrow && share}
-            {focusControl}
-          </>
-        )}
+                  )
+                ))}
+            </>
+          )}
+        </div>
       </div>
     )
   }
@@ -482,19 +490,16 @@ function TimelineLabelRow({
   const fragmentNotes = [
     showStatus ? STAGE_LABELS[row.entry.bucket] : '',
     showType ? (row.entry.itemKind === 'initiative' ? row.entry.kindName : row.entry.typeName) ?? '' : '',
+    boardName,
     showOwner ? who : '',
   ].filter(Boolean)
   const notes = fragmentNotes.join(' \u00b7 ')
-  const dateLine = [boardName, showDates ? shown : ''].filter(Boolean).join(' \u00b7 ')
   return (
     <div
       data-timeline-label-id={row.entry.id}
       data-timeline-child={row.entry.itemKind}
       title={title}
-      onClick={openCell}
-      className={cn(
-        'relative flex cursor-pointer items-center gap-1.5 border-b border-slate-100 pr-2',
-      )}
+      className="relative flex items-center gap-1.5 border-b border-slate-100 pr-2"
       style={{ height: ROW_PX, paddingLeft: indent }}
     >
       {ancestors.map(({ level, x, continues }) => (
@@ -528,51 +533,53 @@ function TimelineLabelRow({
         )}
         style={{ background: dot.background, borderColor: dot.border }}
       />
-      <div className={cn('min-w-0 flex-1 text-left', narrow && 'flex flex-col justify-center self-stretch')}>
-        <button
-          type="button"
-          onClick={(event) => onEditDates?.(row.entry.id, event.currentTarget)}
-          onKeyDown={(event) => {
-            if (!reorder || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
-            event.preventDefault()
-            if (event.key === 'ArrowUp' && reorder.canMoveUp) reorder.onMove(-1)
-            else if (event.key === 'ArrowDown' && reorder.canMoveDown) reorder.onMove(1)
-          }}
-          aria-keyshortcuts={reorder ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
-          className="block max-w-full text-left"
-        >
-          <span className={cn(name, 'text-meta font-medium leading-tight text-slate-800 hover:text-indigo-700')}>
-            {row.entry.title}
-          </span>
-        </button>
-        {!narrow && (
-          <>
-            {dateLine && (
-              <button
-                type="button"
-                data-timeline-label-dates
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onEditDates?.(row.entry.id, event.currentTarget)
-                }}
-                title="Edit dates"
-                className="block max-w-full truncate text-left text-micro leading-tight text-slate-500 underline decoration-slate-300 decoration-dotted underline-offset-2 hover:text-indigo-700 hover:decoration-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
-              >
-                {dateLine}
-              </button>
-            )}
-            {(notes || early) && (
+      <div className={cn('flex min-w-0 flex-1 flex-col justify-center gap-0.5', narrow && 'self-stretch')}>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onOpen(row.entry.id)}
+            title="Open details"
+            onKeyDown={(event) => {
+              if (!reorder || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+              event.preventDefault()
+              if (event.key === 'ArrowUp' && reorder.canMoveUp) reorder.onMove(-1)
+              else if (event.key === 'ArrowDown' && reorder.canMoveDown) reorder.onMove(1)
+            }}
+            aria-keyshortcuts={reorder ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+            className="min-w-0 flex-1 text-left"
+          >
+            <span className={cn(name, 'text-meta font-medium leading-tight text-slate-800 hover:text-indigo-700')}>
+              {row.entry.title}
+            </span>
+          </button>
+          {!narrow && share}
+          {focusControl}
+        </div>
+        {narrow && row.entry.itemKind === 'initiative' && share}
+        {!narrow && showDates && (
+          <TimelineInlineDates
+            itemId={row.entry.id}
+            itemTitle={row.entry.title}
+            dates={dates}
+            editable={editable}
+            onSave={onSaveDates}
+            onError={setDateError}
+          />
+        )}
+        {!narrow &&
+          (dateError ? (
+            <span role="alert" data-timeline-date-error className="block truncate text-micro font-medium leading-tight text-rose-700">
+              {dateError}
+            </span>
+          ) : (
+            (notes || early) && (
               <span className="flex min-w-0 items-center gap-1 text-micro leading-tight text-slate-500">
                 {notes && <span className="min-w-0 truncate">{notes}</span>}
                 {early && <span className="shrink-0 font-medium text-amber-700">due before target</span>}
               </span>
-            )}
-          </>
-        )}
-        {narrow && row.entry.itemKind === 'initiative' && share}
+            )
+          ))}
       </div>
-      {!narrow && share}
-      {focusControl}
       {reorder && (
         <span data-timeline-reorder={row.entry.id} className="flex shrink-0 items-center gap-0.5">
           {!narrow && (
@@ -751,6 +758,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const [linkCopied, setLinkCopied] = useState(false)
   const [undatedHighlight, setUndatedHighlight] = useState<{ kind: 'group' | 'item'; id: string } | null>(null)
   const [dateEditor, setDateEditor] = useState<{ id: string; anchor: DateEditorAnchor } | null>(null)
+  const [undatedDateError, setUndatedDateError] = useState<{ id: string; message: string } | null>(null)
   const viewsPanelRef = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const trayRef = useRef<HTMLDivElement>(null)
@@ -759,6 +767,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
     setSelectedDependencyId(null)
     setUndatedHighlight(null)
     setDateEditor(null)
+    setUndatedDateError(null)
   }, [boardId])
   const groupBoard = useRef(boardId)
   useEffect(() => {
@@ -1195,9 +1204,12 @@ export function TimelineView({ boardId }: { boardId: string }) {
     const target = scoped[0] ?? tray
     target.scrollIntoView({ behavior: 'smooth', block: 'center' })
     const focusRoot = scoped[0] ?? tray
-    // After a drawer closes its return-focus cleanup runs; restore focus to Schedule after it.
+    // After a drawer closes its return-focus cleanup runs; restore focus to the first date field.
     window.setTimeout(() => {
-      focusRoot.querySelector<HTMLButtonElement>('[data-timeline-unscheduled-schedule]')?.focus({ preventScroll: true })
+      const focus =
+        focusRoot.querySelector<HTMLElement>('[data-timeline-inline-date-start]:not(:disabled)') ??
+        focusRoot.querySelector<HTMLElement>('button')
+      focus?.focus({ preventScroll: true })
     }, 0)
   }
 
@@ -1208,7 +1220,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
     return !heldByOther(locks, id)
   }
 
-  /** A compact date editor anchored to the bar, marker, date line or Schedule control clicked. */
+  const saveDates = (id: string, patch: SchedulePatch) => setSchedule([{ id, patch }])
+
+  /** A compact date editor anchored to the bar or marker clicked on a phone. */
   const openDateEditor = (id: string, anchorEl: HTMLElement | null) => {
     if (!anchorEl) return
     if (!canEditItem(id)) {
@@ -2090,8 +2104,10 @@ export function TimelineView({ boardId }: { boardId: string }) {
                       people={peopleByBar.get(row.entry.id) ?? []}
                       percent={model.rollup.get(row.entry.id)?.percent}
                       nextDepth={labelRows[index + 1]?.depth}
-                      onEditDates={openDateEditor}
+                      onOpen={openItem}
                       onToggle={toggleGroup}
+                      editable={canEditItem(row.entry.id)}
+                      onSaveDates={saveDates}
                       narrow={phone}
                       columns={columnSet}
                       viewedBoardName={board?.name}
@@ -2359,7 +2375,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                             data-timeline-bar-due-before-target={bar.dueBeforeTarget ? 'true' : 'false'}
                             data-timeline-critical={critical ? 'true' : undefined}
                             {...grouped}
-                            onClick={(event) => openDateEditor(bar.id, event.currentTarget)}
+                            onClick={(event) => (phone ? openDateEditor(bar.id, event.currentTarget) : openItem(bar.id))}
                             title={label}
                             className={cn(
                               'flex h-full w-full items-center overflow-hidden rounded-md border px-1.5 text-left transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
@@ -2418,7 +2434,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                                 'data-timeline-due-before-target': bar.dueBeforeTarget ? 'true' : 'false',
                               }
                             : {})}
-                          onClick={(event) => openDateEditor(bar.id, event.currentTarget)}
+                          onClick={(event) => (phone ? openDateEditor(bar.id, event.currentTarget) : openItem(bar.id))}
                           title={label}
                           // Under a finger the mark is 10 px: the button reaches 12 px either side of
                           // the day so there is a 24 px target, and the mark stays where it was.
@@ -2493,7 +2509,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         data-timeline-critical={critical ? 'true' : undefined}
                         title={`Due ${due}${bar.dueBeforeTarget ? ' — before the target date' : ''}`}
                         aria-label={`${bar.title} due ${due}${bar.dueBeforeTarget ? ' — before the target date' : ''}`}
-                        onClick={(event) => openDateEditor(bar.id, event.currentTarget)}
+                        onClick={(event) => (phone ? openDateEditor(bar.id, event.currentTarget) : openItem(bar.id))}
                         className={cn(
                           'absolute z-10 grid h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 pointer-coarse:h-6 pointer-coarse:w-6',
                           critical && 'ring-2 ring-rose-600',
@@ -2549,17 +2565,19 @@ export function TimelineView({ boardId }: { boardId: string }) {
               </div>
             </div>
 
-            {/* The items-with-no-dates tray — a place, not a position: work with no target or due
-                date is never invented onto the axis. It lists undated roots and the undated
-                descendants a swimlane counts, each with type, parent, status and Schedule. */}
+            {/* The items-with-no-dates section — a place, not a position: work with no target or
+                due date is never invented onto the axis, but its dates edit inline with the rows. */}
             {undatedEntries.length > 0 && (
               <div
                 ref={trayRef}
                 data-timeline-undated-tray
-                className="mt-3 rounded-lg border border-slate-200 bg-surface p-3 shadow-sm"
+                data-dense
+                className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-surface shadow-sm"
               >
-                <div className="text-meta font-semibold uppercase tracking-wide text-slate-600">Items with no dates</div>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
+                  Items with no dates
+                </div>
+                <div className="divide-y divide-slate-100">
                   {undatedEntries.map((u) => {
                     const item = model.itemsById.get(u.id)
                     if (!item) return null
@@ -2575,12 +2593,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         : undatedHighlight?.kind === 'group'
                           ? undatedGroupOf.get(u.id) === undatedHighlight.id
                           : false
-                    const openCard = (event: ReactMouseEvent<HTMLDivElement>) => {
-                      const target = event.target as HTMLElement | null
-                      if (target?.closest('button, a, input, select, textarea')) return
-                      selectCard()
-                      openItem(item.id)
-                    }
+                    const rowError = undatedDateError?.id === item.id ? undatedDateError.message : null
                     return (
                       <div
                         key={u.id}
@@ -2588,57 +2601,70 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         data-timeline-undated-group={undatedGroupOf.get(u.id)}
                         data-timeline-undated-highlight={highlighted ? 'true' : undefined}
                         onPointerDown={selectCard}
-                        onClick={openCard}
                         className={cn(
-                          'flex w-72 max-w-full shrink-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-slate-200 bg-surface p-2.5 transition hover:border-slate-300',
-                          highlighted && 'border-indigo-300 ring-2 ring-indigo-400 ring-offset-2',
+                          'flex flex-col gap-2 px-3 py-2 transition sm:flex-row sm:items-start sm:justify-between',
+                          highlighted && 'bg-indigo-50/60 ring-2 ring-inset ring-indigo-400',
                         )}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            selectCard()
-                            openItem(item.id)
-                          }}
-                          className="tap block w-full truncate text-left text-meta font-semibold text-slate-800 hover:text-indigo-700"
-                        >
-                          {item.title}
-                        </button>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
-                          <span data-timeline-undated-type className="inline-flex min-w-0 items-center gap-1">
-                            <VocabularyMark icon={issueTypeIconKey(type)} color={type.color} size={12} swatch="type" />
-                            <span className="truncate">{type.name}</span>
-                          </span>
-                          <span aria-hidden className="text-slate-300">
-                            ·
-                          </span>
-                          <span data-timeline-undated-parent className="inline-flex min-w-0 items-center gap-1" title={parentTitle}>
-                            <span className="shrink-0 text-slate-500">Parent</span>
-                            <span className="max-w-[11rem] truncate text-slate-700">{parentTitle ?? 'None'}</span>
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            data-timeline-undated-status
-                            className={cn('rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(roll.bucket))}
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              selectCard()
+                              openItem(item.id)
+                            }}
+                            title="Open details"
+                            className="block min-h-6 max-w-full truncate text-left text-meta font-semibold text-slate-800 hover:text-indigo-700"
                           >
-                            {STAGE_LABELS[roll.bucket]}
-                          </span>
-                          {canEditItem(item.id) && (
-                            <button
-                              type="button"
-                              data-timeline-unscheduled-schedule={item.id}
-                              aria-label={`Schedule ${item.title}`}
-                              title="Edit dates"
-                              onClick={(event) => {
-                                selectCard()
-                                openDateEditor(item.id, event.currentTarget)
-                              }}
-                              className="tap inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                            {item.title}
+                          </button>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
+                            <span data-timeline-undated-type className="inline-flex min-w-0 items-center gap-1">
+                              <VocabularyMark icon={issueTypeIconKey(type)} color={type.color} size={12} swatch="type" />
+                              <span className="truncate">{type.name}</span>
+                            </span>
+                            <span aria-hidden className="text-slate-300">
+                              ·
+                            </span>
+                            <span data-timeline-undated-parent className="inline-flex min-w-0 items-center gap-1" title={parentTitle}>
+                              <span className="shrink-0 text-slate-500">Parent</span>
+                              <span className="max-w-[11rem] truncate text-slate-700">{parentTitle ?? 'None'}</span>
+                            </span>
+                            <span aria-hidden className="text-slate-300">
+                              ·
+                            </span>
+                            <span
+                              data-timeline-undated-status
+                              className={cn('rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(roll.bucket))}
                             >
-                              <CalendarDays size={13} aria-hidden /> Schedule
-                            </button>
+                              {STAGE_LABELS[roll.bucket]}
+                            </span>
+                          </div>
+                          {rowError && (
+                            <span role="alert" data-timeline-date-error className="mt-1 block text-micro font-medium text-rose-700">
+                              {rowError}
+                            </span>
                           )}
+                        </div>
+                        <div className="w-full shrink-0 sm:w-[24rem]">
+                          <TimelineInlineDates
+                            itemId={item.id}
+                            itemTitle={item.title}
+                            dates={{
+                              targetStartDate: item.targetStartDate,
+                              targetEndDate: item.targetEndDate,
+                              dueDate: item.dueDate,
+                            }}
+                            editable={canEditItem(item.id)}
+                            onSave={saveDates}
+                            deferCommit
+                            onError={(message) =>
+                              setUndatedDateError((current) => {
+                                if (message) return { id: item.id, message }
+                                return current?.id === item.id ? null : current
+                              })
+                            }
+                          />
                         </div>
                       </div>
                     )

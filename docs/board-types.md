@@ -73,28 +73,27 @@ descendant's start to its latest descendant's end; when the initiative has no da
 derived range is its bar. A due date is a rose diamond on the row, separate from the target window.
 A heading counts its dated, undated and archived descendants — or hidden dated rows while folded —
 and top-level headings align whether or not they have child rows; a card row names its type and an
-initiative row names its kind; work with no dates stays counted rather than given an invented day. The **Items with no dates** tray lists wholly undated roots and
-every undated descendant as compact cards naming issue type, parent and status with a
-**Schedule** control that opens the inline date editor to set dates; a heading's undated count
-highlights that lane's items there, scrolls the first into view and focuses its Schedule control,
-while selecting a card moves the outline to that card alone and opens its drawer. A single undated item in the
-lane selects and opens that card from the count link; a multi-item lane dismisses any drawer
-showing an unrelated item. There is no hidden-dependency control or notice when endpoints are
+initiative row names its kind; work with no dates stays counted rather than given an invented day.
+The **Items with no dates** section lists wholly undated roots and every undated descendant as rows
+naming issue type, parent and status with inline date fields; a heading's undated count highlights
+that lane's rows there, scrolls the first into view and focuses its first date field, while the
+title opens the row's drawer. A single undated item in the lane selects and opens that row from
+the count link; a multi-item lane dismisses any drawer showing an unrelated item. There is no hidden-dependency control or notice when endpoints are
 collapsed or off-screen. Stage bars and legends use the board columns' own header tints and dark
 ink, following the active theme, with frozen-column stage dots matching the legend swatches' fill
 and border. A **Marks** legend names target windows, single-day targets, due dates and the dashed
 rolled-up mark. The dependency toggle and its legend sit together in the reading toolbar, not with
 the date scale, and the toggle stays in place when the legend appears or disappears. The toggle
 shows the number of dependency lines currently drawable and is disabled with no legend when that
-number is zero. Dates edit in an anchored inline editor opened from a bar, marker, any part of a
-label row (title, date line or background) or undated **Schedule** control, with Target start,
-Target end, Due date, Save, Clear and Open details; it validates windows, closes on an outside
-press without acting underneath, and switches directly to another date trigger. **Open details**
-opens the side drawer; read-only or locked items fall back to it. There are no hover link/calendar
-icons, drag scheduling, selection, undo/redo or link authoring. Clicking a label cell opens its
-inline editor except its controls without the press closing an open drawer first, and a subtle
-focus control on every row with a bar scrolls the timeline so that bar is centred in view; no
-floating left/right edge indicators are drawn. Date lines carry a dotted underline cue. The timeline can switch
+number is zero. Dates edit inline on every Timeline row through **Target start**, **Target end**
+and **Due date** fields; valid changes save at once, invalid windows show a reason, and undated
+rows commit together when focus leaves. The side drawer opens deliberately from a label title, a
+bar/marker click or an undated row title, never from editing fields or row background; narrow
+phone columns keep the compact date sheet opened by tapping a bar. There are no hover
+link/calendar icons, drag scheduling, selection, undo/redo or link authoring. Clicking a label
+title opens its drawer without the press closing an open drawer first, and a subtle focus control
+on every row with a bar scrolls the timeline so that bar is centred in view; no floating
+left/right edge indicators are drawn. The timeline can switch
 semantic scales (Day/Week/Month/Quarter/Year) or Fit the whole span, use Expand all and Collapse
 all to open or fold every group chevron, filters its rows by search, board, owner, stage,
 priority, card type, initiative kind, tag, warnings and done state with matching counts, groups by

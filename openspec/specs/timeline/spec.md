@@ -41,56 +41,6 @@ more than one swimlane.
 - **THEN** it is absent from the swimlane
 - **AND** its absence is counted on the swimlane heading as archived
 
-### Requirement: Undated work is counted, dateable and never placed
-
-Undated work SHALL NOT be given an axis position. A top-level swimlane SHALL count its dated,
-undated and archived descendants (hidden dated rows when folded). The **Items with no dates** tray
-SHALL list wholly undated roots and every undated descendant as compact cards naming issue type,
-parent and status with a **Schedule** control, even while folded, with no helper paragraph. A
-heading's undated count highlights its lane's items; selecting a card outlines only that card.
-
-#### Scenario: A swimlane with undated descendants
-
-- **WHEN** a top-level initiative has two dated children and one child with neither a target date nor a due date
-- **THEN** the two dated children have rows
-- **AND** the swimlane says that one item has no dates
-
-#### Scenario: A swimlane with undated and archived descendants
-
-- **WHEN** a top-level initiative has one dated child, one undated child and one archived child
-- **THEN** only the dated child has a row
-- **AND** the heading says one dated, one undated and one archived
-
-#### Scenario: A collapsed swimlane
-
-- **WHEN** the person folds that swimlane
-- **THEN** the heading says one hidden instead of one dated
-- **AND** the undated and archived counts remain
-
-#### Scenario: A wholly undated top-level initiative
-
-- **WHEN** neither a top-level initiative nor any of its descendants has a target date or a due date
-- **THEN** the top-level initiative appears in the Items with no dates tray
-- **AND** it is not drawn as a swimlane on the axis
-
-#### Scenario: Dating an undated descendant
-
-- **WHEN** a person opens Schedule on an undated child in the Items with no dates tray and saves dates
-- **THEN** the child receives those dates, leaves the tray and gains its row
-- **AND** its swimlane heading's counts update
-
-#### Scenario: Jumping to undated work
-
-- **WHEN** a person activates the undated count on a swimlane heading
-- **THEN** that lane's undated items in the tray are highlighted and the first scrolls into view
-- **AND** its first Schedule control takes focus
-
-#### Scenario: Reading and selecting an undated card
-
-- **WHEN** a person reads an item in the Items with no dates tray
-- **THEN** its issue type, parent and status are visible beside its title and Schedule action
-- **AND** selecting that card outlines that card alone rather than the lane's link choice
-
 ### Requirement: A swimlane can be collapsed and keeps its place
 
 A person SHALL be able to collapse a swimlane. Collapsing SHALL hide its descendant rows without hiding the top-level initiative's row or changing the axis. The collapsed state SHALL NOT be workspace data.
@@ -143,46 +93,6 @@ When today lies inside the timeline's axis, the timeline SHALL open with today i
 
 - **WHEN** every dated item on the board lies before or after today
 - **THEN** the Today action is unavailable
-
-### Requirement: The frozen column names the item it heads
-
-The frozen column SHALL name an item's title, status, target window or due date, and progress only for an initiative. A row names its board only when different; a card names its type and an initiative its kind. Top-level swimlanes name dated, undated and archived counts and align with childless initiatives, keeping the child range in the tooltip. Clicking a label cell opens its inline date editor except its controls without a press closing it. The heading sits left of descendants.
-
-#### Scenario: A top-level swimlane heading
-
-- **WHEN** a person reads a top-level initiative's heading on its own board
-- **THEN** its status, dates, progress and dated, undated and archived counts are visible
-- **AND** it does not repeat the board being read
-- **AND** the heading's name begins to the left of its first child's name
-
-#### Scenario: Initiative kind on the row
-
-- **WHEN** an initiative carries a kind
-- **THEN** its row and tooltip name that kind
-
-#### Scenario: Headings align with or without children
-
-- **WHEN** a top-level initiative has no expandable children beside one that does
-- **THEN** both names and dots share the same left edge in the frozen column
-
-#### Scenario: A card row
-
-- **WHEN** a person reads a card below an initiative
-- **THEN** its type is visible and it shows no percentage
-- **AND** its due date is visible when it has one
-- **AND** its board is named only when the card lives on another board
-
-#### Scenario: Clicking a label cell
-
-- **WHEN** a person clicks the title, date line or background of an editable label cell
-- **THEN** that item's inline date editor opens
-- **AND** its group toggle, reorder and undated controls keep their own actions
-
-#### Scenario: Pressing another label cell with a drawer open
-
-- **WHEN** a drawer is open and a person presses down on another initiative's label cell
-- **THEN** the open drawer remains visible until the click lands
-- **AND** releasing closes it and opens the second item's inline date editor without flicker
 
 ### Requirement: The axis spans the work, not blank calendar edges
 
@@ -687,14 +597,44 @@ The timeline SHALL offer an **Exclude weekends from scheduling** option (`tlweek
 - **WHEN** weekends are excluded and a task finishes on Friday with two working days of float
 - **THEN** its float ends on Tuesday rather than the weekend
 
-### Requirement: Timeline direct manipulation stays off
+### Requirement: Timeline date fields edit inline on rows
 
-The Timeline SHALL NOT show drag scheduling, resize handles, hover link or calendar actions, keyboard date nudging, selection, undo/redo, cascade controls or link authoring. Clicking an editable entry SHALL open the inline editor; read-only or locked entries SHALL open the drawer. Dependency lines SHALL remain selectable for detail without edit actions.
+Every dated Timeline row SHALL show **Target start**, **Target end** and **Due date** date fields directly in the frozen column, saving valid changes immediately through the validated schedule seam. Invalid windows SHALL show a reason and leave stored dates unchanged. Read-only or locked fields SHALL be disabled. A narrow phone window SHALL keep a compact date sheet opened by tapping a bar.
 
-#### Scenario: Clicking a label title
+#### Scenario: Editing a date inline
 
-- **WHEN** a person clicks an editable item's label title or background
-- **THEN** its inline date editor opens
+- **WHEN** a person changes a row's target or due date field
+- **THEN** the change saves immediately and the bar and row update
+- **AND** no popup or side drawer opens
+
+#### Scenario: Invalid window inline
+
+- **WHEN** a person enters a target start after the target end
+- **THEN** the row shows that target start cannot be after target end and stored dates do not change
+
+#### Scenario: Read-only inline fields
+
+- **WHEN** the person cannot edit the item or another tab holds it
+- **THEN** the inline fields are disabled
+
+#### Scenario: Narrow window
+
+- **WHEN** a narrow window hides the inline fields
+- **THEN** tapping a bar opens the compact date sheet
+
+### Requirement: Timeline drawer opens deliberately
+
+The Timeline side drawer SHALL open only from an item's label title, a bar or marker click, or an undated row title. Editing an inline date field and clicking row background SHALL NOT open it. The Timeline SHALL NOT show drag scheduling, resize handles, hover link or calendar actions, selection, undo/redo, cascade controls or link authoring; dependency lines remain selectable for read-only detail.
+
+#### Scenario: Editing inline keeps the drawer closed
+
+- **WHEN** a person edits a date field on a Timeline row
+- **THEN** the side drawer stays closed and no popup opens
+
+#### Scenario: Opening details deliberately
+
+- **WHEN** a person clicks an editable label title or a bar or marker
+- **THEN** the item's side drawer opens
 - **AND** no drag, resize or link handle is shown
 
 #### Scenario: Reading a dependency line
@@ -703,43 +643,36 @@ The Timeline SHALL NOT show drag scheduling, resize handles, hover link or calen
 - **THEN** its detail names both items and their sequence or overlap
 - **AND** the timeline offers no link or remove action
 
-### Requirement: Timeline dates edit in an inline editor
+### Requirement: Timeline undated rows edit inline
 
-Clicking a bar, marker, due marker, label title, label background, label date line or undated **Schedule** SHALL open a compact date editor anchored beside it with **Target start**, **Target end**, **Due date**, **Save dates**, **Clear dates** and **Open details**. Saving and clearing SHALL use the validated schedule seam, close on success, and keep invalid windows open with a reason. An outside press SHALL close without acting underneath; another date trigger SHALL switch directly.
+Undated work SHALL NOT be given an axis position. Top-level swimlanes SHALL count dated, undated and archived descendants (hidden dated rows when folded). **Items with no dates** SHALL be a bottom Timeline section of rows naming title, issue type, parent and status with inline date fields, committing together when focus leaves, with no helper copy or Schedule control. A lane's undated count highlights its rows, scrolls the first into view and focuses its first date field.
 
-#### Scenario: Editing dates on a bar
+#### Scenario: A swimlane with undated descendants
 
-- **WHEN** a person clicks a Timeline bar and changes dates
-- **THEN** the inline editor opens without opening the side drawer
-- **AND** saving updates the bar and row and closes the editor
+- **WHEN** a top-level initiative has two dated children and one child with neither a target date nor a due date
+- **THEN** the two dated children have rows
+- **AND** the swimlane says that one item has no dates
 
-#### Scenario: Clicking a label row
+#### Scenario: A wholly undated top-level initiative
 
-- **WHEN** a person clicks an editable label row's title or background
-- **THEN** its inline date editor opens instead of the side drawer
+- **WHEN** neither a top-level initiative nor any of its descendants has a target date or a due date
+- **THEN** the initiative appears in the bottom Items with no dates section
+- **AND** it is not drawn as a swimlane on the axis
 
-#### Scenario: Invalid date window
+#### Scenario: Dating an undated child
 
-- **WHEN** a person saves a target start after target end in the inline editor
-- **THEN** the editor stays open and says target start cannot be after target end
+- **WHEN** a person fills target dates in the inline fields of an undated row and focus leaves the row
+- **THEN** the row receives those dates, leaves the bottom section and gains its chart row
+- **AND** its swimlane heading's counts update
 
-#### Scenario: Clearing dates
+#### Scenario: Jumping to undated work
 
-- **WHEN** a person activates **Clear dates** in the inline editor
-- **THEN** target start, target end and due date clear and the editor closes
+- **WHEN** a person activates the undated count on a swimlane heading
+- **THEN** that lane's undated rows are highlighted and the first scrolls into view
+- **AND** its first date field takes focus
 
-#### Scenario: Switching or dismissing
+#### Scenario: Reading an undated row
 
-- **WHEN** a person presses another Timeline date trigger while the editor is open
-- **THEN** the editor moves to that item
-- **AND** clicking outside closes it without acting on the board underneath
-
-#### Scenario: Opening details
-
-- **WHEN** a person presses **Open details** in the inline editor
-- **THEN** the compact editor closes and the item's full drawer opens
-
-#### Scenario: Read-only work
-
-- **WHEN** the item cannot be edited by this person or is held in another tab
-- **THEN** clicking it opens its side drawer instead of the inline editor
+- **WHEN** a person reads a row in the Items with no dates section
+- **THEN** its issue type, parent, status and inline date fields are visible
+- **AND** clicking its title opens the drawer while editing its fields does not
