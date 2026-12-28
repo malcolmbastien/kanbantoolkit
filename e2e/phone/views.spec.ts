@@ -544,21 +544,23 @@ test('the timeline filters and marks stay usable by touch', async ({ page }) => 
   await expect(page).toHaveURL(/tlkind=none/)
 })
 
-test('a date is edited from a timeline bar on a phone', async ({ page }) => {
+test('a date is edited inline from a timeline bar on a phone', async ({ page }) => {
   await openView(page, 'timeline')
   await page.locator('[data-timeline-group-toggle="init-billing"]').tap()
   const bar = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
   await expect(bar).toBeVisible()
   await bar.scrollIntoViewIfNeeded()
   await bar.tap()
-  const panel = page.locator('[data-item-panel]')
-  await expect(panel).toBeVisible()
-  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
-  await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
-  await openOverviewDetails(panel)
-  const due = panel.getByLabel('Due date')
-  await due.scrollIntoViewIfNeeded()
+  const editor = page.locator('[data-timeline-date-editor]')
+  await expect(editor).toBeVisible()
+  await expect(editor).toContainText('Dates · Migrate invoice numbering')
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  expect(await smallTargets(page, { within: '[data-timeline-date-editor]' })).toEqual([])
+  expect(await smallFields(page)).toEqual([])
+  const due = editor.locator('[data-timeline-date-due]')
   await due.fill('2027-03-15')
+  await editor.locator('[data-timeline-date-save]').tap()
+  await expect(editor).toHaveCount(0)
   await expect
     .poll(() =>
       page.evaluate((key) => {

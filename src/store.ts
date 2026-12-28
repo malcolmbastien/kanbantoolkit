@@ -255,8 +255,6 @@ export interface ViewState {
   titleFocusItemId: string | null
   /** The comment a mention opened, so the drawer can scroll to it and mark it. View state. */
   commentFocusId: string | null
-  /** The item whose Overview details were asked for, so the drawer opens that section once. */
-  overviewDetailsItemId: string | null
   search: string
   /** Board design controls (split / add / rename / delete lanes) only show in edit mode. */
   editMode: boolean
@@ -454,8 +452,6 @@ export interface Actions {
    * the board its controls act on when the card was opened from another board's linked band.
    */
   openItem: (id: string | null, boardId?: string) => void
-  /** Open an item's drawer with Overview details expanded, for a date action. */
-  openItemDates: (id: string) => void
   /**
    * Open a card, navigating to it: select its board when it is elsewhere, unfold its workflow band
    * and every folded column above its cell, then open the drawer. The board's reveal hook scrolls
@@ -1102,7 +1098,6 @@ export const useStore = create<Store>()(
           objectiveFocusId: undefined,
           itemPanelBoardId: undefined,
           titleFocusItemId: null,
-          overviewDetailsItemId: null,
           filters: NO_FILTERS,
           boardSearch: '',
           showDashboard: false,
@@ -1195,7 +1190,6 @@ export const useStore = create<Store>()(
           // A focus request belongs to the card that asked for it; opening another card ends it.
           titleFocusItemId: null,
           commentFocusId: null,
-          overviewDetailsItemId: null,
           multiSelect: [],
           moveBlocked: null,
           // An item's own connections belong to its open drawer; opening another item or closing
@@ -1217,10 +1211,6 @@ export const useStore = create<Store>()(
         })
       },
       clearTitleFocus: () => set({ titleFocusItemId: null }),
-      openItemDates: (itemId) => {
-        get().openItem(itemId)
-        set({ overviewDetailsItemId: itemId })
-      },
       setPanelTab: (panelTab) => set({ panelTab }),
       focusComment: (commentFocusId) => set({ commentFocusId }),
       openItemDependencies: (itemId) => {

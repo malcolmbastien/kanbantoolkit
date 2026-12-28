@@ -496,13 +496,17 @@ task-master list            # terminal 2
   single-day target reads as its day without a **Milestone** label, and due-only stays **Due**.
   Derived rows keep their explanation in the tooltip, not a visible "from children" note. Timeline
   is offered on Team and Program boards only, not Portfolio.
-- **The timeline is read-only for dates and links for now.** Its bars, markers and labels open
-  the item's side drawer; an undated item's **Schedule** control opens the drawer on Overview
-  where dates are edited and cleared. There are no hover link/calendar actions, resize handles,
-  drag scheduling, keyboard date nudging, bar selection, undo/redo, cascade controls or link
-  authoring on the chart. Dependency lines remain visible and selectable for their detail, with
-  no timeline edit action; the drawer owns date and dependency editing. `timelineSchedule.ts` and
-  the store's `setSchedule` seam remain available for future direct editing. A **Marks** legend
+- **The timeline edits dates inline and keeps drag and link authoring off.** Clicking a bar,
+  milestone, due marker, label date line or undated **Schedule** control opens an anchored
+  `TimelineDateEditor` with **Target start**, **Target end**, **Due date**, **Save dates**,
+  **Clear dates** and **Open details**; label titles and backgrounds open the side drawer, and
+  read-only or locked items fall back to it. Saving and clearing write through the validated
+  `timelineSchedule.ts` / `setSchedule` seam and close on success; invalid windows keep the editor
+  open with a reason. An outside press closes it without acting underneath, another Timeline date
+  trigger switches directly, and **Open details** hands off to the drawer. There are no hover
+  link/calendar actions, resize handles, drag scheduling, keyboard date nudging, bar selection,
+  undo/redo, cascade controls or link authoring. Dependency lines remain visible and selectable
+  for their detail, with no timeline edit action. A **Marks** legend
   describes target windows, single-day targets, due dates and the dashed rolled-up-from-children
   mark; derived rows keep that explanation in their tooltip. The frozen column shows stage dots
   matching the Stage legend's fill and border, aligns top-level initiative headings whether or

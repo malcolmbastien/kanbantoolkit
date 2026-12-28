@@ -245,7 +245,6 @@ export function ItemPanel({ itemId }: Props) {
   const recordHistory = useStore((s) => s.recordHistory)
   const [moreOpen, setMoreOpen] = useState(false)
   const [overviewDetailsOpen, setOverviewDetailsOpen] = useState(false)
-  const overviewDetailsItemId = useStore((s) => s.overviewDetailsItemId)
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const [priorityOpen, setPriorityOpen] = useState(false)
   const [typeOpen, setTypeOpen] = useState(false)
@@ -366,9 +365,6 @@ export function ItemPanel({ itemId }: Props) {
     setTypeOpen(false)
     setKindOpen(false)
   }, [itemId])
-  useEffect(() => {
-    if (overviewDetailsItemId === itemId) setOverviewDetailsOpen(true)
-  }, [overviewDetailsItemId, itemId])
   // A menu that covers the fields below gets out of the way when the person goes elsewhere. The
   // trigger is inside the wrapper, so its own click still toggles rather than closing twice.
   useEffect(() => {

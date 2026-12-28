@@ -146,7 +146,7 @@ When today lies inside the timeline's axis, the timeline SHALL open with today i
 
 ### Requirement: The frozen column names the item it heads
 
-The frozen column SHALL name an item's title, status, target window or due date, and progress only for an initiative. A row names its board only when different; a card names its type and an initiative its kind. Top-level swimlanes name dated, undated and archived counts and align with childless initiatives, keeping the child range in the tooltip. Clicking a label cell opens its drawer except its controls, without a press closing it. The heading sits left of descendants.
+The frozen column SHALL name an item's title, status, target window or due date, and progress only for an initiative. A row names its board only when different; a card names its type and an initiative its kind. Top-level swimlanes name dated, undated and archived counts and align with childless initiatives, keeping the child range in the tooltip. Clicking a label cell opens its drawer except its date line and controls without a press closing it. The heading sits left of descendants.
 
 #### Scenario: A top-level swimlane heading
 
@@ -174,9 +174,10 @@ The frozen column SHALL name an item's title, status, target window or due date,
 
 #### Scenario: Clicking a label cell
 
-- **WHEN** a person clicks the dates or background of an initiative's label cell
+- **WHEN** a person clicks the title or background of an initiative's label cell
 - **THEN** that item's side drawer opens
 - **AND** its group toggle, reorder and undated controls keep their own actions
+- **AND** its date line opens the inline date editor
 
 #### Scenario: Pressing another label cell with a drawer open
 
@@ -659,33 +660,6 @@ SHALL open that card's drawer and outline it alone.
 - **WHEN** a person selects one of the undated cards
 - **THEN** that card is outlined alone and its side drawer opens
 
-### Requirement: Timeline is read-only for dates and links
-
-The Timeline SHALL NOT show hover link or calendar actions, resize handles, drag scheduling, keyboard date nudging, selection, undo/redo, cascade controls or link authoring. Clicking a bar, marker or label SHALL open the item's side drawer; an undated item's **Schedule** control SHALL open it on Overview with dates editable there. Dependency lines SHALL remain visible and selectable for their detail, with no timeline edit action.
-
-#### Scenario: Clicking a bar or label
-
-- **WHEN** a person clicks a Timeline bar, milestone, due marker or label
-- **THEN** the item's side drawer opens
-- **AND** no drag, resize or link handle is shown
-
-#### Scenario: Editing dates in the drawer
-
-- **WHEN** a person changes target or due dates in the item drawer
-- **THEN** the bar and row update
-- **AND** no Timeline undo/redo or cascade control appears
-
-#### Scenario: Schedule on an undated item
-
-- **WHEN** a person activates **Schedule** on an item with no dates
-- **THEN** the side drawer opens on Overview with its date fields
-
-#### Scenario: Reading a dependency line
-
-- **WHEN** a person selects a dependency line
-- **THEN** its detail names both items and their sequence or overlap
-- **AND** the timeline offers no link or remove action
-
 ### Requirement: Timeline marks are described
 
 The Timeline SHALL show a named **Marks** group naming the target window, single-day target, due date and dashed rolled-up-from-children mark. Derived rows SHALL keep the rolled-up explanation in their tooltip.
@@ -713,3 +687,62 @@ The timeline SHALL offer an **Exclude weekends from scheduling** option (`tlweek
 
 - **WHEN** weekends are excluded and a task finishes on Friday with two working days of float
 - **THEN** its float ends on Tuesday rather than the weekend
+
+### Requirement: Timeline direct manipulation stays off
+
+The Timeline SHALL NOT show drag scheduling, resize handles, hover link or calendar actions,
+keyboard date nudging, selection, undo/redo, cascade controls or link authoring. Label titles and
+backgrounds SHALL open the item drawer. Dependency lines SHALL remain visible and selectable for
+their detail without timeline edit actions.
+
+#### Scenario: Clicking a label title
+
+- **WHEN** a person clicks an item's label title or background
+- **THEN** its side drawer opens
+- **AND** no drag, resize or link handle is shown
+
+#### Scenario: Reading a dependency line
+
+- **WHEN** a person selects a dependency line
+- **THEN** its detail names both items and their sequence or overlap
+- **AND** the timeline offers no link or remove action
+
+### Requirement: Timeline dates edit in an inline editor
+
+Clicking a bar, marker, due marker, label date line or undated **Schedule** SHALL open a compact
+date editor anchored beside it with **Target start**, **Target end**, **Due date**, **Save dates**,
+**Clear dates** and **Open details**. Saving and clearing SHALL use the validated schedule seam,
+close on success, and keep invalid windows open with a reason. An outside press SHALL close
+without acting underneath; another date trigger SHALL switch directly.
+
+#### Scenario: Editing dates on a bar
+
+- **WHEN** a person clicks a Timeline bar and changes dates
+- **THEN** the inline editor opens without opening the side drawer
+- **AND** saving updates the bar and row and closes the editor
+
+#### Scenario: Invalid date window
+
+- **WHEN** a person saves a target start after target end in the inline editor
+- **THEN** the editor stays open and says target start cannot be after target end
+
+#### Scenario: Clearing dates
+
+- **WHEN** a person activates **Clear dates** in the inline editor
+- **THEN** target start, target end and due date clear and the editor closes
+
+#### Scenario: Switching or dismissing
+
+- **WHEN** a person presses another Timeline date trigger while the editor is open
+- **THEN** the editor moves to that item
+- **AND** clicking outside closes it without acting on the board underneath
+
+#### Scenario: Opening details
+
+- **WHEN** a person presses **Open details** in the inline editor
+- **THEN** the compact editor closes and the item's full drawer opens
+
+#### Scenario: Read-only work
+
+- **WHEN** the item cannot be edited by this person or is held in another tab
+- **THEN** clicking it opens its side drawer instead of the inline editor

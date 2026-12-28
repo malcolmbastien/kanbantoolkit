@@ -19,7 +19,6 @@ export const initialView: ViewState = {
   panelTab: 'overview',
   titleFocusItemId: null,
   commentFocusId: null,
-  overviewDetailsItemId: null,
   search: '',
   editMode: false,
   draft: null,

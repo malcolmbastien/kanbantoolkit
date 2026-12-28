@@ -75,9 +75,9 @@ A heading counts its dated, undated and archived descendants — or hidden dated
 and top-level headings align whether or not they have child rows; a card row names its type and an
 initiative row names its kind; work with no dates stays counted rather than given an invented day. The **Items with no dates** tray lists wholly undated roots and
 every undated descendant as compact cards naming issue type, parent and status with a
-**Schedule** control that opens the drawer to set dates; a heading's undated count highlights that
-lane's items there, scrolls the first into view and focuses its Schedule control, while selecting
-a card moves the outline to that card alone and opens its drawer. A single undated item in the
+**Schedule** control that opens the inline date editor to set dates; a heading's undated count
+highlights that lane's items there, scrolls the first into view and focuses its Schedule control,
+while selecting a card moves the outline to that card alone and opens its drawer. A single undated item in the
 lane selects and opens that card from the count link; a multi-item lane dismisses any drawer
 showing an unrelated item. There is no hidden-dependency control or notice when endpoints are
 collapsed or off-screen. Stage bars and legends use the board columns' own header tints and dark
@@ -86,12 +86,14 @@ and border. A **Marks** legend names target windows, single-day targets, due dat
 rolled-up mark. The dependency toggle and its legend sit together in the reading toolbar, not with
 the date scale, and the toggle stays in place when the legend appears or disappears. The toggle
 shows the number of dependency lines currently drawable and is disabled with no legend when that
-number is zero. The timeline is read-only for dates and links for now: bars, markers and labels
-open the item's side drawer (dates on Overview, dependencies on Relationships), with no hover
-link/calendar icons, drag scheduling, selection, undo/redo or link authoring. Clicking anywhere on
-a label cell opens the drawer except its own controls without the press closing the open drawer
-first, and a subtle focus control on every row with a bar scrolls the timeline so that bar is
-centred in view; no floating left/right edge indicators are drawn. The timeline can switch
+number is zero. Dates edit in an anchored inline editor opened from a bar, marker, label date line
+or undated **Schedule** control, with Target start, Target end, Due date, Save, Clear and Open
+details; it validates windows, closes on an outside press without acting underneath, and switches
+directly to another date trigger. Label titles/backgrounds and Open details open the side drawer;
+there are no hover link/calendar icons, drag scheduling, selection, undo/redo or link authoring.
+Clicking a label cell opens the drawer except its date line and controls without the press closing
+the open drawer first, and a subtle focus control on every row with a bar scrolls the timeline so
+that bar is centred in view; no floating left/right edge indicators are drawn. The timeline can switch
 semantic scales (Day/Week/Month/Quarter/Year) or Fit the whole span, use Expand all and Collapse
 all to open or fold every group chevron, filters its rows by search, board, owner, stage,
 priority, card type, initiative kind, tag, warnings and done state with matching counts, groups by
