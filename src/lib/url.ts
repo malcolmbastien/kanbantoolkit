@@ -121,6 +121,7 @@ export interface Place {
   timelinePriority?: NonNullable<Item['priority']>
   timelineTypeId?: string
   timelineKindId?: string
+  timelineTagId?: string
   timelineWarningsOnly?: boolean
   timelineHideDone?: boolean
   timelineShowDependencies?: boolean
@@ -199,6 +200,7 @@ export function urlQuery(place: Place): string {
     if (place.timelinePriority) params.set('tlpriority', place.timelinePriority)
     if (place.timelineTypeId) params.set('tltype', place.timelineTypeId)
     if (place.timelineKindId) params.set('tlkind', place.timelineKindId)
+    if (place.timelineTagId) params.set('tltag', place.timelineTagId)
     if (place.timelineWarningsOnly) params.set('tlwarn', '1')
     if (place.timelineHideDone) params.set('tldone', '1')
     if (place.timelineShowDependencies === false) params.set('tldeps', 'off')
@@ -336,6 +338,8 @@ export function placeFromQuery(search: string): Partial<Place> {
     if (typeId) place.timelineTypeId = typeId
     const kindId = params.get('tlkind')
     if (kindId) place.timelineKindId = kindId
+    const tagId = params.get('tltag')
+    if (tagId) place.timelineTagId = tagId
     if (params.get('tlwarn') === '1') place.timelineWarningsOnly = true
     if (params.get('tldone') === '1') place.timelineHideDone = true
     if (params.get('tldeps') === 'off') place.timelineShowDependencies = false

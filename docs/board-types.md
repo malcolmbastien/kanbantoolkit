@@ -72,8 +72,8 @@ carries it. An initiative with work below it also shows a dashed child range —
 descendant's start to its latest descendant's end; when the initiative has no dates of its own, that
 derived range is its bar. A due date is a rose diamond on the row, separate from the target window.
 A heading counts its dated, undated and archived descendants — or hidden dated rows while folded —
-and top-level headings align whether or not they have child rows; work with no dates stays counted
-rather than given an invented day. The **Items with no dates** tray lists wholly undated roots and
+and top-level headings align whether or not they have child rows; a card row names its type and an
+initiative row names its kind; work with no dates stays counted rather than given an invented day. The **Items with no dates** tray lists wholly undated roots and
 every undated descendant as compact cards naming issue type, parent and status with a
 **Schedule** control that opens the drawer to set dates; a heading's undated count highlights that
 lane's items there, scrolls the first into view and focuses its Schedule control, while selecting
@@ -94,7 +94,7 @@ first, and a subtle focus control on every row with a bar scrolls the timeline s
 centred in view; no floating left/right edge indicators are drawn. The timeline can switch
 semantic scales (Day/Week/Month/Quarter/Year) or Fit the whole span, use Expand all and Collapse
 all to open or fold every group chevron, filters its rows by search, board, owner, stage,
-priority, card type, initiative kind, warnings and done state with matching counts, groups by
+priority, card type, initiative kind, tag, warnings and done state with matching counts, groups by
 hierarchy, board, owner, stage or priority, sorts within groups including manual row order with
 buttons, keyboard and a drag grip, toggles label columns, colours bars by stage, health, owner or
 board with a legend, saves view readings in this browser and draws dependency lines between

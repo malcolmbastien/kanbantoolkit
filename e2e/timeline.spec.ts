@@ -410,7 +410,7 @@ test('the timeline filters by search and facets without changing the work', asyn
 
   // The facet panel carries the common planning filters.
   await page.locator('[data-timeline-filters-toggle]').click()
-  const panel = page.locator('[data-timeline-filter-panel]')
+  const panel = page.getByRole('group', { name: 'Timeline filters' })
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by board')).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by owner')).toBeVisible()
@@ -418,6 +418,7 @@ test('the timeline filters by search and facets without changing the work', asyn
   await expect(panel.getByLabel('Filter timeline by priority')).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by card type')).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by initiative kind')).toBeVisible()
+  await expect(panel.getByLabel('Filter timeline by tag')).toBeVisible()
   await panel.getByLabel('Hide done').check()
   await expect(page.locator('[data-timeline-filter-status]')).toContainText('of')
 
@@ -451,6 +452,7 @@ test('the timeline filters by card type and initiative kind, keeping the choice 
   await kind.selectOption('kind-b-portfolio-workstream')
   await expect(page).toHaveURL(/tlkind=kind-b-portfolio-workstream/)
   await expect(page.locator('[data-timeline-label-id="init-journey"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-label-id="init-journey"] [data-timeline-label-kind]')).toHaveText('Workstream')
   await expect(page.locator('[data-timeline-label-id="init-trust"]')).toHaveCount(0)
 
   await kind.selectOption('none')
@@ -465,10 +467,17 @@ test('the timeline filters by card type and initiative kind, keeping the choice 
   await expect(page).toHaveURL(/tltype=t-bug/)
   await expect(page.locator('[data-timeline-label-id="st-signup-validation"]')).toBeVisible()
   await expect(page.locator('[data-timeline-label-id="st-invoice-numbering"]')).toHaveCount(0)
+  await type.selectOption('')
+  const tag = panel.getByLabel('Filter timeline by tag')
+  await expect(tag.locator('option[value="tag-b-atlas-security"]')).toContainText(/security \(\d+\)/)
+  await tag.selectOption('tag-b-atlas-security')
+  await expect(page).toHaveURL(/tltag=tag-b-atlas-security/)
+  await expect(page.locator('[data-timeline-label-id="st-enterprise-sso"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-label-id="st-invoice-numbering"]')).toHaveCount(0)
   await page.reload()
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   await page.locator('[data-timeline-filters-toggle]').click()
-  await expect(page.locator('[data-timeline-filter-panel]').getByLabel('Filter timeline by card type')).toHaveValue('t-bug')
+  await expect(page.locator('[data-timeline-filter-panel]').getByLabel('Filter timeline by tag')).toHaveValue('tag-b-atlas-security')
 })
 
 test('dependencies draw on the timeline, flag date overlap, and explain their state', async ({ page }) => {
@@ -641,7 +650,7 @@ test('clicking any part of a Timeline label cell opens the drawer', async ({ pag
 test('timeline marks are described, including the dashed rolled-up mark', async ({ page }) => {
   await page.goto('/app?board=b-nova&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const legend = page.locator('[data-timeline-marker-legend]')
+  const legend = page.getByRole('group', { name: 'Timeline marks' })
   await expect(legend).toBeVisible()
   await expect(legend).toContainText('Target window')
   await expect(legend).toContainText('Single-day target')

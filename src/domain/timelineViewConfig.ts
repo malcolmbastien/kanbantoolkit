@@ -15,6 +15,8 @@ export interface TimelineFilters {
   typeId: string | null
   /** An initiative's kind; only swimlanes of that kind remain (cards stay with a matching root). */
   kindId: string | null
+  /** A tag carried by an item. */
+  tagId: string | null
   warningsOnly: boolean
   hideDone: boolean
 }
@@ -27,6 +29,7 @@ export const EMPTY_TIMELINE_FILTERS: TimelineFilters = {
   priority: null,
   typeId: null,
   kindId: null,
+  tagId: null,
   warningsOnly: false,
   hideDone: false,
 }
@@ -40,6 +43,7 @@ export function timelineFiltersActive(filters: TimelineFilters): boolean {
     filters.priority !== null ||
     filters.typeId !== null ||
     filters.kindId !== null ||
+    filters.tagId !== null ||
     filters.warningsOnly ||
     filters.hideDone
   )

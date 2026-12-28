@@ -464,7 +464,7 @@ task-master list            # terminal 2
   conflict is dependent target start before blocker target finish, while due dates are promises
   and never constraints. Grouping, scale, sort, filters, columns and dependency visibility live in
   the URL (`scale`, `tlgroup`, `tlsort`, `tlq`, `tlowner`, `tlboard`, `tlstage`, `tlpriority`,
-  `tltype`, `tlkind`, `tlwarn`, `tldone`, `tldeps`, `tlconflict`, `tlcritical`, `tlcascade`, `tlweekdays`, `tlcolor`,
+  `tltype`, `tlkind`, `tltag`, `tlwarn`, `tldone`, `tldeps`, `tlconflict`, `tlcritical`, `tlcascade`, `tlweekdays`, `tlcolor`,
   `tlcols`, `tlopen`, `tlclosed`, `tlorder`); local saved views carry the same reading including
   group expansion and manual order, and live under
   `kanbantoolkit-timeline-views-v1` in this browser only (`parseTimelineSavedViews` skips corrupt
@@ -480,8 +480,9 @@ task-master list            # terminal 2
   off-screen endpoints simply follow the visible layer with no hidden-dependency control, notice
   or secondary menu, and it is still the one wait-for `ItemLink` truth. The dependency
   layer, filters and saved views never write work; Phase 2 adds the write path. The frozen column
-  keeps a card from repeating the board being read, shows progress only on initiatives, counts
-  dated, undated and archived work below an initiative (or hidden dated rows when folded), and
+  keeps a card from repeating the board being read, shows a card's type and an initiative's
+  kind, shows progress only on initiatives, counts dated, undated and archived work below an
+  initiative (or hidden dated rows when folded), and
   leaves the child range in the tooltip; top-level initiative headings share the same left edge
   whether or not they have expandable children; a subtle focus control on every row with a bar
   centres that bar in the chart, with no floating edge pills; clicking anywhere on a label cell opens its

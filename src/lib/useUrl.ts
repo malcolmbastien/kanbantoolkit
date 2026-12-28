@@ -143,6 +143,7 @@ export function useUrl() {
       ...(place.timelinePriority ? { priority: place.timelinePriority } : {}),
       ...(place.timelineTypeId ? { typeId: place.timelineTypeId } : {}),
       ...(place.timelineKindId ? { kindId: place.timelineKindId } : {}),
+      ...(place.timelineTagId ? { tagId: place.timelineTagId } : {}),
       ...(place.timelineWarningsOnly ? { warningsOnly: true } : {}),
       ...(place.timelineHideDone ? { hideDone: true } : {}),
     })
@@ -252,6 +253,7 @@ export function useUrl() {
             ...(s.timelineFilters.priority ? { timelinePriority: s.timelineFilters.priority } : {}),
             ...(s.timelineFilters.typeId ? { timelineTypeId: s.timelineFilters.typeId } : {}),
             ...(s.timelineFilters.kindId ? { timelineKindId: s.timelineFilters.kindId } : {}),
+            ...(s.timelineFilters.tagId ? { timelineTagId: s.timelineFilters.tagId } : {}),
             ...(s.timelineFilters.warningsOnly ? { timelineWarningsOnly: true } : {}),
             ...(s.timelineFilters.hideDone ? { timelineHideDone: true } : {}),
             timelineShowDependencies: s.timelineShowDependencies,

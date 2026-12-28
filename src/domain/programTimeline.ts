@@ -1,4 +1,4 @@
-import { boardInitiatives, isInitiativeItem } from './board'
+import { boardInitiatives, initiativeTypeById, isInitiativeItem } from './board'
 import type { Graph, RollupBucket } from './derive'
 import type { TimelineEntry, TimelineGroupInput } from './timelineLayout'
 import type { Board, IssueType, Item } from './types'
@@ -57,6 +57,7 @@ export function timelineGroupsFor(
   const entryOf = (item: Item, depth: number): TimelineEntry => {
     const initiative = isInitiative(item)
     const typeName = initiative ? undefined : typeNameById.get(item.typeId)
+    const kind = initiative ? initiativeTypeById(boards, item.initiativeTypeId) : undefined
     return {
       id: item.id,
       title: item.title,
@@ -70,6 +71,8 @@ export function timelineGroupsFor(
       ...(typeName ? { typeName } : {}),
       ...(item.typeId ? { typeId: item.typeId } : {}),
       ...(initiative && item.initiativeTypeId ? { kindId: item.initiativeTypeId } : {}),
+      ...(kind ? { kindName: kind.name } : {}),
+      ...(item.tagIds?.length ? { tagIds: item.tagIds } : {}),
     }
   }
 

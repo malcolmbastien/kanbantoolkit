@@ -599,8 +599,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   label on one line, including **Late sub-task**, with their counts aligned beneath.
 - **Timeline** — the same initiatives over their target dates. Each block carries its own people,
   as initials beside its dates; a bar too narrow for them keeps its title, and the names travel in
-  its tooltip. The frozen Initiative column names the target window, status, card type and — for
-  initiatives — progress, so a row remains readable when its bar is outside the visible slice; a row
+  its tooltip. The frozen Initiative column names the target window, status, a card's type or an initiative's
+  kind and — for initiatives — progress, so a row remains readable when its bar is outside the visible slice; a row
   does not repeat the board being read, and a child from another board names it. A subtle focus
   control on every row with a bar scrolls the timeline so that bar is centred in view; no floating
   edge indicators are drawn over the chart. Top-level initiative rows share one left edge whether
@@ -627,10 +627,10 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   arrow and a legend, turns a line red when the dependent's target start falls before the blocker's
   target finish, lets a line be selected for its explanation, and can hide the dependency layer.
   Search and a Filters panel narrow the plan by text, board, owner, stage, priority, card type,
-  initiative kind, warnings-only and hide-done without changing the work; each choice carries its
-  matching count and the result count stays beside the controls. Card type narrows cards while
+  initiative kind, tag, warnings-only and hide-done without changing the work; each choice carries
+  its matching count and the result count stays beside the controls. Card type narrows cards while
   keeping their initiative headings as context; initiative kind narrows swimlanes and includes
-  **No kind**. The same panel groups by hierarchy, board, primary owner, stage
+  **No kind**; a tag matches any item carrying it. The same panel groups by hierarchy, board, primary owner, stage
   or priority, sorts within groups (including **Manual order**), and toggles the optional label
   columns (dates, board, type, status, owner, progress). In Manual order each row inside a group
   carries up/down buttons, a drag grip on a wide window and Alt+↑/↓ on its name; that order lives

@@ -41,6 +41,10 @@ export interface TimelineEntry {
   typeId?: string
   /** An initiative's kind, for the kind filter; absent means None. */
   kindId?: string
+  /** An initiative's kind name, for the label column. */
+  kindName?: string
+  /** The item's tags, for the tag filter. */
+  tagIds?: string[]
   /** A promise day, marked on the row in addition to any target window. */
   dueDate?: string
   /** Optional reading metadata used by the timeline's filters (never geometry). */

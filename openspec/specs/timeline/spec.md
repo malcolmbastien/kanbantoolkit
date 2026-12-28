@@ -146,7 +146,7 @@ When today lies inside the timeline's axis, the timeline SHALL open with today i
 
 ### Requirement: The frozen column names the item it heads
 
-The frozen column SHALL name an item's title, status, target window or due date, and progress only for an initiative. A row names its board only when it differs from the board being read; a card also names its type. Top-level swimlanes name dated, undated and archived counts and align with childless initiatives, keeping the child range in the tooltip. Clicking a label cell opens its drawer except its controls, without a press closing it. The heading sits left of its descendants.
+The frozen column SHALL name an item's title, status, target window or due date, and progress only for an initiative. A row names its board only when different; a card names its type and an initiative its kind. Top-level swimlanes name dated, undated and archived counts and align with childless initiatives, keeping the child range in the tooltip. Clicking a label cell opens its drawer except its controls, without a press closing it. The heading sits left of descendants.
 
 #### Scenario: A top-level swimlane heading
 
@@ -154,6 +154,11 @@ The frozen column SHALL name an item's title, status, target window or due date,
 - **THEN** its status, dates, progress and dated, undated and archived counts are visible
 - **AND** it does not repeat the board being read
 - **AND** the heading's name begins to the left of its first child's name
+
+#### Scenario: Initiative kind on the row
+
+- **WHEN** an initiative carries a kind
+- **THEN** its row and tooltip name that kind
 
 #### Scenario: Headings align with or without children
 
@@ -339,7 +344,7 @@ sequence or overlap reading.
 
 ### Requirement: Timeline search and facets narrow the plan
 
-The timeline SHALL offer search and filters for board, owner, stage, priority, card type, initiative kind, warnings-only and hide-done, with active result count and Clear filters. Filters narrow rows before layout without changing work or geometry; a matching descendant keeps its swimlane heading. Card type narrows cards, initiative kind narrows swimlanes, and mismatched filters leave no work. Search matches title, description, board, type and stage.
+The timeline SHALL offer search and filters for board, owner, stage, priority, card type, initiative kind, tag, warnings-only and hide-done, with active result count and Clear filters. Filters narrow rows before layout without changing work; a matching descendant keeps its heading. Card type narrows cards, initiative kind narrows swimlanes, tags match carried tags, and mismatches leave no work. Search matches title, description, board, type and stage.
 
 #### Scenario: Searching the plan
 
@@ -358,6 +363,12 @@ The timeline SHALL offer search and filters for board, owner, stage, priority, c
 - **WHEN** a person chooses a card type or an initiative kind in the filter panel
 - **THEN** cards of another type drop while initiative headings remain context, and swimlanes of another kind disappear
 - **AND** the choice is carried by `tltype` or `tlkind`
+
+#### Scenario: Filtering by tag
+
+- **WHEN** a person chooses a tag in the filter panel
+- **THEN** only entries carrying that tag remain under the other filters
+- **AND** the choice is carried by `tltag`
 
 ### Requirement: A Team timeline expands an initiative to its children
 
@@ -437,7 +448,7 @@ skipped rather than breaking the view.
 
 ### Requirement: Timeline filters show choice counts
 
-Each timeline filter (board, owner, stage, priority, card type and initiative kind) SHALL show how many entries match that choice under every other active filter, ignoring the field's own filter. Search remains the text query and warnings/done remain toggles; no-kind counts initiatives with no kind.
+Each timeline filter (board, owner, stage, priority, card type, initiative kind and tag) SHALL show how many entries match that choice under every other active filter, ignoring the field's own filter. Search remains the text query and warnings/done remain toggles; no-kind counts initiatives with no kind.
 
 #### Scenario: Reading a filter's counts
 
@@ -448,6 +459,11 @@ Each timeline filter (board, owner, stage, priority, card type and initiative ki
 
 - **WHEN** a person reads the card-type or initiative-kind filter choices
 - **THEN** each choice shows its matching entry count under the other active filters
+
+#### Scenario: Tag counts
+
+- **WHEN** a person reads the tag filter choices
+- **THEN** each tag shows how many entries carrying it match the other active filters
 
 ### Requirement: Timeline colour lenses paint bars and carry a legend
 
@@ -676,11 +692,11 @@ The Timeline SHALL NOT show hover link or calendar actions, resize handles, drag
 
 ### Requirement: Timeline marks are described
 
-The Timeline SHALL show a **Marks** legend naming the target window, single-day target, due date and dashed rolled-up-from-children mark. Derived rows SHALL keep the rolled-up explanation in their tooltip.
+The Timeline SHALL show a named **Marks** group naming the target window, single-day target, due date and dashed rolled-up-from-children mark. Derived rows SHALL keep the rolled-up explanation in their tooltip.
 
 #### Scenario: Reading the marker legend
 
-- **WHEN** a person reads the Timeline marks legend
+- **WHEN** a person reads the Timeline marks group
 - **THEN** it names the target window, single-day target, due date and dashed rolled-up mark
 
 #### Scenario: Reading a rolled-up initiative

@@ -62,6 +62,7 @@ export function sameTimelineFilters(a: TimelineFilters, b: TimelineFilters): boo
     a.priority === b.priority &&
     a.typeId === b.typeId &&
     a.kindId === b.kindId &&
+    a.tagId === b.tagId &&
     a.warningsOnly === b.warningsOnly &&
     a.hideDone === b.hideDone
   )
@@ -126,6 +127,7 @@ function filtersOf(value: unknown): TimelineFilters {
         : null,
     typeId: stringOrNull(raw.typeId),
     kindId: stringOrNull(raw.kindId),
+    tagId: stringOrNull(raw.tagId),
     warningsOnly: raw.warningsOnly === true,
     hideDone: raw.hideDone === true,
   }

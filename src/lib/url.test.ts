@@ -237,6 +237,7 @@ describe('the place a query names', () => {
         timelinePriority: 'high',
         timelineTypeId: 't-story',
         timelineKindId: 'kind-bet',
+        timelineTagId: 'tag-security',
         timelineWarningsOnly: true,
         timelineHideDone: true,
         timelineShowDependencies: false,
@@ -260,6 +261,7 @@ describe('the place a query names', () => {
     expect(query).toContain('tlpriority=high')
     expect(query).toContain('tltype=t-story')
     expect(query).toContain('tlkind=kind-bet')
+    expect(query).toContain('tltag=tag-security')
     expect(query).toContain('tlwarn=1')
     expect(query).toContain('tldone=1')
     expect(query).toContain('tldeps=off')
@@ -285,6 +287,7 @@ describe('the place a query names', () => {
       timelinePriority: 'high',
       timelineTypeId: 't-story',
       timelineKindId: 'kind-bet',
+      timelineTagId: 'tag-security',
       timelineWarningsOnly: true,
       timelineHideDone: true,
       timelineShowDependencies: false,

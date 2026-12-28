@@ -20,6 +20,7 @@ export function timelineEntryMatches(entry: TimelineEntry, filters: TimelineFilt
   ) {
     return false
   }
+  if (filters.tagId && !(entry.tagIds ?? []).includes(filters.tagId)) return false
   if (filters.warningsOnly && !(entry.warningCount && entry.warningCount > 0)) return false
   if (filters.hideDone && entry.bucket === 'done') return false
   const query = filters.query.trim().toLowerCase()
@@ -74,6 +75,7 @@ export function decorateTimelineEntries(
       ...(item.priority ? { priority: item.priority } : {}),
       ...(item.typeId ? { typeId: item.typeId } : {}),
       ...(item.initiativeTypeId ? { kindId: item.initiativeTypeId } : {}),
+      ...(item.tagIds?.length ? { tagIds: item.tagIds } : {}),
       ...(warningCountOf ? { warningCount: warningCountOf(item) } : {}),
       ...(warningToneOf && warningToneOf(item) ? { warningTone: warningToneOf(item) } : {}),
     }
@@ -207,6 +209,7 @@ export interface TimelineFacetCounts {
   priority: Record<string, number>
   type: Record<string, number>
   kind: Record<string, number>
+  tag: Record<string, number>
 }
 
 const entriesOf = (groups: TimelineGroupInput[]): TimelineEntry[] =>
@@ -217,7 +220,7 @@ const entriesOf = (groups: TimelineGroupInput[]): TimelineEntry[] =>
  * The field named by `ignore` is cleared for its own counts, the same way a facet count reads.
  */
 export function timelineFacetCounts(groups: TimelineGroupInput[], filters: TimelineFilters): TimelineFacetCounts {
-  const out: TimelineFacetCounts = { board: {}, owner: {}, stage: {}, priority: {}, type: {}, kind: {} }
+  const out: TimelineFacetCounts = { board: {}, owner: {}, stage: {}, priority: {}, type: {}, kind: {}, tag: {} }
   const all = entriesOf(groups)
   const bump = (bucket: Record<string, number>, key: string) => {
     bucket[key] = (bucket[key] ?? 0) + 1
@@ -232,6 +235,9 @@ export function timelineFacetCounts(groups: TimelineGroupInput[], filters: Timel
     if (matches({ priority: null })) bump(out.priority, entry.priority ?? 'none')
     if (entry.itemKind === 'card' && matches({ typeId: null })) bump(out.type, entry.typeId ?? '')
     if (entry.itemKind === 'initiative' && matches({ kindId: null })) bump(out.kind, entry.kindId ?? TIMELINE_NO_KIND)
+    if (matches({ tagId: null })) {
+      for (const tagId of new Set(entry.tagIds ?? [])) bump(out.tag, tagId)
+    }
   }
   return out
 }

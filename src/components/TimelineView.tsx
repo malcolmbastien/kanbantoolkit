@@ -272,7 +272,7 @@ function TimelineLabelRow({
     shown,
     row.entry.boardName,
     STAGE_LABELS[row.entry.bucket],
-    row.entry.typeName,
+    row.entry.typeName ?? row.entry.kindName,
     who,
     rollupTitle,
   ]
@@ -335,6 +335,8 @@ function TimelineLabelRow({
 
   if (row.header) {
     const expandable = Boolean(group && group.below > 0)
+    const headerKind =
+      showType && !synthetic && row.entry.itemKind === 'initiative' ? row.entry.kindName ?? '' : ''
     const datedBelow = group ? group.below - group.undated : 0
     const archivedBelow = group?.archived ?? 0
     const workSegments = group
@@ -418,14 +420,20 @@ function TimelineLabelRow({
                       {showDates ? shown : ''}
                     </span>
                   )}
-                  {(showStatus || workSegments.length > 0 || early) && (
+                  {(showStatus || headerKind || workSegments.length > 0 || early) && (
                     <span className="flex min-w-0 items-center gap-1 text-micro leading-tight text-slate-500">
                       <span className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
                         {showStatus && <span className="shrink-0">{STAGE_LABELS[row.entry.bucket]}</span>}
+                        {headerKind && (
+                          <>
+                            {showStatus && <span aria-hidden>·</span>}
+                            <span data-timeline-label-kind className="shrink-0">{headerKind}</span>
+                          </>
+                        )}
                         {workSegments.length > 0 ? (
                           workSegments.map((segment, index) => (
                             <span key={segment.key} className="inline-flex shrink-0 items-center gap-1">
-                              {(showStatus || index > 0) && <span aria-hidden>·</span>}
+                              {(showStatus || headerKind || index > 0) && <span aria-hidden>·</span>}
                               {segment.action ? (
                                 <button
                                   type="button"
@@ -442,7 +450,7 @@ function TimelineLabelRow({
                             </span>
                           ))
                         ) : (
-                          !showStatus && <span>No work below</span>
+                          !showStatus && !headerKind && <span>No work below</span>
                         )}
                       </span>
                       {early && <span className="shrink-0 font-medium text-amber-700">due before target</span>}
@@ -463,7 +471,7 @@ function TimelineLabelRow({
   const indent = row.groupId ? 30 + row.depth * TREE_STEP : 8 + Math.min(row.depth, 5) * 10
   const fragmentNotes = [
     showStatus ? STAGE_LABELS[row.entry.bucket] : '',
-    showType ? row.entry.typeName ?? '' : '',
+    showType ? (row.entry.itemKind === 'initiative' ? row.entry.kindName : row.entry.typeName) ?? '' : '',
     showOwner ? who : '',
   ].filter(Boolean)
   const notes = fragmentNotes.join(' \u00b7 ')
@@ -924,6 +932,15 @@ export function TimelineView({ boardId }: { boardId: string }) {
     }
     return [...kinds.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
   }, [boards])
+  const tagFilterOptions = useMemo(() => {
+    const tags = new Map<string, string>()
+    for (const candidate of boards) {
+      for (const tag of candidate.tags ?? []) {
+        if (!tags.has(tag.id)) tags.set(tag.id, tag.name)
+      }
+    }
+    return [...tags.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [boards])
   const filtersOn = timelineFiltersActive(filters)
   const totalEntries = timelineEntryCount(groups)
   const visibleEntries = timelineEntryCount(visibleGroups)
@@ -1222,6 +1239,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
       ...(filters.priority ? { timelinePriority: filters.priority } : {}),
       ...(filters.typeId ? { timelineTypeId: filters.typeId } : {}),
       ...(filters.kindId ? { timelineKindId: filters.kindId } : {}),
+      ...(filters.tagId ? { timelineTagId: filters.tagId } : {}),
       ...(filters.warningsOnly ? { timelineWarningsOnly: true } : {}),
       ...(filters.hideDone ? { timelineHideDone: true } : {}),
       timelineShowDependencies: showDependencies,
@@ -1652,6 +1670,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
           </div>
           <div
             data-timeline-marker-legend
+            role="group"
+            aria-label="Timeline marks"
             className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600"
           >
             <span className="font-semibold uppercase tracking-wide">Marks</span>
@@ -1673,7 +1693,11 @@ export function TimelineView({ boardId }: { boardId: string }) {
             </span>
           </div>
           {filtersOpen && (
-            <div data-timeline-filter-panel className="mt-2 grid grid-cols-1 gap-2 border-t border-slate-100 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div
+              data-timeline-filter-panel
+              role="group"
+              aria-label="Timeline filters"
+              className="mt-2 grid grid-cols-1 gap-2 border-t border-slate-100 pt-2 sm:grid-cols-2 lg:grid-cols-4">
               <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
                 Board
                 <select
@@ -1770,6 +1794,25 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   <option value={TIMELINE_NO_KIND}>
                     No kind ({facets.kind[TIMELINE_NO_KIND] ?? 0})
                   </option>
+                </select>
+              </label>
+              <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
+                Tag
+                <select
+                  data-timeline-filter-tag
+                  aria-label="Filter timeline by tag"
+                  value={filters.tagId ?? ''}
+                  onChange={(event) => patchFilters({ tagId: event.target.value || null })}
+                  className="tap rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
+                >
+                  <option value="">
+                    All tags ({Object.values(facets.tag).reduce((sum, count) => sum + count, 0)})
+                  </option>
+                  {tagFilterOptions.map((tag) => (
+                    <option key={tag.id} value={tag.id}>
+                      {tag.name} ({facets.tag[tag.id] ?? 0})
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="tap inline-flex items-center gap-1.5 text-meta text-slate-700">
