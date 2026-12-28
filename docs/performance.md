@@ -12,7 +12,7 @@ is measured, how, and the decisions that follow.
   popover and stress-board generator were split off the entry path; later board affordances, the
   saved-view/timeline reading state, scheduling seams and warning references took it through
   **224.1 KB**, **231.2 KB**, **232.5 KB** and **233.1 KB**; the latest measured build is
-  **233.5 KB** within the 234 KB ceiling (the Work map and Timeline editor surfaces stay lazy
+  **233.4 KB** within the 234 KB ceiling (the Work map and Timeline editor surfaces stay lazy
   chunks). A raise is a deliberate edit to the comment in `scripts/bundle-size.mjs`, with a reason.
 - **A 1,000-card board.** `e2e/detail.spec.ts` loads the stress board at Mini and expects more than
   800 tiles to draw without windowing. It is a usability floor, not a timing benchmark.
