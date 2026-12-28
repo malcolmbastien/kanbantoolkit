@@ -14,7 +14,6 @@ describe('saved timeline views', () => {
     sort: 'title',
     conflictsOnly: true,
     criticalPath: true,
-    cascade: true,
     weekdays: true,
     colourBy: 'health',
     columns: ['dates', 'owner'],
@@ -68,7 +67,6 @@ describe('saved timeline views', () => {
     expect(sameTimelineReading(view, { ...reading, colourBy: 'owner' })).toBe(false)
     expect(sameTimelineReading(view, { ...reading, conflictsOnly: false })).toBe(false)
     expect(sameTimelineReading(view, { ...reading, criticalPath: false })).toBe(false)
-    expect(sameTimelineReading(view, { ...reading, cascade: false })).toBe(false)
     expect(sameTimelineReading(view, { ...reading, weekdays: false })).toBe(false)
     expect(sameTimelineReading(view, { ...reading, groupState: {} })).toBe(false)
     expect(sameTimelineReading(view, { ...reading, manualOrder: ['st-b', 'st-a'] })).toBe(false)

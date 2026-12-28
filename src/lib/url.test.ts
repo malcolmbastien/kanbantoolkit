@@ -243,7 +243,6 @@ describe('the place a query names', () => {
         timelineShowDependencies: false,
         timelineConflictsOnly: true,
         timelineCriticalPath: true,
-        timelineCascade: true,
         timelineWeekdays: true,
         timelineColourBy: 'health',
         timelineColumns: ['dates', 'owner'],
@@ -267,7 +266,6 @@ describe('the place a query names', () => {
     expect(query).toContain('tldeps=off')
     expect(query).toContain('tlconflict=1')
     expect(query).toContain('tlcritical=1')
-    expect(query).toContain('tlcascade=1')
     expect(query).toContain('tlweekdays=1')
     expect(query).toContain('tlcolor=health')
     expect(query).toContain('tlcols=dates%2Cowner')
@@ -293,7 +291,6 @@ describe('the place a query names', () => {
       timelineShowDependencies: false,
       timelineConflictsOnly: true,
       timelineCriticalPath: true,
-      timelineCascade: true,
       timelineWeekdays: true,
       timelineColourBy: 'health',
       timelineColumns: ['dates', 'owner'],
@@ -310,7 +307,6 @@ describe('the place a query names', () => {
           timelineShowDependencies: true,
           timelineConflictsOnly: false,
           timelineCriticalPath: false,
-          timelineCascade: false,
           timelineWeekdays: false,
           timelineColourBy: 'stage',
         }),

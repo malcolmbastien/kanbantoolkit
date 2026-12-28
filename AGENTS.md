@@ -464,7 +464,7 @@ task-master list            # terminal 2
   conflict is dependent target start before blocker target finish, while due dates are promises
   and never constraints. Grouping, scale, sort, filters, columns and dependency visibility live in
   the URL (`scale`, `tlgroup`, `tlsort`, `tlq`, `tlowner`, `tlboard`, `tlstage`, `tlpriority`,
-  `tltype`, `tlkind`, `tltag`, `tlwarn`, `tldone`, `tldeps`, `tlconflict`, `tlcritical`, `tlcascade`, `tlweekdays`, `tlcolor`,
+  `tltype`, `tlkind`, `tltag`, `tlwarn`, `tldone`, `tldeps`, `tlconflict`, `tlcritical`, `tlweekdays`, `tlcolor`,
   `tlcols`, `tlopen`, `tlclosed`, `tlorder`); local saved views carry the same reading including
   group expansion and manual order, and live under
   `kanbantoolkit-timeline-views-v1` in this browser only (`parseTimelineSavedViews` skips corrupt
@@ -796,7 +796,7 @@ task-master list            # terminal 2
   `@[56rem]` the warning column widens to `24rem` so up to three warning chips stay on one compact
   line whatever the platform's font metrics. Below `@[44rem]` the row falls back to wrapping flex and the issue title wraps whole
   instead of clipping in a fixed column. On the grid the title truncates with its full text
-  in `title`; `min-h-5` controls and `space-y-0.5` lists keep the rows tight. The expanded card's own type is a step larger than the surrounding micro meta: the
+  in `title`; `min-h-5` controls (and `min-h-6` on coarse pointers for issue links) and `space-y-0.5` lists keep the rows tight. The expanded card's own type is a step larger than the surrounding micro meta: the
   section headings and warning prose are body size (the **General warnings** heading is normal-case
   body size like the others), warning chips and board origins are meta size and issue titles are
   body size. Right-click opens the card menu, and no status-group headings are

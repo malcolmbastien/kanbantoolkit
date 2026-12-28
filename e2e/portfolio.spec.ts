@@ -321,6 +321,11 @@ test('issues with warnings align their columns and read as compact rows', async 
   // Rows stay one compact line rather than stretching to the old 28px pitch.
   const heights = await issues.evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)))
   expect(Math.max(...heights), 'warning issue rows stay compact').toBeLessThanOrEqual(22)
+
+  // Wider glyph metrics on another runner must not wrap the warning column onto a second line.
+  await page.addStyleTag({ content: '[data-inspector-issue] * { letter-spacing: 0.08em; word-spacing: 0.12em; }' })
+  const stressed = await issues.evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)))
+  expect(Math.max(...stressed), 'warning issue rows tolerate wider font metrics').toBeLessThanOrEqual(22)
 })
 
 test('a warning section omits the board when it matches the mapped initiative', async ({ page }) => {

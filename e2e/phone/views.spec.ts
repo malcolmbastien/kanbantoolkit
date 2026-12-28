@@ -518,6 +518,32 @@ test('a wide window keeps its tables', async ({ page }) => {
 })
 
 
+test('portfolio warning rows wrap on a phone without overflow', async ({ page }) => {
+  await page.goto(board('b-strategy'))
+  await page.waitForLoadState('networkidle')
+  const row = page.locator('[data-inspector-initiative="init-revenue"]')
+  await row.getByRole('button', { name: /Expand warnings for Recurring revenue engine/ }).tap()
+  await expect(row.locator('[data-inspector-issue]').first()).toBeVisible()
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  expect(await smallTargets(page)).toEqual([])
+  expect(await smallFields(page)).toEqual([])
+})
+
+test('the timeline filters and marks stay usable by touch', async ({ page }) => {
+  await openView(page, 'timeline')
+  const marks = page.getByRole('group', { name: 'Timeline marks' })
+  await expect(marks).toBeVisible()
+  expect(await smallTargets(page, { within: '[data-timeline-marker-legend]' })).toEqual([])
+  await page.locator('[data-timeline-filters-toggle]').tap()
+  const panel = page.getByRole('group', { name: 'Timeline filters' })
+  await expect(panel).toBeVisible()
+  expect(await smallTargets(page, { within: '[data-timeline-filter-panel]' })).toEqual([])
+  expect(await smallFields(page)).toEqual([])
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  await panel.getByLabel('Filter timeline by initiative kind').selectOption('none')
+  await expect(page).toHaveURL(/tlkind=none/)
+})
+
 test('a date is edited from a timeline bar on a phone', async ({ page }) => {
   await openView(page, 'timeline')
   await page.locator('[data-timeline-group-toggle="init-billing"]').tap()

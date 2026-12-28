@@ -421,6 +421,7 @@ test('the timeline filters by search and facets without changing the work', asyn
   await expect(panel.getByLabel('Filter timeline by tag')).toBeVisible()
   await panel.getByLabel('Hide done').check()
   await expect(page.locator('[data-timeline-filter-status]')).toContainText('of')
+  await expect(panel.getByRole('button', { name: 'Clear filters' })).toBeVisible()
 
   // Grouping, sorting and label columns are reading choices and stay in the link.
   await panel.getByLabel('Group timeline by').selectOption('stage')
@@ -841,6 +842,39 @@ test('timeline stage colours match the board columns', async ({ page }) => {
   const bar = page.locator('[data-timeline-bar-id="st-payment-retries"]')
   await expect(bar).toHaveAttribute('data-timeline-bucket', 'inProgress')
   expect(await bar.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(expected.inProgress)
+})
+
+test('timeline marks and stage dots keep their match in the dark theme', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('kanbantoolkit-theme', 'dark'))
+  await page.goto('/app?board=b-lob&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.getByRole('group', { name: 'Timeline marks' })).toBeVisible()
+  const legendSwatches = await page
+    .locator('[data-timeline-colour-legend] [data-timeline-legend-item]')
+    .evaluateAll((items) =>
+      Object.fromEntries(
+        items.map((item) => {
+          const style = getComputedStyle(item.firstElementChild as Element)
+          return [item.getAttribute('data-timeline-legend-item'), { background: style.backgroundColor, border: style.borderTopColor }]
+        }),
+      ),
+    )
+  const dotStyles = await page
+    .locator('[data-timeline-labels] [data-timeline-label-dot]')
+    .evaluateAll((dots) => {
+      const seen = new Map<string, { background: string; border: string }>()
+      for (const dot of dots) {
+        const bucket = dot.getAttribute('data-timeline-label-bucket')!
+        if (!seen.has(bucket)) {
+          const style = getComputedStyle(dot)
+          seen.set(bucket, { background: style.backgroundColor, border: style.borderTopColor })
+        }
+      }
+      return Object.fromEntries(seen)
+    })
+  expect(Object.keys(dotStyles).length).toBeGreaterThan(0)
+  for (const [bucket, dot] of Object.entries(dotStyles)) expect(dot).toEqual(legendSwatches[bucket])
 })
 
 test('timeline colour lenses carry a legend and stay in the link', async ({ page }) => {

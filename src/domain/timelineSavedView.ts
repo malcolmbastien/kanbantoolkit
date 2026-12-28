@@ -27,7 +27,6 @@ export interface TimelineSavedView {
   showDependencies: boolean
   conflictsOnly: boolean
   criticalPath: boolean
-  cascade: boolean
   weekdays: boolean
   colourBy: TimelineColourBy
   columns: TimelineColumn[]
@@ -43,7 +42,6 @@ export interface TimelineViewReading {
   showDependencies: boolean
   conflictsOnly: boolean
   criticalPath: boolean
-  cascade: boolean
   weekdays: boolean
   colourBy: TimelineColourBy
   columns: TimelineColumn[]
@@ -76,7 +74,6 @@ export function sameTimelineReading(view: TimelineViewReading, reading: Timeline
     view.showDependencies === reading.showDependencies &&
     view.conflictsOnly === reading.conflictsOnly &&
     view.criticalPath === reading.criticalPath &&
-    view.cascade === reading.cascade &&
     view.weekdays === reading.weekdays &&
     view.colourBy === reading.colourBy &&
     sameTimelineGroupState(view.groupState, reading.groupState) &&
@@ -165,7 +162,6 @@ export function parseTimelineSavedViews(raw: string | null): TimelineSavedView[]
       showDependencies: entry.showDependencies !== false,
       conflictsOnly: entry.conflictsOnly === true,
       criticalPath: entry.criticalPath === true,
-      cascade: entry.cascade === true,
       weekdays: entry.weekdays === true,
       colourBy: isTimelineColourBy(entry.colourBy) ? entry.colourBy : 'stage',
       columns: columns.length > 0 ? columns : DEFAULT_TIMELINE_COLUMNS,
@@ -187,7 +183,6 @@ export function defaultTimelineReading(): TimelineViewReading {
     showDependencies: true,
     conflictsOnly: false,
     criticalPath: false,
-    cascade: false,
     weekdays: false,
     colourBy: 'stage',
     columns: DEFAULT_TIMELINE_COLUMNS,

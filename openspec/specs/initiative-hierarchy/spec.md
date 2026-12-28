@@ -777,11 +777,7 @@ item's placements and cells.
 
 ### Requirement: Work below with warnings rows align and stay compact
 
-Expanded **Work below with warnings** rows SHALL align warning labels, issue titles and any origin
-column and stay compact. Each issue title SHALL be the link to its origin board; no separate Open
-in board action SHALL sit beside it. A shared origin board appears once in the section heading only
-when it differs from the mapped initiative's origin; rows SHALL NOT repeat it. Mixed-board rows
-keep a per-row origin. Headings and issue titles body; chips and origins meta.
+Expanded **Work below with warnings** rows SHALL align warning labels, issue titles and any origin column and stay compact. Each title SHALL link to its origin board, with no separate Open in board action. A shared origin appears once in the section heading only when different from the mapped initiative's origin; mixed-board rows keep a per-row origin. Headings and titles are body size; chips and origins meta. Coarse-pointer issue links SHALL be at least 24px tall.
 
 #### Scenario: Reading several warning issue rows
 
@@ -799,6 +795,11 @@ keep a per-row origin. Headings and issue titles body; chips and origins meta.
 
 - **WHEN** a person reads the expanded Work below with warnings card
 - **THEN** issue titles and headings read at body size, and chips and origins read at meta size
+
+#### Scenario: Warning links on a phone
+
+- **WHEN** a person reads an expanded warning row on a coarse pointer
+- **THEN** each issue link is at least 24px tall
 
 ### Requirement: Portfolio board typography uses weight and size hierarchy
 

@@ -127,7 +127,6 @@ export interface Place {
   timelineShowDependencies?: boolean
   timelineConflictsOnly?: boolean
   timelineCriticalPath?: boolean
-  timelineCascade?: boolean
   timelineWeekdays?: boolean
   timelineColourBy?: TimelineColourBy
   timelineGroupState?: Record<string, boolean>
@@ -206,7 +205,6 @@ export function urlQuery(place: Place): string {
     if (place.timelineShowDependencies === false) params.set('tldeps', 'off')
     if (place.timelineConflictsOnly) params.set('tlconflict', '1')
     if (place.timelineCriticalPath) params.set('tlcritical', '1')
-    if (place.timelineCascade) params.set('tlcascade', '1')
     if (place.timelineWeekdays) params.set('tlweekdays', '1')
     if (place.timelineColourBy && place.timelineColourBy !== 'stage') params.set('tlcolor', place.timelineColourBy)
     if (place.timelineColumns && !sameTimelineColumns(place.timelineColumns, DEFAULT_TIMELINE_COLUMNS)) {
@@ -345,7 +343,6 @@ export function placeFromQuery(search: string): Partial<Place> {
     if (params.get('tldeps') === 'off') place.timelineShowDependencies = false
     if (params.get('tlconflict') === '1') place.timelineConflictsOnly = true
     if (params.get('tlcritical') === '1') place.timelineCriticalPath = true
-    if (params.get('tlcascade') === '1') place.timelineCascade = true
     if (params.get('tlweekdays') === '1') place.timelineWeekdays = true
     const colourBy = params.get('tlcolor')
     if (colourBy !== null && isTimelineColourBy(colourBy)) place.timelineColourBy = colourBy

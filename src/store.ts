@@ -360,7 +360,6 @@ export interface ViewState {
   timelineShowDependencies: boolean
   timelineConflictsOnly: boolean
   timelineCriticalPath: boolean
-  timelineCascade: boolean
   timelineWeekdays: boolean
   timelineColourBy: TimelineColourBy
   timelineColumns: TimelineColumn[]
@@ -539,7 +538,6 @@ export interface Actions {
   setTimelineShowDependencies: (show: boolean) => void
   setTimelineConflictsOnly: (conflictsOnly: boolean) => void
   setTimelineCriticalPath: (on: boolean) => void
-  setTimelineCascade: (on: boolean) => void
   setTimelineWeekdays: (on: boolean) => void
   setTimelineColourBy: (colourBy: TimelineColourBy) => void
   setTimelineColumns: (columns: TimelineColumn[]) => void
@@ -2081,7 +2079,6 @@ export const useStore = create<Store>()(
       setTimelineShowDependencies: (timelineShowDependencies) => set({ timelineShowDependencies }),
       setTimelineConflictsOnly: (timelineConflictsOnly) => set({ timelineConflictsOnly }),
       setTimelineCriticalPath: (timelineCriticalPath) => set({ timelineCriticalPath }),
-      setTimelineCascade: (timelineCascade) => set({ timelineCascade }),
       setTimelineWeekdays: (timelineWeekdays) => set({ timelineWeekdays }),
       setTimelineColourBy: (timelineColourBy) => set({ timelineColourBy }),
       setTimelineColumns: (timelineColumns) => set({ timelineColumns }),

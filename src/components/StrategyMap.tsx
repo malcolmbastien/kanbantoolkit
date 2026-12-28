@@ -756,7 +756,7 @@ export function StrategyMap({
                                 event.stopPropagation()
                                 openItemInBoard(issue.id)
                               }}
-                              className="flex min-h-5 min-w-0 max-w-full flex-1 basis-36 cursor-pointer items-center gap-1 rounded-sm text-left text-body font-semibold text-indigo-700 transition hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 @[44rem]:col-start-2 @[44rem]:row-start-1 @[44rem]:basis-auto"
+                              className="flex min-h-5 min-w-0 max-w-full flex-1 basis-36 cursor-pointer items-center gap-1 rounded-sm text-left text-body font-semibold text-indigo-700 transition hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 pointer-coarse:min-h-6 @[44rem]:col-start-2 @[44rem]:row-start-1 @[44rem]:basis-auto"
                             >
                               <span className="min-w-0 break-words @[44rem]:truncate">{issue.title}</span>
                               <ExternalLink size={11} aria-hidden className="shrink-0" />

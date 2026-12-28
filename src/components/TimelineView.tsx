@@ -662,8 +662,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const setConflictsOnly = useStore((s) => s.setTimelineConflictsOnly)
   const criticalPath = useStore((s) => s.timelineCriticalPath)
   const setCriticalPath = useStore((s) => s.setTimelineCriticalPath)
-  const timelineCascade = useStore((s) => s.timelineCascade)
-  const setTimelineCascade = useStore((s) => s.setTimelineCascade)
   const timelineWeekdays = useStore((s) => s.timelineWeekdays)
   const setTimelineWeekdays = useStore((s) => s.setTimelineWeekdays)
   const colourBy = useStore((s) => s.timelineColourBy)
@@ -977,7 +975,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
       showDependencies,
       conflictsOnly,
       criticalPath,
-      cascade: timelineCascade,
       weekdays: timelineWeekdays,
       colourBy,
       columns,
@@ -992,7 +989,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
       showDependencies,
       conflictsOnly,
       criticalPath,
-      timelineCascade,
       timelineWeekdays,
       colourBy,
       columns,
@@ -1011,7 +1007,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
     setShowDependencies(view.showDependencies)
     setConflictsOnly(view.conflictsOnly)
     setCriticalPath(view.criticalPath)
-    setTimelineCascade(view.cascade)
     setTimelineWeekdays(view.weekdays)
     setColourBy(view.colourBy)
     setColumns(view.columns)
@@ -1245,7 +1240,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
       timelineShowDependencies: showDependencies,
       timelineConflictsOnly: conflictsOnly,
       timelineCriticalPath: criticalPath,
-      timelineCascade,
       timelineWeekdays,
       timelineColourBy: colourBy,
       timelineColumns: columns,
@@ -1698,6 +1692,18 @@ export function TimelineView({ boardId }: { boardId: string }) {
               role="group"
               aria-label="Timeline filters"
               className="mt-2 grid grid-cols-1 gap-2 border-t border-slate-100 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="col-span-full flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+                <span className="text-micro font-semibold uppercase tracking-wide text-slate-600">Filters</span>
+                {filtersOn && (
+                  <button
+                    type="button"
+                    onClick={() => setFilters(EMPTY_TIMELINE_FILTERS)}
+                    className="tap rounded-md px-1.5 py-0.5 text-micro font-semibold text-indigo-700 hover:bg-indigo-50"
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
               <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
                 Board
                 <select

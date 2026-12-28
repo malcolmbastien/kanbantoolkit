@@ -56,7 +56,6 @@ export const initialView: ViewState = {
   timelineShowDependencies: true,
   timelineConflictsOnly: false,
   timelineCriticalPath: false,
-  timelineCascade: false,
   timelineWeekdays: false,
   timelineColourBy: 'stage',
   timelineColumns: DEFAULT_TIMELINE_COLUMNS,

@@ -51,7 +51,6 @@ export function useUrl() {
   const timelineShowDependencies = useStore((s) => s.timelineShowDependencies)
   const timelineConflictsOnly = useStore((s) => s.timelineConflictsOnly)
   const timelineCriticalPath = useStore((s) => s.timelineCriticalPath)
-  const timelineCascade = useStore((s) => s.timelineCascade)
   const timelineWeekdays = useStore((s) => s.timelineWeekdays)
   const timelineColourBy = useStore((s) => s.timelineColourBy)
   const timelineColumns = useStore((s) => s.timelineColumns)
@@ -128,7 +127,6 @@ export function useUrl() {
     state.setTimelineShowDependencies(place.timelineShowDependencies ?? true)
     state.setTimelineConflictsOnly(place.timelineConflictsOnly ?? false)
     state.setTimelineCriticalPath(place.timelineCriticalPath ?? false)
-    state.setTimelineCascade(place.timelineCascade ?? false)
     state.setTimelineWeekdays(place.timelineWeekdays ?? false)
     state.setTimelineColourBy(place.timelineColourBy ?? 'stage')
     state.setTimelineColumns(place.timelineColumns ?? DEFAULT_TIMELINE_COLUMNS)
@@ -259,7 +257,6 @@ export function useUrl() {
             timelineShowDependencies: s.timelineShowDependencies,
             timelineConflictsOnly: s.timelineConflictsOnly,
             timelineCriticalPath: s.timelineCriticalPath,
-            timelineCascade: s.timelineCascade,
             timelineWeekdays: s.timelineWeekdays,
             timelineColourBy: s.timelineColourBy,
             timelineColumns: s.timelineColumns,
@@ -282,7 +279,7 @@ export function useUrl() {
     const samePlace = before !== null && before.boardId === place.boardId && before.view === place.view
     if (wasFirst || samePlace) window.history.replaceState(null, '', query)
     else window.history.pushState(null, '', query)
-  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningKindId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineCascade, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
+  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningKindId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
 
   // ---- And back: the places the app has been ----
   useEffect(() => {

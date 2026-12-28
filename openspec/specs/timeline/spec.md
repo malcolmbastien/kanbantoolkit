@@ -551,11 +551,7 @@ From target windows and wait-for links the timeline SHALL derive earliest/latest
 
 ### Requirement: Timeline reading can be copied and exported
 
-**Copy link** SHALL copy the canonical complete timeline address (board, view, scale, grouping,
-sort, filters, columns, dependency layer, critical path, cascade and colour lens) to the
-clipboard. **Export CSV** SHALL download a read-only CSV of the filtered visible rows using the
-chosen label columns, escaping commas, quotes and line breaks, without changing the workspace or
-reading.
+**Copy link** SHALL copy the canonical complete timeline address (board, view, scale, grouping, sort, filters including type, kind and tag, columns, dependency layer, critical path and colour lens) to the clipboard. **Export CSV** SHALL download a read-only CSV of the filtered visible rows using the chosen label columns, escaping commas, quotes and line breaks, without changing the workspace or reading.
 
 #### Scenario: Exporting the filtered view
 
