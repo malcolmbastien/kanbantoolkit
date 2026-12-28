@@ -1315,6 +1315,38 @@ figcaption {
   display: flex;
 }
 
+.feature-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  max-width: none;
+  margin: -0.5rem 0 2.25rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.feature-index a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.58rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.feature-index a:hover {
+  border-color: #b9b4f4;
+  background: var(--blue-wash);
+  color: var(--blue);
+}
+
 .points {
   padding-left: 1.1rem;
 }

@@ -1,13 +1,38 @@
 <!--
-title: Features — the board, the work and the flow
-description: One board from options to OKRs: discovery and delivery flows, exit criteria, inline Timeline dates, Work map, a structured side drawer, flow metrics, portfolio objectives and agent access.
+title: Features — the board, the work, the flow and the team
+description: One board from options to OKRs: discovery and delivery flows, inline Timeline dates, Work map, portfolio objectives, flow metrics, planning forecasts, warnings, search, inbox, roles, MCP and more.
 path: /product/
 -->
 <h1>Features</h1>
 <p class="lede">
-  Kanban Toolkit connects a team's day-to-day cards to the initiatives and objectives leadership
-  reads — without a second tracker.
+  Kanban Toolkit connects a team's options and day-to-day delivery cards to the initiatives and
+  objectives leadership reads — without a second tracker, and with everything on a server you own.
 </p>
+
+<nav class="feature-index" aria-label="Feature sections">
+  <a href="#many-boards">Automatic roll-ups</a>
+  <a href="#flows">Delivery flows</a>
+  <a href="#discovery">Discovery</a>
+  <a href="#detail">Detail &amp; themes</a>
+  <a href="#connections">Connections</a>
+  <a href="#blocked">Side drawer</a>
+  <a href="#initiatives">Initiatives</a>
+  <a href="#timeline">Timeline</a>
+  <a href="#work-map">Work map</a>
+  <a href="#objectives">Portfolio</a>
+  <a href="#flow">Flow metrics</a>
+  <a href="#planning">Planning</a>
+  <a href="#dashboard">Dashboard &amp; warnings</a>
+  <a href="#boards">Board types</a>
+  <a href="#search">Search &amp; views</a>
+  <a href="#today">Today, Files &amp; My work</a>
+  <a href="#inbox">Inbox &amp; email</a>
+  <a href="#team">Teams &amp; roles</a>
+  <a href="#agents">API &amp; agents</a>
+  <a href="#import">Import, templates &amp; backup</a>
+  <a href="#self-host">Own your workspace</a>
+  <a href="#not-trackers">What is not automated</a>
+</nav>
 
 <h2 id="many-boards">Automatic roll-ups</h2>
 <p>
@@ -17,7 +42,9 @@ path: /product/
 </p>
 <p>
   Every card, move and edit is already the record the wider view reads. Progress, dates, health and
-  blockers roll up from the cards below, so the report and the board cannot disagree.
+  blockers roll up from the cards below, so the report and the board cannot disagree. A card keeps
+  its identity, history and owner wherever it is read; no derived reference number is invented from
+  its position.
 </p>
 <figure class="shot">
   <img src="/img/board.webp" width="1440" height="1200" alt="The team board: the initiatives flow above the team's cards flow, with split columns, a WIP limit, blocked reasons, open-dependency counts, due dates and people on the cards." />
@@ -35,7 +62,9 @@ path: /product/
 <p>
   A cell can also list <strong>exit criteria</strong>: the steps a card must tick before it moves
   forward. Criteria inherit from a parent lane, show on the card face and in the drawer, and gate
-  forward moves with a visible refusal and drag preview. Card history records each tick.
+  forward moves with a visible refusal and drag preview. Card history records each tick. WIP limits
+  can merely visualize, require a reason, or refuse a move, while initiatives sections warn without
+  holding a card.
 </p>
 <figure class="shot">
   <img src="/img/lanes.webp" width="1424" height="557" alt="A split In Progress column with Dev and Test cells, cards in each, and a WIP limit that has turned the Committed column red at two cards against one." />
@@ -72,7 +101,9 @@ path: /product/
 <p>
   The interface is drawn <strong>light or dark</strong>, following the device until you choose
   System, Light or Dark. The choice belongs to this browser, survives a reload, and is never written
-  into the workspace.
+  into the workspace. Card types and initiative kinds carry a colour and curated icon, board flows
+  and tags have their own marks, and both the board and the public site work without external fonts
+  or tracking scripts.
 </p>
 <figure class="shot">
   <img src="/img/summary.webp" width="1440" height="1200" alt="The board at Summary: cards showing type, title, people, due date and dependency count, with progress and exit-criteria marks where relevant." />
@@ -115,9 +146,10 @@ path: /product/
 <h2 id="initiatives">Initiatives, computed from the work below</h2>
 <p>
   An initiative has no status field and no estimate of its own. Its status is the rollup of the work
-  below it, and its completion is calculated from the work that is done. A portfolio’s objectives read
+  below it, and its completion is calculated from the work that is done. A portfolio's objectives read
   the same work, so the wider view follows the cards without asking anyone to maintain a second set of
-  tickets.
+  tickets. Health is one derived list — blocked, waiting, overdue, due soon, stale, unowned, late
+  start, due before target and work ending later — shared by the card, the drawer and the dashboard.
 </p>
 <figure class="shot">
   <img src="/img/initiatives.webp" width="1424" height="328" alt="The initiatives flow: four initiatives under their stage headings, each with its progress bar, people and badges for warnings and rollups." />
@@ -192,35 +224,106 @@ path: /product/
   days, or a duration for the share. Queue and Active marks decide what counts as waiting and working,
   and range, flow and card-type filters make it one team's reading. Done means the card reached Done.
 </p>
+<p>
+  The window, flow and type filters live in the address, <strong>Export CSV</strong> downloads the
+  delivered rows, and <strong>Definitions</strong> explains each clock on demand. On a program board,
+  Flow compares each linked delivery workflow separately — cards and initiatives alike — without
+  summing them into a blended score. Discovery options never enter a chart or clock.
+</p>
 <figure class="shot">
   <img src="/img/flow.webp" width="1440" height="1200" alt="The Flow view: in-flight and delivered counts, lead and cycle time with a chosen service level, a cycle-time scatter and weekly range, and the cycle-time distribution beneath." />
 </figure>
 
-<h2 id="every-view">One model, every altitude</h2>
+<h2 id="planning">Planning: delivery history and forecasts</h2>
 <p>
-  A team board is one view. Program and portfolio boards aggregate the boards beneath them; discovery
-  holds options before commitment; the dashboard surfaces what needs attention; the Timeline edits
-  dates on its rows and shows dependencies; the Work map reads who is carrying what; the Flow view
-  measures the same delivery cards. The numbers at the top are the numbers at the bottom.
+  Planning reads a board's own delivery initiatives from their recorded history, archived completed
+  ones included. Commitment is the first delivery leaf entering Committed; delivery is the last leaf
+  reaching Done; delivery time is the difference, and none of it is stored. The header reads open,
+  delivered, median, p85, p95 and the oldest open initiative; the rows below show throughput and
+  delivery-time distribution and name the open and delivered work.
 </p>
 <p>
-  A board can arrive from an existing tool: <strong>Import board…</strong> reads a Trello JSON export, a Jira CSV
-  or a plain CSV, maps lists, people and types, stages cards and shows a preview before anything is
-  written.
+  Two Monte Carlo forecasts answer the planning questions: when all open initiatives are likely to be
+  done, and how many can be delivered by a chosen date at 50, 85 and 95% confidence. Windows of 6, 12
+  or 24 four-week periods — or all history — and the initiative-kind filter live in the link.
+  Definitions and assumptions are available on demand, thin samples are refused, and discovery
+  options stay out of the sample.
 </p>
 <figure class="shot">
-  <img src="/img/flights.webp" width="1440" height="1200" alt="The program dashboard: Team Atlas and Team Nova rolled up into Product Delivery, with its initiatives, their health and the work that needs attention." />
+  <img src="/img/planning.webp" width="1440" height="1200" alt="The Planning view: open, delivered, delivery time and oldest open statistics above forecast panels, open initiative rows and delivery throughput bars." />
 </figure>
 
-<h2 id="today">Today, Files and the workspace</h2>
+<h2 id="dashboard">Dashboard and warnings without maintenance</h2>
+<p>
+  Every board has a dashboard reading the same work. A team sees work in flight, time in each column,
+  its initiatives with progress, dates and health, and a <strong>Needs attention</strong> list that
+  counts blocked, waiting on, overdue, due soon, late start, stale and unowned work. Rows lead with
+  priority and name the item and reason; the same health flags appear in the initiatives table and in
+  each drawer.
+</p>
+<p>
+  None of these signals are stored or typed in. Each is derived from a card's blocked flag, due date,
+  placement, dependency links, people, priority or rollup, so a warning cannot disagree with the work
+  it describes. Program and portfolio dashboards roll up linked initiatives and name the board that
+  carries each row, with filters into the underlying list.
+</p>
+<figure class="shot">
+  <img src="/img/dashboard.webp" width="1440" height="1200" alt="A team dashboard: work in progress, time in each cards column, the initiatives table with progress and health, and the Needs attention tiles and rows." />
+</figure>
+
+<h2 id="boards">Team, program and portfolio boards</h2>
+<p>
+  <strong>Team</strong> boards carry the hands-on work: a discovery flow, one or more delivery cards
+  flows, the initiatives flow and the Work map. A <strong>Program</strong> board coordinates whole
+  workflows: it links a team's initiatives or cards flow, or another program's initiatives flow, as a
+  read-only or editable band. Links may nest to any depth so long as they stay acyclic, and the
+  Connections lens reads across them.
+</p>
+<p>
+  A program board has no cards flow of its own; its cards live where the teams work, while its
+  dashboard, Timeline, Planning and Flow read the linked work. A <strong>Portfolio</strong> board has
+  no cards flow and links no workflows: it reads objectives and the root initiatives mapped to them,
+  so strategy is about coverage rather than which squad is busiest. Each board type keeps its own
+  views and settings.
+</p>
+<figure class="shot">
+  <img src="/img/program.webp" width="1440" height="1200" alt="A program board: its own initiatives above the linked team workflows it rolls up, each in the shared delivery stages with health, progress and dates." />
+</figure>
+
+<h2 id="search">Search, saved views and share links</h2>
+<p>
+  The global finder searches every board for cards and initiatives, opens the command palette, and
+  hands explicit words to the board's <strong>Search</strong> view. There, results are ordered by
+  relevance with quick filters and typed facets — type, person or unassigned, priority, tag,
+  initiative, time in lane, created age, stage and signals — each showing matching counts. The board's
+  filter drawer offers the same facets with <strong>Dim</strong> or <strong>Hide</strong> modes, and
+  quick filters compose with every other choice.
+</p>
+<p>
+  Saved views keep the filters and reading choices on this device; <strong>Copy link to saved
+  view</strong> and <strong>Copy link to this view</strong> pack a self-contained snapshot into the
+  address. Per-board detail, sort, grouping and density; the address bar names the board, view,
+  filters and open card, so links are shareable. A portfolio board's Search instead searches its
+  objectives, key results, periods and mapped initiatives.
+</p>
+<figure class="shot">
+  <img src="/img/search.webp" width="1440" height="1200" alt="The board Search view for signup: quick filters and typed facets above a results table with Type, Name, Status, People, Priority, Due, Created and Tags columns." />
+</figure>
+
+<h2 id="today">Today, Files and My work</h2>
 <p>
   <strong>Workspace Home</strong> is every board grouped by type, with search, favourites and board
   readings. Its <strong>Workspace views</strong> open <strong>Today</strong> — recent boards, an
   assigned-work pulse led by <strong>All issues</strong> over four signal filters, the review table
   ordered by planned start, the cards you watch and their activity — and <strong>Files</strong>, a
   read-only index of every attachment in the workspace with search, card and board links, and Copy link.
-  The board’s <strong>Activity</strong> drawer and <strong>My work</strong> sidebar carry their own
-  readings beside the work.
+</p>
+<p>
+  <strong>My work</strong> sits under your name in the top bar as a second right-hand sidebar, with
+  assigned items, mentions from comments and description tags, and direct actions. The board's
+  <strong>Activity</strong> drawer shows its live stream, and the command palette can act on the open
+  card — assign to me, move to Done, block with a reason, watch, set a due date or open the panel —
+  through the same rules as the board.
 </p>
 <figure class="shot">
   <img src="/img/today.webp" width="1440" height="1200" alt="The Today view: Recent boards above My work with the All issues, Open cards, Due this week, Overdue and Blocked tiles, the review table, watched cards and watched updates." />
@@ -229,13 +332,13 @@ path: /product/
 <h2 id="inbox">What comes back to you</h2>
 <p>
   Watch a card or an initiative and the inbox collects what happens next: a move, a block, an edit, a
-  comment, a due-date change, an initiative’s health. A watch starts when you make it; the card’s
-  earlier record stays in its history. The creator, each assignee and a comment’s author watch without
+  comment, a due-date change, an initiative's health. A watch starts when you make it; the card's
+  earlier record stays in its history. The creator, each assignee and a comment's author watch without
   asking.
 </p>
 <p>
   Mentions in a comment or a card description, being assigned to a card and being removed from it
-  reach the named person’s inbox directly, without a watch and without repeating when they already
+  reach the named person's inbox directly, without a watch and without repeating when they already
   watch the card. The row says what happened to you — mentioned in a comment or description, assigned
   or removed — while a watcher keeps the neutral sentence. Watched updates and direct notices share
   one read cursor, and a deleted item leaves no dead link.
@@ -247,6 +350,64 @@ path: /product/
   initiatives at risk. It carries a tokenized unsubscribe link and a preferences link, and it has no
   remote image or tracking pixel. With no relay, the feature is absent rather than broken and the
   profile says why.
+</p>
+
+<h2 id="team">Ready for a team: roles, sign-in and live editing</h2>
+<p>
+  On an instance, people sign in with the operator's own OIDC issuer, a password, or a magic link when
+  mail is configured. Viewer, editor and administrator roles are checked on every request; invitations
+  carry a role, expiry and revoke; and an instance can provision people and groups over SCIM.
+  Sessions can be signed out everywhere, and the audit log records who changed what with a CSV export.
+</p>
+<p>
+  Live updates arrive over a socket or fall back to polling. One editing lease and a per-item revision
+  keep two people from writing over each other: a card is readable and movable by everyone, its
+  content has one holder at a time, and a stale write is refused with the holder named rather than
+  merged. Offline edits that were accepted queue for the return; refused ones are never replayed.
+</p>
+
+<h2 id="agents">API, MCP and agents with a trail</h2>
+<p>
+  Personal API tokens carry scopes, an expiry and rate limits; REST lives under <code>/api/v1</code>,
+  and the MCP server speaks over HTTP or a local stdio bridge with a tool for each read and write.
+  An agent acts as its owner, within their role and the board's own rules: WIP limits, exit criteria,
+  editing locks and the same validation as the interface.
+</p>
+<p>
+  Every agent write carries the token it came through — in card history, board activity, profile and
+  audit trail — and names the provider beside the person whose account acted. <code>add_note</code>
+  lets an agent report back in Comments without changing the plan. A shipped skill teaches an agent
+  the board's shape and the order to read in; no prompt or chat UI is built into the product.
+</p>
+
+<h2 id="import">Import, templates and backup</h2>
+<p>
+  A board can arrive from another tool: <strong>Import board…</strong> reads a Trello JSON export, a
+  Jira CSV or a plain CSV, maps source lists to the three delivery stages, maps people and types,
+  stages the cards and shows a preview before anything is written — without uploading the file to
+  the server. <strong>Import…</strong> also restores a whole workspace JSON export, while
+  <strong>Board settings → Export</strong> writes a board's cards as CSV.
+</p>
+<p>
+  A <strong>template</strong> keeps a board's flows, columns, limits, Queue/Active marks and
+  initiative kinds without its work. The starter collection covers basic Kanban, Scrumban, Shape Up,
+  incident response, design sprint, upstream Kanban, marketing, sales pipeline, hiring, onboarding
+  and more. On an instance, the SQLite database can be backed up from the command line or from Admin,
+  and restored on the next boot.
+</p>
+
+<h2 id="self-host">Own your workspace</h2>
+<p>
+  Kanban Toolkit is open-source software under AGPL-3.0-or-later. Run one container with one SQLite
+  file, or the same application directly on Node or a Cloudflare Worker; the static demo runs with no
+  server at all. The data lives on a machine you control: back it up, move it or restore it whenever
+  you want. There is no hosted tier, no seat count and no plan to upgrade.
+</p>
+<p>
+  There are no ads, analytics or third-party runtime requests, and no external font host. The
+  interface follows the device or your Light or Dark choice, kept in this browser rather than in the
+  workspace. Error reports carry the error, path, view, build and browser — never the workspace's
+  cards. <a href="/install/">Install it</a> or read the <a href="/security/">security notes</a>.
 </p>
 
 <h2 id="not-trackers">What is not automated</h2>

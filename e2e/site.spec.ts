@@ -47,6 +47,41 @@ test('the front page is the site, and it is readable with no JavaScript at all',
   }
 })
 
+test('the Features page covers the whole product, not only the newest views', async ({ page }) => {
+  await page.goto('/product/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Features')
+  for (const name of [
+    'Automatic roll-ups',
+    'Flows shaped around your team',
+    'Discovery before delivery',
+    'Four levels of detail, one board',
+    'See how work is connected',
+    'Details first, warnings stated once',
+    'Initiatives, computed from the work below',
+    'Timeline: dates on the row',
+    'Work map: who is carrying what',
+    'Objectives over the work',
+    'Flow, measured from the moves',
+    'Planning: delivery history and forecasts',
+    'Dashboard and warnings without maintenance',
+    'Team, program and portfolio boards',
+    'Search, saved views and share links',
+    'Today, Files and My work',
+    'What comes back to you',
+    'Ready for a team: roles, sign-in and live editing',
+    'API, MCP and agents with a trail',
+    'Import, templates and backup',
+    'Own your workspace',
+  ]) {
+    await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
+  }
+  const hrefs = await page
+    .locator('.feature-index a')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
+  expect(hrefs.length).toBeGreaterThanOrEqual(20)
+  for (const href of hrefs) await expect(page.locator(href)).toHaveCount(1)
+})
+
 test('the levels carousel switches between program and portfolio without a script', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()

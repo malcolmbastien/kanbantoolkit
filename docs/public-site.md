@@ -140,19 +140,19 @@ something to point at. A claim with no proof does not ship.
 
 ### `/product/` — features
 
-The page the home page's claims link to, for the reader who has decided to care. Sections, each one
-short paragraph plus one screenshot, in this order: automatic roll-ups; flows shaped around the team
-(three delivery stages plus a discovery flow, split cells, WIP policies, Queue/Active, exit criteria
-and flow appearance); discovery before delivery; the four levels of detail and light/dark appearance;
-connections and external dependencies; the structured drawer (Details summary, stacked warnings,
-blocked call-out, inline mentions and card references, comments, relationships, Files and history);
-initiatives computed from the work below; Timeline with inline date fields and an undated section;
-the Work map; the portfolio period summary, objective rail and focused objective inspector; flow
-measured from the moves, including flow efficiency; the same model read at every altitude and board
-import; Today, Files and the workspace; the inbox, including direct mention and assignment/removal
-notices and email; and what is deliberately not automated (no generated cards, no guesses — the app
-never writes what nobody wrote). Ends with the demo link and the install page, and nothing about
-accounts or plans.
+The page the home page's claims link to, for the reader who has decided to care. A compact
+section index at the top links every feature group, then one short section and screenshot per area:
+automatic roll-ups; delivery flows; discovery before delivery; four detail levels and light/dark
+appearance; connections and external dependencies; the structured drawer (Details summary, stacked
+warnings, blocked call-out, inline mentions and card references, comments, relationships, Files and
+history); initiatives computed from the work below; Timeline with inline dates and an undated section;
+the Work map; the portfolio period summary, objective rail and focused objective inspector; Flow
+metrics; Planning history and Monte Carlo forecasts; the dashboard and derived warnings; Team,
+Program and Portfolio boards; Search, saved views and share links; Today, Files and My work; the
+inbox, watches and email; team roles, sign-in, live editing and the audit log; API tokens, REST and
+MCP agent access; import, templates and backup; and owning the workspace yourself. It closes with
+what is deliberately not automated (no generated cards, no guesses — the app never writes what nobody
+wrote), then the demo link and install page, and nothing about plans or accounts.
 
 ### `/install/` — running it
 

@@ -144,6 +144,8 @@ const SHOTS: Shot[] = [
     },
   },
   { name: 'drawer', path: '/app?board=b-atlas', card: 'st-enterprise-sso' },
+  { name: 'planning', path: '/app?board=b-atlas&view=planning' },
+  { name: 'search', path: '/app?board=b-atlas&view=search&q=signup' },
 ]
 
 /** Move a discovery option with the same pointer gesture a person uses. */
@@ -213,7 +215,7 @@ async function main(): Promise<void> {
           // portfolio its strategy map. Flow and the dashboard have their own surfaces.
           return Boolean(
             document.querySelector(
-              '[data-objective-group], [data-workflow="initiatives"], [data-flow-view], [data-attention-tile], [data-timeline-body], [data-workmap]',
+              '[data-objective-group], [data-workflow="initiatives"], [data-flow-view], [data-attention-tile], [data-timeline-body], [data-workmap], [data-planning-view], [data-board-search]',
             ),
           )
         },
