@@ -743,6 +743,11 @@ figcaption {
   color: var(--green);
 }
 
+.panel-badge.discovery {
+  background: rgba(180, 83, 9, 0.12);
+  color: #92400e;
+}
+
 /* A board's type uses the app's own colours: Team green, Program blue, Portfolio violet. */
 .panel-badge.team {
   background: var(--green);

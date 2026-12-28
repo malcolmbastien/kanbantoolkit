@@ -115,7 +115,54 @@ const SHOTS: Shot[] = [
       await page.waitForTimeout(400)
     },
   },
+  // The five views and surfaces featured on the home page and product page.
+  {
+    name: 'timeline',
+    path: '/app?board=b-atlas&view=timeline',
+    prepare: async (page) => {
+      const toggle = page.locator('[data-timeline-group-toggle="init-signup-redesign"]')
+      if ((await toggle.count()) > 0) await toggle.click()
+      await page.waitForTimeout(500)
+    },
+  },
+  {
+    name: 'workmap',
+    path: '/app?board=b-atlas&view=workmap',
+    prepare: async (page) => {
+      const person = page.locator('[data-workmap-node="person"][data-workmap-person="u-mb"]')
+      if ((await person.count()) > 0) await person.click()
+      await page.waitForTimeout(500)
+    },
+  },
+  {
+    name: 'discovery',
+    path: '/app?board=b-atlas&view=discovery',
+    prepare: async (page) => {
+      // Show one option in each discovery stage, the way the flow is used before a commitment.
+      await moveInDiscovery(page, 'st-pricing-experiment', 'Explore')
+      await moveInDiscovery(page, 'st-trial-funnel', 'Ready to commit')
+    },
+  },
+  { name: 'drawer', path: '/app?board=b-atlas', card: 'st-enterprise-sso' },
 ]
+
+/** Move a discovery option with the same pointer gesture a person uses. */
+async function moveInDiscovery(page: Page, cardId: string, laneName: string): Promise<void> {
+  const card = page.locator(`[data-card-id="${cardId}"]`).first()
+  const cardBox = await card.boundingBox()
+  const lane = page
+    .locator('[data-flow-band][data-flow-name="Discovery"] [data-workflow="cards"] [data-lane-cell]')
+    .filter({ hasText: laneName })
+    .last()
+    .locator('[data-lane-id]')
+  const laneBox = await lane.boundingBox()
+  if (!cardBox || !laneBox) throw new Error(`discovery drag: ${cardId} or ${laneName} has no box`)
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(laneBox.x + laneBox.width / 2, laneBox.y + laneBox.height - 10, { steps: 12 })
+  await page.mouse.up()
+  await page.waitForTimeout(450)
+}
 
 /**
  * The home page has two picture families.
@@ -129,7 +176,7 @@ const SHOTS: Shot[] = [
  * column, so those are kept at the capture's 1440px width as AVIF. They are the wide screenshots a
  * reader opens the section for, and downscaling them to 900 made their dense readings soft.
  */
-const SHOWCASE = ['board', 'lanes', 'initiatives', 'flow', 'dashboard']
+const SHOWCASE = ['timeline', 'workmap', 'discovery', 'portfolio', 'drawer']
 const LEVELS = ['program', 'portfolio']
 
 async function main(): Promise<void> {
@@ -166,7 +213,7 @@ async function main(): Promise<void> {
           // portfolio its strategy map. Flow and the dashboard have their own surfaces.
           return Boolean(
             document.querySelector(
-              '[data-objective-group], [data-workflow="initiatives"], [data-flow-view], [data-attention-tile]',
+              '[data-objective-group], [data-workflow="initiatives"], [data-flow-view], [data-attention-tile], [data-timeline-body], [data-workmap]',
             ),
           )
         },

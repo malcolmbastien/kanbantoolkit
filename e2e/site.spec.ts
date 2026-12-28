@@ -21,12 +21,13 @@ test('the front page is the site, and it is readable with no JavaScript at all',
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expect(page.getByRole('contentinfo')).toBeVisible()
     await expect(page.locator('main').getByRole('link', { name: 'Open the demo', exact: true }).first()).toBeVisible()
-    // The seven pictures the page is about (the board, a split column, the initiatives, the team
-    // dashboard, the Flow view, and the program and portfolio levels in the carousel) and the
-    // three levels of work it describes.
+    // The seven pictures the page is about (Timeline, Work map, Discovery, Portfolio and the side
+    // drawer in the showcase, plus the program and portfolio levels in the carousel) and the three
+    // levels of work it describes.
     await expect(page.locator('main img')).toHaveCount(7)
-    await expect(page.getByText('Flow metrics', { exact: true })).toBeVisible()
-    await expect(page.getByText('Team dashboard', { exact: true })).toBeVisible()
+    await expect(page.getByText('Timeline view', { exact: true })).toBeVisible()
+    await expect(page.getByText('Work map', { exact: true })).toBeVisible()
+    await expect(page.getByText('Discovery', { exact: true })).toBeVisible()
     await expect(
       page.getByRole('heading', { name: 'Team, program and portfolio boards, in one workspace.' }),
     ).toBeVisible()

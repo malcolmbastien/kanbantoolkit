@@ -1,6 +1,6 @@
 <!--
 title: Features — the board, the work and the flow
-description: One board from team cards to OKRs: flexible flows, exit criteria, four detail levels, mentions, Today and Files, direct inbox notices, flow metrics, portfolio objectives and agent access.
+description: One board from options to OKRs: discovery and delivery flows, exit criteria, inline Timeline dates, Work map, a structured side drawer, flow metrics, portfolio objectives and agent access.
 path: /product/
 -->
 <h1>Features</h1>
@@ -25,10 +25,12 @@ path: /product/
 
 <h2 id="flows">Flows shaped around your team</h2>
 <p>
-  Every flow is built on four fixed stages — Backlog, Not Started, In Progress and Done — so status
-  stays comparable while the shape inside a stage is yours. Split a column into cells in columns or
-  rows, each with its own name, WIP limit and policy. A cards lane can be marked <strong>Queue</strong>
-  or <strong>Active</strong>, and each flow can carry its own description, colour and optional icon.
+  Every delivery flow is built on three fixed stages — Committed, In Progress and Done — and every
+  Team or Program board owns one Discovery flow with Ideas, Explore and Ready to commit. Status stays
+  comparable while the shape inside a stage is yours, and an option crosses from discovery to
+  delivery only through the commitment gate. Split a column into cells in columns or rows, each with
+  its own name, WIP limit and policy. A cards lane can be marked <strong>Queue</strong> or
+  <strong>Active</strong>, and each flow can carry its own description, colour and optional icon.
 </p>
 <p>
   A cell can also list <strong>exit criteria</strong>: the steps a card must tick before it moves
@@ -36,7 +38,26 @@ path: /product/
   forward moves with a visible refusal and drag preview. Card history records each tick.
 </p>
 <figure class="shot">
-  <img src="/img/lanes.webp" width="1424" height="561" alt="A split In Progress column with Dev and Test cells, cards in each, and a WIP limit that has turned the Not Started column red at two cards against one." />
+  <img src="/img/lanes.webp" width="1424" height="557" alt="A split In Progress column with Dev and Test cells, cards in each, and a WIP limit that has turned the Committed column red at two cards against one." />
+</figure>
+
+<h2 id="discovery">Discovery before delivery</h2>
+<p>
+  Every Team and Program board owns one <strong>Discovery</strong> flow with three fixed stages:
+  <strong>Ideas</strong>, <strong>Explore</strong> and <strong>Ready to commit</strong>. Options are
+  shaped with the same lane furniture — splits, WIP limits, policy, exit criteria and drags — but
+  they are not delivery work, so delivery rollups, Timeline, Planning, Flow, Work map and the
+  dashboard ignore them.
+</p>
+<p>
+  One explicit <strong>Commit…</strong> gate moves an option from Ready to commit into a delivery
+  flow. It checks the stage's exit criteria and the target's WIP policy, keeps the option's one
+  placement, records the crossing in its history, and turns it into an initiative only when it
+  enters the Initiatives flow. Dragging across the boundary is refused. The read-only
+  <strong>End-to-end</strong> view shows discovery, the gate and delivery together.
+</p>
+<figure class="shot">
+  <img src="/img/discovery.webp" width="1440" height="1200" alt="The Discovery view: Ideas, Explore and Ready to commit columns with one option in each, with Option and Edit layout actions above." />
 </figure>
 
 <h2 id="detail">Four levels of detail, one board</h2>
@@ -69,27 +90,26 @@ path: /product/
   <img src="/img/connections.webp" width="1440" height="1200" alt="The board with Connections on: blue hierarchy strings and red dependency strings running between cards, with one red arrow reaching down to the External dependencies band." />
 </figure>
 
-<h2 id="blocked">The drawer gives you the details</h2>
+<h2 id="blocked">Details first, warnings stated once</h2>
 <p>
   The side drawer lets you work with a card without losing sight of the board. <strong>Overview</strong>
-  holds the fields, a rich Markdown description, and a rich editor with inline <code>@</code> teammate
-  tags and <code>#</code> card references: chips follow renames, card chips wear the target’s live
-  status, and clicking one opens the target card. <strong>Comments</strong> keeps the conversation and
-  records who an <code>@</code> mention names. <strong>Relationships</strong> shows the parent, children,
-  dependencies and <strong>Card mentions</strong> in both directions.
+  starts with a compact <strong>Details</strong> summary of the facts that are set — status and
+  column, priority, type, parent, people, tags, target window, due date and creator. <strong>Expand</strong>
+  replaces the summary with the full editable properties grid in place, so nothing is repeated above
+  the fields. Long titles wrap beside Mark blocked, and a card from another board says where it lives
+  and opens there to edit.
 </p>
 <p>
-  <strong>Flow &amp; History</strong> reads the card’s own time and records every move, edit,
-  exit-criteria tick, block and link, with who and when. An agent’s change also names its token and a
-  small provider mark. A blocked item states its reason once in a call-out under the title; a card can
-  also carry sub-tasks with people and due days, and a <strong>Files</strong> section for attachments.
-</p>
-<p>
-  When the other end lives on another board, the <strong>External dependencies</strong> band below the
-  cards places it in its derived stage, names its home board, and lists the cards here that wait on it.
+  Warnings are stated once: each warning is a pill above its reason, and a blocked item gets one rose
+  call-out under the title with its reason and <strong>Unblock</strong> above every tab instead of
+  repeating Blocked in the warning list. Description, sub-tasks, exit criteria and files follow
+  directly below Details. <strong>Comments</strong> and a rich editor keep <code>@</code> teammate
+  tags and <code>#</code> card references live; <strong>Relationships</strong> shows the chain,
+  children, dependencies and <strong>Card mentions</strong>; <strong>Flow &amp; History</strong>
+  records every move, edit, tick, block and link, with who and when.
 </p>
 <figure class="shot shot-portrait">
-  <img src="/img/blocked.webp" width="460" height="565" alt="A blocked card open in its panel: the blocked call-out under the title with the reason and Unblock, then the card's fields and tabs." />
+  <img src="/img/blocked.webp" width="460" height="565" alt="A blocked card open in the side drawer: the Blocked call-out with its reason and Unblock under the title, a warning pill above its reason, and a compact Details summary above the description and sub-tasks." />
 </figure>
 
 <h2 id="initiatives">Initiatives, computed from the work below</h2>
@@ -103,20 +123,64 @@ path: /product/
   <img src="/img/initiatives.webp" width="1424" height="328" alt="The initiatives flow: four initiatives under their stage headings, each with its progress bar, people and badges for warnings and rollups." />
 </figure>
 
-<h2 id="objectives">Objectives over the work</h2>
+<h2 id="timeline">Timeline: dates on the row</h2>
 <p>
-  A portfolio board leads with a strategy map. Each objective heads its own initiatives flow, narrowed
-  to the initiatives attributed to it — from any board — and both coverage gaps are said where they
-  occur: an objective with no initiative behind it, and an initiative that serves no objective.
+  The <strong>Timeline</strong> places delivery initiatives against their target dates, with
+  dependencies, due markers and a <strong>Marks</strong> legend. Each dated row shows
+  <strong>Target start</strong>, <strong>Target end</strong> and <strong>Due date</strong> fields
+  directly in the frozen column: valid edits save at once, invalid windows show a reason and leave
+  stored dates unchanged. <strong>Items with no dates</strong> is a section below the chart with the
+  same inline fields, so a plan can be completed before the row moves onto the axis.
 </p>
 <p>
-  Progress comes from the work below, and a period with a start and end says when an objective is
-  due. Key results are statements, not typed scores, so an objective cannot claim progress the work
-  does not show. <strong>Portfolio at a glance</strong> gathers objectives by period, coverage,
-  completeness and health in one reading.
+  Scale, filters, grouping, sorting, visible columns, dependency lines, critical path, weekend
+  exclusion and saved views live in the link. A single-day target reads as its date, a promise before
+  the plan wears the amber due-before-target outline, and a program board's swimlanes show the rolled
+  up child range. There are no hover link or calendar icons, resize handles, drag scheduling or link
+  authoring; selecting a bar or title opens the drawer deliberately.
 </p>
 <figure class="shot">
-  <img src="/img/portfolio.webp" width="1440" height="1200" alt="A portfolio's strategy map: objectives in a table with period, coverage, progress and health, then each objective heading its own four-column initiatives flow." />
+  <img src="/img/timeline.webp" width="1440" height="1200" alt="The Timeline view: initiative rows with inline Target start, Target end and Due date fields, a date axis with marks and bars, and an Items with no dates section with the same inline fields." />
+</figure>
+
+<h2 id="work-map">Work map: who is carrying what</h2>
+<p>
+  On a Team board, the read-only <strong>Work map</strong> sits between Flow and Archive. It shows
+  the board's live delivery initiatives and the people connected to them, either assigned directly or
+  through the live cards that roll up beneath them. Cards never become nodes, archived work drops
+  out, and the graph is derived from the workspace's existing placements, assignments and
+  decomposition edges — there is no new table, field or saved layout.
+</p>
+<p>
+  Choose <strong>Map</strong> for a connected force layout or <strong>List</strong> for the same
+  reading grouped by initiative. Selecting a person lights their connections and groups the
+  initiatives they work on, marking direct assignment with a <strong>Direct</strong> badge; selecting
+  an initiative shows <strong>Everyone involved</strong> and can open its full drawer beside the map.
+  Pan by dragging, zoom by wheel, pinch or the zoom controls, search for a person or initiative, and
+  fit back to the surface. Nothing on the map edits the work.
+</p>
+<figure class="shot">
+  <img src="/img/workmap.webp" width="1440" height="1200" alt="The Work map: initiative and people nodes connected by lines, with Maya Blake selected and an inspector listing the linked initiatives, the Direct badge and the work beneath them." />
+</figure>
+
+<h2 id="objectives">Objectives over the work</h2>
+<p>
+  A portfolio board leads with the strategy map: a period summary, health tiles and an objective rail
+  on the left, with one focused objective on the right. The rail reads every objective for the
+  selected period — On track, Watch, At risk and No coverage counts above a card with health, a
+  segmented stage bar and the mapped initiative count. Selecting an objective opens its focused
+  detail: Description, Key results as statement tiles, and <strong>Mapped initiatives</strong> rows
+  with stage, board origin, progress and warnings.
+</p>
+<p>
+  An objective's progress comes from the delivery work below it, and a period with a start and end
+  says when it is due. Key results are statements, not typed scores, so an objective cannot claim
+  progress the work does not show. Mapping an initiative is a choice on the root initiative; a
+  nested matching search points back to its root. The portfolio itself opens no card side drawer:
+  mapped initiative rows open their own board, while objectives and initiatives stay the same work.
+</p>
+<figure class="shot">
+  <img src="/img/portfolio.webp" width="1440" height="1200" alt="A portfolio board: the current period summary and objective health tiles above an objective rail, with a focused objective showing Description, Key results and mapped initiatives with stage, progress and warnings." />
 </figure>
 
 <h2 id="flow">Flow, measured from the moves</h2>
@@ -134,10 +198,10 @@ path: /product/
 
 <h2 id="every-view">One model, every altitude</h2>
 <p>
-  A team board is one view. Program and portfolio boards aggregate the boards beneath them; the
-  dashboard surfaces what needs attention; the timeline places initiatives against their target dates,
-  names each row's window, expands child work and points to bars outside the visible slice; the Flow
-  view measures the same cards. The numbers at the top are the numbers at the bottom.
+  A team board is one view. Program and portfolio boards aggregate the boards beneath them; discovery
+  holds options before commitment; the dashboard surfaces what needs attention; the Timeline edits
+  dates on its rows and shows dependencies; the Work map reads who is carrying what; the Flow view
+  measures the same delivery cards. The numbers at the top are the numbers at the bottom.
 </p>
 <p>
   A board can arrive from an existing tool: <strong>Import board…</strong> reads a Trello JSON export, a Jira CSV

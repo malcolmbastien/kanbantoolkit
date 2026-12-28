@@ -101,14 +101,16 @@ One screen must answer three questions: what is this, why is it different, and w
    up automatically. Two actions: **Open the demo**, because the seeded board is the product's best
    argument and it needs no server at all, and **GitHub**.
 3. **The product, shown** — a tabbed showcase of real screenshots captured from the built app and
-   never a mock-up: the board, flows and criteria, the initiatives view, the team dashboard and the
-   Flow view. The dashboard is where the warnings and the roll-up read together.
+   never a mock-up: the Timeline view, Work map, Discovery flow, portfolio board and side drawer.
+   Each caption names what the visible surface does.
 4. **The strip under the hero** — four short, checkable facts, each a link into `/product/`: one
    shared board, one card in every view, progress counted from the cards, and open source.
-5. **The whole team** — one board read two ways, one panel each. The **cards flow** is the team's own
-   kanban: fixed stages, split cells, WIP limits, Queue/Active marks, exit criteria, colours and
-   icons, and a second flow for a different class of service. The **initiatives flow** above it
-   reads the same cards as the summary leaders and stakeholders see, so nothing is entered twice.
+5. **The whole team** — one board read three ways, one panel each. The **discovery flow** holds
+   Ideas, Explore and Ready to commit and crosses one commitment gate into delivery. The **delivery
+   flows** are the team's own kanban: Committed, In Progress and Done, split cells, WIP limits,
+   Queue/Active marks, exit criteria, colours and icons, and a second flow for a different class of
+   service. The **initiatives flow** reads the same delivery cards as the summary leaders and
+   stakeholders see, so nothing is entered twice.
 6. **Warnings and signals** — the five example signals a card carries (late start, overdue, stale,
    blocked, waiting on a dependency), then the same counts read one level up: an initiative's
    blocked, waiting, stale and unowned work, derived from the cards below. Nothing is flagged by
@@ -116,8 +118,8 @@ One screen must answer three questions: what is this, why is it different, and w
 7. **Every level of work** — team, program and portfolio boards side by side: the day-to-day work,
    how teams coordinate to deliver, and how the initiatives align to organisational goals and
    strategy. Below them a two-picture no-script carousel shows high-resolution captures of a program
-   board rolling linked team workflows up and a portfolio board whose objectives head the
-   initiatives mapped to them, with coverage gaps named.
+   board rolling linked team workflows up and a portfolio board with its period summary, objective
+   rail and focused objective inspector.
 8. **Private by default** — the work stays on your own server, with no ads, analytics or third-party
    scripts; running it yourself is one process and one file; the light or dark appearance is a
    browser choice and never workspace data.
@@ -140,10 +142,12 @@ something to point at. A claim with no proof does not ship.
 
 The page the home page's claims link to, for the reader who has decided to care. Sections, each one
 short paragraph plus one screenshot, in this order: automatic roll-ups; flows shaped around the team
-(four stages, split cells, WIP policies, Queue/Active, exit criteria and flow appearance); the four
-levels of detail and light/dark appearance; connections and external dependencies; the drawer
-(inline mentions and card references, comments, relationships, Files, blocked call-out and history);
-initiatives computed from the work below; objectives, the strategy map and its objective inspector; flow
+(three delivery stages plus a discovery flow, split cells, WIP policies, Queue/Active, exit criteria
+and flow appearance); discovery before delivery; the four levels of detail and light/dark appearance;
+connections and external dependencies; the structured drawer (Details summary, stacked warnings,
+blocked call-out, inline mentions and card references, comments, relationships, Files and history);
+initiatives computed from the work below; Timeline with inline date fields and an undated section;
+the Work map; the portfolio period summary, objective rail and focused objective inspector; flow
 measured from the moves, including flow efficiency; the same model read at every altitude and board
 import; Today, Files and the workspace; the inbox, including direct mention and assignment/removal
 notices and email; and what is deliberately not automated (no generated cards, no guesses — the app
