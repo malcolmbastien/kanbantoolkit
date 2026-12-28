@@ -315,6 +315,13 @@ describe('the place a query names', () => {
     expect(placeFromQuery('?view=timeline&tlgroup=nope').timelineGrouping).toBeUndefined()
   })
 
+  it('drops prototype keys from timeline group state links', () => {
+    const place = placeFromQuery('?view=timeline&tlopen=__proto__&tlclosed=constructor&tlopen=init-billing')
+    expect(place.timelineGroupState).toEqual({ 'init-billing': false })
+    expect(Object.getPrototypeOf(place.timelineGroupState!)).toBe(Object.prototype)
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+
   it('accepts the store’s older word for the Flow view', () => {
     expect(placeFromQuery('?view=metrics').view).toBe('flow')
     expect(placeFromQuery('?view=flow').view).toBe('flow')

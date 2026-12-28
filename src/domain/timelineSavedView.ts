@@ -87,11 +87,13 @@ const stringOrNull = (value: unknown): string | null => (typeof value === 'strin
 
 export function parseTimelineGroupState(value: unknown): TimelineGroupState {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-  const out: TimelineGroupState = {}
+  const entries = new Map<string, boolean>()
   for (const [id, collapsed] of Object.entries(value as Record<string, unknown>)) {
-    if (id.length > 0 && typeof collapsed === 'boolean') out[id] = collapsed
+    if (id.length > 0 && id !== '__proto__' && id !== 'constructor' && id !== 'prototype' && typeof collapsed === 'boolean') {
+      entries.set(id, collapsed)
+    }
   }
-  return out
+  return Object.fromEntries(entries)
 }
 
 export function sameTimelineGroupState(a: TimelineGroupState, b: TimelineGroupState): boolean {

@@ -42,6 +42,19 @@ describe('saved timeline views', () => {
     ])
   })
 
+  it('drops prototype keys from saved group state', () => {
+    const raw = JSON.stringify([
+      {
+        ...view,
+        groupState: { ['__proto__']: true, constructor: true, prototype: true, 'init-billing': false },
+      },
+    ])
+    expect(raw).toContain('__proto__')
+    const [parsed] = parseTimelineSavedViews(raw)
+    expect(parsed.groupState).toEqual({ 'init-billing': false })
+    expect(Object.getPrototypeOf(parsed.groupState)).toBe(Object.prototype)
+  })
+
   it('skips corrupt entries instead of throwing', () => {
     expect(parseTimelineSavedViews('not json')).toEqual([])
     expect(parseTimelineSavedViews('{}')).toEqual([])

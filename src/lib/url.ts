@@ -258,6 +258,9 @@ const VIEW_NAMES: Record<string, ViewName> = {
  */
 const BOARD_INTENTIONS = ['q', 'filters', 'viewState', 'stress', 'boundary', 'collapse', 'select', 'edit'] as const
 
+// Keys that must never be assigned as group-state properties, even from a shared link.
+const UNSAFE_GROUP_IDS = new Set(['__proto__', 'constructor', 'prototype'])
+
 export function placeFromQuery(search: string): Partial<Place> {
   const params = new URLSearchParams(search)
   const namesBoard =
@@ -342,10 +345,12 @@ export function placeFromQuery(search: string): Partial<Place> {
     const open = params.getAll('tlopen')
     const closed = params.getAll('tlclosed')
     if (open.length > 0 || closed.length > 0) {
-      const groupState: Record<string, boolean> = {}
-      for (const id of open) if (id) groupState[id] = false
-      for (const id of closed) if (id) groupState[id] = true
-      if (Object.keys(groupState).length > 0) place.timelineGroupState = groupState
+      // Build through a Map so URL text can never write an object prototype key such as
+      // `__proto__`; `Object.fromEntries` installs ordinary own properties only.
+      const groupState = new Map<string, boolean>()
+      for (const id of open) if (id && !UNSAFE_GROUP_IDS.has(id)) groupState.set(id, false)
+      for (const id of closed) if (id && !UNSAFE_GROUP_IDS.has(id)) groupState.set(id, true)
+      if (groupState.size > 0) place.timelineGroupState = Object.fromEntries(groupState)
     }
     const order = [...new Set(params.getAll('tlorder').filter(Boolean))]
     if (order.length > 0) place.timelineManualOrder = order
