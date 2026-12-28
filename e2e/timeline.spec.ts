@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { openOverviewDetails } from './support'
 
 /**
@@ -416,6 +416,8 @@ test('the timeline filters by search and facets without changing the work', asyn
   await expect(panel.getByLabel('Filter timeline by owner')).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by stage')).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by priority')).toBeVisible()
+  await expect(panel.getByLabel('Filter timeline by card type')).toBeVisible()
+  await expect(panel.getByLabel('Filter timeline by initiative kind')).toBeVisible()
   await panel.getByLabel('Hide done').check()
   await expect(page.locator('[data-timeline-filter-status]')).toContainText('of')
 
@@ -435,6 +437,38 @@ test('the timeline filters by search and facets without changing the work', asyn
   await page.locator('[data-timeline-filters-toggle]').click()
   await expect(page.locator('[data-timeline-filter-panel]')).toBeVisible()
   await page.locator('[data-timeline-column="progress"]').check()
+})
+
+test('the timeline filters by card type and initiative kind, keeping the choice in the link', async ({ page }) => {
+  await page.goto('/app?board=b-portfolio&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await page.locator('[data-timeline-filters-toggle]').click()
+  const panel = page.locator('[data-timeline-filter-panel]')
+  const kind = panel.getByLabel('Filter timeline by initiative kind')
+  await expect(kind.locator('option[value="kind-b-portfolio-workstream"]')).toContainText(/Workstream \(\d+\)/)
+  await expect(kind.locator('option[value="none"]')).toContainText(/No kind \(\d+\)/)
+
+  await kind.selectOption('kind-b-portfolio-workstream')
+  await expect(page).toHaveURL(/tlkind=kind-b-portfolio-workstream/)
+  await expect(page.locator('[data-timeline-label-id="init-journey"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-label-id="init-trust"]')).toHaveCount(0)
+
+  await kind.selectOption('none')
+  await expect(page).toHaveURL(/tlkind=none/)
+  await expect(page.locator('[data-timeline-label-id="init-trust"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-label-id="init-journey"]')).toHaveCount(0)
+  await kind.selectOption('')
+
+  const type = panel.getByLabel('Filter timeline by card type')
+  await expect(type.locator('option[value="t-bug"]')).toContainText(/Bug \(\d+\)/)
+  await type.selectOption('t-bug')
+  await expect(page).toHaveURL(/tltype=t-bug/)
+  await expect(page.locator('[data-timeline-label-id="st-signup-validation"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-label-id="st-invoice-numbering"]')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await page.locator('[data-timeline-filters-toggle]').click()
+  await expect(page.locator('[data-timeline-filter-panel]').getByLabel('Filter timeline by card type')).toHaveValue('t-bug')
 })
 
 test('dependencies draw on the timeline, flag date overlap, and explain their state', async ({ page }) => {
@@ -561,42 +595,25 @@ test('undated descendants are listed in the tray and can be given dates there', 
   await expect(page.locator('[data-timeline-label-id="st-scim"]')).toBeVisible()
 })
 
-test('timeline date and link actions open the side drawer instead of popovers', async ({ page }) => {
+test('timeline entries offer no link or calendar icons and a click opens the side drawer', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   await page.locator('[data-timeline-group-toggle="init-billing"]').click()
   const bar = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
   await expect(bar).toBeVisible()
   await bar.scrollIntoViewIfNeeded()
+  await bar.hover({ position: { x: 12, y: 18 } })
+
+  // The old hover actions and resize strips are gone.
+  await expect(page.locator('[data-timeline-link-handle]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-edit-dates]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-resize-handle]')).toHaveCount(0)
+
   const panel = page.locator('[data-item-panel]')
-
-  // The calendar action opens the item's drawer on Overview, where its dates live.
-  await bar.hover({ position: { x: 12, y: 18 } })
-  await page.locator('[data-timeline-edit-dates="st-invoice-numbering"]').click()
+  await bar.click()
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
-  await expect(panel.getByLabel('Target start')).toBeVisible()
   await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
-
-  // Clicking the resize handle is the same date door.
-  await bar.hover({ position: { x: 12, y: 18 } })
-  await page.locator('[data-timeline-resize-handle="end"][data-timeline-handle-id="st-invoice-numbering"]').click()
-  await expect(panel).toBeVisible()
-  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
-  await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
-
-  // The link action opens the same drawer on Relationships, where dependencies live.
-  await bar.hover({ position: { x: 12, y: 18 } })
-  const linkHandle = page.locator('[data-timeline-link-handle="st-invoice-numbering"]')
-  await linkHandle.focus()
-  await page.keyboard.press('Enter')
-  await expect(panel).toBeVisible()
-  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
-  await expect(panel.getByRole('button', { name: 'Relationships' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel.getByRole('button', { name: /Add a dependency/ })).toBeVisible()
   await expect(page.locator('[data-timeline-link-picker]')).toHaveCount(0)
 })
 
@@ -621,32 +638,17 @@ test('clicking any part of a Timeline label cell opens the drawer', async ({ pag
   await expect(panel.getByLabel('Title')).toHaveValue('Trial experience')
 })
 
-test('every writable Timeline entry shows link and date actions, and they hide under the label column', async ({ page }) => {
-  await page.goto('/app?board=b-atlas&view=timeline')
+test('timeline marks are described, including the dashed rolled-up mark', async ({ page }) => {
+  await page.goto('/app?board=b-nova&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  await page.locator('[data-timeline-group-toggle="init-billing"]').click()
-  // A span carries both actions too, not only a single-day target.
-  await expect(page.locator('[data-timeline-link-handle="st-invoice-numbering"]')).toHaveCount(1)
-  await expect(page.locator('[data-timeline-edit-dates="st-invoice-numbering"]')).toHaveCount(1)
+  const legend = page.locator('[data-timeline-marker-legend]')
+  await expect(legend).toBeVisible()
+  await expect(legend).toContainText('Target window')
+  await expect(legend).toContainText('Single-day target')
+  await expect(legend).toContainText('Due date')
+  await expect(legend).toContainText('Dashed · rolled up from children')
 
-  // Scroll the span under the frozen initiative column: the hidden actions are covered by the
-  // label column and no longer receive the pointer.
-  await page.locator('[data-timeline-scroll]').evaluate((element) => {
-    element.scrollLeft = 240
-  })
-  const calendar = page.locator('[data-timeline-edit-dates="st-invoice-numbering"]')
-  const box = (await calendar.boundingBox())!
-  const underneath = await page.evaluate(
-    ({ x, y }) =>
-      document
-        .elementFromPoint(x, y)
-        ?.closest('[data-timeline-link-handle], [data-timeline-edit-dates]')
-        ?.getAttribute('data-timeline-edit-dates') ?? null,
-    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-  )
-  expect(underneath).toBeNull()
-
-  // A derived single-day initiative also gets the actions, though its bar still cannot be dragged.
+  // A childless initiative with dated descendants is drawn as a dashed rolled-up mark.
   await page.evaluate(() => {
     const key = 'kanbantoolkit-state-v3'
     const stored = JSON.parse(localStorage.getItem(key)!) as {
@@ -658,12 +660,13 @@ test('every writable Timeline entry shows link and date actions, and they hide u
     identity.dueDate = undefined
     localStorage.setItem(key, JSON.stringify(stored))
   })
-  await page.goto('/app?board=b-nova&view=timeline')
+  await page.reload()
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   const derived = page.locator('[data-timeline-milestone-id="init-identity"]')
   await expect(derived).toHaveAttribute('data-timeline-derived', 'true')
-  await expect(page.locator('[data-timeline-link-handle="init-identity"]')).toHaveCount(1)
-  await expect(page.locator('[data-timeline-edit-dates="init-identity"]')).toHaveCount(1)
+  await expect(derived.locator('[data-timeline-milestone-from]')).toHaveClass(/border-dashed/)
+  await expect(page.locator('[data-timeline-link-handle]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-edit-dates]')).toHaveCount(0)
 })
 
 test('a single-day target reads as its date in the row and tooltip', async ({ page }) => {
@@ -931,17 +934,7 @@ async function storedItemDates(page: Page, id: string): Promise<{ start?: string
   )
 }
 
-async function dragBy(page: Page, locator: Locator, dx: number, dy = 0): Promise<void> {
-  const box = (await locator.boundingBox())!
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x + dx, y + dy, { steps: 5 })
-  await page.mouse.up()
-}
-
-test('a writable bar moves, resizes, edits its dates, clears and undoes', async ({ page }) => {
+test('timeline bars are read-only: dragging keeps dates and clicking opens the drawer', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   await page.locator('[data-timeline-group-toggle="init-billing"]').click()
@@ -955,42 +948,27 @@ test('a writable bar moves, resizes, edits its dates, clears and undoes', async 
   const dayPx = Number(await scroller.getAttribute('data-timeline-day-px'))
   const initial = await storedItemDates(page, 'st-invoice-numbering')
 
-  // Move the span body two days later: both target dates move, the due promise stays put.
-  await dragBy(page, bar, dayPx * 2)
+  // Dragging a bar no longer moves or edits it.
+  const box = (await bar.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + dayPx * 2, box.y + box.height / 2, { steps: 5 })
+  await page.mouse.up()
   await expect
     .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: addIsoDays(initial.start!, 2), end: addIsoDays(initial.end!, 2), due: initial.due })
+    .toMatchObject({ start: initial.start, end: initial.end, due: initial.due })
+  await expect(page.locator('[data-timeline-undo]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-redo]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-resize-handle]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-link-handle]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-edit-dates]')).toHaveCount(0)
 
-  // Resize the end by one day from the hover handle.
-  await scroller.evaluate((el) => {
-    el.scrollLeft = 0
-  })
-  await bar.hover({ position: { x: 12, y: 18 } })
-  const endHandle = page.locator('[data-timeline-resize-handle="end"][data-timeline-handle-id="st-invoice-numbering"]')
-  await dragBy(page, endHandle, dayPx)
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: addIsoDays(initial.start!, 2), end: addIsoDays(initial.end!, 3), due: initial.due })
-
-  // Undo and redo walk the timeline's drag and resize changes without touching the promise.
-  await page.locator('[data-timeline-undo]').click()
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: addIsoDays(initial.start!, 2), end: addIsoDays(initial.end!, 2), due: initial.due })
-  await page.locator('[data-timeline-redo]').click()
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: addIsoDays(initial.start!, 2), end: addIsoDays(initial.end!, 3), due: initial.due })
-
-  // Clicking the handle opens the side drawer, where its dates edit directly.
-  await scroller.evaluate((el) => {
-    el.scrollLeft = 0
-  })
-  await endHandle.click()
+  // Clicking the bar opens its existing panel, where the dates still edit in the drawer.
+  await bar.click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
-  await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
+  await openOverviewDetails(panel)
   const typedStart = addIsoDays(initial.start!, 5)
   const typedEnd = addIsoDays(initial.end!, 6)
   await panel.getByLabel('Target end').fill(typedEnd)
@@ -998,19 +976,11 @@ test('a writable bar moves, resizes, edits its dates, clears and undoes', async 
   await expect
     .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
     .toMatchObject({ start: typedStart, end: typedEnd, due: initial.due })
-
-  // Clearing each date is explicit in the drawer, never a side effect of a drag.
-  await panel.getByLabel('Target end').fill('')
-  await panel.getByLabel('Target start').fill('')
-  await panel.getByLabel('Due date').fill('')
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: undefined, end: undefined, due: undefined })
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
 })
 
-test('a dependency is created by dragging a bar link handle and removed from its detail', async ({ page }) => {
+test('a dependency line can be selected to read its detail without editing links', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   const dependency = page.locator('[data-timeline-dependency="lnk-2"]')
@@ -1018,185 +988,10 @@ test('a dependency is created by dragging a bar link handle and removed from its
   await dependency.locator('path').last().dispatchEvent('click')
   const detail = page.locator('[data-timeline-dependency-detail]')
   await expect(detail).toBeVisible()
-  await detail.locator('[data-timeline-dependency-remove]').click()
-  await expect(page.locator('[data-timeline-dependency="lnk-2"]')).toHaveCount(0)
-  await expect
-    .poll(() =>
-      page.evaluate((key) => {
-        const stored = JSON.parse(localStorage.getItem(key)!) as { state: { links: Array<{ from: string; to: string }> } }
-        return stored.state.links.some((link) => link.from === 'st-lakehouse-ingest' && link.to === 'st-cost-attribution')
-      }, KANBAN_KEY),
-    )
-    .toBe(false)
-
-  await page.locator('[data-timeline-fit]').click()
-  const source = page.locator('[data-timeline-bar-id="st-lakehouse-ingest"]')
-  const target = page.locator('[data-timeline-milestone-id="st-cost-attribution"]')
-  await source.scrollIntoViewIfNeeded()
-  await target.scrollIntoViewIfNeeded()
-  await source.hover()
-  const handle = page.locator('[data-timeline-link-handle="st-lakehouse-ingest"]')
-  const handleBox = (await handle.boundingBox())!
-  const targetBox = (await target.boundingBox())!
-  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 6 })
-  await page.mouse.up()
-  await expect
-    .poll(() =>
-      page.evaluate((key) => {
-        const stored = JSON.parse(localStorage.getItem(key)!) as { state: { links: Array<{ from: string; to: string }> } }
-        return stored.state.links.find((link) => link.from === 'st-lakehouse-ingest' && link.to === 'st-cost-attribution')
-      }, KANBAN_KEY),
-    )
-    .toBeTruthy()
-  await expect(page.locator('[data-timeline-dependencies]')).toBeVisible()
+  await expect(detail).toContainText('Lakehouse ingest pipeline')
+  await expect(detail.locator('[data-timeline-dependency-remove]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-link-handle]')).toHaveCount(0)
 })
-
-
-test('a dependency link drag can drop on the initiative label on the left', async ({ page }) => {
-  await page.goto('/app?board=b-atlas&view=timeline')
-  await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  await page.locator('[data-timeline-group-toggle="init-billing"]').click()
-  const source = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
-  const targetLabel = page.locator('[data-timeline-label-id="st-payment-retries"]')
-  await expect(source).toBeVisible()
-  await expect(targetLabel).toBeVisible()
-  await source.scrollIntoViewIfNeeded()
-  await source.hover()
-  const handle = page.locator('[data-timeline-link-handle="st-invoice-numbering"]')
-  const handleBox = (await handle.boundingBox())!
-  await targetLabel.scrollIntoViewIfNeeded()
-  const targetBox = (await targetLabel.boundingBox())!
-  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 6 })
-  await expect(targetLabel).toHaveAttribute('data-timeline-link-target', 'true')
-  await page.mouse.up()
-  await expect
-    .poll(() =>
-      page.evaluate((key) => {
-        const stored = JSON.parse(localStorage.getItem(key)!) as { state: { links: Array<{ from: string; to: string }> } }
-        return stored.state.links.some((link) => link.from === 'st-invoice-numbering' && link.to === 'st-payment-retries')
-      }, KANBAN_KEY),
-    )
-    .toBe(true)
-})
-
-
-test('a milestone and a due marker drag their own dates, and an unscheduled item drops onto a day', async ({ page }) => {
-  // A due-only milestone on the Program timeline moves both target dates together.
-  await page.goto('/app?board=b-lob&view=timeline')
-  await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const milestone = page.locator('[data-timeline-milestone-id="init-margin"]')
-  await expect(milestone).toBeVisible()
-  const initialMargin = await storedItemDates(page, 'init-margin')
-  await milestone.scrollIntoViewIfNeeded()
-  const dayPx = Number(await page.locator('[data-timeline-scroll]').getAttribute('data-timeline-day-px'))
-  const marker = milestone.locator('[data-timeline-milestone-from]')
-  const markerBox = (await marker.boundingBox())!
-  await page.mouse.move(markerBox.x + markerBox.width / 2, markerBox.y + markerBox.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(markerBox.x + markerBox.width / 2 + dayPx, markerBox.y + markerBox.height / 2, { steps: 5 })
-  await page.mouse.up()
-  await expect
-    .poll(async () => storedItemDates(page, 'init-margin'))
-    .toMatchObject({ end: addIsoDays(initialMargin.end!, 1), start: initialMargin.start })
-
-  // A due marker on a span moves only the promise, leaving the target window alone.
-  await page.goto('/app?board=b-atlas&view=timeline')
-  await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const due = page.locator('[data-timeline-due-id="init-signup-redesign"]')
-  await expect(due).toBeVisible()
-  await due.scrollIntoViewIfNeeded()
-  const before = await storedItemDates(page, 'init-signup-redesign')
-  const dueBox = (await due.boundingBox())!
-  await page.mouse.move(dueBox.x + dueBox.width / 2, dueBox.y + dueBox.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(dueBox.x + dueBox.width / 2 + dayPx, dueBox.y + dueBox.height / 2, { steps: 5 })
-  await page.mouse.up()
-  await expect
-    .poll(async () => storedItemDates(page, 'init-signup-redesign'))
-    .toMatchObject({ due: addIsoDays(before.due!, 1), start: before.start, end: before.end })
-
-  // The unscheduled tray's Schedule control drags onto a day and makes it a one-day target.
-  const schedule = page.locator('[data-timeline-unscheduled-schedule="init-slo"]')
-  await expect(schedule).toBeVisible()
-  await schedule.scrollIntoViewIfNeeded()
-  const body = page.locator('[data-timeline-body]')
-  const bodyBox = (await body.boundingBox())!
-  const viewport = page.viewportSize()!
-  const dropY = Math.max(40, Math.min(viewport.height - 40, bodyBox.y + Math.min(60, bodyBox.height / 2)))
-  const dropX = Math.min(viewport.width - 80, bodyBox.x + 40)
-  const scheduleBox = (await schedule.boundingBox())!
-  await page.mouse.move(scheduleBox.x + scheduleBox.width / 2, scheduleBox.y + scheduleBox.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(dropX, dropY, { steps: 8 })
-  await page.mouse.up()
-  await expect
-    .poll(async () => storedItemDates(page, 'init-slo'))
-    .toMatchObject({ start: expect.any(String), end: expect.any(String) })
-  const dropped = await storedItemDates(page, 'init-slo')
-  expect(dropped.start).toBe(dropped.end)
-})
-
-
-test('shift-click selects bars and dragging one moves the whole selection atomically', async ({ page }) => {
-  await page.goto('/app?board=b-atlas&view=timeline')
-  await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  await page.locator('[data-timeline-group-toggle="init-billing"]').click()
-  const barA = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
-  const barB = page.locator('[data-timeline-bar-id="st-payment-retries"]')
-  await expect(barA).toBeVisible()
-  await expect(barB).toBeVisible()
-  const scroller = page.locator('[data-timeline-scroll]')
-  await scroller.evaluate((el) => {
-    el.scrollLeft = 0
-  })
-  await barA.scrollIntoViewIfNeeded()
-  await barB.scrollIntoViewIfNeeded()
-  const dayPx = Number(await scroller.getAttribute('data-timeline-day-px'))
-  const beforeA = await storedItemDates(page, 'st-invoice-numbering')
-  const beforeB = await storedItemDates(page, 'st-payment-retries')
-
-  await barA.click({ modifiers: ['Shift'], position: { x: 10, y: 18 } })
-  await barB.click({ modifiers: ['Shift'], position: { x: 10, y: 18 } })
-  await expect(page.locator('[data-timeline-selection]')).toContainText('2 selected')
-  await expect(page.locator('[data-timeline-bar-id][data-timeline-selected="true"]')).toHaveCount(2)
-
-  const boxB = (await barB.boundingBox())!
-  await page.mouse.move(boxB.x + 10, boxB.y + 18)
-  await page.mouse.down()
-  await page.mouse.move(boxB.x + 10 + dayPx, boxB.y + 18, { steps: 5 })
-  await page.mouse.up()
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({
-      start: addIsoDays(beforeA.start!, 1),
-      end: addIsoDays(beforeA.end!, 1),
-      due: beforeA.due,
-    })
-  await expect
-    .poll(async () => storedItemDates(page, 'st-payment-retries'))
-    .toMatchObject({
-      start: addIsoDays(beforeB.start!, 1),
-      end: addIsoDays(beforeB.end!, 1),
-      due: beforeB.due,
-    })
-
-  // One Undo reverses the whole batch.
-  await page.locator('[data-timeline-undo]').click()
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: beforeA.start, end: beforeA.end })
-  await expect
-    .poll(async () => storedItemDates(page, 'st-payment-retries'))
-    .toMatchObject({ start: beforeB.start, end: beforeB.end })
-
-  await page.locator('[data-timeline-clear-selection]').click()
-  await expect(page.locator('[data-timeline-selection]')).toHaveCount(0)
-})
-
 
 test('the critical-path lens marks the chain, draws float and survives the link', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
@@ -1229,106 +1024,6 @@ test('the critical-path lens marks the chain, draws float and survives the link'
   await expect(page).toHaveURL(/tlweekdays=1/)
   await expect(page.locator('[data-timeline-critical-legend]')).toContainText('working days')
 })
-
-test('reschedule dependents previews, commits an atomic cascade, and Alt bypasses it', async ({ page }) => {
-  await page.goto('/app?board=b-lob&view=timeline')
-  await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  await page.evaluate((key) => {
-    const stored = JSON.parse(localStorage.getItem(key)!) as {
-      state: { items: Array<{ id: string; targetStartDate?: string; targetEndDate?: string }> }
-    }
-    const lakehouse = stored.state.items.find((entry) => entry.id === 'st-lakehouse-ingest')!
-    lakehouse.targetStartDate = '2026-10-01'
-    lakehouse.targetEndDate = '2026-10-10'
-    const cost = stored.state.items.find((entry) => entry.id === 'st-cost-attribution')!
-    cost.targetStartDate = undefined
-    cost.targetEndDate = '2026-10-11'
-    localStorage.setItem(key, JSON.stringify(stored))
-  }, KANBAN_KEY)
-  await page.reload()
-  await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  await page.locator('[data-timeline-filters-toggle]').click()
-  await page.locator('[data-timeline-filter-cascade]').check()
-  await expect(page).toHaveURL(/tlcascade=1/)
-  await page.locator('[data-timeline-filters-toggle]').click()
-
-  const scroller = page.locator('[data-timeline-scroll]')
-  await scroller.evaluate((el) => {
-    el.scrollLeft = 0
-  })
-  const bar = page.locator('[data-timeline-bar-id="st-lakehouse-ingest"]')
-  await bar.scrollIntoViewIfNeeded()
-  const dayPx = Number(await scroller.getAttribute('data-timeline-day-px'))
-  const box = (await bar.boundingBox())!
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(box.x + box.width / 2 + dayPx * 2, box.y + box.height / 2, { steps: 6 })
-  await expect(page.locator('[data-timeline-cascade-preview]')).toContainText(/1 dependent item will move/)
-  const ghost = page.locator('[data-timeline-ghost-id="st-cost-attribution"]')
-  await expect(ghost).toHaveAttribute('data-timeline-ghost-start', '2026-10-13')
-  await page.mouse.up()
-
-  await expect
-    .poll(async () => storedItemDates(page, 'st-lakehouse-ingest'))
-    .toMatchObject({ start: '2026-10-03', end: '2026-10-12' })
-  await expect
-    .poll(async () => storedItemDates(page, 'st-cost-attribution'))
-    .toMatchObject({ start: undefined, end: '2026-10-13' })
-
-  // Undo restores both the dragged blocker and the cascaded dependent.
-  await page.locator('[data-timeline-undo]').click()
-  await expect
-    .poll(async () => storedItemDates(page, 'st-lakehouse-ingest'))
-    .toMatchObject({ start: '2026-10-01', end: '2026-10-10' })
-  await expect
-    .poll(async () => storedItemDates(page, 'st-cost-attribution'))
-    .toMatchObject({ start: undefined, end: '2026-10-11' })
-
-  // Holding Alt moves only the dragged item.
-  await scroller.evaluate((el) => {
-    el.scrollLeft = 0
-  })
-  await page.keyboard.down('Alt')
-  const boxAgain = (await bar.boundingBox())!
-  await page.mouse.move(boxAgain.x + boxAgain.width / 2, boxAgain.y + boxAgain.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(boxAgain.x + boxAgain.width / 2 + dayPx * 2, boxAgain.y + boxAgain.height / 2, { steps: 6 })
-  await page.mouse.up()
-  await page.keyboard.up('Alt')
-  await expect
-    .poll(async () => storedItemDates(page, 'st-lakehouse-ingest'))
-    .toMatchObject({ start: '2026-10-03', end: '2026-10-12' })
-  await expect
-    .poll(async () => storedItemDates(page, 'st-cost-attribution'))
-    .toMatchObject({ start: undefined, end: '2026-10-11' })
-})
-
-
-test('a focused bar and resize handle move dates by keyboard', async ({ page }) => {
-  await page.goto('/app?board=b-atlas&view=timeline')
-  await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  await page.locator('[data-timeline-group-toggle="init-billing"]').click()
-  const bar = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
-  await expect(bar).toBeVisible()
-  const before = await storedItemDates(page, 'st-invoice-numbering')
-  await bar.focus()
-  await page.keyboard.press('ArrowRight')
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: addIsoDays(before.start!, 1), end: addIsoDays(before.end!, 1), due: before.due })
-  await page.locator('[data-timeline-undo]').click()
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: before.start, end: before.end })
-
-  const handle = page.locator('[data-timeline-resize-handle="end"][data-timeline-handle-id="st-invoice-numbering"]')
-  await handle.focus()
-  await page.keyboard.press('ArrowRight')
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: before.start, end: addIsoDays(before.end!, 1), due: before.due })
-})
-
 
 test('timeline exports the filtered visible columns and copies the complete reading link', async ({ page, context }) => {
   const origin = 'http://localhost:4173'
@@ -1417,21 +1112,6 @@ test('Expand all and Collapse all drive every initiative chevron', async ({ page
   await expect(expand).toBeEnabled()
   await expand.click()
   await expect(page.locator('[data-timeline-label-id="init-consolidation"]')).toBeVisible()
-})
-
-
-test('the link handle opens the item drawer on Relationships', async ({ page }) => {
-  await page.goto('/app?board=b-lob&view=timeline')
-  await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const handle = page.locator('[data-timeline-link-handle="st-lakehouse-ingest"]')
-  await handle.focus()
-  await page.keyboard.press('Enter')
-  const panel = page.locator('[data-item-panel]')
-  await expect(panel).toBeVisible()
-  await expect(panel.getByLabel('Title')).toHaveValue('Lakehouse ingest pipeline')
-  await expect(panel.getByRole('button', { name: 'Relationships' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel.getByRole('button', { name: /Add a dependency/ })).toBeVisible()
-  await expect(page.locator('[data-timeline-link-picker]')).toHaveCount(0)
 })
 
 

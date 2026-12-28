@@ -37,6 +37,10 @@ export interface TimelineEntry {
   boardName?: string
   /** Grouped timeline: a card's type name, when the workspace defines one. */
   typeName?: string
+  /** A card's issue type, for the type filter. */
+  typeId?: string
+  /** An initiative's kind, for the kind filter; absent means None. */
+  kindId?: string
   /** A promise day, marked on the row in addition to any target window. */
   dueDate?: string
   /** Optional reading metadata used by the timeline's filters (never geometry). */

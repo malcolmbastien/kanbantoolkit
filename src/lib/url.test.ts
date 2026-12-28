@@ -235,6 +235,8 @@ describe('the place a query names', () => {
         timelineBoard: 'Team Atlas',
         timelineStage: 'inProgress',
         timelinePriority: 'high',
+        timelineTypeId: 't-story',
+        timelineKindId: 'kind-bet',
         timelineWarningsOnly: true,
         timelineHideDone: true,
         timelineShowDependencies: false,
@@ -256,6 +258,8 @@ describe('the place a query names', () => {
     expect(query).toContain('tlboard=Team+Atlas')
     expect(query).toContain('tlstage=inProgress')
     expect(query).toContain('tlpriority=high')
+    expect(query).toContain('tltype=t-story')
+    expect(query).toContain('tlkind=kind-bet')
     expect(query).toContain('tlwarn=1')
     expect(query).toContain('tldone=1')
     expect(query).toContain('tldeps=off')
@@ -279,6 +283,8 @@ describe('the place a query names', () => {
       timelineBoard: 'Team Atlas',
       timelineStage: 'inProgress',
       timelinePriority: 'high',
+      timelineTypeId: 't-story',
+      timelineKindId: 'kind-bet',
       timelineWarningsOnly: true,
       timelineHideDone: true,
       timelineShowDependencies: false,

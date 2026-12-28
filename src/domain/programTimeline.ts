@@ -68,6 +68,8 @@ export function timelineGroupsFor(
       itemKind: initiative ? 'initiative' : 'card',
       ...(boardOf.get(item.id) ? { boardName: boardOf.get(item.id)!.name } : {}),
       ...(typeName ? { typeName } : {}),
+      ...(item.typeId ? { typeId: item.typeId } : {}),
+      ...(initiative && item.initiativeTypeId ? { kindId: item.initiativeTypeId } : {}),
     }
   }
 

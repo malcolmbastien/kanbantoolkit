@@ -2,12 +2,19 @@ import type { RollupBucket } from './derive'
 import type { Item } from './types'
 
 /** The timeline's reading filters: what a reader wants to see on the plan right now. */
+/** The filter value that selects initiatives with no kind. */
+export const TIMELINE_NO_KIND = 'none'
+
 export interface TimelineFilters {
   query: string
   ownerId: string | null
   stage: RollupBucket | null
   boardName: string | null
   priority: NonNullable<Item['priority']> | null
+  /** A card's issue type; cards of other types drop while initiative swimlanes remain context. */
+  typeId: string | null
+  /** An initiative's kind; only swimlanes of that kind remain (cards stay with a matching root). */
+  kindId: string | null
   warningsOnly: boolean
   hideDone: boolean
 }
@@ -18,6 +25,8 @@ export const EMPTY_TIMELINE_FILTERS: TimelineFilters = {
   stage: null,
   boardName: null,
   priority: null,
+  typeId: null,
+  kindId: null,
   warningsOnly: false,
   hideDone: false,
 }
@@ -29,6 +38,8 @@ export function timelineFiltersActive(filters: TimelineFilters): boolean {
     filters.stage !== null ||
     filters.boardName !== null ||
     filters.priority !== null ||
+    filters.typeId !== null ||
+    filters.kindId !== null ||
     filters.warningsOnly ||
     filters.hideDone
   )

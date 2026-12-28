@@ -73,43 +73,36 @@ descendant's start to its latest descendant's end; when the initiative has no da
 derived range is its bar. A due date is a rose diamond on the row, separate from the target window.
 A heading counts its dated, undated and archived descendants — or hidden dated rows while folded —
 and top-level headings align whether or not they have child rows; work with no dates stays counted
-rather than given an invented day. The **Items with no dates**
-tray lists wholly undated roots and every undated descendant as compact cards naming issue type,
-parent and status with a **Schedule** control that sets dates or drags onto a day; a heading's
-undated count highlights that lane's items there, scrolls the first into view and focuses its
-Schedule control, while selecting a card moves the outline to that card alone and opens its
-drawer. A single undated item in the lane selects and opens that card from the count link; a
-multi-item lane dismisses any drawer showing an unrelated item. There is no hidden-dependency control or
-notice when endpoints are collapsed or off-screen. Every writable chart entry — span, single-day
-target or derived bar — shows link and date-editor actions on hover or focus, covered by the
-frozen column when scrolled beneath it; stage bars and legends use the board columns' own header
-tints and dark ink, following the active theme, with frozen-column stage dots matching the legend
-swatches' fill and border. The dependency toggle and its legend sit together
-in the reading toolbar, not with the date scale, and the toggle stays in place when the legend
-appears or disappears. The toggle shows the number of dependency lines currently drawable and is
-disabled with no legend when that number is zero. Date and link actions open the item's side
-drawer instead of separate Timeline popovers — dates on Overview, dependencies on Relationships —
-and a link handle can be dragged onto another bar or any label on the left. Clicking anywhere on a
-label cell opens the drawer except its own controls without the press closing the open drawer
+rather than given an invented day. The **Items with no dates** tray lists wholly undated roots and
+every undated descendant as compact cards naming issue type, parent and status with a
+**Schedule** control that opens the drawer to set dates; a heading's undated count highlights that
+lane's items there, scrolls the first into view and focuses its Schedule control, while selecting
+a card moves the outline to that card alone and opens its drawer. A single undated item in the
+lane selects and opens that card from the count link; a multi-item lane dismisses any drawer
+showing an unrelated item. There is no hidden-dependency control or notice when endpoints are
+collapsed or off-screen. Stage bars and legends use the board columns' own header tints and dark
+ink, following the active theme, with frozen-column stage dots matching the legend swatches' fill
+and border. A **Marks** legend names target windows, single-day targets, due dates and the dashed
+rolled-up mark. The dependency toggle and its legend sit together in the reading toolbar, not with
+the date scale, and the toggle stays in place when the legend appears or disappears. The toggle
+shows the number of dependency lines currently drawable and is disabled with no legend when that
+number is zero. The timeline is read-only for dates and links for now: bars, markers and labels
+open the item's side drawer (dates on Overview, dependencies on Relationships), with no hover
+link/calendar icons, drag scheduling, selection, undo/redo or link authoring. Clicking anywhere on
+a label cell opens the drawer except its own controls without the press closing the open drawer
 first, and a subtle focus control on every row with a bar scrolls the timeline so that bar is
-centred in view; no floating left/right edge indicators are drawn. The
-timeline can switch semantic scales (Day/Week/Month/Quarter/Year) or Fit the whole span, use Expand all and Collapse all to open or fold every group chevron, filters
-its rows by search, board, owner, stage, priority, warnings and done state with matching counts,
-groups by hierarchy, board, owner, stage or priority, sorts within groups including manual row
-order with buttons, keyboard and a drag grip, toggles label columns, colours bars by
-stage, health, owner or board with a legend, saves view readings in this browser and draws
-dependency lines between visible bars — red when target dates overlap, with a conflicts-only
-filter and no hidden-dependency control or notice — and, with write permission, edits dates by
-dragging bars, edges, single-day targets, due markers or undated work, by editing dates in the
-side drawer, with undo/redo, shift-click selection, keyboard nudging and dependency authoring from
-a bar handle onto a bar or a left label;
-every writable entry, including spans and derived bars, shows link and date-editor actions on
-hover or focus. An optional critical-path lens draws float for
-non-critical bars, an opt-in cascade previews and moves unstarted dependents while leaving
-started/done work as conflicts, and an exclude-weekends option counts working days without hiding
-the calendar. The complete reading is in the URL, **Copy link** copies it and **Export CSV**
-downloads the filtered visible columns. A single-day target reads as its date rather than a
-jargon label.
+centred in view; no floating left/right edge indicators are drawn. The timeline can switch
+semantic scales (Day/Week/Month/Quarter/Year) or Fit the whole span, use Expand all and Collapse
+all to open or fold every group chevron, filters its rows by search, board, owner, stage,
+priority, card type, initiative kind, warnings and done state with matching counts, groups by
+hierarchy, board, owner, stage or priority, sorts within groups including manual row order with
+buttons, keyboard and a drag grip, toggles label columns, colours bars by stage, health, owner or
+board with a legend, saves view readings in this browser and draws dependency lines between
+visible bars — red when target dates overlap, with a conflicts-only filter and no
+hidden-dependency control or notice. An optional critical-path lens draws float for non-critical
+bars, and an exclude-weekends option counts working days without hiding the calendar. The complete
+reading is in the URL, **Copy link** copies it and **Export CSV** downloads the filtered visible
+columns. A single-day target reads as its date rather than a jargon label.
 
 An initiatives linked band is **read-only** in place: it is a rollup of that board's initiatives, and
 the band says so at its header. To move an initiative or change its details, use **Open board**. The

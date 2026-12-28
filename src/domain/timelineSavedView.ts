@@ -60,6 +60,8 @@ export function sameTimelineFilters(a: TimelineFilters, b: TimelineFilters): boo
     a.stage === b.stage &&
     a.boardName === b.boardName &&
     a.priority === b.priority &&
+    a.typeId === b.typeId &&
+    a.kindId === b.kindId &&
     a.warningsOnly === b.warningsOnly &&
     a.hideDone === b.hideDone
   )
@@ -122,6 +124,8 @@ function filtersOf(value: unknown): TimelineFilters {
       priority === 'urgent' || priority === 'high' || priority === 'medium' || priority === 'low'
         ? priority
         : null,
+    typeId: stringOrNull(raw.typeId),
+    kindId: stringOrNull(raw.kindId),
     warningsOnly: raw.warningsOnly === true,
     hideDone: raw.hideDone === true,
   }

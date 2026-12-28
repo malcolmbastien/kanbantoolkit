@@ -141,6 +141,8 @@ export function useUrl() {
       ...(place.timelineBoard ? { boardName: place.timelineBoard } : {}),
       ...(place.timelineStage ? { stage: place.timelineStage } : {}),
       ...(place.timelinePriority ? { priority: place.timelinePriority } : {}),
+      ...(place.timelineTypeId ? { typeId: place.timelineTypeId } : {}),
+      ...(place.timelineKindId ? { kindId: place.timelineKindId } : {}),
       ...(place.timelineWarningsOnly ? { warningsOnly: true } : {}),
       ...(place.timelineHideDone ? { hideDone: true } : {}),
     })
@@ -248,6 +250,8 @@ export function useUrl() {
             ...(s.timelineFilters.boardName ? { timelineBoard: s.timelineFilters.boardName } : {}),
             ...(s.timelineFilters.stage ? { timelineStage: s.timelineFilters.stage } : {}),
             ...(s.timelineFilters.priority ? { timelinePriority: s.timelineFilters.priority } : {}),
+            ...(s.timelineFilters.typeId ? { timelineTypeId: s.timelineFilters.typeId } : {}),
+            ...(s.timelineFilters.kindId ? { timelineKindId: s.timelineFilters.kindId } : {}),
             ...(s.timelineFilters.warningsOnly ? { timelineWarningsOnly: true } : {}),
             ...(s.timelineFilters.hideDone ? { timelineHideDone: true } : {}),
             timelineShowDependencies: s.timelineShowDependencies,

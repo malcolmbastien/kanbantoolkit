@@ -339,11 +339,7 @@ sequence or overlap reading.
 
 ### Requirement: Timeline search and facets narrow the plan
 
-The timeline SHALL offer a search field and a filter panel for board, owner, stage, priority,
-warnings-only and hide-done, with an active result count and a Clear filters action. Filters
-SHALL narrow rows before layout without changing the work or geometry; a matching descendant
-keeps its swimlane heading as context. Search SHALL match title, description, board, type and
-stage words. A filter that leaves no work SHALL show a filter-specific empty state above the grid.
+The timeline SHALL offer search and filters for board, owner, stage, priority, card type, initiative kind, warnings-only and hide-done, with active result count and Clear filters. Filters narrow rows before layout without changing work or geometry; a matching descendant keeps its swimlane heading. Card type narrows cards, initiative kind narrows swimlanes, and mismatched filters leave no work. Search matches title, description, board, type and stage.
 
 #### Scenario: Searching the plan
 
@@ -356,6 +352,12 @@ stage words. A filter that leaves no work SHALL show a filter-specific empty sta
 - **WHEN** the active search or filters match no work
 - **THEN** the chart says no work matches these filters rather than claiming nothing is dated
 - **AND** Clear filters restores the full plan
+
+#### Scenario: Filtering by card type and initiative kind
+
+- **WHEN** a person chooses a card type or an initiative kind in the filter panel
+- **THEN** cards of another type drop while initiative headings remain context, and swimlanes of another kind disappear
+- **AND** the choice is carried by `tltype` or `tlkind`
 
 ### Requirement: A Team timeline expands an initiative to its children
 
@@ -435,14 +437,17 @@ skipped rather than breaking the view.
 
 ### Requirement: Timeline filters show choice counts
 
-Each timeline filter (board, owner, stage, priority) SHALL show how many entries match that choice
-under every other active filter, ignoring the field's own filter. Search remains the text query
-and warnings/done remain toggles.
+Each timeline filter (board, owner, stage, priority, card type and initiative kind) SHALL show how many entries match that choice under every other active filter, ignoring the field's own filter. Search remains the text query and warnings/done remain toggles; no-kind counts initiatives with no kind.
 
 #### Scenario: Reading a filter's counts
 
 - **WHEN** a person opens the timeline filter panel with an owner filter active
 - **THEN** owner choices count all entries while board, stage and priority choices respect the owner filter
+
+#### Scenario: Card type and initiative kind counts
+
+- **WHEN** a person reads the card-type or initiative-kind filter choices
+- **THEN** each choice shows its matching entry count under the other active filters
 
 ### Requirement: Timeline colour lenses paint bars and carry a legend
 
@@ -513,59 +518,6 @@ The timeline SHALL offer a show/hide dependency toggle and conflicts-only toggle
 - **THEN** the Dependencies toggle shows a count of zero and is disabled
 - **AND** no dependency legend is shown
 
-### Requirement: Timeline schedule changes go through one validated seam
-
-Schedule changes SHALL be computed in whole calendar days, keep `targetStartDate <= targetEndDate`
-(clamping a resize at the opposite edge) and leave due dates independent. One atomic store action
-SHALL validate every target before writing, refuse malformed days, reversed windows, archived
-items, leases and roles without `item.write`, announce why, log each date and use the normal
-sync/offline queue. A single-day target remains one target day; clearing is explicit.
-
-#### Scenario: Moving a span
-
-- **WHEN** a person drags a writable span two days later
-- **THEN** both target dates move two days and the due date stays put
-- **AND** each changed date is logged and queued like any other accepted field edit
-
-#### Scenario: Resizing through the opposite edge
-
-- **WHEN** a person drags a start edge beyond its target end
-- **THEN** the start clamps to the end day instead of writing a reversed window
-
-#### Scenario: An atomic refusal
-
-- **WHEN** a batch contains a reversed window, an archived item or a locked item
-- **THEN** no item in the batch changes and the reason is announced
-
-### Requirement: Dependencies are authored on the timeline
-
-A writable bar SHALL offer a link handle; dragging it onto another bar or a left-column row label SHALL add a wait-for `ItemLink` from blocker to dependent when `canDepend` accepts the pair, and the hovered target SHALL highlight. Activating the link handle by click, tap or Enter SHALL open the item's drawer on Relationships. Selecting a line SHALL show its detail, and editable endpoints SHALL offer **Remove dependency**.
-
-#### Scenario: Linking two bars
-
-- **WHEN** a person drags a bar's link handle onto another bar
-- **THEN** a wait-for link is stored, logged on the dependent and drawn on the chart
-
-#### Scenario: Dropping a link on the left label column
-
-- **WHEN** a person drags a bar's link handle onto an eligible row label on the left
-- **THEN** that row's label highlights as the target and the drop stores the same wait-for link
-
-#### Scenario: Refusing an invalid link
-
-- **WHEN** the drag would link an item to itself, a parent or descendant, or close a cycle
-- **THEN** no link is created and the reason is announced
-
-#### Scenario: Opening dependencies from the link handle
-
-- **WHEN** a person clicks, taps or presses Enter on a writable bar's link handle
-- **THEN** the item's side drawer opens on Relationships where its dependencies are listed
-
-#### Scenario: Removing a dependency
-
-- **WHEN** a person selects a line and presses Remove dependency
-- **THEN** the link leaves the workspace and the chart, and the removal is logged
-
 ### Requirement: Timeline critical path and float are derived readings
 
 From target windows and wait-for links the timeline SHALL derive earliest/latest dates, total/free float and critical links: calendar days inclusive, a single-day target as one point with a next-day boundary, due dates ignored, missing dates reported and cycles refused. The Critical path lens SHALL mark critical bars/links rose, draw dashed float for the rest, explain itself and name incomplete links without writing work; it lives in `tlcritical` and saved views.
@@ -580,38 +532,6 @@ From target windows and wait-for links the timeline SHALL derive earliest/latest
 
 - **WHEN** a dependency touches an item with no target dates
 - **THEN** the pass reports that link as incomplete and the legend names the missing item
-
-### Requirement: Dependency cascade is opt-in and atomic
-
-The timeline SHALL offer an opt-in Reschedule dependents setting (default off). Dragging a blocker with it on SHALL preview ghost bars and conflicts: Backlog/Not Started dependents shift forward preserving duration, In Progress/Done work stays fixed as a conflict, and Alt/Option moves only the dragged item. Cascade commits as one atomic `setSchedule` batch, leaves due dates untouched and refuses all changes if any target is uneditable; the setting lives in `tlcascade` and saved views.
-
-#### Scenario: Sliding a blocker
-
-- **WHEN** a person drags a blocker later with Reschedule dependents on
-- **THEN** ghost bars preview unstarted dependents shifting and their patches commit in the same batch
-
-#### Scenario: Started dependent conflict
-
-- **WHEN** a dependent is In Progress or Done and would overlap the moved blocker
-- **THEN** it stays fixed and the preview reports the conflict
-
-### Requirement: Timeline supports multi-select and keyboard scheduling
-
-Shift-click SHALL select or deselect editable bars, the chart SHALL show the selection count and
-a clear-selection action, and dragging any selected bar SHALL move the whole selection in one
-atomic batch with one undo entry. A focused bar, milestone, due marker or resize handle SHALL
-move or resize by one day with ←/→ (with the cascade rule when enabled). Read-only or locked work
-SHALL offer no selection or handles.
-
-#### Scenario: Moving a selection
-
-- **WHEN** a person shift-clicks two bars and drags one a day later
-- **THEN** both move together and one Undo restores both
-
-#### Scenario: Keyboard nudge
-
-- **WHEN** a focused span receives ArrowRight
-- **THEN** its target window moves one day later and the change is logged and undoable
 
 ### Requirement: Timeline reading can be copied and exported
 
@@ -630,24 +550,6 @@ reading.
 
 - **WHEN** a person copies the link and opens it elsewhere
 - **THEN** the scale, filters, columns and lenses return
-
-### Requirement: Scheduling can exclude weekends
-
-The timeline SHALL offer an **Exclude weekends from scheduling** option (`tlweekdays`, saved in
-timeline views). When enabled, the critical-path pass and dependency cascade SHALL use working-day
-arithmetic: weekends are skipped for durations, next-day wait boundaries, float and cascade
-shifts, and a weekend start normalizes to the next working day. The option SHALL NOT change stored
-dates or hide the calendar's weekend columns.
-
-#### Scenario: Friday finish, Monday start
-
-- **WHEN** weekends are excluded and a blocker finishes on Friday before a dependent starts Monday
-- **THEN** the dependency is tight with no weekend push
-
-#### Scenario: Cascade past a weekend
-
-- **WHEN** a moved blocker finishes before a weekend with an unstarted dependent on Friday
-- **THEN** the dependent shifts to Monday in the atomic cascade batch
 
 ### Requirement: Timeline can expand or collapse every initiative group at once
 
@@ -704,26 +606,6 @@ their board's default state.
 - **WHEN** a person saves a view with groups collapsed and applies it later
 - **THEN** those groups restore collapsed
 
-### Requirement: Every writable Timeline entry exposes link and date actions
-
-Every writable chart entry — span, single-day target or derived bar — SHALL show hover and focus actions for its dates and dependency link. The date action SHALL open the item's drawer on Overview; the link action opens it on Relationships or begins a link drag. Derived bars SHALL keep both actions while remaining undraggable, and actions SHALL stay covered and inactive under the sticky label column.
-
-#### Scenario: A span carries both actions
-
-- **WHEN** a person hovers a writable span
-- **THEN** its link and date actions are available
-
-#### Scenario: A derived bar carries both actions without dragging
-
-- **WHEN** a person hovers a derived initiative bar
-- **THEN** its link and date actions are available
-- **AND** the bar itself does not drag or resize
-
-#### Scenario: An action scrolled under the label column
-
-- **WHEN** an entry scrolls beneath the frozen initiative column
-- **THEN** its actions are covered by the column and do not respond to hover or pointer input
-
 ### Requirement: Timeline rows focus their bars from the label column
 
 Every Timeline label row with a plotted bar SHALL offer a subtle focus control naming the item.
@@ -765,22 +647,57 @@ SHALL open that card's drawer and outline it alone.
 - **WHEN** a person selects one of the undated cards
 - **THEN** that card is outlined alone and its side drawer opens
 
-### Requirement: Timeline date actions open the side drawer
+### Requirement: Timeline is read-only for dates and links
 
-Writable Timeline items SHALL keep direct drag scheduling. Date actions — the calendar action, a resize-handle click, a touch hold or an undated item's **Schedule** click — SHALL open the item's side drawer on Overview, where target and due dates are edited and cleared. Derived bars SHALL NOT drag, and read-only work shows no handles.
+The Timeline SHALL NOT show hover link or calendar actions, resize handles, drag scheduling, keyboard date nudging, selection, undo/redo, cascade controls or link authoring. Clicking a bar, marker or label SHALL open the item's side drawer; an undated item's **Schedule** control SHALL open it on Overview with dates editable there. Dependency lines SHALL remain visible and selectable for their detail, with no timeline edit action.
 
-#### Scenario: Editing dates through the drawer
+#### Scenario: Clicking a bar or label
 
-- **WHEN** a person activates a date action from a bar or undated item
-- **THEN** the item's side drawer opens on Overview with its date fields
-- **AND** changing a field updates the bar and row
+- **WHEN** a person clicks a Timeline bar, milestone, due marker or label
+- **THEN** the item's side drawer opens
+- **AND** no drag, resize or link handle is shown
 
-#### Scenario: Dropping an unscheduled item
+#### Scenario: Editing dates in the drawer
 
-- **WHEN** a person drags an unscheduled item's Schedule control onto a day
-- **THEN** the item receives a one-day target on that day and leaves the unscheduled tray
+- **WHEN** a person changes target or due dates in the item drawer
+- **THEN** the bar and row update
+- **AND** no Timeline undo/redo or cascade control appears
 
-#### Scenario: A read-only item
+#### Scenario: Schedule on an undated item
 
-- **WHEN** the person lacks write permission or another tab holds the item
-- **THEN** bars show no edit handles and the store refuses any scheduling write with a reason
+- **WHEN** a person activates **Schedule** on an item with no dates
+- **THEN** the side drawer opens on Overview with its date fields
+
+#### Scenario: Reading a dependency line
+
+- **WHEN** a person selects a dependency line
+- **THEN** its detail names both items and their sequence or overlap
+- **AND** the timeline offers no link or remove action
+
+### Requirement: Timeline marks are described
+
+The Timeline SHALL show a **Marks** legend naming the target window, single-day target, due date and dashed rolled-up-from-children mark. Derived rows SHALL keep the rolled-up explanation in their tooltip.
+
+#### Scenario: Reading the marker legend
+
+- **WHEN** a person reads the Timeline marks legend
+- **THEN** it names the target window, single-day target, due date and dashed rolled-up mark
+
+#### Scenario: Reading a rolled-up initiative
+
+- **WHEN** an initiative has no own dates but dated descendants
+- **THEN** its marker is dashed and its tooltip says it is rolled up from children
+
+### Requirement: Critical path can exclude weekends
+
+The timeline SHALL offer an **Exclude weekends from scheduling** option (`tlweekdays`, saved in timeline views). When enabled, the critical-path pass SHALL use working-day arithmetic for durations, next-day boundaries and float; weekends SHALL NOT be hidden from the calendar, and stored dates SHALL NOT change.
+
+#### Scenario: Friday finish, Monday start
+
+- **WHEN** weekends are excluded and a blocker finishes on Friday before a dependent starts Monday
+- **THEN** the dependency is tight with no weekend push
+
+#### Scenario: Weekend float
+
+- **WHEN** weekends are excluded and a task finishes on Friday with two working days of float
+- **THEN** its float ends on Tuesday rather than the weekend

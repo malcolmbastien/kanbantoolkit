@@ -2,7 +2,7 @@ import { STAGE_LABELS } from './lanes'
 import type { RollupBucket } from './derive'
 import type { TimelineEntry, TimelineGroupInput } from './timelineLayout'
 import type { Item } from './types'
-import { timelineFiltersActive, type TimelineFilters, type TimelineGrouping, type TimelineSort } from './timelineViewConfig'
+import { TIMELINE_NO_KIND, timelineFiltersActive, type TimelineFilters, type TimelineGrouping, type TimelineSort } from './timelineViewConfig'
 
 export * from './timelineViewConfig'
 
@@ -12,6 +12,14 @@ export function timelineEntryMatches(entry: TimelineEntry, filters: TimelineFilt
   if (filters.stage && entry.bucket !== filters.stage) return false
   if (filters.boardName && entry.boardName !== filters.boardName) return false
   if (filters.priority && entry.priority !== filters.priority) return false
+  if (filters.typeId && entry.itemKind === 'card' && entry.typeId !== filters.typeId) return false
+  if (
+    filters.kindId &&
+    entry.itemKind === 'initiative' &&
+    (entry.kindId ?? TIMELINE_NO_KIND) !== filters.kindId
+  ) {
+    return false
+  }
   if (filters.warningsOnly && !(entry.warningCount && entry.warningCount > 0)) return false
   if (filters.hideDone && entry.bucket === 'done') return false
   const query = filters.query.trim().toLowerCase()
@@ -41,6 +49,8 @@ export function filterTimelineGroups(groups: TimelineGroupInput[], filters: Time
   for (const group of groups) {
     const rootMatches = timelineEntryMatches(group.root, filters)
     const children = group.children.filter((child) => timelineEntryMatches(child, filters))
+    if (filters.kindId && !rootMatches) continue
+    if (filters.typeId && !children.some((child) => child.itemKind === 'card')) continue
     if (!rootMatches && children.length === 0) continue
     out.push({ ...group, root: group.root, children })
   }
@@ -62,6 +72,8 @@ export function decorateTimelineEntries(
       ...(item.description ? { description: item.description } : {}),
       ...(item.assignees ? { assignees: item.assignees } : {}),
       ...(item.priority ? { priority: item.priority } : {}),
+      ...(item.typeId ? { typeId: item.typeId } : {}),
+      ...(item.initiativeTypeId ? { kindId: item.initiativeTypeId } : {}),
       ...(warningCountOf ? { warningCount: warningCountOf(item) } : {}),
       ...(warningToneOf && warningToneOf(item) ? { warningTone: warningToneOf(item) } : {}),
     }
@@ -193,6 +205,8 @@ export interface TimelineFacetCounts {
   owner: Record<string, number>
   stage: Record<string, number>
   priority: Record<string, number>
+  type: Record<string, number>
+  kind: Record<string, number>
 }
 
 const entriesOf = (groups: TimelineGroupInput[]): TimelineEntry[] =>
@@ -203,18 +217,21 @@ const entriesOf = (groups: TimelineGroupInput[]): TimelineEntry[] =>
  * The field named by `ignore` is cleared for its own counts, the same way a facet count reads.
  */
 export function timelineFacetCounts(groups: TimelineGroupInput[], filters: TimelineFilters): TimelineFacetCounts {
-  const out: TimelineFacetCounts = { board: {}, owner: {}, stage: {}, priority: {} }
+  const out: TimelineFacetCounts = { board: {}, owner: {}, stage: {}, priority: {}, type: {}, kind: {} }
   const all = entriesOf(groups)
   const bump = (bucket: Record<string, number>, key: string) => {
     bucket[key] = (bucket[key] ?? 0) + 1
   }
   for (const entry of all) {
-    if (timelineEntryMatches(entry, { ...filters, boardName: null })) bump(out.board, entry.boardName ?? '')
-    if (timelineEntryMatches(entry, { ...filters, ownerId: null })) {
+    const matches = (patch: Partial<TimelineFilters>) => timelineEntryMatches(entry, { ...filters, ...patch })
+    if (matches({ boardName: null })) bump(out.board, entry.boardName ?? '')
+    if (matches({ ownerId: null })) {
       for (const owner of new Set(entry.assignees?.length ? entry.assignees : [''])) bump(out.owner, owner)
     }
-    if (timelineEntryMatches(entry, { ...filters, stage: null })) bump(out.stage, entry.bucket)
-    if (timelineEntryMatches(entry, { ...filters, priority: null })) bump(out.priority, entry.priority ?? 'none')
+    if (matches({ stage: null })) bump(out.stage, entry.bucket)
+    if (matches({ priority: null })) bump(out.priority, entry.priority ?? 'none')
+    if (entry.itemKind === 'card' && matches({ typeId: null })) bump(out.type, entry.typeId ?? '')
+    if (entry.itemKind === 'initiative' && matches({ kindId: null })) bump(out.kind, entry.kindId ?? TIMELINE_NO_KIND)
   }
   return out
 }

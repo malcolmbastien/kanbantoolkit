@@ -119,6 +119,8 @@ export interface Place {
   timelineBoard?: string
   timelineStage?: RollupBucket
   timelinePriority?: NonNullable<Item['priority']>
+  timelineTypeId?: string
+  timelineKindId?: string
   timelineWarningsOnly?: boolean
   timelineHideDone?: boolean
   timelineShowDependencies?: boolean
@@ -195,6 +197,8 @@ export function urlQuery(place: Place): string {
     if (place.timelineBoard) params.set('tlboard', place.timelineBoard)
     if (place.timelineStage) params.set('tlstage', place.timelineStage)
     if (place.timelinePriority) params.set('tlpriority', place.timelinePriority)
+    if (place.timelineTypeId) params.set('tltype', place.timelineTypeId)
+    if (place.timelineKindId) params.set('tlkind', place.timelineKindId)
     if (place.timelineWarningsOnly) params.set('tlwarn', '1')
     if (place.timelineHideDone) params.set('tldone', '1')
     if (place.timelineShowDependencies === false) params.set('tldeps', 'off')
@@ -328,6 +332,10 @@ export function placeFromQuery(search: string): Partial<Place> {
     if (priority === 'urgent' || priority === 'high' || priority === 'medium' || priority === 'low') {
       place.timelinePriority = priority
     }
+    const typeId = params.get('tltype')
+    if (typeId) place.timelineTypeId = typeId
+    const kindId = params.get('tlkind')
+    if (kindId) place.timelineKindId = kindId
     if (params.get('tlwarn') === '1') place.timelineWarningsOnly = true
     if (params.get('tldone') === '1') place.timelineHideDone = true
     if (params.get('tldeps') === 'off') place.timelineShowDependencies = false

@@ -621,12 +621,16 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   centered on today when today is inside its dates. **Expand all** and **Collapse all** sit in the
   frozen column just below the Initiative header and above the rows; they open or fold every
   visible initiative group and update each group chevron at once, disabling the action with
-  nothing left to change. A single-day target reads as its date in its row and tooltip. The timeline also draws wait-for dependencies between visible bars with an
+  nothing left to change. A single-day target reads as its date in its row and tooltip. A
+  **Marks** legend names the target window, single-day target, due date and dashed rolled-up mark.
+  The timeline also draws wait-for dependencies between visible bars with an
   arrow and a legend, turns a line red when the dependent's target start falls before the blocker's
   target finish, lets a line be selected for its explanation, and can hide the dependency layer.
-  Search and a Filters panel narrow the plan by text, board, owner, stage, priority, warnings-only
-  and hide-done without changing the work; each choice carries its matching count and the result
-  count stays beside the controls. The same panel groups by hierarchy, board, primary owner, stage
+  Search and a Filters panel narrow the plan by text, board, owner, stage, priority, card type,
+  initiative kind, warnings-only and hide-done without changing the work; each choice carries its
+  matching count and the result count stays beside the controls. Card type narrows cards while
+  keeping their initiative headings as context; initiative kind narrows swimlanes and includes
+  **No kind**. The same panel groups by hierarchy, board, primary owner, stage
   or priority, sorts within groups (including **Manual order**), and toggles the optional label
   columns (dates, board, type, status, owner, progress). In Manual order each row inside a group
   carries up/down buttons, a drag grip on a wide window and Alt+↑/↓ on its name; that order lives
@@ -643,32 +647,20 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   narrows dependency lines to overlapping dates. Dependencies with collapsed or off-screen
   endpoints simply leave the visible layer; there is no hidden-dependency control, notice or
   secondary menu.
-  With write permission, drag a bar body to move its target window, drag an edge to resize it
-  (clamping at the opposite edge), drag a single-day target or due diamond to move that date, or
-  drag an unscheduled item's **Schedule** control onto a day. Every writable chart entry — span,
-  single-day target or derived bar — offers link and calendar actions on hover or focus; derived
-  bars still do not drag, and actions scrolled under the frozen label column are covered and
-  inactive there. The calendar action, a resize handle or an undated item's **Schedule** control
-  opens the item's side drawer on Overview, where its target and due dates are edited or cleared
-  field by field; the link action (click, tap or Enter) opens the same drawer on Relationships,
-  where its dependencies live. There is no separate Timeline date or link popover. Clicking
-  anywhere on an initiative's or card's label cell — title, dates or background — opens its drawer,
-  while its group chevron, reorder buttons and undated count keep their own actions; pressing
-  another label cell keeps the open drawer until the click swaps it. **Undo** and **Redo** step
-  back through recent drag and resize date changes. Drag the link handle at the end of a bar onto
-  another bar — or onto any visible row label on the left — to add a wait-for dependency, and
-  select a line to inspect it or **Remove dependency**. A filing, another person's lease or a
-  Viewer role refuses the change and
-  says why; every accepted change is logged and uses the normal sync queue. Shift-click selects
-  editable bars; dragging any selected bar moves the whole selection in one undoable batch, and
-  a focused bar or resize handle moves or resizes a day with ←/→. **Critical path** highlights the
-  controlling chain in rose and draws dashed float on non-critical bars, with a legend and a notice
-  when missing dates leave a link out. **Reschedule dependents** is opt-in: dragging a blocker
-  previews dashed ghosts for unstarted dependents, moves them in the same atomic batch, leaves
-  started or done work fixed as a conflict, and Alt/Option moves only the dragged item. **Exclude
-  weekends from scheduling** counts working days and pushes weekend work to the next working day
-  without hiding the calendar columns. **Copy link** copies the complete reading, and **Export
-  CSV** downloads the filtered visible rows with the chosen label columns.
+  The timeline is read-only for dates and links for now: there are no hover link or calendar
+  icons, resize handles, drag scheduling, keyboard date nudging, selection, undo/redo, cascade or
+  link authoring on the chart. Clicking any bar, marker or label opens the item's side drawer;
+  its target and due dates are edited in Overview, and dependencies live on Relationships. An
+  undated item's **Schedule** button opens the same drawer on Overview. Dependency lines remain
+  visible and selectable for their detail, while editing a link stays in the drawer. Clicking
+  anywhere on an initiative's or card's label cell — title, dates or background — opens its
+  drawer, while its group chevron, reorder buttons and undated count keep their own actions;
+  pressing another label cell keeps the open drawer until the click swaps it. **Critical path**
+  highlights the controlling chain in rose and draws dashed float on non-critical bars, with a
+  legend and a notice when missing dates leave a link out. **Exclude weekends from scheduling**
+  counts working days in the critical-path reading without hiding the calendar columns. **Copy
+  link** copies the complete reading, and **Export CSV** downloads the filtered visible rows with
+  the chosen label columns.
   On a **Program** board the timeline goes below
   the board's top-level initiatives: each heads a collapsible swimlane, guides in the frozen column
   tie every child to its parent, and every dated descendant — a nested initiative or a team card —
@@ -676,8 +668,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   being read. An initiative with work
   below it also carries a dashed child range — the earliest start and latest end its descendants
   cover. When the initiative has no dates of its own, that range is its bar, dashed and explained
-  as **rolled up from children** in its tooltip; it is derived, never written onto the initiative,
-  and the row itself does not repeat "from children". A heading counts
+  as **rolled up from children** in its tooltip and in the **Marks** legend; it is derived, never
+  written onto the initiative, and the row itself does not repeat "from children". A heading counts
   its dated, undated and archived descendants — or hidden dated rows while folded — so the rows on
   the chart and the drawer's breakdown reconcile. Pressing the undated count highlights that lane's
   items in the **Items with no dates** tray, scrolls the first into view and focuses its
@@ -685,8 +677,10 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   card moves the outline to that card alone and opens its drawer. A lane with one undated item
   selects it and opens its drawer from the count link; a multi-item lane highlights its cards and
   dismisses any drawer showing an unrelated item. The tray lists wholly undated roots and every
-  undated descendant — click to set dates or drag onto a day — so undated work can be placed
-  without opening a panel. On a **Team** board every initiative with work below has an expand control as well: it starts folded, and expanding shows its dated child cards and nested initiatives on indented rows — opening one opens its panel, or its date handles edit the same target and due dates in place.
+  undated descendant — its **Schedule** button opens the drawer to set dates — so undated work can
+  be placed without opening the chart. On a **Team** board every initiative with work below has an
+  expand control as well: it starts folded, and expanding shows its dated child cards and nested
+  initiatives on indented rows — opening one opens its panel, where its dates are edited.
 - **Planning** — on a team or program board, how the board's initiatives have actually been
   delivered and when its open ones are likely to finish. Commitment is the first leaf leaving
   Backlog and delivery is when the last leaf reaches Done; archived completed initiatives stay in

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_TIMELINE_FILTERS, filterTimelineGroups, timelineEntryCount, timelineFacetCounts, timelineFiltersActive, timelineGroupInputs } from './timelineFilter'
+import { TIMELINE_NO_KIND } from './timelineViewConfig'
 import type { TimelineEntry, TimelineGroupInput } from './timelineLayout'
 
 const entry = (id: string, patch: Partial<TimelineEntry> = {}): TimelineEntry => ({
@@ -60,6 +61,36 @@ describe('timeline filters', () => {
     expect(filterTimelineGroups(groups, { ...EMPTY_TIMELINE_FILTERS, hideDone: true })[0].children).toEqual([
       groups[0].children[0],
     ])
+  })
+
+  it('filters cards by type and initiatives by kind', () => {
+    const typed: TimelineGroupInput[] = [
+      {
+        root: entry('a', { title: 'Activation', itemKind: 'initiative', kindId: 'kind-bet' }),
+        children: [
+          entry('a1', { title: 'Signup card', itemKind: 'card', typeId: 't-story' }),
+          entry('a2', { title: 'Billing bug', itemKind: 'card', typeId: 't-bug' }),
+        ],
+      },
+      {
+        root: entry('b', { title: 'Retention', itemKind: 'initiative' }),
+        children: [entry('b1', { title: 'Churn story', itemKind: 'card', typeId: 't-story' })],
+      },
+    ]
+    expect(timelineFiltersActive({ ...EMPTY_TIMELINE_FILTERS, typeId: 't-bug' })).toBe(true)
+    expect(timelineFiltersActive({ ...EMPTY_TIMELINE_FILTERS, kindId: 'kind-bet' })).toBe(true)
+    expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, typeId: 't-bug' })).toEqual([
+      { root: typed[0].root, children: [typed[0].children[1]] },
+    ])
+    expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, kindId: 'kind-bet' })).toEqual([
+      { root: typed[0].root, children: typed[0].children },
+    ])
+    expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, kindId: TIMELINE_NO_KIND })).toEqual([
+      { root: typed[1].root, children: typed[1].children },
+    ])
+    const counts = timelineFacetCounts(typed, EMPTY_TIMELINE_FILTERS)
+    expect(counts.type).toEqual({ 't-story': 2, 't-bug': 1 })
+    expect(counts.kind).toEqual({ 'kind-bet': 1, [TIMELINE_NO_KIND]: 1 })
   })
 
   it('drops swimlanes with no matches and counts entries', () => {

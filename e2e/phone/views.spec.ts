@@ -518,17 +518,18 @@ test('a wide window keeps its tables', async ({ page }) => {
 })
 
 
-test('a date is edited from the timeline handle on a phone', async ({ page }) => {
+test('a date is edited from a timeline bar on a phone', async ({ page }) => {
   await openView(page, 'timeline')
   await page.locator('[data-timeline-group-toggle="init-billing"]').tap()
-  const handle = page.locator('[data-timeline-resize-handle="end"][data-timeline-handle-id="st-invoice-numbering"]')
-  await expect(handle).toBeVisible()
-  await handle.scrollIntoViewIfNeeded()
-  await handle.tap()
+  const bar = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
+  await expect(bar).toBeVisible()
+  await bar.scrollIntoViewIfNeeded()
+  await bar.tap()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
   await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
+  await openOverviewDetails(panel)
   const due = panel.getByLabel('Due date')
   await due.scrollIntoViewIfNeeded()
   await due.fill('2027-03-15')

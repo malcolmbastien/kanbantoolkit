@@ -464,7 +464,7 @@ task-master list            # terminal 2
   conflict is dependent target start before blocker target finish, while due dates are promises
   and never constraints. Grouping, scale, sort, filters, columns and dependency visibility live in
   the URL (`scale`, `tlgroup`, `tlsort`, `tlq`, `tlowner`, `tlboard`, `tlstage`, `tlpriority`,
-  `tlwarn`, `tldone`, `tldeps`, `tlconflict`, `tlcritical`, `tlcascade`, `tlweekdays`, `tlcolor`,
+  `tltype`, `tlkind`, `tlwarn`, `tldone`, `tldeps`, `tlconflict`, `tlcritical`, `tlcascade`, `tlweekdays`, `tlcolor`,
   `tlcols`, `tlopen`, `tlclosed`, `tlorder`); local saved views carry the same reading including
   group expansion and manual order, and live under
   `kanbantoolkit-timeline-views-v1` in this browser only (`parseTimelineSavedViews` skips corrupt
@@ -495,46 +495,40 @@ task-master list            # terminal 2
   single-day target reads as its day without a **Milestone** label, and due-only stays **Due**.
   Derived rows keep their explanation in the tooltip, not a visible "from children" note. Timeline
   is offered on Team and Program boards only, not Portfolio.
-- **The timeline edits schedule through one validated seam.** `timelineSchedule.ts` owns the pure
-  day arithmetic, clamping resize, milestone collapse and date validation; `setSchedule` is the
-  store's only scheduling door for one item or an atomic batch. It refuses before writing anything
-  for an invalid day, reversed target window, archived item, another tab's lease or a role without
-  `item.write`, announces why, logs each changed date through `fieldEditEntries` and enters the
-  normal `writeItems` sync/offline queue. Dragging a span body moves both target dates by whole
-  days (never the due promise), its edge handles resize with clamping at the opposite edge,
-  milestones and due markers move the date they mark, and an unscheduled item's **Schedule**
-  control drops onto a day as a one-day target. Derived bars are not dragged; a milestone is the
-  existing single-day target with no new field. Every writable chart entry — span, single-day
-  target or derived bar — offers link and date-editor actions on hover or focus, while derived
-  bars stay undraggable; those actions paint beneath the sticky label column, so they are covered
-  and inactive when the bar scrolls under it. Where `canEditItem` holds, click/Enter still opens
-  the item; the date actions and a resize-handle click open its side drawer on Overview where the
-  dates live, and the link handle's click/tap/Enter opens the same drawer on Relationships where
-  dependencies live — there are no separate Timeline date or link popovers. Local **Undo**/**Redo**
-  step recent drag and resize schedule changes. A dependency is authored by dragging a bar's link
-  handle onto another bar or any row label on the always-visible left column through the
-  same `canDepend` rule and `addDependency`/`removeDependency` writes — never a second link table —
-  so conflict colouring updates immediately; the hovered target lights up and an invalid drop
-  announces why. **Critical path and float are derived readings**:
+- **The timeline is read-only for dates and links for now.** Its bars, markers and labels open
+  the item's side drawer; an undated item's **Schedule** control opens the drawer on Overview
+  where dates are edited and cleared. There are no hover link/calendar actions, resize handles,
+  drag scheduling, keyboard date nudging, bar selection, undo/redo, cascade controls or link
+  authoring on the chart. Dependency lines remain visible and selectable for their detail, with
+  no timeline edit action; the drawer owns date and dependency editing. `timelineSchedule.ts` and
+  the store's `setSchedule` seam remain available for future direct editing. A **Marks** legend
+  describes target windows, single-day targets, due dates and the dashed rolled-up-from-children
+  mark; derived rows keep that explanation in their tooltip. The frozen column shows stage dots
+  matching the Stage legend's fill and border, aligns top-level initiative headings whether or
+  not they have expandable children, and offers a subtle focus control on every row with a bar
+  that centres it in the chart with no floating edge pills; clicking a label cell opens its drawer
+  except its own controls, pressing another label cell keeps the open drawer until the click
+  lands, and the undated count highlights that lane's items in the **Items with no dates** tray
+  (which lists wholly undated roots and every undated descendant with title, issue type, parent,
+  status and a **Schedule** control even while folded), scrolls the first into view and focuses
+  its Schedule control; selecting an item's card moves the outline to that card alone. A lane
+  with one undated item selects and opens that card's drawer when its count is pressed; a
+  multi-item lane highlights its cards and dismisses any drawer showing another item. A
+  single-day target reads as its day without a **Milestone** label, and due-only stays **Due**;
+  derived rows keep their explanation in the tooltip, not a visible "from children" note. **Critical path and float are derived readings**:
   `timelineScheduling.ts` runs a pure forward/backward pass over target windows and wait-for links —
   inclusive calendar days, a single-day point's next-day boundary, due dates ignored, cycles
   refused, missing dates and incomplete links reported — never writing work. The critical lens
   (`tlcritical`) paints critical bars/links rose, draws dashed float for non-critical bars and
-  explains missing data; `timelineCascade.ts` is the opt-in cascade (`tlcascade`, default off):
-  backlog/not-started dependents shift forward preserving duration, started/done dependents stay
-  fixed as conflicts, Alt/Option moves only the dragged item, ghost bars preview the batch and
-  every change commits through one atomic `setSchedule` call. Shift-click selects editable bars
-  and dragging any selected bar moves the batch; focused bars and resize handles use ←/→ for a day
-  with the same cascade rule. **Expand all** and **Collapse all** sit in the frozen column below
-  the Initiative header and above the rows (with an aligned spacer on the axis) and set every
-  visible initiative group with children — including synthetic grouping headings — open or folded
-  and update every chevron; each is disabled when there is nothing to change, and explicit group
-  choices live in the URL (`tlopen`, `tlclosed`) and saved views. **Exclude weekends from scheduling**
-  (`tlweekdays`) switches
-  `timelineCalendar.ts` to working-day arithmetic in the critical-path pass and cascade without
-  hiding calendar columns. `timelineExport.ts` writes the read-only CSV of filtered visible rows
-  with the chosen label columns and escaped cells; **Copy link** copies the canonical complete
-  reading URL.
+  explains missing data; **Exclude weekends from scheduling** (`tlweekdays`) switches the
+  critical-path pass to working-day arithmetic without hiding calendar columns. **Expand all**
+  and **Collapse all** sit in the frozen column below the Initiative header and above the rows
+  (with an aligned spacer on the axis) and set every visible initiative group with children —
+  including synthetic grouping headings — open or folded and update every chevron; each is
+  disabled when there is nothing to change, and explicit group choices live in the URL (`tlopen`,
+  `tlclosed`) and saved views. `timelineExport.ts` writes the read-only CSV of filtered visible
+  rows with the chosen label columns and escaped cells; **Copy link** copies the canonical
+  complete reading URL. Timeline is offered on Team and Program boards only, not Portfolio.
 - **Board actions live in the board's secondary bar.** On wide windows, **New card**, **New
   initiative**, **Edit layout**, **Board settings**, and **Save**/**Cancel** during Edit layout
   sit in the board's secondary bar (`BoardActions.tsx`, inside `BoardView`), keeping their visible

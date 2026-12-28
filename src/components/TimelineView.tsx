@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { CalendarDays, ChartNoAxesGantt, ChevronDown, ChevronRight, ChevronUp, ChevronsDown, ChevronsRight, Copy, Download, GripVertical, Link2, LocateFixed, Redo2, Search, SlidersHorizontal, Undo2, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { CalendarDays, ChartNoAxesGantt, ChevronDown, ChevronRight, ChevronUp, ChevronsDown, ChevronsRight, Copy, Download, GripVertical, LocateFixed, Search, SlidersHorizontal, X } from 'lucide-react'
 import { VocabularyMark } from './TypeIcon'
 import { PersonAvatar } from './PersonAvatar'
-import { boardInitiatives, isPortfolio, portfolioInitiatives } from '@/domain/board'
+import { boardInitiatives, initiativeTypeId, isPortfolio, portfolioInitiatives } from '@/domain/board'
 import { initiativeHealth } from '@/domain/health'
 import { issueTypeIconKey } from '@/domain/typeIcons'
-import { canDepend, type Graph } from '@/domain/derive'
+import type { Graph } from '@/domain/derive'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { buildBoardModel } from '@/domain/boardModel'
 import { timelineGroupsFor } from '@/domain/programTimeline'
@@ -18,6 +18,7 @@ import {
   TIMELINE_COLUMNS,
   TIMELINE_GROUPINGS,
   TIMELINE_GROUPING_LABELS,
+  TIMELINE_NO_KIND,
   TIMELINE_SORTS,
   TIMELINE_SORT_LABELS,
   timelineEntryCount,
@@ -57,9 +58,7 @@ import { heldByOther, usePresence } from '@/lib/presence'
 import { chipColors, STAGE_BAR, stageChip, VOCABULARY_PALETTE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { parseTimelineSavedViews, sameTimelineReading, TIMELINE_VIEWS_STORAGE_KEY, type TimelineSavedView } from '@/domain/timelineSavedView'
-import { applySchedulePatch, dropSchedulePatch, scheduleDragPatch, isoDayAt, pickSchedulePatch, type ScheduleDates, type ScheduleDrag, type SchedulePatch } from '@/domain/timelineSchedule'
-import { cascadeTimelineSchedule, type CascadeTask } from '@/domain/timelineCascade'
-import { isoOfDayNumber, scheduledWindow, timelineScheduling } from '@/domain/timelineScheduling'
+import { timelineScheduling } from '@/domain/timelineScheduling'
 import { timelineCsv } from '@/domain/timelineExport'
 import { downloadText } from '@/lib/download'
 import { appBaseUrl } from '@/lib/shareView'
@@ -231,7 +230,6 @@ function TimelineLabelRow({
   onShowUndated,
   onFocusBar,
   reorder,
-  linkTarget = false,
 }: {
   row: TimelineRow
   group?: TimelineGroupLayout
@@ -261,8 +259,6 @@ function TimelineLabelRow({
     onMove: (delta: -1 | 1) => void
     onDragStart: (event: ReactPointerEvent<HTMLElement>) => void
   }
-  /** A dependency link drag is hovering this row's label; the drop names this item. */
-  linkTarget?: boolean
 }) {
   const name = narrow ? 'block line-clamp-2 [overflow-wrap:anywhere]' : 'block truncate'
   const shown = row.bar ? barDates(row.bar) : 'No target dates'
@@ -361,13 +357,11 @@ function TimelineLabelRow({
       <div
         data-timeline-group-id={row.groupId}
         data-timeline-label-id={row.entry.id}
-        data-timeline-link-target={linkTarget ? 'true' : undefined}
         title={title}
         onClick={openCell}
         className={cn(
           'relative flex items-center gap-1.5 border-b border-slate-200 pr-2',
           synthetic ? 'bg-slate-100' : 'cursor-pointer bg-slate-50',
-          linkTarget && 'bg-indigo-50 ring-2 ring-inset ring-indigo-500',
         )}
         style={{ height: ROW_PX, paddingLeft: 30 }}
       >
@@ -478,12 +472,10 @@ function TimelineLabelRow({
     <div
       data-timeline-label-id={row.entry.id}
       data-timeline-child={row.entry.itemKind}
-      data-timeline-link-target={linkTarget ? 'true' : undefined}
       title={title}
       onClick={openCell}
       className={cn(
         'relative flex cursor-pointer items-center gap-1.5 border-b border-slate-100 pr-2',
-        linkTarget && 'bg-indigo-50 ring-2 ring-inset ring-indigo-500',
       )}
       style={{ height: ROW_PX, paddingLeft: indent }}
     >
@@ -647,11 +639,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const users = useStore((s) => s.users)
   const openItem = useStore((s) => s.openItem)
   const openItemDates = useStore((s) => s.openItemDates)
-  const setPanelTab = useStore((s) => s.setPanelTab)
   const selectedItemId = useStore((s) => s.selectedItemId)
-  const setSchedule = useStore((s) => s.setSchedule)
-  const addDependency = useStore((s) => s.addDependency)
-  const removeDependency = useStore((s) => s.removeDependency)
   const timelineScale = useStore((s) => s.timelineScale)
   const setTimelineScale = useStore((s) => s.setTimelineScale)
   const filters = useStore((s) => s.timelineFilters)
@@ -735,33 +723,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const [viewName, setViewName] = useState('')
   const [linkCopied, setLinkCopied] = useState(false)
   const [undatedHighlight, setUndatedHighlight] = useState<{ kind: 'group' | 'item'; id: string } | null>(null)
-  const [dragState, setDragState] = useState<{
-    id: string
-    mode: ScheduleDrag['mode']
-    days: number
-    kind: ScheduleDrag['kind']
-    from?: ScheduleDrag['from']
-    ids: string[]
-    cascade: boolean
-  } | null>(null)
-  const [selectedBarIds, setSelectedBarIds] = useState<string[]>([])
-  const [dependencyDrag, setDependencyDrag] = useState<{
-    fromId: string
-    x: number
-    y: number
-    targetId: string | null
-  } | null>(null)
-  const [unscheduledDrag, setUnscheduledDrag] = useState<{
-    id: string
-    day: string | null
-    offset: number | null
-  } | null>(null)
-  const [scheduleHistory, setScheduleHistory] = useState<{
-    past: Array<{ before: Array<{ id: string; patch: SchedulePatch }>; after: Array<{ id: string; patch: SchedulePatch }> }>
-    future: Array<{ before: Array<{ id: string; patch: SchedulePatch }>; after: Array<{ id: string; patch: SchedulePatch }> }>
-  }>({ past: [], future: [] })
-  const suppressClickRef = useRef(false)
-  const axisRef = useRef<HTMLDivElement>(null)
   const viewsPanelRef = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const trayRef = useRef<HTMLDivElement>(null)
@@ -769,11 +730,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
     setFiltersOpen(false)
     setSelectedDependencyId(null)
     setUndatedHighlight(null)
-    setDragState(null)
-    setDependencyDrag(null)
-    setUnscheduledDrag(null)
-    setSelectedBarIds([])
-    setScheduleHistory({ past: [], future: [] })
   }, [boardId])
   const groupBoard = useRef(boardId)
   useEffect(() => {
@@ -953,6 +909,21 @@ export function TimelineView({ boardId }: { boardId: string }) {
       owners: users.filter((user) => ownerIds.has(user.id)).sort((a, b) => a.name.localeCompare(b.name)),
     }
   }, [groups, users])
+  const typeFilterOptions = useMemo(() => {
+    const reserved = initiativeTypeId(issueTypes)
+    return issueTypes
+      .filter((type) => type.id !== reserved)
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [issueTypes])
+  const kindFilterOptions = useMemo(() => {
+    const kinds = new Map<string, string>()
+    for (const candidate of boards) {
+      for (const kind of candidate.initiativeTypes ?? []) {
+        if (!kinds.has(kind.id)) kinds.set(kind.id, kind.name)
+      }
+    }
+    return [...kinds.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [boards])
   const filtersOn = timelineFiltersActive(filters)
   const totalEntries = timelineEntryCount(groups)
   const visibleEntries = timelineEntryCount(visibleGroups)
@@ -1202,465 +1173,10 @@ export function TimelineView({ boardId }: { boardId: string }) {
     return !heldByOther(locks, id)
   }
 
-  const cascadeTasksOf = (sourceItems: readonly Item[]): CascadeTask[] =>
-    sourceItems.map((item) => ({
-      id: item.id,
-      bucket: model.rollup.get(item.id)?.bucket ?? 'backlog',
-      targetStartDate: item.targetStartDate,
-      targetEndDate: item.targetEndDate,
-    }))
-
-  const computeDragChanges = (
-    sourceItems: readonly Item[],
-    drag: {
-      id: string
-      mode: ScheduleDrag['mode']
-      days: number
-      kind: ScheduleDrag['kind']
-      from?: ScheduleDrag['from']
-      ids: string[]
-    },
-  ): Array<{ id: string; patch: SchedulePatch }> => {
-    const changes: Array<{ id: string; patch: SchedulePatch }> = []
-    for (const id of drag.ids) {
-      const item = sourceItems.find((entry) => entry.id === id)
-      if (!item) continue
-      let dragFor: Omit<ScheduleDrag, 'days'>
-      if (id === drag.id) {
-        dragFor = { mode: drag.mode, kind: drag.kind, ...(drag.from ? { from: drag.from } : {}) }
-      } else {
-        const other = layout.bars.find((entry) => entry.id === id)
-        if (!other) continue
-        dragFor = { mode: 'move', kind: other.kind, ...(other.from ? { from: other.from } : {}) }
-      }
-      const patch = scheduleDragPatch(item, { ...dragFor, days: drag.days })
-      if (Object.keys(patch).length > 0) changes.push({ id, patch })
-    }
-    return changes
-  }
-
-  const applyScheduleChanges = (
-    changes: Array<{ id: string; patch: SchedulePatch }>,
-    record = true,
-  ): boolean => {
-    const clean = changes
-      .map((change) => ({ id: change.id, patch: pickSchedulePatch(change.patch) }))
-      .filter((change) => Object.keys(change.patch).length > 0)
-    if (clean.length === 0) return false
-    const state = useStore.getState()
-    const before = clean.map(({ id, patch }) => {
-      const item = state.items.find((entry) => entry.id === id)
-      const previous: SchedulePatch = {}
-      if ('targetStartDate' in patch) previous.targetStartDate = item?.targetStartDate
-      if ('targetEndDate' in patch) previous.targetEndDate = item?.targetEndDate
-      if ('dueDate' in patch) previous.dueDate = item?.dueDate
-      return { id, patch: previous }
-    })
-    if (!setSchedule(clean)) return false
-    if (record) {
-      setScheduleHistory((current) => ({
-        past: [...current.past.slice(-19), { before, after: clean }],
-        future: [],
-      }))
-    }
-    return true
-  }
-
-  const commitScheduleDrag = (
-    bar: TimelineBar,
-    mode: ScheduleDrag['mode'],
-    days: number,
-    ids: string[],
-    cascade: boolean,
-  ): void => {
-    if (days === 0) return
-    const stateNow = useStore.getState()
-    const moved = computeDragChanges(stateNow.items, {
-      id: bar.id,
-      mode,
-      days,
-      kind: bar.kind,
-      ...(bar.from ? { from: bar.from } : {}),
-      ids,
-    })
-    if (moved.length === 0) return
-    let changes = moved
-    if (cascade) {
-      const cascaded = cascadeTimelineSchedule(
-        cascadeTasksOf(stateNow.items),
-        links.map((link) => ({ id: link.id, from: link.from, to: link.to })),
-        moved,
-        calendar,
-      )
-      changes = cascaded.changes
-    }
-    const blocked = changes.find((change) => !canEditItem(change.id))
-    if (blocked) {
-      const blockedTitle = stateNow.items.find((entry) => entry.id === blocked.id)?.title ?? 'An item'
-      announce(`“${blockedTitle}” cannot be rescheduled here; no dates changed.`)
-      return
-    }
-    if (changes.length > 0) applyScheduleChanges(changes)
-  }
-
-  const nudgeBar = (event: ReactKeyboardEvent<HTMLElement>, bar: TimelineBar, mode: ScheduleDrag['mode']) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    if (event.shiftKey || event.ctrlKey || event.metaKey) return
-    if (!canEditItem(bar.id) || bar.derived) return
-    event.preventDefault()
-    event.stopPropagation()
-    const days = event.key === 'ArrowRight' ? 1 : -1
-    const ids =
-      mode === 'move' && selectedBarIds.includes(bar.id) && selectedBarIds.length > 1 ? selectedVisibleIds : [bar.id]
-    commitScheduleDrag(bar, mode, days, ids, timelineCascade && !event.altKey)
-  }
-
-  const undoSchedule = () => {
-    const entry = scheduleHistory.past[scheduleHistory.past.length - 1]
-    if (!entry) return
-    if (setSchedule(entry.before)) {
-      setScheduleHistory((current) => ({
-        past: current.past.slice(0, -1),
-        future: [entry, ...current.future].slice(0, 20),
-      }))
-    }
-  }
-
-  const redoSchedule = () => {
-    const entry = scheduleHistory.future[0]
-    if (!entry) return
-    if (setSchedule(entry.after)) {
-      setScheduleHistory((current) => ({
-        past: [...current.past.slice(-19), entry],
-        future: current.future.slice(1),
-      }))
-    }
-  }
-
-  /** Date actions lead to the item's own drawer, where the dates live in Overview. */
+  /** The undated tray's Schedule control opens its drawer, where the dates live in Overview. */
   const openScheduleEditor = (id: string) => {
     if (!canEditItem(id)) return
     openItemDates(id)
-  }
-
-  /** Link actions lead to the item's drawer, on the face that lists its dependencies. */
-  const openDependencyEditor = (id: string) => {
-    if (!canEditItem(id)) return
-    openItem(id)
-    setPanelTab('hierarchy')
-  }
-
-  const selectedVisibleIds = useMemo(
-    () => layout.bars.filter((bar) => selectedBarIds.includes(bar.id)).map((bar) => bar.id),
-    [layout.bars, selectedBarIds],
-  )
-
-  const toggleBarSelection = (id: string) => {
-    const bar = layout.bars.find((entry) => entry.id === id)
-    if (!bar || bar.derived || !canEditItem(id)) return
-    setSelectedBarIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]))
-  }
-
-  const handleItemClick = (event: ReactMouseEvent<HTMLElement>, id: string) => {
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false
-      return
-    }
-    if (event.shiftKey) {
-      event.preventDefault()
-      toggleBarSelection(id)
-      return
-    }
-    setSelectedBarIds([])
-    openItem(id)
-  }
-
-  const handleHandleClick = (id: string) => {
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false
-      return
-    }
-    openScheduleEditor(id)
-  }
-
-  const beginScheduleDrag = (event: ReactPointerEvent<HTMLElement>, bar: TimelineBar, mode: ScheduleDrag['mode']) => {
-    if (!canEditItem(bar.id) || bar.derived) return
-    if (event.pointerType !== 'mouse') {
-      // A finger has no hover to reveal handles: a hold on the body lifts it to the date panel,
-      // and a handle or marker is a plain tap.
-      if (mode !== 'move') return
-      const pointerId = event.pointerId
-      const startX = event.clientX
-      const startY = event.clientY
-      let lifted = false
-      const cleanup = () => {
-        window.clearTimeout(timer)
-        window.removeEventListener('pointermove', moved)
-        window.removeEventListener('pointerup', end)
-        window.removeEventListener('pointercancel', cancel)
-      }
-      const timer = window.setTimeout(() => {
-        lifted = true
-        suppressClickRef.current = true
-        openItemDates(bar.id)
-      }, 420)
-      const moved = (ev: PointerEvent) => {
-        if (ev.pointerId !== pointerId) return
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) cleanup()
-      }
-      const end = (ev: PointerEvent) => {
-        if (ev.pointerId !== pointerId) return
-        cleanup()
-        if (lifted) window.setTimeout(() => (suppressClickRef.current = false), 80)
-      }
-      const cancel = (ev: PointerEvent) => {
-        if (ev.pointerId !== pointerId) return
-        cleanup()
-        suppressClickRef.current = false
-      }
-      window.addEventListener('pointermove', moved)
-      window.addEventListener('pointerup', end)
-      window.addEventListener('pointercancel', cancel)
-      return
-    }
-    if (event.button !== 0) return
-    event.stopPropagation()
-    const pointerId = event.pointerId
-    const startX = event.clientX
-    const startY = event.clientY
-    const dragIds =
-      mode === 'move' && selectedBarIds.includes(bar.id) && selectedBarIds.length > 1
-        ? selectedVisibleIds
-        : [bar.id]
-    let active = false
-    let currentDays = 0
-    let cascadeBypass = false
-    const cleanup = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', cancel)
-      window.removeEventListener('keydown', key)
-    }
-    const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      const dx = ev.clientX - startX
-      if (!active && Math.max(Math.abs(dx), Math.abs(ev.clientY - startY)) < 4) return
-      active = true
-      cascadeBypass = ev.altKey
-      const days = Math.round(dx / dayPx)
-      if (days !== currentDays) {
-        currentDays = days
-        setDragState({
-          id: bar.id,
-          mode,
-          days,
-          kind: bar.kind,
-          ...(bar.from ? { from: bar.from } : {}),
-          ids: dragIds,
-          cascade: timelineCascade && !cascadeBypass,
-        })
-      }
-    }
-    const finish = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      cleanup()
-      setDragState(null)
-      if (!active) return
-      suppressClickRef.current = true
-      window.setTimeout(() => (suppressClickRef.current = false), 80)
-      if (currentDays === 0) return
-      commitScheduleDrag(bar, mode, currentDays, dragIds, timelineCascade && !cascadeBypass && !ev.altKey)
-    }
-    const cancel = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      cleanup()
-      setDragState(null)
-    }
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return
-      ev.preventDefault()
-      cleanup()
-      setDragState(null)
-      suppressClickRef.current = true
-      window.setTimeout(() => (suppressClickRef.current = false), 80)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', finish)
-    window.addEventListener('pointercancel', cancel)
-    window.addEventListener('keydown', key)
-  }
-
-  const beginDependencyDrag = (event: ReactPointerEvent<HTMLElement>, bar: TimelineBar) => {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return
-    if (!canEditItem(bar.id)) return
-    const axisEl = axisRef.current
-    if (!axisEl) return
-    event.preventDefault()
-    event.stopPropagation()
-    const pointerId = event.pointerId
-    let active = false
-    const rect = axisEl.getBoundingClientRect()
-    setDependencyDrag({
-      fromId: bar.id,
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
-      targetId: null,
-    })
-    let currentTarget: string | null = null
-    const cleanup = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', cancel)
-      window.removeEventListener('keydown', key)
-    }
-    const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      active = true
-      const box = axisEl.getBoundingClientRect()
-      const under = document.elementFromPoint(ev.clientX, ev.clientY)
-      const host = under?.closest(
-        '[data-timeline-bar-id], [data-timeline-milestone-id], [data-timeline-target-id], [data-timeline-label-id]',
-      ) as HTMLElement | null
-      const labelId = host?.getAttribute('data-timeline-label-id')
-      const targetId =
-        host?.getAttribute('data-timeline-bar-id') ??
-        host?.getAttribute('data-timeline-milestone-id') ??
-        host?.getAttribute('data-timeline-target-id') ??
-        (labelId && model.itemsById.has(labelId) ? labelId : null)
-      const nextTarget = targetId && targetId !== bar.id ? targetId : null
-      currentTarget = nextTarget
-      setDependencyDrag({
-        fromId: bar.id,
-        x: ev.clientX - box.left,
-        y: ev.clientY - box.top,
-        targetId: nextTarget,
-      })
-    }
-    const finish = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      cleanup()
-      setDependencyDrag(null)
-      if (active) {
-        suppressClickRef.current = true
-        window.setTimeout(() => (suppressClickRef.current = false), 80)
-      }
-      if (!currentTarget) return
-      const state = useStore.getState()
-      const nowGraph: Graph = {
-        items: state.items,
-        edges: state.edges,
-        links: state.links,
-        placements: state.placements,
-        lanes: state.lanes,
-      }
-      if (!canEditItem(currentTarget)) {
-        announce('That item cannot be linked from here.')
-        return
-      }
-      if (!canDepend(currentTarget, bar.id, nowGraph)) {
-        announce('That dependency is not allowed: only cross-hierarchy links that stay acyclic can be added.')
-        return
-      }
-      if (addDependency(bar.id, currentTarget, 'Added on the timeline')) {
-        const dependent = state.items.find((entry) => entry.id === currentTarget)
-        announce(`${bar.title} now blocks ${dependent?.title ?? 'the dependent item'}.`)
-      }
-    }
-    const cancel = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      cleanup()
-      setDependencyDrag(null)
-    }
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return
-      ev.preventDefault()
-      cleanup()
-      setDependencyDrag(null)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', finish)
-    window.addEventListener('pointercancel', cancel)
-    window.addEventListener('keydown', key)
-  }
-
-  const handleLinkHandleClick = (event: ReactMouseEvent<HTMLElement>, bar: TimelineBar) => {
-    event.stopPropagation()
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false
-      return
-    }
-    openDependencyEditor(bar.id)
-  }
-
-  const beginUnscheduledDrag = (event: ReactPointerEvent<HTMLElement>, id: string) => {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return
-    if (!canEditItem(id)) return
-    const axisEl = axisRef.current
-    if (!axisEl) return
-    event.stopPropagation()
-    const pointerId = event.pointerId
-    const startX = event.clientX
-    const startY = event.clientY
-    let active = false
-    let current: { day: string; offset: number } | null = null
-    const cleanup = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', cancel)
-      window.removeEventListener('keydown', key)
-    }
-    const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      if (!active && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return
-      active = true
-      const rect = axisEl.getBoundingClientRect()
-      const x = ev.clientX - rect.left
-      const inside = x >= 0 && x < rect.width && ev.clientY >= rect.top - 40 && ev.clientY <= rect.bottom + 40
-      if (inside && layout.totalDays > 0) {
-        const offset = Math.max(0, Math.min(layout.totalDays - 1, Math.floor(x / dayPx)))
-        const day = isoDayAt(layout.start, offset)
-        current = { day, offset }
-        setUnscheduledDrag({ id, day, offset })
-      } else {
-        current = null
-        setUnscheduledDrag({ id, day: null, offset: null })
-      }
-    }
-    const finish = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      cleanup()
-      setUnscheduledDrag(null)
-      if (!active) return
-      suppressClickRef.current = true
-      window.setTimeout(() => (suppressClickRef.current = false), 80)
-      if (current) applyScheduleChanges([{ id, patch: dropSchedulePatch(current.day) }])
-    }
-    const cancel = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return
-      cleanup()
-      setUnscheduledDrag(null)
-    }
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return
-      ev.preventDefault()
-      cleanup()
-      setUnscheduledDrag(null)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', finish)
-    window.addEventListener('pointercancel', cancel)
-    window.addEventListener('keydown', key)
-  }
-
-  const removeSelectedDependency = () => {
-    if (!selectedDependency) return
-    if (!canEditItem(selectedDependency.edge.fromId) || !canEditItem(selectedDependency.edge.toId)) {
-      announce('This dependency cannot be removed from here.')
-      return
-    }
-    removeDependency(selectedDependency.edge.fromId, selectedDependency.edge.toId)
-    setSelectedDependencyId(null)
-    announce('Dependency removed.')
   }
 
   const exportRows = labelRows
@@ -1704,6 +1220,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
       ...(filters.boardName ? { timelineBoard: filters.boardName } : {}),
       ...(filters.stage ? { timelineStage: filters.stage } : {}),
       ...(filters.priority ? { timelinePriority: filters.priority } : {}),
+      ...(filters.typeId ? { timelineTypeId: filters.typeId } : {}),
+      ...(filters.kindId ? { timelineKindId: filters.kindId } : {}),
       ...(filters.warningsOnly ? { timelineWarningsOnly: true } : {}),
       ...(filters.hideDone ? { timelineHideDone: true } : {}),
       timelineShowDependencies: showDependencies,
@@ -1787,19 +1305,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
     window.addEventListener('keydown', key)
   }
 
-  const dragChanges = dragState ? computeDragChanges(items, dragState) : []
-  const cascadePreview =
-    dragState?.cascade && dragChanges.length > 0
-      ? cascadeTimelineSchedule(
-          cascadeTasksOf(items),
-          links.map((link) => ({ id: link.id, from: link.from, to: link.to })),
-          dragChanges,
-          calendar,
-        )
-      : null
-  const previewChanges = cascadePreview ? cascadePreview.changes : dragChanges
-  const draggedIdSet = new Set(dragState?.ids ?? [])
-
   const criticalSchedule = criticalPath
     ? timelineScheduling(
         items.map((item) => ({
@@ -1816,24 +1321,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const criticalIncompleteTitles = [
     ...new Set((criticalSchedule?.incompleteLinks ?? []).flatMap((link) => [link.from, link.to])),
   ].map((id) => model.itemsById.get(id)?.title ?? id)
-  const ghostBars = cascadePreview
-    ? previewChanges.flatMap((change) => {
-        if (draggedIdSet.has(change.id)) return []
-        const bar = layout.bars.find((entry) => entry.id === change.id)
-        const item = model.itemsById.get(change.id)
-        if (!bar || !item) return []
-        const originalDates: ScheduleDates = {
-          targetStartDate: item.targetStartDate,
-          targetEndDate: item.targetEndDate,
-        }
-        const before = scheduledWindow(originalDates)
-        const after = scheduledWindow(applySchedulePatch(originalDates, change.patch))
-        if (!before || !after) return []
-        return [{ change, bar, before, after, delta: after.start - before.start }]
-      })
-    : []
-  const cascadeDependentCount = previewChanges.filter((change) => !draggedIdSet.has(change.id)).length
-
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
       <div className="mx-auto w-full">
@@ -2068,28 +1555,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
             >
               <Download size={13} aria-hidden /> Export CSV
             </button>
-            <button
-              type="button"
-              data-timeline-undo
-              onClick={undoSchedule}
-              disabled={scheduleHistory.past.length === 0}
-              aria-label="Undo schedule change"
-              title={scheduleHistory.past.length === 0 ? 'Nothing to undo' : 'Undo the last date change'}
-              className="tap inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-700 transition enabled:hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Undo2 size={13} aria-hidden /> Undo
-            </button>
-            <button
-              type="button"
-              data-timeline-redo
-              onClick={redoSchedule}
-              disabled={scheduleHistory.future.length === 0}
-              aria-label="Redo schedule change"
-              title={scheduleHistory.future.length === 0 ? 'Nothing to redo' : 'Redo the last undone date change'}
-              className="tap inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2 py-1 text-meta font-medium text-slate-700 transition enabled:hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Redo2 size={13} aria-hidden /> Redo
-            </button>
             {filtersOn && (
               <button
                 type="button"
@@ -2185,6 +1650,28 @@ export function TimelineView({ boardId }: { boardId: string }) {
               </span>
             ))}
           </div>
+          <div
+            data-timeline-marker-legend
+            className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600"
+          >
+            <span className="font-semibold uppercase tracking-wide">Marks</span>
+            <span data-timeline-marker-item="window" className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="h-2.5 w-6 rounded-sm border border-slate-400 bg-slate-100" />
+              Target window
+            </span>
+            <span data-timeline-marker-item="single-day" className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-solid-slate-500" />
+              Single-day target
+            </span>
+            <span data-timeline-marker-item="due" className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="h-2.5 w-2.5 rotate-45 rounded-[2px] bg-solid-rose-600" />
+              Due date
+            </span>
+            <span data-timeline-marker-item="rolled-up" className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="h-3 w-3 rounded-full border-2 border-dashed border-slate-500" />
+              Dashed · rolled up from children
+            </span>
+          </div>
           {filtersOpen && (
             <div data-timeline-filter-panel className="mt-2 grid grid-cols-1 gap-2 border-t border-slate-100 pt-2 sm:grid-cols-2 lg:grid-cols-4">
               <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
@@ -2244,6 +1731,47 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   <option value="low">Low ({facets.priority.low ?? 0})</option>
                 </select>
               </label>
+              <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
+                Card type
+                <select
+                  data-timeline-filter-type
+                  aria-label="Filter timeline by card type"
+                  value={filters.typeId ?? ''}
+                  onChange={(event) => patchFilters({ typeId: event.target.value || null })}
+                  className="tap rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
+                >
+                  <option value="">
+                    All card types ({Object.values(facets.type).reduce((sum, count) => sum + count, 0)})
+                  </option>
+                  {typeFilterOptions.map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.name} ({facets.type[type.id] ?? 0})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
+                Initiative kind
+                <select
+                  data-timeline-filter-kind
+                  aria-label="Filter timeline by initiative kind"
+                  value={filters.kindId ?? ''}
+                  onChange={(event) => patchFilters({ kindId: event.target.value || null })}
+                  className="tap rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
+                >
+                  <option value="">
+                    All initiative kinds ({Object.values(facets.kind).reduce((sum, count) => sum + count, 0)})
+                  </option>
+                  {kindFilterOptions.map((kind) => (
+                    <option key={kind.id} value={kind.id}>
+                      {kind.name} ({facets.kind[kind.id] ?? 0})
+                    </option>
+                  ))}
+                  <option value={TIMELINE_NO_KIND}>
+                    No kind ({facets.kind[TIMELINE_NO_KIND] ?? 0})
+                  </option>
+                </select>
+              </label>
               <label className="tap inline-flex items-center gap-1.5 text-meta text-slate-700">
                 <input
                   type="checkbox"
@@ -2280,16 +1808,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   onChange={(event) => setCriticalPath(event.target.checked)}
                 />
                 Critical path
-              </label>
-              <label className="tap inline-flex items-center gap-1.5 text-meta text-slate-700">
-                <input
-                  type="checkbox"
-                  data-timeline-filter-cascade
-                  checked={timelineCascade}
-                  disabled={allDependencyEdges.length === 0}
-                  onChange={(event) => setTimelineCascade(event.target.checked)}
-                />
-                Reschedule dependents
               </label>
               <label className="tap inline-flex items-center gap-1.5 text-meta text-slate-700">
                 <input
@@ -2363,41 +1881,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
             </div>
           )}
         </div>
-        {dragState && cascadePreview && (previewChanges.length > 0 || cascadePreview.conflicts.length > 0) && (
-          <div
-            data-timeline-cascade-preview
-            className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-meta text-indigo-900 shadow-sm"
-          >
-            <span className="font-semibold">Reschedule preview</span>
-            <span>
-              {cascadeDependentCount} dependent item{cascadeDependentCount === 1 ? '' : 's'} will move with this change.
-            </span>
-            {cascadePreview.conflicts.length > 0 && (
-              <span data-timeline-cascade-conflicts className="font-medium text-rose-700">
-                {cascadePreview.fixedIds.length} started or done item
-                {cascadePreview.fixedIds.length === 1 ? '' : 's'} stay fixed and will conflict.
-              </span>
-            )}
-            {dragState.cascade && <span className="text-micro text-indigo-700">Hold Option/Alt to move only the dragged item.</span>}
-          </div>
-        )}
-        {selectedVisibleIds.length > 0 && (
-          <div
-            data-timeline-selection
-            className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-meta text-indigo-900 shadow-sm"
-          >
-            <span className="font-semibold">{selectedVisibleIds.length} selected</span>
-            <span className="text-micro text-indigo-800">Drag any selected bar to move them together.</span>
-            <button
-              type="button"
-              data-timeline-clear-selection
-              onClick={() => setSelectedBarIds([])}
-              className="tap ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-micro font-semibold text-indigo-700 hover:bg-indigo-100"
-            >
-              <X size={11} aria-hidden /> Clear selection
-            </button>
-          </div>
-        )}
         {selectedDependency && (
           <div
             data-timeline-dependency-detail
@@ -2413,16 +1896,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                 {selectedDependency.edge.conflict ? 'their target dates overlap' : 'the sequence is clear'}
               </span>
             </span>
-            {canEditItem(selectedDependency.edge.fromId) && canEditItem(selectedDependency.edge.toId) && (
-              <button
-                type="button"
-                data-timeline-dependency-remove
-                onClick={removeSelectedDependency}
-                className="tap shrink-0 rounded-md border border-slate-200 px-2 py-0.5 text-micro font-semibold text-rose-700 hover:bg-rose-50"
-              >
-                Remove dependency
-              </button>
-            )}
             <button
               type="button"
               aria-label="Close dependency details"
@@ -2522,13 +1995,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                       viewedBoardName={board?.name}
                       onShowUndated={showUndatedWork}
                       onFocusBar={revealBar}
-                      linkTarget={
-                        dependencyDrag !== null &&
-                        dependencyDrag.targetId === row.entry.id &&
-                        dependencyDrag.fromId !== row.entry.id &&
-                        model.itemsById.has(row.entry.id) &&
-                        canDepend(row.entry.id, dependencyDrag.fromId, graph)
-                      }
                       reorder={
                         sort === 'manual' && !row.header && reorderInfo.get(row.entry.id)
                           ? (() => {
@@ -2612,7 +2078,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                       the Initiative column draws, so both sides of the chart speak the same way.
                       Day columns go underneath so a row's line is never interrupted by a
                       weekend's fill. */}
-                  <div ref={axisRef} className="relative" style={{ height: Math.max(layout.rowCount * ROW_PX, 96) }} data-timeline-body>
+                  <div className="relative" style={{ height: Math.max(layout.rowCount * ROW_PX, 96) }} data-timeline-body>
                     {/* A column per day, so a bar can be read against the numbers above it. The
                         weekends are the only fill left: they are the days a target usually does
                         not land on, and seeing them makes a span read as weeks. */}
@@ -2631,14 +2097,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         style={{ top: r * ROW_PX, height: ROW_PX }}
                       />
                     ))}
-
-                    {unscheduledDrag?.day && unscheduledDrag.offset !== null && (
-                      <div
-                        data-timeline-unscheduled-target={unscheduledDrag.day}
-                        className="pointer-events-none absolute inset-y-0 z-10 w-px border-l border-dashed border-indigo-500"
-                        style={{ left: unscheduledDrag.offset * dayPx + dayPx / 2 }}
-                      />
-                    )}
 
                     {criticalPath && criticalSchedule?.status === 'ok' && layout.bars.map((bar) => {
                       const scheduled = scheduledById.get(bar.id)
@@ -2661,25 +2119,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         />
                       )
                     })}
-                    {ghostBars.map(({ change, bar, after, delta }) => (
-                      <div
-                        key={`ghost-${change.id}`}
-                        data-timeline-ghost-id={change.id}
-                        data-timeline-ghost-start={isoOfDayNumber(after.start)}
-                        data-timeline-ghost-end={isoOfDayNumber(after.end)}
-                        title={`${bar.title} will move to ${isoOfDayNumber(after.start)}`}
-                        className="pointer-events-none absolute z-[5] flex items-center justify-center rounded-md border-2 border-dashed border-indigo-500 bg-indigo-50/60 px-1 text-micro font-semibold text-indigo-800 shadow-sm"
-                        style={{
-                          left: (bar.start + delta) * dayPx,
-                          width: Math.max(dayPx, (after.end - after.start + 1) * dayPx),
-                          top: bar.row * ROW_PX + 10,
-                          height: ROW_PX - 20,
-                        }}
-                      >
-                        <span className="truncate">{bar.title}</span>
-                      </div>
-                    ))}
-
                     {/* Dependencies: wait-for links whose blocker and dependent both have bars.
                         Lines are derived from the layout's day offsets, so they stay exact through
                         every scale and Fit. */}
@@ -2737,36 +2176,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         })}
                       </svg>
                     )}
-                    {dependencyDrag && (() => {
-                      const source = layout.bars.find((bar) => bar.id === dependencyDrag.fromId)
-                      if (!source) return null
-                      const sx = (source.kind === 'milestone' ? source.start + 0.5 : source.end) * dayPx
-                      const sy = source.row * ROW_PX + ROW_PX / 2
-                      const targetValid =
-                        dependencyDrag.targetId !== null &&
-                        canDepend(dependencyDrag.targetId, dependencyDrag.fromId, graph)
-                      return (
-                        <svg
-                          data-timeline-dependency-draft
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 z-[7] overflow-visible"
-                          width={layout.totalDays * dayPx}
-                          height={Math.max(layout.rowCount * ROW_PX, 96)}
-                        >
-                          <line
-                            x1={sx}
-                            y1={sy}
-                            x2={dependencyDrag.x}
-                            y2={dependencyDrag.y}
-                            stroke={targetValid ? '#4f46e5' : '#94a3b8'}
-                            strokeWidth={2}
-                            strokeDasharray="4 3"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      )
-                    })()}
-
                   {/* An initiative with its own dates can still have a wider plan below it. The
                       child window is a dashed range on the bar's own line, so only the part that
                       reaches beyond the bar is seen: the solid bar keeps the dates somebody wrote
@@ -2822,43 +2231,19 @@ export function TimelineView({ boardId }: { boardId: string }) {
                           'data-timeline-item-kind': bar.itemKind,
                         }
                       : {}
-                    const selected = selectedBarIds.includes(bar.id)
                     const scheduled = criticalPath && criticalSchedule?.status === 'ok' ? scheduledById.get(bar.id) : undefined
                     const critical = Boolean(scheduled?.critical)
-                    const dragHere = dragState?.id === bar.id
-                    const dragSelected =
-                      dragState?.mode === 'move' && dragState.ids.includes(bar.id)
-                    const delta = dragHere || dragSelected ? dragState!.days : 0
-                    const canEdit = canEditItem(bar.id)
-                    const editable = canEdit && !bar.derived
-                    const linkTarget =
-                      dependencyDrag?.targetId === bar.id &&
-                      dependencyDrag.fromId !== bar.id &&
-                      canDepend(bar.id, dependencyDrag.fromId, graph)
                     const startPx = bar.start * dayPx
                     const endPx = bar.end * dayPx
                     if (bar.kind === 'span') {
-                      let previewStart = startPx
-                      let previewEnd = endPx
-                      if (dragHere || dragSelected) {
-                        if (dragState!.mode === 'move') {
-                          previewStart += delta * dayPx
-                          previewEnd += delta * dayPx
-                        } else if (dragState!.mode === 'resize-start') {
-                          previewStart = Math.min(startPx + delta * dayPx, endPx - dayPx)
-                        } else {
-                          previewEnd = Math.max(endPx + delta * dayPx, startPx + dayPx)
-                        }
-                      }
                       return (
                         <div
                           key={bar.id}
                           data-timeline-target-id={bar.id}
-                          data-timeline-dragging={dragHere ? 'true' : undefined}
-                          className="group/tbar absolute"
+                          className="absolute"
                           style={{
-                            left: previewStart,
-                            width: Math.max(dayPx, previewEnd - previewStart),
+                            left: startPx,
+                            width: Math.max(dayPx, endPx - startPx),
                             top: bar.row * ROW_PX + 10,
                             height: ROW_PX - 20,
                           }}
@@ -2870,22 +2255,15 @@ export function TimelineView({ boardId }: { boardId: string }) {
                             data-timeline-bar-colour={colour.label}
                             data-timeline-derived={bar.derived ? 'true' : undefined}
                             data-timeline-bar-due-before-target={bar.dueBeforeTarget ? 'true' : 'false'}
-                            data-timeline-editable={editable ? 'true' : 'false'}
-                            data-timeline-selected={selected ? 'true' : undefined}
                             data-timeline-critical={critical ? 'true' : undefined}
                             {...grouped}
-                            onPointerDown={(event) => beginScheduleDrag(event, bar, 'move')}
-                            onKeyDown={(event) => nudgeBar(event, bar, 'move')}
-                            onClick={(event) => handleItemClick(event, bar.id)}
-                            aria-keyshortcuts="ArrowLeft ArrowRight"
-                            title={`${label} · use ←/→ to move by a day`}
+                            onClick={() => openItem(bar.id)}
+                            title={label}
                             className={cn(
                               'flex h-full w-full items-center overflow-hidden rounded-md border px-1.5 text-left transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500',
                               bar.derived ? 'border-dashed shadow-none' : 'shadow-sm',
                               bar.dueBeforeTarget && 'ring-2 ring-amber-400 ring-inset',
-                              critical && !selected && 'ring-2 ring-rose-600 ring-offset-1',
-                              selected && 'ring-2 ring-indigo-600 ring-offset-1',
-                              linkTarget && 'ring-2 ring-indigo-500',
+                              critical && 'ring-2 ring-rose-600 ring-offset-1',
                             )}
                             style={
                               bar.derived
@@ -2908,67 +2286,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                               {people.length > 0 && width >= PEOPLE_MIN_PX && <PeopleStack people={people} />}
                             </span>
                           </button>
-                          {editable && (
-                            <>
-                              <button
-                                type="button"
-                                data-timeline-resize-handle="start"
-                                data-timeline-handle-id={bar.id}
-                                aria-label={`Edit start date for ${bar.title}`}
-                                title="Drag or use ←/→ to change start; click for dates"
-                                onPointerDown={(event) => beginScheduleDrag(event, bar, 'resize-start')}
-                                onKeyDown={(event) => nudgeBar(event, bar, 'resize-start')}
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  handleHandleClick(bar.id)
-                                }}
-                                className="absolute inset-y-0 left-0 z-[15] w-1.5 cursor-ew-resize touch-none rounded-sm bg-indigo-500/70 opacity-0 transition group-hover/tbar:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500 pointer-coarse:top-1/2 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:-translate-y-1/2 pointer-coarse:opacity-100"
-                              />
-                              <button
-                                type="button"
-                                data-timeline-resize-handle="end"
-                                data-timeline-handle-id={bar.id}
-                                aria-label={`Edit end date for ${bar.title}`}
-                                title="Drag or use ←/→ to change end; click for dates"
-                                onPointerDown={(event) => beginScheduleDrag(event, bar, 'resize-end')}
-                                onKeyDown={(event) => nudgeBar(event, bar, 'resize-end')}
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  handleHandleClick(bar.id)
-                                }}
-                                className="absolute inset-y-0 right-0 z-[15] w-1.5 cursor-ew-resize touch-none rounded-sm bg-indigo-500/70 opacity-0 transition group-hover/tbar:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500 pointer-coarse:top-1/2 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:-translate-y-1/2 pointer-coarse:opacity-100"
-                              />
-                            </>
-                          )}
-                          {canEdit && (
-                            <>
-                              <button
-                                type="button"
-                                data-timeline-link-handle={bar.id}
-                                aria-label={`Link ${bar.title} to an item that waits on it`}
-                                aria-haspopup="dialog"
-                                title="Drag onto another bar, or click to choose a dependent"
-                                onPointerDown={(event) => beginDependencyDrag(event, bar)}
-                                onClick={(event) => handleLinkHandleClick(event, bar)}
-                                className="absolute -top-1 right-0 z-[15] grid h-4 w-4 place-items-center rounded-full border border-indigo-300 bg-surface text-indigo-700 shadow-sm opacity-0 transition group-hover/tbar:opacity-100 focus-visible:opacity-100 pointer-coarse:-top-5 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:opacity-100"
-                              >
-                                <Link2 size={10} aria-hidden />
-                              </button>
-                              <button
-                                type="button"
-                                data-timeline-edit-dates={bar.id}
-                                aria-label={`Edit dates for ${bar.title}`}
-                                title="Edit dates"
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  openScheduleEditor(bar.id)
-                                }}
-                                className="absolute -bottom-1 right-0 z-[15] grid h-4 w-4 place-items-center rounded-full border border-slate-300 bg-surface text-slate-700 shadow-sm opacity-0 transition group-hover/tbar:opacity-100 focus-visible:opacity-100 pointer-coarse:-bottom-5 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:opacity-100"
-                              >
-                                <CalendarDays size={10} aria-hidden />
-                              </button>
-                            </>
-                          )}
                         </div>
                       )
                     }
@@ -2976,10 +2293,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
                       <div
                         key={bar.id}
                         data-timeline-target-id={bar.id}
-                        data-timeline-dragging={dragHere ? 'true' : undefined}
-                        className="group/tbar absolute flex items-center"
+                        className="absolute flex items-center"
                         style={{
-                          left: (bar.start + 0.5 + delta) * dayPx,
+                          left: (bar.start + 0.5) * dayPx,
                           top: bar.row * ROW_PX + 10,
                           height: ROW_PX - 20,
                         }}
@@ -2991,8 +2307,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                           data-timeline-bar-colour={colour.label}
                           data-timeline-derived={bar.derived ? 'true' : undefined}
                           data-timeline-milestone-due-before-target={bar.dueBeforeTarget ? 'true' : 'false'}
-                          data-timeline-editable={editable ? 'true' : 'false'}
-                          data-timeline-selected={selected ? 'true' : undefined}
                           data-timeline-critical={critical ? 'true' : undefined}
                           {...grouped}
                           {...(bar.from === 'due'
@@ -3002,18 +2316,13 @@ export function TimelineView({ boardId }: { boardId: string }) {
                                 'data-timeline-due-before-target': bar.dueBeforeTarget ? 'true' : 'false',
                               }
                             : {})}
-                          onPointerDown={(event) => beginScheduleDrag(event, bar, 'move')}
-                          onKeyDown={(event) => nudgeBar(event, bar, 'move')}
-                          onClick={(event) => handleItemClick(event, bar.id)}
-                          aria-keyshortcuts="ArrowLeft ArrowRight"
-                          title={`${label} · use ←/→ to move by a day`}
+                          onClick={() => openItem(bar.id)}
+                          title={label}
                           // Under a finger the mark is 10 px: the button reaches 12 px either side of
                           // the day so there is a 24 px target, and the mark stays where it was.
                           className={cn(
                             'group relative flex h-full items-center transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 pointer-coarse:-ml-3 pointer-coarse:min-w-6 pointer-coarse:pl-3',
-                            critical && !selected && 'rounded-md ring-2 ring-rose-600 ring-offset-1',
-                            selected && 'rounded-md ring-2 ring-indigo-600 ring-offset-1',
-                            linkTarget && 'rounded-md ring-2 ring-indigo-500',
+                            critical && 'rounded-md ring-2 ring-rose-600 ring-offset-1',
                           )}
                         >
                           {/* Distinct marks, centred on the day: a hollow circle where the work
@@ -3059,35 +2368,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                             <PeopleStack people={people} className="ml-1.5" />
                           </span>
                         </button>
-                        {canEdit && (
-                          <>
-                            <button
-                              type="button"
-                              data-timeline-link-handle={bar.id}
-                              aria-label={`Link ${bar.title} to an item that waits on it`}
-                              aria-haspopup="dialog"
-                              title="Drag onto another bar, or click to choose a dependent"
-                              onPointerDown={(event) => beginDependencyDrag(event, bar)}
-                              onClick={(event) => handleLinkHandleClick(event, bar)}
-                              className="absolute -top-1 left-0 z-[15] grid h-4 w-4 place-items-center rounded-full border border-indigo-300 bg-surface text-indigo-700 shadow-sm opacity-0 transition group-hover/tbar:opacity-100 focus-visible:opacity-100 pointer-coarse:-top-5 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:opacity-100"
-                            >
-                              <Link2 size={10} aria-hidden />
-                            </button>
-                            <button
-                              type="button"
-                              data-timeline-edit-dates={bar.id}
-                              aria-label={`Edit dates for ${bar.title}`}
-                              title="Edit dates"
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                openScheduleEditor(bar.id)
-                              }}
-                              className="absolute -top-1 right-0 z-[15] grid h-4 w-4 place-items-center rounded-full border border-slate-300 bg-surface text-slate-700 shadow-sm opacity-0 transition group-hover/tbar:opacity-100 focus-visible:opacity-100 pointer-coarse:-top-5 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:opacity-100"
-                            >
-                              <CalendarDays size={10} aria-hidden />
-                            </button>
-                          </>
-                        )}
                       </div>
                     )
                   })}
@@ -3098,14 +2378,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   {layout.bars.map((bar) => {
                     if (bar.due === undefined || bar.from === 'due') return null
                     const due = fmtDay(bar.dueIso!)
-                    const selected = selectedBarIds.includes(bar.id)
                     const scheduled = criticalPath && criticalSchedule?.status === 'ok' ? scheduledById.get(bar.id) : undefined
                     const critical = Boolean(scheduled?.critical)
-                    const dragHere = dragState?.id === bar.id
-                    const dragSelected = dragState?.mode === 'move' && dragState.ids.includes(bar.id)
-                    const delta = dragHere || dragSelected ? dragState!.days : 0
-                    const editable = canEditItem(bar.id)
-                    const dueMarker: TimelineBar = { ...bar, kind: 'milestone', from: 'due' }
                     return (
                       <button
                         key={`due-${bar.id}`}
@@ -3114,22 +2388,16 @@ export function TimelineView({ boardId }: { boardId: string }) {
                         data-timeline-due-date={bar.dueIso}
                         data-timeline-due-before-target={bar.dueBeforeTarget ? 'true' : 'false'}
                         data-timeline-target-id={bar.id}
-                        data-timeline-editable={editable ? 'true' : 'false'}
-                        data-timeline-selected={selected ? 'true' : undefined}
                         data-timeline-critical={critical ? 'true' : undefined}
                         title={`Due ${due}${bar.dueBeforeTarget ? ' — before the target date' : ''}`}
                         aria-label={`${bar.title} due ${due}${bar.dueBeforeTarget ? ' — before the target date' : ''}`}
-                        onPointerDown={(event) => beginScheduleDrag(event, dueMarker, 'move')}
-                        onKeyDown={(event) => nudgeBar(event, dueMarker, 'move')}
-                        onClick={(event) => handleItemClick(event, bar.id)}
+                        onClick={() => openItem(bar.id)}
                         className={cn(
-                          'absolute z-10 grid h-3 w-3 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 pointer-coarse:h-6 pointer-coarse:w-6',
-                          editable ? 'cursor-grab' : 'cursor-pointer',
-                          critical && !selected && 'ring-2 ring-rose-600',
-                          selected && 'ring-2 ring-indigo-600',
+                          'absolute z-10 grid h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 pointer-coarse:h-6 pointer-coarse:w-6',
+                          critical && 'ring-2 ring-rose-600',
                         )}
                         style={{
-                          left: (bar.due + 0.5 + delta) * dayPx,
+                          left: (bar.due + 0.5) * dayPx,
                           top: bar.row * ROW_PX + ROW_PX / 2,
                         }}
                       >
@@ -3259,13 +2527,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
                               type="button"
                               data-timeline-unscheduled-schedule={item.id}
                               aria-label={`Schedule ${item.title}`}
-                              title="Drag onto the timeline, or click to set dates"
-                              onPointerDown={(event) => beginUnscheduledDrag(event, item.id)}
+                              title="Open dates in the side drawer"
                               onClick={() => {
-                                if (suppressClickRef.current) {
-                                  suppressClickRef.current = false
-                                  return
-                                }
                                 selectCard()
                                 openScheduleEditor(item.id)
                               }}
