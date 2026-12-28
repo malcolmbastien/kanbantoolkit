@@ -391,6 +391,8 @@ const ISSUE_WARNING_LABELS: Partial<Record<HealthFlag, string>> = {
   discarded: 'Discarded',
   unowned: 'Unowned',
   lateStart: 'Late start',
+  overdue: 'Overdue',
+  dueBeforeTarget: 'Due before target',
   uncommitted: 'In backlog',
   outlasted: 'Ends later',
 }

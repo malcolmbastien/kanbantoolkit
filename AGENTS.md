@@ -407,22 +407,22 @@ task-master list            # terminal 2
   with a title naming that board (a board's own Connections lens still draws across its rendered
   cards, including linked workflows). Away from a board with the card's own board still the
   selected one, the card stays editable with the existing copy and its **Connections** action
-  opens the board with the drawer open. `data-panel-offboard-open` is the only Open on action,
+  opens the board with the drawer open; on the selected board's **Timeline** no off-board notice
+  is shown at all, and the card stays editable. `data-panel-offboard-open` is the only Open on action,
   with an external-link icon. No board chip or Open on board button sits beside the type. On its
   own board the **Connections** action scopes the lens in place rather than switching boards. The
   **Connections** button is also disabled (with `title` saying the
   item has no connections) when `itemHasConnections` finds no decomposition or dependency edge
   touching the item anywhere in the workspace; attribution and mentions do not count as
-  connections. An initiative's warning chips stay on one non-wrapping strip (scrolling
-  sideways if needed), and the drawer's scroll region reserves a stable scrollbar gutter, so
-  opening a warning cannot rewrap the chips or shift the layout. The warning strip keeps padding
-  around its chips so their rings and rounded ends are not clipped by the scrollport. Every warning
-  chip carries its expand chevron and opens its reason, whether or not the rule names cards, which
-  follow the reason. On a card, the warning box and the parent-initiative box stack each warning —
-  a warning pill above its explanation with a subtle `border-amber-200/70` divider and `pt-2`
-  between rows — so every pill and every reason share one left edge and long labels never crowd
+  connections. Every drawer warning box — a card's, a parent-initiative's and an initiative's —
+  stacks each warning as a pill above its explanation with a subtle `border-amber-200/70` divider
+  and `pt-2` between rows, so every pill and reason share one left edge and long labels never crowd
   the copy; the reason wraps (`min-w-0 break-words leading-relaxed`) and named references wrap
-  inside the box without widening it. Warning chips, priority marks,
+  inside the box without widening it. An initiative warning lists its affected cards beneath the
+  reason without a chip strip or an expand control, so its reasons stay readable when the drawer
+  is read-only. No warning box draws its own **Open on the board** link — the off-board notice is
+  the one board link, and the drawer's scroll region keeps its stable scrollbar gutter. Warning
+  chips, priority marks,
   tags, due chips and other controls are `select-none` — the global base rule makes buttons and
   summaries unselectable too — while fields, card prose and the drawer body's copyable text keep
   `select-text`.
@@ -469,12 +469,32 @@ task-master list            # terminal 2
   group expansion and manual order, and live under
   `kanbantoolkit-timeline-views-v1` in this browser only (`parseTimelineSavedViews` skips corrupt
   entries). The colour lens (stage default, health, owner, board) paints bars and carries a legend,
-  never deriving status. Conflicts-only narrows the dependency layer; a dependency with a
-  collapsed or off-screen endpoint keeps a compact notice that opens the same detail, and it is
-  still the one wait-for `ItemLink` truth. The dependency layer, filters and saved views never
-  write work; Phase 2 adds the write path. A single-day target reads as a **Milestone**; due-only
-  stays **Due**. Timeline is offered
-  on Team and Program boards only, not Portfolio.
+  never deriving status; the stage lens uses `STAGE_BAR`, the board root columns' own header tints
+  and dark ink (theme-aware CSS colour variables), not darkened chips, and the frozen-column stage
+  dots share the same fill and border as the Stage legend swatch. The dependency toggle and
+  its sequence-clear/dates-overlap legend sit together in the reading toolbar (`data-timeline-
+  dependency-control`), away from the Today and scale controls; the legend grows to the left of the
+  toggle so the button keeps the same position whether the legend is shown or hidden. The toggle
+  SHALL show a count of dependency lines currently drawable and be disabled, with no legend, when
+  that count is zero. Conflicts-only narrows the dependency layer; dependencies with collapsed or
+  off-screen endpoints simply follow the visible layer with no hidden-dependency control, notice
+  or secondary menu, and it is still the one wait-for `ItemLink` truth. The dependency
+  layer, filters and saved views never write work; Phase 2 adds the write path. The frozen column
+  keeps a card from repeating the board being read, shows progress only on initiatives, counts
+  dated, undated and archived work below an initiative (or hidden dated rows when folded), and
+  leaves the child range in the tooltip; top-level initiative headings share the same left edge
+  whether or not they have expandable children; a subtle focus control on every row with a bar
+  centres that bar in the chart, with no floating edge pills; clicking anywhere on a label cell opens its
+  drawer except its own controls (a press on another label cell keeps the open drawer until the
+  click lands), and its undated count highlights that lane's items in the **Items with no dates**
+  tray (which lists wholly undated roots and every undated descendant with title, issue type,
+  parent, status and the same **Schedule** control even while folded), scrolls the first into view
+  and focuses its Schedule control; selecting an item's card moves the outline to that card alone.
+  A lane with one undated item selects and opens that card's drawer when its count is pressed; a
+  multi-item lane highlights its cards and dismisses any drawer showing another item. A
+  single-day target reads as its day without a **Milestone** label, and due-only stays **Due**.
+  Derived rows keep their explanation in the tooltip, not a visible "from children" note. Timeline
+  is offered on Team and Program boards only, not Portfolio.
 - **The timeline edits schedule through one validated seam.** `timelineSchedule.ts` owns the pure
   day arithmetic, clamping resize, milestone collapse and date validation; `setSchedule` is the
   store's only scheduling door for one item or an atomic batch. It refuses before writing anything
@@ -484,14 +504,18 @@ task-master list            # terminal 2
   days (never the due promise), its edge handles resize with clamping at the opposite edge,
   milestones and due markers move the date they mark, and an unscheduled item's **Schedule**
   control drops onto a day as a one-day target. Derived bars are not dragged; a milestone is the
-  existing single-day target with no new field. Handles and the date editor are offered only where
-  `canEditItem` holds, click/Enter still opens the item, and the date editor offers **Mark as
-  milestone** and an explicit **Clear dates**; local **Undo**/**Redo** step recent schedule
-  changes. A dependency is authored by dragging a bar's link handle onto another bar through the
+  existing single-day target with no new field. Every writable chart entry — span, single-day
+  target or derived bar — offers link and date-editor actions on hover or focus, while derived
+  bars stay undraggable; those actions paint beneath the sticky label column, so they are covered
+  and inactive when the bar scrolls under it. Where `canEditItem` holds, click/Enter still opens
+  the item; the date actions and a resize-handle click open its side drawer on Overview where the
+  dates live, and the link handle's click/tap/Enter opens the same drawer on Relationships where
+  dependencies live — there are no separate Timeline date or link popovers. Local **Undo**/**Redo**
+  step recent drag and resize schedule changes. A dependency is authored by dragging a bar's link
+  handle onto another bar or any row label on the always-visible left column through the
   same `canDepend` rule and `addDependency`/`removeDependency` writes — never a second link table —
-  so conflict colouring updates immediately. Clicking, tapping or activating that link handle by
-  keyboard opens the searchable dependency picker (`TimelineDependencyPicker`) listing only
-  candidates `canDepend` accepts; choosing one makes the same `addDependency` write and closes it. **Critical path and float are derived readings**:
+  so conflict colouring updates immediately; the hovered target lights up and an invalid drop
+  announces why. **Critical path and float are derived readings**:
   `timelineScheduling.ts` runs a pure forward/backward pass over target windows and wait-for links —
   inclusive calendar days, a single-day point's next-day boundary, due dates ignored, cycles
   refused, missing dates and incomplete links reported — never writing work. The critical lens
@@ -750,9 +774,10 @@ task-master list            # terminal 2
   percentage, status and avatar — with the origin, progress, percent, status and avatar marked
   `data-inspector-origin`/`-progress`/`-percent`/`-status`/`-avatar`; narrow widths keep the
   wrapping flex row. **A portfolio board opens no card side drawer:** `App` renders no `ItemPanel`
-  while the current board is a portfolio, item titles (mapped initiatives and warning issues) are
-  static text and clicking them stays on the portfolio board, and the board-origin button and the
-  issue's **Open in board** button leave to the origin board with that item opened there
+  while the current board is a portfolio, mapped initiative titles stay static text and clicking
+  them keeps the portfolio board, while a warning issue title is itself a link
+  (`data-card-id` + `data-open-in-board`, indigo with an external-link mark) and both it and the
+  mapped initiative's board-origin button leave to the origin board with that item opened there
   (`selectBoard` then `openItem`). Right-click still opens the card menu. Only rows with warnings draw the expand chevron
   (`Expand/Collapse warnings for <title>`) and open a `data-inspector-rollup`; a quiet initiative
   has an empty 24px first-column spacer, no clickable expansion, no rollup and no filler message,
@@ -764,26 +789,22 @@ task-master list            # terminal 2
   (`data-inspector-own-warnings`, `data-inspector-own-risks`, each own flag a `TriangleAlert` row
   with bold label and `why`), **Work below with warnings** (`data-inspector-issue-section`: specific
   issues named by health flags in `data-inspector-issue` rows with warning chips, rule labels and
-  `title` from `why`, static title carrying `data-card-id`, board name on
-  `data-inspector-issue-origin`, and an **Open in board** button `data-open-in-board` calling
-  `selectBoard` for the issue's origin board), and **General warnings**
-  (`data-inspector-general-section`, `data-inspector-general-risks` for findings that name no issue
-  such as stale work below). No
-  done-of-total count or repeated band/board origin appears. The rollup is an
-  `@container`: from `@[44rem]` each issue row is a compact CSS grid (`12rem` warning column,
-  flexible title, origin and action) so titles, origins and links align down the panel regardless
-  of how many warning chips an issue carries; from `@[56rem]` its seven-column track matches the
-  mapped initiative row's trailing columns — board origin with its band icon at `8.5rem`, then the
-  progress/percent/status/avatar widths and `6px` gaps — and the rollup's 4px inset plus 5px padding
-  makes the content width match the row's, so the issue board-origin column starts and ends with
-  the larger table's origin column and **Open in board** ends at the right edge. Below `@[44rem]`
-  the row falls back to wrapping flex and the issue title wraps whole instead of clipping in a
-  fixed column. On the grid the title truncates with its full text
+  `title` from `why`, an issue title link carrying `data-card-id` and `data-open-in-board` that
+  calls `selectBoard`/`openItem` for the issue's origin board, and board name on
+  `data-inspector-issue-origin` only when issues span several boards). When every issue shares one
+  origin board it is named once in the section heading (`data-inspector-issue-section-origin`)
+  only if it differs from the mapped initiative's origin; the shared board matching the mapped
+  initiative is omitted and rows never repeat it. No done-of-total count or repeated band/board
+  origin appears, and no separate Open in board action sits beside the issue title. The rollup is
+  an `@container`: from `@[44rem]` each issue row is a compact CSS grid (`12rem` warning column,
+  flexible title link and optional origin) so titles and origins align down the panel; from
+  `@[56rem]` the warning column widens to `20rem` so up to three warning chips stay on one compact
+  line. Below `@[44rem]` the row falls back to wrapping flex and the issue title wraps whole
+  instead of clipping in a fixed column. On the grid the title truncates with its full text
   in `title`; `min-h-5` controls and `space-y-0.5` lists keep the rows tight. The expanded card's own type is a step larger than the surrounding micro meta: the
   section headings and warning prose are body size (the **General warnings** heading is normal-case
-  body size like the others), warning chips and board origins are meta size, issue titles are body
-  size, and **Open in board**
-  is meta with a 12px icon. Right-click opens the card menu, and no status-group headings are
+  body size like the others), warning chips and board origins are meta size and issue titles are
+  body size. Right-click opens the card menu, and no status-group headings are
   drawn. Key results are statements and never create work or coverage; a trailing target badge
   is a presentational split of the title, never a second stored value or a derived score.
   At the top of `StrategyMap`, `PortfolioPeriodSummary` reads `focusPeriod` (running period, else
@@ -949,12 +970,16 @@ task-master list            # terminal 2
   the window's p50/p85, never a stored date. An instance reads workspace-wide moves through
   `GET /api/workspace/movements` without `boardId`; the board-scoped Flow route is unchanged.
 - **Initiative health is one list for the drawer and the dashboard's Health column.** `initiativeHealth`
-  carries both the findings about the work below (`blocked`, `waiting`, `discarded`, `stale`,
-  `unowned`, `lateStart`, `outlasted`, `uncommitted`) and the initiative's own warnings
-  (`ownBlocked`, `ownOverdue`, `ownDueSoon`, `ownLateStart`, `ownDueBeforeTarget`). The side drawer
-  renders that list and the dashboard Health column renders the same list, with the same labels,
-  reasons and tones; the own warnings count toward the level. Items that depend on an initiative
-  are not a health warning; their wait is read on the dependent items and in Connections.
+  carries both the findings about the work below (`blocked`, `waiting`, `overdue`,
+  `dueBeforeTarget`, `discarded`, `stale`, `unowned`, `lateStart`, `outlasted`, `uncommitted`) and
+  the initiative's own warnings (`ownBlocked`, `ownOverdue`, `ownDueSoon`, `ownLateStart`,
+  `ownDueBeforeTarget`). The side drawer renders that list and the dashboard Health column renders
+  the same list, with the same labels, reasons and tones; the own warnings count toward the level.
+  Overdue and due-before-target promises below roll up as `N overdue` (risk) and
+  `N due before target` (watch), naming the item and dates when one; a card that carries one of
+  those own warnings does not repeat the parent's rollup under From the parent initiative. Items
+  that depend on an initiative are not a health warning; their wait is read on the dependent items
+  and in Connections.
   An own late start is **Late start** (the initiative's target start passed while its derived
   section is Backlog or Not Started) and is distinct from the below-work **N late start** flag.
   A completed or archived initiative raises no own warnings; card faces filter `own*` flags so the

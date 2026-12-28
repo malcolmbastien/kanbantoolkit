@@ -212,6 +212,7 @@ export function ItemPanel({ itemId }: Props) {
   const addTag = useStore((s) => s.addTag)
   const askConfirm = useStore((s) => s.askConfirm)
   const boardSurface = useStore(isBoardSurface)
+  const showTimeline = useStore((s) => s.showTimeline)
   const addAssignee = useStore((s) => s.addAssignee)
   const boardId = useStore((s) => s.itemPanelBoardId ?? s.boardId)
   const viewedBoardId = useStore((s) => s.boardId)
@@ -243,6 +244,8 @@ export function ItemPanel({ itemId }: Props) {
   const [historyBusy, setHistoryBusy] = useState(false)
   const recordHistory = useStore((s) => s.recordHistory)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [overviewDetailsOpen, setOverviewDetailsOpen] = useState(false)
+  const overviewDetailsItemId = useStore((s) => s.overviewDetailsItemId)
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const [priorityOpen, setPriorityOpen] = useState(false)
   const [typeOpen, setTypeOpen] = useState(false)
@@ -254,7 +257,6 @@ export function ItemPanel({ itemId }: Props) {
   const [blockOpen, setBlockOpen] = useState(false)
   // Which warning's affected work is open. Closed by default: the chip row is the summary, and
   // the cards behind a chip are what you ask for, not what you are given.
-  const [openWarning, setOpenWarning] = useState<string | null>(null)
   const [blockReason, setBlockReason] = useState('')
   const [note, setNote] = useState('')
   const [noteCaret, setNoteCaret] = useState(0)
@@ -364,6 +366,9 @@ export function ItemPanel({ itemId }: Props) {
     setTypeOpen(false)
     setKindOpen(false)
   }, [itemId])
+  useEffect(() => {
+    if (overviewDetailsItemId === itemId) setOverviewDetailsOpen(true)
+  }, [overviewDetailsItemId, itemId])
   // A menu that covers the fields below gets out of the way when the person goes elsewhere. The
   // trigger is inside the wrapper, so its own click still toggles rather than closing twice.
   useEffect(() => {
@@ -882,8 +887,11 @@ export function ItemPanel({ itemId }: Props) {
   // it, so it is the only time it says anything.
   const itemBoard = boardOf(item.id)
   const viewedBoard = boards.find((b) => b.id === viewedBoardId)
+  // A Timeline of the card's own board is still that board's view: the drawer stays editable and
+  // needs no off-board notice. A card from another board opened here still says where it lives.
+  const sameBoardTimeline = showTimeline && itemBoard?.id === viewedBoardId
   // A board to go to only when it is not the one already in front of us.
-  const somewhereToGo = boardSurface === false || itemBoard?.id !== viewedBoardId
+  const somewhereToGo = !sameBoardTimeline && (boardSurface === false || itemBoard?.id !== viewedBoardId)
   // Where a card that is not on the board in front of the reader is actually coming from: a
   // program linked workflow, the external dependencies band, another surface, or nowhere visible.
   const noticeContext = useMemo(
@@ -1120,7 +1128,6 @@ export function ItemPanel({ itemId }: Props) {
   // remaining findings rather than counting the blocker twice.
   const shownWarnings = warnings.filter((w) => w.key !== 'ownBlocked' && w.key !== 'own-blocked')
   const shownCardWarnings = cardWarnings.filter((w) => w.key !== 'blocked')
-  const openWarningRow = shownWarnings.find((w) => w.key === openWarning)
 
   /**
    * The detailed reading of the progress bar above the children: the rollup and the planned and
@@ -2169,79 +2176,69 @@ export function ItemPanel({ itemId }: Props) {
               <section
                 data-card-warnings
                 aria-label={`${shownWarnings.length} warning${shownWarnings.length === 1 ? '' : 's'}`}
-                className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200"
+                className="flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-3.5"
               >
-                <div className="flex items-center gap-2">
-                  <span className="flex items-center gap-1.5 text-meta font-semibold text-amber-900">
-                    <TriangleAlert size={14} className="shrink-0" />
+                <div className="flex items-center gap-1.5 text-amber-900">
+                  <TriangleAlert size={16} className="shrink-0" />
+                  <span className="text-meta font-bold">
                     {shownWarnings.length} {shownWarnings.length === 1 ? 'warning' : 'warnings'}
                   </span>
-                  {somewhereToGo && (
-                    <button
-                      onClick={() => goTo(item.id)}
-                      className="ml-auto flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-surface px-2 py-0.5 text-micro font-medium text-amber-800 transition hover:bg-amber-100"
-                      title={`Go to ${boardOf(item.id)?.name ?? 'the board'} with this initiative open`}
-                    >
-                      <SquareArrowOutUpRight size={11} /> Open on the board
-                    </button>
-                  )}
                 </div>
-
-                {/* One line, never wrapping: a scrollbar appearing or a warning opening must not
-                    reflow the chips or shift the fields below. The row scrolls sideways if the
-                    labels ever outgrow the drawer. */}
-                <div data-warning-strip className="-mx-1 -mb-1 mt-1 flex flex-nowrap select-none items-center gap-1 overflow-x-auto overscroll-x-contain px-1 py-1 [scrollbar-width:none]">
-                  {shownWarnings.map((w) => (
-                    <button
+                <ul data-initiative-warning-list className="flex flex-col gap-2">
+                  {shownWarnings.map((w, index) => (
+                    <li
                       key={w.key}
-                      onClick={() => setOpenWarning(openWarning === w.key ? null : w.key)}
-                      title={w.why}
-                      aria-expanded={openWarning === w.key}
-                      className={cn(FLAG_BADGE_SHAPE, FLAG_BADGE[w.tone], 'flex items-center gap-1 whitespace-nowrap px-1 transition hover:brightness-95 pointer-coarse:min-h-11 pointer-coarse:px-3')}
+                      data-initiative-warning={w.key}
+                      className={cn(
+                        'flex min-w-0 flex-col items-start gap-1',
+                        index > 0 && 'border-t border-amber-200/70 pt-2',
+                      )}
                     >
-                      {w.label}
-                      {/* Every warning opens its own reason; a rule that names cards lists them
-                          under that reason. The chevron belongs to every chip, not only the ones
-                          that carry cards. */}
-                      <ChevronDown size={11} className={cn('shrink-0 transition', openWarning === w.key && 'rotate-180')} />
-                    </button>
-                  ))}
-                </div>
-
-                {openWarningRow && (
-                  <div className="mt-2 rounded-lg bg-surface/80 p-2 ring-1 ring-amber-200">
-                    <p className="text-meta text-slate-700">
-                      <WarningReason why={openWarningRow.why} refs={openWarningRow.refs} onOpen={openOrGo} />
-                    </p>
-                    {openWarningRow.cards.length > 0 && (
-                      <div className="mt-1 space-y-0.5">
-                        {openWarningRow.cards.slice(0, WARN_CARDS).map((c) => {
-                          const there = boardOf(c.id)
-                          return (
-                            <button
-                              key={c.id}
-                              onClick={() => goTo(c.id)}
-                              title={`Open ${c.title}${there ? ` — on ${there.name}` : ''}`}
-                              className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left transition hover:bg-amber-100/70"
-                            >
-                              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: chipColors(typeColor(c.typeId)).background }} />
-                              <span className="min-w-0 flex-1 truncate text-slate-700">{c.title}</span>
-                              {/* Which board it is on, when that is not this one — the warning is
-                                  often resolved somewhere else. */}
-                              {there && there.id !== boardId && <span className="shrink-0 text-micro text-slate-600">{there.name}</span>}
-                              <ArrowRight size={11} className="shrink-0 text-slate-400" />
-                            </button>
-                          )
-                        })}
-                        {openWarningRow.cards.length > WARN_CARDS && (
-                          <p className="px-1 text-micro text-slate-600">
-                            +{openWarningRow.cards.length - WARN_CARDS} more
-                          </p>
+                      <span
+                        data-initiative-warning-label
+                        className={cn(
+                          FLAG_BADGE_SHAPE,
+                          FLAG_BADGE[w.tone],
+                          'max-w-full whitespace-normal text-left leading-snug select-none',
+                        )}
+                      >
+                        {w.label}
+                      </span>
+                      <div className="w-full min-w-0">
+                        <p className="min-w-0 break-words text-meta leading-relaxed text-slate-700">
+                          <WarningReason why={w.why} refs={w.refs} onOpen={openOrGo} />
+                        </p>
+                        {w.cards.length > 0 && (
+                          <div className="mt-1 space-y-0.5">
+                            {w.cards.slice(0, WARN_CARDS).map((c) => {
+                              const there = boardOf(c.id)
+                              return (
+                                <button
+                                  key={c.id}
+                                  onClick={() => goTo(c.id)}
+                                  title={`Open ${c.title}${there ? ` — on ${there.name}` : ''}`}
+                                  className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left transition hover:bg-amber-100/70"
+                                >
+                                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: chipColors(typeColor(c.typeId)).background }} />
+                                  <span className="min-w-0 flex-1 truncate text-slate-700">{c.title}</span>
+                                  {/* Which board it is on, when that is not this one — the warning is
+                                      often resolved somewhere else. */}
+                                  {there && there.id !== boardId && <span className="shrink-0 text-micro text-slate-600">{there.name}</span>}
+                                  <ArrowRight size={11} className="shrink-0 text-slate-400" />
+                                </button>
+                              )
+                            })}
+                            {w.cards.length > WARN_CARDS && (
+                              <p className="px-1 text-micro text-slate-600">
+                                +{w.cards.length - WARN_CARDS} more
+                              </p>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                )}
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
 
@@ -2341,6 +2338,8 @@ export function ItemPanel({ itemId }: Props) {
             <details
               data-overview-properties
               data-overview-details
+              open={overviewDetailsOpen}
+              onToggle={(event) => setOverviewDetailsOpen(event.currentTarget.open)}
               className="group rounded-xl bg-slate-50 ring-1 ring-slate-200"
             >
               <summary

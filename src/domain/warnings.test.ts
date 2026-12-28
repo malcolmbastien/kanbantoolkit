@@ -73,6 +73,29 @@ describe('warnings with provenance', () => {
     expect(row.parent.title).toBe('Lakehouse cutover')
   })
 
+  it('does not repeat the parent’s rolled-up overdue and due-before-target findings on the card', () => {
+    const state = createFixture()
+    const graph = graphOf(state)
+    const card = graph.items.find((entry) => entry.id === 'st-signup-form')!
+    card.dueDate = '2020-01-01'
+    card.targetEndDate = '2020-12-31'
+    const model = buildBoardModel(graph)
+    const parent = graph.items.find((entry) => entry.id === 'init-signup')!
+    const flags = belowWarningRows(parent.id, graph, Date.now(), model).map((row) => row.key)
+    expect(flags).toContain('overdue')
+    expect(flags).toContain('dueBeforeTarget')
+    const rows = parentWarningRows(
+      card,
+      graph,
+      parent.typeId,
+      Date.now(),
+      new Set(['overdue', 'dueBeforeTarget']),
+      model,
+    )
+    expect(rows.some((row) => row.key.endsWith('-overdue'))).toBe(false)
+    expect(rows.some((row) => row.key.endsWith('-dueBeforeTarget'))).toBe(false)
+  })
+
   it('does not repeat a rule the card already carries', () => {
     const state = createFixture()
     const graph = graphOf(state)

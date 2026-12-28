@@ -219,55 +219,6 @@ board.
 - **THEN** the drawer opens or the card moves as at any detail
 - **AND** the choice survives a reload
 
-### Requirement: Warning chips stay on one row without layout shift
-
-In the item drawer's warning section, warning chips SHALL sit on one non-wrapping row that
-scrolls sideways when their labels exceed the available width. The drawer's scrolling region
-SHALL reserve its scrollbar gutter so an expansion that brings up a scrollbar SHALL NOT change the
-content width, rewrap the chips or move them.
-
-#### Scenario: Expanding a warning causes overflow
-
-- **WHEN** a person opens an initiative warning and the expanded details make the drawer scroll
-- **THEN** the warning chips keep their positions on one row
-- **AND** the warning section keeps its width and the chips do not wrap
-
-#### Scenario: More warnings than fit
-
-- **WHEN** an initiative carries more warning chips than fit on one line
-- **THEN** the chips stay on one row and the strip scrolls sideways rather than wrapping
-
-### Requirement: Warning chips are not clipped by their scrolling strip
-
-The drawer's warning chip strip SHALL keep padding around its chips so each chip's ring, rounded
-corners and full label height SHALL fit inside the scrollport. The padding SHALL NOT move the
-chips out of line with the drawer fields or rewrap them.
-
-#### Scenario: Reading the warning chips
-
-- **WHEN** a person opens an initiative's Overview with warnings
-- **THEN** every warning chip shows its complete ring and rounded ends
-- **AND** the chips stay on one row inside the scrolling strip
-
-### Requirement: Every initiative warning chip carries its expand chevron
-
-Every warning chip in an initiative's drawer warning section SHALL show the expand chevron and
-report its expanded state, because every chip opens its reason. A rule that names cards SHALL list
-them beneath the reason; a warning with no cards, such as the initiative's own overdue date, SHALL
-still open and show its reason.
-
-#### Scenario: Opening a warning with no cards
-
-- **WHEN** a person presses the initiative's own Overdue warning chip
-- **THEN** the chip rotates its chevron and reports itself expanded
-- **AND** the panel shows its reason with no empty card list
-
-#### Scenario: A warning with cards
-
-- **WHEN** an initiative warning rule names cards to act on
-- **THEN** its chip carries the same chevron
-- **AND** opening it shows its reason followed by its cards
-
 ### Requirement: An Overdue warning names the item it is about
 
 An Overdue warning's reason SHALL name the current item: **This initiative's due date (date) has
@@ -311,7 +262,7 @@ name the items where the reason lists them.
 ### Requirement: Named warning items are links
 
 A quoted item title in a warning's reason SHALL be an inline control that opens that item, in the
-item drawer's card warnings, expanded initiative warnings and parent warnings. Named card and
+item drawer's card warnings, initiative warnings and parent warnings. Named card and
 initiative titles SHALL use curly quotation marks wherever they are linked in a warning, including
 a parent warning's named initiative. Unnamed reasons SHALL remain plain text.
 
@@ -331,12 +282,13 @@ a parent warning's named initiative. Unnamed reasons SHALL remain plain text.
 - **WHEN** a card shows a finding from its parent initiative
 - **THEN** the parent title is quoted and opens that initiative
 
-### Requirement: Card warnings stack each pill above its reason with dividers
+### Requirement: Warning boxes stack each pill above its reason with dividers
 
-A card's drawer warning box and its parent-initiative warning box SHALL stack each warning as a
-pill above its explanation, all sharing one left edge. Rows after the first SHALL carry a subtle
-divider with padding above the next pill, and long reasons or named warning references SHALL wrap
-inside the box without widening it.
+A card's warning box, its parent-initiative warning box, and an initiative's warning box SHALL
+stack each warning as a pill above its explanation sharing one left edge, with a subtle divider
+and padding between rows. Long reasons and named references SHALL wrap inside the box without
+widening it; an initiative warning SHALL list its affected cards beneath its reason without an
+expand control. A warning box SHALL NOT draw its own Open on the board link.
 
 #### Scenario: Reading several card warnings
 
@@ -354,3 +306,15 @@ inside the box without widening it.
 
 - **WHEN** a card shows findings under From the parent initiative
 - **THEN** those warnings use the same stacked pill-above-reason rows with dividers
+
+#### Scenario: Initiative warnings
+
+- **WHEN** a person opens an initiative carrying several warnings, including one naming cards
+- **THEN** every warning stacks its pill above its reason with dividers and lists its affected cards beneath the reason
+- **AND** no warning uses an expand chevron or scrolling chip strip
+
+#### Scenario: Read-only initiative warnings
+
+- **WHEN** a person opens an off-board initiative read-only
+- **THEN** its warning reasons and affected cards are visible without expanding a chip
+- **AND** only the off-board notice offers an Open on link for its board

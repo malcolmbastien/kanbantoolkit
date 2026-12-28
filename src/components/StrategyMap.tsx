@@ -498,6 +498,23 @@ export function StrategyMap({
       const warningReading = initiativeWarningReading(health, itemById)
       const hasWarnings =
         warningReading.own.length + warningReading.issues.length + warningReading.general.length > 0
+      // A warning section names a shared issue board once (in its heading when it differs from the
+      // mapped initiative's own board, otherwise not at all); per-row origins return only when the
+      // issues really sit on more than one board.
+      const issueOrigins = warningReading.issues.map(({ item: issue }) => originOf(issue.id))
+      const distinctIssueOrigins = new Map(
+        issueOrigins.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)).map((entry) => [entry.id, entry]),
+      )
+      const sharedIssueOrigin =
+        issueOrigins.length > 0 && issueOrigins.every(Boolean) && distinctIssueOrigins.size === 1
+          ? [...distinctIssueOrigins.values()][0]
+          : undefined
+      const sectionIssueOrigin = sharedIssueOrigin && sharedIssueOrigin.id !== origin?.id ? sharedIssueOrigin : undefined
+      const sectionIssueBandStyle = sectionIssueOrigin
+        ? (BAND_STYLES[sectionIssueOrigin.bandKey] ?? BAND_STYLES.team)
+        : undefined
+      const SectionIssueOriginIcon = sectionIssueBandStyle?.icon
+      const showIssueRowOrigins = !sharedIssueOrigin
       const assignees = (item.assignees ?? []).map((id) => users.find((user) => user.id === id))
       const statusText =
         row.state === 'completed' && row.completedAt !== undefined
@@ -669,7 +686,25 @@ export function StrategyMap({
                 )}
                 {warningReading.issues.length > 0 && (
                   <section data-inspector-issue-section className="space-y-1">
-                    <div className="text-body font-bold leading-tight text-slate-800">Work below with warnings</div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                      <div className="text-body font-bold leading-tight text-slate-800">Work below with warnings</div>
+                      {sectionIssueOrigin && (
+                        <span
+                          data-inspector-issue-section-origin={sectionIssueOrigin.id}
+                          title={`Issues on ${sectionIssueOrigin.name}`}
+                          className="inline-flex min-w-0 items-center gap-1 text-meta font-medium text-slate-600"
+                        >
+                          {SectionIssueOriginIcon && sectionIssueBandStyle && (
+                            <SectionIssueOriginIcon
+                              size={11}
+                              aria-hidden
+                              className={cn('shrink-0', sectionIssueBandStyle.iconClass)}
+                            />
+                          )}
+                          <span className="min-w-0 truncate">{sectionIssueOrigin.name}</span>
+                        </span>
+                      )}
+                    </div>
                     <ul data-inspector-issue-list className="space-y-0.5">
                       {warningReading.issues.map(({ item: issue, warnings }) => {
                         const issueOrigin = originOf(issue.id)
@@ -681,7 +716,12 @@ export function StrategyMap({
                           <li
                             key={issue.id}
                             data-inspector-issue={issue.id}
-                            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 @[44rem]:grid @[44rem]:grid-cols-[12rem_minmax(0,1fr)_8rem_8rem] @[44rem]:gap-x-3 @[56rem]:grid-cols-[12rem_minmax(0,1fr)_8.5rem_3.5rem_2.25rem_8.5rem_2.5rem] @[56rem]:gap-x-1.5"
+                            className={cn(
+                              'flex flex-wrap items-center gap-x-2 gap-y-0.5 @[44rem]:grid @[44rem]:gap-x-3 @[56rem]:gap-x-1.5',
+                              showIssueRowOrigins
+                                ? '@[44rem]:grid-cols-[12rem_minmax(0,1fr)_8rem] @[56rem]:grid-cols-[20rem_minmax(0,1fr)_8.5rem]'
+                                : '@[44rem]:grid-cols-[12rem_minmax(0,1fr)] @[56rem]:grid-cols-[20rem_minmax(0,1fr)]',
+                            )}
                           >
                             <span className="flex min-w-0 flex-wrap items-center gap-1 @[44rem]:col-start-1 @[44rem]:row-start-1">
                               {warnings.map((warning) => (
@@ -707,42 +747,35 @@ export function StrategyMap({
                                 </span>
                               ))}
                             </span>
-                            <span
+                            <button
+                              type="button"
                               data-card-id={issue.id}
-                              title={issue.title}
-                              className="flex min-h-5 min-w-24 max-w-full flex-1 basis-36 items-center text-left text-body font-semibold text-slate-900 @[44rem]:col-start-2 @[44rem]:row-start-1 @[44rem]:basis-auto"
+                              data-open-in-board={issue.id}
+                              title={`Open ${issue.title}${issueOrigin ? ` in ${issueOrigin.name}` : ''}`}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                openItemInBoard(issue.id)
+                              }}
+                              className="flex min-h-5 min-w-0 max-w-full flex-1 basis-36 cursor-pointer items-center gap-1 rounded-sm text-left text-body font-semibold text-indigo-700 transition hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 @[44rem]:col-start-2 @[44rem]:row-start-1 @[44rem]:basis-auto"
                             >
                               <span className="min-w-0 break-words @[44rem]:truncate">{issue.title}</span>
-                            </span>
-                            {issueOrigin && (
-                              <>
-                                <span
-                                  data-inspector-issue-origin={issue.id}
-                                  title={issueOrigin.name}
-                                  className="inline-flex min-w-0 shrink-0 items-center gap-1 text-meta font-medium text-slate-600 @[44rem]:col-start-3 @[44rem]:row-start-1 @[44rem]:w-full @[44rem]:justify-self-start"
-                                >
-                                  {IssueOriginIcon && issueBandStyle && (
-                                    <IssueOriginIcon
-                                      size={11}
-                                      aria-hidden
-                                      className={cn('shrink-0', issueBandStyle.iconClass)}
-                                    />
-                                  )}
-                                  <span className="min-w-0 truncate">{issueOrigin.name}</span>
-                                </span>
-                                <button
-                                  type="button"
-                                  data-open-in-board={issue.id}
-                                  onClick={(event) => {
-                                    event.stopPropagation()
-                                    openItemInBoard(issue.id)
-                                  }}
-                                  title={`Open ${issue.title} in ${issueOrigin.name}`}
-                                  className="inline-flex min-h-5 shrink-0 items-center gap-1 rounded-md px-1 text-meta font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-900 @[44rem]:col-start-4 @[44rem]:row-start-1 @[44rem]:justify-self-end @[56rem]:col-start-6 @[56rem]:col-end-8"
-                                >
-                                  Open in board <ExternalLink size={12} aria-hidden />
-                                </button>
-                              </>
+                              <ExternalLink size={11} aria-hidden className="shrink-0" />
+                            </button>
+                            {showIssueRowOrigins && issueOrigin && (
+                              <span
+                                data-inspector-issue-origin={issue.id}
+                                title={issueOrigin.name}
+                                className="inline-flex min-w-0 shrink-0 items-center gap-1 text-meta font-medium text-slate-600 @[44rem]:col-start-3 @[44rem]:row-start-1 @[44rem]:w-full @[44rem]:justify-self-start"
+                              >
+                                {IssueOriginIcon && issueBandStyle && (
+                                  <IssueOriginIcon
+                                    size={11}
+                                    aria-hidden
+                                    className={cn('shrink-0', issueBandStyle.iconClass)}
+                                  />
+                                )}
+                                <span className="min-w-0 truncate">{issueOrigin.name}</span>
+                              </span>
                             )}
                           </li>
                         )

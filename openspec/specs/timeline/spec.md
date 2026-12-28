@@ -24,7 +24,10 @@ On a Program board, the timeline SHALL draw one collapsible swimlane per top-lev
 
 ### Requirement: A swimlane shows all dated descendants, including cards
 
-A Program board's swimlane SHALL include every non-archived descendant of its top-level initiative that has a target start date, a target end date, or a due date, whether the descendant is an initiative or a card. Descendants from other boards SHALL be included. An item SHALL NOT appear in more than one swimlane.
+A Program board's swimlane SHALL include every non-archived descendant of its top-level initiative
+that has a target start date, a target end date, or a due date, whether the descendant is an
+initiative or a card. Descendants from other boards SHALL be included. An item SHALL NOT appear in
+more than one swimlane.
 
 #### Scenario: A team card below a nested initiative
 
@@ -36,10 +39,15 @@ A Program board's swimlane SHALL include every non-archived descendant of its to
 
 - **WHEN** a descendant is archived
 - **THEN** it is absent from the swimlane
+- **AND** its absence is counted on the swimlane heading as archived
 
-### Requirement: Undated work is counted, never placed
+### Requirement: Undated work is counted, dateable and never placed
 
-A descendant with neither a target date nor a due date SHALL NOT be given a position on the axis. The swimlane SHALL name how many descendants have no dates. A top-level initiative with no dated work anywhere below it SHALL appear in the unscheduled tray.
+Undated work SHALL NOT be given an axis position. A top-level swimlane SHALL count its dated,
+undated and archived descendants (hidden dated rows when folded). The **Items with no dates** tray
+SHALL list wholly undated roots and every undated descendant as compact cards naming issue type,
+parent and status with a **Schedule** control, even while folded, with no helper paragraph. A
+heading's undated count highlights its lane's items; selecting a card outlines only that card.
 
 #### Scenario: A swimlane with undated descendants
 
@@ -47,11 +55,41 @@ A descendant with neither a target date nor a due date SHALL NOT be given a posi
 - **THEN** the two dated children have rows
 - **AND** the swimlane says that one item has no dates
 
+#### Scenario: A swimlane with undated and archived descendants
+
+- **WHEN** a top-level initiative has one dated child, one undated child and one archived child
+- **THEN** only the dated child has a row
+- **AND** the heading says one dated, one undated and one archived
+
+#### Scenario: A collapsed swimlane
+
+- **WHEN** the person folds that swimlane
+- **THEN** the heading says one hidden instead of one dated
+- **AND** the undated and archived counts remain
+
 #### Scenario: A wholly undated top-level initiative
 
 - **WHEN** neither a top-level initiative nor any of its descendants has a target date or a due date
-- **THEN** the top-level initiative appears in the unscheduled tray
+- **THEN** the top-level initiative appears in the Items with no dates tray
 - **AND** it is not drawn as a swimlane on the axis
+
+#### Scenario: Dating an undated descendant
+
+- **WHEN** a person opens Schedule on an undated child in the Items with no dates tray and saves dates
+- **THEN** the child receives those dates, leaves the tray and gains its row
+- **AND** its swimlane heading's counts update
+
+#### Scenario: Jumping to undated work
+
+- **WHEN** a person activates the undated count on a swimlane heading
+- **THEN** that lane's undated items in the tray are highlighted and the first scrolls into view
+- **AND** its first Schedule control takes focus
+
+#### Scenario: Reading and selecting an undated card
+
+- **WHEN** a person reads an item in the Items with no dates tray
+- **THEN** its issue type, parent and status are visible beside its title and Schedule action
+- **AND** selecting that card outlines that card alone rather than the lane's link choice
 
 ### Requirement: A swimlane can be collapsed and keeps its place
 
@@ -108,19 +146,38 @@ When today lies inside the timeline's axis, the timeline SHALL open with today i
 
 ### Requirement: The frozen column names the item it heads
 
-The frozen column SHALL name an item's title, board when it has one, status, target window or due date, and progress for an initiative. A card SHALL also name its type. A top-level swimlane SHALL additionally name how many items sit below it and how many have no dates. The top-level heading SHALL be the leftmost label in its swimlane, with every descendant indented to its right.
+The frozen column SHALL name an item's title, status, target window or due date, and progress only for an initiative. A row names its board only when it differs from the board being read; a card also names its type. Top-level swimlanes name dated, undated and archived counts and align with childless initiatives, keeping the child range in the tooltip. Clicking a label cell opens its drawer except its controls, without a press closing it. The heading sits left of its descendants.
 
 #### Scenario: A top-level swimlane heading
 
-- **WHEN** a person reads a top-level initiative's heading
-- **THEN** its board, status, dates, progress and the count of items below are visible
+- **WHEN** a person reads a top-level initiative's heading on its own board
+- **THEN** its status, dates, progress and dated, undated and archived counts are visible
+- **AND** it does not repeat the board being read
 - **AND** the heading's name begins to the left of its first child's name
+
+#### Scenario: Headings align with or without children
+
+- **WHEN** a top-level initiative has no expandable children beside one that does
+- **THEN** both names and dots share the same left edge in the frozen column
 
 #### Scenario: A card row
 
 - **WHEN** a person reads a card below an initiative
-- **THEN** its board and type are visible
+- **THEN** its type is visible and it shows no percentage
 - **AND** its due date is visible when it has one
+- **AND** its board is named only when the card lives on another board
+
+#### Scenario: Clicking a label cell
+
+- **WHEN** a person clicks the dates or background of an initiative's label cell
+- **THEN** that item's side drawer opens
+- **AND** its group toggle, reorder and undated controls keep their own actions
+
+#### Scenario: Pressing another label cell with a drawer open
+
+- **WHEN** a drawer is open and a person presses down on another initiative's label cell
+- **THEN** the open drawer remains visible until the click lands
+- **AND** releasing opens the second item without a close-then-reopen flicker
 
 ### Requirement: The axis spans the work, not blank calendar edges
 
@@ -198,7 +255,10 @@ The frozen column of a Program timeline SHALL draw a guide from a parent row thr
 
 ### Requirement: An initiative’s child window is derived from its dated work
 
-The timeline SHALL derive each initiative’s child window from its dated descendants: the earliest start and the latest end, counting a descendant’s target start, target end and due date. An archived branch SHALL NOT contribute. The child window SHALL NOT change the item’s own dates, status, rollup or section, and SHALL NOT be stored.
+The timeline SHALL derive each initiative’s child window from its dated descendants: the earliest
+start and the latest end, counting a descendant’s target start, target end and due date. An
+archived branch SHALL NOT contribute. The child window SHALL NOT change the item’s own dates,
+status, rollup or section, and SHALL NOT be stored.
 
 #### Scenario: The work below starts before the initiative
 
@@ -210,7 +270,7 @@ The timeline SHALL derive each initiative’s child window from its dated descen
 
 - **WHEN** an initiative has no target or due date but has dated descendants
 - **THEN** it is drawn as a dashed bar covering the child window
-- **AND** its row says it is rolled up from children
+- **AND** its tooltip says it is rolled up from children, with no "from children" text in the row
 - **AND** it is not left in the unscheduled tray
 
 #### Scenario: There is no dated work below
@@ -323,15 +383,16 @@ can be changed.
 - **THEN** its child rows disappear
 - **AND** the initiative's own row and bar remain
 
-### Requirement: A single-day target reads as a milestone
+### Requirement: A single-day target reads as its date
 
-A target window of one day SHALL label itself **Milestone** in its row and tooltip. A due-only
-item remains a **Due** date diamond and a due date beside a target window stays a separate promise.
+A target window of one day SHALL show that day in its row and tooltip without a **Milestone**
+label. A due-only item remains a **Due** date diamond and a due date beside a target window stays
+a separate promise.
 
 #### Scenario: Reading a single-day target
 
 - **WHEN** an item has the same target start and end day
-- **THEN** its frozen row and tooltip call it a Milestone with that day
+- **THEN** its frozen row and tooltip show that day without calling it a milestone
 
 ### Requirement: Timeline groups, sorts and toggles label columns
 
@@ -385,10 +446,7 @@ and warnings/done remain toggles.
 
 ### Requirement: Timeline colour lenses paint bars and carry a legend
 
-The timeline SHALL offer a colour lens for stage (default), health, owner and board. The lens
-SHALL paint every bar and milestone mark consistently and show a legend naming the values in
-use; it SHALL be a reading only, never changing derived status, and SHALL survive in the page
-address (`tlcolor`) and saved timeline views.
+The timeline SHALL offer colour lenses for stage (default), health, owner and board. A lens SHALL paint bars and milestone marks consistently and show a legend naming its values; it is a reading only, never changing derived status, and lives in the address (`tlcolor`) and saved views. The stage lens SHALL use board root column header tints and dark ink, and frozen-column stage dots SHALL share the Stage legend swatch's fill and border.
 
 #### Scenario: Reading the health lens
 
@@ -401,14 +459,20 @@ address (`tlcolor`) and saved timeline views.
 - **WHEN** a person chooses Owner in Colour by
 - **THEN** each primary owner gets a stable palette colour and unassigned work reads Unassigned in the legend
 
-### Requirement: Timeline dependency layers narrow and keep hidden endpoints visible
+#### Scenario: Stage lens matches the board columns
 
-The timeline SHALL offer a conflicts-only toggle that hides clear dependency lines and notices
-while leaving the underlying wait-for `ItemLink`s untouched. A dependency whose endpoint is in a
-collapsed lane or scrolled outside the visible axis SHALL show a compact notice naming both
-items; selecting the notice SHALL open the same dependency detail as the line. Dependency
-visibility and the conflicts-only choice SHALL survive in the page address (`tldeps`,
-`tlconflict`) and saved timeline views.
+- **WHEN** a person reads a stage-coloured Timeline bar or legend swatch
+- **THEN** Backlog, Not Started, In Progress and Done use the same tint behind dark ink as the board columns
+- **AND** the colours follow the active light or dark theme
+
+#### Scenario: Initiative dots match the Stage legend
+
+- **WHEN** a person compares a frozen-column initiative dot with the Stage legend swatch for its stage
+- **THEN** both use the same fill and border colour
+
+### Requirement: Timeline dependency layers show and narrow
+
+The timeline SHALL offer a show/hide dependency toggle and conflicts-only toggle in the reading toolbar, the legend beside the toggle and its position fixed. The toggle SHALL show how many dependencies are drawable and disable with no legend at zero. Conflicts-only hides clear lines without touching `ItemLink`s; hidden endpoints show no notice, list or menu. Choices live in `tldeps`, `tlconflict` and saved views.
 
 #### Scenario: Conflicts-only on a clean sequence
 
@@ -419,12 +483,43 @@ visibility and the conflicts-only choice SHALL survive in the page address (`tld
 #### Scenario: Collapsing a lane that holds both ends of a link
 
 - **WHEN** a person collapses the lane holding a blocker and its dependent
-- **THEN** the line is replaced by a compact notice naming the pair as hidden
-- **AND** pressing the notice opens the dependency detail
+- **THEN** the line disappears
+- **AND** no hidden-dependency control, notice or detail bar appears
+
+#### Scenario: An off-screen endpoint on the same board
+
+- **WHEN** both endpoints live on the same board and the current zoom or scroll puts one off screen
+- **THEN** the visible line layer updates with no hidden-dependency control or notice
+
+#### Scenario: No hidden dependencies
+
+- **WHEN** every dependency endpoint is in the visible axis and no lane holding an endpoint is collapsed
+- **THEN** no hidden-dependency control is shown
+
+#### Scenario: Dependency reading controls stay together
+
+- **WHEN** Dependencies is shown on the Timeline
+- **THEN** its toggle and sequence-clear/dates-overlap legend sit together in the reading toolbar
+- **AND** the toggle is not beside the Today and scale controls
+
+#### Scenario: Toggle position stays fixed
+
+- **WHEN** a person activates or deactivates Dependencies so the legend appears or disappears
+- **THEN** the Dependencies toggle keeps the same position
+
+#### Scenario: Nothing to show
+
+- **WHEN** no dependency line is drawable in the current view
+- **THEN** the Dependencies toggle shows a count of zero and is disabled
+- **AND** no dependency legend is shown
 
 ### Requirement: Timeline schedule changes go through one validated seam
 
-Schedule changes SHALL be computed in whole calendar days, keep `targetStartDate <= targetEndDate` (clamping a resize at the opposite edge) and leave due dates independent. One atomic store action SHALL validate every target before writing, refuse malformed days, reversed windows, archived items, leases and roles without `item.write`, announce why, log each date and use the normal sync/offline queue. A single-day target stays the milestone convention; clearing is explicit.
+Schedule changes SHALL be computed in whole calendar days, keep `targetStartDate <= targetEndDate`
+(clamping a resize at the opposite edge) and leave due dates independent. One atomic store action
+SHALL validate every target before writing, refuse malformed days, reversed windows, archived
+items, leases and roles without `item.write`, announce why, log each date and use the normal
+sync/offline queue. A single-day target remains one target day; clearing is explicit.
 
 #### Scenario: Moving a span
 
@@ -442,42 +537,29 @@ Schedule changes SHALL be computed in whole calendar days, keep `targetStartDate
 - **WHEN** a batch contains a reversed window, an archived item or a locked item
 - **THEN** no item in the batch changes and the reason is announced
 
-### Requirement: Timeline bars, milestones and due markers edit dates directly
-
-Where the person may write the item, the timeline SHALL allow dragging a span body to move it, edge handles to resize, a milestone or due marker to move its date, and an unscheduled item's **Schedule** control onto a day as a one-day target. Derived bars SHALL NOT drag; clicking still opens the item. A date editor SHALL edit target and due dates, **Mark as milestone** and **Clear dates** by mouse, keyboard or touch. Local **Undo**/**Redo** steps recent changes; read-only work shows no handles.
-
-#### Scenario: Editing a date without the drawer
-
-- **WHEN** a person opens the date editor from a bar and saves new target dates
-- **THEN** the bar and row update, the item drawer does not open, and Undo restores the prior dates
-
-#### Scenario: Dropping an unscheduled item
-
-- **WHEN** a person drags an unscheduled item's Schedule control onto a day
-- **THEN** the item receives a one-day target on that day and leaves the unscheduled tray
-
-#### Scenario: A read-only item
-
-- **WHEN** the person lacks write permission or another tab holds the item
-- **THEN** bars show no edit handles and the store refuses any scheduling write with a reason
-
 ### Requirement: Dependencies are authored on the timeline
 
-A writable bar SHALL offer a link handle; dragging it onto another bar SHALL add a wait-for
-`ItemLink` from the dragged blocker to the target dependent only when `canDepend` accepts the
-pair. Selecting a dependency line or hidden notice SHALL show its detail, and editable endpoints
-SHALL offer **Remove dependency**. No second dependency table or status field SHALL be created,
-and conflict colouring SHALL re-evaluate from the updated links immediately.
+A writable bar SHALL offer a link handle; dragging it onto another bar or a left-column row label SHALL add a wait-for `ItemLink` from blocker to dependent when `canDepend` accepts the pair, and the hovered target SHALL highlight. Activating the link handle by click, tap or Enter SHALL open the item's drawer on Relationships. Selecting a line SHALL show its detail, and editable endpoints SHALL offer **Remove dependency**.
 
 #### Scenario: Linking two bars
 
 - **WHEN** a person drags a bar's link handle onto another bar
 - **THEN** a wait-for link is stored, logged on the dependent and drawn on the chart
 
+#### Scenario: Dropping a link on the left label column
+
+- **WHEN** a person drags a bar's link handle onto an eligible row label on the left
+- **THEN** that row's label highlights as the target and the drop stores the same wait-for link
+
 #### Scenario: Refusing an invalid link
 
 - **WHEN** the drag would link an item to itself, a parent or descendant, or close a cycle
 - **THEN** no link is created and the reason is announced
+
+#### Scenario: Opening dependencies from the link handle
+
+- **WHEN** a person clicks, taps or presses Enter on a writable bar's link handle
+- **THEN** the item's side drawer opens on Relationships where its dependencies are listed
 
 #### Scenario: Removing a dependency
 
@@ -587,30 +669,6 @@ change; state SHALL stay view-local and reset on a board change.
 - **THEN** every swimlane's descendant rows fold away while its header stays
 - **AND** pressing Expand all restores them
 
-### Requirement: The timeline link handle offers a keyboard and touch picker
-
-Activating a writable bar's link handle by click, touch tap, Enter or Space SHALL open a searchable
-picker listing only the items `canDepend` accepts as dependents for that bar. Search SHALL match
-title, board and type. Choosing an item SHALL add the same wait-for `ItemLink` the drag handle
-writes and close the picker; Escape or Close SHALL dismiss it. Dragging the handle onto another bar
-SHALL keep its existing preview and write behaviour.
-
-#### Scenario: Linking from the keyboard
-
-- **WHEN** a person focuses the link handle and presses Enter
-- **THEN** the dependency picker opens with the source title and eligible items only
-- **AND** choosing a candidate adds the wait-for link and closes the picker
-
-#### Scenario: Dismissing the picker
-
-- **WHEN** the picker is open and the person presses Escape
-- **THEN** the picker closes without changing any dependency
-
-#### Scenario: Dragging still works
-
-- **WHEN** a person drags the link handle onto another bar
-- **THEN** the existing preview and atomic link write run as before
-
 ### Requirement: Timeline rows can be reordered manually within a group
 
 Sort within groups SHALL offer **Manual order**. In that mode rows inside a group SHALL offer
@@ -645,3 +703,84 @@ their board's default state.
 
 - **WHEN** a person saves a view with groups collapsed and applies it later
 - **THEN** those groups restore collapsed
+
+### Requirement: Every writable Timeline entry exposes link and date actions
+
+Every writable chart entry — span, single-day target or derived bar — SHALL show hover and focus actions for its dates and dependency link. The date action SHALL open the item's drawer on Overview; the link action opens it on Relationships or begins a link drag. Derived bars SHALL keep both actions while remaining undraggable, and actions SHALL stay covered and inactive under the sticky label column.
+
+#### Scenario: A span carries both actions
+
+- **WHEN** a person hovers a writable span
+- **THEN** its link and date actions are available
+
+#### Scenario: A derived bar carries both actions without dragging
+
+- **WHEN** a person hovers a derived initiative bar
+- **THEN** its link and date actions are available
+- **AND** the bar itself does not drag or resize
+
+#### Scenario: An action scrolled under the label column
+
+- **WHEN** an entry scrolls beneath the frozen initiative column
+- **THEN** its actions are covered by the column and do not respond to hover or pointer input
+
+### Requirement: Timeline rows focus their bars from the label column
+
+Every Timeline label row with a plotted bar SHALL offer a subtle focus control naming the item.
+Activating it SHALL scroll the axis so that row's bar sits in the middle of the visible chart. The
+chart SHALL NOT draw floating left or right edge indicators for off-screen bars.
+
+#### Scenario: Focusing an off-screen bar
+
+- **WHEN** a person activates the focus control on a label row whose bar is outside the visible axis
+- **THEN** the axis scrolls so the bar is centred in view
+- **AND** no floating edge indicator is drawn
+
+#### Scenario: Reading the chart without bars
+
+- **WHEN** a Timeline bar lies outside the current scroll slice
+- **THEN** no floating left or right indicator appears over the chart
+
+### Requirement: Timeline undated selection aligns the side drawer
+
+Activating a swimlane's undated count SHALL align the side drawer with what is selected. A lane
+with one undated item SHALL select that card, outline it alone and open its drawer. A lane with
+several undated items SHALL highlight its undated cards, close any open drawer that does not show
+one of them, and leave an open drawer that already shows one of them. Selecting an undated card
+SHALL open that card's drawer and outline it alone.
+
+#### Scenario: One undated item in the lane
+
+- **WHEN** a person activates the undated count for a lane with one undated card
+- **THEN** that card is outlined and its side drawer opens
+
+#### Scenario: Several undated items in the lane
+
+- **WHEN** a drawer shows an unrelated item and the person activates a lane with several undated
+  cards
+- **THEN** those cards are highlighted and the unrelated drawer closes
+
+#### Scenario: Selecting an undated card
+
+- **WHEN** a person selects one of the undated cards
+- **THEN** that card is outlined alone and its side drawer opens
+
+### Requirement: Timeline date actions open the side drawer
+
+Writable Timeline items SHALL keep direct drag scheduling. Date actions — the calendar action, a resize-handle click, a touch hold or an undated item's **Schedule** click — SHALL open the item's side drawer on Overview, where target and due dates are edited and cleared. Derived bars SHALL NOT drag, and read-only work shows no handles.
+
+#### Scenario: Editing dates through the drawer
+
+- **WHEN** a person activates a date action from a bar or undated item
+- **THEN** the item's side drawer opens on Overview with its date fields
+- **AND** changing a field updates the bar and row
+
+#### Scenario: Dropping an unscheduled item
+
+- **WHEN** a person drags an unscheduled item's Schedule control onto a day
+- **THEN** the item receives a one-day target on that day and leaves the unscheduled tray
+
+#### Scenario: A read-only item
+
+- **WHEN** the person lacks write permission or another tab holds the item
+- **THEN** bars show no edit handles and the store refuses any scheduling write with a reason

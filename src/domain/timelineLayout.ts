@@ -111,6 +111,33 @@ export interface TimelineGroupInput {
   root: TimelineEntry
   /** The descendants, already in depth-first order. */
   children: TimelineEntry[]
+  /** Archived descendants left out of the swimlane, counted so its omission reads clearly. */
+  archived?: number
+}
+
+/**
+ * Every item below the chart with no target or due date: the wholly undated swimlane roots in
+ * `layout.unscheduled`, plus the undated descendants a dated swimlane counts but never places.
+ * The tray offers the one Schedule control for both, so undated work can be dated directly.
+ */
+export function timelineUndatedEntries(
+  groups: readonly TimelineGroupInput[],
+  layout: TimelineLayout,
+): TimelineEntry[] {
+  const seen = new Set<string>()
+  const out: TimelineEntry[] = []
+  const add = (entry: TimelineEntry) => {
+    if (entry.isGroup || seen.has(entry.id)) return
+    seen.add(entry.id)
+    out.push(entry)
+  }
+  for (const entry of layout.unscheduled) add(entry)
+  for (const group of groups) {
+    for (const child of group.children) {
+      if (!child.targetStartDate && !child.targetEndDate && !child.dueDate) add(child)
+    }
+  }
+  return out
 }
 
 /** One row of a grouped timeline — a swimlane header or a dated descendant. */
@@ -141,6 +168,8 @@ export interface TimelineGroupLayout {
   below: number
   /** Descendants with no target dates. */
   undated: number
+  /** Archived descendants left out of the swimlane. */
+  archived: number
   /** Dated descendants hidden by collapsing. */
   hidden: number
 }
@@ -557,6 +586,7 @@ export function layoutProgramTimeline(
       shown: collapsed ? 0 : children.length,
       below: group.children.length,
       undated: group.children.length - children.length,
+      archived: group.archived ?? 0,
       hidden: collapsed ? children.length : 0,
     })
     if (collapsed) continue

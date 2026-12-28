@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layoutProgramTimeline, layoutTimeline, type TimelineEntry, type TimelineGroupInput } from './timelineLayout'
+import { layoutProgramTimeline, layoutTimeline, timelineUndatedEntries, type TimelineEntry, type TimelineGroupInput } from './timelineLayout'
 
 const entry = (id: string, patch: Partial<TimelineEntry> = {}): TimelineEntry => ({
   id,
@@ -233,8 +233,8 @@ describe('program timeline layout', () => {
       ['b', 3, true, 0],
     ])
     expect(l.groups).toEqual([
-      { id: 'a', title: 'a', bucket: 'notStarted', row: 0, collapsed: false, shown: 2, below: 2, undated: 0, hidden: 0 },
-      { id: 'b', title: 'b', bucket: 'notStarted', row: 3, collapsed: false, shown: 0, below: 0, undated: 0, hidden: 0 },
+      { id: 'a', title: 'a', bucket: 'notStarted', row: 0, collapsed: false, shown: 2, below: 2, undated: 0, archived: 0, hidden: 0 },
+      { id: 'b', title: 'b', bucket: 'notStarted', row: 3, collapsed: false, shown: 0, below: 0, undated: 0, archived: 0, hidden: 0 },
     ])
     expect(l.bars.map((bar) => [bar.id, bar.row, bar.groupId, bar.depth, bar.itemKind])).toEqual([
       ['a', 0, 'a', 0, 'initiative'],
@@ -319,6 +319,18 @@ describe('program timeline layout', () => {
       { today: TODAY },
     )
     expect(undatedRoot.rows!.map((row) => row.entry.id)).toEqual(['a', 'a1', 'b'])
+  })
+
+  it('lists undated descendants beside wholly undated roots for the tray', () => {
+    const groups: TimelineGroupInput[] = [
+      group('a', { targetStartDate: '2026-11-01' }, [
+        child('a1', 1, { targetStartDate: '2026-11-02' }),
+        child('a2', 1),
+      ]),
+      group('b', {}, [child('b1', 1)]),
+    ]
+    const l = layoutProgramTimeline(groups, { today: TODAY })
+    expect(timelineUndatedEntries(groups, l).map((entry) => entry.id)).toEqual(['b', 'a2', 'b1'])
   })
 
   it('uses one axis for every swimlane and does not mutate its input', () => {
@@ -410,9 +422,21 @@ describe('due dates on the timeline', () => {
       [group('a', { targetStartDate: '2026-11-01' }, [child('a1', 1, { dueDate: '2026-11-20' })])],
       { today: TODAY },
     )
-    expect(l.groups![0]).toMatchObject({ shown: 1, below: 1, undated: 0 })
+    expect(l.groups![0]).toMatchObject({ shown: 1, below: 1, undated: 0, archived: 0 })
     expect(l.rows!.map((row) => row.entry.id)).toEqual(['a', 'a1'])
     expect(l.rows![1].bar).toMatchObject({ from: 'due', dueIso: '2026-11-20' })
+  })
+
+  it('carries the archived count beside dated and undated work', () => {
+    const archivedGroup: TimelineGroupInput = {
+      ...group('a', { targetStartDate: '2026-11-01' }, [
+        child('a1', 1, { targetStartDate: '2026-11-02' }),
+        child('a2', 1),
+      ]),
+      archived: 1,
+    }
+    const l = layoutProgramTimeline([archivedGroup], { today: TODAY })
+    expect(l.groups![0]).toMatchObject({ below: 2, undated: 1, archived: 1 })
   })
 })
 

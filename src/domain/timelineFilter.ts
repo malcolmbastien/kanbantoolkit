@@ -42,7 +42,7 @@ export function filterTimelineGroups(groups: TimelineGroupInput[], filters: Time
     const rootMatches = timelineEntryMatches(group.root, filters)
     const children = group.children.filter((child) => timelineEntryMatches(child, filters))
     if (!rootMatches && children.length === 0) continue
-    out.push({ root: group.root, children })
+    out.push({ ...group, root: group.root, children })
   }
   return out
 }
@@ -67,6 +67,7 @@ export function decorateTimelineEntries(
     }
   }
   return groups.map((group) => ({
+    ...group,
     root: decorate(group.root),
     children: group.children.map(decorate),
   }))
@@ -149,6 +150,7 @@ export function timelineGroupInputs(
   if (grouping === 'hierarchy') {
     const filtered = filterTimelineGroups(groups, filters)
     return filtered.map((group) => ({
+      ...group,
       root: group.root,
       children: sortTimelineEntries(group.children, sort, manualOrder),
     }))

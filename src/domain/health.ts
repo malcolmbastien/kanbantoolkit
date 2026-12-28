@@ -2,7 +2,7 @@ import { progressLeaves, type Graph } from './derive'
 import { buildBoardModel, type BoardModel } from './boardModel'
 import type { Item } from './types'
 import { isOverdue, parseDay, STALE_AFTER_DAYS } from './filters'
-import { dueBeforeTargetWarning, dueDay, dueState, lateStartDay } from './due'
+import { dueBeforeTarget, dueBeforeTargetWarning, dueDay, dueState, lateStartDay } from './due'
 import { quoted, waitsOnPhrase, type WarningReference } from './warningText'
 
 /**
@@ -34,6 +34,8 @@ export type HealthFlag =
   | 'uncommitted'
   | 'outlasted'
   | 'ownBlocked'
+  | 'overdue'
+  | 'dueBeforeTarget'
   | 'ownOverdue'
   | 'ownDueSoon'
   | 'ownLateStart'
@@ -161,6 +163,23 @@ export function initiativeHealth(
     }
   }
 
+  // A promise the work below has already missed. The same overdue rule a card carries on its own
+  // face, rolled up to the outcome that promised it, with the item named when there is one.
+  const overdue = open.filter((child) => isOverdue(child, false, now))
+  if (overdue.length > 0) {
+    flags.push({
+      flag: 'overdue',
+      label: overdue.length === 1 ? '1 overdue' : `${overdue.length} overdue`,
+      why:
+        overdue.length === 1
+          ? `${quoted(overdue[0].title)} below is overdue — its due date (${overdue[0].dueDate}) has passed`
+          : `${overdue.length} items below are past their due date`,
+      tone: 'risk',
+      ...(overdue.length === 1 ? { refs: [refOf(overdue[0])] } : {}),
+      items: overdue.map((i) => i.id),
+    })
+  }
+
   // Work that was thrown away is still in the hierarchy as history, but it is no longer part of
   // this initiative's progress. Say so quietly: a discard is a decision, not a fault.
   const discarded = (model.discardedDescendantIds.get(id) ?? [])
@@ -241,6 +260,27 @@ export function initiativeHealth(
     if (early) {
       flags.push({ flag: 'ownDueBeforeTarget', label: early.label, why: early.why, tone: early.tone })
     }
+  }
+
+  // The same promise-before-plan rule for the work below: a child's due date before its target is
+  // the child's own warning, rolled up so the outcome that contains it can see it too.
+  const earlyBelow = open.flatMap((child) => {
+    const early = dueBeforeTarget(child.dueDate, child.targetStartDate, child.targetEndDate)
+    return early ? [{ child, early }] : []
+  })
+  if (earlyBelow.length > 0) {
+    const one = earlyBelow[0]
+    flags.push({
+      flag: 'dueBeforeTarget',
+      label: earlyBelow.length === 1 ? '1 due before target' : `${earlyBelow.length} due before target`,
+      why:
+        earlyBelow.length === 1
+          ? `${quoted(one.child.title)} below has a due date (${dueDay(one.child.dueDate!)}) before its planned ${one.early.finish ? 'finish' : 'start'} (${one.early.target})`
+          : `${earlyBelow.length} items below have a due date before their planned target`,
+      tone: 'watch',
+      ...(earlyBelow.length === 1 ? { refs: [refOf(one.child)] } : {}),
+      items: earlyBelow.map((entry) => entry.child.id),
+    })
   }
 
   // A plan that slipped before the work began: a leaf's target start passed while its derived

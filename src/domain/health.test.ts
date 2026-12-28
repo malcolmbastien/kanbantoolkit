@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { initiativeHealth, HEALTH_META } from './health'
 import { rollupOf, type Graph } from './derive'
 import { STALE_AFTER_DAYS } from './filters'
+import { dueDay } from './due'
 import type { Edge, Item, ItemLink, Lane, Placement, Stage } from './types'
 
 const DAY = 86_400_000
@@ -170,6 +171,47 @@ describe('initiative health', () => {
       lanes: [lane('backlog', 'backlog')],
     }
     expect(initiativeHealth('init', empty, NOW).flags.map((f) => f.flag)).toEqual(['ownLateStart'])
+  })
+
+  it('rolls up overdue and due-before-target promises from the work below', () => {
+    const graph = healthy()
+    // a is due before its planned finish, and that due day has passed by NOW.
+    graph.items[1] = {
+      ...graph.items[1],
+      dueDate: '2026-10-10',
+      targetEndDate: '2026-10-30',
+    }
+    const h = initiativeHealth('init', graph, NOW)
+    expect(h.level).toBe('atRisk')
+    expect(h.flags.map((f) => f.flag)).toEqual(['overdue', 'dueBeforeTarget'])
+    expect(h.flags[0]).toMatchObject({
+      label: '1 overdue',
+      tone: 'risk',
+      why: '“a” below is overdue — its due date (2026-10-10) has passed',
+      items: ['a'],
+      refs: [{ id: 'a', title: 'a' }],
+    })
+    expect(h.flags[1]).toMatchObject({
+      label: '1 due before target',
+      tone: 'watch',
+      why: `“a” below has a due date (${dueDay('2026-10-10')}) before its planned finish (${dueDay('2026-10-30')})`,
+      items: ['a'],
+      refs: [{ id: 'a', title: 'a' }],
+    })
+
+    // A second item adds to the count and drops the single-item name.
+    graph.items[2] = { ...graph.items[2], dueDate: '2026-10-09' }
+    const many = initiativeHealth('init', graph, NOW).flags
+    expect(many.find((f) => f.flag === 'overdue')).toMatchObject({
+      label: '2 overdue',
+      why: '2 items below are past their due date',
+      items: ['a', 'b'],
+    })
+
+    // Moving the promises out of the past and before the plan clears both readings.
+    graph.items[1] = { ...graph.items[1], dueDate: '2026-11-01' }
+    graph.items[2] = { ...graph.items[2], dueDate: '2026-11-01' }
+    expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
   })
 
   it('does not count discarded work in a live parent, and says so', () => {

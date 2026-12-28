@@ -111,53 +111,63 @@ test('an initiative wears its due date and Done stamp in the footer, like a card
   await expect(done).toContainText('Done')
 })
 
-test('warning chips stay on one row when expanding a warning brings up the scrollbar', async ({ page }) => {
-  // At this height the drawer fits before the warning opens, then overflows once it expands.
+test('initiative warnings stack each pill above its reason with dividers and show affected cards', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 810 })
   await openBoard(page)
   await page.locator('[data-card-id="init-billing"]').click()
   const panel = page.locator('[data-item-panel]')
   const warnings = panel.locator('[data-card-warnings]')
-  const read = () =>
-    panel.evaluate((root) => {
-      const scroller = root.querySelector('[data-panel-scroll]') as HTMLElement
-      const chips = [...root.querySelectorAll('[data-card-warnings] button[aria-expanded]')].map((el) => {
-        const r = el.getBoundingClientRect()
-        return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width) }
-      })
-      const section = root.querySelector('[data-card-warnings]')!.getBoundingClientRect()
-      return {
-        gutter: getComputedStyle(scroller).scrollbarGutter,
-        clientWidth: scroller.clientWidth,
-        overflow: scroller.scrollHeight > scroller.clientHeight,
-        sectionWidth: Math.round(section.width),
-        chips,
-      }
-    })
+  const rows = warnings.locator('[data-initiative-warning]')
+  await expect(rows.first()).toBeVisible()
+  expect(await rows.count()).toBeGreaterThan(1)
 
-  const before = await read()
-  expect(before.overflow, 'the drawer fits before a warning is expanded').toBe(false)
-  expect(before.gutter, 'the scrollbar gutter is always reserved').toBe('stable')
-  expect(new Set(before.chips.map((chip) => chip.y)).size, 'warning chips sit on one row').toBe(1)
-  // The scrolling strip keeps breathing room around the chips so their rings and rounded ends
-  // are not clipped at the scrollport edge.
-  const strip = (await panel.locator('[data-warning-strip]').boundingBox())!
-  for (const chip of await warnings.locator('button[aria-expanded]').all()) {
-    const box = (await chip.boundingBox())!
-    expect(box.y, 'room above the chip').toBeGreaterThanOrEqual(strip.y + 3)
-    expect(box.y + box.height, 'room below the chip').toBeLessThanOrEqual(strip.y + strip.height - 3)
+  const layout = await rows.evaluateAll((elements) =>
+    elements.map((element, index) => {
+      const chip = element.children[0].getBoundingClientRect()
+      const reason = element.children[1].getBoundingClientRect()
+      const row = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return {
+        index,
+        direction: style.flexDirection,
+        borderTop: style.borderTopWidth,
+        paddingTop: style.paddingTop,
+        chipLeft: Math.round(chip.left),
+        chipBottom: chip.bottom,
+        reasonLeft: Math.round(reason.left),
+        reasonTop: reason.top,
+        rowTop: row.top,
+        rowRight: Math.round(row.right),
+        reasonRight: Math.round(reason.right),
+        scroll: element.scrollWidth,
+        client: element.clientWidth,
+      }
+    }),
+  )
+  expect(new Set(layout.map((row) => row.chipLeft)).size, 'labels share one left edge').toBe(1)
+  expect(new Set(layout.map((row) => row.reasonLeft)).size, 'reasons share one left edge').toBe(1)
+  for (const row of layout) {
+    expect(row.direction).toBe('column')
+    expect(row.reasonLeft).toBe(row.chipLeft)
+    expect(row.reasonTop).toBeGreaterThanOrEqual(row.chipBottom + 2)
+    expect(row.reasonRight).toBeLessThanOrEqual(row.rowRight + 1)
+    expect(row.scroll).toBeLessThanOrEqual(row.client + 1)
+    if (row.index === 0) {
+      expect(row.borderTop).toBe('0px')
+      expect(row.paddingTop).toBe('0px')
+    } else {
+      expect(row.borderTop, 'a subtle divider sits above later warnings').toBe('1px')
+      expect(row.paddingTop).toBe('8px')
+      expect(row.rowTop).toBeGreaterThan(layout[row.index - 1].rowTop)
+    }
   }
 
-  await warnings.locator('button[aria-expanded]').filter({ hasText: '1 unowned' }).click()
-  await expect(warnings).toContainText('“Cache the pricing catalogue” below is in progress with no owner')
-
-  const after = await read()
-  expect(after.overflow, 'expanding the warning makes the drawer scroll').toBe(true)
-  expect(after.clientWidth, 'the scrollbar does not change the content width').toBe(before.clientWidth)
-  expect(after.gutter).toBe('stable')
-  expect(after.sectionWidth).toBe(before.sectionWidth)
-  expect(after.chips, 'the warning chips do not move or wrap').toEqual(before.chips)
-  expect(new Set(after.chips.map((chip) => chip.y)).size).toBe(1)
+  // A named card is visible beneath its reason without opening a chip.
+  const unowned = rows.filter({ hasText: '1 unowned' })
+  await expect(unowned.locator('[data-initiative-warning-label]')).toHaveText('1 unowned')
+  await expect(unowned.locator('p').first()).toContainText('“Cache the pricing catalogue” below is in progress with no owner')
+  await expect(unowned.getByRole('button', { name: 'Cache the pricing catalogue', exact: true })).toBeVisible()
+  await expect(panel.locator('[data-warning-strip]')).toHaveCount(0)
 })
 
 test('an initiative places Priority and Kind on one row beneath Status', async ({ page }) => {
@@ -587,20 +597,68 @@ test('a mapped initiative does not offer a parent pick from its card menu', asyn
   await expect(menu.getByText(/Serves Grow activation/)).toBeVisible()
 })
 
+test('child overdue and due-before-target warnings roll up to the parent initiative', async ({ page }) => {
+  await openBoard(page)
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: { items?: Array<{ id: string; dueDate?: string; targetStartDate?: string; targetEndDate?: string }> }
+    }
+    const child = parsed.state?.items?.find((entry) => entry.id === 'init-signup-redesign')
+    if (!child) return false
+    child.dueDate = '2020-01-02'
+    child.targetStartDate = '2020-01-10'
+    child.targetEndDate = '2020-01-20'
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+
+  await page.goto('/app?board=b-portfolio&item=init-journey')
+  const panel = page.locator('[data-item-panel]')
+  const warnings = panel.locator('[data-card-warnings]')
+  const overdue = warnings.locator('[data-initiative-warning="overdue"]')
+  await expect(overdue).toBeVisible()
+  await expect(overdue.locator('[data-initiative-warning-label]')).toHaveText(/^\d+ overdue$/)
+  await expect(overdue.locator('p').first()).toContainText(/overdue|past their due date/)
+  await expect(overdue.getByText('Signup redesign', { exact: true })).toBeVisible()
+  const early = warnings.locator('[data-initiative-warning="dueBeforeTarget"]')
+  await expect(early).toBeVisible()
+  await expect(early.locator('[data-initiative-warning-label]')).toHaveText(/^\d+ due before target$/)
+  await expect(early.locator('p').first()).toContainText(/due date|planned target/)
+  await expect(early.getByText('Signup redesign', { exact: true })).toBeVisible()
+})
+
 test('an initiative\'s own overdue warning is in the top summary, not only by the due date', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="init-signup-redesign"]').click()
   const panel = page.locator('[data-item-panel]')
   const warnings = panel.locator('[data-card-warnings]')
   await expect(warnings).toBeVisible()
-  const overdue = warnings.getByRole('button', { name: 'Overdue', exact: true })
-  await expect(overdue).toBeVisible()
   await expect(warnings).toContainText(/18d overdue|overdue/i)
-  // Overdue names no cards to act on, but it still opens its own reason — so it carries the same
-  // expand chevron as every other warning chip.
-  await expect(overdue.locator('svg')).toHaveCount(1)
-  await overdue.click()
-  await expect(overdue).toHaveAttribute('aria-expanded', 'true')
-  await expect(warnings.locator('p').first()).toContainText("This initiative's due date")
-  await expect(warnings.locator('p').first()).toContainText('has passed')
+  const overdue = warnings.locator('[data-initiative-warning="ownOverdue"]')
+  await expect(overdue.locator('[data-initiative-warning-label]')).toHaveText('Overdue')
+  await expect(overdue.locator('p').first()).toContainText("This initiative's due date")
+  await expect(overdue.locator('p').first()).toContainText('has passed')
+})
+
+test('a read-only initiative shows warning reasons in stacked rows with one Open on link', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&item=init-sso')
+  const panel = page.locator('[data-item-panel]')
+  const notice = panel.locator('[data-panel-offboard]')
+  await expect(notice).toHaveAttribute('data-panel-offboard-readonly', '')
+  await expect(notice).toContainText('Growth value stream')
+  const warnings = panel.locator('[data-card-warnings]')
+  const rows = warnings.locator('[data-initiative-warning]')
+  await expect(rows.first()).toBeVisible()
+  expect(await rows.count()).toBeGreaterThan(1)
+  const reasonLengths = await rows.locator('p').evaluateAll((nodes) =>
+    nodes.map((node) => (node.textContent ?? '').trim().length),
+  )
+  expect(reasonLengths.every((length) => length > 0), 'every warning reason is visible read-only').toBe(true)
+  // Only the off-board notice offers the board link; the warning box does not repeat it.
+  await expect(warnings.getByRole('button', { name: /Open on the board/ })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Open on Growth value stream', exact: true })).toHaveCount(1)
 })

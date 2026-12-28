@@ -228,7 +228,7 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   const blockedIssue = rollup.locator('[data-inspector-issue="st-coupon-retire"]')
   await expect(blockedIssue).toContainText('Retire the legacy coupon service')
   await expect(blockedIssue).toContainText('Blocked')
-  await expect(blockedIssue.locator('[data-open-in-board="st-coupon-retire"]')).toContainText('Open in board')
+  await expect(blockedIssue.locator('[data-open-in-board="st-coupon-retire"]')).toContainText('Retire the legacy coupon service')
   await expect(rollup.locator('[data-inspector-issue="st-pricing-cache"]')).toContainText('Cache the pricing catalogue')
   await expect(rollup.locator('[data-inspector-issue="st-invoice-numbering"]')).toContainText('Migrate invoice numbering')
   await expect(rollup.locator('[data-inspector-issue="st-pricing-experiment"]')).toContainText(
@@ -308,43 +308,55 @@ test('issues with warnings align their columns and read as compact rows', async 
     )
   expect(new Set(warningLefts).size, 'warning chips share a left edge').toBe(1)
 
-  // The issue origin column aligns with the larger table's board-origin column.
-  const outerOrigin = (await row.locator('[data-inspector-origin]').boundingBox())!
-  const issueOrigins = await issues.locator('[data-inspector-issue-origin]').evaluateAll((elements) =>
-    elements.map((element) => element.getBoundingClientRect()),
-  )
-  for (const box of issueOrigins) {
-    expect(Math.abs(box.left - outerOrigin.x), 'issue board origin starts with the table origin').toBeLessThanOrEqual(1)
-    expect(Math.abs(box.right - (outerOrigin.x + outerOrigin.width)), 'issue board origin column matches width').toBeLessThanOrEqual(1)
-  }
-  // The board origin and Open in board columns line up on their right edges.
-  for (const selector of ['[data-inspector-issue-origin]', '[data-open-in-board]']) {
-    const rights = await issues
-      .locator(selector)
-      .evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().right)))
-    expect(rights.length).toBeGreaterThan(1)
-    expect(Math.max(...rights) - Math.min(...rights), `${selector} aligns at the right edge`).toBeLessThanOrEqual(1)
-  }
+  // A shared issue board is named once in the section heading, not repeated on every row.
+  const sectionOrigin = row.locator('[data-inspector-issue-section-origin]')
+  await expect(sectionOrigin).toHaveCount(1)
+  await expect(sectionOrigin).toContainText('Team Atlas')
+  await expect(issues.locator('[data-inspector-issue-origin]')).toHaveCount(0)
+  // Each issue title is the link to its board; no separate Open in board action sits beside it.
+  const links = issues.locator('[data-open-in-board]')
+  await expect(links).toHaveCount(await issues.count())
+  await expect(issues.getByRole('button', { name: /Open in board/ })).toHaveCount(0)
 
   // Rows stay one compact line rather than stretching to the old 28px pitch.
   const heights = await issues.evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)))
   expect(Math.max(...heights), 'warning issue rows stay compact').toBeLessThanOrEqual(22)
 })
 
-test('rolled-up issue links stay in place and Open in board reaches the origin board', async ({ page }) => {
+test('a warning section omits the board when it matches the mapped initiative', async ({ page }) => {
+  await page.goto('/app?board=b-strategy')
+  await page.waitForFunction(() => Boolean(localStorage.getItem('kanbantoolkit-state-v3')))
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const stored = JSON.parse(localStorage.getItem(key)!) as {
+      state: { edges: Array<{ id: string; kind: string; from: string; to: string }> }
+    }
+    stored.state.edges.push({ id: 'e-test-billing-map', kind: 'attribution', from: 'obj-activation', to: 'init-billing' })
+    localStorage.setItem(key, JSON.stringify(stored))
+  })
+  await page.reload()
+  const row = page.locator('[data-objective-id="obj-activation"] [data-inspector-initiative="init-billing"]')
+  await expect(row).toBeVisible()
+  await expect(row.locator('[data-inspector-origin]')).toContainText('Team Atlas')
+  await row.getByRole('button', { name: /Expand warnings for Billing migration/ }).click()
+  const issues = row.locator('[data-inspector-issue]')
+  await expect(issues.first()).toBeVisible()
+  await expect(row.locator('[data-inspector-issue-section-origin]')).toHaveCount(0)
+  await expect(issues.locator('[data-inspector-issue-origin]')).toHaveCount(0)
+  await expect(issues.first().locator('[data-card-id][data-open-in-board]')).toBeVisible()
+})
+
+test('rolled-up issue titles open the issue on its origin board', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
   const row = page.locator('[data-inspector-initiative="init-revenue"]')
   await row.getByRole('button', { name: /Expand warnings for Recurring revenue engine/ }).click()
   const issue = row.locator('[data-inspector-issue="st-coupon-retire"]')
-  await issue.locator('[data-card-id="st-coupon-retire"]').click()
-  // A portfolio opens no card drawer: the issue title keeps the focus on the portfolio board.
-  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
-  await expect(page).toHaveURL(/board=b-strategy/)
-  await expect(issue.locator('[data-card-id]')).toContainText('Retire the legacy coupon service')
-  const issueTitle = issue.locator('[data-card-id] span')
+  const link = issue.locator('[data-card-id="st-coupon-retire"]')
+  await expect(link).toContainText('Retire the legacy coupon service')
+  const issueTitle = link.locator('span')
   await expect(issueTitle).toBeVisible()
   expect(await issueTitle.evaluate((el) => el.scrollWidth > el.clientWidth + 1), 'issue title is not clipped').toBe(false)
-  await issue.locator('[data-open-in-board="st-coupon-retire"]').click()
+  await link.click()
   await expect(page).toHaveURL(/board=b-atlas/)
   await expect(page.locator('[data-portfolio-inspector]')).toHaveCount(0)
   const issuePanel = page.locator('[data-item-panel]')

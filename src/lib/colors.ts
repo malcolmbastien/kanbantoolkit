@@ -357,6 +357,41 @@ export const STAGE_COLOR: Record<Stage, string> = {
   done: '#34d399',
 }
 
+/**
+ * The Timeline's stage bar and legend pair.
+ *
+ * It reuses the root columns' own header tint and dark ink — the same theme variables the board
+ * uses — instead of darkening a mid-tone into a muted white-text chip. A stage therefore reads as
+ * Backlog slate, Not Started blue, In Progress violet and Done emerald on the board and on the
+ * chart, in both themes.
+ */
+export const STAGE_BAR: Record<Stage, { background: string; color: string; border: string; dot: string }> = {
+  backlog: {
+    background: 'var(--color-slate-300, #cbd5e1)',
+    color: 'var(--color-slate-900, #0f172a)',
+    border: '#64748b',
+    dot: '#64748b',
+  },
+  notStarted: {
+    background: 'var(--color-blue-200, #bfdbfe)',
+    color: 'var(--color-blue-950, #172554)',
+    border: '#3b82f6',
+    dot: '#3b82f6',
+  },
+  inProgress: {
+    background: 'var(--color-violet-200, #ddd6fe)',
+    color: 'var(--color-violet-950, #2e1065)',
+    border: '#7c3aed',
+    dot: '#7c3aed',
+  },
+  done: {
+    background: 'var(--color-emerald-200, #a7f3d0)',
+    color: 'var(--color-emerald-950, #022c22)',
+    border: '#059669',
+    dot: '#059669',
+  },
+}
+
 /** Solid-ish chip styling for a stage (used on rows and stage chips). */
 export function stageChip(stage: Stage): string {
   // A pale ground with a dark label and a same-hue ring. The earlier mid-weight fills put dark

@@ -272,6 +272,8 @@ function resolveOverlaps(nodes: Point[]) {
  * Refine the force layout with a deterministic local search over the things that make a graph
  * readable. Each pass tries small moves for each node and keeps only improvements, so edges
  * grow shorter, cross less, and move out from behind unrelated cards without losing clusters.
+ * A ring-relocation pass then rescues a card boxed in by a crossing: it tries larger jumps around
+ * the problem nodes and prefers the nearest pocket that reduces the score.
  */
 function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
   const cost = () => {
@@ -338,6 +340,83 @@ function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
   }
   localSearch()
 
+  // A crossing or a card sitting in the middle of an edge can be a local trap: the only route
+  // to a clear pocket passes through an overlap with a neighbouring card, so every small step
+  // looks worse. Try larger ring-shaped relocations for just the nodes involved, then polish
+  // again with the local search. This is deterministic — the ring angles and radii are fixed.
+  const problematicNodes = () => {
+    const set = new Set<Point>()
+    for (let i = 0; i < edges.length; i++) {
+      const first = edges[i]
+      for (let j = i + 1; j < edges.length; j++) {
+        const second = edges[j]
+        const shared = first.a === second.a || first.a === second.b || first.b === second.a || first.b === second.b
+        if (
+          !shared &&
+          segmentsCross(
+            first.a.x,
+            first.a.y,
+            first.b.x,
+            first.b.y,
+            second.a.x,
+            second.a.y,
+            second.b.x,
+            second.b.y,
+          )
+        ) {
+          set.add(first.a)
+          set.add(first.b)
+          set.add(second.a)
+          set.add(second.b)
+        }
+      }
+      for (const node of nodes) {
+        if (node === first.a || node === first.b) continue
+        if (segmentHitsRect(first.a.x, first.a.y, first.b.x, first.b.y, rectOf(node), EDGE_NODE_MARGIN)) {
+          set.add(first.a)
+          set.add(first.b)
+          set.add(node)
+        }
+      }
+    }
+    return set
+  }
+  const relocateProblemNodes = () => {
+    const problem = problematicNodes()
+    if (problem.size === 0) return false
+    const rings = full ? [60, 120, 180, 240, 300, 360] : medium ? [100, 220, 340] : [160, 320]
+    const angles = full ? 24 : medium ? 12 : 8
+    for (const node of nodes) {
+      if (!problem.has(node)) continue
+      const base = { x: node.x, y: node.y }
+      const baseCost = cost()
+      let best = baseCost
+      let bestX = base.x
+      let bestY = base.y
+      for (const radius of rings) {
+        for (let index = 0; index < angles; index++) {
+          const angle = (2 * Math.PI * index) / angles
+          const dx = Math.cos(angle) * radius
+          const dy = Math.sin(angle) * radius
+          node.x = base.x + dx
+          node.y = base.y + dy
+          // Prefer the nearest pocket that clears the problem: a huge jump to a marginally lower
+          // geometric score would needlessly rearrange a layout the reader already recognises.
+          const candidate = cost() + radius * 0.5
+          if (candidate < best - 0.01) {
+            best = candidate
+            bestX = node.x
+            bestY = node.y
+          }
+        }
+      }
+      node.x = bestX
+      node.y = bestY
+      if (bestX !== base.x || bestY !== base.y) return true
+    }
+    return false
+  }
+
   if (full) {
     // Deterministic annealing over larger jumps escapes local minima where one card is boxed in
     // by its neighbours. A fixed LCG makes the schedule reproducible.
@@ -378,6 +457,10 @@ function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
       node.y = bestState[index].y
     })
     localSearch()
+  }
+
+  for (let pass = 0; pass < 6; pass++) {
+    if (!relocateProblemNodes()) break
   }
 }
 

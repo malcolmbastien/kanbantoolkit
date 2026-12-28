@@ -116,7 +116,8 @@ uncluttered.
   a card's own height instead of leaving blank rows. It carries no **warning words**: a small red or amber triangle
   marks that warnings exist, with their sentences in its title — and opening the card gathers those
   warnings at the top of the drawer, whichever detail level drew it, with each warning pill stacked
-  above its explanation with a subtle divider so long text wraps inside the box. The description, tags, checklist,
+  above its explanation with a subtle divider so long text wraps inside the box; an initiative's
+  affected cards sit beneath the reason and the box never repeats the board link. The description, tags, checklist,
   links, parent, age, priority, counts and warning badges are not drawn. A blocked card shows only
   its **Blocked** badge, with no warning triangle beside it.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour and one
@@ -195,8 +196,9 @@ there is no Work map table, field, migration or saved layout.
   initiatives cluster together, people spread across several initiatives sit between them, and
   unrelated work moves apart, so the shape of allocation and collaboration is visible rather than
   a pair of plain columns. Cards never overlap. A refinement pass then moves nodes to reduce edge
-  crossings and keep edges from passing behind unrelated cards, and each edge bends around cards
-  when its direct line would cross one. A person's badge counts the initiatives they are
+  crossings and keep edges from passing behind unrelated cards — including relocating one boxed-in
+  card to a nearby clear pocket when smaller moves cannot clear the crossing — and each edge bends
+  around cards when its direct line would cross one. A person's badge counts the initiatives they are
   connected to. Selecting a person or initiative lights its connections and recedes the rest; the
   inspector groups a person's connected initiatives, marking direct assignment with a compact
   **Direct** badge in the initiative header and listing the live work beneath each assigned to
@@ -424,7 +426,7 @@ it reads at the title's scale rather than as a small accessory.
 Clicking a card or an initiative opens the **side drawer** on the right; the board stays visible
 beside it. A **portfolio** board is the exception: it opens no card side drawer and keeps its focus
 on the objectives and mapped initiatives, with a mapped initiative's board-origin button or an
-issue's **Open in board** link opening that item on its own board and in its drawer there. The same drawer opens
+issue's title link opening that item on its own board and in its drawer there. The same drawer opens
 from search, the dashboard, the timeline and the archive. On a
 wide board, clicking the board's own empty ground dismisses whichever side drawer is open — a
 card, **Card filters** or **Board activity** — while a press inside the drawer leaves it open. Its
@@ -437,9 +439,10 @@ does not show, or opened away from a board. A card whose own board differs from 
 of the reader is **read-only** until **Open on** takes the reader to that board: fields, fields'
 actions, comments and **Connections** are closed, and the notice wears a lock-marked **Read-only**
 badge and says to open it there to edit, so its tags and type are never edited against another
-board's vocabulary. A card opened away from a board that still lives
-on the selected board stays editable. The **Open on** button with an external-link icon is the one
-place that opens the card on its board. The title sits below with **Mark blocked** beside it,
+board's vocabulary. A card opened away from a board that still lives on the selected board stays
+editable; on the selected board's **Timeline** no off-board notice appears at all. The **Open on**
+button with an external-link icon is the one place that opens the card on its board. The title
+sits below with **Mark blocked** beside it,
 wraps onto more lines when it is long, and an untyped card leaves no blank band for the missing
 chip.
 

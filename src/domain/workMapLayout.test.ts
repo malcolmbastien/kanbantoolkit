@@ -120,6 +120,28 @@ describe('layoutWorkMap', () => {
     expect(path).not.toBe('')
   })
 
+  it('escapes a local trap to move a lightly connected card clear of another edge', () => {
+    // Identity platform is connected only to Jonah and Diego, while Jonah also sits on Audit &
+    // compliance. The first local optimum leaves Identity over the Jonah–Audit edge; the ring
+    // relocation pass slides Identity down-right into the open pocket instead.
+    const graph = map(
+      ['identity', 'audit', 'lakehouse', 'observability', 'data-quality'],
+      [
+        ['jt', ['identity', 'audit', 'data-quality', 'observability']],
+        ['ds', ['identity', 'lakehouse']],
+        ['lm', ['audit', 'data-quality']],
+        ['rk', ['data-quality', 'observability', 'lakehouse']],
+      ],
+    )
+    const laid = layoutWorkMap(graph)
+    expect(workMapLayoutMetrics(laid, graph.edges)).toEqual({
+      nodeOverlaps: 0,
+      edgeCrossings: 0,
+      blockedEdges: 0,
+    })
+    expect(layoutWorkMap(graph)).toEqual(laid)
+  })
+
   it('routes an edge around a card that sits between its two nodes', () => {
     const layout = {
       width: 600,

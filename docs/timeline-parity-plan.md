@@ -167,7 +167,7 @@ it explains why a feature exists.
   and an undated tray counted rather than placed.
 - **Promise vs plan.** `targetStartDate`/`targetEndDate` and `dueDate` are distinct; a due date is
   a rose diamond; due-before-target gets a warning treatment in bars, rows and tooltips.
-- **Reading aids already built.** Today line and centring, edge pills for offscreen bars,
+- **Reading aids already built.** Today line and centring, row focus controls for offscreen bars,
   non-overlapping packed rows, stage colours, people stacks, accessible labels, keyboard focus
   on bars, phone layout for reading.
 - **Pure layout core.** `timelineLayout.ts`, `timelineWindows.ts`, `programTimeline.ts` and
@@ -402,7 +402,7 @@ Goal: answer “what slips if this moves?” using derived math, never stored st
      reader move only the dragged item/chain. Every shifted item is validated, permission-checked
      and logged; conflicts never silently rewrite promises/due dates.
 4. **Milestone mode and working time**
-   - Date popover action **Mark as milestone** = collapse target start/end to one day (and
+   - Date popover action **Single-day target** = collapse target start/end to one day (and
      drag/resize converts back to a span); no new entity for first parity. Consider standalone
      board milestones only if users need events with no work item behind them (decision).
    - Working-time display: hide weekends (visual) and optionally exclude weekends from
@@ -443,7 +443,7 @@ model.
    - Full keyboard model for move/resize/create/remove dependency, respecting the global
      shortcuts; a concise screen-reader table/summary alternative for the chart; visible focus
      rings and announcements for schedule edits; e2e keyboard path.
-   - Phone: keep compact read-only chart with horizontal scroll and edge pills; schedule editor
+   - Phone: keep compact read-only chart with horizontal scroll and row focus controls; schedule editor
      through a bottom sheet with date fields/presets (Today, +1 week, clear) and milestone
      toggle; no reliance on drag; maintain the coarse-pointer audit.
 4. **Optional creation on the timeline**

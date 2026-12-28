@@ -110,6 +110,8 @@ export function parentWarningRows(
       if (flag.flag === 'waiting' && ownKeys.has('waiting')) continue
       if (flag.flag === 'lateStart' && ownKeys.has('lateStart')) continue
       if (flag.flag === 'unowned' && ownKeys.has('unassigned')) continue
+      if (flag.flag === 'overdue' && ownKeys.has('overdue')) continue
+      if (flag.flag === 'dueBeforeTarget' && ownKeys.has('dueBeforeTarget')) continue
       seen.add(flag.flag)
       // The uncommitted flag's health words look downwards ("N cards below…"); on the card
       // they name, that perspective is backwards, so it is restated from this card's side:

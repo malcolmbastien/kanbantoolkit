@@ -77,12 +77,14 @@ The flags themselves:
 | **N waiting** | risk | N cards below wait on work that is not done. When one card waits, the reason names that card and the blocker(s) it waits on. | That work is done, or the links are removed. |
 | **Blocked** | risk | The initiative itself is explicitly blocked; its reason rides on the flag and in the drawer's blocked callout. | It is unblocked. |
 | **Overdue** | risk | The initiative's own due date has passed and it is not done. | It is done, or the due date moves. |
+| **N overdue** | risk | N items below have a due date that has passed and are not done. A single overdue item is named with its due date; the count drops as items finish or move their due date. | The items finish, or their due dates move. |
 | **Due soon** | watch | The initiative's own due date falls inside the next seven days. | It is done, or the due date moves out of the window. |
 | **N discarded** | watch | N items below were discarded. They remain in the hierarchy as history but no longer count toward progress. Reported in the drawer and the dashboard's health reading, not as a badge on the card face. | The items are restored, or the initiative is discarded or re-planned. |
 | **Stale Nd** | watch | The initiative is committed (Not Started or In Progress) and nothing below it has moved for at least 14 days. Where the last movement is unknown, the flag is not raised. | Something below moves. |
 | **N unowned** | watch | N cards in progress below have no assignee. A single unowned card is named in the reason. | Each gets an owner, or leaves In Progress. |
 | **Late start** | watch | The initiative's own planned target start has passed while its derived section is Backlog or Not Started. Distinct from **N late start**, which counts cards below. | The initiative begins, or its target start moves. |
 | **Due before target** | watch | The item's own due date falls before its plan — before its planned start when it precedes both target dates, otherwise before its planned finish, or its only target date when there is no end. | The due date or the target dates are brought into line. |
+| **N due before target** | watch | N items below have a due date before their own target plan — the same promise-ahead-of-plan rule as a card's **Due before target** warning. A single item is named with its dates. | Their due dates or target dates are brought into line. |
 | **N late start** | watch | N cards below are past their planned target start and have not begun. The rule is the same one a card's own **Late start** badge and the dashboard's attention list read, so a child cannot be late in one place and not another; a single late card is named with its planned start. | The work starts, or each target start moves. |
 | **N backlog** | watch | The initiative is committed, but N of the items below are in Backlog. A single Backlog card is named in the reason. | Those cards leave Backlog, or the initiative returns to Backlog. |
 | **N ending later** | watch | N cards below are planned to end after the initiative's target end date. About the plan's window, not the due date: two promises on different days is not an inconsistency. A single card ending later is named in the reason. | The target dates are brought into line, or the cards finish. |
@@ -98,15 +100,14 @@ In the item panel a blocked item says so once: a rose **Blocked** callout under 
 the blocker reason (when one was recorded) and **Unblock** while the panel is editable, staying in
 the header on every tab. The health column names **Blocked** for that state, while the drawer does
 not repeat the blocker as a warning row; the remaining findings are gathered under one **N
-warnings** heading. On a team card it stacks each warning's pill above its explanation, with a
-subtle divider between rows: every pill and reason shares one left edge, so long labels never
-crowd the copy and reasons or named references wrap within the box however long they are; the
-parent-initiative box uses the same stacked rows. On an initiative card the flags live in the
-drawer and on the dashboard, while the face relies on the child pips. An initiative's chips sit on
-one non-wrapping row — scrolling sideways if there are more than fit — and every chip carries an
-expand chevron to open its own reason; when the rule names cards to act on, they are listed
-beneath the reason. The drawer reserves its scrollbar gutter, so expanding a warning and
-bringing up the scrollbar never rewraps the chips or shifts the layout. **Due before target** is shown for a card and an
+warnings** heading. Every warning box — a card's, its parent initiative's and an initiative's —
+stacks each warning's pill above its explanation, with a subtle divider between rows: every pill
+and reason shares one left edge, so long labels never crowd the copy and reasons or named
+references wrap within the box however long they are. An initiative's warning lists any affected
+cards directly beneath its reason without a chip strip or expand control, so its reasons stay
+readable in a read-only drawer; the warning box never repeats the board link, which belongs to the
+off-board notice. The flags also live on the dashboard, while the initiative face relies on the
+child pips. **Due before target** is shown for a card and an
 initiative alike when its due date falls before its plan — naming the planned start when it
 precedes both target dates, otherwise the planned finish or its only target date. The timeline
 rings the same reading; in the panel and the dashboard's Health column it is a watch beside Overdue

@@ -93,9 +93,25 @@ export function timelineGroupsFor(
     return [entryOf(item, depth), ...children.flatMap((child) => walk(child, depth + 1))]
   }
 
+  // An archived descendant is absent from the swimlane, not invisible to the reader: the heading
+  // counts it so "1 dated · 1 undated · 1 archived" reconciles with the drawer's breakdown.
+  const archivedBelow = (id: string): number => {
+    let count = 0
+    for (const childId of new Set(childrenById.get(id) ?? [])) {
+      const child = itemsById.get(childId)
+      if (!child) continue
+      if (child.archived) count += 1
+      count += archivedBelow(childId)
+    }
+    return count
+  }
+
   return roots.flatMap((root) => {
     const entry = walk(root, 0)
-    return entry.length > 0 ? [{ root: entry[0], children: entry.slice(1) }] : []
+    const archived = archivedBelow(root.id)
+    return entry.length > 0
+      ? [{ root: entry[0], children: entry.slice(1), ...(archived > 0 ? { archived } : {}) }]
+      : []
   })
 }
 

@@ -66,6 +66,12 @@ describe('timeline filters', () => {
     expect(filterTimelineGroups(groups, { ...EMPTY_TIMELINE_FILTERS, query: 'nothing' })).toEqual([])
     expect(timelineEntryCount(groups)).toBe(4)
   })
+
+  it('keeps an archived-descendant count on a swimlane through filtering and sorting', () => {
+    const withArchived: TimelineGroupInput[] = [{ ...groups[0], archived: 1 }, groups[1]]
+    expect(filterTimelineGroups(withArchived, { ...EMPTY_TIMELINE_FILTERS, ownerId: 'u-2' })[0].archived).toBe(1)
+    expect(timelineGroupInputs(withArchived, EMPTY_TIMELINE_FILTERS, 'hierarchy', 'title', () => undefined)[0].archived).toBe(1)
+  })
 })
 
 

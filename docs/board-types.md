@@ -71,22 +71,45 @@ row beneath. Guides in the frozen column tie each row to its parent. A card row 
 carries it. An initiative with work below it also shows a dashed child range — its earliest
 descendant's start to its latest descendant's end; when the initiative has no dates of its own, that
 derived range is its bar. A due date is a rose diamond on the row, separate from the target window.
-Work with neither a target date nor a due date is counted on the lane rather than given an invented
-day, and a top-level initiative with no dated work at all stays in the unscheduled tray. The
+A heading counts its dated, undated and archived descendants — or hidden dated rows while folded —
+and top-level headings align whether or not they have child rows; work with no dates stays counted
+rather than given an invented day. The **Items with no dates**
+tray lists wholly undated roots and every undated descendant as compact cards naming issue type,
+parent and status with a **Schedule** control that sets dates or drags onto a day; a heading's
+undated count highlights that lane's items there, scrolls the first into view and focuses its
+Schedule control, while selecting a card moves the outline to that card alone and opens its
+drawer. A single undated item in the lane selects and opens that card from the count link; a
+multi-item lane dismisses any drawer showing an unrelated item. There is no hidden-dependency control or
+notice when endpoints are collapsed or off-screen. Every writable chart entry — span, single-day
+target or derived bar — shows link and date-editor actions on hover or focus, covered by the
+frozen column when scrolled beneath it; stage bars and legends use the board columns' own header
+tints and dark ink, following the active theme, with frozen-column stage dots matching the legend
+swatches' fill and border. The dependency toggle and its legend sit together
+in the reading toolbar, not with the date scale, and the toggle stays in place when the legend
+appears or disappears. The toggle shows the number of dependency lines currently drawable and is
+disabled with no legend when that number is zero. Date and link actions open the item's side
+drawer instead of separate Timeline popovers — dates on Overview, dependencies on Relationships —
+and a link handle can be dragged onto another bar or any label on the left. Clicking anywhere on a
+label cell opens the drawer except its own controls without the press closing the open drawer
+first, and a subtle focus control on every row with a bar scrolls the timeline so that bar is
+centred in view; no floating left/right edge indicators are drawn. The
 timeline can switch semantic scales (Day/Week/Month/Quarter/Year) or Fit the whole span, use Expand all and Collapse all to open or fold every group chevron, filters
 its rows by search, board, owner, stage, priority, warnings and done state with matching counts,
 groups by hierarchy, board, owner, stage or priority, sorts within groups including manual row
 order with buttons, keyboard and a drag grip, toggles label columns, colours bars by
 stage, health, owner or board with a legend, saves view readings in this browser and draws
 dependency lines between visible bars — red when target dates overlap, with a conflicts-only
-filter and notices for collapsed or off-screen endpoints — and, with write permission, edits
-dates by dragging bars, edges, milestones, due markers or unscheduled work, by a small date editor
-with undo/redo, shift-click selection, keyboard nudging and dependency authoring from a bar
-handle. An optional critical-path lens draws float for non-critical bars, an opt-in cascade
-previews and moves unstarted dependents while leaving started/done work as conflicts, and an
-exclude-weekends option counts working days without hiding the calendar. The complete
-reading is in the URL, **Copy link** copies it and **Export CSV** downloads the filtered visible
-columns. A single-day target is labelled as a milestone.
+filter and no hidden-dependency control or notice — and, with write permission, edits dates by
+dragging bars, edges, single-day targets, due markers or undated work, by editing dates in the
+side drawer, with undo/redo, shift-click selection, keyboard nudging and dependency authoring from
+a bar handle onto a bar or a left label;
+every writable entry, including spans and derived bars, shows link and date-editor actions on
+hover or focus. An optional critical-path lens draws float for
+non-critical bars, an opt-in cascade previews and moves unstarted dependents while leaving
+started/done work as conflicts, and an exclude-weekends option counts working days without hiding
+the calendar. The complete reading is in the URL, **Copy link** copies it and **Export CSV**
+downloads the filtered visible columns. A single-day target reads as its date rather than a
+jargon label.
 
 An initiatives linked band is **read-only** in place: it is a rollup of that board's initiatives, and
 the band says so at its header. To move an initiative or change its details, use **Open board**. The
@@ -247,15 +270,16 @@ row. Stage badges stay on one line, and a quiet on-track initiative reads **On s
 zero count or an expand control. Only an initiative with warnings draws a chevron and expands:
 **Initiative warnings** lists warnings on the initiative itself (its own blocker or dates) as
 warning rows; **Work below with warnings** lists the specific connected cards named by health rules
-in compact rows at a larger type step, whose warning labels, issue title, board origin and **Open in
-board** link line up in columns when the panel is wide enough, with the board-origin column lined
-up with the mapped initiatives' board-origin column, and wrap whole when it narrows;
-**General warnings** lists whole-subtree findings that name no single issue. Each section appears
-only when it has findings, and a quiet initiative shows no rollup or filler message. The portfolio
-board opens no card side drawer: initiative and issue titles are read in place, right-clicking
-keeps the card context menu available, and the board-origin link beside a mapped initiative (or
-**Open in board** on an issue) opens that item on its own board, with its drawer already open, if
-they choose to leave.
+in compact rows at a larger type step, whose warning labels, issue title link and any board-origin
+column line up when the panel is wide enough, and wrap whole when it narrows. A shared issue board
+is named once in the section heading when it differs from the mapped initiative's board, omitted
+when it matches, and shown per row only when issues span several boards; each issue title is the
+link to its own board, with no separate **Open in board** button; **General warnings** lists
+whole-subtree findings that name no single issue. Each section appears only when it has findings,
+and a quiet initiative shows no rollup or filler message. The portfolio board opens no card side
+drawer: mapped initiative titles are read in place, right-clicking keeps the card context menu
+available, and the board-origin link beside a mapped initiative (or the title link on an issue)
+opens that item on its own board, with its drawer already open, if they choose to leave.
 On narrow windows the rail sits above the focused panel. The focused detail panel and the period
 summary carry no top accent cap, just their tinted header/body inside a uniform 1px border rather
 than an older left-edge accent border; rail entries stay quiet compact cards. The editing objective's fields are plain form fields without card chrome. The four health

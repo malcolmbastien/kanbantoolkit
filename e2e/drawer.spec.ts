@@ -278,6 +278,23 @@ test('off-board notice distinguishes a card absent from the board and an away-fr
   await expect(awayPanel.getByRole('button', { name: 'Connections', exact: true })).toBeEnabled()
 })
 
+test('a Timeline view of the card’s own board shows no off-board notice and stays editable', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=timeline&item=st-signup-rebuild')
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-panel-offboard]')).toHaveCount(0)
+  await expect(panel.getByLabel('Title')).toBeEnabled()
+
+  // A card from another board opened on this timeline still says where it lives and stays read-only.
+  await page.goto('/app?board=b-atlas&view=timeline&item=st-trial-eligibility')
+  const other = page.locator('[data-item-panel]')
+  await expect(other).toBeVisible()
+  const notice = other.locator('[data-panel-offboard]')
+  await expect(notice).toContainText('This card is on Team Nova')
+  await expect(notice).toHaveAttribute('data-panel-offboard-readonly', '')
+  await expect(other.getByLabel('Title')).toBeDisabled()
+})
+
 test('Connections on a card that lives on another board stays disabled until it opens on that board', async ({ page }) => {
   await openBoard(page)
   await page.getByTitle('Open Identity platform on Team Nova').click()
@@ -487,7 +504,7 @@ test('chips and controls do not select their text, while fields stay copyable', 
 
   await page.goto('/app?board=b-atlas&item=init-signup-redesign')
   const second = page.locator('[data-item-panel]')
-  const warning = second.locator('[data-card-warnings] button[aria-expanded]').first()
+  const warning = second.locator('[data-card-warnings] [data-initiative-warning-label]').first()
   const due = second.locator('[data-due="overdue"]').first()
   expect(await userSelect(warning), 'warning chip').toBe('none')
   expect(await userSelect(due), 'due chip').toBe('none')

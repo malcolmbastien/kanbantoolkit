@@ -80,6 +80,8 @@ describe('program timeline swimlanes', () => {
     )
     const [group] = programTimelineGroups(graphOf(items), fixture.boards, 'b-lob', fixture.issueTypes, bucket)
     expect(group.children.map((child) => child.id)).not.toContain('st-signup-design')
+    // The omitted child is still counted so the heading reconciles with the drawer's breakdown.
+    expect(group.archived).toBe(1)
   })
 
   it('carries a due date and a card type into the lane', () => {

@@ -3325,7 +3325,9 @@ because a program board's linked cards bands follow their owning board's policy.
 When a card is opened on another board, or away from a board view, the drawer SHALL show a
 full-width notice under the title on every tab with a bold line naming the card's board, short
 detail copy, and an **Open on <board>** control carrying an external-link icon. The utility row
-SHALL NOT repeat the board link or draw an Open on board button.
+SHALL NOT repeat the board link or draw an Open on board button. A card opened from its own
+board's **Timeline** is on the board being read, so it SHALL show no off-board notice and remains
+editable.
 
 #### Scenario: A card from another board
 
@@ -3338,6 +3340,18 @@ SHALL NOT repeat the board link or draw an Open on board button.
 - **WHEN** a person opens a card while viewing a non-board view
 - **THEN** the notice names its board and offers Open on that board
 - **AND** its Open on control opens the card on that board
+
+#### Scenario: A card opened from its own board's Timeline
+
+- **WHEN** a person opens a Team Atlas card while viewing Team Atlas's Timeline
+- **THEN** no off-board notice appears
+- **AND** the card's fields remain editable
+
+#### Scenario: A card from another board opened on a Timeline
+
+- **WHEN** a person opens a Team Nova card while viewing Team Atlas's Timeline
+- **THEN** the off-board notice names Team Nova and marks the card read-only
+- **AND** the card opens on Team Nova to edit
 
 ### Requirement: Connections away from a board opens the card's board
 
@@ -3354,9 +3368,9 @@ there and name that board in the tooltip.
 
 The off-board notice detail SHALL adapt to how the card reaches the drawer: linked workflow,
 external dependencies band, not shown on the current board, or away from a board. When the card's
-own board differs, the notice SHALL show a Read-only badge with a lock icon and the detail SHALL
-say to open it on its own board to edit; away on its own selected board it SHALL say edits here
-still change the card. It SHALL NOT use "Viewed from".
+own board differs, it SHALL show a Read-only lock badge and say to open it on that board to edit;
+away on its own selected board it SHALL say edits still change the card. The card's own board's
+**Timeline** SHALL show no notice, and it SHALL NOT say "Viewed from".
 
 #### Scenario: A card shown in a program linked workflow
 
@@ -3387,6 +3401,11 @@ still change the card. It SHALL NOT use "Viewed from".
 - **WHEN** a person opens a Team Atlas card while viewing the dashboard with Team Atlas selected
 - **THEN** the notice shows no Read-only badge
 - **AND** the detail says the card was opened away from a board and edits here still change the card
+
+#### Scenario: A card on its own board's Timeline
+
+- **WHEN** a person opens a Team Atlas card on Team Atlas's Timeline
+- **THEN** no off-board notice is shown and the card stays editable
 
 ### Requirement: A card that lives on another board is read-only in the drawer
 

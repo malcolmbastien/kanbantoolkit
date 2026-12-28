@@ -382,8 +382,8 @@ test('an initiative’s own past planned start is a Late start in Health and the
     row.locator('[data-health-warning]').evaluateAll((nodes) =>
       nodes.map((node) => node.textContent?.trim() ?? '').sort(),
     ),
-    panel.locator('[data-card-warnings] button[aria-expanded]').evaluateAll((buttons) =>
-      buttons.map((button) => button.textContent?.trim() ?? '').sort(),
+    panel.locator('[data-card-warnings] [data-initiative-warning-label]').evaluateAll((labels) =>
+      labels.map((label) => label.textContent?.trim() ?? '').sort(),
     ),
   ])
   expect(drawerLabels).toContain('Late start')
@@ -410,8 +410,8 @@ test('every warning in an initiative drawer is in the dashboard Health column', 
       await row.locator('td').first().click()
       const panel = page.locator('[data-item-panel]')
       await expect(panel).toBeVisible()
-      const drawerLabels = await panel.locator('[data-card-warnings] button[aria-expanded]').evaluateAll((buttons) =>
-        buttons.map((button) => button.textContent?.trim() ?? '').sort(),
+      const drawerLabels = await panel.locator('[data-card-warnings] [data-initiative-warning-label]').evaluateAll((labels) =>
+        labels.map((label) => label.textContent?.trim() ?? '').sort(),
       )
       expect(drawerLabels, `${boardId}/${id}`).toEqual(healthLabels)
       await page.keyboard.press('Escape')

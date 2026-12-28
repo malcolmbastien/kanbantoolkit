@@ -19,7 +19,7 @@ const openTimeline = async (page: Page, query = '') => {
 const dayWidth = async (page: Page): Promise<number> =>
   Math.round(Number(await page.locator('[data-timeline-scroll]').getAttribute('data-timeline-day-px')))
 
-test('the label column carries the dates, and off-screen work says which way it lies', async ({ page }) => {
+test('the label column carries the dates, and its focus control snaps the timeline to the bar', async ({ page }) => {
   await page.goto('/app?board=b-strategy&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
 
@@ -28,15 +28,15 @@ test('the label column carries the dates, and off-screen work says which way it 
   await expect(revenue).toContainText('Oct 1, 2026 – Mar 31, 2027')
   const margin = page.locator('[data-timeline-label-id="init-margin"]')
   await expect(margin).toContainText('Jun 30')
+  await expect(page.locator('[data-timeline-edge-hint]')).toHaveCount(0)
 
-  // This milestone is months to the right of the opening view. Its row says so, and the pill is a
-  // way to it rather than a second label.
-  const hint = page.locator('[data-timeline-edge-hint-id="init-margin"]')
-  await expect(hint).toBeVisible()
-  await expect(hint).toContainText('Jun 2027')
-  await hint.click()
+  // This milestone is months to the right of the opening view. The row's subtle focus control
+  // brings it into the middle of the chart without a floating edge indicator.
+  const focus = margin.locator('[data-timeline-focus-bar="init-margin"]')
+  await expect(focus).toBeVisible()
+  await focus.click()
   await expect(page.locator('[data-timeline-milestone-id="init-margin"]')).toBeInViewport()
-  await expect(hint).toHaveCount(0)
+  await expect(page.locator('[data-timeline-edge-hint]')).toHaveCount(0)
 })
 
 test('a block names its people, and the frozen column keeps to the name', async ({ page }) => {
@@ -200,12 +200,13 @@ test('a Team board timeline expands an initiative to its child cards, where thei
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(child).toBeVisible()
   await expect(child).toHaveAttribute('data-timeline-child', 'card')
-  await expect(child).toContainText('Team Atlas')
+  // The card lives on the board being read, so its row does not repeat that board's name.
+  await expect(child).not.toContainText('Team Atlas')
   await expect(child).toContainText('User Story')
   await expect(page.locator('[data-timeline-bar-id="st-invoice-numbering"]')).toBeVisible()
 
   // A child row opens its existing panel, where its target dates can be adjusted.
-  await child.getByRole('button', { name: /Migrate invoice numbering/ }).click()
+  await child.getByRole('button', { name: /^Migrate invoice numbering/ }).click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
@@ -247,12 +248,16 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   expect(childTitle, 'the child is drawn').not.toBeNull()
   expect(parentTitle!.x).toBeLessThan(childTitle!.x)
 
-  // The frozen side panel carries the heading's board, load and undated work, not just a title.
+  // The frozen side panel carries the heading's load and undated work, not just a title. A
+  // heading on the board being read does not repeat that board's name; the child range stays in
+  // the tooltip rather than crowding the row.
   const revenue = page.locator('[data-timeline-group-id="init-revenue"]')
-  await expect(revenue).toContainText('Digital line of business')
-  await expect(revenue).toContainText('below')
-  await expect(revenue).toContainText('undated')
-  await expect(revenue).toContainText(/children /)
+  await expect(revenue).not.toContainText('Digital line of business')
+  await expect(revenue).toContainText(/\d+ dated/)
+  await expect(revenue).toContainText(/\d+ undated/)
+  await expect(revenue).not.toContainText(/children /)
+  await expect(revenue).toHaveAttribute('title', /Digital line of business/)
+  await expect(revenue).toHaveAttribute('title', /children /)
 
   // Guides tie a child to its parent, and a dashed rail marks the window the work below covers.
   await expect(page.locator('[data-timeline-connector="branch"]').first()).toBeVisible()
@@ -265,6 +270,8 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   await expect(invoice).toHaveAttribute('data-timeline-child', 'card')
   await expect(invoice).toContainText('Team Atlas')
   await expect(invoice).toContainText('User Story')
+  // Progress belongs to an initiative; a card row carries no 0% noise.
+  await expect(invoice).not.toContainText('%')
 
   // A due date is a promise beside the target window: it is written in the row and marked on
   // the axis, even though the task's target end is a later day. A promise before that target is
@@ -305,7 +312,7 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   await expect(selfserve).toBeVisible()
 
   // A child row is a way into the item, not a reschedule.
-  await selfserve.getByRole('button', { name: /Self-serve growth/ }).click()
+  await selfserve.getByRole('button', { name: /^Self-serve growth/ }).click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
 })
 
@@ -433,14 +440,31 @@ test('the timeline filters by search and facets without changing the work', asyn
 test('dependencies draw on the timeline, flag date overlap, and explain their state', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  await expect(page.locator('[data-timeline-dependency-legend]')).toBeVisible()
+  // The toggle and its legend sit together in the filter toolbar, not beside the date scale.
+  const dependencyControl = page.locator('[data-timeline-dependency-control]')
+  const dependencyToggle = dependencyControl.locator('[data-timeline-dependencies-toggle]')
+  const dependencyCount = dependencyControl.locator('[data-timeline-dependency-count]')
+  await expect(dependencyToggle).toBeVisible()
+  await expect(dependencyControl.locator('[data-timeline-dependency-legend]')).toBeVisible()
+  await expect(page.locator('[data-timeline-controls] [data-timeline-dependencies-toggle]')).toHaveCount(0)
+  const lineCount = await page.locator('[data-timeline-dependency]').count()
+  expect(lineCount, 'the demo timeline draws a dependency').toBeGreaterThan(0)
+  await expect(dependencyCount).toHaveText(String(lineCount))
+  const toggleBoxOn = (await dependencyToggle.boundingBox())!
   const dependency = page.locator('[data-timeline-dependency="lnk-2"]')
   await expect(dependency).toBeVisible()
   await expect(dependency).toHaveAttribute('data-timeline-dependency-conflict', 'false')
-  await page.locator('[data-timeline-dependencies-toggle]').click()
+  await dependencyToggle.click()
   await expect(page.locator('[data-timeline-dependencies]')).toHaveCount(0)
-  await page.locator('[data-timeline-dependencies-toggle]').click()
+  const toggleBoxOff = (await dependencyToggle.boundingBox())!
+  // Showing or hiding the legend must not move the toggle itself.
+  expect(Math.abs(toggleBoxOff.x - toggleBoxOn.x)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(toggleBoxOff.y - toggleBoxOn.y)).toBeLessThanOrEqual(0.5)
+  await dependencyToggle.click()
   await expect(page.locator('[data-timeline-dependencies]')).toBeVisible()
+  const toggleBoxBackOn = (await dependencyToggle.boundingBox())!
+  expect(Math.abs(toggleBoxBackOn.x - toggleBoxOn.x)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(toggleBoxBackOn.y - toggleBoxOn.y)).toBeLessThanOrEqual(0.5)
 
   // Make the blocker overlap its dependent; the line turns to the conflict reading and the
   // reader can select it for the explanation.
@@ -464,11 +488,233 @@ test('dependencies draw on the timeline, flag date overlap, and explain their st
   await expect(page.locator('[data-timeline-dependency-detail]')).toContainText('Cost attribution per tenant')
 })
 
-test('a single-day target reads as a milestone in the row and tooltip', async ({ page }) => {
+test('undated descendants are listed in the tray and can be given dates there', async ({ page }) => {
+  await page.goto('/app?board=b-nova&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  const identity = page.locator('[data-timeline-group-id="init-identity"]')
+  const jump = identity.locator('[data-timeline-undated-jump="init-identity"]')
+  // With a drawer showing something else, the lane's multi-item undated link dismisses it.
+  await page.locator('[data-timeline-label-id="init-audit"] [data-timeline-label-dates]').click()
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  await expect(jump).toHaveText('2 undated')
+  await jump.click()
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+
+  const tray = page.locator('[data-timeline-undated-tray]')
+  await expect(tray).toBeVisible()
+  await expect(tray).toContainText('Items with no dates')
+  await expect(tray).not.toContainText('These items have no target')
+  const contractCard = tray.locator('[data-timeline-unscheduled="st-identity-contract-v1"]')
+  const scimCard = tray.locator('[data-timeline-unscheduled="st-scim"]')
+  await expect(contractCard).toBeVisible()
+  await expect(scimCard).toBeVisible()
+  await expect(scimCard.locator('[data-timeline-undated-type]')).toContainText('Spike')
+  await expect(scimCard.locator('[data-timeline-undated-parent]')).toContainText('Identity platform')
+  await expect(scimCard.locator('[data-timeline-undated-status]')).toHaveText('In Progress')
+  await expect(tray.locator('[data-timeline-unscheduled-schedule="st-scim"]')).toBeVisible()
+  // The lane's undated work is highlighted and its first Schedule control takes focus.
+  await expect(tray.locator('[data-timeline-undated-highlight="true"]')).toHaveCount(2)
+  await expect(tray.locator('[data-timeline-unscheduled-schedule="st-identity-contract-v1"]')).toBeFocused()
+
+  // Selecting one card moves the outline to that item alone, not the lane's link choice.
+  await contractCard.getByRole('button', { name: 'Identity contract v1', exact: true }).click()
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  await expect(tray.locator('[data-timeline-undated-highlight="true"]')).toHaveCount(1)
+  await expect(contractCard).toHaveAttribute('data-timeline-undated-highlight', 'true')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+  await jump.click()
+  await expect(tray.locator('[data-timeline-undated-highlight="true"]')).toHaveCount(2)
+
+  // Clicking Schedule opens that card's drawer, and clicking another Schedule switches the
+  // drawer straight to that card.
+  const panel = page.locator('[data-item-panel]')
+  await tray.locator('[data-timeline-unscheduled-schedule="st-identity-contract-v1"]').click()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Identity contract v1')
+  await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
+  await tray.locator('[data-timeline-unscheduled-schedule="st-scim"]').click()
+  await expect(panel.getByLabel('Title')).toHaveValue('SCIM provisioning spike')
+  await expect(tray.locator('[data-timeline-undated-highlight="true"]')).toHaveCount(1)
+  await expect(scimCard).toHaveAttribute('data-timeline-undated-highlight', 'true')
+
+  // Scheduling an undated child in its drawer gives it real dates, removes it from the tray and
+  // adds its row.
+  await panel.getByLabel('Target end').fill('2027-01-08')
+  await panel.getByLabel('Target start').fill('2027-01-04')
+  await expect
+    .poll(async () => storedItemDates(page, 'st-scim'))
+    .toMatchObject({ start: '2027-01-04', end: '2027-01-08' })
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(tray.locator('[data-timeline-unscheduled="st-scim"]')).toHaveCount(0)
+  await expect(identity).toContainText('1 undated')
+  // One remaining undated item means the link selects it and opens that card's drawer.
+  await jump.click()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Identity contract v1')
+  await expect(tray.locator('[data-timeline-undated-highlight="true"]')).toHaveCount(1)
+  await expect(contractCard).toHaveAttribute('data-timeline-undated-highlight', 'true')
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await page.locator('[data-timeline-group-toggle="init-identity"]').click()
+  await expect(page.locator('[data-timeline-label-id="st-scim"]')).toBeVisible()
+})
+
+test('timeline date and link actions open the side drawer instead of popovers', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await page.locator('[data-timeline-group-toggle="init-billing"]').click()
+  const bar = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
+  await expect(bar).toBeVisible()
+  await bar.scrollIntoViewIfNeeded()
+  const panel = page.locator('[data-item-panel]')
+
+  // The calendar action opens the item's drawer on Overview, where its dates live.
+  await bar.hover({ position: { x: 12, y: 18 } })
+  await page.locator('[data-timeline-edit-dates="st-invoice-numbering"]').click()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  await expect(panel.getByLabel('Target start')).toBeVisible()
+  await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+
+  // Clicking the resize handle is the same date door.
+  await bar.hover({ position: { x: 12, y: 18 } })
+  await page.locator('[data-timeline-resize-handle="end"][data-timeline-handle-id="st-invoice-numbering"]').click()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+
+  // The link action opens the same drawer on Relationships, where dependencies live.
+  await bar.hover({ position: { x: 12, y: 18 } })
+  const linkHandle = page.locator('[data-timeline-link-handle="st-invoice-numbering"]')
+  await linkHandle.focus()
+  await page.keyboard.press('Enter')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  await expect(panel.getByRole('button', { name: 'Relationships' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.getByRole('button', { name: /Add a dependency/ })).toBeVisible()
+  await expect(page.locator('[data-timeline-link-picker]')).toHaveCount(0)
+})
+
+test('clicking any part of a Timeline label cell opens the drawer', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  // The date line of the swimlane cell, not its title button, opens Billing migration.
+  const row = page.locator('[data-timeline-label-id="init-billing"]')
+  await row.locator('[data-timeline-label-dates]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Billing migration')
+
+  // Pressing down on another label cell keeps the current drawer until the click switches it.
+  const other = page.locator('[data-timeline-label-id="init-trial"] [data-timeline-label-dates]')
+  const box = (await other.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Billing migration')
+  await page.mouse.up()
+  await expect(panel.getByLabel('Title')).toHaveValue('Trial experience')
+})
+
+test('every writable Timeline entry shows link and date actions, and they hide under the label column', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await page.locator('[data-timeline-group-toggle="init-billing"]').click()
+  // A span carries both actions too, not only a single-day target.
+  await expect(page.locator('[data-timeline-link-handle="st-invoice-numbering"]')).toHaveCount(1)
+  await expect(page.locator('[data-timeline-edit-dates="st-invoice-numbering"]')).toHaveCount(1)
+
+  // Scroll the span under the frozen initiative column: the hidden actions are covered by the
+  // label column and no longer receive the pointer.
+  await page.locator('[data-timeline-scroll]').evaluate((element) => {
+    element.scrollLeft = 240
+  })
+  const calendar = page.locator('[data-timeline-edit-dates="st-invoice-numbering"]')
+  const box = (await calendar.boundingBox())!
+  const underneath = await page.evaluate(
+    ({ x, y }) =>
+      document
+        .elementFromPoint(x, y)
+        ?.closest('[data-timeline-link-handle], [data-timeline-edit-dates]')
+        ?.getAttribute('data-timeline-edit-dates') ?? null,
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  )
+  expect(underneath).toBeNull()
+
+  // A derived single-day initiative also gets the actions, though its bar still cannot be dragged.
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const stored = JSON.parse(localStorage.getItem(key)!) as {
+      state: { items: Array<{ id: string; targetStartDate?: string; targetEndDate?: string; dueDate?: string }> }
+    }
+    const identity = stored.state.items.find((item) => item.id === 'init-identity')!
+    identity.targetStartDate = undefined
+    identity.targetEndDate = undefined
+    identity.dueDate = undefined
+    localStorage.setItem(key, JSON.stringify(stored))
+  })
+  await page.goto('/app?board=b-nova&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  const derived = page.locator('[data-timeline-milestone-id="init-identity"]')
+  await expect(derived).toHaveAttribute('data-timeline-derived', 'true')
+  await expect(page.locator('[data-timeline-link-handle="init-identity"]')).toHaveCount(1)
+  await expect(page.locator('[data-timeline-edit-dates="init-identity"]')).toHaveCount(1)
+})
+
+test('a single-day target reads as its date in the row and tooltip', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const milestone = page.locator('[data-timeline-label-id="st-cost-attribution"]')
-  await expect(milestone).toContainText('Milestone ·')
+  const row = page.locator('[data-timeline-label-id="st-cost-attribution"]')
+  await expect(row).toContainText(/Team Nova · [A-Z][a-z]{2} \d+/)
+  await expect(row).not.toContainText('Milestone')
+  // The tooltip names the same day without jargon either.
+  const marker = page.locator('[data-timeline-milestone-id="st-cost-attribution"]')
+  await expect(marker).toHaveAttribute('title', /· [A-Z][a-z]{2} \d+ ·/)
+  await expect(marker).not.toHaveAttribute('title', /Milestone/)
+})
+
+test('a swimlane heading counts dated, undated and archived work below it', async ({ page }) => {
+  await page.goto('/app?board=b-nova&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  const identity = page.locator('[data-timeline-group-id="init-identity"]')
+  // Folded: one dated child is hidden, two children have no dates to place.
+  await expect(identity).toContainText('1 hidden')
+  await expect(identity).toContainText('2 undated')
+  await page.locator('[data-timeline-group-toggle="init-identity"]').click()
+  await expect(identity).toContainText('1 dated')
+  await expect(identity).toContainText('2 undated')
+  // Only the dated child gets a row; the two undated cards stay counted, not invented onto a day.
+  await expect(page.locator('[data-timeline-label-id="st-identity-contract"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-label-id="st-identity-contract-v1"]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-label-id="st-scim"]')).toHaveCount(0)
+
+  // Filing the done child away leaves two live children and names the archived one, so the
+  // heading reconciles with the drawer's three-child breakdown.
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const stored = JSON.parse(localStorage.getItem(key)!) as {
+      state: { items: Array<{ id: string; archived?: boolean; archivedAt?: number }> }
+    }
+    const done = stored.state.items.find((item) => item.id === 'st-identity-contract-v1')!
+    done.archived = true
+    done.archivedAt = Date.now()
+    localStorage.setItem(key, JSON.stringify(stored))
+  })
+  await page.goto('/app?board=b-nova&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  const reloaded = page.locator('[data-timeline-group-id="init-identity"]')
+  await expect(reloaded).toContainText('1 hidden')
+  await expect(reloaded).toContainText('1 undated')
+  await expect(reloaded).toContainText('1 archived')
+  await page.locator('[data-timeline-group-toggle="init-identity"]').click()
+  await expect(reloaded).toContainText('1 dated')
+  await expect(reloaded).toContainText('1 undated')
+  await expect(reloaded).toContainText('1 archived')
 })
 
 
@@ -520,6 +766,71 @@ async function searchClear(page: Page): Promise<void> {
 }
 
 
+test('timeline stage colours match the board columns', async ({ page }) => {
+  await page.goto('/app?board=b-lob&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  const expected = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    document.body.append(probe)
+    const classes = {
+      backlog: 'bg-slate-300',
+      notStarted: 'bg-blue-200',
+      inProgress: 'bg-violet-200',
+      done: 'bg-emerald-200',
+    } as const
+    const out: Record<string, string> = {}
+    for (const [stage, cls] of Object.entries(classes)) {
+      probe.className = cls
+      out[stage] = getComputedStyle(probe).backgroundColor
+    }
+    probe.remove()
+    return out
+  })
+  const swatches = await page
+    .locator('[data-timeline-colour-legend] [data-timeline-legend-item]')
+    .evaluateAll((items) =>
+      Object.fromEntries(
+        items.map((item) => [
+          item.getAttribute('data-timeline-legend-item'),
+          getComputedStyle(item.firstElementChild as Element).backgroundColor,
+        ]),
+      ),
+    )
+  expect(swatches).toEqual(expected)
+  // The initiative list reads the same stage colour and border as the legend swatch.
+  const dotStyles = await page
+    .locator('[data-timeline-labels] [data-timeline-label-dot]')
+    .evaluateAll((dots) => {
+      const seen = new Map<string, { background: string; border: string }>()
+      for (const dot of dots) {
+        const bucket = dot.getAttribute('data-timeline-label-bucket')!
+        if (!seen.has(bucket)) {
+          const style = getComputedStyle(dot)
+          seen.set(bucket, { background: style.backgroundColor, border: style.borderColor })
+        }
+      }
+      return Object.fromEntries(seen)
+    })
+  const legendSwatches = await page
+    .locator('[data-timeline-colour-legend] [data-timeline-legend-item]')
+    .evaluateAll((items) =>
+      Object.fromEntries(
+        items.map((item) => {
+          const style = getComputedStyle(item.firstElementChild as Element)
+          return [item.getAttribute('data-timeline-legend-item'), { background: style.backgroundColor, border: style.borderTopColor }]
+        }),
+      ),
+    )
+  expect(Object.keys(dotStyles).length).toBeGreaterThan(0)
+  for (const [bucket, dot] of Object.entries(dotStyles)) {
+    expect(dotStyles[bucket].background).toBe(expected[bucket])
+    expect(dot).toEqual(legendSwatches[bucket])
+  }
+  const bar = page.locator('[data-timeline-bar-id="st-payment-retries"]')
+  await expect(bar).toHaveAttribute('data-timeline-bucket', 'inProgress')
+  expect(await bar.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(expected.inProgress)
+})
+
 test('timeline colour lenses carry a legend and stay in the link', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
@@ -545,7 +856,25 @@ test('timeline colour lenses carry a legend and stay in the link', async ({ page
   await expect(page.locator('[data-timeline-filter-panel]').getByLabel('Colour timeline by')).toHaveValue('owner')
 })
 
-test('timeline conflicts-only filters dependency lines and collapsed links keep a notice', async ({ page }) => {
+test('initiative rows align in the label column with or without child rows', async ({ page }) => {
+  await page.goto('/app?board=b-nova&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  const withChildren = page.locator('[data-timeline-label-id="init-identity"]')
+  const withoutChildren = page.locator('[data-timeline-label-id="init-data-quality"]')
+  await expect(withChildren).toBeVisible()
+  await expect(withoutChildren).toBeVisible()
+  await expect(withChildren.locator('[data-timeline-group-toggle]')).toHaveCount(1)
+  await expect(withoutChildren.locator('[data-timeline-group-toggle]')).toHaveCount(0)
+  const [expandableTitle, childlessTitle] = await Promise.all([
+    withChildren.getByRole('button', { name: 'Identity platform', exact: true }).boundingBox(),
+    withoutChildren.getByRole('button', { name: 'Data quality guardrails', exact: true }).boundingBox(),
+  ])
+  expect(expandableTitle, 'the expandable initiative title is drawn').not.toBeNull()
+  expect(childlessTitle, 'the childless initiative title is drawn').not.toBeNull()
+  expect(Math.abs(expandableTitle!.x - childlessTitle!.x)).toBeLessThanOrEqual(0.5)
+})
+
+test('timeline conflicts-only filters dependency lines and collapsing hides them with no hidden-dependency control', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   const dependency = page.locator('[data-timeline-dependency="lnk-2"]')
@@ -558,20 +887,26 @@ test('timeline conflicts-only filters dependency lines and collapsed links keep 
   await expect(dependency).toHaveCount(0)
   await panel.getByLabel('Conflicts only').uncheck()
   await expect(dependency).toBeVisible()
+  await page.locator('[data-timeline-filters-toggle]').click()
+  await expect(page.locator('[data-timeline-dependency-notices]')).toHaveCount(0)
 
-  // Collapsing the lane that holds both ends replaces the line with a compact notice that opens
-  // the dependency detail.
+  // Collapsing the lane that holds both ends hides the line with no hidden-dependency control.
+  // With nothing left to show, the toggle says so and cannot be pressed blindly.
+  const dependencyControl = page.locator('[data-timeline-dependency-control]')
+  const dependencyToggle = dependencyControl.locator('[data-timeline-dependencies-toggle]')
+  const dependencyCount = dependencyControl.locator('[data-timeline-dependency-count]')
   await page.locator('[data-timeline-group-toggle="init-margin"]').click()
   await expect(dependency).toHaveCount(0)
-  const notice = page.locator(
-    '[data-timeline-dependency-notice="lnk-2"][data-timeline-dependency-notice-reason="collapsed"]',
-  )
-  await expect(notice).toBeVisible()
-  await notice.click()
-  await expect(page.locator('[data-timeline-dependency-detail]')).toContainText('Lakehouse ingest pipeline')
-  await expect(page.locator('[data-timeline-dependency-detail]')).toContainText('Cost attribution per tenant')
+  await expect(page.locator('[data-timeline-dependency-notices]')).toHaveCount(0)
+  await expect(page.locator('[data-timeline-dependency-notices-toggle]')).toHaveCount(0)
+  await expect(dependencyCount).toHaveText('0')
+  await expect(dependencyToggle).toBeDisabled()
+  await expect(dependencyToggle).toHaveAttribute('title', 'No dependencies to show in this view')
+  await expect(dependencyControl.locator('[data-timeline-dependency-legend]')).toHaveCount(0)
   await page.locator('[data-timeline-group-toggle="init-margin"]').click()
   await expect(dependency).toBeVisible()
+  await expect(dependencyCount).not.toHaveText('0')
+  await expect(dependencyToggle).toBeEnabled()
 })
 
 
@@ -637,47 +972,42 @@ test('a writable bar moves, resizes, edits its dates, clears and undoes', async 
     .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
     .toMatchObject({ start: addIsoDays(initial.start!, 2), end: addIsoDays(initial.end!, 3), due: initial.due })
 
-  // Clicking the handle opens the small date editor; saving writes through the same seam.
+  // Undo and redo walk the timeline's drag and resize changes without touching the promise.
+  await page.locator('[data-timeline-undo]').click()
+  await expect
+    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
+    .toMatchObject({ start: addIsoDays(initial.start!, 2), end: addIsoDays(initial.end!, 2), due: initial.due })
+  await page.locator('[data-timeline-redo]').click()
+  await expect
+    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
+    .toMatchObject({ start: addIsoDays(initial.start!, 2), end: addIsoDays(initial.end!, 3), due: initial.due })
+
+  // Clicking the handle opens the side drawer, where its dates edit directly.
   await scroller.evaluate((el) => {
     el.scrollLeft = 0
   })
   await endHandle.click()
-  const editor = page.locator('[data-timeline-schedule-editor]')
-  await expect(editor).toBeVisible()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
   const typedStart = addIsoDays(initial.start!, 5)
   const typedEnd = addIsoDays(initial.end!, 6)
-  await editor.locator('[data-timeline-schedule-start]').fill(typedStart)
-  await editor.locator('[data-timeline-schedule-end]').fill(typedEnd)
-  await editor.locator('[data-timeline-schedule-milestone]').click()
-  await expect(editor.locator('[data-timeline-schedule-start]')).toHaveValue(typedStart)
-  await expect(editor.locator('[data-timeline-schedule-end]')).toHaveValue(typedStart)
-  await editor.locator('[data-timeline-schedule-end]').fill(typedEnd)
-  await editor.locator('[data-timeline-schedule-save]').click()
-  await expect(editor).toHaveCount(0)
+  await panel.getByLabel('Target end').fill(typedEnd)
+  await panel.getByLabel('Target start').fill(typedStart)
   await expect
     .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
     .toMatchObject({ start: typedStart, end: typedEnd, due: initial.due })
 
-  // Undo and redo walk the date changes without touching the promise.
-  await page.locator('[data-timeline-undo]').click()
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: addIsoDays(initial.start!, 2), end: addIsoDays(initial.end!, 3) })
-  await page.locator('[data-timeline-redo]').click()
-  await expect
-    .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
-    .toMatchObject({ start: typedStart, end: typedEnd })
-
-  // Clearing is explicit in the editor, never a side effect of a drag.
-  await scroller.evaluate((el) => {
-    el.scrollLeft = 0
-  })
-  await endHandle.click()
-  await page.locator('[data-timeline-schedule-editor]').locator('[data-timeline-schedule-clear]').click()
-  await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
+  // Clearing each date is explicit in the drawer, never a side effect of a drag.
+  await panel.getByLabel('Target end').fill('')
+  await panel.getByLabel('Target start').fill('')
+  await panel.getByLabel('Due date').fill('')
   await expect
     .poll(async () => storedItemDates(page, 'st-invoice-numbering'))
     .toMatchObject({ start: undefined, end: undefined, due: undefined })
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
 })
 
 test('a dependency is created by dragging a bar link handle and removed from its detail', async ({ page }) => {
@@ -721,6 +1051,36 @@ test('a dependency is created by dragging a bar link handle and removed from its
     )
     .toBeTruthy()
   await expect(page.locator('[data-timeline-dependencies]')).toBeVisible()
+})
+
+
+test('a dependency link drag can drop on the initiative label on the left', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await page.locator('[data-timeline-group-toggle="init-billing"]').click()
+  const source = page.locator('[data-timeline-bar-id="st-invoice-numbering"]')
+  const targetLabel = page.locator('[data-timeline-label-id="st-payment-retries"]')
+  await expect(source).toBeVisible()
+  await expect(targetLabel).toBeVisible()
+  await source.scrollIntoViewIfNeeded()
+  await source.hover()
+  const handle = page.locator('[data-timeline-link-handle="st-invoice-numbering"]')
+  const handleBox = (await handle.boundingBox())!
+  await targetLabel.scrollIntoViewIfNeeded()
+  const targetBox = (await targetLabel.boundingBox())!
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 6 })
+  await expect(targetLabel).toHaveAttribute('data-timeline-link-target', 'true')
+  await page.mouse.up()
+  await expect
+    .poll(() =>
+      page.evaluate((key) => {
+        const stored = JSON.parse(localStorage.getItem(key)!) as { state: { links: Array<{ from: string; to: string }> } }
+        return stored.state.links.some((link) => link.from === 'st-invoice-numbering' && link.to === 'st-payment-retries')
+      }, KANBAN_KEY),
+    )
+    .toBe(true)
 })
 
 
@@ -1060,29 +1420,18 @@ test('Expand all and Collapse all drive every initiative chevron', async ({ page
 })
 
 
-test('the link handle opens a keyboard dependency picker beside the drag path', async ({ page }) => {
+test('the link handle opens the item drawer on Relationships', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   const handle = page.locator('[data-timeline-link-handle="st-lakehouse-ingest"]')
   await handle.focus()
   await page.keyboard.press('Enter')
-  const picker = page.locator('[data-timeline-link-picker]')
-  await expect(picker).toBeVisible()
-  await expect(picker).toContainText('Link “Lakehouse ingest pipeline” to…')
-  await expect(picker.locator('[data-timeline-link-candidate="st-lakehouse-ingest"]')).toHaveCount(0)
-  await picker.locator('[data-timeline-link-search]').fill('Migrate invoice numbering')
-  const candidate = picker.locator('[data-timeline-link-candidate="st-invoice-numbering"]')
-  await expect(candidate).toBeVisible()
-  await candidate.click()
-  await expect(picker).toHaveCount(0)
-  await expect
-    .poll(() =>
-      page.evaluate((key) => {
-        const stored = JSON.parse(localStorage.getItem(key)!) as { state: { links: Array<{ from: string; to: string }> } }
-        return stored.state.links.some((link) => link.from === 'st-lakehouse-ingest' && link.to === 'st-invoice-numbering')
-      }, KANBAN_KEY),
-    )
-    .toBe(true)
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Lakehouse ingest pipeline')
+  await expect(panel.getByRole('button', { name: 'Relationships' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.getByRole('button', { name: /Add a dependency/ })).toBeVisible()
+  await expect(page.locator('[data-timeline-link-picker]')).toHaveCount(0)
 })
 
 

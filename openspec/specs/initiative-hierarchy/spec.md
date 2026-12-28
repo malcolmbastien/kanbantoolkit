@@ -637,7 +637,7 @@ assignee; expanding it shows its warnings and links.
 - **THEN** the row expands under its non-empty warning sections: **Initiative warnings**, **Work below with warnings** and **General warnings**
 - **AND** the expanded header does not repeat the initiative's own band or board origin
 - **AND** no done-of-total count appears beside the headings
-- **AND** each specific issue shows its warning labels, its title, its board origin and an **Open in board** link
+- **AND** each specific issue shows its warning labels, its title as a link to its origin board, and its board origin when issues span boards
 - **AND** findings that name no specific issue stay as summary lines
 - **AND** clicking the row or chevron again collapses it
 
@@ -658,8 +658,8 @@ assignee; expanding it shows its warnings and links.
 #### Scenario: Opening a specific issue from the rollup
 
 - **WHEN** a person chooses a specific issue title in an expanded rollup
-- **THEN** the portfolio board stays in place and no item panel opens
-- **AND** choosing **Open in board** on that issue opens the board that holds it
+- **THEN** its origin board opens with that issue's drawer open there
+- **AND** the portfolio board itself opens no card drawer
 
 ### Requirement: Objective rail shows the derived reading and focused detail leads with static information
 
@@ -777,22 +777,28 @@ item's placements and cells.
 
 ### Requirement: Work below with warnings rows align and stay compact
 
-Expanded **Work below with warnings** rows SHALL align warning labels, issue titles, board origins
-and **Open in board** links in columns independent of warning count, and stay compact. At container
-widths of at least 56rem the board-origin column SHALL align with the larger table's board-origin
-column and carry the same board icon, and **Open in board** SHALL end at the right edge. Headings
-and issue titles SHALL be body size; chips, origins and action links SHALL be meta size.
+Expanded **Work below with warnings** rows SHALL align warning labels, issue titles and any origin
+column and stay compact. Each issue title SHALL be the link to its origin board; no separate Open
+in board action SHALL sit beside it. A shared origin board appears once in the section heading only
+when it differs from the mapped initiative's origin; rows SHALL NOT repeat it. Mixed-board rows
+keep a per-row origin. Headings and issue titles body; chips and origins meta.
 
 #### Scenario: Reading several warning issue rows
 
 - **WHEN** a person expands an initiative whose issues carry different numbers of warning labels
-- **THEN** issue titles share a left edge, the board origin column matches the mapped initiative table's board-origin column, and Open in board links end at the same right edge
-- **AND** each issue row stays one compact line
+- **THEN** issue titles share a left edge and each issue row stays one compact line
+- **AND** each title is the link to its origin board, with no separate Open in board action
+- **AND** a shared issue board appears once in the section heading when it differs from the mapped initiative's origin, or not at all when it matches
+
+#### Scenario: Issues on several boards
+
+- **WHEN** an expanded initiative's warning issues live on different boards
+- **THEN** each issue row carries its board-origin column and the section heading names no single board
 
 #### Scenario: Reading the warning card type
 
 - **WHEN** a person reads the expanded Work below with warnings card
-- **THEN** issue titles and headings read at body size, and chips, origins and action links read at meta size
+- **THEN** issue titles and headings read at body size, and chips and origins read at meta size
 
 ### Requirement: Portfolio board typography uses weight and size hierarchy
 
@@ -849,14 +855,15 @@ and list, not on the period card or over the selected detail card.
 ### Requirement: A portfolio board opens no card side drawer
 
 A portfolio board SHALL NOT open the card side drawer from any interaction or URL. Mapped
-initiative and warning issue titles SHALL be read-only text; the mapped initiative's board-origin
-button and an issue's **Open in board** link SHALL navigate to the item's origin board.
+initiative titles SHALL stay read-only text; a warning issue title SHALL be a link that opens the
+issue on its origin board with its drawer open there, and the mapped initiative's board-origin
+button SHALL do the same for that initiative.
 
 #### Scenario: Reading a portfolio board with item interactions
 
-- **WHEN** a person clicks a mapped initiative title, a warning issue title, or opens a portfolio URL naming an item
-- **THEN** the portfolio board stays visible and no card side drawer opens
-- **AND** the board-origin button and **Open in board** link remain available to navigate to the origin board
+- **WHEN** a person clicks a mapped initiative title or opens a portfolio URL naming an item
+- **THEN** the portfolio board stays visible and no card side drawer opens there
+- **AND** clicking a warning issue title or a mapped initiative's board-origin button opens that item on its origin board with its drawer open there
 
 ### Requirement: Warning issue titles stay whole in narrow containers
 
@@ -912,9 +919,9 @@ normal-case body-size bold style.
 
 ### Requirement: Portfolio open-in-board actions open the item on its home board
 
-The mapped initiative's board-origin button and an issue's **Open in board** action SHALL open
-the item on its origin board: navigate to that board and open the item in its drawer there. The
-portfolio board itself SHALL still render no card drawer, and item titles on it SHALL remain
+The mapped initiative's board-origin button and a warning issue's title link SHALL open the item
+on its origin board: navigate to that board and open the item in its drawer there. The portfolio
+board itself SHALL still render no card drawer, and mapped initiative titles SHALL remain
 read-only in place.
 
 #### Scenario: Opening a mapped initiative
@@ -925,5 +932,5 @@ read-only in place.
 
 #### Scenario: Opening a warning issue
 
-- **WHEN** a person chooses **Open in board** on a warning issue in the expanded rollup
+- **WHEN** a person chooses a warning issue's title link in the expanded rollup
 - **THEN** the issue's home board opens with that issue's drawer open

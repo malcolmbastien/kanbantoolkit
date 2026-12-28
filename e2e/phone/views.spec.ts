@@ -525,14 +525,13 @@ test('a date is edited from the timeline handle on a phone', async ({ page }) =>
   await expect(handle).toBeVisible()
   await handle.scrollIntoViewIfNeeded()
   await handle.tap()
-  const editor = page.locator('[data-timeline-schedule-editor]')
-  await expect(editor).toBeVisible()
-  expect(await smallTargets(page, { within: '[data-timeline-schedule-editor]' })).toEqual([])
-  expect(await smallFields(page)).toEqual([])
-  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-  await editor.locator('[data-timeline-schedule-due]').fill('2027-03-15')
-  await editor.locator('[data-timeline-schedule-save]').tap()
-  await expect(editor).toHaveCount(0)
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
+  await expect(page.locator('[data-timeline-schedule-editor]')).toHaveCount(0)
+  const due = panel.getByLabel('Due date')
+  await due.scrollIntoViewIfNeeded()
+  await due.fill('2027-03-15')
   await expect
     .poll(() =>
       page.evaluate((key) => {
@@ -543,4 +542,5 @@ test('a date is edited from the timeline handle on a phone', async ({ page }) =>
       }, 'kanbantoolkit-state-v3'),
     )
     .toBe('2027-03-15')
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })
