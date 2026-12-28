@@ -647,18 +647,18 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   narrows dependency lines to overlapping dates. Dependencies with collapsed or off-screen
   endpoints simply leave the visible layer; there is no hidden-dependency control, notice or
   secondary menu.
-  Dates edit inline, without the whole side drawer: clicking a bar, milestone, due marker, or the
-  date line under a label opens a compact editor anchored beside it with **Target start**,
-  **Target end**, **Due date**, **Save dates**, **Clear dates** and **Open details**. An undated
-  item's **Schedule** button opens the same editor. Invalid windows stay open with a reason;
-  clicking outside closes it without acting on the board, and clicking another date control
-  switches straight to that item. **Open details**, or clicking a label's title or background,
-  opens the full side drawer; dependencies live on Relationships. There are no hover link or
-  calendar icons, resize handles, drag scheduling, keyboard date nudging, selection, undo/redo,
-  cascade or link authoring on the chart. Dependency lines remain visible and selectable for their
-  detail, while editing a link stays in the drawer. Clicking a label's date line edits dates, while
-  its group chevron, reorder buttons and undated count keep their own actions; pressing another
-  label cell keeps the open drawer until the click swaps it. **Critical path**
+  Dates edit inline, without the whole side drawer: clicking a bar, milestone, due marker, or any
+  part of a label row (title, date line or background) opens a compact editor anchored beside it
+  with **Target start**, **Target end**, **Due date**, **Save dates**, **Clear dates** and **Open
+  details**. An undated item's **Schedule** button opens the same editor. Invalid windows stay open
+  with a reason; clicking outside closes it without acting on the board, and clicking another date
+  control switches straight to that item. **Open details** opens the full side drawer; dependencies
+  live on Relationships. There are no hover link or calendar icons, resize handles, drag
+  scheduling, keyboard date nudging, selection, undo/redo, cascade or link authoring on the chart.
+  Dependency lines remain visible and selectable for their detail, while editing a link stays in
+  the drawer. A label's group chevron, reorder buttons and undated count keep their own actions;
+  pressing another label cell keeps an open drawer until the click lands. Date lines carry a dotted
+  underline cue. **Critical path**
   highlights the controlling chain in rose and draws dashed float on non-critical bars, with a
   legend and a notice when missing dates leave a link out. **Exclude weekends from scheduling**
   counts working days in the critical-path reading without hiding the calendar columns. **Copy

@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { openOverviewDetails } from './support'
 
 /**
  * The timeline: who is on a block, and how wide a day is drawn.
@@ -152,6 +151,9 @@ test('the timeline controls act without dismissing an open item panel', async ({
     .locator('[data-timeline-label-id="init-signup-redesign"]')
     .getByRole('button', { name: /^Signup redesign/ })
     .click()
+  const editor = page.locator('[data-timeline-date-editor]')
+  await expect(editor).toBeVisible()
+  await editor.locator('[data-timeline-date-open]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
 
@@ -205,21 +207,19 @@ test('a Team board timeline expands an initiative to its child cards, where thei
   await expect(child).toContainText('User Story')
   await expect(page.locator('[data-timeline-bar-id="st-invoice-numbering"]')).toBeVisible()
 
-  // A child row opens its existing panel, where its target dates can be adjusted.
+  // A child row opens the inline date editor, where its target dates can be adjusted.
   await child.getByRole('button', { name: /^Migrate invoice numbering/ }).click()
-  const panel = page.locator('[data-item-panel]')
-  await expect(panel).toBeVisible()
-  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
-  await openOverviewDetails(panel)
+  const editor = page.locator('[data-timeline-date-editor]')
+  await expect(editor).toContainText('Dates · Migrate invoice numbering')
   // Widen the plan before moving its start forward; both valid edits reach the row.
-  await panel.getByLabel('Target end').fill('2026-12-15')
+  await editor.locator('[data-timeline-date-end]').fill('2026-12-15')
+  await editor.locator('[data-timeline-date-start]').fill('2026-12-01')
+  await editor.locator('[data-timeline-date-save]').click()
+  await expect(editor).toHaveCount(0)
   await expect(child).toContainText('Dec 15')
-  await panel.getByLabel('Target start').fill('2026-12-01')
   await expect(child).toContainText('Dec 1')
 
-  // Closing the panel and collapsing the initiative hides the child rows again.
-  await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
+  // Collapsing the initiative hides the child rows again.
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(child).toHaveCount(0)
@@ -311,9 +311,10 @@ test('a Program board groups the plan below its top-level initiatives', async ({
   await page.locator('[data-timeline-group-toggle="init-revenue"]').click()
   await expect(selfserve).toBeVisible()
 
-  // A child row is a way into the item, not a reschedule.
+  // A child row opens the inline date editor, not the whole drawer.
   await selfserve.getByRole('button', { name: /^Self-serve growth/ }).click()
-  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  await expect(page.locator('[data-timeline-date-editor]')).toContainText('Dates · Self-serve growth')
+  await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 })
 
 test('an empty timeline paints its message above the weekend columns', async ({ page }) => {
@@ -542,6 +543,7 @@ test('undated descendants are listed in the tray and can be given dates there', 
     .locator('[data-timeline-label-id="init-audit"]')
     .getByRole('button', { name: 'Audit & compliance', exact: true })
     .click()
+  await page.locator('[data-timeline-date-editor] [data-timeline-date-open]').click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
   await expect(jump).toHaveText('2 undated')
   await jump.click()
@@ -666,37 +668,41 @@ test('timeline entries open a compact inline date editor with no hover icons', a
   await expect(page.locator('[data-timeline-link-picker]')).toHaveCount(0)
 })
 
-test('a label sets drawer from its title and date editor from its date line', async ({ page }) => {
+test('a label row opens the inline date editor and Open details opens the drawer', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const row = page.locator('[data-timeline-label-id="init-billing"]')
   const panel = page.locator('[data-item-panel]')
   const editor = page.locator('[data-timeline-date-editor]')
 
-  // The date line opens the compact date editor, not the whole drawer.
-  await row.locator('[data-timeline-label-dates]').click()
+  // Clicking a label row — its title or its date line — opens the compact date editor.
+  const billing = page.locator('[data-timeline-label-id="init-billing"]')
+  await billing.getByRole('button', { name: 'Billing migration', exact: true }).click()
   await expect(editor).toBeVisible()
   await expect(editor).toContainText('Dates · Billing migration')
   await expect(panel).toHaveCount(0)
-  await editor.locator('[aria-label="Close date editor"]').click()
+  await page.keyboard.press('Escape')
   await expect(editor).toHaveCount(0)
 
-  // The title opens the drawer.
-  await row.getByRole('button', { name: 'Billing migration', exact: true }).click()
+  await billing.locator('[data-timeline-label-dates]').click()
+  await expect(editor).toContainText('Dates · Billing migration')
+  await editor.locator('[data-timeline-date-open]').click()
+  await expect(editor).toHaveCount(0)
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Billing migration')
 
-  // Pressing down on another label title keeps the current drawer until the click switches it.
-  const other = page
+  // Pressing down on another label keeps the current drawer until the click lands; the click
+  // switches to that item's inline editor and closes the unrelated drawer.
+  const trial = page
     .locator('[data-timeline-label-id="init-trial"]')
     .getByRole('button', { name: 'Trial experience', exact: true })
-  const box = (await other.boundingBox())!
+  const box = (await trial.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('Billing migration')
   await page.mouse.up()
-  await expect(panel.getByLabel('Title')).toHaveValue('Trial experience')
+  await expect(panel).toHaveCount(0)
+  await expect(editor).toContainText('Dates · Trial experience')
 })
 
 test('timeline marks are described, including the dashed rolled-up mark', async ({ page }) => {

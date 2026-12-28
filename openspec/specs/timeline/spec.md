@@ -146,7 +146,7 @@ When today lies inside the timeline's axis, the timeline SHALL open with today i
 
 ### Requirement: The frozen column names the item it heads
 
-The frozen column SHALL name an item's title, status, target window or due date, and progress only for an initiative. A row names its board only when different; a card names its type and an initiative its kind. Top-level swimlanes name dated, undated and archived counts and align with childless initiatives, keeping the child range in the tooltip. Clicking a label cell opens its drawer except its date line and controls without a press closing it. The heading sits left of descendants.
+The frozen column SHALL name an item's title, status, target window or due date, and progress only for an initiative. A row names its board only when different; a card names its type and an initiative its kind. Top-level swimlanes name dated, undated and archived counts and align with childless initiatives, keeping the child range in the tooltip. Clicking a label cell opens its inline date editor except its controls without a press closing it. The heading sits left of descendants.
 
 #### Scenario: A top-level swimlane heading
 
@@ -174,16 +174,15 @@ The frozen column SHALL name an item's title, status, target window or due date,
 
 #### Scenario: Clicking a label cell
 
-- **WHEN** a person clicks the title or background of an initiative's label cell
-- **THEN** that item's side drawer opens
+- **WHEN** a person clicks the title, date line or background of an editable label cell
+- **THEN** that item's inline date editor opens
 - **AND** its group toggle, reorder and undated controls keep their own actions
-- **AND** its date line opens the inline date editor
 
 #### Scenario: Pressing another label cell with a drawer open
 
 - **WHEN** a drawer is open and a person presses down on another initiative's label cell
 - **THEN** the open drawer remains visible until the click lands
-- **AND** releasing opens the second item without a close-then-reopen flicker
+- **AND** releasing closes it and opens the second item's inline date editor without flicker
 
 ### Requirement: The axis spans the work, not blank calendar edges
 
@@ -690,15 +689,12 @@ The timeline SHALL offer an **Exclude weekends from scheduling** option (`tlweek
 
 ### Requirement: Timeline direct manipulation stays off
 
-The Timeline SHALL NOT show drag scheduling, resize handles, hover link or calendar actions,
-keyboard date nudging, selection, undo/redo, cascade controls or link authoring. Label titles and
-backgrounds SHALL open the item drawer. Dependency lines SHALL remain visible and selectable for
-their detail without timeline edit actions.
+The Timeline SHALL NOT show drag scheduling, resize handles, hover link or calendar actions, keyboard date nudging, selection, undo/redo, cascade controls or link authoring. Clicking an editable entry SHALL open the inline editor; read-only or locked entries SHALL open the drawer. Dependency lines SHALL remain selectable for detail without edit actions.
 
 #### Scenario: Clicking a label title
 
-- **WHEN** a person clicks an item's label title or background
-- **THEN** its side drawer opens
+- **WHEN** a person clicks an editable item's label title or background
+- **THEN** its inline date editor opens
 - **AND** no drag, resize or link handle is shown
 
 #### Scenario: Reading a dependency line
@@ -709,17 +705,18 @@ their detail without timeline edit actions.
 
 ### Requirement: Timeline dates edit in an inline editor
 
-Clicking a bar, marker, due marker, label date line or undated **Schedule** SHALL open a compact
-date editor anchored beside it with **Target start**, **Target end**, **Due date**, **Save dates**,
-**Clear dates** and **Open details**. Saving and clearing SHALL use the validated schedule seam,
-close on success, and keep invalid windows open with a reason. An outside press SHALL close
-without acting underneath; another date trigger SHALL switch directly.
+Clicking a bar, marker, due marker, label title, label background, label date line or undated **Schedule** SHALL open a compact date editor anchored beside it with **Target start**, **Target end**, **Due date**, **Save dates**, **Clear dates** and **Open details**. Saving and clearing SHALL use the validated schedule seam, close on success, and keep invalid windows open with a reason. An outside press SHALL close without acting underneath; another date trigger SHALL switch directly.
 
 #### Scenario: Editing dates on a bar
 
 - **WHEN** a person clicks a Timeline bar and changes dates
 - **THEN** the inline editor opens without opening the side drawer
 - **AND** saving updates the bar and row and closes the editor
+
+#### Scenario: Clicking a label row
+
+- **WHEN** a person clicks an editable label row's title or background
+- **THEN** its inline date editor opens instead of the side drawer
 
 #### Scenario: Invalid date window
 

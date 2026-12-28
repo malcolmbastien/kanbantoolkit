@@ -497,10 +497,10 @@ task-master list            # terminal 2
   Derived rows keep their explanation in the tooltip, not a visible "from children" note. Timeline
   is offered on Team and Program boards only, not Portfolio.
 - **The timeline edits dates inline and keeps drag and link authoring off.** Clicking a bar,
-  milestone, due marker, label date line or undated **Schedule** control opens an anchored
-  `TimelineDateEditor` with **Target start**, **Target end**, **Due date**, **Save dates**,
-  **Clear dates** and **Open details**; label titles and backgrounds open the side drawer, and
-  read-only or locked items fall back to it. Saving and clearing write through the validated
+  milestone, due marker, label title/background/date line or undated **Schedule** control opens
+  an anchored `TimelineDateEditor` with **Target start**, **Target end**, **Due date**, **Save
+  dates**, **Clear dates** and **Open details**; read-only or locked items fall back to the side
+  drawer. Label date lines carry a dotted underline cue. Saving and clearing write through the validated
   `timelineSchedule.ts` / `setSchedule` seam and close on success; invalid windows keep the editor
   open with a reason. An outside press closes it without acting underneath, another Timeline date
   trigger switches directly, and **Open details** hands off to the drawer. There are no hover
@@ -511,7 +511,7 @@ task-master list            # terminal 2
   mark; derived rows keep that explanation in their tooltip. The frozen column shows stage dots
   matching the Stage legend's fill and border, aligns top-level initiative headings whether or
   not they have expandable children, and offers a subtle focus control on every row with a bar
-  that centres it in the chart with no floating edge pills; clicking a label cell opens its drawer
+  that centres it in the chart with no floating edge pills; clicking a label cell opens its inline date editor
   except its own controls, pressing another label cell keeps the open drawer until the click
   lands, and the undated count highlights that lane's items in the **Items with no dates** tray
   (which lists wholly undated roots and every undated descendant with title, issue type, parent,

@@ -223,7 +223,6 @@ function TimelineLabelRow({
   people,
   percent,
   nextDepth,
-  onOpen,
   onEditDates,
   onToggle,
   narrow = false,
@@ -239,7 +238,6 @@ function TimelineLabelRow({
   percent?: number
   /** The depth of the next row, so a tree trunk knows whether it continues. */
   nextDepth?: number
-  onOpen: (id: string) => void
   onEditDates?: (id: string, anchor: HTMLElement) => void
   onToggle: (id: string) => void
   /** Takes the reader to this lane's undated work in the tray, highlights it and focuses Schedule. */
@@ -285,7 +283,7 @@ function TimelineLabelRow({
     if (row.entry.isGroup) return
     const target = event.target as HTMLElement | null
     if (target?.closest('button, a, input, select, textarea, summary')) return
-    onOpen(row.entry.id)
+    onEditDates?.(row.entry.id, event.currentTarget)
   }
   const dot = STAGE_BAR[row.entry.bucket]
   const synthetic = row.entry.isGroup === true
@@ -407,7 +405,7 @@ function TimelineLabelRow({
             <div className={cn('min-w-0 flex-1 text-left', narrow && 'flex flex-col justify-center self-stretch')}>
               <button
                 type="button"
-                onClick={() => onOpen(row.entry.id)}
+                onClick={(event) => onEditDates?.(row.entry.id, event.currentTarget)}
                 className="block max-w-full text-left"
               >
                 <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700')}>
@@ -425,7 +423,7 @@ function TimelineLabelRow({
                         onEditDates?.(row.entry.id, event.currentTarget)
                       }}
                       title="Edit dates"
-                      className="block max-w-full truncate text-left text-micro leading-tight text-slate-500 hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
+                      className="block max-w-full truncate text-left text-micro leading-tight text-slate-500 underline decoration-slate-300 decoration-dotted underline-offset-2 hover:text-indigo-700 hover:decoration-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
                     >
                       {boardName}
                       {boardName && showDates ? ' \u00b7 ' : ''}
@@ -533,7 +531,7 @@ function TimelineLabelRow({
       <div className={cn('min-w-0 flex-1 text-left', narrow && 'flex flex-col justify-center self-stretch')}>
         <button
           type="button"
-          onClick={() => onOpen(row.entry.id)}
+          onClick={(event) => onEditDates?.(row.entry.id, event.currentTarget)}
           onKeyDown={(event) => {
             if (!reorder || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
             event.preventDefault()
@@ -558,7 +556,7 @@ function TimelineLabelRow({
                   onEditDates?.(row.entry.id, event.currentTarget)
                 }}
                 title="Edit dates"
-                className="block max-w-full truncate text-left text-micro leading-tight text-slate-500 hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
+                className="block max-w-full truncate text-left text-micro leading-tight text-slate-500 underline decoration-slate-300 decoration-dotted underline-offset-2 hover:text-indigo-700 hover:decoration-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500"
               >
                 {dateLine}
               </button>
@@ -1218,6 +1216,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
       return
     }
     const rect = anchorEl.getBoundingClientRect()
+    if (selectedItemId && selectedItemId !== id) openItem(null)
     setDateEditor({
       id,
       anchor: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width },
@@ -2091,7 +2090,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
                       people={peopleByBar.get(row.entry.id) ?? []}
                       percent={model.rollup.get(row.entry.id)?.percent}
                       nextDepth={labelRows[index + 1]?.depth}
-                      onOpen={openItem}
                       onEditDates={openDateEditor}
                       onToggle={toggleGroup}
                       narrow={phone}
