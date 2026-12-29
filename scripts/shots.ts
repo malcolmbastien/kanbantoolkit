@@ -178,7 +178,7 @@ async function moveInDiscovery(page: Page, cardId: string, laneName: string): Pr
  * column, so those are kept at the capture's 1440px width as AVIF. They are the wide screenshots a
  * reader opens the section for, and downscaling them to 900 made their dense readings soft.
  */
-const SHOWCASE = ['timeline', 'workmap', 'discovery', 'portfolio', 'drawer']
+const SHOWCASE = ['board', 'timeline', 'workmap', 'discovery', 'portfolio', 'drawer']
 const LEVELS = ['program', 'portfolio']
 
 async function main(): Promise<void> {
@@ -254,9 +254,9 @@ async function main(): Promise<void> {
     server.kill()
   }
 
-  // The hero showcase pictures at the width its frame draws them. 900px is enough for a 58rem
-  // frame on a normal screen; quality 64 is the point where the board's column rules still read.
-  // Five views share the budget, so these are deliberately light.
+  // The showcase pictures for the home page and product page at the width the frame draws them.
+  // 900px is enough for a 58rem frame on a normal screen; quality 64 is the point where the board's
+  // column rules still read. The views share the budget, so these are deliberately light.
   for (const name of SHOWCASE) {
     const file = join(OUT, `home-${name}.webp`)
     await sharp(join(OUT, `${name}.webp`))

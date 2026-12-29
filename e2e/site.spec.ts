@@ -17,19 +17,19 @@ test('the front page is the site, and it is readable with no JavaScript at all',
   const page = await context.newPage()
   try {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('The open-source Kanban board from team work to OKRs')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('The open-source Kanban board that connects team work to OKRs')
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expect(page.getByRole('contentinfo')).toBeVisible()
     await expect(page.locator('main').getByRole('link', { name: 'Open the demo', exact: true }).first()).toBeVisible()
-    // The seven pictures the page is about (Timeline, Work map, Discovery, Portfolio and the side
+    // The seven pictures the page is about (Team board, Work map, Discovery, Portfolio and the side
     // drawer in the showcase, plus the program and portfolio levels in the carousel) and the three
     // levels of work it describes.
     await expect(page.locator('main img')).toHaveCount(7)
-    await expect(page.getByText('Timeline view', { exact: true })).toBeVisible()
+    await expect(page.getByText('Team board', { exact: true })).toBeVisible()
     await expect(page.getByText('Work map', { exact: true })).toBeVisible()
     await expect(page.getByText('Discovery', { exact: true })).toBeVisible()
     await expect(
-      page.getByRole('heading', { name: 'Team, program and portfolio boards, in one workspace.' }),
+      page.getByRole('heading', { name: 'Team, program and portfolio boards in one workspace.' }),
     ).toBeVisible()
     // The price is said plainly, and there is no FAQ section to open.
     await expect(page.getByText('Completely free.', { exact: true })).toBeVisible()
@@ -254,7 +254,7 @@ test('the home page holds at 320 pixels wide', async ({ page }) => {
   )
   expect(overflow).toBeLessThanOrEqual(0)
   // And it is still the page: the heading and the demo action.
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('The open-source Kanban board from team work to OKRs')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('The open-source Kanban board that connects team work to OKRs')
   await expect(page.locator('main').getByRole('link', { name: 'Open the demo', exact: true }).first()).toBeVisible()
 })
 

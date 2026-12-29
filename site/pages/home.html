@@ -1,14 +1,15 @@
 <!--
-title: Kanban Toolkit — An open-source Kanban board from team work to OKRs
-description: An open-source Kanban board for teams, program and project managers, and leaders reading the department's OKRs: shape the team's cards flow, roll work up into initiatives, and read team, program and portfolio boards from the same cards.
+title: Kanban Toolkit — The open-source Kanban board that connects team work to OKRs
+description: An open-source, self-hosted Kanban board that connects options, delivery cards, initiatives and OKRs. Start with the free static demo or run it on your own server.
 path: /
 -->
 <section class="hero" id="product">
   <div class="wrap">
     <div class="hero-copy">
-      <h1>The open-source <br class="hero-break" /><span>Kanban board from team work to OKRs</span></h1>
+      <h1>The open-source <br class="hero-break" /><span>Kanban board that connects team work to OKRs</span></h1>
       <p class="lede">
-        A system that works for teams, program managers and leaders. Shape options in discovery, connect daily delivery work to initiatives, and see how everything connects to OKRs — statuses and blockers roll up automatically from the same cards.
+        One board for teams, program managers and leaders. Options and delivery cards roll up into
+        initiatives and OKRs, with progress and blockers counted from the same cards.
       </p>
       <p class="cta">
         <a class="button" href="/app">Open the demo</a>
@@ -26,7 +27,7 @@ path: /
       <div class="showcase-tabs" role="group" aria-label="Product views">
         <label for="shot-0">
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 9v11"/></svg>
-          Timeline view
+          Team board
         </label>
         <label for="shot-1">
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></svg>
@@ -48,48 +49,48 @@ path: /
 
       <div class="showcase-frame">
         <figure class="slide slide-0">
-          <img src="/img/home-timeline.webp" width="900" height="750" alt="The Timeline view: initiative rows with inline Target start, Target end and Due date fields beside a date axis with marks, and an Items with no dates section below with the same inline fields." />
+          <img src="/img/home-board.webp" width="900" height="750" alt="The team board: the initiatives flow above the team's cards flow, with split columns, a WIP limit, blocked reasons, open-dependency counts, due dates and people on the cards." />
           <figcaption>
             <span class="dot" aria-hidden="true"></span>
-            Plan against real dates, inline: edit target start, target end and due date on the row, with dependency lines, critical path and undated work in one view.
+            Initiatives above delivery flows, with split columns, WIP limits, blocked reasons and due dates.
           </figcaption>
         </figure>
         <figure class="slide slide-1">
           <img src="/img/home-workmap.webp" width="900" height="750" alt="The Work map: initiative and people nodes connected by lines, with Maya Blake selected and an inspector listing the initiatives she works on and marking direct assignments." />
           <figcaption>
             <span class="dot" aria-hidden="true"></span>
-            See who is carrying what: a read-only map of initiatives and the people connected through the cards beneath them, with the same reading as a list.
+            A read-only map of initiatives and the people connected through the cards beneath them, with a list view too.
           </figcaption>
         </figure>
         <figure class="slide slide-2">
           <img src="/img/home-discovery.webp" width="900" height="750" alt="The Discovery view: Ideas, Explore and Ready to commit columns with one option in each, and the Option and Edit layout controls above them." />
           <figcaption>
             <span class="dot" aria-hidden="true"></span>
-            Shape options before committing delivery: a board-owned flow in Ideas, Explore and Ready to commit, with one gate into delivery.
+            Shape options in Ideas, Explore and Ready to commit, then commit one into delivery through a single gate.
           </figcaption>
         </figure>
         <figure class="slide slide-3">
           <img src="/img/home-portfolio.webp" width="900" height="750" alt="A portfolio board: the current period summary and objective health tiles above an objective rail, with the focused objective showing its key results and mapped initiatives." />
           <figcaption>
             <span class="dot" aria-hidden="true"></span>
-            Read the portfolio by objective: a period summary and focused inspector put health, coverage and mapped delivery work in one place.
+            Read health, coverage and mapped delivery work by objective and period.
           </figcaption>
         </figure>
         <figure class="slide slide-4">
           <img src="/img/home-drawer.webp" width="900" height="750" alt="A blocked card open in the side drawer over the board: a Blocked call-out with its reason and Unblock under the title, a warning stating the waiting-on reason, and a compact Details summary of status, priority, type, parent and people." />
           <figcaption>
             <span class="dot" aria-hidden="true"></span>
-            Details first, warnings stated once: a compact summary opens each item, each warning pill sits above its reason, and blocked work is called out above every tab.
+            A compact Details summary, each warning above its reason, and one blocked call-out above every tab.
           </figcaption>
         </figure>
       </div>
     </div>
 
     <ul class="facts" id="facts">
-      <li><a href="/product/#many-boards"><strong>One shared board</strong> Everyone works on the same copy.</a></li>
-      <li><a href="/product/#timeline"><strong>One card, every view</strong> Timeline, Work map, dashboard and portfolio read the same work.</a></li>
+      <li><a href="/product/#many-boards"><strong>One shared board</strong> Teams, programs and portfolios read the same cards.</a></li>
+      <li><a href="/product/#timeline"><strong>One card, every view</strong> Timeline, Work map, dashboard and portfolio read the same card.</a></li>
       <li><a href="/product/#initiatives"><strong>Progress, counted from the cards</strong> Initiatives roll up from the delivery work beneath them.</a></li>
-      <li><a href="{{repo}}/blob/main/LICENSE"><strong>Open source</strong> Free to use, change, and run on your own terms.</a></li>
+      <li><a href="{{repo}}/blob/main/LICENSE"><strong>Open source</strong> Free to use, change and run.</a></li>
     </ul>
   </div>
 </section>
@@ -97,8 +98,7 @@ path: /
 <section class="home-band" id="ideas">
   <div class="wrap">
     <div class="section-head">
-      <p class="kicker">For the whole team</p>
-      <h2>Options become cards, and cards roll up into initiatives.</h2>
+      <h2>Shape options, deliver cards, roll up initiatives.</h2>
     </div>
 
     <div class="split split-3">
@@ -107,16 +107,12 @@ path: /
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z"/></svg>
           The discovery flow
         </p>
-        <h3>Shape options before they are delivery work</h3>
+        <h3>Shape options before delivery</h3>
         <p>
-          Every Team and Program board owns one discovery flow: Ideas, Explore and Ready to commit.
-          Options can be split, limited and given exit criteria like cards, while one commitment gate
-          checks the target flow and moves a ready option into delivery.
+          Every Team and Program board has a Discovery flow for Ideas, Explore and Ready to commit.
+          Options use the same lanes, WIP limits and exit criteria as delivery work, then cross one
+          commitment check into a cards or initiatives flow.
         </p>
-        <ul class="checked">
-          <li>Uncertain work stays out of delivery rollups, metrics and timelines</li>
-          <li>One explicit gate into a Cards flow or the Initiatives flow</li>
-        </ul>
       </article>
 
       <article class="panel">
@@ -124,17 +120,12 @@ path: /
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m8 9 2 2-2 2M13 13h3"/></svg>
           The delivery flows
         </p>
-        <h3>A fully-customizable kanban flow for teams</h3>
+        <h3>Delivery flows shaped around the team</h3>
         <p>
-          Delivery flows share three fixed stages — Committed, In Progress and Done — with custom
-          cells inside them. Add as many cards flows as needed for each class of service; card types,
-          tags and workflows carry colours and icons, and cells can require exit criteria before work
-          moves forward.
+          Every delivery flow uses Committed, In Progress and Done, with cells you can split and name
+          inside each stage. Add flows for different kinds of work; set WIP limits, policies, Queue or
+          Active marks and exit criteria.
         </p>
-        <ul class="checked">
-          <li>Split columns, WIP policies, Queue/Active lanes and exit criteria</li>
-          <li>Multiple independent cards flows for different kinds of work</li>
-        </ul>
       </article>
 
       <article class="panel">
@@ -142,29 +133,26 @@ path: /
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-6 4 3 5-8"/></svg>
           The initiatives lane
         </p>
-        <h3>The summary that leaders and stakeholders need</h3>
+        <h3>One summary for leaders and stakeholders</h3>
         <p>
-          Above the delivery cards, the initiatives lane groups the outcomes the team delivers and
-          counts progress, dates and health from the delivery work beneath it — the same work, not a
-          second report.
+          Above the cards, the initiatives flow groups the outcomes the team is delivering. Progress,
+          dates and health are counted from the delivery work beneath it, so leaders read the same work
+          rather than a second report.
         </p>
-        <ul class="checked">
-          <li>Give leaders a simple way to track progress on initiatives</li>
-          <li>The working detail stays with the team, not in the summary</li>
-        </ul>
       </article>
     </div>
 
     <div class="signals-block">
       <p class="signals-head">
-        <strong>Automatic actionable warnings.</strong> Work items automatically capture obstacles to flow. Get notified about work that is blocked, or that needs attention.
+        <strong>Warnings come from the work itself.</strong> Cards show blocked work, late starts,
+        overdue dates, stale progress and open dependencies without anyone maintaining a warning list.
       </p>
       <ul class="signals">
-        <li><span class="signal watch">late start</span>: The planned start has passed, but the work has not begun.</li>
-        <li><span class="signal risk">3d overdue</span>: The due date has passed, and the work is not done.</li>
-        <li><span class="signal watch">still 17d</span>: Committed work that has not moved for a week.</li>
-        <li><span class="signal risk">blocked</span>: The team has flagged work as blocked and why.</li>
-        <li><span class="signal quiet">2 open</span>: Work has open dependencies still not completed.</li>
+        <li><span class="signal watch">late start</span>: the planned start passed before work began.</li>
+        <li><span class="signal risk">3d overdue</span>: the due date passed and the work is not done.</li>
+        <li><span class="signal watch">still 17d</span>: committed work that has not moved.</li>
+        <li><span class="signal risk">blocked</span>: someone flagged the work as blocked and gave a reason.</li>
+        <li><span class="signal quiet">2 open</span>: two dependencies are still open.</li>
       </ul>
     </div>
   </div>
@@ -173,8 +161,7 @@ path: /
 <section class="home-band" id="levels">
   <div class="wrap">
     <div class="section-head">
-      <p class="kicker">Every level of work</p>
-      <h2>Team, program and portfolio boards, in one workspace.</h2>
+      <h2>Team, program and portfolio boards in one workspace.</h2>
     </div>
 
     <div class="split split-3">
@@ -185,13 +172,9 @@ path: /
         </p>
         <h3>The day-to-day work</h3>
         <p>
-          The team's own workflows, columns, WIP limits, and policies, together with the initiatives its work
-          rolls up into.
+          A team board holds discovery, delivery flows and initiatives, with Timeline, Work map and Flow
+          metrics. Set columns, WIP limits and policies for the way the team works.
         </p>
-        <ul class="checked">
-          <li>Discovery and delivery flows, Timeline, Work map and Flow metrics</li>
-          <li>Great for daily standups and reviews</li>
-        </ul>
       </article>
 
       <article class="panel">
@@ -199,15 +182,12 @@ path: /
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/></svg>
           Program
         </p>
-        <h3>How teams deliver together</h3>
+        <h3>Coordination across teams</h3>
         <p>
-          A coordination board that collects the initiatives of other teams or programs.
-          See work across linked boards and how dependencies are managed across teams.
+          A program board links the initiatives or cards flows of teams and other programs. Progress,
+          dates and health roll up from linked boards, and Connections shows dependencies across team
+          boundaries.
         </p>
-        <ul class="checked">
-          <li>Progress and risks across teams are rolled up.</li>
-          <li>Dependencies across team boundaries are made visible.</li>
-        </ul>
       </article>
 
       <article class="panel">
@@ -215,14 +195,12 @@ path: /
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
           Portfolio
         </p>
-        <h3>How the work aligns to strategy</h3>
+        <h3>Strategy and coverage by objective</h3>
         <p>
-          A period summary, objective health and a focused objective inspector read the work that serves each outcome — with coverage gaps stated in words and progress counted from the delivery work below it.
+          A portfolio board groups root initiatives by objective and period. Health tiles and the
+          objective rail show coverage and progress; the focused panel shows key results and mapped
+          initiatives. Progress comes from the delivery work below.
         </p>
-        <ul class="checked">
-          <li>Objective rail with On track, Watch, At risk and No coverage counts</li>
-          <li>Focused detail with key results and mapped initiatives by stage, progress and warnings</li>
-        </ul>
       </article>
     </div>
 
@@ -247,16 +225,16 @@ path: /
             <img src="/img/home-program.avif" width="1440" height="1200" alt="A program board: its own initiatives above the linked team initiatives flows it rolls up, in stage columns with health, progress and due-date readings." />
             <figcaption>
               <span class="dot" aria-hidden="true"></span>
-              A program board rolls up the initiatives of the teams below it — their progress, health
-              and dates come from the same cards, not a second report.
+              Linked team initiatives roll up into the program board with progress, health and dates
+              from the same cards.
             </figcaption>
           </figure>
           <figure class="board-carousel-slide">
             <img src="/img/home-portfolio.avif" width="1440" height="1200" alt="A portfolio board: the current period summary and objective health tiles above an objective rail, with a focused objective showing its key results and mapped initiatives." />
             <figcaption>
               <span class="dot" aria-hidden="true"></span>
-              A portfolio reads by objective: the period summary and objective rail show coverage and
-              health, while the focused detail names the key results and mapped work beneath it.
+              Read coverage and health by objective, period and mapped initiative; key results sit
+              with the work beneath them.
             </figcaption>
           </figure>
         </div>
@@ -281,9 +259,8 @@ path: /
 <section class="home-band alt" id="starts">
   <div class="wrap">
     <div class="section-head">
-      <p class="kicker">Private by default</p>
       <h2>Your board stays on your own server</h2>
-      <p>Except for webhooks and the mail relay you configure, nothing leaves the machine. The interface follows your device or your choice of light or dark, and that choice never enters your workspace.</p>
+      <p>Only webhooks and the mail relay you configure send data off the machine.</p>
     </div>
 
     <div class="privacy-points">
@@ -293,9 +270,8 @@ path: /
         </p>
         <h3>Your work stays yours</h3>
         <p>
-          Your board is not a tenant inside somebody else's service. It is a database file on a
-          machine you control, with no vendor account in the path — copy it, move it or restore it
-          whenever you want.
+          The board is a SQLite database file on a machine you control, with no vendor account in the
+          path. Copy it, move it or restore it whenever you like.
         </p>
       </article>
 
@@ -305,8 +281,8 @@ path: /
         </p>
         <h3>No ads or analytics</h3>
         <p>
-          No third-party scripts, no tracking, and nothing used to train anything. Email, when you
-          turn it on, goes through the relay you configure — not a mailing service.
+          No third-party scripts, tracking or training. Email uses the relay you configure, not a
+          mailing service.
         </p>
       </article>
 
@@ -316,11 +292,9 @@ path: /
         </p>
         <h3>Run it yourself</h3>
         <p>
-          Start on a laptop, a private server or your own cloud. One container, one SQLite file, and no
-          external database to manage. The published image is the install; the guide lists what you
-          take on.
+          Start on a laptop, private server or your own cloud. One container, one SQLite file, no
+          external database. <a href="/install/">See how to run it</a>.
         </p>
-        <p><a href="/install/">See how to run it</a></p>
       </article>
     </div>
   </div>
@@ -337,29 +311,26 @@ path: /
 <section class="home-band" id="origin">
   <div class="wrap">
     <div class="section-head">
-      <p class="kicker">Why it exists</p>
-      <h2>Built from ten years of doing the work</h2>
+      <h2>Built from ten years of running agile transformations</h2>
       <p>
-        Kanban Toolkit comes from direct experience in enterprise agile transformations, not from a
-        product plan. The lessons from creating real agility have gone into how it is built and
-        designed.
+        Kanban Toolkit comes from direct experience in enterprise agile transformations, and the
+        lessons from that work are built in.
       </p>
     </div>
     <div class="split">
       <article class="panel">
         <h3>For the team</h3>
         <p>
-          Kanban was core to helping teams self-organize, make their work visible and improve delivery
-          and customer impact. The board is designed around what made that work: visible work, honest
-          limits and no reporting layer above the team.
+          Kanban helped teams make work visible and improve delivery. The board keeps what made that
+          work: visible work, honest limits and no reporting layer above the team.
         </p>
       </article>
       <article class="panel">
         <h3>For the portfolio</h3>
         <p>
-          The same practice was core to managing numerous multi-million-dollar programs and
-          transformations across multiple lines of business. The initiatives and objectives read the
-          same cards, so the portfolio sees delivery as it happens rather than a second account of it.
+          The same practice was used to run large programmes and transformations across many lines of
+          business. Initiatives and objectives read the same cards, so the portfolio sees delivery as
+          it happens.
         </p>
       </article>
     </div>
@@ -369,13 +340,12 @@ path: /
 <section class="home-band alt" id="ledger">
   <div class="wrap">
     <div class="section-head">
-      <p class="kicker">The details</p>
       <h2 id="promises">What makes Kanban Toolkit different</h2>
-      <p class="free-line"><strong>Completely free.</strong> The application has no plans, no seats and no paid tier — run it for your whole organisation at no cost.</p>
+      <p class="free-line"><strong>Completely free.</strong> No plans, seats or paid tier — use it across your organisation.</p>
     </div>
     <ul class="promises">
-      <li><strong>Progress you can check.</strong> The initiatives view shows the cards the board shows, with nothing entered between them. <a href="/product/">See the features</a>.</li>
-      <li><strong>No lock-in.</strong> Export the whole workspace as JSON whenever you want, and open it elsewhere. <a href="{{repo}}/blob/main/docs/backup.md">How to export</a>.</li>
+      <li><strong>Progress you can check.</strong> Initiatives show the cards the board shows, with nothing entered between them. <a href="/product/">See the features</a>.</li>
+      <li><strong>No lock-in.</strong> Export the whole workspace as JSON and open it elsewhere. <a href="{{repo}}/blob/main/docs/backup.md">How to export</a>.</li>
       <li><strong>Open source.</strong> AGPL-3.0-or-later: read it, change it, run it. <a href="{{repo}}/blob/main/LICENSE">Read the licence</a>.</li>
     </ul>
   </div>

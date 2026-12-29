@@ -95,13 +95,13 @@ One screen must answer three questions: what is this, why is it different, and w
    action **Install**, which points at the install documentation on GitHub rather than a summary
    page on this site. One line, no mega-menu. The brand at the left wears the same
    `/favicon.svg` column mark as the browser tab and the app's top bars.
-2. **Hero** — an H1 in the product's own words: *The open-source Kanban board from team work to
-   OKRs*. One sentence under it names the three audiences — teams, program managers and leaders —
-   and the promise they share: daily work connects to initiatives, and statuses and blockers roll
-   up automatically. Two actions: **Open the demo**, because the seeded board is the product's best
-   argument and it needs no server at all, and **GitHub**.
+2. **Hero** — an H1 in the product's own words: *The open-source Kanban board that connects team
+   work to OKRs*. One sentence under it names teams, program managers and leaders and says that
+   options and delivery cards roll up into initiatives and OKRs, with progress and blockers counted
+   from the same cards. Two actions: **Open the demo**, because the seeded board is the product's
+   best argument and it needs no server at all, and **GitHub**.
 3. **The product, shown** — a tabbed showcase of real screenshots captured from the built app and
-   never a mock-up: the Timeline view, Work map, Discovery flow, portfolio board and side drawer.
+   never a mock-up: the team board, Work map, Discovery flow, portfolio board and side drawer.
    Each caption names what the visible surface does.
 4. **The strip under the hero** — four short, checkable facts, each a link into `/product/`: one
    shared board, one card in every view, progress counted from the cards, and open source.
@@ -120,9 +120,8 @@ One screen must answer three questions: what is this, why is it different, and w
    strategy. Below them a two-picture no-script carousel shows high-resolution captures of a program
    board rolling linked team workflows up and a portfolio board with its period summary, objective
    rail and focused objective inspector.
-8. **Private by default** — the work stays on your own server, with no ads, analytics or third-party
-   scripts; running it yourself is one process and one file; the light or dark appearance is a
-   browser choice and never workspace data.
+8. **Private by default** — the work stays on your own server, with no ads, analytics or
+   third-party scripts; running it yourself is one process and one file.
 9. **The promises that are unusual** — completely free, with no plans, seats or paid tier; no
    trackers; your export always works; it runs on your own machine, from one process and one file.
    Each links to the page that proves it.
@@ -140,10 +139,13 @@ something to point at. A claim with no proof does not ship.
 
 ### `/product/` — features
 
-The page the home page's claims link to, for the reader who has decided to care. A compact
-section index at the top links every feature group, then one short section and screenshot per area:
-automatic roll-ups; delivery flows; discovery before delivery; four detail levels and light/dark
-appearance; connections and external dependencies; the structured drawer (Details summary, stacked
+The page the home page's claims link to, for the reader who has decided to care. A full-bleed hero
+("Closer to the work, from every angle") introduces the product, followed by a compact grouped
+section map linking every feature anchor, a bento showcase of core views (Timeline, Work map,
+Discovery, Portfolio board and side drawer) with real captures and concise copy, then grouped feature
+bands: The board; Measure & plan; Find & coordinate; Automate & own.
+Each feature sits in a card with its copy and, where it has one, its real screenshot, covering:
+automatic roll-ups; delivery flows; discovery before delivery; four detail levels; connections and external dependencies; the structured drawer (Details summary, stacked
 warnings, blocked call-out, inline mentions and card references, comments, relationships, Files and
 history); initiatives computed from the work below; Timeline with inline dates and an undated section;
 the Work map; the portfolio period summary, objective rail and focused objective inspector; Flow
@@ -152,7 +154,8 @@ Program and Portfolio boards; Search, saved views and share links; Today, Files 
 inbox, watches and email; team roles, sign-in, live editing and the audit log; API tokens, REST and
 MCP agent access; import, templates and backup; and owning the workspace yourself. It closes with
 what is deliberately not automated (no generated cards, no guesses — the app never writes what nobody
-wrote), then the demo link and install page, and nothing about plans or accounts.
+wrote), then a dark call-to-action band to the demo and install page, and nothing about plans or
+accounts.
 
 ### `/install/` — running it
 

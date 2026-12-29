@@ -186,9 +186,9 @@ function render(page: Page, layout: string): string {
     .replaceAll('{{repo}}', REPO)
     .replaceAll('{{supportUrl}}', escape(SUPPORT_URL))
     .replaceAll('{{securityUrl}}', escape(SECURITY_URL))
-    // A page may own the body: the home page's hero gradient is full-bleed, which needs the body
-    // rather than the column every other page sits in.
-    .replaceAll('{{bodyClass}}', page.path === '/' ? ' class="home"' : '')
+    // A page may own the body: the home and features pages use full-bleed bands and the faint
+    // grid behind them, which need the body rather than the column every other page sits in.
+    .replaceAll('{{bodyClass}}', page.path === '/' ? ' class="home"' : page.path === '/product/' ? ' class="product"' : '')
     .replaceAll('{{processors}}', processors())
     .replaceAll('{{cssVersion}}', cssVersion)
     .replaceAll('{{head}}', head)
