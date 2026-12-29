@@ -41,6 +41,40 @@ test('the top bar stays one row as the window narrows', async ({ page }) => {
   }
 })
 
+test('Discovery and Delivery sit together as the board-mode toggle', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await openBoard(page)
+  const toggle = page.locator('[data-board-mode-toggle]')
+  await expect(toggle).toBeVisible()
+  await expect(toggle).toHaveAttribute('role', 'group')
+  await expect(toggle).toHaveAccessibleName('Primary board views')
+  const discovery = toggle.getByRole('button', { name: 'Discovery', exact: true })
+  const delivery = toggle.getByRole('button', { name: 'Delivery', exact: true })
+  await expect(discovery).toHaveAttribute('aria-pressed', 'false')
+  await expect(delivery).toHaveAttribute('aria-pressed', 'true')
+
+  // The pair shares one track and reads ahead of the secondary views.
+  const discoveryBox = (await discovery.boundingBox())!
+  const deliveryBox = (await delivery.boundingBox())!
+  const toggleBox = (await toggle.boundingBox())!
+  const dashboardBox = (await page.getByRole('button', { name: 'Dashboard', exact: true }).boundingBox())!
+  expect(Math.abs(discoveryBox.y - deliveryBox.y)).toBeLessThanOrEqual(1)
+  expect(deliveryBox.x - (discoveryBox.x + discoveryBox.width)).toBeGreaterThanOrEqual(0)
+  expect(deliveryBox.x - (discoveryBox.x + discoveryBox.width)).toBeLessThanOrEqual(3)
+  expect(toggleBox.x).toBeLessThanOrEqual(discoveryBox.x)
+  expect(toggleBox.x + toggleBox.width).toBeGreaterThanOrEqual(deliveryBox.x + deliveryBox.width)
+  expect(deliveryBox.x + deliveryBox.width).toBeLessThan(dashboardBox.x)
+
+  await discovery.click()
+  await expect(discovery).toHaveAttribute('aria-pressed', 'true')
+  await expect(delivery).toHaveAttribute('aria-pressed', 'false')
+
+  // A portfolio board offers no Discovery or Delivery pair, so it has no toggle.
+  await page.goto('/app?board=b-strategy')
+  await expect(page.locator('[data-board-mode-toggle]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
+})
+
 test('both top bars wear the same brand mark as the browser favicon', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)

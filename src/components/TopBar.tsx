@@ -197,6 +197,37 @@ function WideTopBar(props: TopBarProps) {
   // Every control of the bar is `tap`: on a coarse pointer — a tablet, a phone on its side — it is a
   // finger's size and the bar grows to hold it; a mouse gets the bar it always had.
   const viewButton = 'tap flex shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition disabled:pointer-events-none disabled:opacity-40'
+  // Discovery and Delivery are the board's two main working surfaces, so they share one segmented
+  // toggle instead of reading as unrelated tabs. Every other view stays a single button.
+  const primaryViews = views.filter((view) => view.id === 'discovery' || view.id === 'board')
+  const secondaryViews = views.filter((view) => view.id !== 'discovery' && view.id !== 'board')
+  const viewButtonFor = (view: BoardViewEntry, inToggle = false) => {
+    const Icon = view.icon
+    const style = WIDE_VIEW[view.id]
+    return (
+      <button
+        key={view.id}
+        type="button"
+        onClick={view.onSelect}
+        aria-pressed={view.active}
+        disabled={editMode}
+        className={cn(
+          viewButton,
+          inToggle && 'py-0.5',
+          inToggle
+            ? view.active
+              ? cn(style.lit, 'shadow-sm')
+              : 'border-transparent bg-transparent text-slate-600 hover:bg-surface/70 hover:text-slate-900'
+            : view.active
+              ? style.lit
+              : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
+        )}
+        title={style.title}
+      >
+        <Icon size={12} /> <BarLabel>{view.label}</BarLabel>
+      </button>
+    )
+  }
 
   return (
     // One row, always. The bar never wraps into a second line: the words are shown only while the
@@ -243,22 +274,19 @@ function WideTopBar(props: TopBarProps) {
 
           {/* Which views a board has is `boardViews`'s to say: a portfolio has Search alone, and a
               board with no cards flow has no Flow. */}
-          {views.map((view) => {
-            const Icon = view.icon
-            const style = WIDE_VIEW[view.id]
-            return (
-              <button
-                key={view.id}
-                onClick={view.onSelect}
-                aria-pressed={view.active}
-                disabled={editMode}
-                className={cn(viewButton, view.active ? style.lit : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900')}
-                title={style.title}
-              >
-                <Icon size={12} /> <BarLabel>{view.label}</BarLabel>
-              </button>
-            )
-          })}
+          {primaryViews.length > 1 ? (
+            <div
+              role="group"
+              aria-label="Primary board views"
+              data-board-mode-toggle
+              className="flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-300 bg-ground p-0.5"
+            >
+              {primaryViews.map((view) => viewButtonFor(view, true))}
+            </div>
+          ) : (
+            primaryViews.map((view) => viewButtonFor(view))
+          )}
+          {secondaryViews.map((view) => viewButtonFor(view))}
         </nav>
       )}
 

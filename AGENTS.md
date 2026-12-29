@@ -581,7 +581,9 @@ task-master list            # terminal 2
   sit in the board's secondary bar (`BoardActions.tsx`, inside `BoardView`), keeping their visible
   words. The top bar holds the board switcher, view tabs and global tools — inbox, workspace
   search, shortcuts, appearance and account — so `useBarWords` sheds only view labels when the row
-  is tight. A short-wide window keeps the same board actions in its one-row secondary bar; the
+  is tight. On a Team or Program board, **Discovery** and **Delivery** sit together inside one
+  segmented toggle (the Primary board views group) ahead of the secondary views, so the board's
+  two working surfaces read as a related pair. A short-wide window keeps the same board actions in its one-row secondary bar; the
   phone top bar keeps **New** and **More**, including Board settings and Edit board. Appearance
   stays in the top bar among its right-hand actions, after Keyboard shortcuts where shown. The
   secondary bar never wraps: when a side drawer narrows the board, Detail (on a board that has the

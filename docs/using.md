@@ -90,9 +90,11 @@ what each level is for and when to choose it. The level is fixed when the board 
 shows it but does not offer to change it.
 
 A Team or Program board has two board views in its top bar (and phone view bar): **Discovery** and
-**Delivery**. Discovery holds the board's own Ideas / Explore / Ready to commit work, and Delivery is
-the existing board with its Initiatives and Cards flows. A Portfolio has no discovery flow and
-offers neither Discovery nor Delivery.
+**Delivery**. In the wide top bar they sit together inside one segmented toggle ahead of the
+secondary views, so the pair reads as the board's two related working surfaces. Discovery holds the
+board's own Ideas / Explore / Ready to commit work, and Delivery is the existing board with its
+Initiatives and Cards flows. A Portfolio has no discovery flow and offers neither Discovery nor
+Delivery.
 
 **Board settings** is a tabbed dialog whose width and height stay put as you switch tabs, so the
 window never jumps; a long tab scrolls inside it. **General** holds the board’s name and

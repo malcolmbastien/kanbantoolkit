@@ -106,16 +106,25 @@ Commitment SHALL change the existing placement's cell from the discovery flow to
 
 ### Requirement: A board offers Discovery, Delivery and End-to-end views
 
-A Team or Program board SHALL offer a **Discovery** working view for its discovery flow and the
-existing **Delivery** board view with its flow tabs in its top bar and phone view controls. Those
-controls SHALL NOT list an **End-to-end** view. An explicit `view=end-to-end` link SHALL still open
-the board's read-only composition of its own discovery flow, commitment gate and delivery flows.
+A Team or Program board SHALL offer a **Discovery** working view and the existing **Delivery** board
+view in its top bar and phone view controls. In the wide top bar, Discovery and Delivery SHALL sit
+together as one segmented toggle labelled **Primary board views** before the secondary views.
+Those controls SHALL NOT list an **End-to-end** view; an explicit `view=end-to-end` link SHALL still
+open the read-only composition.
 
 #### Scenario: Switching views
 
 - **WHEN** a person opens Discovery and then switches to Delivery
 - **THEN** each view shows only the matching part of this board
 - **AND** the URL and reload keep the selected view
+
+#### Scenario: Primary board view toggle
+
+- **WHEN** a Team or Program board is read in the wide top bar
+- **THEN** Discovery and Delivery sit adjacent inside one segmented group labelled Primary board
+  views, ahead of Dashboard, Timeline, Planning, Flow, Work map, Archive and Search
+- **AND** each segment keeps its own pressed state and accessible button name
+- **AND** a portfolio board, which has neither view, shows no toggle
 
 #### Scenario: Discovery works like a board flow
 
