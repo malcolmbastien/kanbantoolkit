@@ -268,6 +268,11 @@ describe('card face — Summary foot', () => {
   const draw = (patch: Partial<CardProps> = {}) =>
     renderToStaticMarkup(createElement(Card, props({ detail: 'summary', ...patch })))
 
+  it('marks only a wide initiative face, never a card Summary, as an initiative', () => {
+    expect(draw()).not.toContain('data-card-initiative')
+    expect(draw({ wide: true })).toContain('data-card-initiative')
+  })
+
   it('draws no empty footer band under a card with nothing to put in it', () => {
     const bare = draw()
     expect(bare).toContain('data-summary-title-row')

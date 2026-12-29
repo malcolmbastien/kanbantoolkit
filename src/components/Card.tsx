@@ -1196,7 +1196,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         title={filterDimmed ? 'Does not match the active filters' : undefined}
         data-card-id={item.id}
         data-card-detail="summary"
-        data-card-initiative={wide ? '' : undefined}
         data-card-blocked={blocked ? '' : undefined}
         data-card-exit-criteria={exitCriteriaState}
         data-pick-root={connectRoot ? '' : undefined}
