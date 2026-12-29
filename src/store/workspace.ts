@@ -8,7 +8,7 @@
  * mechanics.
  */
 
-import { effectiveStage, nextRank, placementsInOrder } from '@/domain/lanes'
+import { effectiveStage, isDiscoveryStage, nextRank, placementsInOrder } from '@/domain/lanes'
 import { movedEntry } from '@/domain/move'
 import { decompositionParent, descendants, isComplete } from '@/domain/derive'
 import { referencedUserIds } from '@/domain/references'
@@ -395,7 +395,12 @@ export function subtreeRoots(ids: string[], graph: Pick<FlowState, 'items' | 'ed
 export function fileAway(state: Store, ids: Set<string>, at: number, note?: string, roots: Set<string> = ids): Item[] {
   return writeItems(state, (item) => {
     if (!ids.has(item.id) || item.archived) return item
-    const discarded = !isComplete(item.id, state)
+    // A discovery option is pre-commitment work: leaving the board is always a discard, never a
+    // completed archive, whatever its rollup or history happens to say.
+    const inDiscovery = state.placements.some(
+      (placement) => placement.itemId === item.id && isDiscoveryStage(effectiveStage(state.lanes, placement.laneId)),
+    )
+    const discarded = inDiscovery || !isComplete(item.id, state)
     return {
       ...item,
       archived: true,

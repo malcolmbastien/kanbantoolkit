@@ -716,13 +716,17 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           : '',
   )
   const selectedFocus = Boolean(selected && !boundary && !multi)
-  const selectedWash = selectedFocus ? (
-    <span
-      data-card-selected-wash
-      aria-hidden
-      className="pointer-events-none absolute inset-0 z-30 rounded-[7px] bg-indigo-500/[0.06] shadow-[inset_0_0_0_2px_var(--color-indigo-600)]"
-    />
-  ) : null
+  const selectedWash = (radius: string) =>
+    selectedFocus ? (
+      <span
+        data-card-selected-wash
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute inset-0 z-30 bg-indigo-500/[0.06] shadow-[inset_0_0_0_2px_var(--color-indigo-600)]',
+          radius,
+        )}
+      />
+    ) : null
   // A blockage is the loudest fact a card can carry, so it is the one card with a rose edge all
   // the way round. A one-sided bar on a rounded box is a decoration idiom; a full edge is the
   // state, and the callout says why.
@@ -761,7 +765,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   // already carries the state, and an empty box in the middle of the card is noise.
   const blockedAlert = item.blocked && !complete && item.blockedReason ? (
     <span
-      className="flex w-full items-start gap-1.5 rounded-md border border-rose-200 bg-rose-100 px-2 py-1.5 text-slate-800"
+      className="flex w-full items-start gap-1 rounded-md border border-rose-200 bg-rose-100 px-1.5 py-1 text-slate-800"
       title={`Blocked: ${item.blockedReason}`}
     >
       <Ban size={14} className="mt-px shrink-0 text-rose-700" />
@@ -1099,6 +1103,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             <div
               className={cn(
                 'min-w-0 line-clamp-2 break-words text-body font-semibold leading-snug',
+                wide && 'mt-1',
                 summary.done ? 'text-slate-700' : 'text-slate-900',
               )}
             >
@@ -1127,7 +1132,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           <div
             data-card-footer
             className={cn(
-              'mt-auto flex items-center justify-between gap-2 border-t px-1.5 pb-2 pt-2',
+              'mt-auto flex items-center justify-between gap-2 border-t px-1.5 py-1',
               blocked ? 'border-rose-200' : 'border-slate-100',
             )}
           >
@@ -1143,7 +1148,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           </div>
         )}
         {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
-        {selectedWash}
+        {selectedWash(wide ? 'rounded-[11px]' : 'rounded-[7px]')}
       </div>
     )
   }
@@ -1304,7 +1309,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           </span>
         )}
         {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
-        {selectedWash}
+        {selectedWash('rounded-[5px]')}
         {hoverLayer()}
       </div>
     )
@@ -1388,7 +1393,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           />
         )}
         {multi && <span className="pointer-events-none absolute inset-0 rounded-[4px] bg-indigo-500/20" aria-hidden />}
-        {selectedWash}
+        {selectedWash('rounded-[4px]')}
 
         {hoverLayer()}
       </div>
@@ -1481,7 +1486,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert ? 'cursor-default' : 'cursor-pointer',
-          selectionCls,
+          selectedFocus ? 'z-10' : selectionCls,
           lockCls,
           dimCls,
           dropTarget && 'rounded-xl ring-2 ring-indigo-500',
@@ -1504,7 +1509,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             cardSurface,
             cardEdges,
             locked || inert ? undefined : blocked ? 'hover:shadow-md' : summary.done ? 'hover:shadow-md' : 'hover:shadow-md',
-            selectedFocus && 'border-indigo-600',
+            selectedFocus &&
+              'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
           )}
         >
           {category && (
@@ -1516,24 +1522,25 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               blocked={blocked}
               selected={selectedFocus}
               right={wideHeaderRight}
+              tight
             />
           )}
-          <div data-card-initiative-header className="flex min-h-[22px] items-center gap-2 px-1.5 pt-2">
+          <div data-card-initiative-header className="flex min-h-[20px] items-center gap-1.5 px-1.5 pt-1">
             <span
               data-card-initiative-label
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 text-micro font-bold uppercase tracking-wider',
+                'inline-flex shrink-0 items-center gap-1 text-micro font-bold uppercase tracking-wider',
                 blocked ? 'text-rose-700' : 'text-indigo-600',
               )}
             >
               <Target size={13} aria-hidden /> Initiative
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            <span className="ml-auto flex shrink-0 items-center gap-1">
               {stages && (
                 <span
                   data-initiative-card-count
                   className={cn(
-                    'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-micro font-semibold tabular-nums',
+                    'inline-flex items-center gap-1 rounded-md border px-1 py-0 text-micro font-semibold tabular-nums',
                     blocked ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-indigo-200 bg-indigo-50/70 text-indigo-700',
                   )}
                 >
@@ -1541,29 +1548,29 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 </span>
               )}
               {!category && wideHeaderRight && (
-                <span data-card-header-actions className="flex shrink-0 items-center gap-1.5">
+                <span data-card-header-actions className="flex shrink-0 items-center gap-1">
                   {wideHeaderRight}
                 </span>
               )}
             </span>
           </div>
 
-          <div data-card-body className="flex flex-1 flex-col gap-1.5 px-1.5 pb-1.5 pt-2">
-            <div className="flex items-start gap-2">
+          <div data-card-body className="flex flex-1 flex-col gap-1 px-1.5 pb-1 pt-1">
+            <div className="flex items-start gap-1.5">
               <span className={cn('min-w-0 flex-1 line-clamp-3 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
                 {item.title}
               </span>
             </div>
 
             {(parent || wideHasDependency) && (
-              <div data-card-lineage className="flex min-w-0 items-center justify-between gap-2">
+              <div data-card-lineage className="flex min-w-0 items-center justify-between gap-1">
                 {parent ? <RollupLine parent={parent} blocked={blocked} /> : null}
                 {wideHasDependency && <span className="ml-auto shrink-0">{wideDependency}</span>}
               </div>
             )}
 
             {(pips.length > 0 || pct !== undefined) && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro leading-4 text-slate-600">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-micro leading-4 text-slate-600">
                 {pips.length > 0 ? (
                   <span data-child-pips className="flex items-center gap-1">
                     {pips.slice(0, MAX_PIPS).map((p) => (
@@ -1573,7 +1580,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                   </span>
                 ) : null}
                 {pct !== undefined && (
-                  <span className="ml-auto flex shrink-0 items-center gap-2">
+                  <span className="ml-auto flex shrink-0 items-center gap-1.5">
                     <span
                       className="text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
                       data-percent-tone={pct >= 100 ? 'done' : pct > 0 ? 'moving' : 'none'}
@@ -1588,7 +1595,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             {stages && <StageProgressBar counts={stages} />}
 
             {summary.checklist && summary.checklist.total > 0 && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <span
                   className="flex shrink-0 items-center gap-1 text-meta font-semibold text-slate-700"
                   title={`Sub-tasks: ${summary.checklist.done} of ${summary.checklist.total} done`}
@@ -1618,17 +1625,17 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             <div
               data-card-footer
               className={cn(
-                'mt-auto flex items-center justify-between gap-2 border-t px-1.5 pb-1.5 pt-1.5',
+                'mt-auto flex items-center justify-between gap-1.5 border-t px-1.5 pb-1 pt-1',
                 blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
               )}
             >
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
                 <TagChips tags={tags} />
                 <DueChip item={item} complete={complete} className={FOOT_CHIP} />
                 {summary.done && <DoneStamp />}
               </div>
               {(hasExternalLink(item) || assignees.length > 0) && (
-                <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1.5">
+                <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1">
                   <ExternalLinkChip item={item} disabled={inert} />
                   <CardPeople people={assignees} />
                 </div>
@@ -1636,7 +1643,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             </div>
           )}
           {multi && <span className="pointer-events-none absolute inset-0 z-20 bg-indigo-500/15" aria-hidden />}
-          {selectedWash}
+          {selectedWash('rounded-[11px]')}
         </div>
       </div>
     )
@@ -1759,20 +1766,21 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             selected={selectedFocus}
             right={headerRight}
             attrs={{ 'data-card-type-band': '' }}
+            tight
           />
         ) : headerRight ? (
-          <CardHeader right={headerRight} />
+          <CardHeader right={headerRight} tight />
         ) : null}
 
         {/* The body: title, parent and dependency pill, blocker callout, secondary warnings and
             the tags / progress / assignees row. */}
-        <div data-card-body className="flex flex-1 flex-col gap-1 px-1.5 pb-1.5 pt-1.5">
+        <div data-card-body className="flex flex-1 flex-col gap-0.5 px-1.5 pb-1 pt-1">
           <div className={cn('line-clamp-2 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
             {item.title}
           </div>
 
           {(parent || hasDependencyDoor) && (
-            <div data-card-lineage className="flex min-w-0 items-center justify-between gap-2">
+            <div data-card-lineage className="flex min-w-0 items-center justify-between gap-1">
               {parent ? <RollupLine parent={parent} blocked={blocked} /> : null}
               {hasDependencyDoor && (
                 <span className="ml-auto shrink-0">
@@ -1799,8 +1807,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           )}
 
           {hasMetaRow && (
-            <div data-card-meta-row className="flex items-center gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <div data-card-meta-row className="flex items-center gap-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
                 <TagChips tags={tags} />
                 {checklistTotal > 0 && (
                   <ChecklistPill done={checklistDone} total={checklistTotal} pct={checklistPct} />
@@ -1838,7 +1846,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         )}
       </div>
       {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
-      {selectedWash}
+      {selectedWash('rounded-[7px]')}
     </div>
   )
 }

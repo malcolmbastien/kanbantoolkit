@@ -348,11 +348,11 @@ test('a card type wears its soft tint and cap, and never truncates its name', as
 test('header status pills, the priority square and avatar spacing follow the Soft Tint + Cap guide', async ({ page }) => {
   await openBoard(page)
 
-  // A blocked card keeps its status pill and priority square in the 28px Full header strip.
+  // A blocked card keeps its status pill and priority square in the 26px Full header strip.
   const blocked = page.locator('[data-card-id="st-enterprise-sso"]')
   const strip = blocked.locator('[data-card-type-strip]')
   const stripBox = (await strip.boundingBox())!
-  expect(Math.round(stripBox.height), 'the Full tinted header strip is 28px tall').toBe(28)
+  expect(Math.round(stripBox.height), 'the Full tinted header strip is 26px tall').toBe(26)
   const actions = strip.locator('[data-card-header-actions]')
   await expect(actions.locator(':scope > *')).toHaveCount(2)
   const blockedPill = actions.getByText('Blocked', { exact: true })
@@ -413,7 +413,7 @@ test('the Full card header is compact and the Summary header is tighter still', 
       const cap = el.querySelector('[data-card-type-cap]')!.getBoundingClientRect()
       return { cap: Math.round(cap.height), strip: Math.round(strip.height), header: Math.round(header.height) }
     })
-  expect(await measure()).toEqual({ cap: 3, strip: 28, header: 31 })
+  expect(await measure()).toEqual({ cap: 3, strip: 26, header: 29 })
 
   await page.getByRole('radio', { name: 'Summary' }).click()
   await expect(card).toHaveAttribute('data-card-detail', 'summary')
@@ -433,7 +433,7 @@ test('Full spacing is tight, and the Summary title sits higher between header an
       gap: style.rowGap,
     }
   })
-  expect(bodyStyle).toEqual({ top: '6px', bottom: '6px', left: '6px', right: '6px', gap: '4px' })
+  expect(bodyStyle).toEqual({ top: '4px', bottom: '4px', left: '6px', right: '6px', gap: '2px' })
   const stripSide = await card.locator('[data-card-type-strip]').evaluate((el) => {
     const style = getComputedStyle(el)
     return { left: style.paddingLeft, right: style.paddingRight }
@@ -448,7 +448,7 @@ test('Full spacing is tight, and the Summary title sits higher between header an
       right: style.paddingRight,
     }
   })
-  expect(footerStyle).toEqual({ top: '4px', bottom: '4px', left: '6px', right: '6px' })
+  expect(footerStyle).toEqual({ top: '2px', bottom: '2px', left: '6px', right: '6px' })
 
   await page.getByRole('radio', { name: 'Summary' }).click()
   const summaryTitle = card.locator('[data-summary-title-row]')
@@ -464,9 +464,14 @@ test('Full spacing is tight, and the Summary title sits higher between header an
   expect(summaryStyle).toEqual({ top: '4px', bottom: '4px', left: '6px', right: '6px' })
   const summaryFooterStyle = await card.locator('[data-card-footer]').evaluate((el) => {
     const style = getComputedStyle(el)
-    return { left: style.paddingLeft, right: style.paddingRight }
+    return {
+      top: style.paddingTop,
+      bottom: style.paddingBottom,
+      left: style.paddingLeft,
+      right: style.paddingRight,
+    }
   })
-  expect(summaryFooterStyle).toEqual({ left: '6px', right: '6px' })
+  expect(summaryFooterStyle).toEqual({ top: '4px', bottom: '4px', left: '6px', right: '6px' })
 })
 
 test('the selected card wears a layered frame above its header without adding a check marker', async ({ page }) => {

@@ -90,11 +90,13 @@ export function DiscoveryView({
     window.setTimeout(action, 0)
   }
 
+  const toolbarTone =
+    'border-b border-discovery-bar-border bg-discovery-bar text-meta text-discovery-bar-ink shadow-[inset_0_-2px_0_var(--color-discovery-bar-stripe)]'
   const modeLabel = (
-    <div data-discovery-mode className="flex min-w-0 shrink items-center gap-1.5 text-slate-700">
-      <Lightbulb size={13} className="shrink-0 text-indigo-600" aria-hidden />
-      <span className="min-w-0 truncate">
-        <span className="font-bold uppercase tracking-wide text-slate-900">Discovery Mode</span>
+    <div data-discovery-mode className="flex min-w-0 shrink items-center gap-1.5">
+      <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-discovery-bar-pill px-1.5 py-0.5 text-discovery-bar-pill-ink">
+        <Lightbulb size={13} className="shrink-0 text-discovery-bar-ink" aria-hidden />
+        <span className="min-w-0 truncate font-bold uppercase tracking-wide">Discovery Mode</span>
       </span>
     </div>
   )
@@ -104,7 +106,7 @@ export function DiscoveryView({
       onClick={newOption}
       disabled={editMode}
       title="Add an option to Ideas"
-      className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md bg-solid-indigo-600 px-2.5 text-meta font-medium text-white hover:bg-solid-indigo-500 disabled:pointer-events-none disabled:opacity-40"
+      className="tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md bg-discovery-bar-active px-2.5 text-meta font-medium text-discovery-bar-active-ink transition hover:opacity-90 disabled:pointer-events-none disabled:opacity-40"
     >
       <Plus size={14} strokeWidth={2.5} aria-hidden /> Option
     </button>
@@ -120,14 +122,14 @@ export function DiscoveryView({
   const filtersClasses = cn(
     'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
     showFilters
-      ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-      : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
+      ? 'border-discovery-bar-active bg-discovery-bar-active text-discovery-bar-active-ink'
+      : 'border-discovery-bar-border bg-discovery-bar-pill text-discovery-bar-pill-ink hover:border-discovery-bar-stripe hover:text-discovery-bar-ink',
   )
   const activityClasses = cn(
     'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
     showBoardActivity
-      ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-      : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
+      ? 'border-discovery-bar-active bg-discovery-bar-active text-discovery-bar-active-ink'
+      : 'border-discovery-bar-border bg-discovery-bar-pill text-discovery-bar-pill-ink hover:border-discovery-bar-stripe hover:text-discovery-bar-ink',
   )
 
   return (
@@ -142,7 +144,7 @@ export function DiscoveryView({
         <div
           data-board-toolbar
           data-discovery-toolbar
-          className="relative z-40 flex min-h-8 items-center gap-1 border-b border-slate-200/70 bg-slate-100/75 pl-2 pr-1 text-meta text-slate-600"
+          className={cn('relative z-40 flex min-h-8 items-center gap-1 pb-1 pl-2 pr-1 pt-0.5', toolbarTone)}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             {modeLabel}
@@ -175,8 +177,8 @@ export function DiscoveryView({
               className={cn(
                 'flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition',
                 showFilters
-                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                  : 'border-slate-200 bg-surface text-slate-700 group-hover:text-slate-900',
+                  ? 'border-discovery-bar-active bg-discovery-bar-active text-discovery-bar-active-ink'
+                  : 'border-discovery-bar-border bg-discovery-bar-pill text-discovery-bar-pill-ink group-hover:border-discovery-bar-stripe group-hover:text-discovery-bar-ink',
               )}
             >
               <SlidersHorizontal size={14} aria-hidden /> Filters
@@ -190,7 +192,7 @@ export function DiscoveryView({
             aria-haspopup="dialog"
             aria-expanded={actionsOpen}
             onClick={() => setActionsOpen(true)}
-            className="tap flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            className="tap flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-discovery-bar-ink transition hover:bg-discovery-bar-pill hover:text-discovery-bar-pill-ink"
           >
             <MoreHorizontal size={18} aria-hidden />
           </button>
@@ -216,13 +218,13 @@ export function DiscoveryView({
         <div
           data-board-toolbar
           data-discovery-toolbar
-          className="relative z-40 flex min-h-8 min-w-0 flex-nowrap items-center gap-x-2 border-b border-slate-200/70 bg-slate-100/75 px-3 py-0.5 text-meta text-slate-600 backdrop-blur-sm"
+          className={cn('relative z-40 flex min-h-8 min-w-0 flex-nowrap items-center gap-x-2 px-3 pb-1 pt-0.5', toolbarTone)}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {modeLabel}
             {optionButton}
             {barMode === 'full' && (
-              <span data-discovery-mode-note className="hidden min-w-0 truncate text-meta text-slate-600 lg:inline">
+              <span data-discovery-mode-note className="hidden min-w-0 truncate text-meta text-discovery-bar-pill-ink lg:inline">
                 — shape and validate ideas before committing to Delivery
               </span>
             )}
@@ -243,7 +245,7 @@ export function DiscoveryView({
               </span>
             )}
             <ConnectionsToggle boardId={boardId} disabled={editMode} showLabel={barMode !== 'icons'} />
-            <span aria-hidden className="h-4 w-px bg-slate-200" />
+            <span aria-hidden className="h-4 w-px bg-discovery-bar-border" />
             <button
               type="button"
               onClick={toggleBoardActivity}

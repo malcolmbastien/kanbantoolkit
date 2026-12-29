@@ -196,6 +196,24 @@ describe('archive and restore for discovery options', () => {
     expect(s().placements.find((p) => p.itemId === id && p.boardId === 'b-atlas')?.laneId).toBe(placement.laneId)
   })
 
+  it('always files a discovery option as discarded, even if its rollup reads done', () => {
+    const id = addOption()
+    const child: Item = { id: 'disc-done-child', title: 'Done child', typeId: NONE_TYPE_ID, createdAt: 1 }
+    const done = laneOf('b-atlas', 'cards', 'Done')
+    useStore.setState({
+      items: [...s().items, child],
+      edges: [...s().edges, { id: 'e-disc-done-child', kind: 'decomposition', from: id, to: child.id }],
+      placements: [...s().placements, { id: 'pl-disc-done-child', boardId: 'b-atlas', itemId: child.id, laneId: done.id }],
+    })
+    expect(isComplete(id, s())).toBe(true)
+    s().archiveItem(id, 'Abandoned in discovery')
+    const archived = s().items.find((item) => item.id === id)!
+    expect(archived.archived).toBe(true)
+    expect(archived.discarded).toBe(true)
+    expect(archived.log?.at(-1)).toMatchObject({ kind: 'discarded', note: 'Abandoned in discovery' })
+    expect(archiveOutcome(archived, s())).toBe('discarded')
+  })
+
   it('restores a discarded option to the first cell of its stage when its old cell was removed', () => {
     const id = addOption()
     const ready = laneOf('b-atlas', 'discovery', 'Ready to commit')

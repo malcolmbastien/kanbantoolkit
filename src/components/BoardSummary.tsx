@@ -20,7 +20,7 @@ import { initiativeHealth, isOwnHealthFlag, type HealthFlagInfo } from '@/domain
 import { boardInitiatives, canAddInitiative, canSetParent, initiativeCellOf, initiativeRanks, initiativeCategoryById, initiativeTypeId, isInitiativeItem, parentRefusal, tagsOf } from '@/domain/board'
 import { detailFor, leafMinWidth, type BoardDetail } from '@/domain/boardDetail'
 import { childrenOf, isLeaf, lanePath, leavesUnder, topLevelLanes, wipState } from '@/domain/lanes'
-import { INITIATIVE_STAGE_COLUMN, STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
+import { INITIATIVE_STAGE_COLUMN, STAGE_ACCENT, STAGE_COLUMN, stageTint, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { announce } from '@/lib/announce'
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Plus } from 'lucide-react'
@@ -812,6 +812,7 @@ function Cell({
   // reads as the column it is on either surface.
   if (isSection && collapsedLanes[lane.id] === true) {
     const accent = stage ? STAGE_ACCENT[stage] : undefined
+    const accentTint = stage ? stageTint(stage, deeper ? 0.3 : 0.18) : undefined
     return (
       <div
         data-wip-label={wip ?? undefined}
@@ -827,7 +828,7 @@ function Cell({
           ...style,
           ...(accent
             ? {
-                backgroundColor: tintOn(accent, deeper ? 0.3 : 0.18),
+                backgroundColor: accentTint,
                 // Longhands, not the `borderColor` shorthand: mixing a shorthand here with the
                 // column's longhand top accent makes React drop the colour when the rail expands.
                 borderTopColor: accent,

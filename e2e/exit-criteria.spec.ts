@@ -59,7 +59,7 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
       right: style.paddingRight,
     }
   })
-  expect(checklistStyle).toEqual({ top: '4px', bottom: '4px', left: '6px', right: '6px' })
+  expect(checklistStyle).toEqual({ top: '2px', bottom: '2px', left: '6px', right: '6px' })
   const criterionStyle = await criterion.evaluate((el) => {
     const style = getComputedStyle(el)
     return { top: style.paddingTop, bottom: style.paddingBottom }

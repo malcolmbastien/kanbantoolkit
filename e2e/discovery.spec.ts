@@ -92,10 +92,44 @@ test('Discovery wears a warm scratchpad canvas, a mode bar, dashed lanes and a S
   )
   const ideas = laneRegion(page, 'Ideas', 'Discovery')
   expect(await ideas.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe('dashed')
+  for (const [name, surface, border, header] of [
+    ['Ideas', 'rgb(233, 237, 243)', 'rgb(148, 163, 184)', 'rgb(203, 213, 225)'],
+    ['Explore', 'rgb(248, 241, 199)', 'rgb(234, 179, 8)', 'rgb(253, 224, 71)'],
+    ['Ready to commit', 'rgb(248, 228, 251)', 'rgb(217, 70, 239)', 'rgb(240, 171, 252)'],
+  ] as const) {
+    const column = laneRegion(page, name, 'Discovery')
+    const paint = await column.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { surface: style.backgroundColor, border: style.borderTopColor }
+    })
+    expect(paint, `${name} column surface`).toEqual({ surface, border })
+    const head = await column.locator('[data-lane-header]').first().evaluate((element) => getComputedStyle(element).backgroundColor)
+    expect(head, `${name} column header`).toBe(header)
+  }
   // The create action sits right after the mode label at the left of the bar, never mid-board.
   const toolbar = view.locator('[data-discovery-toolbar]')
   const mode = view.locator('[data-discovery-mode]')
   const option = view.getByRole('button', { name: 'Option', exact: true })
+  const chrome = await toolbar.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, border: style.borderBottomColor, shadow: style.boxShadow }
+  })
+  expect(chrome.background, 'the Discovery bar is warm parchment').toBe('rgb(247, 244, 236)')
+  expect(chrome.border, 'the Discovery bar hairline is warm stone').toBe('rgb(214, 207, 194)')
+  expect(chrome.shadow, 'a warm stone stripe runs along its bottom').toContain('rgb(168, 159, 145)')
+  const modePill = await mode.locator(':scope > span').first().evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, color: style.color }
+  })
+  expect(modePill).toEqual({ background: 'rgb(237, 232, 220)', color: 'rgb(68, 64, 60)' })
+  expect(await option.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(68, 64, 60)')
+  expect(await option.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)')
+  const optionRect = (await option.boundingBox())!
+  const toolbarRect = (await toolbar.boundingBox())!
+  // The bar is centred in the space above its 2px stripe and 1px hairline.
+  const topGap = optionRect.y - toolbarRect.y
+  const bottomGap = toolbarRect.y + toolbarRect.height - 3 - (optionRect.y + optionRect.height)
+  expect(Math.abs(topGap - bottomGap), 'bar controls sit centred above the stripe').toBeLessThanOrEqual(1)
   const [barBox, modeBox, optionBox] = await Promise.all([toolbar.boundingBox(), mode.boundingBox(), option.boundingBox()])
   expect(optionBox!.x).toBeLessThan(barBox!.x + barBox!.width / 2)
   expect(optionBox!.x - (modeBox!.x + modeBox!.width)).toBeLessThan(24)
@@ -108,6 +142,41 @@ test('Discovery wears a warm scratchpad canvas, a mode bar, dashed lanes and a S
   const delivery = page.locator('[data-board-density]')
   expect(await delivery.evaluate((element) => getComputedStyle(element).backgroundImage)).toBe('none')
   expect(await laneRegion(page, 'Committed', 'Cards').evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe('solid')
+})
+
+test('Discovery keeps its warm sub-nav and canvas in the dark theme', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('kanbantoolkit-theme', 'dark'))
+  await page.goto(ATLAS_DISCOVERY)
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  const view = page.locator('[data-discovery-view]')
+  const bar = view.locator('[data-discovery-toolbar]')
+  const chrome = await bar.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, border: style.borderBottomColor, shadow: style.boxShadow }
+  })
+  expect(chrome.background).toBe('rgb(36, 33, 29)')
+  expect(chrome.border).toBe('rgb(58, 53, 46)')
+  expect(chrome.shadow).toContain('rgb(140, 130, 115)')
+  const modePill = await view.locator('[data-discovery-mode] > span').first().evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, color: style.color }
+  })
+  expect(modePill).toEqual({ background: 'rgb(51, 46, 40)', color: 'rgb(214, 207, 194)' })
+  const option = view.getByRole('button', { name: 'Option', exact: true })
+  expect(await option.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(214, 207, 194)')
+  expect(await option.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(36, 33, 29)')
+  const ground = await view.evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(ground).toBe('rgb(28, 26, 23)')
+  // Discovery columns keep their previous dark surfaces, headers and borders.
+  for (const [name, surface, header] of [
+    ['Ideas', 'rgb(28, 31, 35)', 'rgb(53, 62, 74)'],
+    ['Explore', 'rgb(38, 33, 22)', 'rgb(83, 67, 28)'],
+    ['Ready to commit', 'rgb(39, 30, 39)', 'rgb(88, 55, 93)'],
+  ] as const) {
+    const column = laneRegion(page, name, 'Discovery')
+    expect(await column.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(surface)
+    expect(await column.locator('[data-lane-header]').first().evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(header)
+  }
 })
 
 test('Send to Delivery lists multiple ready options and sends the chosen one into delivery', async ({ page }) => {
@@ -268,9 +337,11 @@ test('a discovery lane splits and has WIP and policy controls but no Queue/Activ
   const tops = flowBand(page, 'Discovery').locator('[data-lane-grid]').first().locator(':scope > [data-lane-col]')
   await expect(tops).toHaveCount(3)
   const ideas = laneRegion(page, 'Ideas', 'Discovery')
-  await expect(ideas.locator('[data-wip-label="over"]')).toHaveText('Crowded')
-  await expect(ideas.locator('[data-lane-header][data-wip-tone="crowded"]')).toBeVisible()
-  await expect(ideas.locator('[data-wip-stripe="over"]')).toHaveCount(0)
+  await expect(ideas.locator('[data-wip-label="over"]')).toHaveText('Over WIP limit')
+  await expect(ideas.locator('[data-wip-stripe="over"]')).toHaveCount(1)
+  await expect(ideas).toHaveClass(/border-rose-400/)
+  await expect(ideas.locator('[data-lane-header]').first()).toHaveClass(/bg-solid-rose-600/)
+  await expect(ideas.locator('[data-wip-tone]')).toHaveCount(0)
 })
 
 test('commitment gates on Ready to commit exit criteria, keeps one placement and converts only on Initiatives', async ({ page }) => {
@@ -458,7 +529,21 @@ test('discarding an option files it as Discarded and restoring returns it to its
   await dropAtEnd(page, id, 'Explore', 'Discovery')
   await expect(laneRegion(page, 'Explore', 'Discovery').locator(`[data-card-id="${id}"]`)).toBeVisible()
 
+  // The drawer's More menu and the card menu offer only Discard for an option: no Archive or Delete.
+  await page.locator(`[data-card-id="${id}"]`).click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'More', exact: true }).click()
+  const more = page.locator('[data-item-more-menu]')
+  await expect(more.getByRole('menuitem', { name: 'Discard', exact: true })).toBeVisible()
+  await expect(more.getByRole('menuitem', { name: 'Archive', exact: true })).toHaveCount(0)
+  await expect(more.getByRole('menuitem', { name: 'Delete', exact: true })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Close' }).click()
+
   const menu = await openCardMenu(page, id)
+  await expect(menu.getByRole('button', { name: 'Discard', exact: true })).toBeVisible()
+  await expect(menu.getByRole('button', { name: 'Archive', exact: true })).toHaveCount(0)
+  await expect(menu.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
   await menu.getByRole('button', { name: 'Discard', exact: true }).click()
   const confirm = page.locator('[data-confirm-dialog]')
   await expect(confirm).toBeVisible()

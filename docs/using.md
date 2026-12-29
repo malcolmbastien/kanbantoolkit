@@ -485,7 +485,8 @@ needs, and a card with no type simply starts with its title, with no empty band 
 would be. **More** at the top of the drawer opens a small anchored menu for
 **Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
 reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
-back to **More**. **Overview** opens with a compact **Details** summary — status and column,
+back to **More**. A discovery option offers only **Discard** (never **Archive** or **Delete**);
+discarding sends it to the board's Archive recorded as **Discarded** with any optional reason. **Overview** opens with a compact **Details** summary — status and column,
 priority, type for a card, parent, people and, when set, tags, target window, due date, external
 link and the creator — with **Expand** / **Collapse** replacing that summary with the full fields
 in place. When
@@ -613,10 +614,11 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
 
 - **Discovery** — the board's working discovery flow: **Ideas**, **Explore** and **Ready to commit**
   columns. New options start at the bottom of Ideas as type None; **Option** adds one. The view
-  wears a warm neutral dot-grid scratchpad canvas, a cool-tinted **Discovery Mode** bar explaining
-  that it shapes and validates ideas before Delivery, and dashed column frames; an over-limit
-  discovery column reads **Crowded** in a quiet violet nudge rather than Delivery's red
-  **Over WIP limit** breach, and its at-limit state stays neutral rather than amber.
+  wears a warm neutral dot-grid scratchpad canvas, a warm parchment **Discovery Mode** bar with a
+  warm-stone bottom stripe explaining that it shapes and validates ideas before Delivery, deeper
+  column washes/headers and dashed column frames; an over-limit discovery column wears the same
+  rose hazard-tape **Over WIP limit** breach as Delivery, and its at-limit state uses the same
+  amber **At limit** reading.
   Splits, WIP limits, policy, exit criteria and drags inside discovery behave like a cards flow,
   without Queue/Active marks. The Discovery sub-nav carries the same reading controls as Delivery —
   level of detail, **Connections**, **Activity**, **Filters** (narrowing discovery options and

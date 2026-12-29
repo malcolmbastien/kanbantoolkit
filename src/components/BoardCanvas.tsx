@@ -484,7 +484,6 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
         columns={stripColumns(lanes, flowId, { countOf: (laneId) => countInLane(laneId, ctx), collapsed: collapsedLanes })}
         scroller={pan.ref}
         paging={detail !== 'mini'}
-        discovery={discovery}
       />
       {lift && (
         <DragLayer

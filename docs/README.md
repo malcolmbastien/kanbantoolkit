@@ -72,6 +72,7 @@ the container is the install this project expects.
 | **[Collaboration](collaboration.md)** | how two people edit at once without losing a change |
 | **[Security and supply chain](security.md)** | what is protected and what is not, how it is verified, and how dependencies, Actions and the image are pinned, scanned and signed |
 | **[The public site](public-site.md)** | what the project's site says, and why each page exists |
+| **[Stage colour style guide](stage-colour-style-guide.md)** | the six stage families, light/dark tokens and accessibility rules behind the board colours |
 | **[Design tooling](design-tooling.md)** | the optional, pinned design skills and the `/home-alt/` study |
 
 ## If you are contributing

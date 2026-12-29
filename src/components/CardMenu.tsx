@@ -235,16 +235,20 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
     })
   }
 
+  const discardOnly = discoverySelection || !allComplete
   const requestArchive = () => {
-    const discard = !allComplete
+    const discard = discardOnly
     if (below.size === 0 && !discard) {
       archiveItems(itemIds)
       return
     }
     askConfirm({
       title: `${discard ? 'Discard' : 'Archive'} ${count} item${count === 1 ? '' : 's'}?`,
-      body:
-        below.size > 0
+      body: discoverySelection
+        ? below.size > 0
+          ? `This also discards ${below.size} item${below.size === 1 ? '' : 's'} below. Discarded options leave the discovery flow and are recorded as Discarded in the Archive.`
+          : 'It leaves the discovery flow and is recorded as Discarded in the Archive. Its history stays, and you can restore it from the Archive.'
+        : below.size > 0
           ? `This also files ${below.size} item${below.size === 1 ? '' : 's'} below. Finished work is archived; unfinished work is discarded.`
           : 'The work leaves the board as unfinished. Its history stays, and you can restore it from the Archive.',
       confirmLabel: discard ? 'Discard' : 'Archive',
@@ -908,26 +912,28 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           />
         )}
         <SheetItem
-          icon={icon(allComplete ? <Archive size={18} /> : <ArchiveX size={18} />)}
-          label={allComplete ? 'Archive' : 'Discard'}
+          icon={icon(discardOnly ? <ArchiveX size={18} /> : <Archive size={18} />)}
+          label={discardOnly ? 'Discard' : 'Archive'}
           onSelect={() => act(requestArchive)}
         />
-        <SheetItem
-          icon={<Trash2 size={18} />}
-          label="Delete"
-          danger
-          onSelect={() =>
-            act(() =>
-              askConfirm({
-                title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
-                body: "This can't be undone.",
-                confirmLabel: `Delete ${count}`,
-                danger: true,
-                onConfirm: () => useStore.getState().deleteItems(itemIds),
-              }),
-            )
-          }
-        />
+        {!discoverySelection && (
+          <SheetItem
+            icon={<Trash2 size={18} />}
+            label="Delete"
+            danger
+            onSelect={() =>
+              act(() =>
+                askConfirm({
+                  title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
+                  body: "This can't be undone.",
+                  confirmLabel: `Delete ${count}`,
+                  danger: true,
+                  onConfirm: () => useStore.getState().deleteItems(itemIds),
+                }),
+              )
+            }
+          />
+        )}
       </Sheet>
     )
   }
@@ -1081,35 +1087,39 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           className={ITEM}
           onClick={() => run(requestArchive)}
           title={
-            allComplete
-              ? 'Archive it as completed work'
-              : 'Archive the finished cards, discard the rest'
+            discoverySelection
+              ? 'Discard the option into the Archive as discarded, unfinished'
+              : allComplete
+                ? 'Archive it as completed work'
+                : 'Archive the finished cards, discard the rest'
           }
         >
           <span className="shrink-0 text-slate-600">
-            {allComplete ? <Archive size={13} /> : <ArchiveX size={13} />}
+            {discardOnly ? <ArchiveX size={13} /> : <Archive size={13} />}
           </span>
-          <span className="flex-1">{allComplete ? 'Archive' : 'Discard'}</span>
+          <span className="flex-1">{discardOnly ? 'Discard' : 'Archive'}</span>
         </button>
-        <button
-          className={cn(ITEM, 'text-rose-600 hover:bg-rose-50')}
-          onClick={() =>
-            run(() =>
-              askConfirm({
-                title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
-                body: "This can't be undone.",
-                confirmLabel: `Delete ${count}`,
-                danger: true,
-                onConfirm: () => useStore.getState().deleteItems(itemIds),
-              }),
-            )
-          }
-        >
-          <span className="shrink-0">
-            <Trash2 size={13} />
-          </span>
-          <span className="flex-1">Delete</span>
-        </button>
+        {!discoverySelection && (
+          <button
+            className={cn(ITEM, 'text-rose-600 hover:bg-rose-50')}
+            onClick={() =>
+              run(() =>
+                askConfirm({
+                  title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
+                  body: "This can't be undone.",
+                  confirmLabel: `Delete ${count}`,
+                  danger: true,
+                  onConfirm: () => useStore.getState().deleteItems(itemIds),
+                }),
+              )
+            }
+          >
+            <span className="shrink-0">
+              <Trash2 size={13} />
+            </span>
+            <span className="flex-1">Delete</span>
+          </button>
+        )}
       </div>
       {flyout()}
     </>

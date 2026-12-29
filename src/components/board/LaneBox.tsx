@@ -19,7 +19,7 @@ import { lateStartDay } from '@/domain/due'
 import { childrenOf, effectiveLaneKind, effectiveStage, isTopLevel, laneDepth, laneHoldsCards, subtreeIds, wipState } from '@/domain/lanes'
 import { matchesFilters, type CardFilters, type FilterDisplay } from '@/domain/filters'
 import { arrangeCards, type CardGrouping, type CardSort } from '@/domain/boardView'
-import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
+import { STAGE_ACCENT, STAGE_COLUMN, stageTint, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import type { Board, ExitCriterion, IssueType, Item, Lane, LaneKind, User } from '@/domain/types'
 import type { BoardModel } from '@/domain/boardModel'
@@ -143,55 +143,34 @@ export const ADD_FOOTER_BUTTON =
 
 /** A breached header: the board's own rose bar, its edge an inset ring so the tape runs edge to edge. */
 export const OVER_HEAD = cn(WIP_SURFACE.over.header, 'border-0 ring-1 ring-inset ring-rose-300')
-/** Discovery's crowded nudge: the same shelf in a soft violet wash rather than a rose alarm. */
-const DISCOVERY_CROWDED_HEAD = 'border-0 bg-violet-100/80 text-violet-950 ring-1 ring-inset ring-violet-300'
-const DISCOVERY_CROWDED_LANE = 'border-violet-300 bg-violet-50/40'
-const DISCOVERY_CROWDED_CELL = 'border border-dashed border-violet-300 bg-violet-50/40'
-const DISCOVERY_CROWDED_PILL = 'bg-surface text-violet-900 ring-1 ring-violet-300'
-const DISCOVERY_AT_PILL = 'bg-surface text-slate-700 ring-1 ring-slate-300'
-
 /**
  * The limit's own band along the header's top edge: the tape and the words for a breach, the
  * quiet rule and label for a column at its limit. One slim band either way, so a limited column's
  * header is no taller than its neighbours — the words belong to the band, not a strip beneath it.
+ * Discovery and Delivery use the same warning language and colours for both states.
  */
-export function WipBand({ wip, discovery = false, className }: { wip: 'at' | 'over'; discovery?: boolean; className?: string }) {
+export function WipBand({ wip, className }: { wip: 'at' | 'over'; className?: string }) {
   const over = wip === 'over'
-  const crowded = over && discovery
   return (
     <div
-      data-wip-stripe={over && !crowded ? 'over' : undefined}
-      data-wip-tone={crowded ? 'crowded' : undefined}
+      data-wip-stripe={over ? 'over' : undefined}
       className={cn(
         '-mx-1.5 flex h-3 shrink-0 items-stretch justify-center overflow-hidden rounded-t-md',
-        crowded
-          ? 'border-b border-violet-200/80 bg-violet-50/80'
-          : !over
-            ? discovery
-              ? 'border-b border-slate-200/80 bg-slate-50/80'
-              : cn('border-b', WIP_SURFACE.at.rule)
-            : '',
+        over ? '' : cn('border-b', WIP_SURFACE.at.rule),
         className,
       )}
-      style={over && !crowded ? { backgroundImage: WIP_SURFACE.over.hazard } : undefined}
+      style={over ? { backgroundImage: WIP_SURFACE.over.hazard } : undefined}
     >
       <span
         data-wip-label={wip}
         className={cn(
           'flex items-center gap-1 whitespace-nowrap px-1.5 text-micro leading-none',
-          crowded
-            ? 'font-medium text-violet-900'
-            : over
-              ? cn('font-bold uppercase tracking-[0.04em]', WIP_SURFACE.over.rule)
-              : discovery
-                ? 'font-medium text-slate-700'
-                : 'font-medium',
+          over ? cn('font-bold uppercase tracking-[0.04em]', WIP_SURFACE.over.rule) : 'font-medium',
         )}
       >
-        {/* A breach is said three ways, none of them colour alone: the tape, the icon, the words.
-            Discovery's crowded and at-limit states leave all three behind for a quiet note. */}
-        {over && !crowded && <AlertTriangle size={10} className="shrink-0 text-[#fde047]" aria-hidden />}
-        {crowded ? 'Crowded' : WIP_SURFACE[wip].label}
+        {/* A breach is said three ways, none of them colour alone: the tape, the icon, the words. */}
+        {over && <AlertTriangle size={10} className="shrink-0 text-[#fde047]" aria-hidden />}
+        {WIP_SURFACE[wip].label}
       </span>
     </div>
   )
@@ -649,21 +628,15 @@ export function LaneBox({
     const over = wip === 'over'
     const at = wip === 'at'
     const count = countInLane(lane.id)
-    const crowded = over && discovery
-    // Only a breach paints a solid bar; a stage header is a tint with dark text. Discovery's
-    // crowded state is a gentle violet nudge, never the rose breach treatment.
-    const darkHeader = !collapsed && over && !crowded
+    // Only a breach paints a solid bar; a stage header is a tint with dark text.
+    const darkHeader = !collapsed && over
     // A limit is an alarm, so at/over keeps its tinted pill; a top-level stage column wears its
     // stage tint and a white count; a nested cell keeps the quiet white count.
     const stageTone = Boolean(stage) && (top || !isLeafCell)
     const pill = over
-      ? crowded
-        ? DISCOVERY_CROWDED_PILL
-        : WIP_PILL.over
+      ? WIP_PILL.over
       : at
-        ? discovery
-          ? DISCOVERY_AT_PILL
-          : WIP_PILL.at
+        ? WIP_PILL.at
         : stageTone && stage
           ? STAGE_COLUMN[stage].count
           : undefined
@@ -672,21 +645,17 @@ export function LaneBox({
     // whatever its load.
     const ctlTone = darkHeader
       ? 'text-white/85 hover:bg-white/15 hover:text-white'
-      : crowded
-        ? 'text-violet-800 hover:bg-violet-200/60 hover:text-violet-950'
-        : stageTone && stage && !collapsed
-          ? STAGE_COLUMN[stage].fold
-          : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
-    const groupTone = darkHeader ? 'text-white/80' : crowded ? 'text-violet-800' : stageTone && stage ? STAGE_COLUMN[stage].fold.split(' ')[0] : 'text-slate-500'
+      : stageTone && stage && !collapsed
+        ? STAGE_COLUMN[stage].fold
+        : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
+    const groupTone = darkHeader ? 'text-white/80' : stageTone && stage ? STAGE_COLUMN[stage].fold.split(' ')[0] : 'text-slate-500'
     const infoTone = darkHeader
       ? 'text-white hover:bg-white/20'
-      : crowded
-        ? 'text-violet-800 hover:bg-violet-200/60 hover:text-violet-950'
-        : collapsed
-          ? 'text-slate-500 hover:bg-slate-200'
-          : stage
-            ? STAGE_COLUMN[stage].info
-            : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
+      : collapsed
+        ? 'text-slate-500 hover:bg-slate-200'
+        : stage
+          ? STAGE_COLUMN[stage].info
+          : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
     // A top-level column is in capitals one type step up; a cell of a split stays at micro in normal case.
     const titleType = top ? LANE_TITLE : LANE_SUBTITLE
     return (
@@ -695,7 +664,6 @@ export function LaneBox({
         data-lane-header
         data-lane-group={!isLeafCell ? '' : undefined}
         data-wip={wip ?? undefined}
-        data-wip-tone={crowded ? 'crowded' : undefined}
         data-stack={headStack.stack}
         className={cn(
           LANE_HEAD,
@@ -706,9 +674,7 @@ export function LaneBox({
               'border border-dashed border-slate-300 bg-slate-100/80 text-slate-500'
             : // Going over is the one state that repaints the shelf. At the limit keeps the stage
               // header and only adds the quiet band along its top.
-              crowded
-              ? DISCOVERY_CROWDED_HEAD
-              : over
+              over
                 ? OVER_HEAD
                 : stageTone && stage
                 ? STAGE_COLUMN[stage].header
@@ -722,7 +688,7 @@ export function LaneBox({
             breach, the quiet rule for a column at its limit. */}
         {/* At Mini on a handheld screen the tape would make this header taller than its
             neighbours: the solid rose, the mark beside the count and the count itself say it. */}
-        {wip && !collapsed && <WipBand wip={wip} discovery={discovery} className={mini ? 'handheld:hidden' : undefined} />}
+        {wip && !collapsed && <WipBand wip={wip} className={mini ? 'handheld:hidden' : undefined} />}
         {/* Name centred, the fold control pinned left; the count, the policy and the way to add
             work pinned right — one row, whatever the lane's depth and whether the edge controls
             are present at all. */}
@@ -795,15 +761,13 @@ export function LaneBox({
               )}
               title={
                 over
-                  ? crowded
-                    ? `Crowded — ${count} ${discovery ? 'option' : 'card'}${count === 1 ? '' : 's'}, limit ${lane.wipLimit}`
-                    : `Over its WIP limit — ${count} card${count === 1 ? '' : 's'}, limit ${lane.wipLimit}`
+                  ? `Over its WIP limit — ${count} ${discovery ? 'option' : 'card'}${count === 1 ? '' : 's'}, limit ${lane.wipLimit}`
                   : at
-                    ? `At its limit — ${count} of ${lane.wipLimit}; the next card would exceed it`
-                    : `${count} card${count === 1 ? '' : 's'}${lane.wipLimit !== undefined ? ` of ${lane.wipLimit}` : ''}`
+                    ? `At its limit — ${count} of ${lane.wipLimit}; the next ${discovery ? 'option' : 'card'} would exceed it`
+                    : `${count} ${discovery ? 'option' : 'card'}${count === 1 ? '' : 's'}${lane.wipLimit !== undefined ? ` of ${lane.wipLimit}` : ''}`
               }
             >
-              {over && mini && !crowded && <AlertTriangle size={10} data-wip-mark className="mr-0.5 hidden shrink-0 handheld:block" aria-hidden />}
+              {over && mini && <AlertTriangle size={10} data-wip-mark className="mr-0.5 hidden shrink-0 handheld:block" aria-hidden />}
               {count}
               {lane.wipLimit !== undefined ? `/${lane.wipLimit}` : ''}
             </span>
@@ -879,12 +843,12 @@ export function LaneBox({
   // accent, so a folded lane is identifiable from across the board without being read — the point
   // of folding it rather than deleting it: it is still there, and still this lane.
   if (collapsed) {
-    const crowded = wip === 'over' && discovery
-    const accent = wip === 'over' ? (crowded ? '#7c3aed' : '#e11d48') : stage ? STAGE_ACCENT[stage] : undefined
+    const accent = wip === 'over' ? '#e11d48' : stage ? STAGE_ACCENT[stage] : undefined
     const count = countInLane(lane.id)
+    const accentTint = wip === 'over' ? tintOn(accent!, 0.18) : stage ? stageTint(stage, 0.18) : undefined
     const accentStyle = accent
       ? {
-          backgroundColor: tintOn(accent, 0.18),
+          backgroundColor: accentTint,
           // Longhands, not the `borderColor` shorthand: mixing a shorthand here with the
           // column's longhand top accent makes React drop the colour when the rail expands.
           borderTopColor: accent,
@@ -895,20 +859,18 @@ export function LaneBox({
       : undefined
     const stripButton = cn(
       'tap grid h-7 w-7 shrink-0 place-items-center rounded-md transition',
-      crowded ? 'text-violet-700 hover:bg-violet-100' : wip === 'over' ? 'text-rose-700 hover:bg-rose-100' : 'text-slate-700 hover:bg-surface/70',
+      wip === 'over' ? 'text-rose-700 hover:bg-rose-100' : 'text-slate-700 hover:bg-surface/70',
     )
     const countPill = cn(
       'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-micro font-bold tabular-nums',
-      crowded ? DISCOVERY_CROWDED_PILL : wip === 'over' ? WIP_PILL.over : wip === 'at' ? (discovery ? DISCOVERY_AT_PILL : WIP_PILL.at) : 'bg-surface/80 text-slate-700 ring-1 ring-slate-300/70',
+      wip === 'over' ? WIP_PILL.over : wip === 'at' ? WIP_PILL.at : 'bg-surface/80 text-slate-700 ring-1 ring-slate-300/70',
     )
-    const countTitle = `${count} card${count === 1 ? '' : 's'}${
-      crowded
-        ? ', crowded against a soft limit'
-        : wip === 'over'
-          ? ', over its limit'
-          : wip === 'at'
-            ? `, at its limit of ${lane.wipLimit}; the next card would exceed it`
-            : ''
+    const countTitle = `${count} ${discovery ? 'option' : 'card'}${count === 1 ? '' : 's'}${
+      wip === 'over'
+        ? ', over its limit'
+        : wip === 'at'
+          ? `, at its limit of ${lane.wipLimit}; the next ${discovery ? 'option' : 'card'} would exceed it`
+          : ''
     }`
     if (parentOrientation === 'columns') {
       return (
@@ -921,8 +883,7 @@ export function LaneBox({
           data-column-id={isColumn ? lane.id : undefined}
           className={cn(
             'flex h-full min-h-0 w-full flex-col items-center gap-2 overflow-hidden rounded-lg border border-slate-300 py-2',
-            ctx.discovery && 'border-dashed',
-            crowded && 'border-violet-300',
+            ctx.discovery && wip !== 'over' && 'border-dashed',
           )}
           style={accentStyle}
         >
@@ -936,7 +897,7 @@ export function LaneBox({
             <span
               className={cn(
                 'rotate-180 whitespace-nowrap text-meta font-semibold uppercase tracking-wide [writing-mode:vertical-rl]',
-                crowded ? 'text-violet-800' : wip === 'over' ? 'text-rose-800' : 'text-slate-600',
+                wip === 'over' ? 'text-rose-800' : 'text-slate-600',
               )}
             >
               {lane.name}
@@ -952,8 +913,7 @@ export function LaneBox({
         aria-expanded={false}
         className={cn(
           'm-1.5 flex min-h-lane-head items-center gap-2 overflow-hidden rounded-lg border border-slate-300 px-2 py-1',
-          ctx.discovery && 'border-dashed',
-          crowded && 'border-violet-300',
+          ctx.discovery && wip !== 'over' && 'border-dashed',
         )}
         style={accentStyle}
       >
@@ -964,7 +924,7 @@ export function LaneBox({
           <span
             className={cn(
               'truncate text-meta font-semibold uppercase tracking-wide',
-              crowded ? 'text-violet-800' : wip === 'over' ? 'text-rose-800' : 'text-slate-600',
+              wip === 'over' ? 'text-rose-800' : 'text-slate-600',
             )}
           >
             {lane.name}
@@ -1020,9 +980,9 @@ export function LaneBox({
           // header in the stage colour. A nested cell sits on its section's tint and needs no
           // frame; the air beside it is enough. Only a breach repaints the column.
           top && cn('overflow-hidden rounded-xl border', FRAME_CLIP),
-          top && (wip === 'over' ? (discovery ? DISCOVERY_CROWDED_LANE : WIP_SURFACE.over.lane) : stage ? STAGE_COLUMN[stage].surface : 'border-slate-300/80 bg-slate-100'),
-          top && discovery && 'border-dashed',
-          !top && wip === 'over' ? (discovery ? DISCOVERY_CROWDED_CELL : WIP_SURFACE.over.cell) : '',
+          top && (wip === 'over' ? WIP_SURFACE.over.lane : stage ? STAGE_COLUMN[stage].surface : 'border-slate-300/80 bg-slate-100'),
+          top && discovery && wip !== 'over' && 'border-dashed',
+          !top && wip === 'over' ? WIP_SURFACE.over.cell : '',
         )}
       >
         {/* The root of the cards workflow is the board's whole flow, not a lane: its name is
@@ -1181,9 +1141,9 @@ export function LaneBox({
         // header in the stage colour. A nested cell sits on its section's tint and needs none of
         // the frame; the air beside it is enough. Only a breach repaints the column.
         top && 'overflow-hidden rounded-xl border',
-        top && (wip === 'over' ? (ctx.discovery ? DISCOVERY_CROWDED_LANE : WIP_SURFACE.over.lane) : stage ? STAGE_COLUMN[stage].surface : 'border-slate-300/80 bg-slate-100'),
-        top && ctx.discovery && 'border-dashed',
-        !top && wip === 'over' ? (ctx.discovery ? DISCOVERY_CROWDED_CELL : WIP_SURFACE.over.cell) : '',
+        top && (wip === 'over' ? WIP_SURFACE.over.lane : stage ? STAGE_COLUMN[stage].surface : 'border-slate-300/80 bg-slate-100'),
+        top && ctx.discovery && wip !== 'over' && 'border-dashed',
+        !top && wip === 'over' ? WIP_SURFACE.over.cell : '',
       )}
     >
       {!hideHeader && header(true)}

@@ -336,6 +336,14 @@ export function BulkActions() {
   // The selection's board is the one it is drawn on, or the source board behind a linked band.
   const placedOn = (id: string) => multiSelect.every((itemId) => placements.some((p) => p.itemId === itemId && p.boardId === id))
   const boardId = placedOn(currentBoardId) ? currentBoardId : boards.find((b) => placedOn(b.id))?.id ?? currentBoardId
+  const discoverySelection =
+    multiSelect.length > 0 &&
+    multiSelect.every((id) => {
+      const placement = placements.find((p) => p.itemId === id && p.boardId === boardId)
+      const lane = placement ? lanes.find((l) => l.id === placement.laneId) : undefined
+      const flow = lane ? flows.find((f) => f.id === lane.flowId) : undefined
+      return flow?.kind === 'discovery'
+    })
   const leaves = cardsFlows(flows, boardId).flatMap((flow) => leafLanes(lanes, flow.id))
   // The boards this one can hand work to, each labelled with the cell it would land in — the
   // destination is not a mystery to be discovered after the move.
@@ -350,6 +358,7 @@ export function BulkActions() {
   // never promises an archive it would not deliver.
   const allComplete =
     count > 0 && multiSelect.every((id) => isComplete(id, { items, edges, links, placements, lanes }))
+  const discardOnly = discoverySelection || !allComplete
   const selectedItems = items.filter((item) => multiSelect.includes(item.id))
   const sharedTypeId =
     selectedItems.length > 0 && selectedItems.every((item) => item.typeId === selectedItems[0].typeId)
@@ -375,15 +384,18 @@ export function BulkActions() {
     }
   }
   const requestArchive = () => {
-    const discard = !allComplete
+    const discard = discardOnly
     if (below.size === 0 && !discard) {
       archiveItems(multiSelect)
       return
     }
     askConfirm({
       title: `${discard ? 'Discard' : 'Archive'} ${count} item${count === 1 ? '' : 's'}?`,
-      body:
-        below.size > 0
+      body: discoverySelection
+        ? below.size > 0
+          ? `This also discards ${below.size} item${below.size === 1 ? '' : 's'} below. Discarded options leave the discovery flow and are recorded as Discarded in the Archive.`
+          : 'They leave the discovery flow and are recorded as Discarded in the Archive. Their history stays, and you can restore them from the Archive.'
+        : below.size > 0
           ? `This also files ${below.size} item${below.size === 1 ? '' : 's'} below. Finished work is archived; unfinished work is discarded.`
           : 'The work leaves the board as unfinished. Its history stays, and you can restore it from the Archive.',
       confirmLabel: discard ? 'Discard' : 'Archive',
@@ -858,31 +870,35 @@ export function BulkActions() {
         onClick={() => file(requestArchive)}
         className={SECONDARY_CLS}
         title={
-          allComplete
-            ? 'Archive the selected cards as completed work (with their children)'
-            : 'Discard the selected cards (with their children) — the ones that are done are archived instead'
+          discoverySelection
+            ? 'Discard the selected options into the Archive as discarded, unfinished'
+            : discardOnly
+              ? 'Discard the selected cards (with their children) — the ones that are done are archived instead'
+              : 'Archive the selected cards as completed work (with their children)'
         }
       >
-        {allComplete ? <Archive size={13} /> : <ArchiveX size={13} />} {allComplete ? 'Archive' : 'Discard'}
+        {discardOnly ? <ArchiveX size={13} /> : <Archive size={13} />} {discardOnly ? 'Discard' : 'Archive'}
       </button>
-      <button
-        disabled={Boolean(held)}
-        onClick={() =>
-          file(() =>
-            askConfirm({
-              title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
-              body: "This can't be undone.",
-              confirmLabel: `Delete ${count}`,
-              danger: true,
-              onConfirm: () => deleteItems(multiSelect),
-            }),
-          )
-        }
-        className={DANGER_CLS}
-        title="Delete the selected cards permanently"
-      >
-        <Trash2 size={13} /> Delete
-      </button>
+      {!discoverySelection && (
+        <button
+          disabled={Boolean(held)}
+          onClick={() =>
+            file(() =>
+              askConfirm({
+                title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
+                body: "This can't be undone.",
+                confirmLabel: `Delete ${count}`,
+                danger: true,
+                onConfirm: () => deleteItems(multiSelect),
+              }),
+            )
+          }
+          className={DANGER_CLS}
+          title="Delete the selected cards permanently"
+        >
+          <Trash2 size={13} /> Delete
+        </button>
+      )}
     </>
   )
 

@@ -127,7 +127,7 @@ export function CardPeople({
 export function DoneStamp() {
   return (
     <span
-      className={cn('inline-flex shrink-0 select-none items-center gap-1 rounded-full bg-emerald-100 px-2 text-micro font-bold text-emerald-800 ring-1 ring-emerald-200', FOOT_CHIP)}
+      className={cn('inline-flex shrink-0 select-none items-center gap-1 rounded-full bg-emerald-100 px-1.5 text-micro font-bold text-emerald-800 ring-1 ring-emerald-200', FOOT_CHIP)}
       title="Everything below this is finished"
     >
       <Check size={11} strokeWidth={3} /> Done
@@ -190,6 +190,7 @@ export function CardHeader({
   selected = false,
   attrs,
   size = 'full',
+  tight = false,
 }: {
   label?: string
   color?: string
@@ -202,6 +203,8 @@ export function CardHeader({
   attrs?: Record<string, string>
   /** Summary's strip is tighter than Full's; the cap stays the same. */
   size?: 'full' | 'summary'
+  /** The Full card's dense spacing: 4px inset and a 26px strip instead of 6px and 28px. */
+  tight?: boolean
 }) {
   if (!label && !right) return null
   const tokens = label && color ? cardTypeColors(color) : null
@@ -226,8 +229,12 @@ export function CardHeader({
       <div
         data-card-type-strip={tokens ? '' : undefined}
         className={cn(
-          'flex w-full items-center gap-2 px-1.5',
-          size === 'summary' ? 'min-h-[24px] py-0' : 'min-h-[28px] py-0.5',
+          'flex w-full items-center',
+          size === 'summary'
+            ? 'min-h-[24px] gap-2 px-1.5 py-0'
+            : tight
+              ? 'min-h-[26px] gap-1.5 px-1.5 py-0'
+              : 'min-h-[28px] gap-2 px-1.5 py-0.5',
           tokens ? 'justify-between border-b' : 'justify-end',
           blockedTint && 'border-rose-200 bg-rose-100',
         )}
@@ -242,7 +249,7 @@ export function CardHeader({
       >
         {label && tokens ? (
           <span
-            className="flex min-w-0 items-center gap-1.5"
+            className={cn('flex min-w-0 items-center', tight ? 'gap-1' : 'gap-1.5')}
             title={`${role}: ${label}`}
             aria-label={`${role}: ${label}`}
           >
@@ -266,7 +273,7 @@ export function CardHeader({
           </span>
         ) : null}
         {right && (
-          <span data-card-header-actions className="flex shrink-0 items-center gap-1.5">
+          <span data-card-header-actions className={cn('flex shrink-0 items-center', tight ? 'gap-1' : 'gap-1.5')}>
             {right}
           </span>
         )}
@@ -365,7 +372,7 @@ export function TagChips({ tags }: { tags?: Tag[] }) {
         return (
           <span
             key={t.id}
-            className="inline-flex shrink-0 select-none items-center gap-1 rounded-full border px-1.5 text-micro font-medium leading-4"
+            className="inline-flex shrink-0 select-none items-center gap-1 rounded-full border px-1 text-micro font-medium leading-4"
             style={{ backgroundColor: chip.background, color: chip.color, borderColor: tintOn(t.color, 0.32) }}
             title={`Tag: ${t.name}`}
           >
@@ -405,7 +412,7 @@ export function CriterionSource({ laneId, laneName }: { laneId: string; laneName
     <span
       data-criterion-source={laneId}
       title={`Applied by ${name}`}
-      className="mt-px max-w-[48%] shrink-0 select-none truncate rounded-md bg-slate-100 px-1.5 py-px text-micro font-medium leading-4 text-slate-600 ring-1 ring-slate-200"
+      className="mt-px max-w-[48%] shrink-0 select-none truncate rounded-md bg-slate-100 px-1 py-px text-micro font-medium leading-4 text-slate-600 ring-1 ring-slate-200"
     >
       via {name}
     </span>
@@ -442,24 +449,24 @@ export function ExitCriteriaChecklist({
       data-exit-criteria={complete ? 'done' : 'open'}
       title={title}
       className={cn(
-        'border-t px-1.5 pb-1 pt-1',
+        'border-t px-1.5 pb-0.5 pt-0.5',
         blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
         className,
       )}
     >
-      <div className="flex items-center gap-1.5 text-micro font-semibold">
+      <div className="flex items-center gap-1 text-micro font-semibold">
         <ClipboardCheck size={12} className={cn('shrink-0', complete ? 'text-emerald-700' : 'text-amber-700')} aria-hidden />
         <span className={complete ? 'text-emerald-800' : 'text-amber-900'}>Exit criteria</span>
         <span
           className={cn(
-            'ml-auto rounded px-1.5 py-px tabular-nums ring-1',
+            'ml-auto rounded px-1 py-px tabular-nums ring-1',
             complete ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-amber-50 text-amber-900 ring-amber-200',
           )}
         >
           {progress.done}/{progress.total}
         </span>
       </div>
-      <ul className="mt-0.5 space-y-0.5">
+      <ul className="mt-px space-y-px">
         {criteria.map((criterion) => (
           <li key={criterion.id}>
             <button
@@ -482,7 +489,7 @@ export function ExitCriteriaChecklist({
               onPointerDown={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
               className={cn(
-                'flex w-full items-start gap-1.5 rounded-md px-1 py-px text-left text-meta leading-snug transition pointer-coarse:min-h-6',
+                'flex w-full items-start gap-1 rounded-md px-1 py-px text-left text-meta leading-snug transition pointer-coarse:min-h-6',
                 onToggle ? (blocked ? 'hover:bg-rose-100' : 'hover:bg-slate-50') : 'cursor-default',
               )}
             >
@@ -522,7 +529,7 @@ export function ExternalLinkChip({ item, disabled = false }: { item: Item; disab
       <span
         title={label}
         className={cn(
-          'flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1.5 text-micro font-semibold text-slate-600 ring-1 ring-slate-200',
+          'flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1 text-micro font-semibold text-slate-600 ring-1 ring-slate-200',
           FOOT_CHIP,
         )}
       >
@@ -543,7 +550,7 @@ export function ExternalLinkChip({ item, disabled = false }: { item: Item; disab
       // The chip is as low as the foot's other chips; the `after:` box is what a pointer presses,
       // and it keeps the link a 24px target inside the band's own padding.
       className={cn(
-        'relative flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1.5 text-micro font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50',
+        'relative flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1 text-micro font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50',
         'after:absolute after:inset-x-0 after:-inset-y-[3px]',
         FOOT_CHIP,
       )}
@@ -569,7 +576,7 @@ export function ChecklistPill({
   return (
     <span
       className={cn(
-        'flex shrink-0 items-center gap-1 rounded-md bg-surface px-1.5 text-micro text-slate-600 ring-1 ring-slate-200',
+        'flex shrink-0 items-center gap-1 rounded-md bg-surface px-1 text-micro text-slate-600 ring-1 ring-slate-200',
         className,
       )}
       title={`Sub-tasks: ${done} of ${total} done`}

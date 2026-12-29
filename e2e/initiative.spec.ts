@@ -202,6 +202,21 @@ test('an initiative card wears its own bottom-stack identity, cards count and li
   await expect(card.locator('[data-stage-progress]')).toBeVisible()
   await expect(card.locator('[title^="Rolls up to"]')).toBeVisible()
   await expect(card.locator('[data-initiative-folder-edge]')).toHaveCount(0)
+
+  // At Summary the title sits apart from the Initiative label and the footer keeps a compact band.
+  await page.getByRole('radio', { name: 'Summary' }).click()
+  await expect(card).toHaveAttribute('data-card-detail', 'summary')
+  const summaryGap = await card.evaluate((el) => {
+    const header = el.querySelector('[data-card-initiative-header]')!
+    const title = header.nextElementSibling as HTMLElement
+    return Math.round(title.getBoundingClientRect().top - header.getBoundingClientRect().bottom)
+  })
+  expect(summaryGap, 'the Summary initiative title clears its label').toBeGreaterThanOrEqual(4)
+  const summaryFooter = await card.locator('[data-card-footer]').evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { top: style.paddingTop, bottom: style.paddingBottom }
+  })
+  expect(summaryFooter).toEqual({ top: '4px', bottom: '4px' })
 })
 
 test('hovering a child pip reads the child without opening it', async ({ page }) => {

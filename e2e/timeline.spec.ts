@@ -810,7 +810,7 @@ test('timeline stage colours match the board columns', async ({ page }) => {
     document.body.append(probe)
     const classes = {
       committed: 'bg-blue-200',
-      inProgress: 'bg-violet-200',
+      inProgress: 'bg-orange-200',
       done: 'bg-emerald-200',
     } as const
     const out: Record<string, string> = {}

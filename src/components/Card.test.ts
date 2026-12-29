@@ -251,6 +251,17 @@ describe('card face — selection', () => {
     expect(plain).not.toContain('data-card-selected-wash')
     expect(plain).not.toContain('border-indigo-600')
   })
+
+  it('rounds the selection wash to the selected card’s own corners', () => {
+    const wash = (html: string) => html.slice(html.indexOf('data-card-selected-wash'), html.indexOf('data-card-selected-wash') + 500)
+    // Full card: 1px border inside rounded-lg → 7px. Wide initiative: rounded-xl → 11px.
+    expect(wash(draw({ selected: true }))).toContain('rounded-[7px]')
+    const wideStages = { total: 2, committed: 1, inProgress: 1, done: 0 }
+    expect(wash(draw({ selected: true, wide: true, summary: { ...summary, rollupStages: wideStages, rollupPercent: 0 } }))).toContain('rounded-[11px]')
+    expect(wash(draw({ selected: true, detail: 'summary', wide: true }))).toContain('rounded-[11px]')
+    expect(wash(draw({ selected: true, detail: 'compact' }))).toContain('rounded-[5px]')
+    expect(wash(draw({ selected: true, detail: 'mini' }))).toContain('rounded-[4px]')
+  })
 })
 
 describe('card face — Summary foot', () => {
@@ -300,6 +311,12 @@ describe('card face — horizontal inset', () => {
     const compact = draw({ detail: 'compact', type: { ...type, id: 't-none', name: 'None' } })
     expect(compact).toContain('pl-1.5')
     expect(compact).not.toContain('pl-2')
+  })
+
+  it('spaces a Summary initiative title below its label and gives its footer a compact row', () => {
+    const summaryHtml = draw({ detail: 'summary', wide: true, item: item({ dueDate: '2031-03-12' }) })
+    expect(summaryHtml).toMatch(/mt-1[^>]*>A card</)
+    expect(summaryHtml).toMatch(/data-card-footer[^>]*py-1(?!\.5)/)
   })
 })
 

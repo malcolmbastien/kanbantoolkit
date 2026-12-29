@@ -696,6 +696,10 @@ export function ItemPanel({ itemId }: Props) {
   }, [movesByItem, placements, boardId, items, issueTypes, metricsFlowId, metricsTypeId, lanes, flowWindow, now])
 
   if (!item) return null
+  const optionPlacement = placements.find((placement) => placement.itemId === item.id && placement.boardId === boardId)
+  const optionLane = optionPlacement ? lanes.find((lane) => lane.id === optionPlacement.laneId) : undefined
+  const optionFlow = optionLane ? flows.find((flow) => flow.id === optionLane.flowId) : undefined
+  const isDiscoveryOption = optionFlow?.kind === 'discovery'
 
   const editTargetDate = (field: 'targetStartDate' | 'targetEndDate', value: string) => {
     const next = value || undefined
@@ -727,15 +731,18 @@ export function ItemPanel({ itemId }: Props) {
   // verdict, and this is where the person can say why.
   const requestArchive = () => {
     const below = descendants(item.id, graph)
-    const discard = !complete
+    const discard = isDiscoveryOption || !complete
     if (below.length === 0 && !discard) {
       archiveItem(item.id)
       return
     }
     askConfirm({
       title: `${discard ? 'Discard' : 'Archive'} “${item.title}”?`,
-      body:
-        below.length > 0
+      body: isDiscoveryOption
+        ? below.length > 0
+          ? `This also discards ${below.length} item${below.length === 1 ? '' : 's'} below it. Discarded options leave the discovery flow and are recorded as Discarded in the Archive.`
+          : 'It leaves the discovery flow and is recorded as Discarded in the Archive. Its history stays, and you can restore it from the Archive.'
+        : below.length > 0
           ? `This also files ${below.length} item${below.length === 1 ? '' : 's'} below it. Finished work is archived; unfinished work is discarded.`
           : 'It leaves the board as unfinished. Its history stays, and you can restore it from the Archive.',
       confirmLabel: discard ? 'Discard' : 'Archive',
@@ -1752,9 +1759,6 @@ export function ItemPanel({ itemId }: Props) {
   ) : null
 
   const moreActions: CardAction[] = []
-  const optionPlacement = placements.find((placement) => placement.itemId === item.id && placement.boardId === boardId)
-  const optionLane = optionPlacement ? lanes.find((lane) => lane.id === optionPlacement.laneId) : undefined
-  const optionFlow = optionLane ? flows.find((flow) => flow.id === optionLane.flowId) : undefined
   const canCommit =
     !archived &&
     !offOwnBoard &&
@@ -1796,7 +1800,7 @@ export function ItemPanel({ itemId }: Props) {
       warning: true,
       onSelect: () => unarchiveItem(item.id),
     })
-  } else if (complete) {
+  } else if (complete && !isDiscoveryOption) {
     moreActions.push({
       key: 'archive',
       label: 'Archive',
@@ -1809,24 +1813,28 @@ export function ItemPanel({ itemId }: Props) {
       key: 'discard',
       label: 'Discard',
       icon: <ArchiveX size={13} aria-hidden />,
-      title: 'Archive this item and everything under it as discarded, unfinished',
+      title: isDiscoveryOption
+        ? 'Discard this option into the Archive as discarded, unfinished'
+        : 'Archive this item and everything under it as discarded, unfinished',
       onSelect: requestArchive,
     })
   }
-  moreActions.push({
-    key: 'delete',
-    label: 'Delete',
-    icon: <Trash2 size={13} aria-hidden />,
-    danger: true,
-    onSelect: () =>
-      askConfirm({
-        title: `Delete "${item.title}"?`,
-        body: "Nothing is kept. Its children lose their parent, and its links and attribution go with it.",
-        confirmLabel: 'Delete card',
-        danger: true,
-        onConfirm: () => deleteItem(item.id),
-      }),
-  })
+  if (!isDiscoveryOption) {
+    moreActions.push({
+      key: 'delete',
+      label: 'Delete',
+      icon: <Trash2 size={13} aria-hidden />,
+      danger: true,
+      onSelect: () =>
+        askConfirm({
+          title: `Delete "${item.title}"?`,
+          body: "Nothing is kept. Its children lose their parent, and its links and attribution go with it.",
+          confirmLabel: 'Delete card',
+          danger: true,
+          onConfirm: () => deleteItem(item.id),
+        }),
+    })
+  }
   const moreNote =
     !typeIsFixed && !canDuplicate
       ? duplicateReason

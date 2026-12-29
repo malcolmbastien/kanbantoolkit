@@ -151,13 +151,13 @@ The End-to-end view SHALL compose the board's own discovery stages, commitment g
 
 ### Requirement: Archive accepts discarded discovery work
 
-An option in any discovery stage SHALL be discardable with an optional reason. Discarding SHALL remove it from the live Discovery and End-to-end views, record it in the board's Archive as **Discarded** — never **Completed** — and allow it to be restored to its previous discovery cell. The Archive SHALL list discarded discovery options beside filed delivery work.
+The only file-away action on an option in any discovery stage SHALL be **Discard** — never **Archive** or **Delete**. Discarding SHALL ask for an optional reason, remove it from the live Discovery and End-to-end views, record it in the board's Archive as **Discarded** — never **Completed** — and allow it to be restored to its previous discovery cell. The Archive SHALL list discarded options beside filed delivery work.
 
 #### Scenario: Abandoning an option
 
 - **WHEN** a person discards an option in Explore with a reason
-- **THEN** it leaves the live discovery flow
-- **AND** the board Archive lists it as Discarded with the reason in its history
+- **THEN** it leaves the live discovery flow and is recorded as Discarded in the Archive with the reason
+- **AND** the card menu and drawer offer Discard only, with no Archive or Delete action
 
 #### Scenario: Restoring an abandoned option
 
@@ -171,17 +171,12 @@ An option in any discovery stage SHALL be discardable with an optional reason. D
 
 ### Requirement: Discovery wears its own exploratory surface
 
-The Discovery view SHALL wear a warm dot-grid scratchpad canvas, an amber **Discovery Mode**
-sub-header with the note **shape and validate ideas before committing to Delivery**, and dashed
-top-level column frames, while Delivery stays flat and solid-framed. An
-over-limit Discovery column SHALL read **Crowded** in amber without rose tape or an alarm icon.
-Ready to commit SHALL offer a **Send to Delivery →** action committing one ready option or listing
-several before the destination picker.
+The Discovery view SHALL wear a warm dot-grid scratchpad canvas, a warm parchment **Discovery Mode** sub-nav bar with a 2px warm-stone bottom stripe and warm ink, its helper note **shape and validate ideas before committing to Delivery**, and dashed column frames; Delivery stays flat and solid-framed. Discovery SHALL use the standard rose **Over WIP limit** hazard and amber **At limit** WIP readings. Ready to commit SHALL offer **Send to Delivery →** to commit one option or list several.
 
 #### Scenario: Entering Discovery
 
 - **WHEN** a person opens a Team or Program board's Discovery view
-- **THEN** the canvas is warm and dotted, the mode bar carries the helper note and the column frames are dashed
+- **THEN** the canvas is warm and dotted, the sub-nav bar is warm parchment with a stone stripe and helper note, and the column frames are dashed
 - **AND** Ready to commit shows **Send to Delivery →**
 
 #### Scenario: Sending an option
@@ -189,6 +184,21 @@ several before the destination picker.
 - **WHEN** a ready option is sent with **Send to Delivery →**
 - **THEN** it opens the destination picker (or commits to the single destination)
 - **AND** Delivery is unchanged except for the committed work
+
+### Requirement: Discovery columns contrast with the warm canvas
+
+In the light theme, Discovery columns SHALL use deeper surfaces (#e9edf3 Ideas, #f8f1c7 Explore, #f8e4fb Ready to commit), 300-step headers (#cbd5e1, #fde047, #f0abfc) and 400/500-step dashed borders (#94a3b8, #eab308, #d946ef) against the warm #f4f2ed canvas. Header ink and controls SHALL meet the contrast floor. Delivery columns and the dark theme SHALL stay unchanged.
+
+#### Scenario: Discovery columns on warm paper
+
+- **WHEN** a Discovery board is drawn in the light theme
+- **THEN** its three columns use the deeper fills, darker headers and stronger dashed borders
+- **AND** white cards, stage accents and Delivery columns keep their existing colours
+
+#### Scenario: Dark Discovery columns
+
+- **WHEN** a Discovery board is drawn in the dark theme
+- **THEN** its columns keep their previous dark surfaces, headers and borders
 
 ### Requirement: Discovery offers the board's reading controls
 

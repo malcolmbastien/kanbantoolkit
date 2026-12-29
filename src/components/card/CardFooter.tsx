@@ -40,9 +40,9 @@ export function CardFooter({
   return (
     <div
       data-card-footer
-      className={cn('mt-auto flex items-center justify-between gap-2 border-t px-1.5 pb-1 pt-1', footerSurface(blocked))}
+      className={cn('mt-auto flex items-center justify-between gap-1.5 border-t px-1.5 py-0.5', footerSurface(blocked))}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         {!split && <TagChips tags={tags} />}
         {!split && hasChecklist && (
           <ChecklistPill done={checklistDone} total={checklistTotal} pct={checklistPct} className={FOOT_CHIP} />
@@ -50,7 +50,7 @@ export function CardFooter({
         <DueChip item={item} complete={complete} className={FOOT_CHIP} />
         {aged && ageDays !== undefined && (
           <span
-            className={cn('flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-1.5 text-micro font-semibold text-amber-700 ring-1 ring-amber-200', FOOT_CHIP)}
+            className={cn('flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-1 text-micro font-semibold text-amber-700 ring-1 ring-amber-200', FOOT_CHIP)}
             title={`${ageDays} days in this lane`}
           >
             <Clock size={11} /> {ageDays}d in lane
@@ -59,7 +59,7 @@ export function CardFooter({
         {done && <DoneStamp />}
       </div>
       {(hasExternalLink(item) || assignees.length > 0) && (
-        <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1.5">
+        <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1">
           <ExternalLinkChip item={item} />
           <CardPeople people={assignees} />
         </div>

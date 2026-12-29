@@ -171,7 +171,7 @@ test('a card mention chip shows its card mark and follows the target’s current
   }
   await expect(chips.nth(0).locator('[data-card-ref-title]')).toHaveText('Payment retries on soft decline')
   await expect(chips.nth(0).locator('[data-card-ref-status]')).toHaveText('In Progress')
-  await expect(chips.nth(0).locator('[data-card-ref-status]')).toHaveClass(/bg-violet-100/)
+  await expect(chips.nth(0).locator('[data-card-ref-status]')).toHaveClass(/bg-orange-100/)
   await expect(chips.nth(1).locator('[data-card-ref-title]')).toHaveText('Migrate invoice numbering')
   await expect(chips.nth(1).locator('[data-card-ref-status]')).toHaveText('Committed')
   await expect(chips.nth(1).locator('[data-card-ref-status]')).toHaveClass(/bg-blue-100/)

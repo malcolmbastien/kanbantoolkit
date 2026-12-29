@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CONTRAST_FLOOR, DARK_SURFACE, chipColors, contrastRatio, softChipColors, softChipColorsHex, TAG_PALETTE, themed, tintOn, tintOnHex } from './colors'
+import { CONTRAST_FLOOR, DARK_SURFACE, STAGE_COLOR, chipColors, contrastRatio, softChipColors, softChipColorsHex, TAG_PALETTE, themed, tintOn, tintOnHex } from './colors'
 import darkCss from '../dark.css?raw'
 import { cn } from './utils'
 import { createFixture } from '../domain/fixture'
@@ -120,17 +120,75 @@ describe('legibility', () => {
     }
     const surface = token('surface')
     const ground = token('ground')
-    // The dark theme's column surfaces, in the same classes the board draws: Schedule uses
-    // slate-100/60, Not Started blue-50/50, In Progress violet-50/40 and Done emerald-50/40.
+    // The dark theme's column surfaces, in the same classes the board draws: Ideas slate-50/60,
+
+    // Explore yellow-50/60, Ready to commit fuchsia-50/60, Committed blue-50/50, In Progress
+    // orange-50/50 and Done emerald-50/40.
     const columns = [
-      ['Backlog', blend(token('slate-100'), ground, 0.6)],
-      ['Not Started', blend(token('blue-50'), ground, 0.5)],
-      ['In Progress', blend(token('violet-50'), ground, 0.4)],
+      ['Ideas', blend(token('slate-50'), ground, 0.6)],
+      ['Explore', blend(token('yellow-50'), ground, 0.6)],
+      ['Ready to commit', blend(token('fuchsia-50'), ground, 0.6)],
+      ['Committed', blend(token('blue-50'), ground, 0.5)],
+      ['In Progress', blend(token('orange-50'), ground, 0.5)],
       ['Done', blend(token('emerald-50'), ground, 0.4)],
     ] as const
     expect(contrastRatio(surface, ground), 'card over the dark ground').toBeGreaterThanOrEqual(1.3)
     for (const [stage, column] of columns) {
       expect(contrastRatio(surface, column), `card over the ${stage} column`).toBeGreaterThanOrEqual(1.2)
+    }
+  })
+
+  it('keeps the darker Discovery column headers and controls readable on warm paper', () => {
+    const pairs: Array<[string, string, string]> = [
+      ['Ideas header ink', '#0f172a', '#cbd5e1'],
+      ['Ideas fold ink', '#1e293b', '#cbd5e1'],
+      ['Ideas info ink', '#334155', '#cbd5e1'],
+      ['Explore header ink', '#422006', '#fde047'],
+      ['Explore fold ink', '#713f12', '#fde047'],
+      ['Explore info ink', '#854d0e', '#fde047'],
+      ['Ready header ink', '#4a044e', '#f0abfc'],
+      ['Ready fold ink', '#701a75', '#f0abfc'],
+      ['Ready info ink', '#86198f', '#f0abfc'],
+    ]
+    for (const [name, ink, ground] of pairs) {
+      expect(contrastRatio(ink, ground), name).toBeGreaterThanOrEqual(CONTRAST_FLOOR)
+    }
+    expect(darkCss).toMatch(/--color-discovery-ideas-surface:\s*#1c1f23;/)
+    expect(darkCss).toMatch(/--color-discovery-explore-surface:\s*#262116;/)
+    expect(darkCss).toMatch(/--color-discovery-ready-surface:\s*#271e27;/)
+  })
+
+  it('keeps the Discovery sub-nav ink readable on its warm bar in both themes', () => {
+    const pairs: Array<[string, string, string]> = [
+      ['light bar ink', '#44403c', '#f7f4ec'],
+      ['light mode pill ink', '#44403c', '#ede8dc'],
+      ['dark bar ink', '#e7e2d8', '#24211d'],
+      ['dark mode pill ink', '#d6cfc2', '#332e28'],
+      ['light active control', '#ffffff', '#44403c'],
+      ['dark active control', '#24211d', '#d6cfc2'],
+    ]
+    for (const [name, ink, ground] of pairs) {
+      expect(contrastRatio(ink, ground), name).toBeGreaterThanOrEqual(CONTRAST_FLOOR)
+    }
+    expect(darkCss).toMatch(/--color-discovery-bar:\s*#24211d;/)
+    expect(darkCss).toMatch(/--color-discovery-bar-ink:\s*#e7e2d8;/)
+  })
+
+  it('defines the six stage accent tokens in both themes', () => {
+    // Stitch's six stage families are the one source for accents: Ideas slate, Explore yellow,
+    // Ready to commit fuchsia, Committed blue, In Progress orange and Done emerald. Inline stage
+    // marks use these variables so light and dark resolve without a second palette in script.
+    const accents = [
+      ['ideas', 'ideas', '#64748b', '#94a3b8'],
+      ['explore', 'explore', '#ca8a04', '#facc15'],
+      ['ready-to-commit', 'readyToCommit', '#a21caf', '#e879f9'],
+      ['committed', 'committed', '#1d4ed8', '#60a5fa'],
+      ['in-progress', 'inProgress', '#c2410c', '#fb923c'],
+      ['done', 'done', '#047857', '#34d399'],
+    ] as const
+    for (const [name, stage, light, dark] of accents) {
+      expect(darkCss, `dark ${name}`).toMatch(new RegExp(`--color-stage-${name}:\\s*${dark};`))
+      expect(STAGE_COLOR[stage], `light ${name}`).toBe(`var(--color-stage-${name}, ${light})`)
     }
   })
 
@@ -150,9 +208,10 @@ describe('legibility', () => {
     const grounds = {
       white: '#ffffff',
       'slate-50 — the item panel': '#f8fafc',
-      'slate-100 — the backlog and not-started columns': '#f1f5f9',
+      'slate-50 — the ideas column': '#f8fafc',
+      'slate-100 — the workspace ground': '#f1f5f9',
       'slate-200 — the workspace ground, behind the section labels': '#e2e8f0',
-      'indigo-50 — the in-progress column': '#eef2ff',
+      'orange-50 — the in-progress column': '#fff7ed',
       'emerald-50 — the done column': '#ecfdf5',
     }
     const text = '#475569' // slate-600

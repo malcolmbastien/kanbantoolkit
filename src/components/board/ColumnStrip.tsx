@@ -66,12 +66,12 @@ export function StripSlot({ name }: { name: string }) {
  * A flow's strip, drawn into its header's slot on a handheld screen. Nothing at all in a wide
  * window, outside a scope, or when the flow is not paging (Mini, where every column is in view).
  */
-export function FlowStrip(props: { columns: StripColumn[]; scroller: RefObject<HTMLElement | null>; paging: boolean; discovery?: boolean }) {
+export function FlowStrip(props: { columns: StripColumn[]; scroller: RefObject<HTMLElement | null>; paging: boolean }) {
   const scope = useContext(SlotContext)
   const handheld = useHandheld()
   if (!scope?.slot || !handheld || !props.paging || props.columns.length === 0) return null
   return createPortal(
-    <ColumnStrip name={scope.slot.name} columns={props.columns} scroller={props.scroller} discovery={props.discovery} />,
+    <ColumnStrip name={scope.slot.name} columns={props.columns} scroller={props.scroller} />,
     scope.slot.el,
   )
 }
@@ -91,12 +91,10 @@ export function ColumnStrip({
   name,
   columns,
   scroller,
-  discovery = false,
 }: {
   name: string
   columns: StripColumn[]
   scroller: RefObject<HTMLElement | null>
-  discovery?: boolean
 }) {
   const collapsed = useStore((s) => s.collapsedLanes)
   const toggleCollapse = useStore((s) => s.toggleCollapse)
@@ -229,9 +227,7 @@ export function ColumnStrip({
       {columns.map((column) => {
         const here = column.id === current
         const over = column.state === 'over'
-        const crowded = over && discovery
         const at = column.state === 'at'
-        const discoveryAt = at && discovery
         const count = `${column.count}${column.limit !== null ? `/${column.limit}` : ''}`
         const load =
           column.limit !== null ? `${column.count} of ${column.limit}` : `${column.count}`
@@ -242,26 +238,23 @@ export function ColumnStrip({
             data-strip-id={column.id}
             data-wip={column.state === 'ok' ? undefined : column.state}
             aria-current={here ? 'true' : undefined}
-            aria-label={`${column.name} — ${load}${crowded ? ', crowded' : over ? ', over its limit' : at ? ', at its limit' : ''}`}
+            aria-label={`${column.name} — ${load}${over ? ', over its limit' : at ? ', at its limit' : ''}`}
             onClick={() => go(column.id)}
             className="tap group flex shrink-0 items-center justify-center px-0.5 focus-visible:outline-none"
           >
             <span
               className={cn(
                 'flex h-7 max-w-[14rem] items-center gap-1.5 rounded-full px-2.5 text-meta font-medium transition group-focus-visible:ring-2 group-focus-visible:ring-indigo-500',
-                crowded
-                  ? 'bg-violet-100 text-violet-900 ring-1 ring-violet-300'
-                  : over
-                    ? 'bg-solid-rose-600 text-white'
-                    : here
-                      ? 'bg-solid-indigo-600 text-white'
-                      : 'text-slate-600 group-hover:bg-slate-100 group-hover:text-slate-900',
+                over
+                  ? 'bg-solid-rose-600 text-white'
+                  : here
+                    ? 'bg-solid-indigo-600 text-white'
+                    : 'text-slate-600 group-hover:bg-slate-100 group-hover:text-slate-900',
                 // The current column over its limit keeps the alarm's colour and gains the edge.
-                over && here && !crowded && 'ring-2 ring-slate-900 ring-offset-1 ring-offset-white',
-                crowded && here && 'ring-2 ring-violet-400 ring-offset-1 ring-offset-surface',
+                over && here && 'ring-2 ring-slate-900 ring-offset-1 ring-offset-white',
               )}
             >
-              {over && !crowded && <AlertTriangle data-wip-mark size={12} aria-hidden className="shrink-0 text-[#fde047]" />}
+              {over && <AlertTriangle data-wip-mark size={12} aria-hidden className="shrink-0 text-[#fde047]" />}
               <span data-strip-name className={cn('min-w-0 truncate', (here || over) && 'font-semibold')}>
                 {column.name}
               </span>
@@ -269,19 +262,13 @@ export function ColumnStrip({
                 data-strip-count
                 className={cn(
                   'shrink-0 rounded-full px-1.5 text-micro font-semibold leading-4 tabular-nums',
-                  crowded
-                    ? 'bg-surface/80 text-violet-900 ring-1 ring-violet-300'
-                    : over || here
-                      ? at
-                        ? discoveryAt
-                          ? 'bg-surface/80 text-slate-700 ring-1 ring-slate-300'
-                          : WIP_PILL.at
-                        : 'bg-white/20 text-white'
-                      : at
-                        ? discoveryAt
-                          ? 'bg-surface/80 text-slate-700 ring-1 ring-slate-300'
-                          : WIP_PILL.at
-                        : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
+                  over || here
+                    ? at
+                      ? WIP_PILL.at
+                      : 'bg-white/20 text-white'
+                    : at
+                      ? WIP_PILL.at
+                      : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
                 )}
               >
                 {count}

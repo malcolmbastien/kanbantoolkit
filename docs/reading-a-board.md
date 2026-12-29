@@ -34,10 +34,11 @@ dragged back into discovery. Delivery readings ignore discovery placements. A to
 name is set in capitals one type step above its sub-columns, and a workflow header uses the larger
 title step so it leads the columns beneath it.
 
-The **Discovery** view reads as a warm neutral scratchpad: a subtle dot-grid canvas, a cool-tinted
-**Discovery Mode** sub-header with the note “shape and validate ideas before committing to
-Delivery”, dashed column frames, a quiet violet **Crowded** nudge (and a neutral at-limit pill)
-instead of Delivery's red WIP breach, and a **Send to Delivery →** action in the **Ready to
+The **Discovery** view reads as a warm neutral scratchpad: a subtle dot-grid canvas, a warm
+parchment **Discovery Mode** sub-nav bar with a 2px warm-stone bottom stripe, warm ink and its
+pill, a helper note “shape and validate ideas before committing to Delivery”, deeper column
+washes/headers and dashed column frames, the same amber **At limit** and rose **Over WIP limit**
+WIP readings as Delivery, and a **Send to Delivery →** action in the **Ready to
 commit** column. Discovery's sub-nav offers the same reading controls as Delivery — level of
 detail, Connections, Activity, Filters (narrowing the options), Edit layout and Board settings —
 with the same handheld sheet. Delivery keeps its flat operational ground and solid column frames.
@@ -88,7 +89,7 @@ floating **Filters active** notice appears centered at the top of the board once
 closes; its Clear filters control is the one over the board.
 
 On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `3px` saturated
-cap in the type's colour over a tinted strip (`28px` at Full, tighter at `24px` for Summary) with
+cap in the type's colour over a tinted strip (`26px` at Full, tighter at `24px` for Summary) with
 its `15px` icon and `11px` bold uppercase name on the left, and its status and priority marks on
 the right. A chosen icon draws as chosen; without one a card type wears the default `Card` check-square
 glyph in the entry's colour. The four seeded types
@@ -112,8 +113,10 @@ uncluttered.
   section below the card footer; each row ticks its criterion directly without opening or dragging
   the card. A lane's info tooltip describes only that lane's own policy and own criteria, so a
   subcolumn that merely inherits its parent's gate does not repeat them there. The info glyph
-  itself takes its column stage's offset ink — slate, blue, violet or emerald — and is white on an
-  over-limit header.
+  itself takes its column stage's offset ink — slate for Ideas, yellow for Explore, fuchsia for
+  Ready to commit, blue for Committed, orange for In Progress or emerald for Done — and is white
+  on an over-limit header. [The stage colour style guide](stage-colour-style-guide.md) records
+  the six families and their light and dark tokens.
 - **Compact** is one line per card: a type-tinted left accent slice with its 4px cap and the type's
   coloured icon (an initiative uses its category's colour and icon; an initiative with no category
   draws no accent), the title, a warning triangle where needed, an initiative's percentage, the due chip (its
@@ -131,8 +134,9 @@ uncluttered.
   type name.
 - **Summary** keeps the title in a tight `4px`-padded row just beneath its type header strip, its
   exit-criteria chip when its cell lists any, due date and people, with the chip, due date and
-  people in the same footer band Full uses. When none of those is present, no footer band is drawn
-  and the title row ends the card. An initiative also
+  people in the same footer band Full uses. A wide initiative leaves `4px` between its **Initiative**
+  label and title, and the Summary footer keeps a compact `4px` top and bottom padding. When none
+  of those is present, no footer band is drawn and the title row ends the card. An initiative also
   keeps its **progress bar** and percentage, without the item-count line; its title shares a row
   with the top-right marks, and the percentage sits beside the bar, so the Summary stays close to
   a card's own height instead of leaving blank rows. It carries no **warning words**: a small red or amber triangle
@@ -619,7 +623,7 @@ and the roll-up label says what it rolls up to.*
 ### Card pips
 
 The small coloured squares across an initiative card are its **direct children**, one pip each, in
-the same order as the progress bar below them: **Done** (green), **In Progress** (violet), then
+the same order as the progress bar below them: **Done** (emerald), **In Progress** (orange), then
 **Committed** (blue).
 
 - A pip is a way into that child: clicking it opens the child and, on a board, brings it into view.
@@ -657,7 +661,7 @@ completed still counts, so filing away finished work does not lower a parent's p
 **Discarded** items are not in the counts at all — thrown away, not a plan that remains unfinished
 — so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
 count. The same bar, in the same order and the shared stage palette, is drawn on the card face, at
-**Summary**, and under the drawer's **Relationships** tab: emerald for Done, violet for In Progress
+**Summary**, and under the drawer's **Relationships** tab: emerald for Done, orange for In Progress
 and blue for Committed — the root columns' own hues, and the same three colours as the
 **Cumulative Flow** diagram in the Flow view. The child pips beside it keep the board's
 stage accents. At **Summary** the bar and percentage stand without an item-count line; the count

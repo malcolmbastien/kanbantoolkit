@@ -665,9 +665,9 @@ SHALL keep the ordinary gap; releasing SHALL raise the move-blocked notice.
 - **WHEN** a selection contains a card whose cell has an unticked criterion and the destination would leave that cell forward
 - **THEN** the whole group's drop preview is refused with the hint in front of the card
 
-### Requirement: The lane info glyph is easy to spot
+### Requirement: The lane info glyph stays easy to spot
 
-Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke and a 24px hit target. It SHALL take its column stage's offset ink — slate for Backlog, blue for Not Started, violet for In Progress and emerald for Done — including nested cells; an over-limit Delivery header shows it full white, a crowded Discovery header keeps violet ink, and a collapsed header uses slate. It SHALL show the lane's policy and exit criteria without changing counts, status, rollup or WIP.
+Every lane's info control SHALL draw a 15px glyph at 2.25 stroke in a 24px hit target. It SHALL use its stage's offset ink — slate for Ideas/Backlog, yellow for Explore, fuchsia for Ready to commit, blue for Committed/Not Started, orange for In Progress and emerald for Done — including nested cells. An over-limit header in Discovery or Delivery shows it white, and a collapsed header uses slate. It SHALL show policy and exit criteria without changing work readings.
 
 #### Scenario: An over-limit lane
 
@@ -675,10 +675,10 @@ Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke and a 24px 
 - **THEN** its info glyph is 15px and full white on the rose header
 - **AND** its hit target is still at least 24px square
 
-#### Scenario: A crowded discovery lane
+#### Scenario: An over-limit discovery lane
 
 - **WHEN** a Discovery lane is over its WIP limit and carries a policy or exit criteria
-- **THEN** its info glyph is 15px and keeps the violet crowded ink
+- **THEN** its info glyph is 15px and full white on the rose header
 - **AND** its hit target is still at least 24px square
 
 #### Scenario: An ordinary lane
@@ -688,8 +688,8 @@ Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke and a 24px 
 
 #### Scenario: A stage-tinted lane
 
-- **WHEN** info controls appear on Backlog, Not Started, In Progress and Done columns
-- **THEN** each icon takes its stage's offset ink — slate, blue, violet and emerald
+- **WHEN** info controls appear on Backlog, Ideas, Explore, Ready to commit, Committed, In Progress and Done columns
+- **THEN** each icon takes its stage's offset ink — slate, yellow, fuchsia, blue, orange and emerald
 - **AND** a nested cell in a stage uses the same offset ink as its stage
 
 ### Requirement: A selected external dependency card wears the connector mark
@@ -1243,26 +1243,39 @@ strings. Dimming for an active card pick SHALL remain unchanged.
 
 ### Requirement: Progress bars and the Cumulative Flow diagram share the root stage palette
 
-An initiative’s stacked stage progress bar and the Flow view’s **Cumulative Flow** diagram SHALL
-use the same four colours as the root-level columns’ stage hues: Slate for Backlog, Blue for Not
-Started, Violet for In Progress and Emerald for Done, at the lighter stacked-display step. The bar
-SHALL keep its Done → In Progress → Not Started → Backlog segment order, counts, labels and
-accessible text. Child pips, column tints, stage labels and status chips SHALL keep the same hue
-coding.
+An initiative’s stacked stage progress bar and the Flow view’s **Cumulative Flow** diagram SHALL use the same colours as the root stage columns: Slate for legacy Backlog, Blue for Committed/Not Started, Orange for In Progress and Emerald for Done, at the lighter stacked-display step. The bar SHALL keep its Done → In Progress → Not Started → Backlog order, counts, labels and accessible text. Chips, pips and stage marks SHALL keep the same six-family coding.
 
 #### Scenario: Progress bar segments match the cumulative flow legend
 
 - **WHEN** an initiative has leaves in all four stages and its progress bar is drawn
 - **THEN** each segment’s colour equals the same stage’s band in the Cumulative Flow diagram
-- **AND** each segment uses the root column’s Slate, Blue, Violet or Emerald hue
+- **AND** each segment uses the root column’s Slate, Blue, Orange or Emerald hue
 - **AND** the bar’s segment order and accessible counts are unchanged
 
 #### Scenario: Other stage marks keep their hue coding
 
-- **WHEN** a person reads the initiative card’s pips, the root columns or the stage chip beside the
-  progress bar
-- **THEN** those marks keep the same four stage hue families rather than introducing another
-  palette
+- **WHEN** a person reads the initiative card’s pips, the root columns or the stage chip beside the progress bar
+- **THEN** those marks keep the same stage hue families rather than introducing another palette
+
+### Requirement: Stage columns use six distinct colour families
+
+The six top-level stage columns SHALL use distinct colour families: Ideas Slate, Explore Yellow, Ready to commit Fuchsia, Committed Blue, In Progress Orange and Done Emerald; Backlog aliases Ideas and Not Started aliases Committed. Every stage surface and mark SHALL read the same family in light and dark. Rose stays Blocked / WIP breach in both flows and amber warnings. Names, dashed Discovery solid Delivery frames and queue-gate cues SHALL keep identity from relying on colour alone.
+
+#### Scenario: The six stage columns
+
+- **WHEN** a team board shows its Discovery and Delivery columns
+- **THEN** Ideas, Explore, Ready to commit, Committed, In Progress and Done use six different colour families in the light theme
+- **AND** the dark theme preserves each stage's hue and contrast
+
+#### Scenario: Stage marks agree
+
+- **WHEN** a stage appears on a column, a stage chip, a pip, a progress bar and the Timeline legend
+- **THEN** each mark uses the same stage family as its column
+
+#### Scenario: A status signal is not a stage hue
+
+- **WHEN** a card is blocked or a column is over its WIP limit
+- **THEN** its status treatment uses the reserved rose language and does not repaint the stage family
 
 ### Requirement: An initiative's connections badge leaves the drawer closed
 
@@ -2239,7 +2252,7 @@ are made, typing `#`, or mentions being context. An empty relationship group SHA
 
 ### Requirement: A card's type is a soft-tint header strip under a 3px cap
 
-On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 28px at Full, 24px at Summary. The strip carries its icon (chosen or default) and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full its right holds one status pill and one priority square; Waiting on N stays on the parent row. Type None draws none; an initiative's category and dependency identities share the same cap and strip.
+On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 26px at Full, 24px at Summary. The strip carries its icon (chosen or default) and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full its right holds one status pill and one priority square; Waiting on N stays on the parent row. Type None draws none; an initiative's category and dependency identities share the same cap and strip.
 
 #### Scenario: The seeded card types
 
@@ -2260,9 +2273,9 @@ On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header 
 #### Scenario: Header heights at Full and Summary
 
 - **WHEN** the same typed card is shown at Full and then at Summary
-- **THEN** its header strip is 28px at Full and 24px at Summary
+- **THEN** its header strip is 26px at Full and 24px at Summary
 - **AND** the 3px cap and the 20px priority square stay the same
-- **AND** the Summary header is visibly tighter than Full
+- **AND** the Summary header stays slightly tighter than Full
 
 #### Scenario: A type None card and an initiative
 
@@ -2275,7 +2288,6 @@ On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header 
 
 - **WHEN** an external dependency card with a type or category is drawn at Full or Summary
 - **THEN** its identity is the same cap and soft-tinted header strip
-- **AND** Compact keeps the left edge and Mini keeps the coloured tile
 
 ### Requirement: A blocked card wears the rose surface with a stronger header
 
@@ -2349,30 +2361,26 @@ accent instead. Boundary cards follow the same rule.
 
 ### Requirement: Card body and footer spacing is compact
 
-On **Full** a card body SHALL use 6px top and bottom padding with a 4px vertical gap between its
-rows. Its blocker callout SHALL use 6px vertical padding; footer and exit-criteria sections SHALL
-use 4px top and bottom padding, and a checklist row SHALL use 1px vertical padding. On **Summary**
-the title row SHALL use 4px top and bottom padding so the title sits higher between the header and
-footer. Wide initiative cards at Full SHALL use the same tight body and footer spacing.
+On **Full** a card body SHALL use 4px top and bottom padding with a 2px vertical gap between its rows. Its blocker callout SHALL use 4px vertical padding; footer and exit-criteria sections SHALL use 2px top and bottom padding, and a checklist row SHALL use 1px vertical padding. On **Summary** the title row SHALL use 4px top and bottom padding. Wide initiative cards at Full SHALL use the same tight body and footer spacing.
 
 #### Scenario: A Full card
 
 - **WHEN** a Full card is drawn
-- **THEN** its body has 6px top and bottom padding and a 4px vertical gap
-- **AND** its footer uses 4px top and bottom padding
-- **AND** its blocker callout uses 6px vertical padding
+- **THEN** its body has 4px top and bottom padding and a 2px vertical gap
+- **AND** its footer uses 2px top and bottom padding
+- **AND** its blocker callout uses 4px vertical padding
 
 #### Scenario: An exit-criteria section
 
 - **WHEN** a Full card shows its exit-criteria checklist
-- **THEN** the section has 4px top and bottom padding
+- **THEN** the section has 2px top and bottom padding
 - **AND** each checklist row has 1px top and bottom padding
 
 #### Scenario: A Summary card title
 
 - **WHEN** a card is drawn at Summary
 - **THEN** its title row has 4px top and bottom padding
-- **AND** the title sits higher between the header strip and the footer than before
+- **AND** the title sits higher between the header strip and the footer than a Full title
 
 #### Scenario: A wide initiative at Full
 
@@ -2541,10 +2549,7 @@ still be drawn.
 
 ### Requirement: Card faces keep 6px horizontal padding
 
-Card faces SHALL use 6px left and right padding for the type or category header strip, the Full and
-Summary body rows, footers, the exit-criteria checklist and an external dependency card body. A
-Compact row SHALL use 6px on both sides, with its left accent replacing the leading inset where
-present. A card's type label, priority marks, title and details SHALL align to that same edge.
+Card faces SHALL use 6px left and right padding for the type or category header strip, the Full and Summary body rows, footers, the exit-criteria checklist and an external dependency card body. A Compact row SHALL use 6px on both sides, with its left accent replacing the leading inset where present. A card's type label, priority marks, title and details SHALL align to that same edge.
 
 #### Scenario: A Full card's sides
 
@@ -2566,6 +2571,25 @@ present. A card's type label, priority marks, title and details SHALL align to t
 
 - **WHEN** a Compact card without a left accent is drawn
 - **THEN** its leading and trailing padding are 6px
+
+### Requirement: Summary initiative title spacing
+
+At Summary a wide initiative's title SHALL sit 4px below its **Initiative** label inside the title row.
+
+#### Scenario: A wide initiative at Summary
+
+- **WHEN** a wide initiative card is drawn at Summary
+- **THEN** its title has 4px of space below the Initiative label
+
+### Requirement: Summary card footer height
+
+At Summary a card's footer band SHALL use 4px top and bottom padding, keeping its chips and small avatars in one compact row.
+
+#### Scenario: A Summary footer
+
+- **WHEN** a Summary card has a due date, exit-criteria chip or people
+- **THEN** its footer band uses 4px top and bottom padding
+- **AND** its chips and small avatars stay on one row
 
 ### Requirement: Card filter choices stay selectable before matching work exists
 

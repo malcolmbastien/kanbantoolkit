@@ -219,7 +219,7 @@ task-master list            # terminal 2
   category colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
   and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
   tokens: sky, slate, rose and amber). The strip carries the `15px` icon and `11px` bold uppercase
-  name on the left, wrapping rather than truncating. The strip is `28px` high at Full and `24px`
+  name on the left, wrapping rather than truncating. The strip is `26px` high at Full and `24px`
   at Summary, keeping Summary tighter. On Full a card's right slot holds at most one
   status pill (`Blocked` in solid rose-600 or `Unowned` in amber-100/amber-300/amber-900, or the
   first warning) and one `20px` priority square with a border matching the header tint; any
@@ -233,7 +233,7 @@ task-master list            # terminal 2
   exit-criteria section — shifts to rose-50 (`#fff1f2` in light) and the header strip and blocker
   callout use the stronger rose-100 (`#ffe4e6` in light). Hairlines and the priority-square border
   are rose-200 (`#fecdd3`), the outer border is rose-300 (`#fda4af`), and the **BLOCKED** pill stays
-  solid rose. The callout is `px-2 py-1.5` with a bold uppercase micro header and meta-step reason.
+  solid rose. The callout is `px-1.5 py-1` with a bold uppercase micro header and meta-step reason.
   A blocked Compact row takes the rose-50 surface and folds the blocked state into its left accent:
   a rose-200 slice with a rose-300 divider, a 4px `bg-solid-rose-700` cap and a `14px` rose-800 Ban
   glyph, replacing the type/category accent and its separate Blocked pill, while the type name stays in
@@ -245,23 +245,24 @@ task-master list            # terminal 2
   padding for its type or category header strip, Full and Summary body rows, footer, exit-criteria
   checklist, a plain Compact row (both sides, with its left accent replacing the leading inset
   where present) and an external dependency card body; a card's type label, priority marks, title
-  and details align to that same edge. The Full card body has `6px` top/bottom padding and a `4px`
-  vertical gap: title (`text-title` semibold), parent lineage with the right-aligned dependency
-  pill, blocker callout (`px-2 py-1.5`), secondary warnings, and a meta row with tags and sub-task
-  progress at the left. Its footer is a white hairline band (`border-t border-slate-100`, `pt-1
-  pb-1`) with due date, lane age and Done on the left, and the external link chip and `24px`
-  assignee avatars at `gap-1` (4px, never overlapping) on the right; the footer is drawn when it
-  holds people alone too, while a meta row holding only tags or progress draws no empty band. A
-  selected card wears a layered indigo overlay frame above its header and footer with a faint
-  indigo wash and a deeper shadow, with the 3px cap beneath taking the frame's indigo so no
-  type-colour sliver shows; there is no inner surface hairline, selection adds no check marker or
-  other element to the header strip, and the frame stays inside the card so a column edge cannot
-  clip it. The tickable exit-criteria checklist
-  stays below the footer with the same `pt-1 pb-1` padding and a `py-px` row. Summary's title row
-  uses `4px` top and bottom padding so the title sits higher between the header and footer; the
-  Summary footer band is drawn only when it holds a due date, exit criteria or people, so a bare
-  Summary ends at its title row with no empty band. Wide initiative cards use the same tight body
-  and footer spacing and keep their tags and people in the footer band beneath the progress
+  and details align to that same edge. The Full card header strip is `26px` high and its body has
+  `4px` top/bottom padding and a `2px` vertical gap: title (`text-title` semibold), parent lineage
+  with the right-aligned dependency pill, blocker callout (`px-1.5 py-1`), secondary warnings, and
+  a meta row with tags and sub-task progress at the left. Its footer is a white hairline band
+  (`border-t border-slate-100`, `px-1.5 py-0.5`) with due date, lane age and Done on the left, and
+  the external link chip and `24px` assignee avatars at `gap-1` (4px, never overlapping) on the
+  right; the footer is drawn when it holds people alone too, while a meta row holding only tags or
+  progress draws no empty band. A selected card wears a layered indigo overlay frame above its
+  header and footer with a faint indigo wash and a deeper shadow, with the 3px cap beneath taking
+  the frame's indigo so no type-colour sliver shows; there is no inner surface hairline, selection
+  adds no check marker or other element to the header strip, and the frame stays inside the card
+  so a column edge cannot clip it. The tickable exit-criteria checklist stays below the footer with
+  `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. Summary's title row uses `4px` top and bottom
+  padding so the title sits higher between the header and footer; a wide initiative's Summary
+  title sits `4px` below its Initiative label, and the Summary footer band uses `4px` top and
+  bottom padding and is drawn only when it holds a due date, exit criteria or people, so a bare
+  Summary ends at its title row with no empty band. Wide initiative cards use the same tight body,
+  header and footer spacing and keep their tags and people in the footer band beneath the progress
   reading. The drawer's own utility-row type chip is separate and stays.
 - **A board's lanes are recursive trees, one per flow.** A flow is a record (`BoardFlow`) — id,
   board, kind, name, order — and a lane names its flow (`flowId`). A board has **exactly one
@@ -347,12 +348,15 @@ task-master list            # terminal 2
   crossing, and on Initiatives applies the reserved type while recording the old type. Every own
   delivery flow is an open target (Program: Initiatives only); `moveCard` refuses both directions
   across the boundary. Filing an option from any discovery stage records Discarded and keeps its
-  placement; Archive restores it to its previous cell (or the stage's first cell when removed)
-  and auto-archive never files it. The Discovery view wears a warm neutral dot-grid scratchpad
-  canvas, a cool-tinted **Discovery Mode** sub-header with its helper note, dashed column frames
-  and a quiet violet **Crowded** over-limit nudge with a neutral at-limit pill (never amber/rose
-  hazard/tape), plus a **Send to Delivery →** footer action on Ready to commit that sends one ready
-  option or lists several; its sub-nav carries the same controls as Delivery — level of detail,
+  placement; the only file action for an option is **Discard** — never **Archive** or **Delete** —
+  and it goes to the Archive recorded as Discarded with any optional reason; Archive restores it to
+  its previous cell (or the stage's first cell when removed) and auto-archive never files it. The Discovery view wears a warm neutral dot-grid scratchpad
+  canvas, a warm parchment **Discovery Mode** sub-nav bar with a 2px warm-stone bottom stripe,
+  warm ink and a mode pill with its helper note, deeper discovery column washes/300-step headers/
+  400–500-step dashed borders, and the same standard amber **At limit** and rose **Over WIP limit**
+  warning treatment as Delivery, plus
+  a **Send to Delivery →** footer action on Ready to commit that sends one ready option or lists
+  several; its sub-nav carries the same controls as Delivery — level of detail,
   Connections, Activity, Filters (narrowing and counting discovery options), Edit layout and Board
   settings — with the same handheld sheet; Delivery keeps its flat ground, solid frames and rose
   breach. Delivery rollup/status, timeline (rows, markers, tray and
@@ -1011,6 +1015,15 @@ task-master list            # terminal 2
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
+- **Stage columns use six distinct colour families.** Ideas is slate, Explore yellow-gold, Ready to
+  commit fuchsia-magenta, Committed blue, In Progress burnt terracotta and Done emerald; legacy
+  Backlog aliases Ideas and Not Started aliases Committed. `STAGE_COLOR`, `STAGE_ACCENT`,
+  `STAGE_STACK`, `STAGE_BAR`, `STAGE_COLUMN`, `STAGE_PILL`, `STAGE_DOT`, `BUCKET_DOT` and
+  `stageChip` read the shared stage palette in light and dark, and every surface keeps the same
+  family. Reserved signals stay separate — rose for Blocked / WIP breach (Discovery and Delivery
+  alike), amber for warnings — and stage identity never relies on colour alone (names, dashed
+  Discovery/solid Delivery frames, queue gate). See
+  [docs/stage-colour-style-guide.md](docs/stage-colour-style-guide.md).
 - **The dark theme redefines what a colour step means; a class names a role.** Under `.dark`
   every Tailwind step keeps its job and changes its value (`src/dark.css`), so a component is
   written once and there is **no `dark:` variant** anywhere. That holds only while a class says

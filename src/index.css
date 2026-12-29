@@ -106,6 +106,29 @@
    */
   --color-discovery-ground: #f4f2ed;
   --color-discovery-dot: #d9d4c8;
+  --color-discovery-bar: #f7f4ec;
+  --color-discovery-bar-border: #d6cfc2;
+  --color-discovery-bar-stripe: #a89f91;
+  --color-discovery-bar-ink: #44403c;
+  --color-discovery-bar-pill: #ede8dc;
+  --color-discovery-bar-pill-ink: #44403c;
+  --color-discovery-bar-active: #44403c;
+  --color-discovery-bar-active-ink: #ffffff;
+
+  /*
+   * Discovery's light columns sit on warm paper rather than Delivery's cool ground, so their
+   * washes, headers and dashed borders step darker for separation without changing the stage
+   * accents or the dark theme.
+   */
+  --color-discovery-ideas-surface: #e9edf3;
+  --color-discovery-ideas-header: #cbd5e1;
+  --color-discovery-ideas-border: #94a3b8;
+  --color-discovery-explore-surface: #f8f1c7;
+  --color-discovery-explore-header: #fde047;
+  --color-discovery-explore-border: #eab308;
+  --color-discovery-ready-surface: #f8e4fb;
+  --color-discovery-ready-header: #f0abfc;
+  --color-discovery-ready-border: #d946ef;
 
   /*
    * The surface a card, a panel and a field are drawn on. It was `bg-white`, which is a colour
@@ -134,10 +157,22 @@
    */
   --color-initiative-committed-surface: #dbeafe;
   --color-initiative-committed-header: #93c5fd;
-  --color-initiative-inprogress-surface: #e6deff;
-  --color-initiative-inprogress-header: #c4b5fd;
+  --color-initiative-inprogress-surface: #ffedd5;
+  --color-initiative-inprogress-header: #fdba74;
   --color-initiative-done-surface: #d1fae5;
   --color-initiative-done-header: #6ee7b7;
+
+  /*
+   * Stage accents: one hue per stage family, with Stitch's light and dark answers. The header and
+   * surface tints come from the Tailwind steps; these carry the accent bar, dot, chart band and
+   * Timeline border so a stage reads the same wherever its colour appears.
+   */
+  --color-stage-ideas: #64748b;
+  --color-stage-explore: #ca8a04;
+  --color-stage-ready-to-commit: #a21caf;
+  --color-stage-committed: #1d4ed8;
+  --color-stage-in-progress: #c2410c;
+  --color-stage-done: #047857;
 
   /*
    * Solid fills: a ground that carries white words — a primary button, the Blocked badge, an
@@ -152,9 +187,11 @@
   --color-solid-emerald-600: oklch(59.6% 0.145 163.225);
   --color-solid-emerald-700: oklch(50.8% 0.118 165.612);
   --color-solid-emerald-800: oklch(43.2% 0.095 166.913);
+  --color-solid-fuchsia-500: oklch(66.7% 0.295 322.15);
   --color-solid-indigo-500: oklch(58.5% 0.233 277.117);
   --color-solid-indigo-600: oklch(51.1% 0.262 276.966);
   --color-solid-indigo-700: oklch(45.7% 0.24 277.023);
+  --color-solid-orange-500: oklch(70.5% 0.213 47.604);
   --color-solid-rose-500: oklch(64.5% 0.246 16.439);
   --color-solid-rose-600: oklch(58.6% 0.253 17.585);
   --color-solid-rose-700: oklch(51.4% 0.222 16.935);
@@ -171,6 +208,7 @@
   --color-solid-violet-600: oklch(54.1% 0.281 293.009);
   --color-solid-violet-700: oklch(49.1% 0.27 292.581);
   --color-solid-violet-800: oklch(43.2% 0.232 292.759);
+  --color-solid-yellow-500: oklch(79.5% 0.184 86.047);
 
   /*
    * The type scale. Sizes used to be arbitrary — `text-[10px]` here, `text-[11px]` there,
