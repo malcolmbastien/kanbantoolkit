@@ -1202,7 +1202,7 @@ describe('store actions', () => {
     expect(again.flows).toHaveLength(migrated.flows.length)
   })
 
-  it('files a parent and its subtree away, and unfinished work is discarded rather than archived', () => {
+  it('files a parent and its subtree away, and unfinished delivery work is cancelled rather than archived', () => {
     const before = rollupOf('init-signup', graph()).percent
     s().archiveItem('init-signup')
     for (const id of ['init-signup', 'st-signup-design', 'st-signup-form', 'st-email', 'st-sso', 'df-signup']) {
@@ -1218,7 +1218,7 @@ describe('store actions', () => {
     // Still in the hierarchy (so it appears in linked-issue lists), and rollup is unaffected.
     expect(decompositionChildren('init-signup', s().edges).length).toBe(5)
     expect(rollupOf('init-signup', graph()).percent).toBe(before)
-    expect(s().items.find((i) => i.id === 'init-signup')!.log?.some((e) => e.kind === 'discarded')).toBe(true)
+    expect(s().items.find((i) => i.id === 'init-signup')!.log?.some((e) => e.kind === 'cancelled')).toBe(true)
     expect(s().items.find((i) => i.id === 'init-signup')!.log?.some((e) => e.kind === 'archived')).toBe(false)
     expect(s().items.find((i) => i.id === 'st-signup-design')!.log?.some((e) => e.kind === 'archived')).toBe(true)
 
@@ -1234,10 +1234,10 @@ describe('store actions', () => {
     const reason = 'Superseded by the new onboarding programme'
     s().archiveItem('init-signup', reason)
     const root = s().items.find((i) => i.id === 'init-signup')!
-    expect(root.log?.at(-1)).toMatchObject({ kind: 'discarded', note: reason })
+    expect(root.log?.at(-1)).toMatchObject({ kind: 'cancelled', note: reason })
     // The cascade files the subtree, but the reason belongs to the item the person pressed.
     const child = s().items.find((i) => i.id === 'st-email')!
-    expect(child.log?.at(-1)).toMatchObject({ kind: 'discarded' })
+    expect(child.log?.at(-1)).toMatchObject({ kind: 'cancelled' })
     expect(child.log?.at(-1)?.note).toBeUndefined()
   })
 
@@ -1334,11 +1334,11 @@ describe('store actions', () => {
     expect(filed.log?.some((e) => e.kind === 'archived')).toBe(true)
     expect(archiveOutcome(filed, graph())).toBe('completed')
 
-    // A discarded card is not re-read from the board later: moving it to Done afterwards does not
+    // A cancelled card is not re-read from the board later: moving it to Done afterwards does not
     // turn work nobody did into work that was finished.
     s().archiveItem('st-sso')
     s().moveCard('st-sso', 'b-atlas', done.id)
-    expect(archiveOutcome(s().items.find((i) => i.id === 'st-sso')!, graph())).toBe('discarded')
+    expect(archiveOutcome(s().items.find((i) => i.id === 'st-sso')!, graph())).toBe('cancelled')
   })
 
   it('moving into Done stamps resolvedAt; moving out clears it', () => {
@@ -4490,13 +4490,13 @@ describe('the flows of a board', () => {
     expect(finished.log?.at(-1)?.kind).toBe('archived')
     expect(archiveOutcome(finished, graph())).toBe('completed')
 
-    // Committed in the second flow is not done: filed away as discarded.
+    // Committed in the second flow is not done: filed away as cancelled.
     s().moveCard('st-email', 'b-atlas', committed.id)
     s().archiveItem('st-email')
     const open = s().items.find((i) => i.id === 'st-email')!
     expect(open.discarded).toBe(true)
-    expect(open.log?.at(-1)?.kind).toBe('discarded')
-    expect(archiveOutcome(open, graph())).toBe('discarded')
+    expect(open.log?.at(-1)?.kind).toBe('cancelled')
+    expect(archiveOutcome(open, graph())).toBe('cancelled')
   })
 
   it('auto-archive spans every flow on the board', () => {

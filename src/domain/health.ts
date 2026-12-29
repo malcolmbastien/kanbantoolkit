@@ -15,7 +15,7 @@ import { quoted, waitsOnPhrase, type WarningReference } from './warningText'
  * initiative whose work carries no arrival stamp is not called stale, because an unknown last
  * movement is not the same as no movement.
  *
- * The flags below the initiative (`blocked`, `waiting`, `discarded`, `stale`, `unowned`,
+ * The flags below the initiative (`blocked`, `waiting`, `cancelled`, `stale`, `unowned`,
  * `lateStart`, `outlasted`, `uncommitted`) and the warnings about the initiative itself
  * (`ownBlocked`, `ownOverdue`, `ownDueSoon`, `ownLateStart`, `ownDueBeforeTarget`) are one list, so
  * the side drawer's warning section and the dashboard's Health column cannot tell two stories. A
@@ -27,7 +27,7 @@ import { quoted, waitsOnPhrase, type WarningReference } from './warningText'
 export type HealthFlag =
   | 'blocked'
   | 'waiting'
-  | 'discarded'
+  | 'cancelled'
   | 'stale'
   | 'unowned'
   | 'lateStart'
@@ -180,22 +180,22 @@ export function initiativeHealth(
     })
   }
 
-  // Work that was thrown away is still in the hierarchy as history, but it is no longer part of
-  // this initiative's progress. Say so quietly: a discard is a decision, not a fault.
-  const discarded = (model.discardedDescendantIds.get(id) ?? [])
+  // Cancelled delivery work is still in the hierarchy as history, but it is no longer part of
+  // this initiative's progress. Say so quietly: a cancellation is a decision, not a fault.
+  const cancelled = (model.discardedDescendantIds.get(id) ?? [])
     .map((childId) => model.itemsById.get(childId))
     .filter((child): child is Item => Boolean(child))
-  if (discarded.length > 0) {
+  if (cancelled.length > 0) {
     flags.push({
-      flag: 'discarded',
-      label: `${discarded.length} discarded`,
+      flag: 'cancelled',
+      label: `${cancelled.length} cancelled`,
       why:
-        discarded.length === 1
-          ? `${quoted(discarded[0].title)} below was discarded and is not counted in progress`
-          : `${discarded.length} items below were discarded and are not counted in progress`,
+        cancelled.length === 1
+          ? `${quoted(cancelled[0].title)} below was cancelled and is not counted in progress`
+          : `${cancelled.length} items below were cancelled and are not counted in progress`,
       tone: 'watch',
-      ...(discarded.length === 1 ? { refs: [refOf(discarded[0])] } : {}),
-      items: discarded.map((i) => i.id),
+      ...(cancelled.length === 1 ? { refs: [refOf(cancelled[0])] } : {}),
+      items: cancelled.map((i) => i.id),
     })
   }
 

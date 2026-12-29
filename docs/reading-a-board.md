@@ -41,7 +41,9 @@ washes/headers and dashed column frames, the same amber **At limit** and rose **
 WIP readings as Delivery, and a **Send to Delivery →** action in the **Ready to
 commit** column. Discovery's sub-nav offers the same reading controls as Delivery — level of
 detail, Connections, Activity, Filters (narrowing the options), Edit layout and Board settings —
-with the same handheld sheet. Delivery keeps its flat operational ground and solid column frames.
+with the same handheld sheet; Activity and Filters keep the standard slate and indigo control
+chrome used by the rest of the bar rather than the warm Discovery fill. Delivery keeps its flat
+operational ground and solid column frames.
 
 A column can be **split** into named cells, arranged in columns or rows. Every cell stays in the
 stage of the column it came from. The top-level columns themselves are not added, removed or reordered,
@@ -98,8 +100,9 @@ derives the same shape with contrast-safe text and icon tones. A type None card 
 strip; an initiative card wears its own rounded surface with a bottom stack, an uppercase
 Initiative label and a cards count, and shows its category band when it has one. The
 name wraps rather than truncating, and Compact embeds the card's coloured type icon — or an
-initiative's category icon — in a tinted left accent slice under its 4px cap (no words) while Mini
-keeps its colour tile; a blocked Compact row replaces that accent with the blocked mark so state
+initiative's category icon or, when bare, its indigo Target — in a tinted left accent slice under
+its 4px cap (no words), while Mini is a colour tile for a card and a smaller stacked Target tile
+for an initiative; a blocked Compact row replaces that accent with the blocked mark so state
 takes priority over type. Every card face insets its header, priority marks,
 title and details 6px from its left and right edges. A selected card stands out with a layered
 indigo frame drawn above its header and footer inside its edge, a faint indigo wash and a deeper
@@ -118,8 +121,9 @@ uncluttered.
   on an over-limit header. [The stage colour style guide](stage-colour-style-guide.md) records
   the six families and their light and dark tokens.
 - **Compact** is one line per card: a type-tinted left accent slice with its 4px cap and the type's
-  coloured icon (an initiative uses its category's colour and icon; an initiative with no category
-  draws no accent), the title, a warning triangle where needed, an initiative's percentage, the due chip (its
+  coloured icon (an initiative always has one — its category's colour and icon, or the indigo
+  Target when bare — plus a thin bottom stack cue), the title, a warning triangle where needed,
+  an initiative's percentage, the due chip (its
   words show where the row is wide enough), and the first person with a `+N` count. Compact carries
   no exit-criteria marker; hovering or focusing the row opens the same reading layer a Mini tile
   uses, and the whole reading — type, parent, people, open dependencies, exit criteria and warnings
@@ -134,7 +138,8 @@ uncluttered.
   type name.
 - **Summary** keeps the title in a tight `4px`-padded row just beneath its type header strip, its
   exit-criteria chip when its cell lists any, due date and people, with the chip, due date and
-  people in the same footer band Full uses. A wide initiative leaves `4px` between its **Initiative**
+  people in the same footer band Full uses. A wide initiative gives its title row `4px` of top
+  padding so the selected inset frame clears its content, leaves `4px` between its **Initiative**
   label and title, and the Summary footer keeps a compact `4px` top and bottom padding. When none
   of those is present, no footer band is drawn and the title row ends the card. An initiative also
   keeps its **progress bar** and percentage, without the item-count line; its title shares a row
@@ -148,7 +153,9 @@ uncluttered.
   its **Blocked** badge, with no warning triangle beside it.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour and one
   status dot in the top-right corner — orange-amber for a warning, rose-red when the card is
-  blocked. On a wide window the three top-level columns of every flow share the board width equally,
+  blocked. An initiative keeps the same 24×24 hit area but wears a smaller stacked tile with a
+  Target glyph (category-coloured when set, rose stack when blocked). On a wide window the three
+  top-level columns of every flow share the board width equally,
   so the stage columns line up down the board; each keeps its header name shown in full, and the
   tiles wrap inside it. A long column name widens its column and a flow wider than the window
   scrolls sideways rather than clipping or squishing a column. A blocked card shows only the red dot even when it also has warnings; Mini carries no
@@ -531,7 +538,7 @@ chip.
   says one waits for the other. It runs **across** the hierarchy, never along it: a card cannot wait on
   its own parent or on anything below it. A link that would close a loop is refused rather than
   corrected. The picker is a searchable list that offers only the items the link would be accepted
-  for: active work. An archived or discarded item is not offered as a dependency, and an archived item
+  for: active work. An archived item — completed, cancelled or discarded — is not offered as a dependency, and an archived item
   cannot be given one. A parent link still points only at an active initiative, and the selector
   may also choose from the boards its bands show.
   In **Dependencies**, **Depends on** lists what the item waits for, with **Add a dependency**
@@ -569,8 +576,8 @@ left where it is.
 
 The drawer is where editing happens. Opening a card takes its pen, so a card somebody has open is
 locked to everybody else: the drawer shows who has it, and the fields stay closed to you until they
-close it. You can still read it and move it around the board. A Viewer, and an archived or discarded
-item, are read-only. A Viewer can still comment in **Comments**, but an archived item accepts no
+close it. You can still read it and move it around the board. A Viewer, and an archived, cancelled or
+discarded item, are read-only. A Viewer can still comment in **Comments**, but an archived item accepts no
 edits or comments.
 
 The **Connections** button in the drawer narrows the board's connection lens to this item's own
@@ -646,8 +653,8 @@ the same order as the progress bar below them: **Done** (emerald), **In Progress
   the card's facts; both use the same words as the
   child's card.
 - Up to 12 pips are drawn; beyond that a **+N** says how many more there are. Completed filed-away
-  children still count, because their work is part of what was delivered; a discarded child is not
-  drawn as a progress pip, and the drawer lists it with its discarded outcome. The initiative card
+  children still count, because their work is part of what was delivered; a cancelled child is not
+  drawn as a progress pip, and the drawer lists it with its cancelled outcome. The initiative card
   does not repeat the count on its face.
 
 ### The progress bar
@@ -658,8 +665,8 @@ finished share: its segments are **Done**, **In Progress** and **Committed**, in
 moves through the work, and every segment is the delivery items in that stage. Every item
 counts once — however many levels of decomposition sit above it — and an archived item that was
 completed still counts, so filing away finished work does not lower a parent's progress.
-**Discarded** items are not in the counts at all — thrown away, not a plan that remains unfinished
-— so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
+**Cancelled** delivery items and **discarded** discovery options are not in the counts at all —
+dropped without claiming the work was finished — so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
 count. The same bar, in the same order and the shared stage palette, is drawn on the card face, at
 **Summary**, and under the drawer's **Relationships** tab: emerald for Done, orange for In Progress
 and blue for Committed — the root columns' own hues, and the same three colours as the

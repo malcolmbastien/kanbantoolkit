@@ -14,7 +14,7 @@ import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeCategory, Tag } from '@/domain/types'
-import { CardHeader, CardPeople, ChecklistPill, CompactBlockedAccent, CompactTypeAccent, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
+import { CardHeader, CardPeople, ChecklistPill, CompactBlockedAccent, CompactInitiativeAccent, CompactTypeAccent, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, INITIATIVE_IDENTITY_COLOR, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
@@ -846,7 +846,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     const identity = wide
       ? category
         ? { name: category.name, color: category.color, icon: initiativeCategoryIconKey(category) }
-        : { name: 'Initiative', color: type.color, icon: issueTypeIconKey(type) }
+        : null
       : type.id !== NONE_TYPE_ID
         ? { name: type.name, color: type.color, icon: issueTypeIconKey(type) }
         : null
@@ -859,7 +859,20 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       className={blocked ? 'border-rose-300' : undefined}
     >
       <div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {wide && (
+            <span
+              data-mini-hover-initiative
+              className={cn(TYPE_CHIP, 'min-w-0 shrink gap-1')}
+              style={{
+                ...softChipColors(INITIATIVE_IDENTITY_COLOR),
+                borderColor: tintOn(INITIATIVE_IDENTITY_COLOR, 0.32),
+              }}
+            >
+              <Target size={11} aria-hidden />
+              <span className="truncate">Initiative</span>
+            </span>
+          )}
           {identity && (
             <span
               className={cn(TYPE_CHIP, 'min-w-0 shrink gap-1')}
@@ -1025,42 +1038,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       )
     const hasSummaryTitleRight =
       Boolean(summaryTitleRight) && (!summaryIdentity || summaryDependencyShown)
-    return (
-      <div
-        {...dragProps}
-        {...cardKeyboard(item, locked || inert, onOpen, onContextMenu)}
-        aria-label={filterDimmed ? `${item.title} — does not match the active filters` : item.title}
-        data-filter-dimmed={filterDimmed ? '' : undefined}
-        title={filterDimmed ? 'Does not match the active filters' : undefined}
-        data-card-id={item.id}
-        data-card-detail="summary"
-        data-card-initiative={wide ? '' : undefined}
-        data-card-blocked={blocked ? '' : undefined}
-        data-card-exit-criteria={exitCriteriaState}
-        data-pick-root={connectRoot ? '' : undefined}
-        onClick={openOnClick}
-        onContextMenu={openOnContextMenu}
-        className={cn(
-          'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs',
-          wide && 'rounded-xl',
-          wide && 'mb-1 shadow-[0_4px_0_-1px_var(--color-indigo-100),0_5px_0_0_var(--color-indigo-200)]',
-          cardSurface,
-          cardEdges,
-          FOCUS_RING,
-          draggable && !locked && !inert && LIFTABLE,
-          locked || inert
-            ? 'cursor-default'
-            : cn(
-                'cursor-pointer hover:shadow-sm',
-                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
-              ),
-          selectionCls,
-          lockCls,
-          dimCls,
-          dropTarget && 'ring-2 ring-indigo-500',
-          connectRootCls,
-        )}
-      >
+    const summaryContent = (
+      <>
         {summaryIdentity && (
           <CardHeader
             label={summaryIdentity.label}
@@ -1074,7 +1053,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             size="summary"
           />
         )}
-        <div data-summary-title-row className={cn('flex items-start gap-1.5 px-1.5', wide ? 'pb-0.5 pt-0.5' : 'pb-1 pt-1')}>
+        <div data-summary-title-row className={cn('flex items-start gap-1.5 px-1.5', wide ? 'pb-0.5 pt-1' : 'pb-1 pt-1')}>
           <div className="min-w-0 flex-1">
             {wide && (
               <div data-card-initiative-header className="flex items-center gap-1.5">
@@ -1149,6 +1128,100 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         )}
         {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
         {selectedWash(wide ? 'rounded-[11px]' : 'rounded-[7px]')}
+      </>
+    )
+    if (wide) {
+      return (
+        <div
+          {...dragProps}
+          {...cardKeyboard(item, locked || inert, onOpen, onContextMenu)}
+          aria-label={filterDimmed ? `${item.title} — does not match the active filters` : item.title}
+          data-filter-dimmed={filterDimmed ? '' : undefined}
+          title={filterDimmed ? 'Does not match the active filters' : undefined}
+          data-card-id={item.id}
+          data-card-detail="summary"
+          data-card-initiative=""
+          data-card-blocked={blocked ? '' : undefined}
+          data-card-exit-criteria={exitCriteriaState}
+          data-pick-root={connectRoot ? '' : undefined}
+          onClick={openOnClick}
+          onContextMenu={openOnContextMenu}
+          className={cn(
+            '@container group relative flex w-full flex-col pb-1.5 text-left',
+            FOCUS_RING,
+            draggable && !locked && !inert && LIFTABLE,
+            locked || inert ? 'cursor-default' : 'cursor-pointer',
+            selectedFocus ? 'z-10' : selectionCls,
+            lockCls,
+            dimCls,
+            dropTarget && 'rounded-xl ring-2 ring-indigo-500',
+            connectRootCls,
+          )}
+        >
+          <span
+            aria-hidden
+            data-initiative-stack
+            className={cn(
+              'pointer-events-none absolute inset-x-2 bottom-0 top-3 rounded-b-xl border border-t-0',
+              blocked ? 'border-rose-200 bg-rose-100' : 'border-indigo-200 bg-indigo-50',
+            )}
+          />
+          <div
+            data-initiative-card
+            className={cn(
+              'relative z-10 flex w-full flex-col overflow-hidden rounded-xl border text-left shadow-sm',
+              cardSurface,
+              cardEdges,
+              locked || inert
+                ? undefined
+                : cn(
+                    'cursor-pointer hover:shadow-md',
+                    blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+                  ),
+              selectedFocus &&
+                'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
+            )}
+          >
+            {summaryContent}
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div
+        {...dragProps}
+        {...cardKeyboard(item, locked || inert, onOpen, onContextMenu)}
+        aria-label={filterDimmed ? `${item.title} — does not match the active filters` : item.title}
+        data-filter-dimmed={filterDimmed ? '' : undefined}
+        title={filterDimmed ? 'Does not match the active filters' : undefined}
+        data-card-id={item.id}
+        data-card-detail="summary"
+        data-card-initiative={wide ? '' : undefined}
+        data-card-blocked={blocked ? '' : undefined}
+        data-card-exit-criteria={exitCriteriaState}
+        data-pick-root={connectRoot ? '' : undefined}
+        onClick={openOnClick}
+        onContextMenu={openOnContextMenu}
+        className={cn(
+          'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs',
+          cardSurface,
+          cardEdges,
+          FOCUS_RING,
+          draggable && !locked && !inert && LIFTABLE,
+          locked || inert
+            ? 'cursor-default'
+            : cn(
+                'cursor-pointer hover:shadow-sm',
+                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+              ),
+          selectionCls,
+          lockCls,
+          dimCls,
+          dropTarget && 'ring-2 ring-indigo-500',
+          connectRootCls,
+        )}
+      >
+        {summaryContent}
       </div>
     )
   }
@@ -1169,9 +1242,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     const compactHasIcon = Boolean(compactTokens && compactIdentity?.icon)
     const compactStages = wide && summary.rollupStages && summary.rollupStages.total > 0 ? summary.rollupStages : undefined
     const compactPercent = compactStages ? summary.rollupPercent : undefined
-    const compactName = compactIdentity?.name ?? (wide ? null : type.name)
+    const compactName = wide ? (category?.name ?? null) : type.id !== NONE_TYPE_ID ? type.name : null
     const reading = [
       item.title,
+      wide ? 'Initiative' : null,
       compactName,
       parent ? `Rolls up to ${parent.title}` : null,
       assignees.length > 0 ? `Assigned to ${assignees.map((person) => person.name).join(', ')}` : 'Unassigned',
@@ -1223,7 +1297,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // flow; and the row can ask how wide it is, so a narrow one gives its words to the title
           // and keeps the due day as a toned icon.
           'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pr-1.5 text-left shadow-xs pointer-coarse:min-h-[40px]',
-          compactHasIcon || blocked ? 'pl-0' : 'pl-1.5',
+          compactHasIcon || blocked || wide ? 'pl-0' : 'pl-1.5',
           cardSurface,
           cardEdges,
           FOCUS_RING,
@@ -1260,7 +1334,19 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]"
             style={{ backgroundColor: compactTokens.cap }}
           />
+        ) : wide ? (
+          <CompactInitiativeAccent />
         ) : null}
+        {wide && (
+          <span
+            aria-hidden
+            data-initiative-stack
+            className={cn(
+              'pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-b-[4px]',
+              blocked ? 'bg-rose-200' : 'bg-indigo-200',
+            )}
+          />
+        )}
         <span
           className={cn(
             'min-w-0 flex-1 truncate text-body font-semibold leading-tight',
@@ -1318,6 +1404,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   if (detail === 'mini') {
     // One status dot in the top-right corner: a blocker supersedes any warning on the tile.
     const warned = !blocked && miniAttention.some((warning) => warning.label !== 'Blocked')
+    const initiativeColor = category?.color ?? INITIATIVE_IDENTITY_COLOR
+    const initiativeTokens = cardTypeColors(initiativeColor)
     // The tile's accessible name is the same reading the hover layer gives a pointer: what it is,
     // what it rolls up to, who has it, and why it is marked.
     const label = [
@@ -1371,7 +1459,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           if (e.key === 'Enter' || e.key === ' ') closeHover()
         }}
         className={cn(
-          'relative h-6 w-6 shrink-0 rounded-md border-2',
+          'relative h-6 w-6 shrink-0 rounded-md',
+          !wide && 'border-2',
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert ? 'cursor-default' : 'cursor-pointer hover:brightness-95',
@@ -1381,8 +1470,40 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           dropTarget && 'ring-2 ring-indigo-500',
           connectRootCls,
         )}
-        style={{ backgroundColor: tintOn(type.color, 0.28), borderColor: type.color }}
+        style={wide ? undefined : { backgroundColor: tintOn(type.color, 0.28), borderColor: type.color }}
       >
+        {wide && (
+          <>
+            <span
+              aria-hidden
+              data-initiative-stack
+              className={cn(
+                'pointer-events-none absolute inset-x-1 bottom-0 top-2 rounded-b-[5px] border border-t-0',
+                blocked ? 'border-rose-300 bg-rose-200' : 'border-indigo-300 bg-indigo-100',
+              )}
+            />
+            <span
+              aria-hidden
+              data-initiative-tile
+              className={cn(
+                'pointer-events-none absolute inset-x-0 top-0 bottom-1 rounded-md border-2',
+                selectedFocus && 'border-indigo-600',
+              )}
+              style={{
+                backgroundColor: tintOn(initiativeColor, 0.28),
+                ...(selectedFocus ? {} : { borderColor: initiativeColor }),
+              }}
+            />
+            <span
+              aria-hidden
+              data-initiative-glyph
+              className="pointer-events-none absolute inset-x-0 top-0 bottom-1 flex items-center justify-center"
+              style={{ color: initiativeTokens.icon }}
+            >
+              <Target size={12} strokeWidth={2.25} />
+            </span>
+          </>
+        )}
         {(blocked || warned) && (
           <span
             data-card-marker={blocked ? 'blocked' : 'warning'}

@@ -137,7 +137,7 @@ The **Detail** control in the board’s secondary bar chooses how much of a card
 **Mini**, **Compact**, **Summary** or **Full**. Compact is
 one line per card (title, tinted colour accent with the type icon, due day and first person), for reading a long column at a
 glance; Mini is a colour tile whose single top-right dot is orange-amber for a warning and red when
-blocked. On a wide window a Mini column is only as wide as its header needs, keeping the column name
+blocked, and an initiative wears a stacked Target tile there. On a wide window a Mini column is only as wide as its header needs, keeping the column name
 whole and wrapping its tiles, and the flow scrolls sideways if the columns together outgrow the
 window. Hover or focus a Mini tile or a Compact row to read the card it stands for. It is one person's reading,
 remembered in this browser per board. It changes only the drawing. **Edit layout** always shows
@@ -434,7 +434,7 @@ Dragging any card in the selection moves the whole
 group to the cell it is dropped in, with the grabbed card at the drop point and the rest following
 it; the selection stays active. A group move goes through the same WIP policy as one card, and a
 group the lane cannot take is refused whole rather than half-moved. The bulk bar groups its actions into **Move** (lane and board), **Triage** (type, priority, tags
-and target dates), **Organize** (roll up to and assign) and **File** (discard/archive and delete),
+and target dates), **Organize** (roll up to and assign) and **File** (cancel/discard/archive and delete),
 with the selection count and **Clear selection** above them. The **Triage** controls set or clear **Priority**, add one of the board’s **Tags** (or clear them
 all), set the promised **Due** date and set or clear the **Target dates** window. A date is a real
 calendar day, and **Target start** must be on or before **Target end**; a reversed or malformed date
@@ -483,10 +483,12 @@ carries an external-link icon and is the one way there. The title
 sits on the next row with **Mark blocked** beside it; a long title wraps onto as many lines as it
 needs, and a card with no type simply starts with its title, with no empty band where the type
 would be. **More** at the top of the drawer opens a small anchored menu for
-**Duplicate**, **Discard**/**Archive** and **Delete** — or **Restore** for filed work, and with the
-reason stated when an action is unavailable — without moving the drawer's fields; Escape closes it
-back to **More**. A discovery option offers only **Discard** (never **Archive** or **Delete**);
-discarding sends it to the board's Archive recorded as **Discarded** with any optional reason. **Overview** opens with a compact **Details** summary — status and column,
+**Duplicate**, **Cancel**/**Discard**/**Archive** and **Delete** — or **Restore** for filed work, and
+with the reason stated when an action is unavailable — without moving the drawer's fields; Escape
+closes it back to **More**. An unfinished delivery card offers **Cancel**, sending it to the board's
+Archive recorded as **Cancelled** with any optional reason. A discovery option offers only
+**Discard** (never **Cancel**, **Archive** or **Delete**); discarding sends it to the board's Archive
+recorded as **Discarded** with any optional reason. **Overview** opens with a compact **Details** summary — status and column,
 priority, type for a card, parent, people and, when set, tags, target window, due date, external
 link and the creator — with **Expand** / **Collapse** replacing that summary with the full fields
 in place. When
@@ -623,6 +625,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   without Queue/Active marks. The Discovery sub-nav carries the same reading controls as Delivery —
   level of detail, **Connections**, **Activity**, **Filters** (narrowing discovery options and
   counting them), **Edit layout** and **Board settings** — with the same responsive handheld sheet.
+  **Activity** and **Filters** wear the same quiet slate and indigo controls as the rest of the bar,
+  not the warm Discovery fill used by **Option**.
   The Ready to commit column carries a **Send to Delivery →** action:
   with one option it opens the delivery destination picker (or commits straight away on a Program
   board's single destination), and with several it lists them first. From Ready to commit, the
@@ -738,7 +742,7 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   been delivered and when its open ones are likely to finish. Commitment is the first delivery
   leaf entering Committed and delivery is when the last leaf reaches Done; discovery options,
   their moves and abandoned options stay out of the sample. Archived completed initiatives stay in
-  the sample and discarded ones do not. The header reads open, committed, delivered in the window,
+  the sample and cancelled or discarded ones do not. The header reads open, committed, delivered in the window,
   delivery time (median, p85, p95 and sample) and oldest open age. The charts show delivered
   initiatives per four-week period and delivery-time distribution, and the lists name the open and
   delivered initiatives (a row opens its panel). Two Monte Carlo forecasts answer the quarter
@@ -783,16 +787,18 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   forecast or CSV export. A portfolio board offers no Flow view. The definitions and the reasoning
   are in [Lean metrics](metrics.md).
 - **Archive** — work that has left this board. Each board has its own archive, and it lists only
-  the work filed from that board. A card in a Done column is **archived**; anything else,
-  including every discarded discovery option, is **discarded**, dropped without claiming it was
-  finished. A discarded option restores to its previous discovery cell (or its stage's first cell
-  when that cell was removed). Discarding asks for an optional reason,
-  which is kept in the item's history. Discarding a parent files its whole
-  subtree: finished work is archived, unfinished work is discarded, and a parent with cards below
-  asks first. The archive keeps that one fact, not the column the work sat in, and either item can
-  be restored. A child cannot be restored while its parent is still filed away; restore the parent
-  first. Finished work is filed automatically a week after it is done — one rule for every board,
-  and not a setting. There is no board-wide **Archive done** button: a card is archived or
+  the work filed from that board. A card in a Done column is **archived** and recorded as
+  **Completed**; unfinished delivery work is **cancelled** and recorded as **Cancelled**; every
+  discovery option filed away is **discarded** and recorded as **Discarded**. None claims it was
+  finished. A cancelled delivery item restores to its previous cell, and a discarded option
+  restores to its previous discovery cell (or its stage's first cell when that cell was removed).
+  Cancelling and discarding ask for an optional reason, which is kept in the item's history.
+  Filing a parent files its whole subtree: finished work is archived, unfinished delivery work is
+  cancelled, discovery options are discarded, and a parent with cards below asks first. The
+  archive keeps that one fact, not the column the work sat in, and either item can be restored. A
+  child cannot be restored while its parent is still filed away; restore the parent first. Finished
+  work is filed automatically a week after it is done — one rule for every board, and not a
+  setting. There is no board-wide **Archive done** button: a card is archived, cancelled or
   discarded from its own menu, or finished work files itself automatically.
 
 **My work** sits under your name in the top right and opens as a second right-hand sidebar beside the

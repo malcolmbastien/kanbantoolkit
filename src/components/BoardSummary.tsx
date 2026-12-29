@@ -474,7 +474,7 @@ export function BoardSummary({
         // The same health rules the dashboard's Health column reads, in the same words — except
         // that a discarded branch is filed history, not a card-face warning. The drawer still
         // names every discarded child; the card does not repeat the count.
-        flags={health.get(c.id)?.filter((flag) => flag.flag !== 'discarded' && !isOwnHealthFlag(flag.flag))}
+        flags={health.get(c.id)?.filter((flag) => flag.flag !== 'cancelled' && !isOwnHealthFlag(flag.flag))}
         // How far the reader is from the work decides the tone, not which surface this is: a team
         // board's own initiatives sit one level above its cards, so a blockage there is a fact
         // about this board. A coordination board is reading work several levels down and says so

@@ -31,6 +31,7 @@ import { useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
 import { announce } from '@/lib/announce'
 import { cardsFlows, flowTitle } from '@/domain/flows'
+import { filingConfirm, filingWord, type FilingKind } from '@/lib/filing'
 import { commitTargets } from '@/domain/commit'
 import { canPromoteToInitiative } from '@/domain/promote'
 import { VocabularyMark } from './TypeIcon'
@@ -192,11 +193,15 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
   const canSelect = single && Boolean(only) && !multiSelect.includes(only!.id)
   const anyBlocked = targets.some((t) => t.blocked)
   const allBlocked = count > 0 && targets.every((t) => t.blocked)
-  // Filing away is one act with two names, and completion picks the name: work that is done is
-  // archived, work that is not is discarded. A mixed selection takes each card by its own state, so
-  // the whole group reads as the weaker of the two words rather than promising an archive it cannot
+  // Filing away names the outcome: finished delivery work is archived, unfinished delivery work is
+  // cancelled, and a discovery option is discarded. A mixed selection takes each card by its own
+  // state, so the group reads by its unfinished work rather than promising an archive it cannot
   // deliver.
-  const allComplete = count > 0 && targets.every((t) => isComplete(t.id, { items, edges, links, placements, lanes }))
+  const completion = targets.map((t) => isComplete(t.id, { items, edges, links, placements, lanes }))
+  const allComplete = count > 0 && completion.every(Boolean)
+  const someComplete = completion.some(Boolean)
+  const fileKind: FilingKind = discoverySelection ? 'discard' : allComplete ? 'archive' : 'cancel'
+  const fileWord = filingWord(fileKind)
   // Filing a parent files its subtree. The count is what the confirmation says, so a discard of an
   // initiative is not a surprise to the cards below it.
   const below = new Set<string>()
@@ -235,34 +240,20 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
     })
   }
 
-  const discardOnly = discoverySelection || !allComplete
   const requestArchive = () => {
-    const discard = discardOnly
-    if (below.size === 0 && !discard) {
+    if (below.size === 0 && fileKind === 'archive') {
       archiveItems(itemIds)
       return
     }
-    askConfirm({
-      title: `${discard ? 'Discard' : 'Archive'} ${count} item${count === 1 ? '' : 's'}?`,
-      body: discoverySelection
-        ? below.size > 0
-          ? `This also discards ${below.size} item${below.size === 1 ? '' : 's'} below. Discarded options leave the discovery flow and are recorded as Discarded in the Archive.`
-          : 'It leaves the discovery flow and is recorded as Discarded in the Archive. Its history stays, and you can restore it from the Archive.'
-        : below.size > 0
-          ? `This also files ${below.size} item${below.size === 1 ? '' : 's'} below. Finished work is archived; unfinished work is discarded.`
-          : 'The work leaves the board as unfinished. Its history stays, and you can restore it from the Archive.',
-      confirmLabel: discard ? 'Discard' : 'Archive',
-      danger: discard,
-      ...(discard
-        ? {
-            note: {
-              label: 'Why are you discarding it? (optional)',
-              placeholder: 'e.g. Superseded by another card',
-            },
-          }
-        : {}),
-      onConfirm: (note) => archiveItems(itemIds, note),
-    })
+    askConfirm(
+      filingConfirm({
+        kind: fileKind,
+        count,
+        below: below.size,
+        mixed: someComplete,
+        onConfirm: (note) => archiveItems(itemIds, note),
+      }),
+    )
   }
   // Duplicating is offered for a card that is in a cell of the board in front of us: the copy
   // lands in that cell, so a card with no cell here — read inside another board's band, or on a
@@ -912,8 +903,8 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           />
         )}
         <SheetItem
-          icon={icon(discardOnly ? <ArchiveX size={18} /> : <Archive size={18} />)}
-          label={discardOnly ? 'Discard' : 'Archive'}
+          icon={icon(fileKind === 'archive' ? <Archive size={18} /> : <ArchiveX size={18} />)}
+          label={fileWord}
           onSelect={() => act(requestArchive)}
         />
         {!discoverySelection && (
@@ -1087,17 +1078,17 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           className={ITEM}
           onClick={() => run(requestArchive)}
           title={
-            discoverySelection
+            fileKind === 'discard'
               ? 'Discard the option into the Archive as discarded, unfinished'
-              : allComplete
-                ? 'Archive it as completed work'
-                : 'Archive the finished cards, discard the rest'
+              : fileKind === 'cancel'
+                ? 'Cancel the unfinished work; finished cards are archived'
+                : 'Archive it as completed work'
           }
         >
           <span className="shrink-0 text-slate-600">
-            {discardOnly ? <ArchiveX size={13} /> : <Archive size={13} />}
+            {fileKind === 'archive' ? <Archive size={13} /> : <ArchiveX size={13} />}
           </span>
-          <span className="flex-1">{discardOnly ? 'Discard' : 'Archive'}</span>
+          <span className="flex-1">{fileWord}</span>
         </button>
         {!discoverySelection && (
           <button

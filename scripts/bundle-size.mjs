@@ -34,9 +34,12 @@ const DIST = 'dist'
  * ceiling is 239 KB — room for gzip variance while still catching a regression from a new eager
  * import. Restoring the board-owned initiative category vocabulary — its labels, icons, filters and
  * persisted migration helpers in the eager shell — took it to 239.1 KB, so the ceiling is 240 KB.
- * A raise belongs in this comment with the reason, so the budget is a decision rather than drift.
+ * Card identity at Compact and Mini, the Summary stack/top-padding refinements, Discovery's quiet
+ * control chrome and the delivery Cancel/Cancelled filing outcome took it to 240.1 KB, so the
+ * ceiling is 241 KB. A raise belongs in this comment with the reason, so the budget is a decision
+ * rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 240)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 241)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

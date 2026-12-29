@@ -313,8 +313,9 @@ describe('card face — horizontal inset', () => {
     expect(compact).not.toContain('pl-2')
   })
 
-  it('spaces a Summary initiative title below its label and gives its footer a compact row', () => {
+  it('pads a Summary initiative title row and spaces its title below the label', () => {
     const summaryHtml = draw({ detail: 'summary', wide: true, item: item({ dueDate: '2031-03-12' }) })
+    expect(summaryHtml).toMatch(/data-summary-title-row[^>]*pt-1(?!\.5)/)
     expect(summaryHtml).toMatch(/mt-1[^>]*>A card</)
     expect(summaryHtml).toMatch(/data-card-footer[^>]*py-1(?!\.5)/)
   })
@@ -459,7 +460,7 @@ describe('card face — Compact', () => {
     expect(html).toContain('data-card-warning-summary')
   })
 
-  it('gives an initiative its category accent and rocket in Compact, and a bare one no accent', () => {
+  it('gives an initiative its category accent and rocket in Compact, or its Target accent when bare', () => {
     const category = { id: 'c-bet', name: 'Bet', color: '#0ea5e9', icon: 'rocket' }
     const html = draw({ detail: 'compact', wide: true, category })
     expect(html).toContain('data-card-initiative')
@@ -467,9 +468,17 @@ describe('card face — Compact', () => {
     expect(html).toContain('data-card-type-icon')
     expect(html).toContain('lucide-rocket')
     expect(html).toContain('Bet')
+    expect(html).toContain('data-initiative-stack')
+    expect(html).toContain('Initiative')
+
     const bare = draw({ detail: 'compact', wide: true })
     expect(bare).not.toContain('data-card-category-accent')
     expect(bare).not.toContain('data-card-category-edge')
+    expect(bare).toContain('data-card-initiative-accent')
+    expect(bare).toContain('data-initiative-icon')
+    expect(bare).toContain('lucide-target')
+    expect(bare).toContain('data-initiative-stack')
+    expect(bare).toContain('Initiative')
   })
 
   it('redraws when the level changes', () => {
@@ -652,6 +661,10 @@ describe('card face — initiative identity', () => {
       expect(html, detail).not.toContain('border-l-4')
     }
     expect(draw()).toContain('data-initiative-stack')
+    const summary = draw({ detail: 'summary' })
+    expect(summary).toContain('data-initiative-stack')
+    expect(summary).toContain('data-initiative-card')
+    expect(summary).not.toContain('mb-1 shadow-[0_4px_0_-1px')
     expect(draw()).not.toContain('data-initiative-folder-edge')
   })
 
@@ -661,6 +674,18 @@ describe('card face — initiative identity', () => {
     expect(html).toContain('data-card-header')
     expect(html).toContain('Category: Bet')
     expect(html).not.toContain('data-card-type-band')
+  })
+
+  it('gives a Mini initiative its own stacked tile and Target glyph', () => {
+    const html = draw({ detail: 'mini' })
+    expect(html).toContain('data-card-initiative')
+    expect(html).toContain('data-initiative-stack')
+    expect(html).toContain('data-initiative-tile')
+    expect(html).toContain('data-initiative-glyph')
+    expect(html).toContain('lucide-target')
+    const blocked = draw({ detail: 'mini', item: item({ blocked: true, blockedReason: 'Waiting' }) })
+    expect(blocked).toContain('data-initiative-stack')
+    expect(blocked).toContain('bg-rose-200')
   })
 })
 

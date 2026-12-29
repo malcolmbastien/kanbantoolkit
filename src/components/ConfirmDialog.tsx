@@ -81,7 +81,7 @@ export function ConfirmDialog() {
             onClick={closeConfirm}
             className="tap rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-meta font-medium text-slate-600 hover:bg-slate-100"
           >
-            Cancel
+            {request.dismissLabel ?? 'Cancel'}
           </button>
           <button
             data-confirm-yes
@@ -93,6 +93,7 @@ export function ConfirmDialog() {
           >
             {request.confirmLabel ?? 'Confirm'}
           </button>
+
         </div>
       </div>
     </div>

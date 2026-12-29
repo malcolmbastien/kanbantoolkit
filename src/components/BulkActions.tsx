@@ -7,6 +7,7 @@ import { lanePath, leafLanes } from '@/domain/lanes'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { useStore } from '@/store'
 import { cardsFlows } from '@/domain/flows'
+import { filingConfirm, filingWord, type FilingKind } from '@/lib/filing'
 import { targetWindowReversed } from '@/domain/dates'
 import { chipColors } from '@/lib/colors'
 import { PRIORITY_META, PRIORITY_ORDER, type Priority } from './PriorityBadge'
@@ -353,12 +354,15 @@ export function BulkActions() {
   const types = cardTypes(issueTypes)
   const tags = boardTags(boards.find((b) => b.id === boardId))
   const count = multiSelect.length
-  // One act, two words: done work is archived, unfinished work is discarded, and each card in the
-  // selection is judged by its own state. The button takes the weaker word, so a mixed selection
-  // never promises an archive it would not deliver.
-  const allComplete =
-    count > 0 && multiSelect.every((id) => isComplete(id, { items, edges, links, placements, lanes }))
-  const discardOnly = discoverySelection || !allComplete
+  // One act, three words: finished delivery work is archived, unfinished delivery work is
+  // cancelled, and a discovery option is discarded. Each card in the selection is judged by its
+  // own state, so a mixed selection reads by its unfinished work rather than promising an archive
+  // it would not deliver.
+  const completion = multiSelect.map((id) => isComplete(id, { items, edges, links, placements, lanes }))
+  const allComplete = count > 0 && completion.every(Boolean)
+  const someComplete = completion.some(Boolean)
+  const fileKind: FilingKind = discoverySelection ? 'discard' : allComplete ? 'archive' : 'cancel'
+  const fileWord = filingWord(fileKind)
   const selectedItems = items.filter((item) => multiSelect.includes(item.id))
   const sharedTypeId =
     selectedItems.length > 0 && selectedItems.every((item) => item.typeId === selectedItems[0].typeId)
@@ -384,32 +388,19 @@ export function BulkActions() {
     }
   }
   const requestArchive = () => {
-    const discard = discardOnly
-    if (below.size === 0 && !discard) {
+    if (below.size === 0 && fileKind === 'archive') {
       archiveItems(multiSelect)
       return
     }
-    askConfirm({
-      title: `${discard ? 'Discard' : 'Archive'} ${count} item${count === 1 ? '' : 's'}?`,
-      body: discoverySelection
-        ? below.size > 0
-          ? `This also discards ${below.size} item${below.size === 1 ? '' : 's'} below. Discarded options leave the discovery flow and are recorded as Discarded in the Archive.`
-          : 'They leave the discovery flow and are recorded as Discarded in the Archive. Their history stays, and you can restore them from the Archive.'
-        : below.size > 0
-          ? `This also files ${below.size} item${below.size === 1 ? '' : 's'} below. Finished work is archived; unfinished work is discarded.`
-          : 'The work leaves the board as unfinished. Its history stays, and you can restore it from the Archive.',
-      confirmLabel: discard ? 'Discard' : 'Archive',
-      danger: discard,
-      ...(discard
-        ? {
-            note: {
-              label: 'Why are you discarding it? (optional)',
-              placeholder: 'e.g. No longer part of the plan',
-            },
-          }
-        : {}),
-      onConfirm: (note) => archiveItems(multiSelect, note),
-    })
+    askConfirm(
+      filingConfirm({
+        kind: fileKind,
+        count,
+        below: below.size,
+        mixed: someComplete,
+        onConfirm: (note) => archiveItems(multiSelect, note),
+      }),
+    )
   }
   // Why the selection cannot roll up at all — a mapped initiative is the common case, and it is
   // about the child rather than the candidate. Naming it is better than showing an empty list.
@@ -870,14 +861,14 @@ export function BulkActions() {
         onClick={() => file(requestArchive)}
         className={SECONDARY_CLS}
         title={
-          discoverySelection
+          fileKind === 'discard'
             ? 'Discard the selected options into the Archive as discarded, unfinished'
-            : discardOnly
-              ? 'Discard the selected cards (with their children) — the ones that are done are archived instead'
+            : fileKind === 'cancel'
+              ? 'Cancel the unfinished selected cards (with their children) — finished cards are archived'
               : 'Archive the selected cards as completed work (with their children)'
         }
       >
-        {discardOnly ? <ArchiveX size={13} /> : <Archive size={13} />} {discardOnly ? 'Discard' : 'Archive'}
+        {fileKind === 'archive' ? <Archive size={13} /> : <ArchiveX size={13} />} {fileWord}
       </button>
       {!discoverySelection && (
         <button

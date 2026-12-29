@@ -359,8 +359,8 @@ test('the other panels keep a short pinned header on a short screen', async ({ p
 test('a dialog opened from the card panel works above it', async ({ page }) => {
   const card = await openCard(page)
   await card.getByRole('button', { name: 'More', exact: true }).tap()
-  // The card is in progress, so taking it off the board is a discard, which asks for a note.
-  await card.getByRole('menuitem', { name: 'Discard' }).tap()
+  // The card is in progress, so taking it off the board cancels it, which asks for a note.
+  await card.getByRole('menuitem', { name: 'Cancel', exact: true }).tap()
   const dialog = page.locator('[data-confirm-dialog] [role="dialog"]')
   await expect(dialog).toBeVisible()
   expect(await onTop(dialog), 'the dialog is above the panel').toBe(true)
@@ -369,7 +369,7 @@ test('a dialog opened from the card panel works above it', async ({ page }) => {
   await note.tap()
   await note.fill('Superseded by the new flow')
   await expect(note).toHaveValue('Superseded by the new flow')
-  await dialog.getByRole('button', { name: 'Cancel' }).tap()
+  await dialog.getByRole('button', { name: 'Keep' }).tap()
   await expect(dialog).toBeHidden()
   await expect(card).toBeVisible()
   await expect(card).toHaveAttribute('role', 'dialog')

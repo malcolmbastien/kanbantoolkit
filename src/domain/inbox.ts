@@ -311,6 +311,7 @@ function demoTypeOf(kind: string): WebhookEventType | undefined {
     case 'edited':
     case 'archived':
     case 'discarded':
+    case 'cancelled':
     case 'restored':
       return 'item.updated'
     default:

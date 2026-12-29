@@ -1089,7 +1089,7 @@ test('the drawer More menu pops up without moving the drawer', async ({ page }) 
   const menu = panel.getByRole('menu', { name: 'Card actions' })
   await expect(menu).toBeVisible()
   await expect(menu.getByRole('menuitem')).toHaveCount(3)
-  for (const name of ['Duplicate', 'Discard', 'Delete']) {
+  for (const name of ['Duplicate', 'Cancel', 'Delete']) {
     await expect(menu.getByRole('menuitem', { name, exact: true })).toBeVisible()
   }
   // A popover, not a new block in the drawer: nothing beneath it moves.

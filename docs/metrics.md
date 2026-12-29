@@ -91,7 +91,7 @@ The clocks are derived from the same recorded moves and fixed stages:
   Committed stage (or creation, when created straight into a committed column). A no-work
   initiative reads its own placement and moves. Discovery options never contribute.
 - **Delivered** is when the last leaf reaches Done; an archived completed initiative stays in the
-  sample and its Done stamps supply the date. A discarded initiative is not a delivery.
+  sample and its Done stamps supply the date. A cancelled or discarded initiative is not a delivery.
 - **Delivery time** is committed → delivered in days. The view shows its median, p85 and p95 with
   the sample count, a one-week distribution, delivered throughput per four-week period and both the
   open and delivered initiative lists — every row opens the item panel.

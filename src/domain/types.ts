@@ -346,6 +346,7 @@ export type ItemLogKind =
   | 'unblocked'
   | 'archived'
   | 'discarded'
+  | 'cancelled'
   | 'unarchived'
   | 'noted'
   | 'limit'
@@ -537,10 +538,10 @@ export interface Item {
   /**
    * Filed away unfinished.
    *
-   * The archive keeps one fact about an item — whether the work was done — and not the column it
-   * happened to sit in. A completed card is *archived*; a card still in play is *discarded*, and
-   * both leave the boards the same way and come back the same way. Absent on an archived item
-   * means it was finished; present and true is the discarded case.
+   * A completed item is *archived*; unfinished work leaves the boards as a **discarded** discovery
+   * option or a **cancelled** delivery item. Both leave the same way and come back the same way;
+   * the placement's flow family tells which word the unfinished filing carries. Absent on an
+   * archived item means it was finished; present and true is the unfinished case.
    */
   discarded?: boolean
   /** Append-only history of notable events (blocked / unblocked / notes). */

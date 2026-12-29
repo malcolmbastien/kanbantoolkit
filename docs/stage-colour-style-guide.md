@@ -78,7 +78,7 @@ Discovery frames and the **Discovery Mode** pill remain the non-colour cues.
 | **Discovery primary ink / icon** | `#44403c` | `#e7e2d8` |
 | **Discovery Mode pill** | `#ede8dc` | `#332e28` |
 | **Mode pill ink** | `#44403c` | `#d6cfc2` |
-| **Active control** | `#44403c` background / `#ffffff` text | `#d6cfc2` background / `#24211d` text |
+| **Option action (warm fill)** | `#44403c` background / `#ffffff` text | `#d6cfc2` background / `#24211d` text |
 | **Discovery canvas ground** | `#f4f2ed` (unchanged) | `#1c1a17` |
 | **Discovery canvas dot** | `#d9d4c8` (unchanged) | `#2e2a24` |
 
@@ -91,6 +91,11 @@ Delivery's blue-slate identity. Fuchsia, yellow-gold, amber and rose already bel
 full-bar fill would compete with the column headers and cards; warm parchment, a stone stripe,
 the mode pill and warm ink distinguish Discovery quietly. AA contrast holds for the sub-nav ink
 pairs: `#44403c` on `#f7f4ec` (9.6:1) and `#e7e2d8` on `#24211d` (11.4:1).
+
+The warm fill is reserved for the bar's primary **Option** action, not its reading controls.
+**Activity** and **Filters** keep the same quiet slate border/surface chrome and indigo active
+state as **Detail**, **Connections**, **Edit layout** and **Board settings**, so the right-hand
+controls read as one set on both Discovery and Delivery.
 
 ## Implementation map
 

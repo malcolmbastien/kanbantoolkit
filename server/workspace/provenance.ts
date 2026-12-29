@@ -55,6 +55,7 @@ function kindFitsOperation(kind: ItemLogKind, before: Item | undefined, after: I
     case 'archived':
       return before?.archived !== true && after.archived === true && !after.discarded
     case 'discarded':
+    case 'cancelled':
       return before?.archived !== true && after.archived === true && after.discarded === true
     case 'unarchived':
       return before?.archived === true && after.archived !== true

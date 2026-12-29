@@ -402,8 +402,8 @@ describe('convertCards', () => {
     const graph = { items, edges: [], links: [], placements, lanes: structure.lanes }
     expect(archiveOutcome(archived, graph)).toBe('completed')
     const { discarded: _flag, ...unflagged } = archived
-    expect(archiveOutcome(unflagged, graph)).toBe('discarded')
-    expect(archiveOutcome(item(items, 301), graph)).toBe('discarded')
+    expect(archiveOutcome(unflagged, graph)).toBe('cancelled')
+    expect(archiveOutcome(item(items, 301), graph)).toBe('cancelled')
     expect(archived.log!.at(-1)).toEqual({ id: 'kz-log-201-6', at: at('2026-02-02T11:21:00Z'), kind: 'archived' })
 
     const discarded = item(items, 301)

@@ -388,7 +388,7 @@ export interface InitiativeWarningReading {
 const ISSUE_WARNING_LABELS: Partial<Record<HealthFlag, string>> = {
   blocked: 'Blocked',
   waiting: 'Waiting',
-  discarded: 'Discarded',
+  cancelled: 'Cancelled',
   unowned: 'Unowned',
   lateStart: 'Late start',
   overdue: 'Overdue',

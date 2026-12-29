@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Archive, RotateCcw, Search } from 'lucide-react'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
-import { archiveOutcome, type Graph } from '@/domain/derive'
+import { archiveOutcome, type ArchiveOutcome, type Graph } from '@/domain/derive'
 import { chipColors } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
@@ -13,10 +13,10 @@ import type { IssueType } from '@/domain/types'
  * The Archive: filed-away items. They have left the boards (so boards don't clutter), but they are
  * still here — searchable, linked, and restorable.
  *
- * The archive says one thing about each item: whether its work was finished. A card in a Done
- * column is *completed*; anything else is *discarded*, dropped from the board without claiming it
- * was done. The column it happened to sit in is not an archive's business, and an item's place in
- * the board can change long after it left — so the word is kept from the moment it was filed.
+ * The archive says one thing about each item: whether its work was finished, and if not, whether
+ * a discovery option was *discarded* or a delivery item was *cancelled*. The column it happened to
+ * sit in is not an archive's business, and an item's place in the board can change long after it
+ * left — so the word is kept from the moment it was filed.
  */
 export function ArchiveView() {
   const boardId = useStore((s) => s.boardId)
@@ -61,8 +61,9 @@ export function ArchiveView() {
               {archived.length} filed item{archived.length === 1 ? '' : 's'}
             </div>
             <div className="text-meta text-slate-600">
-              Finished work is archived, unfinished work is discarded — either way it leaves this board and stays restorable.
-              Only work filed from this board is listed.
+              Finished work is archived; unfinished delivery work is cancelled and discovery options
+              are discarded — either way it leaves this board and stays restorable. Only work filed
+              from this board is listed.
             </div>
           </div>
           <div className="ml-auto flex items-center gap-3 phone:ml-0 phone:w-full">
@@ -178,16 +179,22 @@ function TypeChip({ type }: { type: IssueType }) {
   )
 }
 
-function OutcomeChip({ outcome }: { outcome: 'completed' | 'discarded' }) {
+function OutcomeChip({ outcome }: { outcome: ArchiveOutcome }) {
+  const title =
+    outcome === 'completed'
+      ? 'The work was done when it was filed away'
+      : outcome === 'discarded'
+        ? 'The discovery option was discarded'
+        : 'The delivery work was cancelled'
   return (
     <span
-      title={outcome === 'completed' ? 'The work was done when it was filed away' : 'The work was not done when it was filed away'}
+      title={title}
       className={cn(
         'rounded-md px-1.5 py-0.5 text-micro font-bold',
         outcome === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700',
       )}
     >
-      {outcome === 'completed' ? 'Completed' : 'Discarded'}
+      {outcome === 'completed' ? 'Completed' : outcome === 'discarded' ? 'Discarded' : 'Cancelled'}
     </span>
   )
 }

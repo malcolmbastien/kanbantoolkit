@@ -63,7 +63,7 @@ export function childSymbols(parentId: string, ctx: ChildSymbolContext): CardSym
       // from its face: a blockage, a promise that has passed, a start that is late, a lane that has
       // stopped moving, nobody owning in-progress work, and an initiative's own health flags.
       const flags = initiative
-        ? ctx.flagsOf(ci.id).filter((flag) => flag.flag !== 'discarded' && !isOwnHealthFlag(flag.flag))
+        ? ctx.flagsOf(ci.id).filter((flag) => flag.flag !== 'cancelled' && !isOwnHealthFlag(flag.flag))
         : []
       const due = complete ? undefined : dueState(ci.dueDate, false)
       const late = complete ? undefined : lateStartDay(ci.targetStartDate, bucket)

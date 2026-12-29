@@ -151,13 +151,13 @@ The End-to-end view SHALL compose the board's own discovery stages, commitment g
 
 ### Requirement: Archive accepts discarded discovery work
 
-The only file-away action on an option in any discovery stage SHALL be **Discard** — never **Archive** or **Delete**. Discarding SHALL ask for an optional reason, remove it from the live Discovery and End-to-end views, record it in the board's Archive as **Discarded** — never **Completed** — and allow it to be restored to its previous discovery cell. The Archive SHALL list discarded options beside filed delivery work.
+The only file-away action on an option in any discovery stage SHALL be **Discard** — never **Cancel**, **Archive** or **Delete**. Discarding SHALL ask for an optional reason, remove it from the live Discovery and End-to-end views, record it in the board's Archive as **Discarded** — never **Cancelled** or **Completed** — and allow it to be restored to its previous discovery cell. The Archive SHALL list discarded options beside filed and cancelled delivery work.
 
 #### Scenario: Abandoning an option
 
 - **WHEN** a person discards an option in Explore with a reason
 - **THEN** it leaves the live discovery flow and is recorded as Discarded in the Archive with the reason
-- **AND** the card menu and drawer offer Discard only, with no Archive or Delete action
+- **AND** the card menu and drawer offer Discard only, with no Cancel, Archive or Delete action
 
 #### Scenario: Restoring an abandoned option
 
@@ -167,7 +167,7 @@ The only file-away action on an option in any discovery stage SHALL be **Discard
 #### Scenario: Completed is never invented for an option
 
 - **WHEN** an option is discarded from any discovery stage
-- **THEN** the Archive never labels it Completed
+- **THEN** the Archive never labels it Completed or Cancelled
 
 ### Requirement: Discovery wears its own exploratory surface
 
@@ -219,6 +219,16 @@ SHALL draw hierarchy and dependency strings over rendered discovery options.
 
 - **WHEN** the same view is opened on a handheld screen
 - **THEN** detail and Filters sit in its bar and Connections and Activity sit in its Board actions sheet
+
+### Requirement: Discovery Activity and Filters use standard control chrome
+
+On Discovery, **Activity** and **Filters** SHALL use the standard quiet slate border and surface chrome with slate ink and an indigo active state, matching the other sub-nav controls and Delivery, rather than the warm Discovery pill fill. The handheld Discovery Filters toggle SHALL use the same quiet treatment.
+
+#### Scenario: Discovery reading controls match
+
+- **WHEN** a person opens a board's Discovery view
+- **THEN** Activity and Filters wear the same quiet control chrome as Connections, Detail, Edit layout and Board settings
+- **AND** an active Activity or Filters button uses the indigo wash and ink
 
 ### Requirement: Discovery warnings follow explicit states and dates
 

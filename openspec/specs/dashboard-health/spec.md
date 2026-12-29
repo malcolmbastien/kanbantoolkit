@@ -280,7 +280,7 @@ SHALL be read from the items that wait on it and in Connections.
 ### Requirement: An initiative health reason names a single card below
 
 When an initiative health flag names exactly one item below it — blocked, waiting, overdue, due
-before target, discarded, unowned, late start, ending later or still in Backlog — the reason SHALL
+before target, cancelled, unowned, late start, ending later or still in Backlog — the reason SHALL
 name that item's title. It SHALL name blockers for waiting, the blocker reason for blocked, and the
 relevant dates for overdue or due before target. Labels, counts, tones and `items` SHALL stay
 unchanged; several items SHALL keep count wording.
@@ -295,6 +295,11 @@ unchanged; several items SHALL keep count wording.
 - **WHEN** one card below is blocked with the reason "waiting on legal"
 - **THEN** the blocked reason names that card and the blocker reason
 - **AND** the badge still reads **1 blocked**
+
+#### Scenario: One card below was cancelled
+
+- **WHEN** one delivery card below an initiative is cancelled
+- **THEN** the health badge reads **1 cancelled** and the reason names that card
 
 #### Scenario: Several cards below wait
 

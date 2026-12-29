@@ -212,9 +212,12 @@ task-master list            # terminal 2
   a rounded surface with a pale stacked sheet peeking below it, an uppercase **Initiative** label
   with a target glyph and a `done/total cards` pill with a layers glyph, then its title, parent
   lineage, progress pips, progress bar and percentage, tags and avatar cluster. When it has a category, the category's soft-tint band sits above that row;
-  with no category no type strip is drawn. Blocked keeps the rose surface and stack; Compact uses
-  the category's tinted accent slice and icon (no accent with no category); Summary keeps the label,
-  cards pill, title, progress bar, percentage and bottom-stack shadow.
+  with no category no type strip is drawn. Blocked keeps the rose surface and stack; Compact
+  always wears an initiative accent slice — the category tint and icon when set, otherwise
+  reserved indigo with a Target glyph — with a bottom stack cue; Mini keeps a 24×24 hit area with
+  a smaller stacked tile and Target glyph (category-coloured when set) and its status dot
+  top-right; Summary keeps the label, cards pill, title, progress bar, percentage and
+  bottom stack.
 - **A card's type is a 3px cap over a soft-tinted header strip.** `cardTypeColors` turns a type or
   category colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
   and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
@@ -226,8 +229,9 @@ task-master list            # terminal 2
   further warnings sit in a secondary row in the body. `Waiting on N` sits on the parent row in
   the body, never in the strip. Type None draws no cap or tint; a bare header row holds marks
   if the card has any. Initiative categories and external dependency identities use the same cap and
-  strip, while Compact embeds the card's coloured type icon (or an initiative's category icon) in a
-  soft-tint left accent slice under its 4px cap (no words) and Mini keeps its colour tile.
+  strip, while Compact embeds the card's coloured type icon — or an initiative's category icon or,
+  when bare, its indigo Target — in a soft-tint left accent slice under its 4px cap (no words),
+  and Mini is a colour tile for a card and a stacked Target tile for an initiative.
 - **A blocked card wears the rose surface throughout with a stronger header.** Blocked SHALL keep
   the type cap, icon and label ink, while the whole card surface — card, body, footer and
   exit-criteria section — shifts to rose-50 (`#fff1f2` in light) and the header strip and blocker
@@ -239,8 +243,8 @@ task-master list            # terminal 2
   glyph, replacing the type/category accent and its separate Blocked pill, while the type name stays in
   the reading. Its hover/focus reading gets a rose-300 border and a dedicated rose-100 Blocked
   callout under the title with the recorded reason when present; remaining findings stay in **Why
-  it is marked**, never duplicating Blocked. Mini keeps its type tile and rose marker. No other
-  warning pill is drawn on a blocked card.
+  it is marked**, never duplicating Blocked. Mini keeps its tile and rose marker, with a rose
+  stack on a blocked initiative. No other warning pill is drawn on a blocked card.
 - **Card faces keep tight spacing and 6px side insets.** Every card face uses `6px` left/right
   padding for its type or category header strip, Full and Summary body rows, footer, exit-criteria
   checklist, a plain Compact row (both sides, with its left accent replacing the leading inset
@@ -259,7 +263,8 @@ task-master list            # terminal 2
   so a column edge cannot clip it. The tickable exit-criteria checklist stays below the footer with
   `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. Summary's title row uses `4px` top and bottom
   padding so the title sits higher between the header and footer; a wide initiative's Summary
-  title sits `4px` below its Initiative label, and the Summary footer band uses `4px` top and
+  title row uses `4px` top padding so the selected inset frame clears its label, and its title
+  sits `4px` below the Initiative label, while the Summary footer band uses `4px` top and
   bottom padding and is drawn only when it holds a due date, exit criteria or people, so a bare
   Summary ends at its title row with no empty band. Wide initiative cards use the same tight body,
   header and footer spacing and keep their tags and people in the footer band beneath the progress
@@ -348,9 +353,12 @@ task-master list            # terminal 2
   crossing, and on Initiatives applies the reserved type while recording the old type. Every own
   delivery flow is an open target (Program: Initiatives only); `moveCard` refuses both directions
   across the boundary. Filing an option from any discovery stage records Discarded and keeps its
-  placement; the only file action for an option is **Discard** — never **Archive** or **Delete** —
-  and it goes to the Archive recorded as Discarded with any optional reason; Archive restores it to
-  its previous cell (or the stage's first cell when removed) and auto-archive never files it. The Discovery view wears a warm neutral dot-grid scratchpad
+  placement; the only file action for an option is **Discard** — never **Cancel**, **Archive** or
+  **Delete** — and it goes to the Archive recorded as Discarded with any optional reason; Archive
+  restores it to its previous cell (or the stage's first cell when removed) and auto-archive never
+  files it. On a delivery board, filing unfinished work is **Cancel**: the action asks the same
+  optional reason, records **Cancelled** in the item's history and the Archive, and restoring puts
+  it back in its cell; completed work is **Archived** as **Completed**. The Discovery view wears a warm neutral dot-grid scratchpad
   canvas, a warm parchment **Discovery Mode** sub-nav bar with a 2px warm-stone bottom stripe,
   warm ink and a mode pill with its helper note, deeper discovery column washes/300-step headers/
   400–500-step dashed borders, and the same standard amber **At limit** and rose **Over WIP limit**
@@ -358,8 +366,9 @@ task-master list            # terminal 2
   a **Send to Delivery →** footer action on Ready to commit that sends one ready option or lists
   several; its sub-nav carries the same controls as Delivery — level of detail,
   Connections, Activity, Filters (narrowing and counting discovery options), Edit layout and Board
-  settings — with the same handheld sheet; Delivery keeps its flat ground, solid frames and rose
-  breach. Delivery rollup/status, timeline (rows, markers, tray and
+  settings — with the same handheld sheet, and Activity and Filters keep the standard quiet
+  slate/indigo control chrome rather than the warm Discovery active fill; Delivery keeps its flat
+  ground, solid frames and rose breach. Delivery rollup/status, timeline (rows, markers, tray and
   counts), Planning, Flow (including Program linked workflows and lead/cycle/efficiency clocks),
   Work map (nodes, people, inspector) and Dashboard/health (rows, attention, warning inputs) use
   `isDeliveryWorkStage` / the delivery predicates and ignore discovery work entirely. Discovery
@@ -575,7 +584,8 @@ task-master list            # terminal 2
   one fixed reading — keeping **Edit objectives** where offered and **Board settings** in that
   order. On team and program boards that compact Detail button opens an anchored popover menu on a
   wide window and the existing sheet on a phone. There is no bulk Archive done control on any board or
-  sheet: finished work files automatically or an item is archived/discarded from its own menu.
+  sheet: finished work files automatically or an item is archived, cancelled or discarded from its
+  own menu.
   When a card filter is active on a team board and the filter drawer is closed, a floating notice
   over the board reads **Filters active**, states how many cards are shown out of the board's live
   cards (and how many are dimmed in Dim mode), and offers **Clear filters** — the same count as the
@@ -973,13 +983,13 @@ task-master list            # terminal 2
   the window, Lead time, Cycle time and Flow efficiency from its own owner board's moves; each
   linked initiatives workflow shows Open, Delivered, Delivery time and Oldest open from the
   Planning clocks (`planningInitiatives`/`planningRecords`), archived completed roots included
-  and discarded branches excluded; discovery flows are never compared. The shared `flowWindow` is in the URL (`range`), each workflow
+  and cancelled or discarded branches excluded; discovery flows are never compared. The shared `flowWindow` is in the URL (`range`), each workflow
   is read separately from workspace movements merged with local logs, nothing is summed across
   workflows, and the overview carries no detailed charts, forecast or CSV export.
 - **Initiative planning is a lighter reading, separate from Flow.** `PlanningView` is lazy and
   served on team and program boards only; a portfolio stays on its strategy map. It reads the
   board's top-level initiatives in its own initiatives flow — archived completed ones included,
-  roots within the board's population only, leaves across boards, discarded branches excluded.
+  roots within the board's population only, leaves across boards, cancelled or discarded branches excluded.
   Commitment is the first delivery leaf entering Committed (creation if created committed) and
   discovery options or discovery moves never enter the sample; delivery is the last leaf reaching
   Done; delivery time is the difference; none of it is stored, and archiving is not the delivery
@@ -991,7 +1001,7 @@ task-master list            # terminal 2
   `GET /api/workspace/movements` without `boardId`; the board-scoped Flow route is unchanged.
 - **Initiative health is one list for the drawer and the dashboard's Health column.** `initiativeHealth`
   carries both the findings about the work below (`blocked`, `waiting`, `overdue`,
-  `dueBeforeTarget`, `discarded`, `stale`, `unowned`, `lateStart`, `outlasted`, `uncommitted`) and
+  `dueBeforeTarget`, `cancelled`, `stale`, `unowned`, `lateStart`, `outlasted`, `uncommitted`) and
   the initiative's own warnings (`ownBlocked`, `ownOverdue`, `ownDueSoon`, `ownLateStart`,
   `ownDueBeforeTarget`). The side drawer renders that list and the dashboard Health column renders
   the same list, with the same labels, reasons and tones; the own warnings count toward the level.
@@ -1001,8 +1011,9 @@ task-master list            # terminal 2
   that depend on an initiative are not a health warning; their wait is read on the dependent items
   and in Connections.
   An own late start is **Late start** (the initiative's target start passed while its derived
-  section is Committed) and is distinct from the below-work **N late start** flag. Discovery
-  options are excluded from every delivery health input and flag.
+  section is Committed) and is distinct from the below-work **N late start** flag. Cancelled
+  delivery work below reads **N cancelled** and is left out of progress. Discovery options are
+  excluded from every delivery health input and flag.
   A completed or archived initiative raises no own warnings; card faces filter `own*` flags so the
   compact face keeps its own due/late-start vocabulary. On initiative cards the people sit in the
   foot beneath the progress reading at Summary and Full alike — a foot with only people is still

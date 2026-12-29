@@ -52,6 +52,7 @@ const KINDS = new Set<ItemLogKind>([
   'unblocked',
   'archived',
   'discarded',
+  'cancelled',
   'unarchived',
   'noted',
   'limit',

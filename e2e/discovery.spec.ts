@@ -144,6 +144,31 @@ test('Discovery wears a warm scratchpad canvas, a mode bar, dashed lanes and a S
   expect(await laneRegion(page, 'Committed', 'Cards').evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe('solid')
 })
 
+test('Discovery Activity and Filters wear the same quiet control chrome as the rest of the bar', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const bar = page.locator('[data-discovery-view] [data-discovery-toolbar]')
+  const paint = async (selector: string) =>
+    bar.locator(selector).evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { background: style.backgroundColor, border: style.borderTopColor, color: style.color }
+    })
+  const rest = await paint('[data-connections-toggle]')
+  expect(await paint('[data-board-activity-toggle]')).toEqual(rest)
+  expect(await paint('[data-filters-toggle]')).toEqual(rest)
+
+  // An active control keeps Delivery's standard indigo state rather than a warm Discovery fill.
+  const filters = bar.locator('[data-filters-toggle]')
+  await filters.click()
+  await expect(page.locator('[data-filters-panel]')).toBeVisible()
+  const active = await paint('[data-filters-toggle]')
+  expect(active.background).not.toBe(rest.background)
+  expect(active.border).not.toBe(rest.border)
+  expect(active.color).not.toBe(rest.color)
+  await expect(filters).toHaveClass(/border-indigo-300/)
+  await expect(filters).toHaveClass(/bg-indigo-50/)
+  await expect(filters).toHaveClass(/text-indigo-700/)
+})
+
 test('Discovery keeps its warm sub-nav and canvas in the dark theme', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('kanbantoolkit-theme', 'dark'))
   await page.goto(ATLAS_DISCOVERY)
@@ -536,12 +561,14 @@ test('discarding an option files it as Discarded and restoring returns it to its
   await panel.getByRole('button', { name: 'More', exact: true }).click()
   const more = page.locator('[data-item-more-menu]')
   await expect(more.getByRole('menuitem', { name: 'Discard', exact: true })).toBeVisible()
+  await expect(more.getByRole('menuitem', { name: 'Cancel', exact: true })).toHaveCount(0)
   await expect(more.getByRole('menuitem', { name: 'Archive', exact: true })).toHaveCount(0)
   await expect(more.getByRole('menuitem', { name: 'Delete', exact: true })).toHaveCount(0)
   await panel.getByRole('button', { name: 'Close' }).click()
 
   const menu = await openCardMenu(page, id)
   await expect(menu.getByRole('button', { name: 'Discard', exact: true })).toBeVisible()
+  await expect(menu.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0)
   await expect(menu.getByRole('button', { name: 'Archive', exact: true })).toHaveCount(0)
   await expect(menu.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
   await menu.getByRole('button', { name: 'Discard', exact: true }).click()

@@ -155,6 +155,8 @@ export interface ConfirmRequest {
   title: string
   body?: string
   confirmLabel?: string
+  /** The way out of the dialog; Cancel by default, Keep where the action itself is Cancel. */
+  dismissLabel?: string
   /** Destructive actions get a red confirm button. */
   danger?: boolean
   /**

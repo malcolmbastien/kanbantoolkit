@@ -214,16 +214,16 @@ describe('initiative health', () => {
     expect(initiativeHealth('init', graph, NOW).flags).toEqual([])
   })
 
-  it('does not count discarded work in a live parent, and says so', () => {
+  it('does not count cancelled work in a live parent, and says so', () => {
     const graph = healthy()
     graph.items[1] = { ...graph.items[1], archived: true, discarded: true }
 
     const h = initiativeHealth('init', graph, NOW)
-    expect(h.flags.map((f) => f.flag)).toEqual(['discarded'])
-    expect(h.flags[0].label).toBe('1 discarded')
+    expect(h.flags.map((f) => f.flag)).toEqual(['cancelled'])
+    expect(h.flags[0].label).toBe('1 cancelled')
     expect(h.flags[0].why).toContain('not counted in progress')
     expect(h.flags[0].items).toEqual(['a'])
-    // The live plan is the two leaves that remain; the discarded one is history.
+    // The live plan is the two leaves that remain; the cancelled one is history.
     expect(rollupOf('init', graph).total).toBe(2)
   })
 

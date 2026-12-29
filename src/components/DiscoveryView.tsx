@@ -119,17 +119,18 @@ export function DiscoveryView({
       edit mode
     </span>
   ) : null
+  // Activity and Filters read as the same quiet controls as Detail, Connections and the design
+  // actions beside them; the warm Discovery fill belongs to the bar and its Option action.
+  const controlTone =
+    'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900'
+  const controlActive = 'border-indigo-300 bg-indigo-50 text-indigo-700'
   const filtersClasses = cn(
     'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
-    showFilters
-      ? 'border-discovery-bar-active bg-discovery-bar-active text-discovery-bar-active-ink'
-      : 'border-discovery-bar-border bg-discovery-bar-pill text-discovery-bar-pill-ink hover:border-discovery-bar-stripe hover:text-discovery-bar-ink',
+    showFilters ? controlActive : controlTone,
   )
   const activityClasses = cn(
     'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-medium transition disabled:pointer-events-none disabled:opacity-40',
-    showBoardActivity
-      ? 'border-discovery-bar-active bg-discovery-bar-active text-discovery-bar-active-ink'
-      : 'border-discovery-bar-border bg-discovery-bar-pill text-discovery-bar-pill-ink hover:border-discovery-bar-stripe hover:text-discovery-bar-ink',
+    showBoardActivity ? controlActive : controlTone,
   )
 
   return (
@@ -177,8 +178,8 @@ export function DiscoveryView({
               className={cn(
                 'flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition',
                 showFilters
-                  ? 'border-discovery-bar-active bg-discovery-bar-active text-discovery-bar-active-ink'
-                  : 'border-discovery-bar-border bg-discovery-bar-pill text-discovery-bar-pill-ink group-hover:border-discovery-bar-stripe group-hover:text-discovery-bar-ink',
+                  ? controlActive
+                  : 'border-slate-200 bg-surface text-slate-600 group-hover:border-slate-300 group-hover:text-slate-900',
               )}
             >
               <SlidersHorizontal size={14} aria-hidden /> Filters

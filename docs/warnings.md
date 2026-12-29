@@ -87,7 +87,7 @@ The flags themselves:
 | **Overdue** | risk | The initiative's own due date has passed and it is not done. | It is done, or the due date moves. |
 | **N overdue** | risk | N items below have a due date that has passed and are not done. A single overdue item is named with its due date; the count drops as items finish or move their due date. | The items finish, or their due dates move. |
 | **Due soon** | watch | The initiative's own due date falls inside the next seven days. | It is done, or the due date moves out of the window. |
-| **N discarded** | watch | N items below were discarded. They remain in the hierarchy as history but no longer count toward progress. Reported in the drawer and the dashboard's health reading, not as a badge on the card face. | The items are restored, or the initiative is discarded or re-planned. |
+| **N cancelled** | watch | N delivery items below were cancelled. They remain in the hierarchy as history but no longer count toward progress. Reported in the drawer and the dashboard's health reading, not as a badge on the card face. | The items are restored, or the initiative is cancelled or re-planned. |
 | **Stale Nd** | watch | The initiative is committed (Committed or In Progress) and nothing below it has moved for at least 14 days. Where the last movement is unknown, the flag is not raised. | Something below moves. |
 | **N unowned** | watch | N cards in progress below have no assignee. A single unowned card is named in the reason. | Each gets an owner, or leaves In Progress. |
 | **Late start** | watch | The initiative's own planned target start has passed while its derived section is Committed. Distinct from **N late start**, which counts cards below. | The initiative begins, or its target start moves. |
@@ -195,7 +195,7 @@ count comes from their rollup, so the number moves when work beneath them moves.
 
 - The **Blocked** and **Due soon** options in the filter panel narrow the board; they are not badges,
   though **Due soon** and **Overdue** read the same due date the chips do.
-- A finished item's **archived** or **discarded** outcome is a fact about where it went, not a
+- A finished item's **archived**, **cancelled** or **discarded** outcome is a fact about where it went, not a
   warning.
 
 ## Related

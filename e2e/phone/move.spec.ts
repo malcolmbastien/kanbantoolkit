@@ -313,7 +313,7 @@ test('the bulk bar', async ({ page }) => {
   await bulkBar(page).getByRole('button', { name: 'Actions' }).tap()
   await expect(sheet(page)).toHaveAccessibleName('2 selected')
   await expect(sheet(page).getByTitle('Move every selected card to a lane')).toBeVisible()
-  await expect(sheet(page).getByRole('button', { name: /Discard|Archive/ })).toBeVisible()
+  await expect(sheet(page).getByRole('button', { name: /Cancel|Discard|Archive/ })).toBeVisible()
   await expect(sheet(page).getByRole('button', { name: 'Delete' })).toBeVisible()
   expect(await smallTargets(page, { within: '[data-sheet]' })).toEqual([])
 })

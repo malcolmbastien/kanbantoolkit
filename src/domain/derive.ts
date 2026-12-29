@@ -100,21 +100,34 @@ export function isComplete(id: string, graph: Graph): boolean {
   return rollupOf(id, graph).bucket === 'done'
 }
 
+export type ArchiveOutcome = 'completed' | 'discarded' | 'cancelled'
+
 /**
- * What an item's place in the archive means: work that was finished, or work that was thrown away.
+ * What an item's place in the archive means: work that was finished, a discovery option that was
+ * discarded, or a delivery item that was cancelled.
  *
- * The word is decided once, when the item is filed, by the same rollup that draws its Done stamp —
- * and then kept on the item. Re-reading the leaves later would let rearranging a board rewrite what
- * happened to work that has already left it.
+ * Completion is decided once, when the item is filed, by the same rollup that draws its Done stamp
+ * — and then kept on the item. Re-reading the leaves later would let rearranging a board rewrite
+ * what happened to work that has already left it. The unfinished word follows the item's flow:
+ * discovery work is *discarded*, delivery work is *cancelled*.
  *
- * An item archived before the distinction existed carries no flag, so the column it left is the best
- * answer available: filed from Done, it was completed; filed from anywhere else, it was discarded.
- * An item with no placement at all cannot be read that way and reads as completed.
+ * An item archived before the distinction existed carries no flag, so the column it left is the
+ * best answer available: filed from Done, it was completed; filed from elsewhere, it follows the
+ * same discovery/delivery wording. An item with no placement at all reads as completed.
  */
-export function archiveOutcome(item: Item, graph: Graph): 'completed' | 'discarded' {
-  if (item.discarded !== undefined) return item.discarded ? 'discarded' : 'completed'
+export function archiveOutcome(item: Item, graph: Graph): ArchiveOutcome {
+  if (item.discarded === false) return 'completed'
+  if (item.discarded === true) {
+    const placements = graph.placements.filter((placement) => placement.itemId === item.id)
+    if (placements.length === 0) return 'discarded'
+    const fromDiscovery = placements.some((placement) =>
+      isDiscoveryStage(effectiveStage(graph.lanes, placement.laneId)),
+    )
+    return fromDiscovery ? 'discarded' : 'cancelled'
+  }
   const stage = stageOf(item.id, graph)
-  return stage && stage !== 'done' ? 'discarded' : 'completed'
+  if (!stage || stage === 'done') return 'completed'
+  return isDiscoveryStage(stage) ? 'discarded' : 'cancelled'
 }
 
 /** The stage (commitment state) a leaf currently sits in. */
@@ -317,14 +330,14 @@ export function isArchived(item: Item | undefined): boolean {
 }
 
 /**
- * Filed away as work that was thrown away rather than finished.
+ * Filed away unfinished — a discarded discovery option or a cancelled delivery item.
  *
  * The distinction is already stamped when an item is filed (`archiveOutcome`); this is the reading
- * the progress rules need, so a discarded branch does not sit in a live parent's denominator for
- * ever. A live item is never discarded, and a completed archived item is not either.
+ * the progress rules need, so an unfinished branch does not sit in a live parent's denominator for
+ * ever. A live item is never unfinished-filed, and a completed archived item is not either.
  */
 export function isDiscarded(item: Item | undefined, graph: Graph): boolean {
-  return Boolean(item?.archived && archiveOutcome(item, graph) === 'discarded')
+  return Boolean(item?.archived && archiveOutcome(item, graph) !== 'completed')
 }
 
 /** Discarded items anywhere below this one — what a parent stopped counting when they were filed. */

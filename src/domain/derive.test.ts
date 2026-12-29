@@ -305,7 +305,7 @@ describe('archive — filed away, still in the data', () => {
     // completed work, and the fixture's filed chapters all left from Done.
     expect(archiveOutcome(s.items.find((i) => i.id === 'init-legacy')!, g)).toBe('completed')
     // Kept once it is known, whatever the board says afterwards.
-    expect(archiveOutcome({ ...s.items.find((i) => i.id === 'init-legacy')!, discarded: true }, g)).toBe('discarded')
+    expect(archiveOutcome({ ...s.items.find((i) => i.id === 'init-legacy')!, discarded: true }, g)).toBe('cancelled')
     expect(archiveOutcome({ ...s.items.find((i) => i.id === 'init-legacy')!, discarded: false }, g)).toBe('completed')
   })
 })

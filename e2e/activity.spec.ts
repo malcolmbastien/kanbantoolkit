@@ -97,8 +97,8 @@ test('a card that has left the board is named but is not a link', async ({ page 
   // Filing the card away is how it stops being an active card on this board.
   await page.locator('[data-card-id="st-signup-rebuild"]').click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
-  await menu.getByRole('button', { name: /Discard|Archive/ }).click()
-  await page.locator('[data-confirm-dialog]').getByRole('button', { name: /Discard|Archive/, exact: true }).last().click()
+  await menu.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.locator('[data-confirm-dialog]').getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Activity', exact: true }).click()

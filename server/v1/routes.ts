@@ -754,7 +754,7 @@ const itemSchema = {
     createdAt: { type: 'integer' },
     resolvedAt: { type: ['integer', 'null'] },
     archived: { type: 'boolean' },
-    discarded: { type: 'boolean', description: 'Filed away unfinished: archived work that nobody completed.' },
+    discarded: { type: 'boolean', description: 'Filed away unfinished: a discarded discovery option or cancelled delivery item.' },
     blocked: { type: 'boolean' },
     blockedReason: { type: 'string', description: 'Why it is blocked, when it is.' },
   },

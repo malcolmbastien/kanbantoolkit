@@ -8,7 +8,7 @@
  */
 
 import type { ReactNode } from 'react'
-import { Ban, Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, TriangleAlert } from 'lucide-react'
+import { Ban, Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, Target, TriangleAlert } from 'lucide-react'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeCategory, Item, Tag } from '@/domain/types'
@@ -318,6 +318,36 @@ export function CompactTypeAccent({
       />
       <span data-card-type-icon className="relative inline-flex shrink-0 items-center">
         <TypeIcon icon={icon} size={14} style={{ color: tokens.icon }} />
+      </span>
+    </span>
+  )
+}
+
+/** The reserved initiative indigo used where a Mini or Compact initiative has no category colour. */
+export const INITIATIVE_IDENTITY_COLOR = '#6366f1'
+
+/**
+ * A Compact initiative's own accent when it has no category: the same tinted slice and 4px cap
+ * as a typed card, with the Target glyph from the Initiative label so it never disappears into a
+ * plain row. Its category, when present, keeps the category's colour and icon instead.
+ */
+export function CompactInitiativeAccent() {
+  const tokens = cardTypeColors(INITIATIVE_IDENTITY_COLOR)
+  return (
+    <span
+      aria-hidden
+      data-card-initiative-accent
+      className="relative flex w-6 shrink-0 items-center justify-center self-stretch border-r pl-1"
+      style={{ backgroundColor: tokens.header, borderRightColor: tokens.headerBorder }}
+    >
+      <span
+        aria-hidden
+        data-initiative-edge
+        className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]"
+        style={{ backgroundColor: tokens.cap }}
+      />
+      <span data-initiative-icon className="relative inline-flex shrink-0 items-center">
+        <Target size={14} strokeWidth={2.25} style={{ color: tokens.icon }} aria-hidden />
       </span>
     </span>
   )

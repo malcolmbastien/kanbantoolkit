@@ -304,14 +304,14 @@ test('a pip marks a blocked child and a child that needs attention', async ({ pa
   await expect(clean.locator('svg')).toHaveCount(0)
 })
 
-test('a discarded child is out of the progress on the card and in the drawer', async ({ page }) => {
+test('a cancelled child is out of the progress on the card and in the drawer', async ({ page }) => {
   await openBoard(page)
 
-  // Throw one of the three Signup redesign items away.
+  // Cancel one of the three Signup redesign items.
   await page.locator('[data-card-id="st-signup-validation"]').click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
-  await menu.getByRole('button', { name: /Discard|Archive/ }).click()
-  await page.locator('[data-confirm-dialog]').getByRole('button', { name: /Discard|Archive/, exact: true }).last().click()
+  await menu.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.locator('[data-confirm-dialog]').getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.locator('[data-card-id="st-signup-validation"]')).toHaveCount(0)
 
   // The card face counts the two items that remain, not the one that was thrown away.
@@ -323,11 +323,11 @@ test('a discarded child is out of the progress on the card and in the drawer', a
   )
 
   // The drawer reads the same two items, so the card and its hierarchy cannot disagree. The
-  // discarded warning stays in Overview; Progress below is only the detailed progress reading.
+  // cancelled warning stays in Overview; Progress below is only the detailed progress reading.
   await card.click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
-  await expect(panel.locator('[data-card-warnings]')).toContainText('1 discarded')
+  await expect(panel.locator('[data-card-warnings]')).toContainText('1 cancelled')
   await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
   const progress = panel.locator('[data-hierarchy-progress]')
   await expect(progress).toContainText('50%')

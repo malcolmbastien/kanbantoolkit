@@ -18,6 +18,7 @@ import {
   descendants,
   lineageOf,
   statusStageOf,
+  type ArchiveOutcome,
   type Graph,
 } from '@/domain/derive'
 import { boardInitiativeCategories, boardTags, canServeObjective, cardTypes, initiativeCategoryById, isInitiativeItem, NONE_TYPE_ID, placementOn, portfolioBoardFor, tagsOf } from '@/domain/board'
@@ -67,6 +68,7 @@ import { buildBoardModel } from '@/domain/boardModel'
 import { moveTargets } from '@/domain/columnStrip'
 import { usePhone } from '@/lib/viewport'
 import { closeThen, Sheet, SheetItem } from './Sheet'
+import { filingConfirm, filingWord, type FilingKind } from '@/lib/filing'
 import { TagInput } from './TagInput'
 import { PersonAvatar } from './PersonAvatar'
 import { DatePickerPopover } from './DatePickerPopover'
@@ -75,6 +77,11 @@ import { ItemPicker } from './ItemPicker'
 import { Field, ObjectiveSection, Section } from './ItemHierarchySections'
 import { ParentPicker, type ParentOption } from './ParentPicker'
 import type { Item, ItemLogEntry, Stage } from '@/domain/types'
+
+/** The drawer's lower-case outcome badge for a filed item: archived, discarded or cancelled. */
+function archiveBadge(outcome: ArchiveOutcome): string {
+  return outcome === 'completed' ? 'archived' : outcome
+}
 
 /** Turn chosen `#Title` tokens in a comment into the same stable card links descriptions store. */
 function linkPickedCards(text: string, picked: Array<{ id: string; label: string }>): string {
@@ -444,8 +451,8 @@ export function ItemPanel({ itemId }: Props) {
   // per change to the work, never per render.
   const model = useMemo(() => buildBoardModel(graph), [items, edges, links, placements, lanes])
   const item = items.find((i) => i.id === itemId)
-  // Filing away is one act with two names: a card whose work is done is archived, and a card still
-  // in play is discarded, which drops it from the board without claiming it was finished.
+  // Filing away names the outcome: finished work is archived, an unfinished discovery option is
+  // discarded, and an unfinished delivery item is cancelled.
   const complete = Boolean(item) && model.rollup.get(itemId)?.bucket === 'done'
   // The lease: a card somebody has open is locked to everybody else, so *opening* the drawer is
   // what takes the pen. Somebody else's pen closes the fields; this tab's own is asked for here,
@@ -462,9 +469,10 @@ export function ItemPanel({ itemId }: Props) {
   // field that is closed and a sentence saying why.
   const may = useMay()
   const canWrite = may('item.write')
-  // The Archive reads filed work. Nothing there is edited: a completed or discarded item's fields
-  // are closed until it is restored, and its warnings are not raised for work that has left play.
+  // The Archive reads filed work. Nothing there is edited: filed-away fields are closed until it
+  // is restored, and its warnings are not raised for work that has left play.
   const archived = Boolean(item?.archived)
+  const archivedLabel = archived && item ? archiveBadge(archiveOutcome(item, graph)) : undefined
   // Somebody else's pen: the presence feed when it has arrived, the lock route's refusal when it
   // has not. `mine` is the same person's other tab, which is told rather than shut out.
   const pen = held
@@ -726,37 +734,25 @@ export function ItemPanel({ itemId }: Props) {
   const dateWarning = !archived && !complete ? dueBeforeTargetWarning(item) : undefined
 
   // Filing a parent files its whole subtree. A person pressing that on an initiative should see
-  // the cascade before it happens; a card with nothing below it files in one press as before.
-  // Discarding asks for an optional reason even when it has no children: the archive keeps the
-  // verdict, and this is where the person can say why.
+  // the cascade before it happens; a card with nothing below it files in one press when archived.
+  // Discarding and cancelling ask for an optional reason even with no children: the archive keeps
+  // the verdict, and this is where the person can say why.
   const requestArchive = () => {
     const below = descendants(item.id, graph)
-    const discard = isDiscoveryOption || !complete
-    if (below.length === 0 && !discard) {
+    const kind: FilingKind = isDiscoveryOption ? 'discard' : complete ? 'archive' : 'cancel'
+    if (below.length === 0 && kind === 'archive') {
       archiveItem(item.id)
       return
     }
-    askConfirm({
-      title: `${discard ? 'Discard' : 'Archive'} “${item.title}”?`,
-      body: isDiscoveryOption
-        ? below.length > 0
-          ? `This also discards ${below.length} item${below.length === 1 ? '' : 's'} below it. Discarded options leave the discovery flow and are recorded as Discarded in the Archive.`
-          : 'It leaves the discovery flow and is recorded as Discarded in the Archive. Its history stays, and you can restore it from the Archive.'
-        : below.length > 0
-          ? `This also files ${below.length} item${below.length === 1 ? '' : 's'} below it. Finished work is archived; unfinished work is discarded.`
-          : 'It leaves the board as unfinished. Its history stays, and you can restore it from the Archive.',
-      confirmLabel: discard ? 'Discard' : 'Archive',
-      danger: discard,
-      ...(discard
-        ? {
-            note: {
-              label: 'Why are you discarding it? (optional)',
-              placeholder: 'e.g. Superseded by the new onboarding flow',
-            },
-          }
-        : {}),
-      onConfirm: (note) => archiveItem(item.id, note),
-    })
+    askConfirm(
+      filingConfirm({
+        kind,
+        count: 1,
+        below: below.length,
+        name: item.title,
+        onConfirm: (note) => archiveItem(item.id, note),
+      }),
+    )
   }
 
   const type = issueTypes.find((t) => t.id === item.typeId) ?? { id: item.typeId, name: 'Item', color: '#64748b' }
@@ -1409,7 +1405,7 @@ export function ItemPanel({ itemId }: Props) {
             </span>
             {c.archived && (
               <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
-                {archiveOutcome(c, graph) === 'discarded' ? 'discarded' : 'archived'}
+                {archiveBadge(archiveOutcome(c, graph))}
               </span>
             )}
             {opts.onRemove && (
@@ -1454,7 +1450,7 @@ export function ItemPanel({ itemId }: Props) {
           <span className="min-w-0 flex-1 truncate text-meta text-slate-700">{c.title}</span>
           {c.archived && (
             <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
-              {archiveOutcome(c, graph) === 'discarded' ? 'discarded' : 'archived'}
+              {archiveBadge(archiveOutcome(c, graph))}
             </span>
           )}
           <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(bucket))}>{STAGE_LABELS[bucket]}</span>
@@ -1810,12 +1806,12 @@ export function ItemPanel({ itemId }: Props) {
     })
   } else {
     moreActions.push({
-      key: 'discard',
-      label: 'Discard',
+      key: isDiscoveryOption ? 'discard' : 'cancel',
+      label: filingWord(isDiscoveryOption ? 'discard' : 'cancel'),
       icon: <ArchiveX size={13} aria-hidden />,
       title: isDiscoveryOption
         ? 'Discard this option into the Archive as discarded, unfinished'
-        : 'Archive this item and everything under it as discarded, unfinished',
+        : 'Cancel this item and everything under it; finished work is archived',
       onSelect: requestArchive,
     })
   }
@@ -2189,7 +2185,7 @@ export function ItemPanel({ itemId }: Props) {
 
       {archived && (
         <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-meta text-slate-700">
-          Archived: read-only until you restore it.
+          {archivedLabel}: read-only until you restore it.
         </div>
       )}
 

@@ -384,10 +384,10 @@ export function subtreeRoots(ids: string[], graph: Pick<FlowState, 'items' | 'ed
 /**
  * File items away.
  *
- * Completion decides the word, and nothing else does: the item's own rollup says whether the work
- * was done, so finished work is *archived* and unfinished work is *discarded*. Both leave the boards
- * in the same write and both come back the same way — the difference is what the work was, not what
- * the person was allowed to do with it.
+ * Completion and the flow decide the word: finished work is *archived*; unfinished discovery work
+ * is *discarded*; unfinished delivery work is *cancelled*. All leave the boards in the same write
+ * and come back the same way — the difference is what the work was, not what the person was allowed
+ * to do with it.
  *
  * The verdict is taken once, from the workspace as it stands, and then kept on the item: rearranging
  * what is left of a board must not rewrite what happened to work that has already left it.
@@ -400,18 +400,18 @@ export function fileAway(state: Store, ids: Set<string>, at: number, note?: stri
     const inDiscovery = state.placements.some(
       (placement) => placement.itemId === item.id && isDiscoveryStage(effectiveStage(state.lanes, placement.laneId)),
     )
-    const discarded = inDiscovery || !isComplete(item.id, state)
+    const outcome = inDiscovery ? 'discarded' : isComplete(item.id, state) ? 'archived' : 'cancelled'
     return {
       ...item,
       archived: true,
       archivedAt: at,
       // A finished item keeps no flag: absence is the completed case, so the field only ever
-      // marks the items that were thrown away.
-      ...(discarded ? { discarded: true } : {}),
+      // marks the items that left unfinished.
+      ...(outcome !== 'archived' ? { discarded: true } : {}),
       // The note belongs to the item the person filed. A cascade files the subtree with it, but
       // repeating the same sentence on every child would make the parent's reason look like each
       // child's own.
-      log: [...(item.log ?? []), logEntry(discarded ? 'discarded' : 'archived', roots.has(item.id) ? note : undefined)],
+      log: [...(item.log ?? []), logEntry(outcome, roots.has(item.id) ? note : undefined)],
     }
   })
 }

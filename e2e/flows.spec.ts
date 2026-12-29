@@ -489,6 +489,7 @@ test('a card finished in a second flow is archived as completed', async ({ page 
   const row = page.locator('tr', { hasText: 'Migrate invoice numbering' })
   await expect(row).toBeVisible()
   await expect(row.getByText('Completed')).toBeVisible()
+  await expect(row.getByText('Cancelled')).toHaveCount(0)
   await expect(row.getByText('Discarded')).toHaveCount(0)
 })
 

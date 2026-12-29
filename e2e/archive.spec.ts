@@ -4,10 +4,10 @@ import { openBoard } from './support'
 /**
  * Filing work away has two words and one behaviour.
  *
- * A card whose work is done is *archived*; a card still in play is *discarded*, which drops it from
- * the board without claiming it was finished. Both leave the board the same way, both are in the
- * board's archive, and both come back the same way — the difference is what the work *was*, and the
- * archive keeps exactly that and not the column it happened to sit in.
+ * A card whose work is done is *archived*; a delivery card still in play is *cancelled*, which drops
+ * it from the board without claiming it was finished. Both leave the board the same way, both are
+ * in the board's archive, and both come back the same way — the difference is what the work *was*,
+ * and the archive keeps exactly that and not the column it happened to sit in.
  */
 
 /** Open a card's panel and its more-actions row. */
@@ -19,33 +19,38 @@ async function openMore(page: import('@playwright/test').Page, cardId: string) {
   return panel
 }
 
-test('a card in play is discarded, and the archive says so without keeping its column', async ({ page }) => {
+test('a delivery card in play is cancelled, and the archive says so without keeping its column', async ({ page }) => {
   await openBoard(page)
 
   // The card menu says the same word: one act, named by what the work is.
   await page.locator('[data-card-id="st-invoice-numbering"]').click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
-  await expect(menu.getByRole('button', { name: 'Discard', exact: true })).toBeVisible()
+  await expect(menu.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
   await expect(menu.getByRole('button', { name: 'Archive', exact: true })).toHaveCount(0)
+  await expect(menu.getByRole('button', { name: 'Discard', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  // A card in Committed: there is nothing to archive, so the panel offers the honest word.
+  // A delivery card in Committed: there is nothing to archive, so the panel offers the honest word
+  // for delivery work — Cancel, never Discard.
   const panel = await openMore(page, 'st-invoice-numbering')
-  await expect(panel.getByRole('menuitem', { name: 'Discard' })).toBeVisible()
+  await expect(panel.getByRole('menuitem', { name: 'Cancel', exact: true })).toBeVisible()
   await expect(panel.getByRole('menuitem', { name: 'Archive', exact: true })).toHaveCount(0)
-  await panel.getByRole('menuitem', { name: 'Discard' }).click()
+  await expect(panel.getByRole('menuitem', { name: 'Discard', exact: true })).toHaveCount(0)
+  await panel.getByRole('menuitem', { name: 'Cancel', exact: true }).click()
   const confirm = page.locator('[data-confirm-dialog]')
-  await confirm.getByLabel(/Why are you discarding it/).fill('Superseded by the new invoice flow')
-  await confirm.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(confirm.getByRole('button', { name: 'Keep', exact: true })).toBeVisible()
+  await confirm.getByLabel(/Why are you cancelling it/).fill('Superseded by the new invoice flow')
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
 
   // It leaves the board…
   await expect(page.locator('[data-card-id="st-invoice-numbering"]')).toHaveCount(0)
 
-  // …and the archive holds it as discarded, with no column status beside it.
+  // …and the archive holds it as Cancelled, with no column status beside it.
   await page.goto('/app?board=b-atlas&view=archive')
   const row = page.locator('tr', { hasText: 'Migrate invoice numbering' })
   await expect(row).toBeVisible()
-  await expect(row.getByText('Discarded')).toBeVisible()
+  await expect(row.getByText('Cancelled')).toBeVisible()
+  await expect(row.getByText('Discarded')).toHaveCount(0)
   await expect(row.getByText('Committed')).toHaveCount(0)
 
   // A row is a way into the item, not only a line in a table.
@@ -60,9 +65,9 @@ test('a card in play is discarded, and the archive says so without keeping its c
   await expect(drawer.getByRole('button', { name: 'Mark blocked' })).toHaveCount(0)
   // Read-only fields, but the one action that brings it back is still there.
   await expect(drawer.getByRole('button', { name: 'Restore' })).toBeVisible()
-  // The optional reason travels with the discard into the record.
+  // The optional reason travels with the cancellation into the record.
   await drawer.getByRole('button', { name: 'Flow & History' }).click()
-  await expect(drawer.getByText('Discarded — Superseded by the new invoice flow')).toBeVisible()
+  await expect(drawer.getByText('Cancelled — Superseded by the new invoice flow')).toBeVisible()
 
   // Pressing on another row is not a click on the backdrop: the drawer must not close before the
   // row's own click opens the next item.
@@ -78,33 +83,33 @@ test('a card in play is discarded, and the archive says so without keeping its c
   await expect(drawer).toHaveCount(0)
 })
 
-test('a discarded child stays in the drawer, not as a warning on the initiative card', async ({ page }) => {
+test('a cancelled child stays in the drawer, not as a warning on the initiative card', async ({ page }) => {
   await openBoard(page)
 
-  // A card under Billing migration: discarding it is allowed, and does not trap the initiative in
+  // A card under Billing migration: cancelling it is allowed, and does not trap the initiative in
   // an impossible completion.
   await page.locator('[data-card-id="st-invoice-numbering"]').click()
   const childPanel = page.locator('[data-item-panel]')
   await childPanel.getByRole('button', { name: 'More', exact: true }).click()
-  await childPanel.getByRole('menuitem', { name: 'Discard', exact: true }).click()
-  await page.locator('[data-confirm-dialog]').getByRole('button', { name: 'Discard', exact: true }).click()
+  await childPanel.getByRole('menuitem', { name: 'Cancel', exact: true }).click()
+  await page.locator('[data-confirm-dialog]').getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.locator('[data-card-id="st-invoice-numbering"]')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   // The parent stays live without wearing the count on its face.
   const initiative = page.locator('[data-workflow="initiatives"] [data-card-id="init-billing"]')
   await expect(initiative).toBeVisible()
-  await expect(initiative).not.toContainText('1 discarded')
+  await expect(initiative).not.toContainText('1 cancelled')
 
   // The drawer still holds the decision: the warning names it, and Hierarchy names the card.
   await initiative.click()
   const drawer = page.locator('[data-item-panel]')
   await expect(drawer).toHaveAttribute('aria-label', 'Card details: Billing migration')
-  await expect(drawer.getByText('1 discarded')).toBeVisible()
+  await expect(drawer.getByText('1 cancelled')).toBeVisible()
   await drawer.getByRole('button', { name: 'Relationships', exact: true }).click()
-  const discardedChild = drawer.locator('[data-hierarchy-child="st-invoice-numbering"]')
-  await expect(discardedChild.getByRole('button', { name: 'Migrate invoice numbering' })).toBeVisible()
-  await expect(discardedChild.getByText('discarded', { exact: true })).toBeVisible()
+  const cancelledChild = drawer.locator('[data-hierarchy-child="st-invoice-numbering"]')
+  await expect(cancelledChild.getByRole('button', { name: 'Migrate invoice numbering' })).toBeVisible()
+  await expect(cancelledChild.getByText('cancelled', { exact: true })).toBeVisible()
 })
 
 test('each board’s archive lists only the work filed from that board', async ({ page }) => {
@@ -126,15 +131,15 @@ test('an archived initiative is read-only and raises no warnings', async ({ page
   const panel = page.locator('[data-item-panel]')
   await expect(panel.getByText(/^\d+ warnings?$/)).toBeVisible()
 
-  // Discard it: it leaves play, and its warnings leave with it. Because it has cards below it,
-  // the discard asks first and names the cascade.
+  // Cancel it: it leaves play, and its warnings leave with it. Because it has cards below it,
+  // the cancellation asks first and names the cascade.
   await panel.getByRole('button', { name: 'More', exact: true }).click()
-  await panel.getByRole('menuitem', { name: 'Discard', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Cancel', exact: true }).click()
   const confirm = page.locator('[data-confirm-dialog]')
   await expect(confirm).toBeVisible()
   await expect(confirm).toContainText('also files')
   await expect(confirm).toContainText('below it')
-  await confirm.getByRole('button', { name: 'Discard', exact: true }).click()
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(panel.getByText(/^\d+ warnings?$/)).toHaveCount(0)
   await expect(panel.getByLabel('Title')).toBeDisabled()
   await expect(panel.getByText(/read-only until you restore it/)).toBeVisible()
@@ -156,6 +161,7 @@ test('done work is archived, and restoring it puts the card back in play', async
   // The board's Done cell: finished work, so the offer is Archive.
   const panel = await openMore(page, 'st-signup-screens')
   await expect(panel.getByRole('menuitem', { name: 'Archive', exact: true })).toBeVisible()
+  await expect(panel.getByRole('menuitem', { name: 'Cancel' })).toHaveCount(0)
   await expect(panel.getByRole('menuitem', { name: 'Discard' })).toHaveCount(0)
   await panel.getByRole('menuitem', { name: 'Archive', exact: true }).click()
 

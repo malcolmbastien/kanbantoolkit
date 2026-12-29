@@ -6,6 +6,44 @@ Defines the fixed shape every board's work is read through: typed stages, flows,
 
 ## Requirements
 
+### Requirement: Unfinished delivery work is cancelled
+
+On a delivery board, the card menu, drawer More menu and bulk bar SHALL label filing a live unfinished
+card or initiative **Cancel**, never **Discard**, and its confirmation SHALL ask an optional reason
+with **Keep** as the dismissal. Confirming SHALL leave the board, record the item in the board's
+Archive as **Cancelled** and write a `cancelled` history entry with the reason.
+
+#### Scenario: Cancelling a delivery card
+
+- **WHEN** a person cancels an unfinished delivery card with the reason Superseded by the new invoice flow
+- **THEN** the menu and drawer offered Cancel and no Discard or Archive
+- **AND** the item leaves the board, the Archive row reads Cancelled, and its history reads Cancelled with the reason
+- **AND** restoring it returns it to its cell
+
+#### Scenario: Cancelling a parent
+
+- **WHEN** a person cancels an unfinished delivery initiative that has children
+- **THEN** the confirmation names the cascade and explains that finished work is archived and unfinished work cancelled
+- **AND** the finished children are archived and the unfinished children are cancelled
+
+#### Scenario: A mixed selection
+
+- **WHEN** a person cancels a selection containing finished and unfinished delivery work
+- **THEN** the finished work is archived and the unfinished work is recorded as Cancelled
+
+
+### Requirement: Cancelled delivery work reads as cancelled
+
+A cancelled delivery item SHALL be left out of progress rollups and initiative health SHALL report it
+as **1 cancelled** or **N cancelled** with a reason saying it was cancelled. The drawer SHALL badge
+the child as `cancelled` and the archived item banner SHALL read **Cancelled**.
+
+#### Scenario: A cancelled child under an initiative
+
+- **WHEN** an unfinished card under an initiative is cancelled
+- **THEN** the initiative's health reads 1 cancelled and not 1 discarded
+- **AND** the drawer labels the child cancelled
+
 ### Requirement: A card is one item with one placement per board
 
 A card SHALL keep its identity, history and relationships when it moves. Its board and cell SHALL be a placement, not a copy of the item.
@@ -1416,7 +1454,7 @@ and close the menu. On a phone the **Detail** button SHALL keep opening the deta
 
 A board SHALL NOT offer an **Archive done** button in its secondary bar or in its handheld Board
 actions sheet. Finished work SHALL continue to file automatically after a week, and an item SHALL
-still be archivable or discardable from its own menu.
+still be archived, cancelled or discarded from its own menu.
 
 #### Scenario: A wide board's secondary bar
 
@@ -1435,7 +1473,7 @@ still be archivable or discardable from its own menu.
 
 #### Scenario: An item can still be filed from its menu
 
-- **WHEN** a person archives or discards one item from its own menu
+- **WHEN** a person archives, cancels or discards one item from its own menu
 - **THEN** the item leaves the board
 
 ### Requirement: The wide card menu has no Select command
@@ -2023,7 +2061,7 @@ outside click, scroll or resize SHALL close it, and choosing an action closes it
 #### Scenario: Opening More on a card
 
 - **WHEN** a person opens a card in the drawer and presses **More**
-- **THEN** a small menu opens beside the More control with Duplicate, Discard and Delete for an in-play card
+- **THEN** a small menu opens beside the More control with Duplicate, Cancel and Delete for an in-play delivery card
 - **AND** the title, fields and tabs in the drawer do not move
 - **AND** the menu stays inside the viewport
 
@@ -2036,13 +2074,13 @@ outside click, scroll or resize SHALL close it, and choosing an action closes it
 
 #### Scenario: Choosing an action
 
-- **WHEN** the person chooses Discard, Archive, Duplicate or Delete from the menu
+- **WHEN** the person chooses Cancel, Discard, Archive, Duplicate or Delete from the menu
 - **THEN** the menu closes first and the action runs with its existing confirmation and result
 
 #### Scenario: An unavailable action
 
 - **WHEN** Duplicate is not allowed for the item or **More** is opened on a completed item
-- **THEN** the unavailable action keeps its stated reason or the menu offers Archive instead of Discard
+- **THEN** the unavailable action keeps its stated reason or the menu offers Archive instead of Cancel or Discard
 
 ### Requirement: Overview puts Priority and Type on one row
 
@@ -2420,23 +2458,50 @@ A wide initiative card SHALL wear a rounded surface with a pale stacked sheet be
 
 ### Requirement: Initiative cards stay distinct at Summary, Compact and Mini
 
-At Summary an initiative SHALL keep its bottom stack, Initiative label, cards pill, title, progress
-bar and percentage without an item-count line. At Compact it uses its category's tinted accent slice
-and icon, or no accent when it has no category; Mini keeps its indigo type tile. Every initiative
-SHALL be able to carry a board-owned category from the drawer, context menu and settings, and no
-surface calls that vocabulary a kind.
+At Summary an initiative SHALL keep its bottom stack, Initiative label, cards pill, title, progress bar and percentage without an item-count line. Compact and Mini SHALL keep their initiative identity as specified below. Every initiative SHALL be able to carry a board-owned category from the drawer, context menu and settings, and no surface calls that vocabulary a kind.
 
 #### Scenario: An initiative at Summary
 
 - **WHEN** the same initiative is drawn at Summary
-- **THEN** the Initiative label, cards pill, title, progress bar, percentage and bottom stack shadow
-  are visible without an item-count line
+- **THEN** the Initiative label, cards pill, title, progress bar, percentage and bottom stack are visible without an item-count line
 
 #### Scenario: Category controls
 
 - **WHEN** a person opens Board settings, a template editor, the card menu or the drawer
 - **THEN** each offers the board's initiative categories labelled Category, never Kind
 - **AND** every surface labels that vocabulary Category
+
+### Requirement: Compact and Mini initiatives keep a stacked identity
+
+At Compact an initiative SHALL always show an accent slice — its category tint and icon when set, otherwise reserved indigo with a Target glyph — a bottom stack cue and its rollup percentage. At Mini it SHALL keep a 24×24 hit area with a smaller stacked tile and a Target glyph, category-coloured when set, and its status dot top-right. Hover and accessible readings SHALL name Initiative.
+
+#### Scenario: A bare Compact initiative
+
+- **WHEN** a bare initiative is drawn at Compact
+- **THEN** it wears the indigo Target accent slice and a bottom stack cue
+- **AND** its accessible and hover readings name Initiative
+- **AND** its row height stays within the Compact floor
+
+#### Scenario: A categorized Compact initiative
+
+- **WHEN** an initiative with a category is drawn at Compact
+- **THEN** the accent slice uses the category tint and icon with the stack cue
+
+#### Scenario: A Mini initiative
+
+- **WHEN** an initiative is drawn at Mini
+- **THEN** it keeps a 24×24 hit area with a smaller stacked tile, Target glyph and top-right status dot
+- **AND** a category tints the tile while a blocked initiative uses a rose stack
+
+### Requirement: Summary initiative keeps its inset stack under hover
+
+At Summary a wide initiative SHALL draw its bottom stack as an inset sheet narrower than the card and peeking below it like the Full stack. Hovering the card SHALL NOT replace or hide the stack.
+
+#### Scenario: Hovering a Summary initiative
+
+- **WHEN** a person hovers a wide initiative card at Summary
+- **THEN** its inset stack stays visible and keeps its width below the card
+
 ### Requirement: Create actions lead with a prominent plus
 
 On the wide secondary bar, the **Card** and **Initiative** create actions SHALL each lead with a
@@ -2574,12 +2639,13 @@ Card faces SHALL use 6px left and right padding for the type or category header 
 
 ### Requirement: Summary initiative title spacing
 
-At Summary a wide initiative's title SHALL sit 4px below its **Initiative** label inside the title row.
+At Summary a wide initiative's title row SHALL have 4px top padding so its **Initiative** label clears the selected card's inset frame, and its title SHALL sit 4px below that label.
 
 #### Scenario: A wide initiative at Summary
 
 - **WHEN** a wide initiative card is drawn at Summary
-- **THEN** its title has 4px of space below the Initiative label
+- **THEN** its title row has 4px top padding
+- **AND** its title has 4px of space below the Initiative label
 
 ### Requirement: Summary card footer height
 

@@ -184,6 +184,43 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   expect(cardBox.height, 'an initiative Summary is close to a card Summary’s height').toBeLessThanOrEqual(96)
 })
 
+test('a selected Summary initiative keeps its content clear of the inset frame', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Summary')
+  const initiative = page.locator('[data-card-id="init-billing"]')
+  const titleRow = initiative.locator('[data-summary-title-row]')
+  expect(await titleRow.evaluate((el) => getComputedStyle(el).paddingTop)).toBe('4px')
+  await initiative.click()
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  const wash = initiative.locator('[data-card-selected-wash]')
+  await expect(wash).toBeVisible()
+  const [washBox, labelBox] = [
+    (await wash.boundingBox())!,
+    (await initiative.locator('[data-card-initiative-label]').boundingBox())!,
+  ]
+  // The 2px inset frame sits below the 4px top padding, leaving air above the Initiative label.
+  expect(labelBox.y - washBox.y, 'the inset frame clears the Initiative label').toBeGreaterThanOrEqual(3.5)
+})
+
+test('a Summary initiative keeps its narrower stack while hovered', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Summary')
+  const initiative = page.locator('[data-card-id="init-billing"]')
+  const stack = initiative.locator('[data-initiative-stack]')
+  const card = initiative.locator('[data-initiative-card]')
+  await expect(stack).toBeVisible()
+  await expect(card).toBeVisible()
+  const [stackBox, cardBox] = [(await stack.boundingBox())!, (await card.boundingBox())!]
+  expect(stackBox.width, 'the stack is inset rather than spanning the card').toBeLessThanOrEqual(cardBox.width - 14)
+  expect(stackBox.x).toBeGreaterThanOrEqual(cardBox.x + 7)
+  expect(stackBox.y + stackBox.height, 'the stack peeks below the Summary card').toBeGreaterThan(cardBox.y + cardBox.height)
+  await initiative.hover()
+  await expect(stack).toBeVisible()
+  const hovered = (await stack.boundingBox())!
+  expect(hovered.width).toBeCloseTo(stackBox.width, 0)
+  expect(hovered.height).toBeCloseTo(stackBox.height, 0)
+})
+
 test('a Summary card with nothing in its foot draws no empty footer band', async ({ page }) => {
   await openBoard(page)
   await choose(page, 'Summary')
@@ -554,8 +591,33 @@ test('an initiative is a Mini tile too, and still opens its card', async ({ page
   const initiative = page.locator('[data-card-id="init-signup-redesign"]')
   await expect(initiative).toHaveAttribute('data-card-detail', 'mini')
   await expect(initiative).toHaveAttribute('data-card-initiative', '')
+  // It keeps its own stacked silhouette and Target mark inside the 24px hit area.
+  await expect(initiative.locator('[data-initiative-stack]')).toBeVisible()
+  await expect(initiative.locator('[data-initiative-tile]')).toBeVisible()
+  await expect(initiative.locator('[data-initiative-glyph] svg')).toHaveClass(/lucide-target/)
+  const box = (await initiative.boundingBox())!
+  expect(box.width).toBeCloseTo(24, 0)
+  expect(box.height).toBeCloseTo(24, 0)
   await initiative.click()
   await expect(page.locator('[data-item-panel]')).toHaveAttribute('aria-label', 'Card details: Signup redesign')
+})
+
+test('a Compact initiative always carries its accent, stack cue and Initiative reading', async ({ page }) => {
+  await openBoard(page)
+  await choose(page, 'Compact')
+
+  const initiative = page.locator('[data-card-id="init-signup-redesign"]')
+  await expect(initiative).toHaveAttribute('data-card-detail', 'compact')
+  await expect(initiative).toHaveAttribute('data-card-initiative', '')
+  await expect(initiative.locator('[data-card-initiative-accent]')).toBeVisible()
+  await expect(initiative.locator('[data-initiative-icon] svg')).toHaveClass(/lucide-target/)
+  await expect(initiative.locator('[data-initiative-stack]')).toBeVisible()
+  await expect(initiative).toHaveAttribute('aria-label', /Initiative/)
+  expect((await initiative.boundingBox())!.height).toBeLessThan(36)
+  await initiative.hover()
+  const hover = page.locator('[data-mini-hover-card]')
+  await expect(hover).toBeVisible()
+  await expect(hover.locator('[data-mini-hover-initiative]')).toContainText('Initiative')
 })
 
 test('boundary cards follow the board detail level too', async ({ page }) => {
