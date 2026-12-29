@@ -705,7 +705,7 @@ SHALL keep the ordinary gap; releasing SHALL raise the move-blocked notice.
 
 ### Requirement: The lane info glyph stays easy to spot
 
-Every lane's info control SHALL draw a 15px glyph at 2.25 stroke in a 24px hit target. It SHALL use its stage's offset ink — slate for Ideas/Backlog, yellow for Explore, fuchsia for Ready to commit, blue for Committed/Not Started, orange for In Progress and emerald for Done — including nested cells. An over-limit header in Discovery or Delivery shows it white, and a collapsed header uses slate. It SHALL show policy and exit criteria without changing work readings.
+Every lane's info control SHALL draw a 15px glyph at 2.25 stroke in a 24px hit target. It SHALL use its stage's offset ink — slate for Ideas/Backlog, yellow for Explore, taupe for Ready to commit, blue for Committed/Not Started, orange for In Progress and emerald for Done — including nested cells. An over-limit header in Discovery or Delivery shows it white, and a collapsed header uses slate. It SHALL show policy and exit criteria without changing work readings.
 
 #### Scenario: An over-limit lane
 
@@ -727,7 +727,7 @@ Every lane's info control SHALL draw a 15px glyph at 2.25 stroke in a 24px hit t
 #### Scenario: A stage-tinted lane
 
 - **WHEN** info controls appear on Backlog, Ideas, Explore, Ready to commit, Committed, In Progress and Done columns
-- **THEN** each icon takes its stage's offset ink — slate, yellow, fuchsia, blue, orange and emerald
+- **THEN** each icon takes its stage's offset ink — slate, yellow, taupe, blue, orange and emerald
 - **AND** a nested cell in a stage uses the same offset ink as its stage
 
 ### Requirement: A selected external dependency card wears the connector mark
@@ -1297,7 +1297,7 @@ An initiative’s stacked stage progress bar and the Flow view’s **Cumulative 
 
 ### Requirement: Stage columns use six distinct colour families
 
-The six top-level stage columns SHALL use distinct colour families: Ideas Slate, Explore Yellow, Ready to commit Fuchsia, Committed Blue, In Progress Orange and Done Emerald; Backlog aliases Ideas and Not Started aliases Committed. Every stage surface and mark SHALL read the same family in light and dark. Rose stays Blocked / WIP breach in both flows and amber warnings. Names, dashed Discovery solid Delivery frames and queue-gate cues SHALL keep identity from relying on colour alone.
+The six top-level stage columns SHALL use distinct colour families: Ideas Slate, Explore Yellow, Ready to commit Warm Taupe, Committed Blue, In Progress Orange and Done Emerald; Backlog aliases Ideas and Not Started aliases Committed. Every stage surface and mark SHALL read the same family in light and dark. Rose stays Blocked / WIP breach in both flows and amber warnings. Names, dashed Discovery solid Delivery frames and queue-gate cues SHALL keep identity from relying on colour alone.
 
 #### Scenario: The six stage columns
 

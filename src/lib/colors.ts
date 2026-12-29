@@ -345,8 +345,8 @@ export const FLAG_BADGE: Record<'risk' | 'watch', string> = {
  * let the board disagree with itself about what a stage looks like.
  *
  * Six distinct hue families keep the stages distinguishable, including under protanopia,
- * deuteranopia and tritanopia: Slate for Ideas/Backlog, Yellow for Explore, Fuchsia for Ready to
- * commit, Blue for Committed/Not Started, Orange for In Progress and Emerald for Done. The
+ * deuteranopia and tritanopia: Slate for Ideas/Backlog, Yellow for Explore, Warm Taupe for Ready
+ * to commit, Blue for Committed/Not Started, Orange for In Progress and Emerald for Done. The
  * `--color-stage-*` variables carry Stitch's light and dark accents; the board, Timeline,
  * progress bars and Cumulative Flow diagram share this palette exactly.
  */
@@ -354,7 +354,7 @@ export const STAGE_COLOR: Record<Stage, string> = {
   backlog: 'var(--color-stage-ideas, #64748b)',
   ideas: 'var(--color-stage-ideas, #64748b)',
   explore: 'var(--color-stage-explore, #ca8a04)',
-  readyToCommit: 'var(--color-stage-ready-to-commit, #a21caf)',
+  readyToCommit: 'var(--color-stage-ready-to-commit, #78716c)',
   notStarted: 'var(--color-stage-committed, #1d4ed8)',
   committed: 'var(--color-stage-committed, #1d4ed8)',
   inProgress: 'var(--color-stage-in-progress, #c2410c)',
@@ -366,7 +366,7 @@ const STAGE_ACCENT_HEX: Record<Stage, { light: string; dark: string }> = {
   backlog: { light: '#64748b', dark: '#94a3b8' },
   ideas: { light: '#64748b', dark: '#94a3b8' },
   explore: { light: '#ca8a04', dark: '#facc15' },
-  readyToCommit: { light: '#a21caf', dark: '#e879f9' },
+  readyToCommit: { light: '#78716c', dark: '#a8a29e' },
   notStarted: { light: '#1d4ed8', dark: '#60a5fa' },
   committed: { light: '#1d4ed8', dark: '#60a5fa' },
   inProgress: { light: '#c2410c', dark: '#fb923c' },
@@ -384,7 +384,7 @@ export function stageTint(stage: Stage, alpha: number): string {
  *
  * It reuses the root columns' own header tint and dark ink — the same theme variables the board
  * uses — instead of darkening a mid-tone into a muted white-text chip. A stage therefore reads as
- * Ideas slate, Explore yellow, Ready to commit fuchsia, Committed blue, In Progress orange and
+ * Ideas slate, Explore yellow, Ready to commit warm taupe, Committed blue, In Progress orange and
  * Done emerald on the board and on the chart, in both themes.
  */
 export const STAGE_BAR: Record<Stage, { background: string; color: string; border: string; dot: string }> = {
@@ -407,8 +407,8 @@ export const STAGE_BAR: Record<Stage, { background: string; color: string; borde
     dot: STAGE_COLOR.explore,
   },
   readyToCommit: {
-    background: 'var(--color-fuchsia-200, #f5d0fe)',
-    color: 'var(--color-fuchsia-950, #4a044e)',
+    background: 'var(--color-stone-200, #e7e5e4)',
+    color: 'var(--color-stone-800, #292524)',
     border: STAGE_COLOR.readyToCommit,
     dot: STAGE_COLOR.readyToCommit,
   },
@@ -456,7 +456,7 @@ export function stageChip(stage: Stage): string {
     case 'explore':
       return 'bg-yellow-50 text-yellow-800 ring-1 ring-yellow-300'
     case 'readyToCommit':
-      return 'bg-fuchsia-50 text-fuchsia-800 ring-1 ring-fuchsia-300'
+      return 'bg-stone-100 text-stone-800 ring-1 ring-stone-300'
   }
 }
 
@@ -465,7 +465,7 @@ export const BUCKET_DOT: Record<Stage, string> = {
   backlog: 'bg-slate-400',
   ideas: 'bg-slate-400',
   explore: 'bg-solid-yellow-500',
-  readyToCommit: 'bg-solid-fuchsia-500',
+  readyToCommit: 'bg-stone-500',
   notStarted: 'bg-blue-400',
   committed: 'bg-blue-400',
   inProgress: 'bg-solid-orange-500',
@@ -515,10 +515,10 @@ export const STAGE_COLUMN: Record<
   },
   readyToCommit: {
     surface: 'border-discovery-ready-border bg-discovery-ready-surface',
-    header: 'bg-discovery-ready-header text-fuchsia-950',
-    count: 'bg-surface text-fuchsia-900 ring-1 ring-fuchsia-400',
-    fold: 'text-fuchsia-900 hover:bg-fuchsia-400/50 hover:text-fuchsia-950',
-    info: 'text-fuchsia-800 hover:bg-fuchsia-400/50 hover:text-fuchsia-950',
+    header: 'bg-discovery-ready-header text-stone-800',
+    count: 'bg-surface text-stone-800 ring-1 ring-stone-400',
+    fold: 'text-stone-800 hover:bg-stone-400/50 hover:text-stone-950',
+    info: 'text-stone-700 hover:bg-stone-400/50 hover:text-stone-950',
   },
   committed: {
     surface: 'border-blue-200 bg-blue-50/50',
@@ -619,7 +619,7 @@ export const STAGE_SURFACE: Record<Stage, string> = {
   backlog: 'bg-slate-200/80',
   ideas: 'bg-slate-200/80',
   explore: 'bg-yellow-100/70',
-  readyToCommit: 'bg-fuchsia-100/70',
+  readyToCommit: 'bg-stone-100/70',
   notStarted: 'bg-blue-100/70',
   committed: 'bg-blue-100/70',
   inProgress: 'bg-orange-100/70',
@@ -637,7 +637,7 @@ export const STAGE_PILL: Record<Stage, string> = {
   backlog: 'bg-slate-200/80 text-slate-700 ring-1 ring-slate-300/70',
   ideas: 'bg-slate-200/80 text-slate-700 ring-1 ring-slate-300/70',
   explore: 'bg-yellow-100 text-yellow-700 ring-1 ring-yellow-200',
-  readyToCommit: 'bg-fuchsia-100 text-fuchsia-700 ring-1 ring-fuchsia-200',
+  readyToCommit: 'bg-stone-100 text-stone-800 ring-1 ring-stone-200',
   notStarted: 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
   committed: 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
   inProgress: 'bg-orange-100 text-orange-700 ring-1 ring-orange-200',
@@ -649,7 +649,7 @@ export const STAGE_DOT: Record<Stage, string> = {
   backlog: 'bg-solid-slate-500',
   ideas: 'bg-solid-slate-500',
   explore: 'bg-solid-yellow-500',
-  readyToCommit: 'bg-solid-fuchsia-500',
+  readyToCommit: 'bg-stone-500',
   notStarted: 'bg-solid-blue-500',
   committed: 'bg-solid-blue-500',
   inProgress: 'bg-solid-orange-500',

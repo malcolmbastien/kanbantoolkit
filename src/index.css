@@ -126,9 +126,9 @@
   --color-discovery-explore-surface: #f8f1c7;
   --color-discovery-explore-header: #fde047;
   --color-discovery-explore-border: #eab308;
-  --color-discovery-ready-surface: #f8e4fb;
-  --color-discovery-ready-header: #f0abfc;
-  --color-discovery-ready-border: #d946ef;
+  --color-discovery-ready-surface: #f5f5f4;
+  --color-discovery-ready-header: #e7e5e4;
+  --color-discovery-ready-border: #78716c;
 
   /*
    * The surface a card, a panel and a field are drawn on. It was `bg-white`, which is a colour
@@ -169,7 +169,7 @@
    */
   --color-stage-ideas: #64748b;
   --color-stage-explore: #ca8a04;
-  --color-stage-ready-to-commit: #a21caf;
+  --color-stage-ready-to-commit: #78716c;
   --color-stage-committed: #1d4ed8;
   --color-stage-in-progress: #c2410c;
   --color-stage-done: #047857;

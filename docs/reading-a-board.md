@@ -116,7 +116,7 @@ uncluttered.
   section below the card footer; each row ticks its criterion directly without opening or dragging
   the card. A lane's info tooltip describes only that lane's own policy and own criteria, so a
   subcolumn that merely inherits its parent's gate does not repeat them there. The info glyph
-  itself takes its column stage's offset ink — slate for Ideas, yellow for Explore, fuchsia for
+  itself takes its column stage's offset ink — slate for Ideas, yellow for Explore, taupe for
   Ready to commit, blue for Committed, orange for In Progress or emerald for Done — and is white
   on an over-limit header. [The stage colour style guide](stage-colour-style-guide.md) records
   the six families and their light and dark tokens.

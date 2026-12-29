@@ -56,9 +56,9 @@
     --color-discovery-explore-surface: #262116;
     --color-discovery-explore-header: #53431c;
     --color-discovery-explore-border: #53431c;
-    --color-discovery-ready-surface: #271e27;
-    --color-discovery-ready-header: #58375d;
-    --color-discovery-ready-border: #58375d;
+    --color-discovery-ready-surface: #1c1917;
+    --color-discovery-ready-header: #292524;
+    --color-discovery-ready-border: #a8a29e;
     --color-surface: oklch(0.30 0.022 258);
     --color-ground: oklch(0.185 0.02 258);
     --color-scrim: oklch(0.08 0.015 258);
@@ -72,7 +72,7 @@
 
     --color-stage-ideas: #94a3b8;
     --color-stage-explore: #facc15;
-    --color-stage-ready-to-commit: #e879f9;
+    --color-stage-ready-to-commit: #a8a29e;
     --color-stage-committed: #60a5fa;
     --color-stage-in-progress: #fb923c;
     --color-stage-done: #34d399;
@@ -148,6 +148,18 @@
     --color-fuchsia-800: oklch(0.860 0.095 322.2);
     --color-fuchsia-900: oklch(0.920 0.060 322.2);
     --color-fuchsia-950: oklch(0.960 0.030 322.2);
+
+    --color-stone-50: oklch(0.270 0.008 60);
+    --color-stone-100: oklch(0.315 0.008 60);
+    --color-stone-200: oklch(0.390 0.010 60);
+    --color-stone-300: oklch(0.460 0.012 60);
+    --color-stone-400: oklch(0.580 0.012 60);
+    --color-stone-500: oklch(0.680 0.012 60);
+    --color-stone-600: oklch(0.745 0.012 60);
+    --color-stone-700: oklch(0.800 0.010 60);
+    --color-stone-800: oklch(0.860 0.008 60);
+    --color-stone-900: oklch(0.920 0.006 60);
+    --color-stone-950: oklch(0.960 0.004 60);
 
     --color-orange-50: oklch(0.270 0.035 47.6);
     --color-orange-100: oklch(0.315 0.055 47.6);

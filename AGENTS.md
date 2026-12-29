@@ -1027,7 +1027,7 @@ task-master list            # terminal 2
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
 - **Stage columns use six distinct colour families.** Ideas is slate, Explore yellow-gold, Ready to
-  commit fuchsia-magenta, Committed blue, In Progress burnt terracotta and Done emerald; legacy
+  commit warm taupe (stone), Committed blue, In Progress burnt terracotta and Done emerald; legacy
   Backlog aliases Ideas and Not Started aliases Committed. `STAGE_COLOR`, `STAGE_ACCENT`,
   `STAGE_STACK`, `STAGE_BAR`, `STAGE_COLUMN`, `STAGE_PILL`, `STAGE_DOT`, `BUCKET_DOT` and
   `stageChip` read the shared stage palette in light and dark, and every surface keeps the same

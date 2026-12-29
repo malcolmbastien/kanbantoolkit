@@ -95,7 +95,7 @@ test('Discovery wears a warm scratchpad canvas, a mode bar, dashed lanes and a S
   for (const [name, surface, border, header] of [
     ['Ideas', 'rgb(233, 237, 243)', 'rgb(148, 163, 184)', 'rgb(203, 213, 225)'],
     ['Explore', 'rgb(248, 241, 199)', 'rgb(234, 179, 8)', 'rgb(253, 224, 71)'],
-    ['Ready to commit', 'rgb(248, 228, 251)', 'rgb(217, 70, 239)', 'rgb(240, 171, 252)'],
+    ['Ready to commit', 'rgb(245, 245, 244)', 'rgb(120, 113, 108)', 'rgb(231, 229, 228)'],
   ] as const) {
     const column = laneRegion(page, name, 'Discovery')
     const paint = await column.evaluate((element) => {
@@ -192,11 +192,11 @@ test('Discovery keeps its warm sub-nav and canvas in the dark theme', async ({ p
   expect(await option.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(36, 33, 29)')
   const ground = await view.evaluate((element) => getComputedStyle(element).backgroundColor)
   expect(ground).toBe('rgb(28, 26, 23)')
-  // Discovery columns keep their previous dark surfaces, headers and borders.
+  // Ideas and Explore keep their previous dark surfaces and headers; Ready to commit takes taupe.
   for (const [name, surface, header] of [
     ['Ideas', 'rgb(28, 31, 35)', 'rgb(53, 62, 74)'],
     ['Explore', 'rgb(38, 33, 22)', 'rgb(83, 67, 28)'],
-    ['Ready to commit', 'rgb(39, 30, 39)', 'rgb(88, 55, 93)'],
+    ['Ready to commit', 'rgb(28, 25, 23)', 'rgb(41, 37, 36)'],
   ] as const) {
     const column = laneRegion(page, name, 'Discovery')
     expect(await column.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(surface)

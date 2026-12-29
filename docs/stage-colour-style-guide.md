@@ -7,8 +7,9 @@ hard of seeing colour — and the family follows the stage through columns, chip
 bars, the Timeline lens and the Flow view.
 
 This guide records the recommendation from Google Stitch (MCP project
-`8356424489917858720`, screen **Accessible Stage Palette — Stitch Recommendation**) and maps it to
-the app's tokens.
+`8356424489917858720`): **Accessible Stage Palette — Option A (Architectural Neutral)** replaces
+the bright berry magenta of **Ready to commit** with a warm taupe, and maps the result to the app's
+tokens.
 
 ## The palette
 
@@ -16,7 +17,7 @@ the app's tokens.
 | --- | --- | --- | --- |
 | **Ideas** | Cool Slate | `#e2e8f0` / `#f8fafc` / `#64748b` / `#0f172a` | `#334155` / `#1e293b` / `#94a3b8` / `#f8fafc` |
 | **Explore** | Warm Gold / Ochre | `#fef08a` / `#fefce8` / `#ca8a04` / `#422006` | `#713f12` / `#1c1917` / `#facc15` / `#fefce8` |
-| **Ready to commit** | Berry Magenta | `#f5d0fe` / `#fdf4ff` / `#a21caf` / `#4a044e` | `#701a75` / `#1f1229` / `#e879f9` / `#fdf4ff` |
+| **Ready to commit** | Warm Taupe | `#e7e5e4` / `#f5f5f4` / `#78716c` / `#292524` | `#292524` / `#1c1917` / `#a8a29e` / `#f5f5f4` |
 | **Committed** | True Blue | `#bfdbfe` / `#eff6ff` / `#1d4ed8` / `#172554` | `#1e3a8a` / `#0f172a` / `#60a5fa` / `#eff6ff` |
 | **In Progress** | Burnt Terracotta | `#fed7aa` / `#fff7ed` / `#c2410c` / `#431407` | `#7c2d12` / `#1c1410` / `#fb923c` / `#fff7ed` |
 | **Done** | Emerald | `#a7f3d0` / `#ecfdf5` / `#047857` / `#022c22` | `#064e3b` / `#022c22` / `#34d399` / `#ecfdf5` |
@@ -27,12 +28,13 @@ operational ground.
 
 ## Why these six
 
-- **One family per column.** Slate, yellow-gold, fuchsia-magenta, blue, burnt terracotta and
-  emerald — no two columns share the green/teal/cyan family and no two share the
+- **One family per column.** Slate, yellow-gold, warm taupe, blue, burnt terracotta and emerald —
+  no two columns share the green/teal/cyan family and no two share the
   blue/indigo/violet/purple family.
-- **Hue and lightness both separate the family.** Gold and fuchsia are light, emerald and slate
-  are mid, blue and terracotta are dark. The light and dark accent sets were checked against
-  protanopia, deuteranopia and tritanopia simulations at small dot and chip sizes.
+- **Hue and lightness both separate the family.** Gold and taupe are the warm holding tones,
+  emerald and slate are mid, blue and terracotta are dark. Warm Taupe `#78716c` replaces Berry
+  Magenta as an architectural, neutral holding gate. The light and dark accent sets were checked
+  against protanopia, deuteranopia and tritanopia simulations at small dot and chip sizes.
 - **Reserved signals stay separate.** Rose means Blocked / WIP breach in both Discovery and
   Delivery, amber means Warning / At-Limit / Unowned, and emerald means Done. Stage colours never
   carry status, rollup, WIP or warnings.
@@ -51,14 +53,15 @@ stage accents stay unchanged, and Delivery plus the dark theme stay as they were
 | --- | --- | --- | --- | --- | --- |
 | **Ideas** | `#e9edf3` | `#cbd5e1` | `#94a3b8` | `#0f172a` | `#64748b` |
 | **Explore** | `#f8f1c7` | `#fde047` | `#eab308` | `#422006` | `#ca8a04` |
-| **Ready to commit** | `#f8e4fb` | `#f0abfc` | `#d946ef` | `#4a044e` | `#a21caf` |
+| **Ready to commit** | `#f5f5f4` | `#e7e5e4` | `#78716c` | `#292524` | `#78716c` |
 
-Header contrast is AA (`12.1:1`, `10.6:1` and `8.9:1`). Explore and Ready to commit also darken
-their header controls to yellow-900/800 and fuchsia-900/800 with 400-step hover washes so the
-controls stay readable and visible on the darker headers. Stitch rejected 400-step body fills
-(too heavy against white cards) and changing Delivery on its cool `#e9eef5` ground (unnecessary).
-The tokens live in `src/index.css` as `--color-discovery-{ideas,explore,ready}-{surface,header,border}`
-with dark overrides in `src/dark.css` keeping the previous dark values.
+Header contrast is AA. Explore and Ready to commit also darken their header controls to
+yellow-900/800 and stone-800/700 with 400-step hover washes so the controls stay readable and
+visible on the darker headers. Stitch rejected 400-step body fills (too heavy against white cards)
+and changing Delivery on its cool `#e9eef5` ground (unnecessary). The tokens live in
+`src/index.css` as `--color-discovery-{ideas,explore,ready}-{surface,header,border}` with dark
+overrides in `src/dark.css`: Ideas and Explore keep their previous dark values, while Ready to
+commit uses the taupe `#292524` header, `#1c1917` surface and `#a8a29e` border and accent.
 
 ## Discovery vs Delivery chrome
 
@@ -86,7 +89,7 @@ For comparison, Delivery keeps its cool neutral bar: white-ish `#ffffff` / `#e2e
 in light and `#1a202c` / `#2d3748` on `#131720` in dark.
 
 **Why warm stone:** current indigo looks too cool and operational and blends Discovery into
-Delivery's blue-slate identity. Fuchsia, yellow-gold, amber and rose already belong to
+Delivery's blue-slate identity. Warm taupe, yellow-gold, amber and rose already belong to
 **Ready to commit**, **Explore**, warnings and Blocked/WIP breach. A saturated
 full-bar fill would compete with the column headers and cards; warm parchment, a stone stripe,
 the mode pill and warm ink distinguish Discovery quietly. AA contrast holds for the sub-nav ink
@@ -107,8 +110,8 @@ The palette lives in one place in the client: `src/lib/colors.ts`.
   the dark theme in `src/dark.css`. `STAGE_COLOR`, `STAGE_ACCENT`, `STAGE_STACK` and the
   Timeline's `STAGE_BAR` border/dot all read them.
 - **Headers, surfaces and ink** use the Tailwind family steps in `STAGE_COLUMN` and the related
-  stage maps. `src/dark.css` carries the dark ramps for the new fuchsia and orange families and
-  the initiative-section tint tokens for In Progress orange.
+  stage maps. `src/dark.css` carries the dark ramps for the stone (warm taupe) and orange families
+  and the initiative-section tint tokens for In Progress orange.
 - **Stage marks** — chips, pills, bucket dots and header dots — read the same families through
   `stageChip`, `STAGE_PILL`, `STAGE_DOT` and `BUCKET_DOT`.
 - **Discovery chrome** reads `--color-discovery-bar*` tokens defined in `src/index.css` and

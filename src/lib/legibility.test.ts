@@ -122,12 +122,12 @@ describe('legibility', () => {
     const ground = token('ground')
     // The dark theme's column surfaces, in the same classes the board draws: Ideas slate-50/60,
 
-    // Explore yellow-50/60, Ready to commit fuchsia-50/60, Committed blue-50/50, In Progress
+    // Explore yellow-50/60, Ready to commit stone-50/60, Committed blue-50/50, In Progress
     // orange-50/50 and Done emerald-50/40.
     const columns = [
       ['Ideas', blend(token('slate-50'), ground, 0.6)],
       ['Explore', blend(token('yellow-50'), ground, 0.6)],
-      ['Ready to commit', blend(token('fuchsia-50'), ground, 0.6)],
+      ['Ready to commit', blend(token('stone-50'), ground, 0.6)],
       ['Committed', blend(token('blue-50'), ground, 0.5)],
       ['In Progress', blend(token('orange-50'), ground, 0.5)],
       ['Done', blend(token('emerald-50'), ground, 0.4)],
@@ -146,16 +146,18 @@ describe('legibility', () => {
       ['Explore header ink', '#422006', '#fde047'],
       ['Explore fold ink', '#713f12', '#fde047'],
       ['Explore info ink', '#854d0e', '#fde047'],
-      ['Ready header ink', '#4a044e', '#f0abfc'],
-      ['Ready fold ink', '#701a75', '#f0abfc'],
-      ['Ready info ink', '#86198f', '#f0abfc'],
+      ['Ready header ink', '#292524', '#e7e5e4'],
+      ['Ready fold ink', '#292524', '#e7e5e4'],
+      ['Ready info ink', '#44403c', '#e7e5e4'],
     ]
     for (const [name, ink, ground] of pairs) {
       expect(contrastRatio(ink, ground), name).toBeGreaterThanOrEqual(CONTRAST_FLOOR)
     }
     expect(darkCss).toMatch(/--color-discovery-ideas-surface:\s*#1c1f23;/)
     expect(darkCss).toMatch(/--color-discovery-explore-surface:\s*#262116;/)
-    expect(darkCss).toMatch(/--color-discovery-ready-surface:\s*#271e27;/)
+    expect(darkCss).toMatch(/--color-discovery-ready-surface:\s*#1c1917;/)
+    expect(darkCss).toMatch(/--color-discovery-ready-header:\s*#292524;/)
+    expect(darkCss).toMatch(/--color-discovery-ready-border:\s*#a8a29e;/)
   })
 
   it('keeps the Discovery sub-nav ink readable on its warm bar in both themes', () => {
@@ -176,12 +178,12 @@ describe('legibility', () => {
 
   it('defines the six stage accent tokens in both themes', () => {
     // Stitch's six stage families are the one source for accents: Ideas slate, Explore yellow,
-    // Ready to commit fuchsia, Committed blue, In Progress orange and Done emerald. Inline stage
-    // marks use these variables so light and dark resolve without a second palette in script.
+    // Ready to commit warm taupe, Committed blue, In Progress orange and Done emerald. Inline
+    // stage marks use these variables so light and dark resolve without a second palette in script.
     const accents = [
       ['ideas', 'ideas', '#64748b', '#94a3b8'],
       ['explore', 'explore', '#ca8a04', '#facc15'],
-      ['ready-to-commit', 'readyToCommit', '#a21caf', '#e879f9'],
+      ['ready-to-commit', 'readyToCommit', '#78716c', '#a8a29e'],
       ['committed', 'committed', '#1d4ed8', '#60a5fa'],
       ['in-progress', 'inProgress', '#c2410c', '#fb923c'],
       ['done', 'done', '#047857', '#34d399'],
