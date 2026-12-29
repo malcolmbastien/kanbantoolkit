@@ -62,3 +62,6 @@ coverage
 **/.impeccable/hook.pending.json
 **/skills/impeccable/scripts/bin/
 .taste-skill/
+
+# Local OpenCode config (may contain credentials)
+opencode.json
