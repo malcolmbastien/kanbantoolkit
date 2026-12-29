@@ -70,7 +70,7 @@ describe('an initiative’s flow reading', () => {
     const reading = initiativeFlowReading(g.items[0], g, history, T)
     expect(reading.section).toBe('inProgress')
     expect(reading.percent).toBe(25)
-    expect(reading.leaves).toEqual({ total: 4, backlog: 1, notStarted: 1, inProgress: 1, done: 1 })
+    expect(reading.leaves).toEqual({ total: 4, committed: 1, backlog: 1, notStarted: 1, inProgress: 1, done: 1 })
     expect(reading.openMs).toBe(30 * DAY)
   })
 

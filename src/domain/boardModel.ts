@@ -1,5 +1,5 @@
 import { dependencyState, isArchived, isOpen, type Graph, type Rollup, type Status } from './derive'
-import { effectiveStage } from './lanes'
+import { effectiveStage, isDeliveryStage, isDeliveryWorkStage, isDiscoveryStage } from './lanes'
 import type { Item, Lane, Placement, Stage } from './types'
 
 /**
@@ -51,7 +51,12 @@ export function buildBoardModel(graph: Graph): BoardModel {
   // The first placement, as `statusOf` reads it. A card on two boards is two placements; the
   // board surface uses its own per-board lane map, and this matches the domain's answer.
   const placementByItem = new Map<string, Placement>()
-  for (const placement of graph.placements) if (!placementByItem.has(placement.itemId)) placementByItem.set(placement.itemId, placement)
+  for (const placement of graph.placements) {
+    const current = placementByItem.get(placement.itemId)
+    const stage = effectiveStage(graph.lanes, placement.laneId)
+    const delivery = isDeliveryWorkStage(stage)
+    if (!current || (delivery && !isDeliveryStage(effectiveStage(graph.lanes, current.laneId)))) placementByItem.set(placement.itemId, placement)
+  }
 
   const parentOf = new Map<string, string>()
   const childrenOf = new Map<string, string[]>()
@@ -97,6 +102,7 @@ export function buildBoardModel(graph: Graph): BoardModel {
   // answer leak into the other.
   const liveRollup = new Map<string, Rollup>()
   const historicalRollup = new Map<string, Rollup>()
+  const legacyTree = new Map<string, boolean>()
   const rollupFor = (id: string, includeDiscarded = false): Rollup => {
     const cache = includeDiscarded ? historicalRollup : liveRollup
     const cached = cache.get(id)
@@ -105,18 +111,26 @@ export function buildBoardModel(graph: Graph): BoardModel {
     let total = 0
     let done = 0
     let started = 0
-    let committed = 0
     let uncommitted = 0
+    const usesLegacy =
+      (kids.length === 0 && (stage.get(id) === 'backlog' || stage.get(id) === 'notStarted')) ||
+      kids.some((kid) => {
+        rollupFor(kid, includeDiscarded)
+        return legacyTree.get(kid) === true
+      })
+    legacyTree.set(id, usesLegacy)
     if (kids.length === 0) {
-      total = 1
-      if (stage.get(id) === 'backlog') uncommitted = 1
-      else {
-        committed = 1
-        const current = status.get(id)
-        if (current?.resolved) {
-          done = 1
-          started = 1
-        } else if (current?.started) started = 1
+      const leafStage = stage.get(id)
+      if (isDeliveryWorkStage(leafStage)) {
+        total = 1
+        if (leafStage === 'backlog') uncommitted = 1
+        else {
+          const current = status.get(id)
+          if (current?.resolved) {
+            done = 1
+            started = 1
+          } else if (current?.started) started = 1
+        }
       }
     } else {
       for (const kid of kids) {
@@ -124,25 +138,49 @@ export function buildBoardModel(graph: Graph): BoardModel {
         const child = rollupFor(kid, includeDiscarded)
         total += child.total
         done += child.done
-        started += child.done + child.inProgress
-        committed += child.done + child.inProgress + child.notStarted
+        started += child.done + (child.inProgress ?? 0)
         uncommitted += child.uncommitted
       }
     }
-    const value: Rollup = {
-      total,
-      done,
-      inProgress: Math.max(0, started - done),
-      notStarted: Math.max(0, committed - started),
-      uncommitted,
-      percent: total === 0 ? 0 : Math.min(100, Math.round((done / total) * 100)),
-      bucket: total === 0 ? 'backlog' : done === total ? 'done' : started > 0 ? 'inProgress' : committed > 0 ? 'notStarted' : 'backlog',
-    }
+    const committedCount = Math.max(0, total - uncommitted - started)
+    const legacyBacklog = uncommitted
+    const value: Rollup = usesLegacy
+      ? {
+          total,
+          done,
+          inProgress: Math.max(0, started - done),
+          committed: committedCount,
+          notStarted: committedCount,
+          uncommitted: legacyBacklog,
+          percent: total === 0 ? 0 : Math.min(100, Math.round((done / total) * 100)),
+          bucket:
+            total === 0
+              ? 'committed'
+              : done === total
+                ? 'done'
+                : started > 0
+                  ? 'inProgress'
+                  : committedCount > 0
+                    ? 'notStarted'
+                    : 'backlog',
+        }
+      : {
+          total,
+          done,
+          inProgress: Math.max(0, started - done),
+          committed: committedCount,
+          notStarted: committedCount,
+          uncommitted: 0,
+          percent: total === 0 ? 0 : Math.min(100, Math.round((done / total) * 100)),
+          bucket: total === 0 ? 'committed' : done === total ? 'done' : started > 0 ? 'inProgress' : 'committed',
+        }
     cache.set(id, value)
     return value
   }
 
-  const open = (id: string) => status.get(id)?.resolved !== true && itemsById.get(id)?.archived !== true
+  const discovery = (id: string) => isDiscoveryStage(stage.get(id))
+  const open = (id: string) =>
+    !discovery(id) && status.get(id)?.resolved !== true && itemsById.get(id)?.archived !== true
   const openDescendants = new Map<string, number>()
   const blockedBelow = new Map<string, number>()
   const openBelow = (id: string): { open: number; blocked: number } => {
@@ -151,6 +189,7 @@ export function buildBoardModel(graph: Graph): BoardModel {
     let count = 0
     let blocked = 0
     for (const kid of childrenOf.get(id) ?? []) {
+      if (discovery(kid)) continue
       const below = openBelow(kid)
       if (open(kid)) count += 1
       count += below.open
@@ -210,7 +249,7 @@ export function buildBoardModel(graph: Graph): BoardModel {
     const stamps: number[] = []
     for (const id of all) {
       const child = itemsById.get(id)
-      if (!child) continue
+      if (!child || discovery(id)) continue
       if (discarded(id)) goneIds.push(id)
       if (!child.archived && !status.get(id)?.resolved) {
         openIds.push(id)

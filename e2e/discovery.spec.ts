@@ -1,0 +1,519 @@
+import { expect, test, type Page } from '@playwright/test'
+import { dropAtEnd, flowBand, laneRegion, openBoard, openOverviewDetails } from './support'
+
+/**
+ * Each Team and Program board owns a Discovery flow with three fixed stages, a commitment gate
+ * into its own delivery flows, a read-only End-to-end view and delivery-only readings.
+ */
+
+const ATLAS_DISCOVERY = '/app?board=b-atlas&view=discovery'
+
+async function moveToReady(page: Page, cardId: string): Promise<void> {
+  await dropAtEnd(page, cardId, 'Ready to commit', 'Discovery')
+  await expect(laneRegion(page, 'Ready to commit', 'Discovery').locator(`[data-card-id="${cardId}"]`)).toBeVisible()
+}
+
+async function openCardMenu(page: Page, cardId: string) {
+  await page.locator(`[data-card-id="${cardId}"]`).click({ button: 'right' })
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+async function addReadyCriterion(page: Page, text = 'Ready for review'): Promise<void> {
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await laneRegion(page, 'Ready to commit', 'Discovery')
+    .getByRole('button', { name: 'Column properties' })
+    .click()
+  const settings = page.locator('[data-lane-settings]')
+  await settings.getByLabel('New exit criterion').fill(text)
+  await settings.getByRole('button', { name: 'Add exit criterion' }).click()
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+}
+
+test('Discovery is a working view with three fixed stages and creates an untyped option in Ideas', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const view = page.locator('[data-discovery-view]')
+  await expect(view).toBeVisible()
+  await expect(page).toHaveURL(/view=discovery/)
+  await expect(flowBand(page, 'Discovery')).toBeVisible()
+  for (const stage of ['Ideas', 'Explore', 'Ready to commit']) {
+    await expect(laneRegion(page, stage, 'Discovery')).toBeVisible()
+  }
+  // Discovery shows only its own flow: no delivery bands or flow tabs are mixed in.
+  await expect(page.locator('[data-workflow="initiatives"]')).toHaveCount(0)
+  await expect(page.locator('[data-flow-band][data-flow-name="Cards"]')).toHaveCount(0)
+  const tops = flowBand(page, 'Discovery').locator('[data-lane-grid]').first().locator(':scope > [data-lane-col]')
+  await expect(tops).toHaveCount(3)
+
+  await page.reload()
+  await expect(page).toHaveURL(/view=discovery/)
+  await expect(view).toBeVisible()
+
+  await page.getByRole('button', { name: 'Option', exact: true }).click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Title')).toHaveValue('New option')
+  await openOverviewDetails(panel)
+  const type = panel.getByRole('button', { name: /^Type:/ })
+  await expect(type).toHaveAttribute('data-type-id', 't-none')
+  await type.click()
+  const menu = panel.getByRole('listbox', { name: 'Type' })
+  await expect(menu.getByRole('option', { name: 'User Story' })).toBeVisible()
+  await expect(menu.getByRole('option', { name: 'Initiative' })).toHaveCount(0)
+  // Choosing an existing card type changes the label, not the flow or stage.
+  await menu.getByRole('option', { name: 'Bug' }).click()
+  await expect(type).toContainText('Bug')
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  const ideas = laneRegion(page, 'Ideas', 'Discovery')
+  const created = ideas.locator('[data-card-id]').filter({ hasText: 'New option' })
+  await expect(created).toBeVisible()
+  await expect(created.locator('[data-card-type-strip]')).toContainText('Bug')
+  // A new option appends to Ideas, below the board's existing options.
+  await expect(ideas.locator('[data-card-id]').last()).toContainText('New option')
+})
+
+test('Discovery wears a warm scratchpad canvas, a mode bar, dashed lanes and a Send to Delivery action', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const view = page.locator('[data-discovery-view]')
+  await expect(view).toHaveAttribute('data-discovery-canvas', 'true')
+  const surface = await view.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { image: style.backgroundImage, size: style.backgroundSize }
+  })
+  expect(surface.image).toContain('radial-gradient')
+  expect(surface.size).toBe('18px 18px')
+  await expect(view.locator('[data-discovery-mode]')).toContainText('Discovery Mode')
+  await expect(view.locator('[data-discovery-mode-note]')).toBeVisible()
+  await expect(view.locator('[data-discovery-mode-note]')).toContainText(
+    'shape and validate ideas before committing to Delivery',
+  )
+  const ideas = laneRegion(page, 'Ideas', 'Discovery')
+  expect(await ideas.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe('dashed')
+  // The create action sits right after the mode label at the left of the bar, never mid-board.
+  const toolbar = view.locator('[data-discovery-toolbar]')
+  const mode = view.locator('[data-discovery-mode]')
+  const option = view.getByRole('button', { name: 'Option', exact: true })
+  const [barBox, modeBox, optionBox] = await Promise.all([toolbar.boundingBox(), mode.boundingBox(), option.boundingBox()])
+  expect(optionBox!.x).toBeLessThan(barBox!.x + barBox!.width / 2)
+  expect(optionBox!.x - (modeBox!.x + modeBox!.width)).toBeLessThan(24)
+  const send = laneRegion(page, 'Ready to commit', 'Discovery').getByRole('button', { name: /Send to Delivery/ })
+  await expect(send).toBeVisible()
+  await expect(send).toBeDisabled()
+
+  // Delivery keeps its flat operational ground and solid lane framing.
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
+  const delivery = page.locator('[data-board-density]')
+  expect(await delivery.evaluate((element) => getComputedStyle(element).backgroundImage)).toBe('none')
+  expect(await laneRegion(page, 'Committed', 'Cards').evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe('solid')
+})
+
+test('Send to Delivery lists multiple ready options and sends the chosen one into delivery', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const optionId = 'st-pricing-experiment'
+  const otherId = 'st-trial-funnel'
+  await moveToReady(page, optionId)
+  await moveToReady(page, otherId)
+  const send = laneRegion(page, 'Ready to commit', 'Discovery').getByRole('button', { name: /Send to Delivery/ })
+  await expect(send).toBeEnabled()
+  await send.click()
+  const menu = page.locator('[data-send-to-delivery-menu]')
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('menuitem')).toHaveCount(2)
+  await menu.getByRole('menuitem', { name: /Split the pricing experiment framework/ }).click()
+  const picker = page.locator('[data-commit-picker]')
+  await expect(picker).toBeVisible()
+  await picker.getByRole('button', { name: /^Cards\s+cards/ }).click()
+  await expect(page.locator(`[data-card-id="${optionId}"]`)).toHaveCount(0)
+  await expect(laneRegion(page, 'Ready to commit', 'Discovery').locator(`[data-card-id="${otherId}"]`)).toBeVisible()
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
+  await expect(laneRegion(page, 'Committed', 'Cards').locator(`[data-card-id="${optionId}"]`)).toBeVisible()
+})
+
+test('Discovery offers the board reading controls and narrows its options', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const view = page.locator('[data-discovery-view]')
+  const bar = view.locator('[data-discovery-toolbar]')
+
+  // Level of detail draws the discovery options at the chosen size.
+  const dial = bar.locator('[data-detail-dial]')
+  await expect(dial).toBeVisible()
+  await dial.getByRole('radio', { name: 'Mini' }).click()
+  await expect(laneRegion(page, 'Ideas', 'Discovery').locator('[data-card-id="st-usage-billing"]')).toHaveAttribute('data-card-detail', 'mini')
+  await dial.getByRole('radio', { name: 'Full' }).click()
+
+  // Connections is available as a lens on the discovery board, drawing edges between options.
+  const connections = bar.locator('[data-connections-toggle]')
+  await expect(connections).toBeVisible()
+  await connections.click()
+  await expect(connections).toHaveAttribute('aria-pressed', 'true')
+  await connections.click()
+  await page.goto('/app?board=b-nova&view=discovery')
+  const novaBar = page.locator('[data-discovery-view] [data-discovery-toolbar]')
+  await novaBar.locator('[data-connections-toggle]').click()
+  await expect(page.locator('[data-connection-links]')).toBeVisible()
+  await page.goto(ATLAS_DISCOVERY)
+  await expect(view).toBeVisible()
+
+  // Filters narrow the discovery options, and the closed drawer keeps an active-filter notice.
+  await bar.locator('[data-filters-toggle]').click()
+  const filters = page.locator('[data-filters-panel]')
+  await expect(filters).toBeVisible()
+  await expect(filters.getByRole('heading', { name: 'Option filters' })).toBeVisible()
+  await filters.getByPlaceholder(/Title or description/).fill('usage-based')
+  await expect(laneRegion(page, 'Ideas', 'Discovery').locator('[data-card-id="st-usage-billing"]')).not.toHaveAttribute('data-filter-dimmed', '')
+  await expect(laneRegion(page, 'Ideas', 'Discovery').locator('[data-card-id="st-pricing-experiment"]')).toHaveAttribute('data-filter-dimmed', '')
+  await filters.getByRole('button', { name: 'Close filters' }).click()
+  await expect(filters).toHaveCount(0)
+  const notice = view.locator('[data-filter-notice]')
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('options')
+  await notice.locator('[data-filter-notice-clear]').click()
+  await expect(notice).toHaveCount(0)
+  await expect(laneRegion(page, 'Ideas', 'Discovery').locator('[data-card-id="st-pricing-experiment"]')).not.toHaveAttribute('data-filter-dimmed', '')
+
+  // Activity opens the board's own stream.
+  await bar.locator('[data-board-activity-toggle]').click()
+  const activity = page.locator('[data-board-activity]')
+  await expect(activity).toBeVisible()
+  await activity.locator('[data-board-activity-close]').click()
+  await expect(activity).toHaveCount(0)
+
+  // Edit layout and settings stay with the rest of the board controls.
+  await expect(bar.getByRole('button', { name: 'Edit layout' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'Board settings' })).toBeVisible()
+})
+
+test('discovery options keep date-driven warnings and never delivery aging or ownership', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const ideas = laneRegion(page, 'Ideas', 'Discovery')
+  await expect(ideas.locator('[data-card-id="st-usage-billing"]')).toBeVisible()
+  await page.waitForFunction((key) => {
+    try {
+      const raw = localStorage.getItem(key)
+      return Boolean(raw && JSON.parse(raw).state?.items?.some((item: { id?: string }) => item.id === 'st-usage-billing'))
+    } catch {
+      return false
+    }
+  }, 'kanbantoolkit-state-v3')
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: {
+        items?: Array<{
+          id: string
+          dueDate?: string
+          targetStartDate?: string
+          targetEndDate?: string
+          assignees?: string[]
+          checklist?: Array<{ id: string; text: string; done: boolean; dueDate?: string }>
+        }>
+        placements?: Array<{ itemId: string; boardId: string; laneEnteredAt?: number }>
+      }
+    }
+    const item = parsed.state?.items?.find((entry) => entry.id === 'st-usage-billing')
+    const placement = parsed.state?.placements?.find((entry) => entry.itemId === 'st-usage-billing' && entry.boardId === 'b-atlas')
+    if (!item || !placement) return false
+    item.dueDate = '2020-01-01'
+    item.targetStartDate = '2020-01-02'
+    item.targetEndDate = '2020-12-31'
+    item.assignees = []
+    item.checklist = [{ id: 'cl-discovery-date', text: 'Confirm pricing interview', done: false, dueDate: '2020-01-03' }]
+    placement.laneEnteredAt = Date.now() - 30 * 86_400_000
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed, 'the seeded discovery option accepted dates and an old arrival').toBe(true)
+  await page.reload()
+
+  const card = laneRegion(page, 'Ideas', 'Discovery').locator('[data-card-id="st-usage-billing"]')
+  await expect(card).toBeVisible()
+  await expect(card.getByText(/in lane/)).toHaveCount(0)
+  await expect(card.getByText('Unowned')).toHaveCount(0)
+  await expect(card.getByText('Late start')).toBeVisible()
+  await expect(card.getByText(/late sub-task/)).toBeVisible()
+  await expect(card.locator('[data-due="overdue"]')).toBeVisible()
+
+  await card.click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  for (const key of ['overdue', 'lateSubtask', 'lateStart', 'dueBeforeTarget']) {
+    await expect(panel.locator(`[data-card-warning="${key}"]`)).toBeVisible()
+  }
+  await expect(panel.locator('[data-card-warning="stale"]')).toHaveCount(0)
+  await expect(panel.locator('[data-card-warning="unassigned"]')).toHaveCount(0)
+})
+
+test('a discovery lane splits and has WIP and policy controls but no Queue/Active mark', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await laneRegion(page, 'Explore', 'Discovery').getByRole('button', { name: 'Layout options' }).click()
+  await page.getByRole('menuitem', { name: 'Split into columns', exact: true }).click()
+  await expect(laneRegion(page, 'Column 1', 'Discovery')).toBeVisible()
+  await expect(laneRegion(page, 'Column 2', 'Discovery')).toBeVisible()
+
+  await laneRegion(page, 'Ideas', 'Discovery').getByRole('button', { name: 'Column properties' }).click()
+  const settings = page.locator('[data-lane-settings]')
+  await expect(settings.getByLabel('Kind')).toHaveCount(0)
+  await settings.locator('#lane-wip').fill('1')
+  await settings.locator('#lane-wip').press('Enter')
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  // The flow still has exactly three top-level stages, and Ideas reports its over-limit state.
+  const tops = flowBand(page, 'Discovery').locator('[data-lane-grid]').first().locator(':scope > [data-lane-col]')
+  await expect(tops).toHaveCount(3)
+  const ideas = laneRegion(page, 'Ideas', 'Discovery')
+  await expect(ideas.locator('[data-wip-label="over"]')).toHaveText('Crowded')
+  await expect(ideas.locator('[data-lane-header][data-wip-tone="crowded"]')).toBeVisible()
+  await expect(ideas.locator('[data-wip-stripe="over"]')).toHaveCount(0)
+})
+
+test('commitment gates on Ready to commit exit criteria, keeps one placement and converts only on Initiatives', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const optionId = 'st-pricing-experiment'
+  const secondId = 'st-trial-funnel'
+  await moveToReady(page, optionId)
+  await moveToReady(page, secondId)
+  await addReadyCriterion(page)
+
+  const option = page.locator(`[data-card-id="${optionId}"]`).first()
+  await expect(option.locator('[data-card-exit-criteria-list]')).toContainText('Ready for review')
+
+  // With the criterion open the nested destination menu refuses the whole commitment and the
+  // option stays put.
+  let menu = await openCardMenu(page, optionId)
+  await menu.getByRole('button', { name: 'Commit to', exact: true }).hover()
+  let flyout = page.locator('[data-card-flyout]')
+  await expect(flyout).toBeVisible()
+  await expect(flyout.getByRole('button', { name: /^Initiatives workflow/ })).toBeVisible()
+  await expect(flyout.getByRole('button', { name: /^Cards\s+cards/ })).toBeVisible()
+  await flyout.getByRole('button', { name: /^Initiatives workflow/ }).click()
+  await expect(page.locator('[data-announcer]')).toContainText('Ready to commit has 1 unticked exit criterion.')
+  await expect(page.locator('[data-commit-picker]')).toHaveCount(0)
+  await expect(page.locator(`[data-card-id="${optionId}"]`)).toBeVisible()
+
+  // Tick it, then commit into the Initiatives flow from the nested menu; the item becomes an Initiative.
+  await page.locator(`[data-card-id="${optionId}"]`).first().locator('[data-card-exit-criteria-list]').getByRole('button', { name: 'Ready for review' }).click()
+  menu = await openCardMenu(page, optionId)
+  await menu.getByRole('button', { name: 'Commit to', exact: true }).hover()
+  flyout = page.locator('[data-card-flyout]')
+  await expect(flyout).toBeVisible()
+  await flyout.getByRole('button', { name: /^Initiatives workflow/ }).click()
+  await expect(page.locator('[data-commit-picker]')).toHaveCount(0)
+  await expect(page.locator(`[data-card-id="${optionId}"]`)).toHaveCount(0)
+
+  // The second option commits to the Cards flow from the same nested menu, keeping its card type
+  // and staying a card.
+  await page.locator(`[data-card-id="${secondId}"]`).first().locator('[data-card-exit-criteria-list]').getByRole('button', { name: 'Ready for review' }).click()
+  menu = await openCardMenu(page, secondId)
+  await menu.getByRole('button', { name: 'Commit to', exact: true }).hover()
+  flyout = page.locator('[data-card-flyout]')
+  await expect(flyout).toBeVisible()
+  await flyout.getByRole('button', { name: /^Cards\s+cards/ }).click()
+  await expect(page.locator('[data-commit-picker]')).toHaveCount(0)
+  await expect(page.locator(`[data-card-id="${secondId}"]`)).toHaveCount(0)
+
+  // On Delivery the Initiative sits in its committed section and the card in Cards Committed.
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
+  await expect(page.locator('[data-workflow="cards"]').first()).toBeVisible()
+  const initiatives = page.locator('[data-workflow="initiatives"]').first()
+  await expect(initiatives.locator(`[data-card-id="${optionId}"]`)).toBeVisible()
+  await expect(initiatives.locator('[data-section-id]').filter({ hasText: 'Committed' }).first().locator(`[data-card-id="${optionId}"]`)).toBeVisible()
+  await expect(laneRegion(page, 'Committed', 'Cards').locator(`[data-card-id="${secondId}"]`)).toBeVisible()
+  await expect(laneRegion(page, 'Committed', 'Support').locator(`[data-card-id="${secondId}"]`)).toHaveCount(0)
+
+  const stored = await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('kanbantoolkit-state-v3')!)
+    return raw.state as {
+      items: Array<{ id: string; typeId: string; log?: Array<{ note?: string }> }>
+      placements: Array<{ boardId: string; itemId: string }>
+    }
+  })
+  const converted = stored.items.find((item) => item.id === optionId)!
+  expect(converted.typeId).toBe('t-initiative')
+  expect(converted.log?.some((entry) => entry.note?.includes('Converted from a card (was Spike)'))).toBe(true)
+  expect(converted.log?.some((entry) => entry.note?.includes('Discovery: Ready to commit → Initiatives: Committed'))).toBe(true)
+  const card = stored.items.find((item) => item.id === secondId)!
+  expect(card.typeId).toBe('t-story')
+  expect(card.log?.some((entry) => entry.note?.includes('Discovery: Ready to commit → Cards: Committed'))).toBe(true)
+  expect(stored.placements.filter((placement) => placement.itemId === optionId && placement.boardId === 'b-atlas')).toHaveLength(1)
+  expect(stored.placements.filter((placement) => placement.itemId === secondId && placement.boardId === 'b-atlas')).toHaveLength(1)
+})
+
+test('a Program board offers its single Initiatives flow in the nested commit menu', async ({ page }) => {
+  await page.goto('/app?board=b-delivery&view=discovery')
+  await expect(page.locator('[data-discovery-view]')).toBeVisible()
+  await page.getByRole('button', { name: 'Option', exact: true }).click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel.getByLabel('Title')).toHaveValue('New option')
+  await panel.getByLabel('Title').fill('Program discovery bet')
+  await panel.getByRole('button', { name: 'Close' }).click()
+  const id = await laneRegion(page, 'Ideas', 'Discovery')
+    .locator('[data-card-id]')
+    .filter({ hasText: 'Program discovery bet' })
+    .getAttribute('data-card-id')
+  expect(id).toBeTruthy()
+  await moveToReady(page, id!)
+
+  const menu = await openCardMenu(page, id!)
+  await menu.getByRole('button', { name: 'Commit to', exact: true }).hover()
+  const flyout = page.locator('[data-card-flyout]')
+  await expect(flyout).toBeVisible()
+  await expect(flyout.getByRole('button', { name: /^Initiatives workflow/ })).toHaveCount(1)
+  await expect(flyout.getByRole('button', { name: /^Cards/ })).toHaveCount(0)
+  await flyout.getByRole('button', { name: /^Initiatives workflow/ }).click()
+  await expect(page.locator('[data-commit-picker]')).toHaveCount(0)
+  await expect(page.locator('[data-announcer]')).toContainText('Committed “Program discovery bet” to Initiatives.')
+  await expect(page.locator(`[data-card-id="${id}"]`)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
+  const initiatives = page.locator('[data-workflow="initiatives"]').first()
+  await expect(initiatives.locator(`[data-card-id="${id}"]`)).toBeVisible()
+  await expect(initiatives.locator(`[data-card-id="${id}"]`)).toContainText('Program discovery bet')
+})
+
+test('dragging a delivery card offers no discovery lane to move back into', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-invoice-numbering"]').click({ button: 'right' })
+  const menu = page.locator('[data-card-menu][role="menu"]').first()
+  await expect(menu).toBeVisible()
+  await menu.getByRole('button', { name: 'Move to lane' }).hover()
+  const flyout = page.locator('[data-card-flyout]')
+  await expect(flyout).toBeVisible()
+  for (const stage of ['Ideas', 'Explore', 'Ready to commit']) {
+    await expect(flyout.getByRole('button', { name: stage, exact: true })).toHaveCount(0)
+  }
+  await page.keyboard.press('Escape')
+})
+
+test('End-to-end composes discovery, the gate and delivery as a read-only reading', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=end-to-end')
+  const view = page.locator('[data-end-to-end-view]')
+  await expect(view).toBeVisible()
+  await expect(view).toContainText('read-only')
+  const flows = view.locator('[data-end-to-end-flow]')
+  await expect(flows).toHaveCount(4)
+  await expect(view.locator('[data-end-to-end-stage="ideas"]')).toBeVisible()
+  await expect(view.locator('[data-end-to-end-stage="explore"]')).toBeVisible()
+  await expect(view.locator('[data-end-to-end-stage="readyToCommit"]')).toBeVisible()
+  await expect(view.locator('[data-end-to-end-stage="committed"]').first()).toBeVisible()
+  await expect(view).toContainText('Commitment gate')
+  await expect(view.locator('[data-end-to-end-item="st-usage-billing"]')).toBeVisible()
+  await expect(
+    view
+      .locator('[data-end-to-end-flow="flow-b-atlas-cards"] [data-end-to-end-stage="done"] [data-end-to-end-item="st-signup-screens"]'),
+  ).toBeVisible()
+
+  const order = await view.evaluate((root) => {
+    const discovery = root.querySelector('[data-end-to-end-flow="flow-b-atlas-discovery"]')!.getBoundingClientRect().top
+    const gate = [...root.querySelectorAll('div')].find((el) => el.textContent?.trim() === 'Commitment gate')!.getBoundingClientRect().top
+    const delivery = root.querySelector('[data-end-to-end-flow="flow-b-atlas-initiatives"]')!.getBoundingClientRect().top
+    return { discovery, gate, delivery }
+  })
+  expect(order.discovery).toBeLessThan(order.gate)
+  expect(order.gate).toBeLessThan(order.delivery)
+
+  // No edit, create, commit or drag controls exist, and End-to-end is no longer listed in the
+  // board navigation — only an explicit link opens it.
+  await expect(view.getByRole('button', { name: 'Option', exact: true })).toHaveCount(0)
+  await expect(view.getByRole('button', { name: 'Edit layout' })).toHaveCount(0)
+  await expect(view.locator('[data-card-id]')).toHaveCount(0)
+  await expect(page.locator('[data-board-nav]').getByRole('button', { name: 'End-to-end', exact: true })).toHaveCount(0)
+
+  const before = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('kanbantoolkit-state-v3')!).state
+    return JSON.stringify({ items: state.items, placements: state.placements, lanes: state.lanes, flows: state.flows })
+  })
+  await view.locator('[data-end-to-end-item="st-usage-billing"]').click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-panel-readonly]')).toBeVisible()
+  await expect(panel.getByLabel('Title')).toBeDisabled()
+  await expect(panel.getByRole('button', { name: 'Commit…' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+  const after = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('kanbantoolkit-state-v3')!).state
+    return JSON.stringify({ items: state.items, placements: state.placements, lanes: state.lanes, flows: state.flows })
+  })
+  expect(after).toBe(before)
+
+  // A reload with the item still open keeps the drawer read-only.
+  await page.goto('/app?board=b-atlas&view=end-to-end&item=st-usage-billing')
+  await expect(page.locator('[data-end-to-end-view]')).toBeVisible()
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-panel-readonly]')).toBeVisible()
+  await expect(panel.getByLabel('Title')).toBeDisabled()
+  await expect(panel.getByPlaceholder(/Write a comment/)).toHaveCount(0)
+})
+
+test('discarding an option files it as Discarded and restoring returns it to its discovery cell', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const id = 'st-trial-funnel'
+  await dropAtEnd(page, id, 'Explore', 'Discovery')
+  await expect(laneRegion(page, 'Explore', 'Discovery').locator(`[data-card-id="${id}"]`)).toBeVisible()
+
+  const menu = await openCardMenu(page, id)
+  await menu.getByRole('button', { name: 'Discard', exact: true }).click()
+  const confirm = page.locator('[data-confirm-dialog]')
+  await expect(confirm).toBeVisible()
+  await expect(confirm).not.toContainText('Completed')
+  await confirm.getByLabel(/Why are you discarding it/).fill('Not worth exploring this quarter')
+  await confirm.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(page.locator(`[data-card-id="${id}"]`)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Archive', exact: true }).click()
+  const row = page.locator('tr', { hasText: 'Instrument the trial funnel' })
+  await expect(row).toBeVisible()
+  await expect(row.getByText('Discarded')).toBeVisible()
+  await expect(row.getByText('Completed')).toHaveCount(0)
+  await row.getByRole('button', { name: /Restore/ }).click()
+  await expect(row).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Discovery', exact: true }).click()
+  await expect(page.locator('[data-discovery-view]')).toBeVisible()
+  await expect(laneRegion(page, 'Explore', 'Discovery').locator(`[data-card-id="${id}"]`)).toBeVisible()
+})
+
+test('Timeline, Flow, Planning, Work map and Dashboard read delivery work only', async ({ page }) => {
+  const optionTitles = [
+    'Add usage-based billing events',
+    'Split the pricing experiment framework',
+    'Instrument the trial funnel',
+  ]
+
+  await page.goto('/app?board=b-atlas&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  for (const stage of ['st-usage-billing', 'st-pricing-experiment', 'st-trial-funnel']) {
+    await expect(page.locator(`[data-timeline-label-id="${stage}"]`)).toHaveCount(0)
+  }
+  for (const title of optionTitles) await expect(page.locator('[data-timeline-body]')).not.toContainText(title)
+
+  await page.goto('/app?board=b-atlas&view=flow')
+  await expect(page.locator('[data-flow-view]')).toBeVisible()
+  for (const title of optionTitles) await expect(page.locator('[data-flow-view]')).not.toContainText(title)
+
+  await page.goto('/app?board=b-atlas&view=planning')
+  await expect(page.locator('[data-planning-view]')).toBeVisible()
+  for (const title of optionTitles) await expect(page.locator('[data-planning-view]')).not.toContainText(title)
+
+  await page.goto('/app?board=b-atlas&view=workmap')
+  await expect(page.locator('[data-workmap]')).toBeVisible()
+  for (const title of optionTitles) await expect(page.locator('[data-workmap]')).not.toContainText(title)
+  await expect(page.locator('[data-workmap]')).not.toContainText('Jonah Tran')
+
+  await page.goto('/app?board=b-atlas&view=dashboard')
+  await expect(page.locator('main')).toContainText('Dashboard')
+  for (const title of optionTitles) await expect(page.locator('main')).not.toContainText(title)
+
+  // A blocked discovery option on Nova raises no Dashboard row or attention signal.
+  await page.goto('/app?board=b-nova&view=dashboard')
+  await expect(page.locator('main')).toContainText('Dashboard')
+  await expect(page.locator('main')).not.toContainText('Retire the legacy auth endpoint')
+  await expect(page.locator('main')).not.toContainText('Cost attribution per tenant')
+})

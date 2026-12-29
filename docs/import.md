@@ -9,7 +9,7 @@ leaves the workspace exactly as it was.
 In Trello choose **Menu → Print, export and share → Export as JSON**, and choose that file. The
 import reads:
 
-- lists → the four stages, with a mapping you can change;
+- lists → the three delivery stages, with a mapping you can change;
 - cards → titles, descriptions, labels, members, checklists and due dates;
 - archived cards only if **Include archived cards** is chosen.
 
@@ -33,8 +33,8 @@ Choose **Plain CSV** and any spreadsheet export with a header row. The import gu
 column names, then lets you correct every one before it reads the rows:
 
 - **Title** is the only required column.
-- **Status** or **List** becomes the source lists that map to the four stages. With no status column,
-  cards with a completion date are imported as Done and the rest into Backlog.
+- **Status** or **List** becomes the source lists that map to the three delivery stages. With no
+  status column, cards with a completion date are imported as Done and the rest into Committed.
 - **Description**, **Type**, **Assignee**, **Labels/Tags**, **Created**, **Resolved/Done**,
   **Due date**, **Parent** and **Archived** are optional.
 - Common spreadsheet headings are recognised automatically — for example **Card Name**,
@@ -54,8 +54,9 @@ never uploaded. Dates that cannot be read are warnings, not guesses.
 
 <img src="img/guide/import-mapping.webp" alt="The Import a board dialog after reading a Trello file: source and file, lists mapped to stages, people mapping and a preview of three cards" width="1000">
 
-- **Lists → stages.** Every source list maps to Backlog, Not Started, In Progress or Done. Two
-  source lists mapped to the same stage become two **cells** in that column, named after the lists.
+- **Lists → stages.** Every source list maps to Committed, In Progress or Done. Two source lists
+  mapped to the same stage become two **cells** in that column, named after the lists. Legacy
+  source stages such as Backlog or Not Started normalise to Committed during import.
 - **People.** Each source person can be associated with a person already in this workspace. Anyone
   left as **None** is imported without an assignee, and the preview says how many names were
   unmatched.
@@ -68,8 +69,8 @@ not match, before anything is written. **Cancel** leaves the workspace exactly a
 
 ## What is created
 
-One team board with a **Cards** flow (the four typed columns, split where the mapping needs it) and
-the standard **Initiatives** flow. Imported cards carry a log entry naming the source and its key,
+One team board with a **Cards** flow (the three typed delivery columns, split where the mapping
+needs it), the standard **Initiatives** flow and the board-owned **Discovery** flow. Imported cards carry a log entry naming the source and its key,
 readable in History. A used tag is added to the board's own tags; the workspace directory is
 unchanged — an import never creates a person.
 

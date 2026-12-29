@@ -30,7 +30,7 @@ test('an in-flight card reads its open age, cycle and current cell', async ({ pa
   // Still in flight: no entry wears the Done accent yet.
   await expect(page.locator('[data-item-panel] [data-done-move]')).toHaveCount(0)
   // The summary and the stage breakdown are one section here.
-  await expect(flow.locator('[data-flow-stage]')).toHaveCount(4)
+  await expect(flow.locator('[data-flow-stage]')).toHaveCount(3)
   await expect(flow.locator('[data-flow-comparison]')).toBeVisible()
   // One heading, and the numbers are text rather than a colour-only reading.
   await expect(flow.getByRole('heading', { name: 'Flow' })).toBeVisible()
@@ -60,7 +60,7 @@ test('the full stage breakdown is in History, not behind a link', async ({ page 
   const detail = page.locator('[data-flow-detail]')
   await expect(detail).toBeVisible()
   await expect(detail.getByRole('heading', { name: 'Flow' })).toBeVisible()
-  await expect(detail.locator('[data-flow-stage]')).toHaveCount(4)
+  await expect(detail.locator('[data-flow-stage]')).toHaveCount(3)
   await expect(detail.locator('[data-flow-stage="inProgress"]')).toContainText('In Progress')
   await expect(detail.locator('[data-flow-stage="inProgress"]')).toContainText('now')
   await expect(detail.locator('[data-flow-comparison]')).toBeVisible()
@@ -69,15 +69,15 @@ test('the full stage breakdown is in History, not behind a link', async ({ page 
 
 test('a card with no recorded moves still says how long it has been open', async ({ page }) => {
   await openBoard(page)
-  await addCardTo(page, 'Backlog')
-  await lane(page, 'Backlog').locator('[data-card-id]').first().click()
+  await addCardTo(page, 'Committed')
+  await lane(page, 'Committed').locator('[data-card-id]').first().click()
   await openHistory(page)
 
   const flow = page.locator('[data-flow-detail]')
   await expect(flow).toBeVisible()
   await expect(flow.locator('[data-flow-stat="open"]')).toContainText('Open')
   await expect(flow.locator('[data-flow-stat="cycle"]')).toContainText('Not yet')
-  await expect(flow.locator('[data-flow-stat="position"]')).toContainText('Backlog')
+  await expect(flow.locator('[data-flow-stat="position"]')).toContainText('Committed')
 })
 
 test('an initiative reads its rollup and items, and never invents a cycle', async ({ page }) => {
@@ -90,7 +90,7 @@ test('an initiative reads its rollup and items, and never invents a cycle', asyn
   await expect(flow.locator('[data-flow-stat="progress"]')).toContainText('%')
   await expect(flow.locator('[data-flow-stat="items"]')).toContainText('/')
   await expect(flow.locator('[data-flow-stat="items"]')).toContainText('Items done')
-  await expect(flow.locator('[data-flow-distribution]')).toContainText('Backlog')
+  await expect(flow.locator('[data-flow-distribution]')).toContainText('Committed')
   await expect(flow.locator('[data-flow-distribution]')).toContainText('Done')
   await expect(flow.locator('[data-flow-movement]')).toContainText(/Last moved|Movement not loaded/)
   // The one thing an initiative must not show is a cycle time of its own.

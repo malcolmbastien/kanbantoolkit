@@ -470,30 +470,18 @@ describe('convertCards', () => {
     expect(report.warnings).toContainEqual(expect.objectContaining({ code: 'description_shortened', ref: '107' }))
   })
 
-  it('makes initiatives of the cards in the initiatives workflow, with their kind and column', () => {
+  it('makes initiatives of the cards in the initiatives workflow, with their category and column', () => {
     const { items, structure } = convert()
     const programme = item(items, 109)
     expect(programme.typeId).toBe(initiativeTypeId(structure.issueTypes))
-    expect(programme.initiativeTypeId).toBe('kz-kind-1')
-    expect(structure.boards[0]!.initiativeTypes).toEqual([{ id: 'kz-kind-1', name: 'Task', color: '#3498db' }])
+    expect(programme.initiativeCategoryId).toBe('kz-category-1')
+    expect(structure.boards[0]!.initiativeCategories).toEqual([{ id: 'kz-category-1', name: 'Task', color: '#3498db' }])
     expect(programme.log!.at(-1)).toEqual({ id: 'kz-log-109-4', at: at('2026-01-21T09:49:00Z'), kind: 'noted', note: 'Kanbanize column: In Progress' })
-    // No type in Kanbanize: an initiative of no kind.
     const talks = item(items, 110)
     expect(talks.typeId).toBe(initiativeTypeId(structure.issueTypes))
-    expect(talks.initiativeTypeId).toBeUndefined()
+    expect(talks.initiativeCategoryId).toBeUndefined()
     expect(talks.log!.at(-1)).toMatchObject({ kind: 'noted', note: 'Kanbanize column: Requested' })
-    // Cards of the other workflows are not initiatives, whatever their type.
-    expect(item(items, 101).initiativeTypeId).toBeUndefined()
     expect(item(items, 111).typeId).toBe(NONE_TYPE_ID)
-  })
-
-  it('adds an initiative kind to its board once', () => {
-    const exp = readExport(FIXTURE)
-    const report = newReport()
-    const structure = convertStructure(exp, [20], report)
-    convertCards(exp, structure, report)
-    convertCards(exp, structure, report)
-    expect(structure.boards[0]!.initiativeTypes).toHaveLength(1)
   })
 
   it('counts missing comments per card', () => {
@@ -545,7 +533,7 @@ describe('convertCards', () => {
       ])
     })
     const codes = report.warnings.map((w) => `${w.code}:${w.ref}`)
-    for (const expected of ['priority_unknown:101', 'colour_unknown:101', 'time_missing:112', 'kind_missing:109']) expect(codes, expected).toContain(expected)
+    for (const expected of ['priority_unknown:101', 'colour_unknown:101', 'time_missing:112', 'category_missing:109']) expect(codes, expected).toContain(expected)
     expect(codes).toContain('criteria_ticks_dropped:108')
     expect(codes.filter((c) => c === 'entry_without_time:104')).toHaveLength(2)
   })

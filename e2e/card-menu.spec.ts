@@ -14,7 +14,7 @@ test('the target-start picker stays with its row', async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 500 })
   await openBoard(page)
 
-  await page.locator('[data-card-id="st-usage-billing"]').click({ button: 'right' })
+  await page.locator('[data-card-id="st-invoice-numbering"]').click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
   const row = menu.getByRole('button', { name: 'Target start' })
   await expect(row).toBeVisible()
@@ -52,7 +52,7 @@ test('a long flyout on a card at the bottom stays by its row and inside the view
   await page.setViewportSize({ width: 700, height: 500 })
   await openBoard(page)
 
-  await page.locator('[data-card-id="st-usage-billing"]').click({ button: 'right' })
+  await page.locator('[data-card-id="st-invoice-numbering"]').click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
   const row = menu.getByRole('button', { name: 'Priority' })
   await expect(row).toBeVisible()
@@ -76,7 +76,7 @@ test('a long flyout on a card at the bottom stays by its row and inside the view
 
 test('the priority and type menus keep None bare', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-usage-billing"]').click({ button: 'right' })
+  await page.locator('[data-card-id="st-signup-rebuild"]').click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
 
   await menu.getByRole('button', { name: 'Priority' }).hover()

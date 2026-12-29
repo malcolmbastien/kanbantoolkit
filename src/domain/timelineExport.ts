@@ -24,7 +24,7 @@ export function timelineExportHeaders(columns: readonly TimelineColumn[]): strin
     if (!columns.includes(column)) continue
     if (column === 'dates') headers.push('Target start', 'Target end', 'Due')
     else if (column === 'board') headers.push('Board')
-    else if (column === 'type') headers.push('Type / kind')
+    else if (column === 'type') headers.push('Type / category')
     else if (column === 'status') headers.push('Status')
     else if (column === 'owner') headers.push('Owners')
     else if (column === 'progress') headers.push('Progress %')

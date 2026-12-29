@@ -10,6 +10,8 @@ import { board, hold, pageOverflow, smallFields, smallTargets, swipe, touchDrag 
 const VIEWS = [
   '/app',
   board(),
+  `${board()}&view=discovery`,
+  `${board()}&view=end-to-end`,
   `${board()}&view=dashboard`,
   `${board()}&view=timeline`,
   `${board()}&view=planning`,
@@ -32,7 +34,7 @@ for (const width of [390, 360]) {
 
 test('a field does not zoom', async ({ page }) => {
   await page.goto(board())
-  await page.locator('[data-card-id="st-usage-billing"]').first().click()
+  await page.locator('[data-card-id="st-invoice-numbering"]').first().click()
   await expect(page.getByRole('textbox').first()).toBeVisible()
   expect(await smallFields(page)).toEqual([])
 })

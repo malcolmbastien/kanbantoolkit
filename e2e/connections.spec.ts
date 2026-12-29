@@ -49,7 +49,7 @@ test('a card with no connections keeps its drawer Connections button disabled', 
 
 test('one card’s connections do not press the board lens button', async ({ page }) => {
   await onNova(page)
-  await page.locator('[data-card-id="st-cost-attribution"]').click()
+  await page.locator('[data-card-id="st-error-budget"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
 
@@ -177,7 +177,7 @@ test('connections follow a flow scrolled sideways', async ({ page }) => {
   await onNova(page)
   await page.getByRole('button', { name: 'Connections', exact: true }).click()
 
-  const path = page.locator('[data-connection-link="lnk-2"] path')
+  const path = page.locator('[data-connection-link="lnk-5"] path')
   await expect(path).toBeVisible()
   const before = (await path.getAttribute('d'))!
   const scroller = page.locator('[data-workflow="cards"] [data-flow-scroll]').first()
@@ -193,7 +193,7 @@ test('connections follow a flow scrolled sideways', async ({ page }) => {
   // The string now starts from the waiting card's actual scrolled position, not its old one.
   const geometry = await page.evaluate(() => {
     const content = document.querySelector('[data-board-scroll] > div')!.getBoundingClientRect()
-    const card = document.querySelector('[data-card-id="st-cost-attribution"]')!.getBoundingClientRect()
+    const card = document.querySelector('[data-card-id="st-error-budget"]')!.getBoundingClientRect()
     return {
       x: card.left - content.left,
       bottom: card.bottom - content.top,
@@ -215,7 +215,7 @@ test('connections follow a flow scrolled sideways', async ({ page }) => {
   const far = (await path.getAttribute('d'))!
   const farGeometry = await page.evaluate(() => {
     const content = document.querySelector('[data-board-scroll] > div')!.getBoundingClientRect()
-    const card = document.querySelector('[data-card-id="st-cost-attribution"]')!.getBoundingClientRect()
+    const card = document.querySelector('[data-card-id="st-error-budget"]')!.getBoundingClientRect()
     return {
       x: card.left - content.left,
       bottom: card.bottom - content.top,
@@ -243,7 +243,7 @@ test('dependency strings leave the waiting card and fan out without overlapping'
     }
     const links = parsed.state?.links
     if (!links) return false
-    links.push({ id: 'lnk-dependency-check', from: 'st-audit-backfill', to: 'st-cost-attribution' })
+    links.push({ id: 'lnk-dependency-check', from: 'st-identity-contract', to: 'st-error-budget' })
     localStorage.setItem(key, JSON.stringify(parsed))
     return true
   })
@@ -253,7 +253,7 @@ test('dependency strings leave the waiting card and fan out without overlapping'
   await page.getByRole('button', { name: 'Connections', exact: true }).click()
 
   const path = (id: string) => page.locator(`[data-connection-link="${id}"] path`)
-  const first = (await path('lnk-2').getAttribute('d'))!
+  const first = (await path('lnk-5').getAttribute('d'))!
   const second = (await path('lnk-dependency-check').getAttribute('d'))!
 
   // Both leave the waiting card from the same point, a little inside its bottom-left corner.
@@ -265,7 +265,7 @@ test('dependency strings leave the waiting card and fan out without overlapping'
 
   const source = await page.evaluate(() => {
     const content = document.querySelector('[data-board-scroll] > div')!.getBoundingClientRect()
-    const card = document.querySelector('[data-card-id="st-cost-attribution"]')!.getBoundingClientRect()
+    const card = document.querySelector('[data-card-id="st-error-budget"]')!.getBoundingClientRect()
     return {
       x: card.left - content.left,
       bottom: card.bottom - content.top,
@@ -276,7 +276,7 @@ test('dependency strings leave the waiting card and fan out without overlapping'
   const inset = Math.min(12, source.width / 3, source.height / 3)
   expect(firstX).toBeCloseTo(source.x + inset, 1)
   expect(firstY).toBeCloseTo(source.bottom - inset, 1)
-  await expect(page.locator('[data-connection-link="lnk-2"] [data-connection-start]')).toHaveCount(1)
+  await expect(page.locator('[data-connection-link="lnk-5"] [data-connection-start]')).toHaveCount(1)
 
   // The fan-out is what keeps them from being one string.
   expect(first).not.toBe(second)
@@ -284,7 +284,7 @@ test('dependency strings leave the waiting card and fan out without overlapping'
 
 test('the drawer narrows connections to the open item, and closing it clears the reading', async ({ page }) => {
   await onNova(page)
-  await page.locator('[data-card-id="st-cost-attribution"]').click()
+  await page.locator('[data-card-id="st-error-budget"]').click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
 
@@ -301,7 +301,7 @@ test('the drawer narrows connections to the open item, and closing it clears the
   )
   expect(ends.length).toBeGreaterThan(0)
   for (const [from, to] of ends) {
-    expect(from === 'st-cost-attribution' || to === 'st-cost-attribution').toBe(true)
+    expect(from === 'st-error-budget' || to === 'st-error-budget').toBe(true)
   }
 
   // Closing the drawer ends the item reading; the board lens itself was never turned on.
@@ -344,7 +344,7 @@ test('a move redraws the string, and folding a flow takes its strings away', asy
   await onNova(page)
   await page.getByRole('button', { name: 'Connections', exact: true }).click()
 
-  const dependency = page.locator('[data-connection-link="lnk-2"] path')
+  const dependency = page.locator('[data-connection-link="lnk-5"] path')
   const before = await dependency.getAttribute('d')
   // The blocker is in the visible part of the flow; moving it changes the end this string reaches.
   const blocker = page.locator('[data-card-id="st-lakehouse-ingest"]')

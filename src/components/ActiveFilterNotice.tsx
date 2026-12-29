@@ -1,6 +1,6 @@
 import { SlidersHorizontal, X } from 'lucide-react'
 import { ageDays, hasActiveFilters, initiativeScope, matchesFilters } from '@/domain/filters'
-import { effectiveStage } from '@/domain/lanes'
+import { effectiveStage, isDeliveryWorkStage, isDiscoveryStage } from '@/domain/lanes'
 import { statusOf, type Graph } from '@/domain/derive'
 import { useStore } from '@/store'
 import { cn } from '@/lib/utils'
@@ -18,6 +18,7 @@ import type { Item } from '@/domain/types'
  */
 export function ActiveFilterNotice() {
   const boardId = useStore((s) => s.boardId)
+  const showDiscovery = useStore((s) => s.showDiscovery)
   const items = useStore((s) => s.items)
   const edges = useStore((s) => s.edges)
   const links = useStore((s) => s.links)
@@ -44,14 +45,15 @@ export function ActiveFilterNotice() {
     if (placement.boardId !== boardId) continue
     const item: Item | undefined = itemsById.get(placement.itemId)
     if (!item || item.archived || (initiativeId && item.typeId === initiativeId)) continue
-    total += 1
     const stage = effectiveStage(lanes, placement.laneId)
+    if (!(showDiscovery ? isDiscoveryStage(stage) : isDeliveryWorkStage(stage))) continue
+    total += 1
     const resolved = statusOf(item.id, graph).resolved
     if (matchesFilters(item, filters, resolved, now, ageDays(placement, now), scope, stage)) matched += 1
   }
 
   const dimmed = total - matched
-  const cardWord = total === 1 ? 'card' : 'cards'
+  const cardWord = showDiscovery ? (total === 1 ? 'option' : 'options') : total === 1 ? 'card' : 'cards'
 
   return (
     <section

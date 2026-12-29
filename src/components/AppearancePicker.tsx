@@ -294,7 +294,7 @@ export function AppearancePicker({
 
 /**
  * A vocabulary entry's mark as its combined colour and icon control, for Board settings, templates
- * and creation rows. Card types and initiative kinds show their chosen or default glyph; a tag
+ * and creation rows. Card types and initiative categories show their chosen or default glyph; a tag
  * shows its chosen icon or its colour dot.
  */
 export function VocabularyAppearancePicker({

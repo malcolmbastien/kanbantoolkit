@@ -211,12 +211,13 @@ describe('board templates — a design, not its work', () => {
   const s = createFixture()
   const atlas = () => s.boards.find((b) => b.id === 'b-atlas')!
 
-  it('every built-in template has exactly four top-level columns, one per stage', () => {
-    // A board's root is exactly the four typed columns. A fifth would carry a stage that
-    // already exists, which is how the Scrum template first came out wrong.
+  it('every built-in template has exactly three delivery columns, one per stage', () => {
+    // A board's root is exactly the three typed delivery columns. Discovery is board
+    // infrastructure, never part of a template's design.
     for (const t of s.boardTemplates) {
       const top = templateChildren(t, null)
-      expect(top.map((l) => l.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+      expect(top.map((l) => l.stage)).toEqual(['committed', 'inProgress', 'done'])
+      expect(t.flows.some((flow) => flow.kind === 'discovery')).toBe(false)
     }
   })
 
@@ -224,7 +225,7 @@ describe('board templates — a design, not its work', () => {
     const scrum = s.boardTemplates.find((t) => t.name === 'Scrum')!
     const scrumCards = scrum.flows.find((flow) => flow.kind === 'cards')!
     const top = templateChildren(scrum, null, scrumCards.key)
-    expect(top.map((l) => l.name)).toEqual(['Product Backlog', 'Ready to Start', 'In Progress', 'Done'])
+    expect(top.map((l) => l.name)).toEqual(['Ready to Start', 'In Progress', 'Done'])
     const kids = (key: string) => templateChildren(scrum, key).map((l) => l.name)
     expect(kids('k1')).toEqual(['Backlog Refinement', 'Current Sprint'])
     expect(kids('k4')).toEqual(['Working on', 'Ready for Review', 'Review'])
@@ -237,12 +238,11 @@ describe('board templates — a design, not its work', () => {
     expect(flows.map((f) => f.kind)).toEqual(['initiatives', 'cards'])
     const cards = flows.find((f) => f.kind === 'cards')!
     const root = rootLane(lanes, cards.id)!
-    expect(lanes.filter((l) => l.parentId === root.id)).toHaveLength(4)
+    expect(lanes.filter((l) => l.parentId === root.id)).toHaveLength(3)
     expect(lanes.filter((l) => l.stage === 'done' && l.flowId === cards.id)).toHaveLength(1)
     const initiatives = flows.find((f) => f.kind === 'initiatives')!
     expect(topLevelLanes(lanes, initiatives.id).map((l) => l.name)).toEqual([
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Done',
     ])
@@ -253,25 +253,25 @@ describe('board templates — a design, not its work', () => {
     expect(t.flows.filter((flow) => flow.kind === 'cards').map((flow) => flow.name)).toEqual(['End to end'])
 
     const cells = (key: string | null) => templateChildren(t, key, 'f0').map((lane) => lane.name)
-    expect(cells(null)).toEqual(['Backlog', 'Ready', 'In Progress', 'Done'])
-    expect(cells('c0')).toEqual(['Idea', 'Value analysis', 'Concept', 'Incoming'])
+    // The old Backlog root left delivery with the discovery flow; the remaining three roots stay.
+    expect(cells(null)).toEqual(['Ready', 'In Progress', 'Done'])
     expect(cells('c6')).toEqual(['Ready to Pull', 'Next'])
     expect(cells('c9')).toEqual(['Being Pulled', 'Analysis', 'Development', 'Test', 'UAT'])
     expect(cells('c16')).toEqual(['Pulled', 'Ready to Deploy'])
 
-    // A usable design: one cards flow, four typed roots, every lane inside that flow.
+    // A usable design: one cards flow, three delivery roots, every lane inside that flow.
     let n = 0
     const { flows, lanes } = lanesFromTemplate(t, 'b', () => `id${++n}`)
     expect(flows.filter((flow) => flow.kind === 'cards').map((flow) => flow.name)).toEqual(['End to end'])
     for (const flow of flows) {
       const root = lanes.find((lane) => lane.parentId === null && lane.flowId === flow.id)!
       const columns = lanes.filter((lane) => lane.parentId === root.id)
-      expect(columns.map((lane) => lane.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+      expect(columns.map((lane) => lane.stage)).toEqual(['committed', 'inProgress', 'done'])
     }
     expect(flows.find((flow) => flow.kind === 'initiatives')).toBeTruthy()
   })
 
-  it('ships a collection of common designs, each with the four typed columns', () => {
+  it('ships a collection of common designs, each with the three delivery columns', () => {
     const names = BUILT_IN_TEMPLATES.map((template) => template.name)
     for (const name of [
       'Basic Kanban',
@@ -297,8 +297,7 @@ describe('board templates — a design, not its work', () => {
       for (const flow of template.flows) {
         const roots = templateChildren(template, null, flow.key)
         expect(roots.map((lane) => lane.stage), `${template.name}/${flow.name}`).toEqual([
-          'backlog',
-          'notStarted',
+          'committed',
           'inProgress',
           'done',
         ])
@@ -313,8 +312,7 @@ describe('board templates — a design, not its work', () => {
       for (const flow of flows) {
         const root = lanes.find((lane) => lane.parentId === null && lane.flowId === flow.id)!
         expect(lanes.filter((lane) => lane.parentId === root.id).map((lane) => lane.stage), template.name).toEqual([
-          'backlog',
-          'notStarted',
+          'committed',
           'inProgress',
           'done',
         ])
@@ -336,7 +334,6 @@ describe('board templates — a design, not its work', () => {
 
     const marketing = byName('Marketing')
     expect(roots(marketing, 'Campaigns').map((lane) => lane.name)).toEqual([
-      'Ideas',
       'Planned',
       'In Progress',
       'Published',
@@ -347,7 +344,6 @@ describe('board templates — a design, not its work', () => {
 
     const sales = byName('Sales Pipeline')
     expect(roots(sales, 'Pipeline').map((lane) => lane.name)).toEqual([
-      'Leads',
       'Qualified',
       'Active',
       'Closed',
@@ -358,7 +354,6 @@ describe('board templates — a design, not its work', () => {
 
     const hiring = byName('Hiring')
     expect(roots(hiring, 'Hiring').map((lane) => lane.name)).toEqual([
-      'Sourced',
       'Applied',
       'Interviewing',
       'Decided',
@@ -369,7 +364,6 @@ describe('board templates — a design, not its work', () => {
 
     const onboarding = byName('Onboarding')
     expect(roots(onboarding, 'Onboarding').map((lane) => lane.name)).toEqual([
-      'Upcoming',
       'Ready',
       'Onboarding',
       'Settled',
@@ -385,8 +379,7 @@ describe('board templates — a design, not its work', () => {
       [onboarding, 'Onboarding'],
     ] as const) {
       expect(roots(template, flowName).map((lane) => lane.stage)).toEqual([
-        'backlog',
-        'notStarted',
+        'committed',
         'inProgress',
         'done',
       ])
@@ -400,13 +393,12 @@ describe('board templates — a design, not its work', () => {
     const first = t.flows.find((flow) => flow.kind === 'cards')!.key
     const lanes = t.lanes.filter((l) => l.flowKey === first)
     expect(t.band).toBe('team')
-    expect(lanes.map((l) => l.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Dev', 'Test', 'Done'])
+    expect(lanes.map((l) => l.name)).toEqual(['Committed', 'In Progress', 'Dev', 'Test', 'Done'])
     // No real lane ids — they are minted per instantiation.
     expect(lanes.every((l) => Boolean(l.key) && !('id' in l))).toBe(true)
     // The root is structural: top-level columns point at it, nothing points at the root's id.
     expect(lanes.filter((l) => l.parentKey === null).map((l) => l.name)).toEqual([
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Done',
     ])
@@ -414,7 +406,7 @@ describe('board templates — a design, not its work', () => {
     expect(lanes.filter((l) => l.parentKey === ip.key).map((l) => l.name)).toEqual(['Dev', 'Test'])
     // Stages and WIP limits ride along.
     expect(lanes.find((l) => l.name === 'Done')?.stage).toBe('done')
-    expect(lanes.find((l) => l.name === 'Not Started')?.wipLimit).toBe(1)
+    expect(lanes.find((l) => l.name === 'Committed')?.wipLimit).toBe(1)
   })
 
   it('carries no work and no org-specific wiring', () => {
@@ -441,8 +433,7 @@ describe('board templates — a design, not its work', () => {
     expect(lanes.filter((l) => l.parentId !== null).map((l) => l.wipLimit)).toEqual(t.lanes.map((l) => l.wipLimit))
     // The root parents the top-level columns; Dev/Test keep In Progress as their parent.
     expect(lanes.filter((l) => l.parentId === root.id).map((l) => l.name)).toEqual([
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Done',
     ])
@@ -480,8 +471,7 @@ describe('a template is the design of the boards it makes', () => {
     // The initiatives flow is captured too: its sections are the board's own, in order.
     const initiatives = template.flows[0]
     expect(template.lanes.filter((l) => l.flowKey === initiatives.key).map((l) => l.name)).toEqual([
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Done',
     ])
@@ -532,8 +522,7 @@ describe('a template is the design of the boards it makes', () => {
     const added = templateAddFlow(one)
     expect(added.flows.map((f) => f.name)).toEqual(['Initiatives', 'Cards', 'Cards 2'])
     expect(added.lanes.filter((l) => l.flowKey === added.key).map((l) => l.stage)).toEqual([
-      'backlog',
-      'notStarted',
+      'committed',
       'inProgress',
       'done',
     ])
@@ -579,8 +568,7 @@ describe('giving a template the initiatives flow', () => {
     const once = withInitiatives(bare)
     expect(once.flows.map((f) => f.kind)).toEqual(['initiatives', 'cards'])
     expect(once.lanes.filter((l) => l.flowKey === once.flows[0].key).map((l) => l.name)).toEqual([
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Done',
     ])
@@ -594,7 +582,7 @@ describe('giving a template the initiatives flow', () => {
   it('fixes the section names and leaves their cells to the designer', () => {
     const t = withInitiatives(bare)
     const initiatives = t.flows.find((flow) => flow.kind === 'initiatives')!
-    const section = t.lanes.find((l) => l.flowKey === initiatives.key && l.stage === 'backlog')!
+    const section = t.lanes.find((l) => l.flowKey === initiatives.key && l.stage === 'committed')!
     expect(templateLaneIsSection(t, section.key)).toBe(true)
     // The standard words are not the team's to rename…
     expect(templateRenameLane(t, section.key, 'Ideas')).toEqual(t.lanes)
@@ -667,7 +655,7 @@ describe('duplicating a board', () => {
     expect(shape(lanes, copyInitiatives)).toEqual(shape(s.lanes, flow(s.flows, atlas.id, 'initiatives')))
     // …including a split and a WIP limit.
     expect(shape(lanes, copyCards)).toContain('1:Dev:::')
-    expect(shape(lanes, copyCards)).toContain('0:Not Started:notStarted:1:')
+    expect(shape(lanes, copyCards)).toContain('0:Committed:committed:1:')
     // Every tree, not one — the copy keeps the flows independent, and names them with its own ids.
     expect(lanes.filter((l) => l.parentId === null).map((l) => l.flowId).sort()).toEqual(
       flows.map((f) => f.id).sort(),
@@ -718,12 +706,12 @@ describe('editing a template’s design', () => {
 
   it('splits a leaf into columns or rows, and adds to an existing split', () => {
     const t = scrum()
-    const split = templateSplitLane(t, 'k0', 'columns', keys())
-    expect(childNames(split, 'k0')).toEqual(['Column 1', 'Column 2'])
-    expect(split.find((l) => l.key === 'k0')?.orientation).toBe('columns')
+    const split = templateSplitLane(t, 'k2', 'columns', keys())
+    expect(childNames(split, 'k2')).toEqual(['Column 1', 'Column 2'])
+    expect(split.find((l) => l.key === 'k2')?.orientation).toBe('columns')
 
-    const rows = templateSplitLane(t, 'k0', 'rows', keys())
-    expect(childNames(rows, 'k0')).toEqual(['Row 1', 'Row 2'])
+    const rows = templateSplitLane(t, 'k2', 'rows', keys())
+    expect(childNames(rows, 'k2')).toEqual(['Row 1', 'Row 2'])
 
     // A container gains a lane…
     expect(childNames(templateAddLane(t, 'k1', keys()), 'k1')).toEqual([
@@ -753,13 +741,13 @@ describe('editing a template’s design', () => {
     expect(templateSetOrientation(t, 'k4', 'rows').find((l) => l.key === 'k4')?.orientation).toBe('rows')
   })
 
-  it('defaults Backlog and Not Started to Queue, marks either kind, inherits down the tree, and refuses initiatives lanes', () => {
+  it('defaults Committed to Queue, marks either kind, inherits down the tree, and refuses initiatives lanes', () => {
     const t = scrum()
     const cardsFlow = t.flows.find((f) => f.kind === 'cards')!
     const top = templateChildren(t, null, cardsFlow.key)
-    expect(top.map((l) => effectiveTemplateLaneKind(t, l.key))).toEqual(['queue', 'queue', 'active', 'active'])
-    const backlog = templateChildren(t, null, initiativesKeyOf(t))
-    expect(backlog.map((l) => effectiveTemplateLaneKind(t, l.key))).toEqual(['active', 'active', 'active', 'active'])
+    expect(top.map((l) => effectiveTemplateLaneKind(t, l.key))).toEqual(['queue', 'active', 'active'])
+    const sections = templateChildren(t, null, initiativesKeyOf(t))
+    expect(sections.map((l) => effectiveTemplateLaneKind(t, l.key))).toEqual(['active', 'active', 'active'])
 
     // k4 ('In Progress') is a container; its children carry no mark of their own and default Active.
     const kids = templateChildren(t, 'k4').map((l) => l.key)
@@ -800,15 +788,15 @@ describe('editing a template’s design', () => {
   it('knows which lanes are rows of a stack and which are columns beside their siblings', () => {
     const t = scrum()
     // Top-level typed columns sit in the root's arrangement, which is columns.
-    expect(templateLaneIsRow(t, 'k0')).toBe(false)
-    // 'Ready to Start' is an explicit split of columns, so its children are columns.
     expect(templateLaneIsRow(t, 'k1')).toBe(false)
+    // 'Ready to Start' is an explicit split of columns, so its children are columns.
     expect(templateLaneIsRow(t, 'k2')).toBe(false)
+    expect(templateLaneIsRow(t, 'k5')).toBe(false)
 
     // A cell split into rows: the two new lanes are rows of that stack…
-    const rows = { ...t, lanes: templateSplitLane(t, 'k0', 'rows', keys()) }
-    expect(childNames(rows.lanes, 'k0')).toEqual(['Row 1', 'Row 2'])
-    expect(rows.lanes.filter((l) => l.parentKey === 'k0').map((l) => templateLaneIsRow(rows, l.key))).toEqual([true, true])
+    const rows = { ...t, lanes: templateSplitLane(t, 'k2', 'rows', keys()) }
+    expect(childNames(rows.lanes, 'k2')).toEqual(['Row 1', 'Row 2'])
+    expect(rows.lanes.filter((l) => l.parentKey === 'k2').map((l) => templateLaneIsRow(rows, l.key))).toEqual([true, true])
 
     // …and flipping a split flips the answer for its children, never for itself.
     const flipped = { ...t, lanes: templateSetOrientation(t, 'k1', 'rows') }

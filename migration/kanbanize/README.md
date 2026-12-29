@@ -113,8 +113,8 @@ The counts add up to the number of jobs (manifest entries, attachments a card li
 ## Conversion rules
 
 - Board: a Kanbanize board becomes a team board `kz-board-<id>`. Tags and stickers become the board's
-  tags; the card types of the initiatives become its initiative kinds. People, card types and the
-  Toolkit's own "no type" become the workspace's people and issue types.
+  tags; the card types of the initiatives become its initiative categories. People, card types and
+  the Toolkit's own "no type" become the workspace's people and issue types.
 - Workflow and lane: every lane of a cards workflow is a cards flow of its own
   (`kz-flow-<workflow>-<lane>`); the initiatives workflow of a board becomes its initiatives flow, with
   the four typed columns only. A board without a cards workflow gets an empty cards flow.
@@ -266,7 +266,7 @@ A code that is "Warning, Counter" and counts cards is both: `counters.<code>` is
 | `time_missing` | Warning | The card has no creation time (0 is used). |
 | `archive_time_missing` | Warning | An archived or discarded card has no time for it. |
 | `person_missing` | Warning | A user id is not in the user list; the person was left out. |
-| `kind_missing` | Warning | The card type of an initiative is not in the card types; no kind is set. |
+| `category_missing` | Warning | The card type of an initiative is not in the card types; no category is set. |
 | `card_type_missing` | Warning | The card's type is not in the card types; it gets the Toolkit's "no type". |
 | `tag_missing` | Warning | A tag or sticker of a card is not in the board's tags. |
 | `colour_unknown` | Warning | The card's colour is not a hex colour; no colour is carried over. |

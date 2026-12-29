@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { indexIssueTypes, noIssueType } from '@/domain/lookups'
-import { boardInitiatives, initiativeTypeById, isPortfolio, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
+import { boardInitiatives, initiativeCategoryById, isPortfolio, itemsOnBoard, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import {
   BOARD_SEARCH_DAY_BUCKETS,
   BOARD_SEARCH_PAGE_SIZE,
@@ -522,8 +522,8 @@ function CardBoardSearchView({ boardId }: { boardId: string }) {
               options={[
                 { value: '', label: 'Any initiative', count: facets.initiative.all },
                 ...initiativesHere.map((initiative) => {
-                  const kind = initiativeTypeById(boards, initiative.initiativeTypeId)
-                  const mark = kind ?? typeOf(initiative.typeId)
+                  const category = initiativeCategoryById(boards, initiative.initiativeCategoryId)
+                  const mark = category ?? typeOf(initiative.typeId)
                   return {
                     value: initiative.id,
                     label: initiative.title,
@@ -868,13 +868,13 @@ type SearchFilterOption = {
   label: string
   /** How many items this choice would match under the other active Search filters. */
   count?: number
-  /** The card type, initiative kind, priority or tag mark shown before the label. */
+  /** The card type, initiative category, priority or tag mark shown before the label. */
   leading?: React.ReactNode
 }
 
 /**
  * A Search filter choice with its vocabulary styling: a card type's colour/icon, an initiative's
- * kind mark, a priority chevron and tone, or a tag's colour/icon. A native select cannot draw those
+ * category mark, a priority chevron and tone, or a tag's colour/icon. A native select cannot draw those
  * marks, so this is the same fixed, viewport-aware list the bulk bar uses.
  */
 function SearchFilterMenu({

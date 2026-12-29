@@ -6,7 +6,7 @@ import { STAGE_PILL } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import type { Stage } from '@/domain/types'
 
-const STAGES: Stage[] = ['backlog', 'notStarted', 'inProgress', 'done']
+const STAGES: Stage[] = ['committed', 'inProgress', 'done']
 
 interface Props {
   value: Stage

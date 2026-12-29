@@ -12,6 +12,8 @@ const PRODUCT = 'Kanban Toolkit'
 
 const VIEW_LABEL: Record<ViewName, string | null> = {
   board: null,
+  discovery: 'Discovery',
+  'end-to-end': 'End-to-end',
   dashboard: 'Dashboard',
   timeline: 'Timeline',
   planning: 'Planning',

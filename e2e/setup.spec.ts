@@ -166,8 +166,8 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
   await page.getByLabel('New board name').fill('Team Atlas')
   await page.getByRole('button', { name: 'Create board' }).click()
   // Creating opens the board, so its backlog is ready for the first card.
-  await expect(page.getByRole('button', { name: 'Add card to Backlog' })).toBeVisible()
-  await page.getByRole('button', { name: 'Add card to Backlog' }).click()
+  await expect(page.getByRole('button', { name: 'Add card to Committed' })).toBeVisible()
+  await page.getByRole('button', { name: 'Add card to Committed' }).click()
   // A new card opens its drawer with the title focused. Closing it releases the pen before a
   // second browser reads the same card.
   const cardPanel = page.locator('[data-item-panel]')
@@ -220,7 +220,7 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     // The board itself draws, and the lane's footer — the one way to add work — is not there.
     await grace.getByRole('button', { name: 'Team Atlas', exact: true }).click()
     await expect(grace.locator('[data-workflow="cards"]')).toBeVisible()
-    await expect(grace.getByRole('button', { name: 'Add card to Backlog' })).toHaveCount(0)
+    await expect(grace.getByRole('button', { name: 'Add card to Committed' })).toHaveCount(0)
     await expect(grace.locator('[data-workflow="cards"] [data-card-id]').first()).toBeVisible()
 
     // A Viewer reads the board's search and opens a result; the view offers nothing that writes.
@@ -232,15 +232,15 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     await grace.locator('[data-search-open]').first().click()
     await expect(grace.locator('[data-item-panel]')).toBeVisible()
     await grace.locator('[data-item-panel]').getByRole('button', { name: 'Close' }).click()
-    await grace.getByRole('button', { name: 'Board', exact: true }).click()
+    await grace.getByRole('button', { name: 'Delivery', exact: true }).click()
     await expect(grace.locator('[data-workflow="cards"]')).toBeVisible()
 
     // A drag lifts nothing: the card the pointer started on is still in the column it was in.
-    const backlog = await cardsIn(grace, 'Backlog')
+    const backlog = await cardsIn(grace, 'Committed')
     const done = await laneRegion(grace, 'Done').boundingBox()
     if (!done) throw new Error('The Done column has no box to aim at.')
     await dragCardTo(grace, backlog[0], { x: done.x + done.width / 2, y: done.y + 40 })
-    expect(await cardsIn(grace, 'Backlog')).toEqual(backlog)
+    expect(await cardsIn(grace, 'Committed')).toEqual(backlog)
 
     // The card opens. Everything that writes is closed, and the panel says why.
     await grace.locator('[data-workflow="cards"] [data-card-id]').first().click()

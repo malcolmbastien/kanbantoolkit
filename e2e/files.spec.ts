@@ -15,7 +15,7 @@ test.setTimeout(120_000)
 test('a card file appears in Files, where you can search, copy its link and open its work', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN })
   await openInstanceBoard(page, ORIGIN, 'Team Atlas', ADA)
-  await addCardTo(page, 'Backlog')
+  await addCardTo(page, 'Committed')
 
   const card = page.locator('[data-workflow="cards"] [data-card-id]').first()
   const cardId = (await card.getAttribute('data-card-id')) ?? ''

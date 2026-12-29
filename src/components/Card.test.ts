@@ -85,18 +85,15 @@ describe('card memo', () => {
     ).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, ageDays: undefined } }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, unowned: true } }))).toBe(false)
-    const stages = { total: 3, backlog: 1, notStarted: 1, inProgress: 1, done: 0 }
+    const stages = { total: 3, committed: 2, inProgress: 1, done: 0 }
     expect(cardPropsEqual(props({ summary: { ...summary, rollupStages: stages } }), props({ summary: { ...summary, rollupStages: stages } }))).toBe(true)
     expect(
       cardPropsEqual(
         props({ summary: { ...summary, rollupStages: stages } }),
-        props({ summary: { ...summary, rollupStages: { ...stages, inProgress: 2, backlog: 0 } } }),
+        props({ summary: { ...summary, rollupStages: { ...stages, inProgress: 2, committed: 3 } } }),
       ),
     ).toBe(false)
     expect(cardPropsEqual(props(), props({ parent: { id: 'p', title: 'P', type } }))).toBe(false)
-    // A kind's icon is drawn in the header strip, so changing only it redraws the card.
-    const kind = { id: 'k-bet', name: 'Bet', color: '#0ea5e9' }
-    expect(cardPropsEqual(props({ kind }), props({ kind: { ...kind, icon: 'rocket' } }))).toBe(false)
     // A tag's icon is drawn on the chip, so changing only it redraws the card.
     const tag = { id: 'tag-1', name: 'security', color: '#f43f5e' }
     expect(cardPropsEqual(props({ tags: [tag] }), props({ tags: [{ ...tag, icon: 'shield' }] }))).toBe(false)
@@ -114,7 +111,7 @@ describe('card memo', () => {
 describe('card face — an initiative’s foot', () => {
   const users = [{ id: 'u-ada', name: 'Ada Park' }]
   const owned = (patch: Partial<Item> = {}) => item({ assignees: ['u-ada'], ...patch })
-  const stages = { total: 4, backlog: 1, notStarted: 1, inProgress: 1, done: 1 }
+  const stages = { total: 4, committed: 1, inProgress: 1, done: 2 }
   const draw = (patch: Partial<CardProps> = {}) =>
     renderToStaticMarkup(
       createElement(Card, props({ wide: true, users, item: owned(), summary: { ...summary, checklist: undefined, rollupStages: stages, rollupPercent: 25 }, ...patch })),
@@ -135,7 +132,7 @@ describe('card face — an initiative’s foot', () => {
   it('draws the band for a due date, a Done stamp or a link, and the people sit in it', () => {
     const faces = [
       draw({ item: owned({ dueDate: '2031-03-12' }) }),
-      draw({ summary: { ...summary, checklist: undefined, rollupStages: { ...stages, done: 4, backlog: 0, notStarted: 0, inProgress: 0 }, rollupPercent: 100, done: true } }),
+      draw({ summary: { ...summary, checklist: undefined, rollupStages: { ...stages, done: 4, committed: 0, backlog: 0, inProgress: 0 }, rollupPercent: 100, done: true } }),
       draw({ item: owned({ externalUrl: 'https://tickets.example.com/42' }) }),
     ]
     for (const html of faces) {
@@ -434,10 +431,9 @@ describe('card face — Compact', () => {
     expect(html).not.toContain('data-card-warning-summary')
     expect(html).not.toContain('>Blocked<')
 
-    const kind = { id: 'k-signal', name: 'Signal', color: '#0ea5e9', icon: 'rocket' }
-    const initiative = draw({ detail: 'compact', wide: true, kind, item: item({ blocked: true }) })
+    const initiative = draw({ detail: 'compact', wide: true, item: item({ blocked: true }) })
     expect(initiative).toContain('data-card-blocked-accent')
-    expect(initiative).not.toContain('data-card-kind-accent')
+    expect(initiative).not.toContain('data-card-initiative-accent')
     expect(initiative).not.toContain('data-card-type-icon')
   })
 
@@ -446,19 +442,17 @@ describe('card face — Compact', () => {
     expect(html).toContain('data-card-warning-summary')
   })
 
-  it('uses the initiative kind colour and icon in Compact', () => {
-    const kind = { id: 'k-signal', name: 'Signal', color: '#0ea5e9', icon: 'rocket' }
-    const html = draw({ detail: 'compact', wide: true, kind })
+  it('gives an initiative its category accent and rocket in Compact, and a bare one no accent', () => {
+    const category = { id: 'c-bet', name: 'Bet', color: '#0ea5e9', icon: 'rocket' }
+    const html = draw({ detail: 'compact', wide: true, category })
     expect(html).toContain('data-card-initiative')
-    expect(html).toContain('data-card-kind-accent')
+    expect(html).toContain('data-card-category-accent')
     expect(html).toContain('data-card-type-icon')
-    expect(html).toContain('#f0f9ff')
-    expect(html).toContain('#0284c7')
-    expect(html).toContain('Signal')
-    // A kindless initiative has no identity accent at all.
+    expect(html).toContain('lucide-rocket')
+    expect(html).toContain('Bet')
     const bare = draw({ detail: 'compact', wide: true })
-    expect(bare).not.toContain('data-card-kind-accent')
-    expect(bare).not.toContain('data-card-type-edge')
+    expect(bare).not.toContain('data-card-category-accent')
+    expect(bare).not.toContain('data-card-category-edge')
   })
 
   it('redraws when the level changes', () => {
@@ -505,7 +499,7 @@ describe('card face — Mini status dot', () => {
 })
 
 describe('card face — Summary progress', () => {
-  const stages = { total: 2, backlog: 0, notStarted: 0, inProgress: 1, done: 1 }
+  const stages = { total: 2, committed: 0, inProgress: 1, done: 1 }
   const draw = (patch: Partial<CardProps> = {}) =>
     renderToStaticMarkup(
       createElement(Card, props({ detail: 'summary', wide: true, summary: { ...summary, checklist: undefined, rollupStages: stages, rollupPercent: 50 }, ...patch })),
@@ -622,6 +616,34 @@ describe('card face — exit criteria indicator', () => {
     expect(mini).not.toContain('data-card-marker="exit-criteria"')
     expect(mini).not.toContain('data-card-exit-criteria-list')
     expect(mini).toContain('Exit criteria 1 of 2 ticked')
+  })
+})
+
+describe('card face — initiative identity', () => {
+  const stages = { total: 3, committed: 1, inProgress: 1, done: 1 }
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(
+      createElement(Card, props({ wide: true, item: item({ typeId: 't-initiative' }), type: { id: 't-initiative', name: 'Initiative', color: '#6366f1' }, summary: { ...summary, rollupStages: stages, rollupPercent: 33 }, ...patch })),
+    )
+  it('wears a bottom stack, an INITIATIVE label and a cards count at Full and Summary', () => {
+    for (const detail of ['full', 'summary'] as const) {
+      const html = draw(detail === 'summary' ? { detail } : {})
+      expect(html, detail).toContain('data-card-initiative-label')
+      expect(html, detail).toContain('Initiative')
+      expect(html, detail).toContain('1/3 cards')
+      expect(html, detail).toContain('data-card-initiative')
+      expect(html, detail).not.toContain('border-l-4')
+    }
+    expect(draw()).toContain('data-initiative-stack')
+    expect(draw()).not.toContain('data-initiative-folder-edge')
+  })
+
+  it('shows a category band on an initiative when it has one', () => {
+    const category = { id: 'c-bet', name: 'Bet', color: '#0ea5e9', icon: 'rocket' }
+    const html = draw({ category })
+    expect(html).toContain('data-card-header')
+    expect(html).toContain('Category: Bet')
+    expect(html).not.toContain('data-card-type-band')
   })
 })
 

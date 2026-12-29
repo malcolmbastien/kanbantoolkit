@@ -17,30 +17,22 @@ export interface IssueType {
 }
 
 /**
- * A board's own label for an initiative: a name, a colour and an optional icon. It says what kind
- * of initiative this is — a bet, a programme, an experiment — and every kind behaves identically:
- * no lifecycle, no columns, no WIP, and no effect on rollup, health, dependencies or metrics.
- *
- * Named a "type" in the model, because that is the model's word for a label (`IssueType`), and
- * called **Kind** in the interface, where "Type" already means the reserved Initiative type — the
- * one thing that makes an item an initiative at all. The two words differing is deliberate: they
- * are two different things, and `Item.typeId` is never one of these.
+ * A board's own label for an initiative: a name, a colour and an optional icon. It says what
+ * category an initiative belongs to — a bet, a programme, an experiment — and every category
+ * behaves identically: no lifecycle, no columns, no WIP, and no effect on rollup, health,
+ * dependencies or metrics.
  */
-export interface InitiativeType {
+export interface InitiativeCategory {
   id: string
   name: string
   color: string
-  /** Optional key into the curated icon set; drawn in the kind's colour beside its name. */
+  /** Optional key into the curated icon set; drawn in the category's colour beside its name. */
   icon?: string
 }
 
-/**
- * A board's own tag: a name, a colour and optionally an icon, and nothing else. Where an
- * initiative *kind* says what sort of initiative something is (one per initiative, from a short
- * list), a tag says what it is *about* — and an item carries several, added freely. Like a kind it
- * is a label: no lifecycle, no columns, no WIP, nothing derived from it. The only thing that reads
- * a tag is a filter.
- */
+/** A board's own tag: a name, a colour and optionally an icon, and nothing else. A tag says
+ * what work is *about* — an item carries several, added freely. It is a label: no lifecycle, no
+ * columns, no WIP, nothing derived from it. Filters and the vocabulary UI read it. */
 export interface Tag {
   id: string
   name: string
@@ -64,13 +56,23 @@ export interface User {
 export type SplitOrientation = 'columns' | 'rows'
 
 /**
- * A stage type for a top-level column. Backlog is *uncommitted* inventory; the
- * other three — Not Started / In Progress / Done — are the committed stages. A
- * leaf's status is the stage of the top-level column it sits under, which lets
- * status roll up the hierarchy. Users split these columns to build finer team
- * workflows; sub-lanes inherit the stage.
+ * A stage type for a top-level column.
+ *
+ * A discovery flow carries Ideas, Explore and Ready to commit — uncommitted
+ * options. A delivery flow carries Committed, In progress and Done — committed
+ * work. A leaf's status is the stage of the top-level column it sits under,
+ * which lets status roll up the hierarchy. Users split these columns to build
+ * finer team workflows; sub-lanes inherit the stage.
  */
-export type Stage = 'backlog' | 'notStarted' | 'inProgress' | 'done'
+export type DiscoveryStage = 'ideas' | 'explore' | 'readyToCommit'
+export type DeliveryStage = 'committed' | 'inProgress' | 'done'
+/**
+ * Stage tokens written by workspaces before the discovery flow existed. They
+ * remain readable through migration and old move logs so existing data can be
+ * repaired without losing history.
+ */
+export type LegacyStage = 'backlog' | 'notStarted'
+export type Stage = DiscoveryStage | DeliveryStage | LegacyStage
 
 /**
  * What a lane is for, in flow terms: work **waits** there (`queue` — Ready, review, approval)
@@ -166,22 +168,21 @@ export interface Board {
   name: string
   band: BoardBand
   /**
-   * The kinds this board's initiatives can be: its own vocabulary for the outcomes it owns.
+   * The categories this board's initiatives can be: its own vocabulary for the outcomes it owns.
    *
    * Deliberately per board, unlike `IssueType`, which is workspace-wide — a card type is the
-   * *work* vocabulary everyone doing that work shares, while an initiative kind is what a board
-   * says about its own outcomes, and a portfolio board's "Bet" means nothing on a team board.
-   * v27 deleted per-board card-type subsets for the opposite reason; this is not a shortlist of
-   * the workspace's types, it is a board's own labels.
+   * *work* vocabulary everyone doing that work shares, while an initiative category is what a
+   * board says about its own outcomes, and a portfolio board's "Bet" means nothing on a team
+   * board.
    *
    * Absent or empty means None only. **None is the absence of a value, not an entry in this
-   * list**: `Item.initiativeTypeId === undefined` *is* None, so there is no row anyone can delete
-   * and old state reads as None with no backfill.
+   * list**: `Item.initiativeCategoryId === undefined` *is* None, so there is no row anyone can
+   * delete and old state reads as None with no backfill.
    */
-  initiativeTypes?: InitiativeType[]
+  initiativeCategories?: InitiativeCategory[]
   /**
-   * The tags this board's work can carry: its own vocabulary, like `initiativeTypes` and for the
-   * same reason — a team board's "tech-debt" means nothing on a portfolio board. Absent or empty
+   * The tags this board's work can carry: its own vocabulary, for the same reason — a team
+   * board's "tech-debt" means nothing on a portfolio board. Absent or empty
    * means no tags at all, which is the empty state rather than an option: a set of tags is a set,
    * so there is no "None" entry here to protect.
    */
@@ -240,7 +241,7 @@ export interface Board {
  * The kind is a property of the flow, never of a lane — that is what lets two cards flows
  * exist on one board without either answering for the other.
  */
-export type FlowKind = 'cards' | 'initiatives'
+export type FlowKind = 'cards' | 'initiatives' | 'discovery'
 
 /**
  * One lane tree on a board.
@@ -325,11 +326,11 @@ export interface BoardTemplate {
   flows: TemplateFlow[]
   lanes: TemplateLane[]
   /**
-   * The initiative kinds a board made from this design starts with — the same board-owned
-   * vocabulary `Board.initiativeTypes` carries, kept with the design rather than shared with
+   * The initiative categories a board made from this design starts with — the same board-owned
+   * vocabulary `Board.initiativeCategories` carries, kept with the design rather than shared with
    * another board.
    */
-  initiativeTypes?: InitiativeType[]
+  initiativeCategories?: InitiativeCategory[]
   defaultCardTypeId?: string
   wipEnforcement?: 'visualize' | 'justify' | 'block'
 }
@@ -460,11 +461,11 @@ export interface Item {
    */
   createdById?: string
   /**
-   * An initiative's kind — a board's own label for it (see `InitiativeType`), never a card's:
-   * `setInitiativeKind` refuses one on a card. Absent means None. This is *not* `typeId`, which
-   * is what makes an item an initiative in the first place.
+   * An initiative's category — a board's own label for it (see `InitiativeCategory`), never a
+   * card's: `setInitiativeCategory` refuses one on a card. Absent means None. This is *not*
+   * `typeId`, which is what makes an item an initiative in the first place.
    */
-  initiativeTypeId?: string
+  initiativeCategoryId?: string
   /**
    * The tags this item carries (see `Tag`), on a card or an initiative alike. Ids, never copies:
    * a tag renamed renames everywhere at once. Absent or empty is no tags.

@@ -1,4 +1,4 @@
-import { STAGES, STAGE_LABELS } from './lanes'
+import { DELIVERY_STAGES, DISCOVERY_STAGES, STAGE_LABELS } from './lanes'
 import { demoWorkspace } from './demo'
 import type { BoardActivityEvent, Edge, FlowState, Item, ItemLink, ItemLogEntry, Lane, Objective, Period, Placement, Stage } from './types'
 
@@ -45,13 +45,13 @@ export function createSeed(): FlowState {
   // everywhere: the value stream says how the work is shaped, and the two team boards have none at
   // all, which is what "None is the only option" looks like in practice. A portfolio defines none:
   // it holds no initiatives of its own, so it has no vocabulary for them.
-  const kindsFor = (boardId: string, defs: [string, string][]) => {
-    const made = defs.map(([name, color]) => ({ id: `kind-${boardId}-${name.toLowerCase()}`, name, color }))
+  const categoriesFor = (boardId: string, defs: [string, string][]) => {
+    const made = defs.map(([name, color]) => ({ id: `category-${boardId}-${name.toLowerCase()}`, name, color }))
     const board = boards.find((b) => b.id === boardId)!
-    board.initiativeTypes = made
-    return new Map(made.map((k) => [k.name, k.id]))
+    board.initiativeCategories = made
+    return new Map(made.map((c) => [c.name, c.id]))
   }
-  const streamKinds = kindsFor('b-portfolio', [
+  const streamCategories = categoriesFor('b-portfolio', [
     ['Workstream', '#0ea5e9'],
     ['Enabler', '#64748b'],
   ])
@@ -109,7 +109,9 @@ export function createSeed(): FlowState {
    */
   const journey = (id: string, boardId: string, created: number, arrived: number, stage: Stage): ItemLogEntry[] => {
     const log: ItemLogEntry[] = [{ id: `${id}-l1`, at: created, kind: 'created', by: creatorOf(id) }]
-    const steps = STAGES.slice(0, STAGES.indexOf(stage) + 1)
+    const journeyStages: Stage[] = [...DISCOVERY_STAGES, ...DELIVERY_STAGES]
+    const end = journeyStages.indexOf(stage)
+    const steps = end >= 0 ? journeyStages.slice(0, end + 1) : []
     for (let i = 1; i < steps.length; i++) {
       log.push({
         id: `${id}-l${i + 1}`,
@@ -244,35 +246,35 @@ export function createSeed(): FlowState {
       { id: 'cl-retry-2', text: 'Back off between attempts', done: false },
     ],
   })
-  card('st-invoice-numbering', 'Migrate invoice numbering', 't-story', 'b-atlas', a.ns, 'notStarted', 19, 9, {
+  card('st-invoice-numbering', 'Migrate invoice numbering', 't-story', 'b-atlas', a.ns, 'committed', 19, 9, {
     // Nobody on it yet, and overdue: not-started work may wait for an owner, but the promise has passed.
     targetStartDate: day(-8),
     targetEndDate: day(-3),
     dueDate: day(-3),
   })
-  card('st-coupon-retire', 'Retire the legacy coupon service', 't-task', 'b-atlas', a.ns, 'notStarted', 26, 11, {
+  card('st-coupon-retire', 'Retire the legacy coupon service', 't-task', 'b-atlas', a.ns, 'committed', 26, 11, {
     assignees: ['u-ds'],
     blocked: true,
     blockedReason: 'Needs a decision on grandfathered pricing',
     targetEndDate: day(31),
   })
-  card('st-usage-billing', 'Add usage-based billing events', 't-story', 'b-atlas', a.backlog, 'backlog', 8, 8, {
+  card('st-usage-billing', 'Add usage-based billing events', 't-story', 'b-atlas', a.backlog, 'ideas', 8, 8, {
     assignees: ['u-ds'],
     priority: 'high',
     targetEndDate: day(45),
     // Uncommitted work can still be promised for a day — a Backlog card is planned, not forgotten.
     dueDate: day(30),
   })
-  card('st-pricing-experiment', 'Split the pricing experiment framework', 't-spike', 'b-atlas', a.backlog, 'backlog', 9, 9, {
+  card('st-pricing-experiment', 'Split the pricing experiment framework', 't-spike', 'b-atlas', a.backlog, 'ideas', 9, 9, {
   })
-  card('st-trial-funnel', 'Instrument the trial funnel', 't-story', 'b-atlas', a.backlog, 'backlog', 6, 6, {
+  card('st-trial-funnel', 'Instrument the trial funnel', 't-story', 'b-atlas', a.backlog, 'ideas', 6, 6, {
     assignees: ['u-lm'],
     priority: 'medium',
     targetEndDate: day(14),
   })
   // Team Atlas' support queue — the board's second cards flow. One waiting, one under way, one
   // answered, so the flow reads as a flow rather than as an empty second column set.
-  card('st-triage-request', 'Triage the inbound request', 't-task', 'b-atlas', a.support!.backlog, 'backlog', 5, 5, {
+  card('st-triage-request', 'Triage the inbound request', 't-task', 'b-atlas', a.support!.backlog, 'committed', 5, 5, {
     assignees: ['u-lm'],
     priority: 'medium',
   })
@@ -371,17 +373,17 @@ export function createSeed(): FlowState {
     priority: 'high',
     targetEndDate: day(16),
   })
-  card('st-trial-eligibility', 'Trial eligibility rules', 't-story', 'b-nova', n.ns, 'notStarted', 18, 8, {
+  card('st-trial-eligibility', 'Trial eligibility rules', 't-story', 'b-nova', n.ns, 'committed', 18, 8, {
     assignees: ['u-lm'],
     targetEndDate: day(28),
   })
-  card('st-cost-attribution', 'Cost attribution per tenant', 't-story', 'b-nova', n.backlog, 'backlog', 11, 11, {
+  card('st-cost-attribution', 'Cost attribution per tenant', 't-story', 'b-nova', n.backlog, 'ideas', 11, 11, {
     priority: 'high',
     targetEndDate: day(60),
   })
-  card('st-audit-backfill', 'Backfill the audit index', 't-task', 'b-nova', n.backlog, 'backlog', 10, 10, {
+  card('st-audit-backfill', 'Backfill the audit index', 't-task', 'b-nova', n.backlog, 'ideas', 10, 10, {
   })
-  card('st-auth-retire', 'Retire the legacy auth endpoint', 't-story', 'b-nova', n.backlog, 'backlog', 15, 15, {
+  card('st-auth-retire', 'Retire the legacy auth endpoint', 't-story', 'b-nova', n.backlog, 'ideas', 15, 15, {
     assignees: ['u-jt'],
     blocked: true,
     blockedReason: 'Security review pending',
@@ -420,6 +422,7 @@ export function createSeed(): FlowState {
   link('st-lakehouse-ingest', 'st-cost-attribution', { reason: 'Attribution needs the lakehouse tables' })
   link('st-audit-backfill', 'st-auth-retire', { reason: 'Retiring auth needs the audit trail in place' })
   link('st-identity-contract', 'st-enterprise-sso', { reason: 'The SSO buttons consume the contract' })
+  link('st-lakehouse-ingest', 'st-error-budget', { reason: 'Capacity planning reads the lakehouse ingest' })
 
   /* ---------------------------------------------------------------- *
    * Placements — the work above, in the cells of each board's own flow.
@@ -468,7 +471,7 @@ export function createSeed(): FlowState {
     boardId: string,
     laneId: string,
     completedDaysAgo: number,
-    kindId: string | undefined,
+    categoryId: string | undefined,
     assignees: string[],
     leafBoardId: string,
     leafLane: Lane,
@@ -485,7 +488,7 @@ export function createSeed(): FlowState {
     item(id, title, 't-initiative', {
       createdAt: ago(completedDaysAgo + longest + 20),
       assignees,
-      ...(kindId ? { initiativeTypeId: kindId } : {}),
+      ...(categoryId ? { initiativeCategoryId: categoryId } : {}),
       archived: true,
       archivedAt: ago(completedDaysAgo - 1),
     })
@@ -529,41 +532,41 @@ export function createSeed(): FlowState {
   ])
 
   // Growth value stream delivery history: program-level outcomes, their completed work living
-  // on Team Nova so Planning reads leaves across boards. Kinds exercise the kind filter.
-  deliveredInitiative('init-hist-stream-identity', 'Identity onboarding', 'b-portfolio', p.init.done.id, 15, streamKinds.get('Workstream'), ['u-mb'], 'b-nova', n.done, [
+  // on Team Nova so Planning reads leaves across boards.
+  deliveredInitiative('init-hist-stream-identity', 'Identity onboarding', 'b-portfolio', p.init.done.id, 15, streamCategories.get('Workstream'), ['u-mb'], 'b-nova', n.done, [
     { id: 'st-hist-stream-identity-flow', title: 'Guided identity setup', typeId: 't-story', createdDaysAgo: 95, doneDaysAgo: 15 },
   ])
-  deliveredInitiative('init-hist-stream-audit', 'Audit exports', 'b-portfolio', p.init.done.id, 50, streamKinds.get('Enabler'), ['u-lm'], 'b-nova', n.done, [
+  deliveredInitiative('init-hist-stream-audit', 'Audit exports', 'b-portfolio', p.init.done.id, 50, streamCategories.get('Enabler'), ['u-lm'], 'b-nova', n.done, [
     { id: 'st-hist-stream-audit-export', title: 'Export audit events', typeId: 't-story', createdDaysAgo: 128, doneDaysAgo: 50 },
   ])
-  deliveredInitiative('init-hist-stream-lake', 'Lakehouse foundations', 'b-portfolio', p.init.done.id, 85, streamKinds.get('Workstream'), ['u-ds'], 'b-nova', n.done, [
+  deliveredInitiative('init-hist-stream-lake', 'Lakehouse foundations', 'b-portfolio', p.init.done.id, 85, streamCategories.get('Workstream'), ['u-ds'], 'b-nova', n.done, [
     { id: 'st-hist-stream-lake-schema', title: 'Lakehouse schema', typeId: 't-task', createdDaysAgo: 201, doneDaysAgo: 85 },
   ])
-  deliveredInitiative('init-hist-stream-alerts', 'Proactive alerting', 'b-portfolio', p.init.done.id, 120, streamKinds.get('Enabler'), ['u-rk'], 'b-nova', n.done, [
+  deliveredInitiative('init-hist-stream-alerts', 'Proactive alerting', 'b-portfolio', p.init.done.id, 120, streamCategories.get('Enabler'), ['u-rk'], 'b-nova', n.done, [
     { id: 'st-hist-stream-alerts-rules', title: 'Alert rule evaluator', typeId: 't-story', createdDaysAgo: 216, doneDaysAgo: 120 },
   ])
-  deliveredInitiative('init-hist-stream-access', 'Access reviews', 'b-portfolio', p.init.done.id, 155, streamKinds.get('Workstream'), ['u-jt'], 'b-nova', n.done, [
+  deliveredInitiative('init-hist-stream-access', 'Access reviews', 'b-portfolio', p.init.done.id, 155, streamCategories.get('Workstream'), ['u-jt'], 'b-nova', n.done, [
     { id: 'st-hist-stream-access-queue', title: 'Access review queue', typeId: 't-story', createdDaysAgo: 255, doneDaysAgo: 155 },
   ])
-  deliveredInitiative('init-hist-stream-backups', 'Backup drill', 'b-portfolio', p.init.done.id, 195, streamKinds.get('Enabler'), ['u-lm'], 'b-nova', n.done, [
+  deliveredInitiative('init-hist-stream-backups', 'Backup drill', 'b-portfolio', p.init.done.id, 195, streamCategories.get('Enabler'), ['u-lm'], 'b-nova', n.done, [
     { id: 'st-hist-stream-backups-run', title: 'Scheduled backup drill', typeId: 't-task', createdDaysAgo: 286, doneDaysAgo: 195 },
   ])
 
 
   /* ---------------------------------------------------------------- *
-   * What kind of initiative each one is. The kinds are the board's, so an
-   * initiative is labelled where it is owned.
+   * What category each initiative is. The categories are the board's, so
+   * an initiative is labelled where it is owned.
    * ---------------------------------------------------------------- */
 
-  const kindOf = (id: string, kindId: string | undefined) => {
+  const categoryOf = (id: string, categoryId: string | undefined) => {
     const item = items.find((i) => i.id === id)
-    if (item && kindId) item.initiativeTypeId = kindId
+    if (item && categoryId) item.initiativeCategoryId = categoryId
   }
-  // Only where the board has kinds: a label belongs to the board that owns the outcome, so the
-  // line of business and the delivery bridge — which have none — stay plain.
-  kindOf('init-journey', streamKinds.get('Workstream'))
-  kindOf('init-reliability', streamKinds.get('Workstream'))
-  kindOf('init-sso', streamKinds.get('Workstream'))
+  // Only where the board has categories: a label belongs to the board that owns the outcome, so
+  // the line of business and the delivery bridge — which have none — stay plain.
+  categoryOf('init-journey', streamCategories.get('Workstream'))
+  categoryOf('init-reliability', streamCategories.get('Workstream'))
+  categoryOf('init-sso', streamCategories.get('Workstream'))
 
   /* ---------------------------------------------------------------- *
    * What each piece of work is about. A set, on cards and initiatives

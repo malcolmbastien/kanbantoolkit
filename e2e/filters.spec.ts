@@ -157,7 +157,7 @@ test('choices with no current card stay selectable, can be saved, and still filt
   await expect(summary).toContainText('1 of')
 
   const lateCard = page.locator('[data-card-id="st-invoice-numbering"]')
-  const other = page.locator('[data-card-id="st-usage-billing"]')
+  const other = page.locator('[data-card-id="st-signup-rebuild"]')
   await expect(lateCard).not.toHaveAttribute('data-filter-dimmed', '')
   await expect(other).toHaveAttribute('data-filter-dimmed', '')
 
@@ -271,7 +271,7 @@ test('non-matching cards dim by default, and Hide narrows the board', async ({ p
   await expect(summary).toContainText('of')
 
   // A card outside the filter is still on the board, and says so without being removed.
-  const other = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'Add usage-based billing events' })
+  const other = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'Rebuild the signup form' })
   await expect(other).toBeVisible()
   await expect(other).toHaveAttribute('data-filter-dimmed', '')
   await expect(other).toHaveAttribute('aria-label', /does not match the active filters/)
@@ -300,13 +300,13 @@ test('non-matching cards dim by default, and Hide narrows the board', async ({ p
   await expect(other).toHaveAttribute('tabindex', '0')
   await other.click()
   await expect(page.locator('[data-item-panel]')).toBeVisible()
-  await expect(page.getByLabel('Title')).toHaveValue('Add usage-based billing events')
+  await expect(page.getByLabel('Title')).toHaveValue('Rebuild the signup form')
 })
 
 test('date created filters by age since the card was made', async ({ page }) => {
   await openBoard(page)
   // A new card is created now; seeded work on the board is older than a week.
-  await addCardTo(page, 'Backlog')
+  await addCardTo(page, 'Committed')
   const fresh = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last()
   await expect(fresh).toBeVisible()
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
@@ -327,7 +327,7 @@ test('date created filters by age since the card was made', async ({ page }) => 
 test('last updated filters by days since the card last changed, not by creation', async ({ page }) => {
   await openBoard(page)
   // A new card is changed now; seeded work on the board last changed long before a week ago.
-  await addCardTo(page, 'Backlog')
+  await addCardTo(page, 'Committed')
   const changedRecently = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last()
   const unchanged = page.locator('[data-card-id="st-signup-rebuild"]')
   await expect(changedRecently).toBeVisible()

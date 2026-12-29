@@ -19,7 +19,7 @@ the first keystroke.
 
 | Write | Examples | Governed by the lock |
 | --- | --- | --- |
-| **Content** | title, description, type, priority, tags, people, dates, checklist, kind | **Yes** |
+| **Content** | title, description, type, category, priority, tags, people, dates, checklist | **Yes** |
 | **Relationships** | parent, dependencies, attribution | **Yes** |
 | **Arrangement** | moving it between lanes, reordering it within a lane | **No** |
 

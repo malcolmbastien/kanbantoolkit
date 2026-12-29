@@ -101,6 +101,13 @@
   --color-board-ground: #e9eef5;
 
   /*
+   * Discovery's scratchpad ground: a warm paper canvas with a quiet dot grid, kept apart from the
+   * flat operational ground of Delivery.
+   */
+  --color-discovery-ground: #f4f2ed;
+  --color-discovery-dot: #d9d4c8;
+
+  /*
    * The surface a card, a panel and a field are drawn on. It was `bg-white`, which is a colour
    * and not a role: a white card is a surface, a white label on a red badge is white. Naming the
    * role is what lets the dark theme change one and leave the other alone.
@@ -119,6 +126,18 @@
    * ink is light, and a veil that lightens the page puts the dialog behind fog.
    */
   --color-scrim: #0f172a;
+
+  /*
+   * A team board's initiatives workflow columns wear a deeper stage tint than its cards flows, so
+   * the strategic flow reads apart before a column is read. Role tokens keep the light and dark
+   * answers explicit: in the dark theme they stay lower, not lighter.
+   */
+  --color-initiative-committed-surface: #dbeafe;
+  --color-initiative-committed-header: #93c5fd;
+  --color-initiative-inprogress-surface: #e6deff;
+  --color-initiative-inprogress-header: #c4b5fd;
+  --color-initiative-done-surface: #d1fae5;
+  --color-initiative-done-header: #6ee7b7;
 
   /*
    * Solid fills: a ground that carries white words — a primary button, the Blocked badge, an
@@ -251,6 +270,18 @@ body,
   #root {
     height: 100dvh;
   }
+}
+
+/*
+ * The Discovery working view is a warm, dotted scratchpad rather than Delivery's flat operational
+ * ground. The local board-ground override keeps flow edge fades and handheld sticky headers on the
+ * same warm canvas.
+ */
+.discovery-canvas {
+  --color-board-ground: var(--color-discovery-ground);
+  background-color: var(--color-discovery-ground);
+  background-image: radial-gradient(var(--color-discovery-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 body {

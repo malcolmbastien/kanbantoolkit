@@ -39,10 +39,10 @@ export interface TimelineEntry {
   typeName?: string
   /** A card's issue type, for the type filter. */
   typeId?: string
-  /** An initiative's kind, for the kind filter; absent means None. */
-  kindId?: string
-  /** An initiative's kind name, for the label column. */
-  kindName?: string
+  /** An initiative's category, for the category filter; absent means None. */
+  categoryId?: string
+  /** An initiative's category name, for the label column. */
+  categoryName?: string
   /** The item's tags, for the tag filter. */
   tagIds?: string[]
   /** A promise day, marked on the row in addition to any target window. */

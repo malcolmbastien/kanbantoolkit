@@ -42,7 +42,7 @@ test('an initiative with nothing below shows no rollup and says nothing about it
 
 test('the percentage is the share of the issues below that are done', async ({ page }) => {
   await page.goto(NOVA)
-  const card = page.locator('[data-card-id="init-lakehouse"]')
+  const card = page.locator('[data-card-id="init-identity"]')
   await expect(card).toBeVisible()
 
   // The pips are the same set the percentage is counted from: one per child, each naming its
@@ -62,14 +62,14 @@ test('the progress bar is the children by stage, not a single fill', async ({ pa
   await expect(billing).toBeVisible()
   const bar = billing.locator('[data-stage-progress]')
   await expect(bar).toBeVisible()
-  // Five items: one Backlog, two Not Started, two In Progress, none done.
+  // Four delivery items: two Committed, two In Progress, none done; the discovery option is
+  // outside delivery progress.
   await expect(bar).toHaveAttribute(
     'aria-label',
-    '0 of 5 items done — 0 done, 2 in progress, 2 not started, 1 backlog',
+    '0 of 4 items done — 0 done, 2 in progress, 2 committed',
   )
-  await expect(bar.locator('[data-stage-segment="backlog"]')).toHaveAttribute('style', /width: 20%/)
-  await expect(bar.locator('[data-stage-segment="notStarted"]')).toHaveAttribute('style', /width: 40%/)
-  await expect(bar.locator('[data-stage-segment="inProgress"]')).toHaveAttribute('style', /width: 40%/)
+  await expect(bar.locator('[data-stage-segment="committed"]')).toHaveAttribute('style', /width: 50%/)
+  await expect(bar.locator('[data-stage-segment="inProgress"]')).toHaveAttribute('style', /width: 50%/)
   await expect(bar.locator('[data-stage-segment="done"]')).toHaveCount(0)
   // Aggregate health flags are not badges on an initiative's face: with five children they would
   // crowd the title. The child pips carry the warnings instead — the late child wears the warning
@@ -79,13 +79,13 @@ test('the progress bar is the children by stage, not a single fill', async ({ pa
   await expect(billing.locator('[data-pip-for="st-invoice-numbering"]')).toHaveAttribute('data-pip-marker', 'warning')
   await expect(billing.locator('[data-pip-for="st-coupon-retire"]')).toHaveAttribute('data-pip-marker', 'blocked')
 
-  // The pips read in the bar's order too: in progress, not started, backlog. The stage is its own
+  // The pips read in the bar's order too: in progress, then committed. The stage is its own
   // attribute, so a marker added to the pip's name does not change the order being read.
   expect(
     await billing
       .locator('[data-child-pip]')
       .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-pip-stage'))),
-  ).toEqual(['inProgress', 'inProgress', 'notStarted', 'notStarted', 'backlog'])
+  ).toEqual(['inProgress', 'inProgress', 'committed', 'committed'])
 
   // A finished item is the first segment, and the rest of the work is still its own share.
   const signup = page.locator('[data-card-id="init-signup-redesign"]')
@@ -170,26 +170,38 @@ test('initiative warnings stack each pill above its reason with dividers and sho
   await expect(panel.locator('[data-warning-strip]')).toHaveCount(0)
 })
 
-test('an initiative places Priority and Kind on one row beneath Status', async ({ page }) => {
+test('an initiative places Priority and Category on one row beneath Status', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="init-signup-redesign"]').click()
   const panel = page.locator('[data-item-panel]')
   await openOverviewDetails(panel)
   const fields = panel.locator('[data-overview-fields]')
   const priority = fields.locator('label', { hasText: 'Priority' }).getByRole('button').first()
-  const kind = fields.getByLabel('Kind')
+  const category = fields.getByLabel('Category')
   const priorityBox = (await priority.boundingBox())!
-  const kindBox = (await kind.boundingBox())!
+  const categoryBox = (await category.boundingBox())!
   const statusBox = (await fields.getByText('Status', { exact: true }).boundingBox())!
   const parentBox = (await fields.locator('[data-parent-picker]').boundingBox())!
 
   // Status has no Column control beside it on an initiative, so it spans the row; Priority and
-  // Kind then share the next row the way Priority and Type do on a card.
-  expect(statusBox.y, 'Status sits above the Priority/Kind row').toBeLessThan(priorityBox.y)
-  expect(Math.abs(priorityBox.y - kindBox.y), 'Priority and Kind sit on one row').toBeLessThanOrEqual(1)
-  expect(priorityBox.x + priorityBox.width, 'Priority ends before Kind starts').toBeLessThanOrEqual(kindBox.x)
-  expect(kindBox.width, 'Kind takes one grid column, not the whole drawer').toBeLessThan(240)
-  expect(parentBox.y, 'Parent follows the Priority/Kind row').toBeGreaterThan(priorityBox.y + priorityBox.height)
+  // Category then share the next row the way Priority and Type do on a card.
+  expect(statusBox.y, 'Status sits above the Priority/Category row').toBeLessThan(priorityBox.y)
+  expect(Math.abs(priorityBox.y - categoryBox.y), 'Priority and Category sit on one row').toBeLessThanOrEqual(1)
+  expect(priorityBox.x + priorityBox.width, 'Priority ends before Category starts').toBeLessThanOrEqual(categoryBox.x)
+  expect(categoryBox.width, 'Category takes one grid column, not the whole drawer').toBeLessThan(240)
+  expect(parentBox.y, 'Parent follows the Priority/Category row').toBeGreaterThan(priorityBox.y + priorityBox.height)
+})
+
+test('an initiative card wears its own bottom-stack identity, cards count and lineage', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="init-signup-redesign"]')
+  await expect(card.locator('[data-initiative-stack]')).toBeVisible()
+  await expect(card.locator('[data-initiative-card]')).not.toHaveClass(/border-l-4/)
+  await expect(card.locator('[data-card-initiative-label]')).toHaveText(/Initiative/i)
+  await expect(card.locator('[data-initiative-card-count]')).toHaveText(/\d+\/\d+ cards/)
+  await expect(card.locator('[data-stage-progress]')).toBeVisible()
+  await expect(card.locator('[title^="Rolls up to"]')).toBeVisible()
+  await expect(card.locator('[data-initiative-folder-edge]')).toHaveCount(0)
 })
 
 test('hovering a child pip reads the child without opening it', async ({ page }) => {
@@ -292,7 +304,7 @@ test('a discarded child is out of the progress on the card and in the drawer', a
   await expect(card).toContainText('50%')
   await expect(card.locator('[data-stage-progress]')).toHaveAttribute(
     'aria-label',
-    '1 of 2 items done — 1 done, 1 in progress, 0 not started, 0 backlog',
+    '1 of 2 items done — 1 done, 1 in progress, 0 committed',
   )
 
   // The drawer reads the same two items, so the card and its hierarchy cannot disagree. The
@@ -312,7 +324,7 @@ test('a discarded child is out of the progress on the card and in the drawer', a
 
 test('a card becomes an initiative from its menu, keeping the item and its history', async ({ page }) => {
   await openBoard(page)
-  const id = 'st-usage-billing'
+  const id = 'st-invoice-numbering'
   const cards = page.locator('[data-workflow="cards"]')
   const initiatives = page.locator('[data-workflow="initiatives"]')
   const card = cards.locator(`[data-card-id="${id}"]`)
@@ -329,14 +341,14 @@ test('a card becomes an initiative from its menu, keeping the item and its histo
   const converted = initiatives.locator(`[data-card-id="${id}"]`)
   await expect(converted).toBeVisible()
   await expect(page.locator('[data-announcer]')).toContainText(
-    'Converted “Add usage-based billing events” to an initiative.',
+    'Converted “Migrate invoice numbering” to an initiative.',
   )
 
   // The same item: its title, people, type label in the history and every earlier entry survive.
   await converted.click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
-  await expect(panel.getByLabel('Title')).toHaveValue('Add usage-based billing events')
+  await expect(panel.getByLabel('Title')).toHaveValue('Migrate invoice numbering')
   await panel.getByRole('button', { name: 'Flow & History', exact: true }).click()
   await expect(panel).toContainText('Converted from a card (was User Story)')
   await page.keyboard.press('Escape')
@@ -355,11 +367,11 @@ test('a card becomes an initiative from its menu, keeping the item and its histo
 test('the conversion is one card at a time, never a group', async ({ page }) => {
   await openBoard(page)
   const cards = page.locator('[data-workflow="cards"]')
-  await cards.locator('[data-card-id="st-usage-billing"]').click({ modifiers: ['Shift'] })
-  await cards.locator('[data-card-id="st-pricing-experiment"]').click({ modifiers: ['Shift'] })
+  await cards.locator('[data-card-id="st-signup-rebuild"]').click({ modifiers: ['Shift'] })
+  await cards.locator('[data-card-id="st-signup-validation"]').click({ modifiers: ['Shift'] })
   await expect(page.locator('[data-bulk-actions]')).toContainText('2 selected')
 
-  await cards.locator('[data-card-id="st-pricing-experiment"]').click({ button: 'right' })
+  await cards.locator('[data-card-id="st-signup-validation"]').click({ button: 'right' })
   const menu = page.getByRole('menu', { name: 'Card actions' })
   await expect(menu).toBeVisible()
   // Each conversion has its own stage and its own old type to record; a group has no single answer.
@@ -383,14 +395,24 @@ test('points are gone: no card carries one, and the drawer has no estimate to en
   await expect(panel.locator('input[type="number"]')).toHaveCount(0)
 })
 
-test('a new initiative is offered only in the Backlog column of the initiatives workflow', async ({ page }) => {
+test('a new initiative is offered only in the Committed column of the initiatives workflow', async ({ page }) => {
   await openBoard(page)
   const initiatives = page.locator('[data-workflow="initiatives"]').first()
-  const add = initiatives.getByRole('button', { name: 'Add initiative to Backlog' })
+  const add = initiatives.getByRole('button', { name: 'Add initiative to Committed' })
   await expect(add).toBeVisible()
-  // Like a card, the offer belongs to the backlog: one button, and no others downstream.
+  // The offer wears the same dashed outline as the cards flow's Add card button, visible against
+  // the initiatives column's deeper tint.
+  await expect(add).toHaveCSS('border-top-style', 'dashed')
+  const cardAdd = page.locator('[data-workflow="cards"]').first().getByRole('button', { name: 'Add card to Committed' })
+  await expect(cardAdd).toHaveCSS('border-top-style', 'dashed')
+  // Both footer actions share the same outline and the same visibly opaque hover ground.
+  for (const button of [add, cardAdd]) {
+    await expect(button).toHaveClass(/border-slate-300/)
+    await expect(button).toHaveClass(/hover:bg-indigo-100/)
+  }
+  // Like a card, the offer belongs to the first delivery column: one button, and no others downstream.
   await expect(initiatives.getByRole('button', { name: /^Add initiative to / })).toHaveCount(1)
-  for (const name of ['Not Started', 'In Progress', 'Done']) {
+  for (const name of ['In Progress', 'Done']) {
     await expect(initiatives.getByRole('button', { name: `Add initiative to ${name}` })).toHaveCount(0)
   }
 

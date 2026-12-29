@@ -1,37 +1,58 @@
 # Reading a board
 
-A board has columns, one or more cards flows, initiatives that roll work up, a side drawer for the
-detail, and external dependencies for work that lives somewhere else.
+A board has columns, a discovery flow where offered, one or more delivery cards flows, initiatives
+that roll work up, a side drawer for the detail, and external dependencies for work that lives
+somewhere else. Delivery readings — the Dashboard’s Initiatives and Needs attention readings,
+Timeline, Planning, Flow, Work map and delivery rollups — ignore discovery options entirely. A team
+dashboard’s **Time in column** reads the Discovery flow’s own option counts and ages separately,
+beside its cards flows.
 
-<img src="img/guide/board-overview.webp" alt="The Team Atlas board with its initiatives flow above the Cards flow, and the four typed columns in each" width="1100">
+<img src="img/guide/board-overview.webp" alt="The Team Atlas board with its discovery flow and delivery flows, each with its typed columns" width="1100">
 
-*The two altitudes on one board: the initiatives flow above, the team's Cards flow beneath, both
-using Backlog, Not Started, In Progress and Done.*
+*The flow families on one board: the board-owned Discovery flow and its delivery flows, each using
+its own three fixed stages.*
 
-## The four top-level columns
+## The fixed stages
 
-Every flow has the same four top-level columns, and they are fixed:
+Every flow has three fixed top-level columns, and they are fixed by its family:
 
-| Column | Stage | What it means |
-| --- | --- | --- |
-| **Backlog** | `backlog` | Work that is not committed yet. |
-| **Not Started** | `notStarted` | Work the team has committed to but not begun. |
-| **In Progress** | `inProgress` | Work somebody has started. |
-| **Done** | `done` | Work that is finished. |
+| Flow family | Column | Stage | What it means |
+| --- | --- | --- | --- |
+| Discovery | **Ideas** | `ideas` | An uncommitted option, not yet explored. |
+| Discovery | **Explore** | `explore` | An option being shaped and tested. |
+| Discovery | **Ready to commit** | `readyToCommit` | Shaped work waiting at the commitment gate. |
+| Delivery | **Committed** | `committed` | Work committed to a delivery flow, not yet started. |
+| Delivery | **In Progress** | `inProgress` | Work somebody has started. |
+| Delivery | **Done** | `done` | Work that is finished. |
 
-The column is the card's status. There is no separate status field to keep in step: moving a card
-into a column is what changes its stage, and a card that leaves Done is open again. The same four
-stages are the sections of the initiatives flow. A top-level column's name is set in capitals one
-type step above its sub-columns, and a workflow header uses the larger title step so it leads the
-columns beneath it.
+Each Team and Program board owns one discovery flow; its delivery flows are its Initiatives flow
+and its Cards flows (a Program has only Initiatives). A Portfolio has no discovery flow. The
+column is the card's status. There is no separate status field to keep in step: moving a card
+within its flow family changes its stage, and a card that leaves Done is open again. Only
+commitment from Ready to commit crosses into a delivery flow, and delivery work can never be
+dragged back into discovery. Delivery readings ignore discovery placements. A top-level column's
+name is set in capitals one type step above its sub-columns, and a workflow header uses the larger
+title step so it leads the columns beneath it.
+
+The **Discovery** view reads as a warm neutral scratchpad: a subtle dot-grid canvas, a cool-tinted
+**Discovery Mode** sub-header with the note “shape and validate ideas before committing to
+Delivery”, dashed column frames, a quiet violet **Crowded** nudge (and a neutral at-limit pill)
+instead of Delivery's red WIP breach, and a **Send to Delivery →** action in the **Ready to
+commit** column. Discovery's sub-nav offers the same reading controls as Delivery — level of
+detail, Connections, Activity, Filters (narrowing the options), Edit layout and Board settings —
+with the same handheld sheet. Delivery keeps its flat operational ground and solid column frames.
 
 A column can be **split** into named cells, arranged in columns or rows. Every cell stays in the
-stage of the column it came from. The top-level columns themselves are not added, removed or reordered.
+stage of the column it came from. The top-level columns themselves are not added, removed or reordered,
+and each flow keeps its family's fixed stages.
 Every top-level column header wears its stage tint, whether it is a leaf or a split container. A
 container at any depth — top-level or a cell holding a nested split — shares that stage tint and a
-columns or rows layout glyph, while a nested leaf cell keeps the solid cell header. Only leaf
-cells take cards: a container header shows the no-drop cursor and offers no gap, while a card lands
-in any leaf cell at any nesting depth.
+columns or rows layout glyph, while a nested leaf cell keeps the solid cell header. On a team
+or program board every initiatives workflow’s top-level columns — including a program board’s own
+flow and its linked initiatives bands — wear a slightly deeper stage tint on both header and
+background than the cards flows, so strategic work reads apart; the workflow header shelf stays
+neutral. Only leaf cells take cards: a container header shows the no-drop cursor and offers
+no gap, while a card lands in any leaf cell at any nesting depth.
 
 A column's share of the row follows how many leaf columns sit **side by side** in it: a split into
 columns adds its cells together, while a split into rows takes its widest row, because the rows
@@ -42,7 +63,7 @@ below its reading; the columns fill 100% of the board when those floors fit the 
 flow scrolls sideways only when they cannot. A folded sub-column counts as its narrow rail rather
 than a leaf column, so folding it narrows its parent column and gives the freed width to the other
 columns; a folded row no longer sets its parent's width, the widest open row does. Expanding
-restores the share. At Mini the four top-level stage columns keep their equal shares.
+restores the share. At Mini the top-level stage columns keep their equal shares.
 
 ## Level of detail
 
@@ -70,14 +91,15 @@ On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `
 cap in the type's colour over a tinted strip (`28px` at Full, tighter at `24px` for Summary) with
 its `15px` icon and `11px` bold uppercase name on the left, and its status and priority marks on
 the right. A chosen icon draws as chosen; without one a card type wears the default `Card` check-square
-glyph and an initiative kind the default Launch rocket glyph, both in the entry's colour. The four seeded types
+glyph in the entry's colour. The four seeded types
 carry the guide tokens (User Story sky, Task slate, Bug rose, Spike amber); any other type colour
-derives the same shape with contrast-safe text and icon tones. A type None card and a kindless
-initiative draw no cap or strip; an initiative with a kind wears the same header for it, with the
-kind's chosen or default icon. The name wraps rather than truncating, and Compact embeds the card's
-coloured type icon — or an initiative's kind icon — in a tinted left accent slice under its 4px cap
-(no words) while Mini keeps its colour tile; a blocked Compact row replaces that accent with the
-blocked mark so state takes priority over type. Every card face insets its header, priority marks,
+derives the same shape with contrast-safe text and icon tones. A type None card draws no cap or
+strip; an initiative card wears its own rounded surface with a bottom stack, an uppercase
+Initiative label and a cards count, and shows its category band when it has one. The
+name wraps rather than truncating, and Compact embeds the card's coloured type icon — or an
+initiative's category icon — in a tinted left accent slice under its 4px cap (no words) while Mini
+keeps its colour tile; a blocked Compact row replaces that accent with the blocked mark so state
+takes priority over type. Every card face insets its header, priority marks,
 title and details 6px from its left and right edges. A selected card stands out with a layered
 indigo frame drawn above its header and footer inside its edge, a faint indigo wash and a deeper
 shadow; the 3px type cap beneath takes the frame's indigo so no type-colour sliver can show, and
@@ -93,8 +115,8 @@ uncluttered.
   itself takes its column stage's offset ink — slate, blue, violet or emerald — and is white on an
   over-limit header.
 - **Compact** is one line per card: a type-tinted left accent slice with its 4px cap and the type's
-  coloured icon (an initiative uses its kind's colour and icon; a kindless initiative draws no
-  accent), the title, a warning triangle where needed, an initiative's percentage, the due chip (its
+  coloured icon (an initiative uses its category's colour and icon; an initiative with no category
+  draws no accent), the title, a warning triangle where needed, an initiative's percentage, the due chip (its
   words show where the row is wide enough), and the first person with a `+N` count. Compact carries
   no exit-criteria marker; hovering or focusing the row opens the same reading layer a Mini tile
   uses, and the whole reading — type, parent, people, open dependencies, exit criteria and warnings
@@ -122,7 +144,7 @@ uncluttered.
   its **Blocked** badge, with no warning triangle beside it.
 - **Mini** draws each item as a small colour tile in a wrapping grid: the type's colour and one
   status dot in the top-right corner — orange-amber for a warning, rose-red when the card is
-  blocked. On a wide window the four top-level columns of every flow share the board width equally,
+  blocked. On a wide window the three top-level columns of every flow share the board width equally,
   so the stage columns line up down the board; each keeps its header name shown in full, and the
   tiles wrap inside it. A long column name widens its column and a flow wider than the window
   scrolls sideways rather than clipping or squishing a column. A blocked card shows only the red dot even when it also has warnings; Mini carries no
@@ -197,7 +219,8 @@ there is no Work map table, field, migration or saved layout.
   unrelated work moves apart, so the shape of allocation and collaboration is visible rather than
   a pair of plain columns. Cards never overlap. A refinement pass then moves nodes to reduce edge
   crossings and keep edges from passing behind unrelated cards — including relocating one boxed-in
-  card to a nearby clear pocket when smaller moves cannot clear the crossing — and each edge bends
+  card to a nearby clear pocket, or shifting a whole connected cluster when no single card can
+  clear a crossing between clusters — and each edge bends
   around cards when its direct line would cross one. A person's badge counts the initiatives they are
   connected to. Selecting a person or initiative lights its connections and recedes the rest; the
   inspector groups a person's connected initiatives, marking direct assignment with a compact
@@ -260,8 +283,8 @@ rows. The query is an active filter; **Clear filters** clears the query, propert
 stage without deleting the saved entry. When a saved view matches the active filters and reading
 choices, the **Saved views** control itself shows that view's name (truncated if long) rather than
 drawing a second saved-view label. Type, Priority, Tag and Initiative open styled lists showing
-card-type marks, priority chevrons and tones, tag colour/icon marks and initiative kind marks (or
-the Initiative type's default rocket mark when a kind is absent), and the selected trigger wears
+card-type marks, priority chevrons and tones, tag colour/icon marks and initiative category marks
+(or the Initiative type's rocket mark when a category is absent), and the selected trigger wears
 the same mark. Every filter dropdown shows how many matching items each choice holds under the
 current query, stage and other filters, ignoring that field's own filter; its **Any** or **All**
 choice counts every item matching the other filters, and counts align in one right-aligned column
@@ -356,9 +379,9 @@ workspace data. Turning it off leaves every card and placement untouched.
 
 A board has exactly **one initiatives flow** and **one or more cards flows**.
 
-- Each cards flow is its own set of the four columns, with its own name, its own WIP limits and its
-  own place in the stack. The flows are drawn as bands, one below another, not as tabs. Two columns
-  named Backlog can then be seen to mean different things.
+- Each cards flow is its own set of the three delivery columns, with its own name, its own WIP
+  limits and its own place in the stack. The flows are drawn as bands, one below another, not as
+  tabs. Two columns named Committed can then be seen to mean different things.
 - A card belongs to exactly one cards flow. Dragging it into another flow is a move: the target
   flow's columns and WIP limits apply, and the card keeps its identity and history.
 - **Edit layout** is where a cards flow is added, copied, renamed, reordered or removed. A flow can only be
@@ -367,7 +390,7 @@ A board has exactly **one initiatives flow** and **one or more cards flows**.
   the standard heading.
 - A team board's **WIP enforcement** is board-wide, so a card moved from elsewhere follows the policy
   of the column it lands in. A program board makes no cards flow of its own and offers no WIP
-  enforcement setting; its linked cards bands follow the owning board's policy. A new card is made from a workflow's own Backlog, or from the board's
+  enforcement setting; its linked cards bands follow the owning board's policy. A new card is made from a workflow's own Committed cell, or from the board's
   secondary bar with its workflow chosen. The Flow view can be narrowed to one cards flow, and to one card type
   within it. On a **program** board, Flow instead compares the linked workflows at a high level,
   one cards workflow or initiatives workflow at a time over the same window, without the team
@@ -379,7 +402,7 @@ A board has exactly **one initiatives flow** and **one or more cards flows**.
   cards flows — their names, columns and limits — and the initiatives flow they roll up through; a
   program template is its initiatives flow, whose sections are fixed and whose cells are the design.
   The initiatives flow is always fixed at the top, above every cards flow, and a template carries
-  the board's initiative kinds. A **portfolio** tracks objectives, coverage and the four typed
+  the board's initiative categories. A **portfolio** tracks objectives, coverage and the three typed
   columns rather than holding a design, so it is never a template.
 
 Each flow's header stays on screen while its columns scroll. The initiatives and external dependency bands behave the same
@@ -458,7 +481,7 @@ chip.
   creator. Description (a rich editor with a formatting toolbar and Markdown shortcuts),
   sub-tasks, exit criteria and files follow directly below the Details card. Chips, warning labels and other controls do not select their
   text, so pressing one never leaves a highlight, while field values and card prose stay copyable. In the expanded fields, on an initiative status spans the row and priority shares
-  the next with its kind, just as priority and type do on a card. The description formats in place and still stores Markdown; typing `# `,
+  the next with its category, just as priority and type do on a card. The description formats in place and still stores Markdown; typing `# `,
   `- `, `1. `, `**bold**` or `` `code` `` formats as it is typed. Typing `@` tags a teammate and
   `#` opens the card picker at once — with no query it lists the active cards on the board in view,
   excluding the card itself, and typing searches every matching active card across the workspace;
@@ -466,7 +489,7 @@ chip.
   still starts a heading. Each choice is an inline chip showing the target’s current name or title,
   surviving a
   rename. A card chip draws a small card mark, its title and a status badge for the card’s current
-  derived stage — Backlog, Not Started, In Progress or Done — following moves and, for an
+  derived stage — Ideas, Explore, Ready to commit, Committed, In Progress or Done — following moves and, for an
   initiative, its rollup; no status is stored on the reference. Clicking a card chip opens the
   referenced card on any board. A deleted target keeps its saved label and draws no status badge,
   and a card archived later stays readable. Inside the expanded fields, **Target start** and **Target end** sit side by side as
@@ -484,7 +507,7 @@ chip.
 - **Relationships** leads with a **Rolls up to** table for the objective the item connects to
   — its indigo target row reads **Objective · period**, names the objective and links to its
   portfolio board, with the **Rolls up to** chain rows directly beneath it in the same table,
-  each naming the initiative's type and kind (or the editable objective controls for a root
+  each naming the initiative's type and category (or the editable objective controls for a root
   initiative). When an item serves no objective its chain, if any, stands alone under the same
   **Rolls up to** heading; with neither there is no **Rolls up to** section. Its rows carry a subtle upward trail
   of chevrons and a rail, reading from the current item up toward its root, and the current item's
@@ -596,13 +619,13 @@ and the roll-up label says what it rolls up to.*
 ### Card pips
 
 The small coloured squares across an initiative card are its **direct children**, one pip each, in
-the same order as the progress bar below them: **Done** (green), **In Progress** (violet), **Not
-Started** (blue), then **Backlog** (grey).
+the same order as the progress bar below them: **Done** (green), **In Progress** (violet), then
+**Committed** (blue).
 
 - A pip is a way into that child: clicking it opens the child and, on a board, brings it into view.
   If the child's workflow band or a column above its cell is folded, opening the pip unfolds it.
-- Hovering a pip shows a small reading of that child without opening it: its status, title, type, kind and
-  priority, people, deadline, tags, and the board, workflow and column it sits in. The reading is visual only — it takes no click and closes
+- Hovering a pip shows a small reading of that child without opening it: its status, title, type and priority,
+  people, deadline, tags, and the board, workflow and column it sits in. The reading is visual only — it takes no click and closes
   when the pointer leaves; the initiative's own panel remains the keyboard path to every child.
 - Pips are direct children, not every descendant. The work beneath a child is behind that child's
   own card.
@@ -625,18 +648,18 @@ Started** (blue), then **Backlog** (grey).
 
 ### The progress bar
 
-The percentage and the bar beside the pips are the same number: the share of the **items below**
-the initiative that are done. The bar itself keeps the whole answer, not only the
-finished share: its segments are **Done**, **In Progress**, **Not Started** and **Backlog**, in the
-order a reader moves through the work, and every segment is the items in that stage. Every item
+The percentage and the bar beside the pips are the same number: the share of the **delivery items
+below** the initiative that are done. The bar itself keeps the whole answer, not only the
+finished share: its segments are **Done**, **In Progress** and **Committed**, in the order a reader
+moves through the work, and every segment is the delivery items in that stage. Every item
 counts once — however many levels of decomposition sit above it — and an archived item that was
 completed still counts, so filing away finished work does not lower a parent's progress.
 **Discarded** items are not in the counts at all — thrown away, not a plan that remains unfinished
 — so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
 count. The same bar, in the same order and the shared stage palette, is drawn on the card face, at
-**Summary**, and under the drawer's **Relationships** tab: emerald for Done, violet for In Progress,
-blue for Not Started and slate for Backlog — the root columns' own hues, and the same four colours
-as the **Cumulative Flow** diagram in the Flow view. The child pips beside it keep the board's
+**Summary**, and under the drawer's **Relationships** tab: emerald for Done, violet for In Progress
+and blue for Committed — the root columns' own hues, and the same three colours as the
+**Cumulative Flow** diagram in the Flow view. The child pips beside it keep the board's
 stage accents. At **Summary** the bar and percentage stand without an item-count line; the count
 stays in the bar's accessible name and in the drawer's reading.
 
@@ -647,17 +670,16 @@ left with its external link and people on the right of the footer. On regular an
 alike the people sit in the footer at **Summary** and **Full**, below an initiative's progress
 reading; a foot band is drawn when the people are the only thing in it.
 
-The denominator is all the items below, including those still in Backlog. A Backlog item does not drag the initiative's *status*
-backwards, but it does count in the percentage. An initiative with nothing below it has no
-percentage and no bar, which is a different fact from 0%. **Done** on the card means everything
-below is done.
+The denominator is the delivery leaves below the initiative; discovery options never enter it. An
+initiative with no delivery leaves has no percentage bar, which is a different fact from 0%.
+**Done** on the card means every delivery leaf below is done.
 
 ### The Hierarchy reading
 
 An initiative's **Relationships** tab reads its work below in this order:
 
 - **Progress below** is the detailed view of the progress bar: the percentage, the `done of
-  total` count and the four stage counts, with a bar that carries no meaning on its own — the
+  total` count and the three delivery stage counts, with a bar that carries no meaning on its own — the
   numbers beside it do. It shows no separate item-count line, grouped waiting/working/finished
   text, warning or risk chips, or child-list filter; risks stay in the drawer's warning summary
   and on the cards themselves.
@@ -667,13 +689,13 @@ An initiative's **Relationships** tab reads its work below in this order:
   date.
 - **Breaks down into** follows the plan: the direct children as one flat list in stage order,
   with no stage sub-sections or leading dots. Each row puts its title above its issue type and
-  kind, matching the chain, and wears a badge for its current status. Every direct child is always listed.
+  category, matching the chain, and wears a badge for its current status. Every direct child is always listed.
 - **Everyone involved** follows **Breaks down into** as one plain aggregate list — no map, graph or
   view toggle. Each person assigned directly to the initiative or to any work below it appears once,
   with the work they are assigned to beneath their name. Leaf work with nobody assigned is gathered
   under **Unassigned**.
 - **Actual start** and **Actual finish** appear only when the move history can support them. The start
-  is the earliest commitment among the items; an item that never left Backlog has not started, and a
+  is the earliest commitment among the delivery items; an item still in discovery has not started, and a
   history that was not loaded says **Not loaded** rather than inventing a date. The finish is shown
   only when every item below is done and every one carries a resolved stamp; otherwise it says **Not
   finished**.
@@ -689,13 +711,12 @@ An initiative's **section** is derived from the same rollup:
 
 | The work below | The initiative reads as |
 | --- | --- |
-| Every item Done | **Done** |
+| Every delivery item Done | **Done** |
 | Anything started | **In Progress** |
-| Nothing started, but something committed | **Not Started** |
-| Everything still in Backlog, or nothing below | **Backlog** |
+| Delivery work committed, or nothing below | **Committed** |
 
-The initiative therefore moves between **Backlog / Not Started / In Progress / Done** by itself when
-the work below changes. You do not drag it across a section boundary; dragging arranges it *within*
+The initiative therefore moves between **Committed / In Progress / Done** by itself when delivery
+work below changes; discovery options below it are ignored. You do not drag it across a section boundary; dragging arranges it *within*
 its section, and a move that would cross a section is refused. While it is in the air every card
 under the pointer gives way to its cell, so another section shows the no-drop cursor even over a
 card there, and a cards workflow refuses it the same way over all of its area, cards included; a
@@ -726,7 +747,7 @@ and the cards here that still wait on it are named beside it.*
   on another board.
 - The external item is shown in the column its **own rollup** selects, on its own home board. It is
   not copied or moved here, and it is not a placement: it creates no WIP, no card count and no
-  rollup on this board. The workflow has three live stages — Backlog, Not Started and In Progress —
+  rollup on this board. The workflow has two live stages — Committed and In Progress —
   and no **Done** column: a dependency whose own work is done is resolved and leaves the band.
 - Each entry names the home board, its open state, and the cards here that still wait on it. A card that waits
   wears a **Waiting on N** door at Full detail, or its compact count at Summary and Mini — here or on
@@ -737,7 +758,7 @@ and the cards here that still wait on it are named beside it.*
 - External dependency cards follow the board's **Detail** level: **Full** names the dependent
   cards, **Summary** keeps the type, title, home board and dependent count, **Compact** is one line
   with the title and home board, and **Mini** is a type-coloured tile. On Full and Summary their
-  type or kind is the same `3px` cap and soft-tinted header strip as a card's, so its name is never
+  type or category is the same `3px` cap and soft-tinted header strip as a card's, so its name is never
   cut off. Selection and the **linked**
   badge work at every level; the badge wears the same connector icon as an initiative card's
   connections badge.
@@ -756,7 +777,7 @@ every card: being in the external dependencies workflow already says the work is
 | State | What it means |
 | --- | --- |
 | **Open · live blockage** | A card here has started and the external item is not done. It is the loudest state. |
-| **Open · planning risk** | A card here is still Backlog and the external item is not done. It is a risk to the plan, not a live stop. |
+| **Open · planning risk** | A card here is still Committed and the external item is not done. It is a risk to the plan, not a live stop. |
 
 A dependency is resolved when the external item reaches Done (satisfied) or the card here reaches
 Done (closed). Either way it leaves the workflow, its boundary card and its connector; the link and

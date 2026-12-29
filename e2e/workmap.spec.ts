@@ -154,7 +154,7 @@ test('selecting and searching traces links without mutating the workspace', asyn
     await diego
       .locator('[data-involved-work]')
       .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-involved-work'))),
-  ).toEqual(['st-coupon-retire', 'st-payment-retries', 'st-usage-billing'])
+  ).toEqual(['st-coupon-retire', 'st-payment-retries'])
   await expect(diego).toContainText('Retire the legacy coupon service')
   await expect(involved.locator('[data-involved-person="u-mb"]')).toContainText('Payment retries on soft decline')
   const unassigned = involved.locator('[data-involved-unassigned]')

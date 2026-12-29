@@ -7,8 +7,9 @@
  */
 
 import { BUILT_IN_TEMPLATES } from '@/domain/seed'
-import { NONE_TYPE, initiativeTypeId } from '@/domain/board'
+import { NONE_TYPE, NONE_TYPE_ID, initiativeTypeId } from '@/domain/board'
 import { defaultColumns, effectiveStage } from '@/domain/lanes'
+import { createDiscoveryFlow } from '@/domain/flows'
 import { withInitiatives } from '@/domain/template'
 import { isBoardDetail } from '@/domain/boardDetail'
 import { isBoardDensity, isCardGrouping, isCardSort } from '@/domain/boardView'
@@ -30,6 +31,7 @@ import type {
   Objective,
   Period,
   Placement,
+  Stage,
   TemplateFlow,
   User,
 } from '@/domain/types'
@@ -81,8 +83,14 @@ const uid = makeUid
  *
  * 48 removes an objective's lifecycle status: its timing is the period it belongs to, so the
  * status field and its old persisted value are dropped.
+ *
+ * 49 gives every Team and Program board its own discovery flow, turns delivery stages into
+ * Committed / In progress / Done, and moves old uncommitted Backlog work into discovery.
+ *
+ * 50 renames initiative kinds to initiative categories: boards and templates carry
+ * `initiativeCategories`, items carry `initiativeCategoryId`, and the old kind fields map onto them.
  */
-export const PERSIST_VERSION = 48
+export const PERSIST_VERSION = 50
 /**
  * The oldest shape this build can migrate. Below it there is no migration, only a guess — and a
  * guess is not what a person's workspace gets.
@@ -532,6 +540,220 @@ export function migrateState(persisted: unknown): Partial<Store> {
       if (!('status' in objective)) return objective
       const { status: _status, ...rest } = objective
       return rest
+    })
+  }
+  // v49: each Team and Program board owns a discovery flow, delivery flows carry the three
+  // delivery stages, and old uncommitted Backlog work moves into discovery.
+  if (Array.isArray(p.boards) && Array.isArray(p.flows) && Array.isArray(p.lanes)) {
+    const boards = p.boards as Board[]
+    let flows = p.flows as BoardFlow[]
+    let lanes = p.lanes as Lane[]
+    const items = Array.isArray(p.items) ? (p.items as Item[]) : []
+    const placements = Array.isArray(p.placements) ? (p.placements as Placement[]) : []
+    const issueTypes = Array.isArray(p.issueTypes) ? (p.issueTypes as IssueType[]) : []
+    const initiativeId = initiativeTypeId(issueTypes)
+    const uidSeq = { n: 0 }
+    const fresh = (): string => `${uid()}-d${uidSeq.n++}`
+    const rootsByFlow = new Map<string, Lane>()
+    for (const lane of lanes) if (lane.parentId === null) rootsByFlow.set(lane.flowId, lane)
+    const additionFlows: BoardFlow[] = []
+    const additionLanes: Lane[] = []
+    // Ensure one discovery flow exists on each Team and Program board.
+    for (const board of boards) {
+      if (board.band === 'portfolio') continue
+      if (flows.some((flow) => flow.boardId === board.id && flow.kind === 'discovery')) continue
+      const made = createDiscoveryFlow(board.id, fresh)
+      additionFlows.push(made.flow)
+      additionLanes.push(...made.lanes)
+    }
+    flows = [...flows, ...additionFlows]
+    lanes = [...lanes, ...additionLanes]
+    for (const lane of lanes) if (lane.parentId === null) rootsByFlow.set(lane.flowId, lane)
+
+    // Every old Backlog top-level column in a delivery flow leaves that flow. Its subtree goes
+    // with it; any placement that lived there is moved to the board's discovery Ideas cell.
+    const removedLanes = new Set<string>()
+    for (const flow of flows) {
+      if (flow.kind === 'discovery') continue
+      const root = rootsByFlow.get(flow.id)
+      if (!root) continue
+      const tops = lanes.filter((lane) => lane.flowId === flow.id && lane.parentId === root.id)
+      for (const top of tops) {
+        if (top.stage !== 'backlog') continue
+        const walk = (id: string) => {
+          removedLanes.add(id)
+          for (const child of lanes.filter((lane) => lane.parentId === id)) walk(child.id)
+        }
+        walk(top.id)
+      }
+    }
+    const discoveryIdeas = new Map<string, string>()
+    for (const flow of flows) {
+      if (flow.kind !== 'discovery') continue
+      const leaves = lanes
+        .filter((lane) => lane.flowId === flow.id && lane.parentId !== null && effectiveStage(lanes, lane.id) === 'ideas' && !lanes.some((child) => child.parentId === lane.id))
+        .sort((a, b) => a.order - b.order)
+      if (leaves[0]) discoveryIdeas.set(flow.boardId, leaves[0].id)
+    }
+    // A portfolio has no discovery flow: its old backlog work lands in the first committed cell
+    // of its own flow so nothing is lost.
+    const fallbackCell = (flowId: string | undefined): string | undefined => {
+      const flow = flows.find((entry) => entry.id === flowId)
+      if (!flow) return undefined
+      const leaves = lanes
+        .filter((lane) => {
+          if (lane.flowId !== flow.id || removedLanes.has(lane.id) || lanes.some((child) => child.parentId === lane.id)) return false
+          const stage = effectiveStage(lanes, lane.id)
+          return stage === 'committed' || stage === 'notStarted'
+        })
+        .sort((a, b) => a.order - b.order)
+      return leaves[0]?.id
+    }
+    const movedPlacements = placements.map((placement) => {
+      const lane = lanes.find((entry) => entry.id === placement.laneId)
+      if (!lane || !removedLanes.has(lane.id)) return placement
+      const target = placement.boardId ? discoveryIdeas.get(placement.boardId) : undefined
+      const fallback = target ? undefined : fallbackCell(lane.flowId)
+      const laneId = target ?? fallback
+      return laneId ? { ...placement, laneId } : placement
+    })
+    const movedItemIds = new Set(
+      movedPlacements.filter((placement, index) => placement.laneId !== placements[index]?.laneId).map((placement) => placement.itemId),
+    )
+    const migratedItems = items.map((item) => {
+      const isMoved = movedItemIds.has(item.id)
+      const legacyInitiative = isMoved && initiativeId && item.typeId === initiativeId
+      if (!isMoved && !legacyInitiative) return item
+      const log = [...(item.log ?? [])]
+      let next: Item = item
+      if (isMoved) {
+        const placement = movedPlacements.find((entry) => entry.itemId === item.id)
+        log.push({
+          id: `${uid()}-migrated`,
+          at: next.updatedAt ?? next.createdAt,
+          kind: 'moved',
+          note: 'Backlog → Discovery: Ideas',
+          ...(placement ? { toLaneId: placement.laneId, boardId: placement.boardId } : {}),
+          fromStage: 'backlog',
+          toStage: 'ideas',
+        })
+        if (legacyInitiative) {
+          log.push({
+            id: `${uid()}-migrated-type`,
+            at: next.updatedAt ?? next.createdAt,
+            kind: 'edited',
+            note: 'Converted from an initiative to a discovery option (was Initiative)',
+          })
+        }
+        next = {
+          ...next,
+          ...(legacyInitiative ? { typeId: NONE_TYPE_ID } : {}),
+          log,
+          ...(placement ? { placement } : {}),
+        } as Item
+        // `placement` is not an item field; keep it out of the item object.
+        const { placement: _p, ...clean } = next as Item & { placement?: Placement }
+        next = clean
+      }
+      return next
+    })
+    // Normalise stage names and drop the removed backlog lanes.
+    const normaliseStage = (stage: Stage | undefined): Stage | undefined => {
+      if (stage === 'notStarted') return 'committed'
+      if (stage === 'backlog') return 'committed'
+      return stage
+    }
+    lanes = lanes
+      .filter((lane) => !removedLanes.has(lane.id))
+      .map((lane) => {
+        const stage = normaliseStage(lane.stage)
+        return stage === lane.stage ? lane : { ...lane, ...(stage ? { stage } : { stage: undefined }) }
+      })
+    const migratedLogItems = migratedItems.map((item) => {
+      if (!item.log?.length) return item
+      return {
+        ...item,
+        log: item.log.map((entry) => {
+          const fromStage = entry.fromStage === 'notStarted' ? 'committed' : entry.fromStage === 'backlog' ? 'ideas' : entry.fromStage
+          const toStage = entry.toStage === 'notStarted' ? 'committed' : entry.toStage === 'backlog' ? 'ideas' : entry.toStage
+          return fromStage === entry.fromStage && toStage === entry.toStage
+            ? entry
+            : {
+                ...entry,
+                ...(fromStage ? { fromStage } : {}),
+                ...(toStage ? { toStage } : {}),
+              }
+        }),
+      }
+    })
+    p.flows = flows
+    p.lanes = lanes
+    p.placements = movedPlacements
+    p.items = migratedLogItems
+  }
+  // v50: initiative kinds are renamed to initiative categories, keeping every board's list and
+  // every item's chosen label.
+  const renameKinds = (rows: unknown, from: string, to: string) =>
+    (Array.isArray(rows) ? (rows as Record<string, unknown>[]) : []).map((row) => {
+      const next = { ...row }
+      if (next[from] !== undefined && next[to] === undefined) next[to] = next[from]
+      delete next[from]
+      return next
+    })
+  if (Array.isArray(p.boards)) p.boards = renameKinds(p.boards, 'initiativeTypes', 'initiativeCategories')
+  if (Array.isArray(p.boardTemplates)) {
+    p.boardTemplates = renameKinds(p.boardTemplates, 'initiativeTypes', 'initiativeCategories')
+  }
+  if (Array.isArray(p.items)) {
+    p.items = renameKinds(p.items, 'initiativeTypeId', 'initiativeCategoryId')
+  }
+  if (p.planningKindId !== undefined && p.planningCategoryId === undefined) {
+    p.planningCategoryId = p.planningKindId
+  }
+  delete p.planningKindId
+  if (p.timelineFilters && typeof p.timelineFilters === 'object') {
+    const filters = { ...(p.timelineFilters as Record<string, unknown>) }
+    if (filters.kindId !== undefined && filters.categoryId == null) filters.categoryId = filters.kindId
+    delete filters.kindId
+    p.timelineFilters = filters
+  }
+
+  // v49 templates: no Backlog root, Not Started becomes Committed; discovery flow is board
+  // infrastructure and never stored in a template.
+  if (Array.isArray(p.boardTemplates)) {
+    p.boardTemplates = (p.boardTemplates as BoardTemplate[]).map((template) => {
+      const flows = template.flows.filter((flow) => flow.kind !== 'discovery')
+      const roots = template.lanes.filter((lane) => lane.parentKey === null)
+      const removed = new Set<string>()
+      for (const root of roots) {
+        if (root.stage !== 'backlog') continue
+        const walk = (key: string) => {
+          removed.add(key)
+          for (const child of template.lanes.filter((lane) => lane.parentKey === key)) walk(child.key)
+        }
+        walk(root.key)
+      }
+      const lanes = template.lanes
+        .filter((lane) => !removed.has(lane.key))
+        .map((lane) => ({
+          ...lane,
+          ...(lane.stage === 'notStarted' ? { stage: 'committed' as const } : {}),
+          ...(lane.stage === 'backlog' ? { stage: undefined } : {}),
+        }))
+      const orderOf = new Map<string, number>()
+      for (const flowKey of new Set(lanes.map((lane) => lane.flowKey))) {
+        const top = lanes
+          .filter((lane) => lane.flowKey === flowKey && lane.parentKey === null)
+          .sort((a, b) => a.order - b.order)
+        top.forEach((lane, index) => orderOf.set(lane.key, index))
+      }
+      return {
+        ...template,
+        flows,
+        lanes: lanes.map((lane) =>
+          lane.parentKey === null && orderOf.has(lane.key) ? { ...lane, order: orderOf.get(lane.key)! } : lane,
+        ),
+      }
     })
   }
   return p as Partial<Store>

@@ -17,10 +17,10 @@ import {
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { buildBoardModel } from '@/domain/boardModel'
 import { initiativeHealth, isOwnHealthFlag, type HealthFlagInfo } from '@/domain/health'
-import { boardInitiatives, canAddInitiative, canSetParent, initiativeCellOf, initiativeRanks, initiativeTypeById, initiativeTypeId, isInitiativeItem, parentRefusal, tagsOf } from '@/domain/board'
+import { boardInitiatives, canAddInitiative, canSetParent, initiativeCellOf, initiativeRanks, initiativeCategoryById, initiativeTypeId, isInitiativeItem, parentRefusal, tagsOf } from '@/domain/board'
 import { detailFor, leafMinWidth, type BoardDetail } from '@/domain/boardDetail'
 import { childrenOf, isLeaf, lanePath, leavesUnder, topLevelLanes, wipState } from '@/domain/lanes'
-import { STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
+import { INITIATIVE_STAGE_COLUMN, STAGE_ACCENT, STAGE_COLUMN, tintOn, WIP_PILL, WIP_SURFACE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { announce } from '@/lib/announce'
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Plus } from 'lucide-react'
@@ -30,7 +30,7 @@ import { useHandheld } from '@/lib/viewport'
 import type { IssueType, Item, Lane, Stage } from '@/domain/types'
 import { initiativesFlow } from '@/domain/flows'
 import { childSymbols } from './childSymbols'
-import { cellFloor, columnPage, FRAME_CLIP, HEAD_CTL, HEAD_ROW, LANE_COUNT, LANE_HEAD, laneName, LANE_SUBTITLE, LANE_TITLE, MINI_HEAD, MINI_ROW, OVER_HEAD, PAGED_SCROLL, useHeaderStack, WipBand } from './board/LaneBox'
+import { ADD_FOOTER_BUTTON, cellFloor, columnPage, FRAME_CLIP, HEAD_CTL, HEAD_ROW, LANE_COUNT, LANE_HEAD, laneName, LANE_SUBTITLE, LANE_TITLE, MINI_HEAD, MINI_ROW, OVER_HEAD, PAGED_SCROLL, useHeaderStack, WipBand } from './board/LaneBox'
 import { FlowStrip } from './board/ColumnStrip'
 import { FlowScrollHint } from './board/FlowScrollHint'
 import { stripColumns } from '@/domain/columnStrip'
@@ -103,6 +103,7 @@ export function BoardSummary({
   const revealItem = useStore((s) => s.revealItem)
 
   const graph: Graph = { items, edges, links, placements, lanes }
+  const isInitiatives = variant === 'initiatives'
   // The board's derived facts, once for the render; each initiative card reads a map.
   const model = useMemo(() => buildBoardModel(graph), [items, edges, links, placements, lanes])
   // A new initiative is made in the cell that offered it, from the Backlog column only — the same
@@ -216,9 +217,12 @@ export function BoardSummary({
     ],
   )
 
-  const isInitiatives = variant === 'initiatives'
   // The board the person is actually reading — the band's host when this is a band.
   const readBoard = boards.find((b) => b.id === (viewedBoardId ?? boardId))
+  // Every initiatives workflow (a team board's own, a program board's own and its linked
+  // initiatives bands) wears a slightly deeper stage tint than the cards columns, so strategic
+  // work reads apart from delivery flows.
+  const deeperColumns = variant === 'initiatives'
   // A management board reads outcomes, not working links: a programme keeps the connections door
   // on its own initiatives flow and drops it from linked bands; a portfolio drops it everywhere.
   const showConnections =
@@ -476,10 +480,9 @@ export function BoardSummary({
         // about this board. A coordination board is reading work several levels down and says so
         // more quietly — which is what the softer tone was always for.
         blockedTone={readBoard?.band === 'team' ? 'detail' : 'aggregate'}
-        // A kind is a board's own label for its own outcomes, so it is read where the board owns
-        // them — its own initiatives flow, not the bands another board's flow shows through. The
-        // band is a reading; the card menu and the drawer are where it changes.
-        kind={isInitiatives ? initiativeTypeById(boards, c.initiativeTypeId) : undefined}
+        // A category is a board's own label for its own outcomes, so it is read where the board owns
+        // them — its own initiatives flow, not the bands another board's flow shows through.
+        category={isInitiatives ? initiativeCategoryById(boards, c.initiativeCategoryId) : undefined}
         tags={tagsOf(boards, c)}
         selected={selectedItemId === c.id}
         dropTarget={dropTargetId === c.id}
@@ -604,6 +607,7 @@ export function BoardSummary({
             lane={section}
             stage={stage}
             isSection
+            deeper={deeperColumns}
             count={total}
             wip={wip}
             sectionId={section.id}
@@ -632,7 +636,9 @@ export function BoardSummary({
                       // A page of its own, or the row of its cells' pages.
                       paging ? cn('handheld:flex-none handheld:basis-auto', !sideBySide && page) : !sideBySide && page,
                     ),
-              wip === 'over' ? WIP_SURFACE.over.lane : STAGE_COLUMN[stage].surface,
+              wip === 'over'
+                ? WIP_SURFACE.over.lane
+                : (deeperColumns ? INITIATIVE_STAGE_COLUMN[stage] : STAGE_COLUMN[stage]).surface,
             )}
           >
             {split ? (
@@ -695,6 +701,7 @@ function Cell({
   sectionId,
   columnId,
   isSection,
+  deeper = false,
   count,
   /** A section at or over its WIP limit. Cells inside it never carry one. */
   wip,
@@ -717,6 +724,8 @@ function Cell({
   /** Set when this cell is one column of the flow's strip: the lane the strip names it by. */
   columnId?: string
   isSection?: boolean
+  /** A Team board's own initiatives column: a slightly deeper stage tint than the cards columns. */
+  deeper?: boolean
   count: number
   wip?: 'at' | 'over' | null
   interactive: boolean
@@ -768,29 +777,30 @@ function Cell({
     mini,
     `${lane.name}|${count}|${lane.wipLimit ?? ''}|${editable}|${interactive}|${collapsedLanes[lane.id] === true}`,
   )
-  // Only a breach paints a solid bar; a stage header is a tint with dark text — the same header
-  // the cards flow draws, so a column reads as the same object on either workflow.
+  // Only a breach paints a solid bar; a stage header is a tint with dark text. A Team board's
+  // own initiatives sections step one tint deeper than the cards flows beneath them.
+  const stageTone = stage ? (deeper ? INITIATIVE_STAGE_COLUMN[stage] : STAGE_COLUMN[stage]) : undefined
   const head = cn(
     LANE_HEAD,
     mini && MINI_HEAD,
     over
       ? OVER_HEAD
-      : isSection && stage
-        ? STAGE_COLUMN[stage].header
+      : isSection && stageTone
+        ? stageTone.header
         : 'border border-slate-200 bg-surface/75 text-slate-700',
   )
   const ctlTone = over
     ? 'text-white/85 hover:bg-white/15 hover:text-white'
-    : isSection && stage
-      ? STAGE_COLUMN[stage].fold
+    : isSection && stageTone
+      ? stageTone.fold
       : 'text-slate-600 hover:bg-slate-200 hover:text-slate-800'
   const titleType = isSection ? LANE_TITLE : LANE_SUBTITLE
   const headCount = over
     ? cn('font-bold', WIP_PILL.over)
     : atLimit
       ? cn('font-bold', WIP_PILL.at)
-      : isSection && stage
-        ? cn('font-bold', STAGE_COLUMN[stage].count)
+      : isSection && stageTone
+        ? cn('font-bold', stageTone.count)
         : 'bg-surface/70 font-semibold text-slate-600 ring-1 ring-slate-300/60'
   const countTitle = over
     ? `Over its WIP limit — ${count} initiative${count === 1 ? '' : 's'}, limit ${lane.wipLimit}`
@@ -817,7 +827,7 @@ function Cell({
           ...style,
           ...(accent
             ? {
-                backgroundColor: tintOn(accent, 0.18),
+                backgroundColor: tintOn(accent, deeper ? 0.3 : 0.18),
                 // Longhands, not the `borderColor` shorthand: mixing a shorthand here with the
                 // column's longhand top accent makes React drop the colour when the rail expands.
                 borderTopColor: accent,
@@ -972,12 +982,12 @@ function Cell({
         {children}
       </div>
 
-      {onAddInitiative && !editMode && detail !== 'mini' && stage === 'backlog' && leaf ? (
+      {onAddInitiative && !editMode && detail !== 'mini' && (stage === 'committed' || stage === 'backlog') && leaf ? (
         <button
           onClick={() => onAddInitiative(lane.id)}
           title={`Add initiative to ${lane.name || 'this column'}`}
           aria-label={`Add initiative to ${lane.name || 'this column'}`}
-          className="mx-auto mb-1.5 flex min-h-[32px] w-fit items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-200 px-3 text-meta font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-600 focus-visible:border-indigo-300 focus-visible:text-indigo-600 pointer-coarse:min-h-[44px]"
+          className={cn(ADD_FOOTER_BUTTON, 'mb-1.5')}
         >
           <Plus size={14} strokeWidth={2} className="shrink-0" /> Initiative
         </button>

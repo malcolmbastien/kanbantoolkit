@@ -158,14 +158,12 @@ test('Summary keeps an initiative’s progress bar', async ({ page }) => {
   await expect(initiative).toHaveAttribute('data-card-detail', 'summary')
   const bar = initiative.locator('[data-stage-progress]')
   await expect(bar).toBeVisible()
-  await expect(bar).toHaveAttribute('aria-label', /0 of 5 items done/)
+  await expect(bar).toHaveAttribute('aria-label', /0 of 4 items done/)
   await expect(initiative).toContainText('0%')
   await expect(initiative).not.toContainText('items below')
-  // init-billing wears no kind: no Initiative badge and no accent stripe for an absence.
-  // (An initiative that does wear a kind draws the kind band here instead, as at Full —
-  // the program board's Kind band assertions cover that rendering.)
+  // An initiative draws its own Initiative label and folder identity, never a kind band or type band.
   await expect(initiative.locator('[data-card-type-band]')).toHaveCount(0)
-  await expect(initiative.getByText('Initiative', { exact: true })).toHaveCount(0)
+  await expect(initiative.locator('[data-card-initiative-label]')).toHaveText(/Initiative/i)
 
   // Summary spends its space on what the initiative says: the title shares its row with the
   // connections door, and the percentage sits beside the bar instead of on a row of its own.
@@ -226,7 +224,7 @@ test('an initiative keeps its people below the progress reading at Full and Summ
 
 test('a blocked card with no reason keeps the badge, not an empty reason box', async ({ page }) => {
   await openBoard(page)
-  const card = page.locator('[data-card-id="st-pricing-experiment"]')
+  const card = page.locator('[data-card-id="st-pricing-cache"]')
   await card.click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
@@ -279,14 +277,14 @@ test('Summary keeps the title, type, due date and people, and drops the extras',
   await openBoard(page)
   await expect(page.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')
 
-  const backlog = await cardsIn(page, 'Backlog')
+  const backlog = await cardsIn(page, 'Committed')
   const rebuilt = page.locator('[data-card-id="st-signup-rebuild"]')
   await expect(rebuilt).toHaveAttribute('data-card-detail', 'full')
   await expect(rebuilt).toContainText('2/4')
   await expect(rebuilt.locator('[aria-label^="Priority"]')).toBeVisible()
 
   await choose(page, 'Summary')
-  await expect(page.getByRole('button', { name: 'Add card to Backlog' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add card to Committed' }).first()).toBeVisible()
   await expect(rebuilt).toHaveAttribute('data-card-detail', 'summary')
   await expect(rebuilt).toContainText('Rebuild the signup form')
   await expect(rebuilt.locator('[data-card-type-band]')).toContainText('User Story')
@@ -306,7 +304,7 @@ test('Summary keeps the title, type, due date and people, and drops the extras',
 
   // A due date and an assignee are still the card's own, and the date sits at the foot left, where
   // the Full card puts it, rather than in the type row.
-  const due = page.locator('[data-card-id="st-usage-billing"]')
+  const due = page.locator('[data-card-id="st-payment-retries"]')
   const cardBox = (await due.boundingBox())!
   const dueBox = (await due.locator('[data-due]').boundingBox())!
   await expect(due.locator('[data-due]')).toBeVisible()
@@ -321,24 +319,24 @@ test('Summary keeps the title, type, due date and people, and drops the extras',
   await expect(marker).toHaveAttribute('data-card-warning-summary', 'watch')
   await expect(marker).toHaveAttribute('title', /in progress and nobody is assigned/i)
   await expect(warned).not.toContainText('Unowned')
-  // An ordinary card has no marker at all.
-  await expect(due.locator('[data-card-warning-summary]')).toHaveCount(0)
+  // A finished card has no warning marker at all.
+  await expect(page.locator('[data-card-id="st-signup-screens"] [data-card-warning-summary]')).toHaveCount(0)
 
   // The same cards are there: a level changes the drawing, not the work.
-  expect(await cardsIn(page, 'Backlog')).toEqual(backlog)
+  expect(await cardsIn(page, 'Committed')).toEqual(backlog)
 })
 
 test('Mini is a colour tile per item, with blocked and warning markers and an accessible name', async ({ page }) => {
   await openBoard(page)
-  const backlog = await cardsIn(page, 'Backlog')
+  const backlog = await cardsIn(page, 'Committed')
   await choose(page, 'Mini')
 
-  const story = page.locator('[data-card-id="st-usage-billing"]')
-  const spike = page.locator('[data-card-id="st-pricing-experiment"]')
+  const story = page.locator('[data-card-id="st-invoice-numbering"]')
+  const spike = page.locator('[data-card-id="st-pricing-cache"]')
   await expect(story).toHaveAttribute('data-card-detail', 'mini')
-  await expect(story).toHaveAttribute('aria-label', /Add usage-based billing events/)
+  await expect(story).toHaveAttribute('aria-label', /Migrate invoice numbering/)
   // Mini is for scanning: the add-card offer goes with the detail.
-  await expect(page.getByRole('button', { name: 'Add card to Backlog' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add card to Committed' })).toHaveCount(0)
   // The type is the colour: two types do not wear the same tile.
   expect(await story.getAttribute('style')).not.toBe(await spike.getAttribute('style'))
 
@@ -375,13 +373,13 @@ test('Mini is a colour tile per item, with blocked and warning markers and an ac
   await expect(warnedTile).toHaveAttribute('data-card-warning', '')
 
   // The same set of cards, in the same order, only smaller.
-  expect(await cardsIn(page, 'Backlog')).toEqual(backlog)
+  expect(await cardsIn(page, 'Committed')).toEqual(backlog)
 
   // A tile is still the way into the card.
   await story.click()
   await expect(page.locator('[data-item-panel]')).toHaveAttribute(
     'aria-label',
-    'Card details: Add usage-based billing events',
+    'Card details: Migrate invoice numbering',
   )
 })
 
@@ -404,15 +402,15 @@ test('Mini columns share the window width and line up across workflows', async (
   )
   const initiatives = await stageColumns(page.locator('[data-workflow="initiatives"] [data-column-id]'))
   const boundary = await stageColumns(page.locator('[data-workflow="boundary"] [data-column-id]'))
-  expect(cards).toHaveLength(4)
-  expect(initiatives).toHaveLength(4)
-  expect(boundary).toHaveLength(3)
+  expect(cards).toHaveLength(3)
+  expect(initiatives).toHaveLength(3)
+  expect(boundary).toHaveLength(2)
   const paired = [...cards, ...initiatives]
   for (const column of paired) {
     expect(column.width, 'the stage columns share one width').toBeGreaterThan(200)
     expect(Math.abs(column.width - paired[0].width), 'the stage columns line up in width').toBeLessThanOrEqual(1.5)
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     expect(Math.abs(cards[i].left - initiatives[i].left), 'initiatives line up with cards').toBeLessThanOrEqual(1.5)
   }
   for (const column of boundary) {
@@ -421,8 +419,8 @@ test('Mini columns share the window width and line up across workflows', async (
   }
   const port = await page.locator('[data-workflow="cards"]').first().evaluate((el) => el.getBoundingClientRect().width)
   const boundaryPort = await page.locator('[data-workflow="boundary"]').evaluate((el) => el.getBoundingClientRect().width)
-  expect(cards[3].right - cards[0].left, 'the stages fill the flow width').toBeGreaterThan(port - 24)
-  expect(boundary[2].right - boundary[0].left, 'the live dependency stages fill its flow width').toBeGreaterThan(boundaryPort - 48)
+  expect(cards[2].right - cards[0].left, 'the stages fill the flow width').toBeGreaterThan(port - 24)
+  expect(boundary[1].right - boundary[0].left, 'the live dependency stages fill its flow width').toBeGreaterThan(boundaryPort - 48)
 
   // A header is read in full, never clipped.
   for (const workflow of ['cards', 'initiatives'] as const) {
@@ -470,7 +468,7 @@ test('a long Mini column name gets its full width and the flow scrolls sideways'
       const stored = JSON.parse(localStorage.getItem(key)!)
       const state = stored.state
       const flow = state.flows.find((f: { boardId: string; name: string }) => f.boardId === 'b-atlas' && f.name === 'Cards')
-      const backlog = state.lanes.find((l: { flowId: string; stage?: string }) => l.flowId === flow.id && l.stage === 'backlog')
+      const backlog = state.lanes.find((l: { flowId: string; stage?: string }) => l.flowId === flow.id && l.stage === 'committed')
       backlog.name = name
       localStorage.setItem(key, JSON.stringify(stored))
     },
@@ -599,7 +597,7 @@ test('a boundary Mini tile explains the external work it stands for', async ({ p
   const hover = page.locator('[data-mini-hover-card]')
   await expect(hover).toBeVisible()
   await expect(hover).toContainText('Identity platform')
-  // The initiative has no kind, and None is the absence of a type badge.
+  // The initiative has no kind badge; None is the absence of a type badge elsewhere.
   await expect(hover.locator('[data-boundary-type]')).toHaveCount(0)
   await expect(hover).not.toContainText('Open · live blockage')
   await expect(hover).toContainText('On Team Nova')
@@ -617,9 +615,9 @@ test('a Mini tile is still dragged between cells', async ({ page }) => {
   await openBoard(page)
   await choose(page, 'Mini')
 
-  // The spike sits in Backlog; the card is a tile, and a drop into Done is a move.
-  await dropAtEnd(page, 'st-pricing-experiment', 'Done')
-  await expect(lane(page, 'Done').locator('[data-card-id="st-pricing-experiment"]')).toBeVisible()
+  // The card sits in Committed; it is a tile, and a drop into Done is a move.
+  await dropAtEnd(page, 'st-invoice-numbering', 'Done')
+  await expect(lane(page, 'Done').locator('[data-card-id="st-invoice-numbering"]')).toBeVisible()
 })
 
 test('Compact is one line per card, with its reading in the name', async ({ page }) => {
@@ -724,8 +722,8 @@ test('a Compact card is still dragged between cells', async ({ page }) => {
   await openBoard(page)
   await choose(page, 'Compact')
 
-  await dropAtEnd(page, 'st-pricing-experiment', 'Done')
-  await expect(lane(page, 'Done').locator('[data-card-id="st-pricing-experiment"]')).toBeVisible()
+  await dropAtEnd(page, 'st-invoice-numbering', 'Done')
+  await expect(lane(page, 'Done').locator('[data-card-id="st-invoice-numbering"]')).toBeVisible()
 })
 
 test('Compact keeps its choice through design mode', async ({ page }) => {

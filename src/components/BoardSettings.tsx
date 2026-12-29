@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import { Download, LayoutTemplate, Minus, Pencil, Plus, Settings, Target, Trash2, X } from 'lucide-react'
 import { BAND_STYLES } from './BandBadge'
 import { cardTypes, defaultCardTypeId, isAggregating, isPortfolio, linkableWorkflows, NONE_TYPE_ID } from '@/domain/board'
-import { initiativesCarrying, itemsCarryingTag } from '@/domain/board'
+import { initiativesCarryingCategory, itemsCarryingTag } from '@/domain/board'
 import { nextUnusedColor } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
@@ -20,10 +20,9 @@ type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'ex
  * Board settings, in the order a person reads it: **General** holds who the board is — its title
  * and description — beside what it can become (a template), and on a team board how it treats
  * work (its WIP enforcement). **Cards** holds the workspace's card types and the type new cards
- * default to;
- * **Initiatives** holds this board's own initiative kinds; **Tags** is the board's other set of
- * labels; **Boards** is the workflows a program board reads beneath it; **Export** is the rarely
- * used CSV download. The dialog keeps one fixed size across its tabs so switching sections never
+ * default to; **Initiatives** holds this board's own initiative categories; **Tags** is the
+ * board's other set of labels; **Boards** is the workflows a program board reads beneath it;
+ * **Export** is the rarely used CSV download. The dialog keeps one fixed size across its tabs so switching sections never
  * moves the window or the controls in it.
  *
  * The board's **type** is not here. It is fixed when the board is made — it decides which surfaces
@@ -32,7 +31,7 @@ type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'ex
  *
  * A **portfolio** board has none of the work-shaped settings: it renders no cards workflow, makes no
  * initiatives of its own, arranges no lanes and links no workflows, so a default card type, its own
- * kinds, its own tags, a WIP policy, a template of its columns and a Boards tab would all be
+ * categories, its own tags, a WIP policy, a template of its columns and a Boards tab would all be
  * settings with nothing to act on. What it keeps is its identity. A **program** board makes no
  * cards flows of its own either, and each linked cards workflow follows its owning board's WIP
  * policy, so its General tab omits WIP enforcement while keeping its template.
@@ -54,9 +53,9 @@ export function BoardSettings() {
   const placements = useStore((s) => s.placements)
   const lanes = useStore((s) => s.lanes)
   const users = useStore((s) => s.users)
-  const addInitiativeType = useStore((s) => s.addInitiativeType)
-  const updateInitiativeType = useStore((s) => s.updateInitiativeType)
-  const removeInitiativeType = useStore((s) => s.removeInitiativeType)
+  const addInitiativeCategory = useStore((s) => s.addInitiativeCategory)
+  const updateInitiativeCategory = useStore((s) => s.updateInitiativeCategory)
+  const removeInitiativeCategory = useStore((s) => s.removeInitiativeCategory)
   const addTag = useStore((s) => s.addTag)
   const updateTag = useStore((s) => s.updateTag)
   const removeTag = useStore((s) => s.removeTag)
@@ -74,16 +73,16 @@ export function BoardSettings() {
   // workspace is not already using.
   const board = boards.find((b) => b.id === boardId)
   const types = cardTypes(issueTypes)
-  const kinds = board?.initiativeTypes ?? []
+  const categories = board?.initiativeCategories ?? []
   // Every issue type is a colour in use, including the built-in Initiative and Sub-task that are
   // not chosen from the card-type list. A new card type must not echo any of them.
   const typeColorsKey = issueTypes.map((t) => t.color.toLowerCase()).join(',')
-  const kindColorsKey = kinds.map((k) => k.color.toLowerCase()).join(',')
+  const categoryColorsKey = categories.map((c) => c.color.toLowerCase()).join(',')
   const [newTypeName, setNewTypeName] = useState('')
   const [newTypeColor, setNewTypeColor] = useState(() => nextUnusedColor(issueTypes.map((t) => t.color)))
-  const [newKindName, setNewKindName] = useState('')
-  const [newKindColor, setNewKindColor] = useState(() => nextUnusedColor(kinds.map((k) => k.color)))
-  const [newKindIcon, setNewKindIcon] = useState<string | undefined>(undefined)
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [newCategoryColor, setNewCategoryColor] = useState(() => nextUnusedColor(categories.map((c) => c.color)))
+  const [newCategoryIcon, setNewCategoryIcon] = useState<string | undefined>(undefined)
   const [newTagName, setNewTagName] = useState('')
   const [newTagColor, setNewTagColor] = useState('#64748b')
   const [newTagIcon, setNewTagIcon] = useState<string | undefined>(undefined)
@@ -96,7 +95,7 @@ export function BoardSettings() {
   // Creation waits behind its button: the tab opens on its lists, and a form takes its space
   // only while it is being filled in.
   const [creatingType, setCreatingType] = useState(false)
-  const [creatingKind, setCreatingKind] = useState(false)
+  const [creatingCategory, setCreatingCategory] = useState(false)
   const [creatingTag, setCreatingTag] = useState(false)
   const [editingTagId, setEditingTagId] = useState<string | null>(null)
   const [editTagName, setEditTagName] = useState('')
@@ -111,10 +110,9 @@ export function BoardSettings() {
     setNewTypeColor((current) => (used.includes(current.toLowerCase()) ? nextUnusedColor(used) : current))
   }, [typeColorsKey])
   useEffect(() => {
-    const used = kindColorsKey ? kindColorsKey.split(',') : []
-    setNewKindColor((current) => (used.includes(current.toLowerCase()) ? nextUnusedColor(used) : current))
-  }, [kindColorsKey])
-
+    const used = categoryColorsKey ? categoryColorsKey.split(',') : []
+    setNewCategoryColor((current) => (used.includes(current.toLowerCase()) ? nextUnusedColor(used) : current))
+  }, [categoryColorsKey])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -192,19 +190,19 @@ export function BoardSettings() {
     })
   }
 
-  const addKind = () => {
-    const name = newKindName.trim()
+  const addCategory = () => {
+    const name = newCategoryName.trim()
     if (!name) return
-    addInitiativeType(board.id, name, newKindColor, newKindIcon)
-    setNewKindName('')
-    setNewKindIcon(undefined)
-    setCreatingKind(false)
+    addInitiativeCategory(board.id, name, newCategoryColor, newCategoryIcon)
+    setNewCategoryName('')
+    setNewCategoryIcon(undefined)
+    setCreatingCategory(false)
   }
 
-  const cancelKind = () => {
-    setCreatingKind(false)
-    setNewKindName('')
-    setNewKindIcon(undefined)
+  const cancelCategory = () => {
+    setCreatingCategory(false)
+    setNewCategoryName('')
+    setNewCategoryIcon(undefined)
   }
 
   const addType = () => {
@@ -587,8 +585,8 @@ export function BoardSettings() {
           </div>
           )}
 
-          {/* Initiative kinds — this board's own labels for its initiatives, on a tab of their
-              own so the Cards tab stays about cards and each section stays short. */}
+          {/* Initiative categories — this board's own labels for its initiatives, on a tab of
+              their own so the Cards tab stays about cards and each section stays short. */}
           {!portfolio && (
           <div
             role="tabpanel"
@@ -598,7 +596,7 @@ export function BoardSettings() {
             className="space-y-5"
           >
             <div>
-              <div className={label}>Initiative kinds</div>
+              <div className={label}>Initiative categories</div>
               <p className="mb-1.5 text-meta text-slate-600">
                 This board’s own labels for its initiatives — a bet, a programme, an experiment. Nothing else reads
                 them.
@@ -609,23 +607,23 @@ export function BoardSettings() {
                   <span className="min-w-0 flex-1 text-body font-medium text-slate-700">None</span>
                   <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-meta font-semibold uppercase tracking-wide text-slate-600">built-in</span>
                 </div>
-                {kinds.length === 0 && <p className="text-body text-slate-600">No kinds of your own yet.</p>}
-                {kinds.map((k) => {
-                  const used = initiativesCarrying(items, k.id)
+                {categories.length === 0 && <p className="text-body text-slate-600">No categories of your own yet.</p>}
+                {categories.map((c) => {
+                  const used = initiativesCarryingCategory(items, c.id)
                   return (
-                    <div key={k.id} className={row}>
+                    <div key={c.id} className={row}>
                       <VocabularyAppearancePicker
-                        color={k.color}
-                        icon={k.icon}
+                        color={c.color}
+                        icon={c.icon}
                         fallback="initiative"
-                        label={`${k.name} kind`}
-                        onChangeColor={(color) => updateInitiativeType(board.id, k.id, { color })}
-                        onChangeIcon={(icon) => updateInitiativeType(board.id, k.id, { icon })}
+                        label={`${c.name} category`}
+                        onChangeColor={(color) => updateInitiativeCategory(board.id, c.id, { color })}
+                        onChangeIcon={(icon) => updateInitiativeCategory(board.id, c.id, { icon })}
                       />
                       <input
-                        value={k.name}
-                        onChange={(e) => updateInitiativeType(board.id, k.id, { name: e.target.value })}
-                        aria-label={`${k.name} name`}
+                        value={c.name}
+                        onChange={(e) => updateInitiativeCategory(board.id, c.id, { name: e.target.value })}
+                        aria-label={`${c.name} name`}
                         className="min-w-0 flex-1 rounded border border-transparent px-1 py-0.5 text-body font-medium text-slate-800 outline-none transition hover:border-slate-200 focus:border-indigo-300"
                       />
                       {used > 0 && (
@@ -635,11 +633,11 @@ export function BoardSettings() {
                       )}
                       <button
                         disabled={used > 0}
-                        onClick={() => removeInitiativeType(board.id, k.id)}
+                        onClick={() => removeInitiativeCategory(board.id, c.id)}
                         title={
                           used > 0
-                            ? `${used} initiative${used === 1 ? ' still carries' : 's still carry'} this kind — clear ${used === 1 ? 'it' : 'those'} first`
-                            : `Remove ${k.name}`
+                            ? `${used} initiative${used === 1 ? ' still carries' : 's still carry'} this category — clear ${used === 1 ? 'it' : 'those'} first`
+                            : `Remove ${c.name}`
                         }
                         className="tap shrink-0 rounded-md p-0.5 text-slate-600 transition enabled:hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                       >
@@ -649,40 +647,40 @@ export function BoardSettings() {
                   )
                 })}
               </div>
-              {creatingKind ? (
+              {creatingCategory ? (
                 <div className="mt-2 flex items-center gap-1">
                   <VocabularyAppearancePicker
-                    color={newKindColor}
-                    icon={newKindIcon}
+                    color={newCategoryColor}
+                    icon={newCategoryIcon}
                     fallback="initiative"
-                    label="New kind"
-                    onChangeColor={setNewKindColor}
-                    onChangeIcon={setNewKindIcon}
+                    label="New category"
+                    onChangeColor={setNewCategoryColor}
+                    onChangeIcon={setNewCategoryIcon}
                   />
                   <input
-                    value={newKindName}
-                    onChange={(e) => setNewKindName(e.target.value)}
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
-                        addKind()
+                        addCategory()
                       }
-                      if (e.key === 'Escape') cancelKind()
+                      if (e.key === 'Escape') cancelCategory()
                     }}
-                    placeholder="Define a new initiative kind…"
+                    placeholder="Define a new initiative category…"
                     className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1.5 text-body outline-none focus:ring-2 focus:ring-indigo-400"
                   />
                   <button
-                    disabled={!newKindName.trim()}
-                    onClick={addKind}
+                    disabled={!newCategoryName.trim()}
+                    onClick={addCategory}
                     className="flex shrink-0 items-center gap-1 rounded bg-solid-slate-800 px-2 py-1.5 text-body font-medium text-white disabled:opacity-40"
-                    title="Create this kind for this board"
+                    title="Create this category for this board"
                   >
-                    <Plus size={13} /> Add kind
+                    <Plus size={13} /> Add category
                   </button>
                   <button
-                    onClick={cancelKind}
+                    onClick={cancelCategory}
                     className="shrink-0 rounded border border-slate-200 px-1.5 py-1.5 text-body font-medium text-slate-600 hover:border-slate-300"
                     title="Cancel"
                   >
@@ -692,11 +690,11 @@ export function BoardSettings() {
               ) : (
                 <div className="mt-2">
                   <button
-                    onClick={() => setCreatingKind(true)}
+                    onClick={() => setCreatingCategory(true)}
                     className="flex shrink-0 items-center gap-1 rounded border border-slate-200 px-2 py-1.5 text-body font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
-                    title="Create a new initiative kind for this board"
+                    title="Create a new initiative category for this board"
                   >
-                    <Plus size={13} /> New initiative kind
+                    <Plus size={13} /> New initiative category
                   </button>
                 </div>
               )}

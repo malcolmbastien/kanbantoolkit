@@ -144,7 +144,7 @@ empty **Breaks down into** section, saying nothing sits there yet.
 
 The **Relationships** tab SHALL show a connected objective as one rounded **Rolls up to** table:
 an indigo target row labelled **Objective** with title, period and portfolio board, then the
-ancestor chain rows in the same table, each naming its issue type and kind. A root initiative
+ancestor chain rows in the same table, each naming its issue type and category. A root initiative
 keeps its key results and progress; a card or nested initiative shows an inherited objective as a
 link. With no objective, the chain alone stands under the same **Rolls up to** heading.
 
@@ -152,7 +152,7 @@ link. With no objective, the chain alone stands under the same **Rolls up to** h
 
 - **WHEN** a person opens Relationships for a card beneath a mapped initiative
 - **THEN** one Rolls up to table holds the labelled objective row followed by the chain rows, beginning with the mapped initiative
-- **AND** each chain row names its issue type and kind
+- **AND** each chain row names its issue type and category
 - **AND** the table draws one Rolls up to heading
 - **AND** choosing the objective row opens that objective on the portfolio board
 
@@ -172,14 +172,14 @@ link. With no objective, the chain alone stands under the same **Rolls up to** h
 The **Relationships** tab SHALL NOT draw leading decorative dots on objective-chain rows,
 **Breaks down into** child rows or dependency/mention rows. **Breaks down into** SHALL be one
 flat list of direct children in stage order without stage sub-sections. Every child row SHALL put
-its title above its issue type and kind, matching the chain and objective rows, and SHALL show a
+its title above its issue type and category, matching the chain and objective rows, and SHALL show a
 current-status badge at the right. Dependency and mention rows SHALL keep their status badge.
 
 #### Scenario: The direct children list
 
 - **WHEN** a person opens Relationships for an initiative with direct children
 - **THEN** the children form one flat list in stage order with no stage sub-sections
-- **AND** each row puts its title above its issue type and kind
+- **AND** each row puts its title above its issue type and category
 - **AND** each row shows its current-status badge at the right
 - **AND** no leading dot is drawn on the row
 
@@ -219,7 +219,7 @@ parent** when none is set.
 
 - **WHEN** a person opens Overview for an item with a parent and expands Details
 - **THEN** the Parent field sits below Priority
-- **AND** its selector names the parent initiative with its kind and board
+- **AND** its selector names the parent initiative with its category and board
 
 #### Scenario: A mapped initiative
 
@@ -252,7 +252,7 @@ selecting an objective or initiative sets that relationship.
 - **WHEN** the item is a mapped root initiative
 - **THEN** initiatives are disabled with the reason to choose No parent first
 
-#### Scenario: Selecting either kind
+#### Scenario: Selecting either target
 
 - **WHEN** a root initiative chooses an objective and later an initiative (after No parent)
 - **THEN** the objective sets Rolls up to and the initiative sets the decomposition parent
@@ -271,17 +271,17 @@ Changing a parent or objective happens in the Overview **Parent** selector.
 - **AND** no Parent heading or Change parent control is drawn
 - **AND** all board links in the table — objective and ancestors — end at the same right edge
 
-### Requirement: Relationship rows name their kinds
+### Requirement: Relationship rows name their types and categories
 
 In **Relationships**, the objective row SHALL label itself **Objective · period**, and every
-**Rolls up to** chain row SHALL name its issue type and kind beneath its title, matching the
+**Rolls up to** chain row SHALL name its issue type and category beneath its title, matching the
 direct parent row.
 
 #### Scenario: Reading the objective and chain rows
 
 - **WHEN** a person opens Relationships for an item whose chain serves an objective
 - **THEN** the objective row reads **Objective · period**
-- **AND** each chain row names its issue type and kind beneath the title
+- **AND** each chain row names its issue type and category beneath the title
 
 ### Requirement: An initiative's Relationships tab lists everyone involved
 

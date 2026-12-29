@@ -57,20 +57,18 @@ describe('warnings with provenance', () => {
     }
   })
 
-  it('states a parent’s uncommitted finding from the card’s perspective, not from above', () => {
-    // The demo seed, not the trimmed fixture: the Nova board this finding was reported on.
+  it('ignores discovery options in delivery health and parent warnings', () => {
+    // The demo seed: Nova's discovery options include a blocked card and an initiative child.
     const seed = createSeed()
     const graph: Graph = { items: seed.items, edges: seed.edges, links: seed.links, placements: seed.placements, lanes: seed.lanes }
     const model = buildBoardModel(graph)
-    const item = graph.items.find((entry) => entry.id === 'st-cost-attribution')!
-    const rows = parentWarningRows(item, graph, initiativeTypeId(seed.issueTypes), Date.now(), new Set(), model)
-    const row = rows.find((entry) => entry.key.endsWith('-uncommitted'))!
-    expect(row).toBeTruthy()
-    // The initiative's own reading counts cards below it; on this card the same finding is
-    // about this card: still in Backlog while its initiative has committed past it.
-    expect(row.label).toBe('Still in Backlog')
-    expect(row.why).toBe("This card's initiative is committed, so this card should be too.")
-    expect(row.parent.title).toBe('Lakehouse cutover')
+    const option = graph.items.find((entry) => entry.id === 'st-cost-attribution')!
+    const rows = parentWarningRows(option, graph, initiativeTypeId(seed.issueTypes), Date.now(), new Set(), model)
+    expect(rows.some((entry) => entry.key.endsWith('-uncommitted'))).toBe(false)
+    expect(rows.some((entry) => entry.key.endsWith('-blocked'))).toBe(false)
+    const flags = belowWarningRows('init-audit', graph, Date.now(), model).map((row) => row.key)
+    expect(flags).not.toContain('blocked')
+    expect(flags).not.toContain('uncommitted')
   })
 
   it('does not repeat the parent’s rolled-up overdue and due-before-target findings on the card', () => {

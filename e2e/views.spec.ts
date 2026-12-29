@@ -76,7 +76,7 @@ test('quick filters toggle their facet additively in the Card filters drawer', a
 test('My items adds the current person to the assignee union without dropping other filters', async ({ page }) => {
   await openBoard(page)
   await setCurrentPerson(page, 'u-mb')
-  await expect(lane(page, 'Backlog')).toBeVisible()
+  await expect(lane(page, 'Committed')).toBeVisible()
   await page.locator('[data-filters-toggle]').click()
   const panel = page.locator('[data-filters-panel]')
   const quick = panel.getByRole('group', { name: 'Quick filters' })
@@ -110,13 +110,13 @@ test('board view controls sort, group, change detail and tighten density', async
 
   await panel.getByLabel('Sort cards').selectOption('priority')
   await expect(panel.getByLabel('Sort cards')).toHaveValue('priority')
-  const ranks = await priorityRanks(page, 'Backlog')
+  const ranks = await priorityRanks(page, 'Committed')
   expect(ranks.length).toBeGreaterThan(1)
   expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
 
   await panel.getByLabel('Group cards').selectOption('priority')
   await expect(panel.getByLabel('Group cards')).toHaveValue('priority')
-  const headings = (await lane(page, 'Backlog').locator('[data-card-group]').allTextContents()).map((text) =>
+  const headings = (await lane(page, 'Committed').locator('[data-card-group]').allTextContents()).map((text) =>
     text.trim().replace(/\s*\d+$/, ''),
   )
   expect(headings.length).toBeGreaterThan(0)
@@ -136,7 +136,7 @@ test('board view controls sort, group, change detail and tighten density', async
 
   // The choices stay per board across a reload.
   await page.reload()
-  await expect(lane(page, 'Backlog')).toBeVisible()
+  await expect(lane(page, 'Committed')).toBeVisible()
   await expect(page.locator('[data-board-density]').first()).toHaveAttribute('data-board-density', 'compact')
   await page.locator('[data-filters-toggle]').click()
   const again = page.locator('[data-filters-panel]')
@@ -194,7 +194,7 @@ test('a saved view restores its filters, layout and filter mode, and shows when 
 
   // A reload keeps the board reading choices and the saved entry.
   await page.reload()
-  await expect(lane(page, 'Backlog')).toBeVisible()
+  await expect(lane(page, 'Committed')).toBeVisible()
   await expect(page.locator('[data-board-density]').first()).toHaveAttribute('data-board-density', 'compact')
   await page.locator('[data-filters-toggle]').click()
   const again = page.locator('[data-filters-panel]')
@@ -233,7 +233,7 @@ test('the share link recreates a whole view in a browser with nothing saved', as
   const fresh = await browser.newContext()
   const other = await fresh.newPage()
   await other.goto(link)
-  await expect(lane(other, 'Backlog')).toBeVisible()
+  await expect(lane(other, 'Committed')).toBeVisible()
   expect(new URL(other.url()).searchParams.get('viewState')).toBeNull()
   await expect(other.locator('[data-board-density]').first()).toHaveAttribute('data-board-density', 'compact')
   await expect(other.locator('[data-workflow="cards"] [data-card-id]').first()).toHaveAttribute(

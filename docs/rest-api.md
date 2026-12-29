@@ -98,8 +98,9 @@ A route that needs a scope your token does not have answers `403 scope_required`
 | `POST /workspace` | `workspace:admin` | restore a file into an empty instance |
 
 `assignee=me` turns "my work" into one call: `GET /me` gives the person id the token acts as, and
-the filter takes either that id or the word `me`. `stage` accepts one or more of `backlog`,
-`notStarted`, `inProgress` and `done`, comma-separated; a cell inherits its column's stage.
+the filter takes either that id or the word `me`. `stage` accepts one or more of `ideas`, `explore`, `readyToCommit`, `committed`, `inProgress` and
+`done` (legacy `backlog` and `notStarted` still read), comma-separated; a cell inherits its
+column's stage.
 `dueBefore` takes `YYYY-MM-DD` and
 leaves out items with no due date.
 
@@ -247,7 +248,7 @@ else: a token belongs to one account, and its scopes are that account's to give.
 
 ## A worked script
 
-Move every card on one board into the board's first Not Started cell, one at a time, and print what
+Move every card on one board into the board's first Committed cell, one at a time, and print what
 happened to each.
 
 ```bash
@@ -261,7 +262,7 @@ BOARD_ID=$(curl -s -H "Authorization: Bearer $TOKEN" "$API/boards" |
 # Every cards flow, by name — `workflows.cards` is only the first one.
 TARGET=$(curl -s -H "Authorization: Bearer $TOKEN" "$API/boards/$BOARD_ID" |
   jq -r '[.flows[] | select(.kind == "cards") | .lanes[]
-          | select(.stage == "notStarted") | .id][0]')
+          | select(.stage == "committed") | .id][0]')
 
 curl -s -H "Authorization: Bearer $TOKEN" "$API/items?boardId=$BOARD_ID&includeArchived=false" |
   jq -r '.data[] | select(.laneId != null) | .id' |

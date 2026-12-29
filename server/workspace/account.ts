@@ -148,16 +148,12 @@ export async function deleteWorkspace(db: Database, workspaceId: string, audit: 
     { sql: 'DELETE FROM changes WHERE item_id IN (SELECT id FROM items WHERE workspace_id = ?1)', params: [workspaceId] },
     { sql: 'DELETE FROM locks WHERE item_id IN (SELECT id FROM items WHERE workspace_id = ?1)', params: [workspaceId] },
     {
-      sql: 'DELETE FROM board_initiative_types WHERE board_id IN (SELECT id FROM boards WHERE workspace_id = ?1)',
+      sql: 'DELETE FROM board_initiative_categories WHERE board_id IN (SELECT id FROM boards WHERE workspace_id = ?1)',
       params: [workspaceId],
     },
     { sql: 'DELETE FROM board_tags WHERE board_id IN (SELECT id FROM boards WHERE workspace_id = ?1)', params: [workspaceId] },
     {
       sql: 'DELETE FROM template_lanes WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)',
-      params: [workspaceId],
-    },
-    {
-      sql: 'DELETE FROM template_initiative_types WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)',
       params: [workspaceId],
     },
     // The workspace's own rows.

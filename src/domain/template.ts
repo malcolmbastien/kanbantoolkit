@@ -28,7 +28,7 @@ import {
   splitLaneNodes,
   defaultLaneKindForStage,
   STAGE_LABELS,
-  STAGES,
+  DELIVERY_STAGES,
   type LaneNode,
 } from './lanes'
 import type { BoardTemplate, LaneKind, SplitOrientation, Stage, TemplateFlow, TemplateLane } from './types'
@@ -157,7 +157,7 @@ export function withInitiatives(template: BoardTemplate): BoardTemplate {
       usedLanes.add(`i${index}`)
       return `i${index}`
     }
-    const sections: TemplateLane[] = STAGES.map((stage, order) => ({
+    const sections: TemplateLane[] = DELIVERY_STAGES.map((stage, order) => ({
       key: fresh(),
       flowKey,
       parentKey: null,
@@ -179,7 +179,7 @@ export function withInitiatives(template: BoardTemplate): BoardTemplate {
 }
 
 export function templateRenameLane(template: BoardTemplate, key: string, name: string): TemplateLane[] {
-  // A section's name is the stage's: the organisation reads the same four words on every board.
+  // A section's name is the stage's: the organisation reads the same delivery words on every board.
   if (templateLaneIsSection(template, key)) return template.lanes
   return withLane(template, key, { name })
 }
@@ -305,7 +305,7 @@ function nextKey(prefix: string, keys: string[]): string {
   return `${prefix}${i}`
 }
 
-/** A new cards flow: its four typed columns, one cell each, appended after the ones it has. */
+/** A new cards flow: its three delivery columns, one cell each, appended after the ones it has. */
 export function templateAddFlow(template: BoardTemplate): { flows: TemplateFlow[]; lanes: TemplateLane[]; key: string } {
   const key = nextKey('f', template.flows.map((f) => f.key))
   const taken = new Set(template.flows.map((f) => f.name.trim().toLowerCase()))
@@ -316,8 +316,8 @@ export function templateAddFlow(template: BoardTemplate): { flows: TemplateFlow[
     n += 1
     name = `Cards ${n}`
   }
-  // The four typed columns, one cell each — where every flow starts. Keys are unique among the
-  // template's lanes, taken as they are minted so the four cannot collide with each other.
+  // The three delivery columns, one cell each — where every flow starts. Keys are unique among the
+  // template's lanes, taken as they are minted so they cannot collide with each other.
   const used = new Set(template.lanes.map((l) => l.key))
   const freshLaneKey = (): string => {
     let i = 0
@@ -325,7 +325,7 @@ export function templateAddFlow(template: BoardTemplate): { flows: TemplateFlow[
     used.add(`k${i}`)
     return `k${i}`
   }
-  const columns: TemplateLane[] = STAGES.map((stage, order) => ({
+  const columns: TemplateLane[] = DELIVERY_STAGES.map((stage, order) => ({
     key: freshLaneKey(),
     flowKey: key,
     parentKey: null,

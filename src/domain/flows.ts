@@ -13,6 +13,7 @@
  */
 
 import { withFreshCriterionIds } from './exitCriteria'
+import { defaultColumns } from './lanes'
 import type { Board, BoardBand, BoardFlow, FlowKind, Lane, Placement } from './types'
 
 /** How long a workflow's optional sub-header may be: a line, not an essay. */
@@ -31,6 +32,22 @@ export function cardsFlows(flows: BoardFlow[], boardId: string): BoardFlow[] {
 /** The one initiatives flow of a board. */
 export function initiativesFlow(flows: BoardFlow[], boardId: string): BoardFlow | undefined {
   return flowsOf(flows, boardId, 'initiatives')[0]
+}
+
+/** The one discovery flow of a board. */
+export function discoveryFlow(flows: BoardFlow[], boardId: string): BoardFlow | undefined {
+  return flowsOf(flows, boardId, 'discovery')[0]
+}
+
+/** The delivery flows of a board: its initiatives flow and its cards flows. */
+export function deliveryFlows(flows: BoardFlow[], boardId: string): BoardFlow[] {
+  const initiatives = initiativesFlow(flows, boardId)
+  return [...(initiatives ? [initiatives] : []), ...cardsFlows(flows, boardId)]
+}
+
+/** Is this flow a delivery flow (cards or initiatives)? */
+export function isDeliveryFlowKind(kind: FlowKind | undefined): boolean {
+  return kind === 'cards' || kind === 'initiatives'
 }
 
 /** A flow by id — the only way a lane's tree is identified. */
@@ -62,8 +79,9 @@ export function flowLaneIds(lanes: Lane[], flowId: string): Set<string> {
  * The colours a workflow wears before someone chooses one. They are the vocabulary's own
  * presets, so the default is already a swatch in the picker.
  */
-export const FLOW_DEFAULT_COLORS: Record<'cards' | BoardBand, string> = {
+export const FLOW_DEFAULT_COLORS: Record<'cards' | 'discovery' | BoardBand, string> = {
   cards: '#6366f1',
+  discovery: '#f59e0b',
   team: '#10b981',
   program: '#0ea5e9',
   portfolio: '#8b5cf6',
@@ -77,7 +95,9 @@ export function isFlowColor(value: unknown): value is string {
 /** A workflow's colour: its own choice, or the default for its kind and board band. */
 export function flowColor(flow: Pick<BoardFlow, 'kind' | 'color'>, band: BoardBand = 'team'): string {
   if (isFlowColor(flow.color)) return flow.color
-  return flow.kind === 'cards' ? FLOW_DEFAULT_COLORS.cards : FLOW_DEFAULT_COLORS[band]
+  if (flow.kind === 'cards') return FLOW_DEFAULT_COLORS.cards
+  if (flow.kind === 'discovery') return FLOW_DEFAULT_COLORS.discovery
+  return FLOW_DEFAULT_COLORS[band]
 }
 
 /**
@@ -88,6 +108,7 @@ export const INITIATIVES_FLOW_LABEL = 'Initiatives workflow'
 
 /** What a workflow's header calls it: a cards flow's own name, or the initiatives flow's title. */
 export function flowTitle(flow: BoardFlow): string {
+  if (flow.kind === 'discovery') return flow.name || 'Discovery'
   if (flow.kind !== 'initiatives') return flow.name
   return flow.name && flow.name !== 'Initiatives' ? flow.name : INITIATIVES_FLOW_LABEL
 }
@@ -97,6 +118,7 @@ export function flowTitle(flow: BoardFlow): string {
  * own title plus the kind word. The standard initiatives flow keeps its shorter familiar label.
  */
 export function flowLabel(flow: BoardFlow): string {
+  if (flow.kind === 'discovery') return 'Discovery flow'
   if (flow.kind === 'initiatives' && flowTitle(flow) === INITIATIVES_FLOW_LABEL) return 'Initiatives flow'
   return `${flowTitle(flow)} workflow`
 }
@@ -109,6 +131,7 @@ export function canRenameFlow(flows: BoardFlow[], flowId: string, boards: Board[
   const flow = flowOf(flows, flowId)
   if (!flow) return false
   if (flow.kind === 'cards') return true
+  if (flow.kind === 'discovery') return false
   return boards.find((board) => board.id === flow.boardId)?.band === 'team'
 }
 
@@ -186,4 +209,19 @@ export function copyCardsFlow(
       ),
     ),
   }
+}
+
+
+/**
+ * The standard discovery flow every Team and Program board owns: one root and three fixed
+ * stages. Templates never carry it — it is board infrastructure, like the initiatives flow.
+ */
+export function createDiscoveryFlow(
+  boardId: string,
+  uid: () => string,
+): { flow: BoardFlow; root: Lane; lanes: Lane[] } {
+  const flow: BoardFlow = { id: uid(), boardId, kind: 'discovery', name: 'Discovery', order: -1 }
+  const root: Lane = { id: uid(), boardId, parentId: null, order: 0, name: '', orientation: 'columns', flowId: flow.id }
+  const lanes = defaultColumns(boardId, root.id, flow.id, uid, 'discovery')
+  return { flow, root, lanes: [root, ...lanes] }
 }

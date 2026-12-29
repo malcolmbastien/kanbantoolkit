@@ -1,10 +1,10 @@
-import { isDiscarded, type Graph } from '@/domain/derive'
+import { isDiscarded, statusStageOf, type Graph } from '@/domain/derive'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { type BoardModel } from '@/domain/boardModel'
-import { initiativeTypeById, isInitiativeItem, tagsOf } from '@/domain/board'
+import { initiativeCategoryById, isInitiativeItem, tagsOf } from '@/domain/board'
 import { dueLabel, dueState, dueWhy, lateStartDay } from '@/domain/due'
 import { ageDays, STALE_AFTER_DAYS } from '@/domain/filters'
-import { lanePath } from '@/domain/lanes'
+import { effectiveStage, isDeliveryWorkStage, lanePath } from '@/domain/lanes'
 import { isOwnHealthFlag, type HealthFlagInfo } from '@/domain/health'
 import type { Board, BoardFlow, IssueType, Item, Lane, Placement } from '@/domain/types'
 import { PROGRESS_STAGE_ORDER } from './StageProgressBar'
@@ -41,19 +41,23 @@ export function childSymbols(parentId: string, ctx: ChildSymbolContext): CardSym
   return (ctx.model.childrenOf.get(parentId) ?? [])
     .map((id) => ctx.model.itemsById.get(id))
     .filter((child): child is Item => Boolean(child) && !isDiscarded(child, ctx.graph))
-    .map((ci): CardSymbol => {
+    .map((ci): CardSymbol | undefined => {
       const roll = ctx.model.rollup.get(ci.id)
-      const bucket = roll?.bucket ?? 'backlog'
       // The child may sit on another board when this is a linked band; its own placement is the
       // one its reading should name, wherever the reader is.
       const placement =
         ctx.placements.find((p) => p.itemId === ci.id && p.boardId === (ctx.viewedBoardId ?? ctx.boardId)) ??
         ctx.placements.find((p) => p.itemId === ci.id)
+      // Discovery options are outside delivery progress, just like discarded branches: never a
+      // delivery pip, a warning marker or a zero share on the initiative's face.
+      const childStage = placement ? effectiveStage(ctx.lanes, placement.laneId) : undefined
+      if (!isDeliveryWorkStage(childStage)) return undefined
+      const bucket = statusStageOf(ci.id, ctx.graph) ?? 'committed'
       const lane = placement ? ctx.lanes.find((l) => l.id === placement.laneId) : undefined
       const flow = lane ? ctx.flows.find((f) => f.id === lane.flowId) : undefined
       const board = placement ? ctx.boards.find((b) => b.id === placement.boardId) : undefined
       const initiative = isInitiativeItem(ci, ctx.issueTypes)
-      const kind = initiative ? initiativeTypeById(ctx.boards, ci.initiativeTypeId) : undefined
+      const category = initiative ? initiativeCategoryById(ctx.boards, ci.initiativeCategoryId) : undefined
       const complete = bucket === 'done'
       // The same compact warning set the Mini tile wears, read from the child rather than copied
       // from its face: a blockage, a promise that has passed, a start that is late, a lane that has
@@ -100,7 +104,7 @@ export function childSymbols(parentId: string, ctx: ChildSymbolContext): CardSym
         bucket,
         title: ci.title,
         type: typeOf(ci.typeId),
-        ...(kind ? { kind } : {}),
+        ...(category ? { category } : {}),
         assigneeIds: ci.assignees,
         dueDate: ci.dueDate,
         priority: ci.priority,
@@ -115,5 +119,6 @@ export function childSymbols(parentId: string, ctx: ChildSymbolContext): CardSym
         ...(initiative && roll ? { below: { total: roll.total, percent: roll.total > 0 ? roll.percent : undefined } } : {}),
       }
     })
+    .filter((symbol): symbol is CardSymbol => symbol !== undefined)
     .sort((a, b) => PROGRESS_STAGE_ORDER.indexOf(a.bucket) - PROGRESS_STAGE_ORDER.indexOf(b.bucket))
 }

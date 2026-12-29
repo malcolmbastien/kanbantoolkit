@@ -1,5 +1,6 @@
 import { decompositionChildren, progressLeaves, rollupOf, stageOf, type Graph } from './derive'
 import { parseDay } from './filters'
+import { isDeliveryWorkStage } from './lanes'
 import type { StageMove } from './metrics'
 import type { Item } from './types'
 
@@ -17,7 +18,11 @@ export interface HierarchyProgress {
   total: number
   done: number
   percent: number
+  /** Committed delivery leaves that have not started. */
+  committed: number
+  /** @deprecated legacy Backlog leaves; kept at zero for discovery-excluded delivery trees. */
   backlog: number
+  /** @deprecated compatibility alias for `committed`. */
   notStarted: number
   inProgress: number
 }
@@ -93,11 +98,12 @@ export function initiativeHierarchyReading(
         total: roll.total,
         done: roll.done,
         percent: roll.percent,
+        committed: roll.committed,
         backlog: roll.uncommitted,
         notStarted: roll.notStarted,
         inProgress: roll.inProgress,
       }
-    : { total: 0, done: 0, percent: 0, backlog: 0, notStarted: 0, inProgress: 0 }
+    : { total: 0, done: 0, percent: 0, committed: 0, backlog: 0, notStarted: 0, inProgress: 0 }
 
   const earliestStart = envelope(leaves, 'targetStartDate', 'earliest')
   const latestFinish = envelope(leaves, 'targetEndDate', 'latest')
@@ -115,13 +121,13 @@ export function initiativeHierarchyReading(
   let start: number | undefined
   if (moves) {
     for (const leaf of leaves) {
-      const commitment = (moves.get(leaf.id) ?? []).find((move) => move.to !== 'backlog')
+      const commitment = (moves.get(leaf.id) ?? []).find((move) => isDeliveryWorkStage(move.to))
       if (commitment && (start === undefined || commitment.at < start)) start = commitment.at
     }
   }
   const anyStarted = leaves.some((leaf) => {
     const stage = stageOf(leaf.id, graph)
-    return stage !== undefined && stage !== 'backlog' && stage !== 'notStarted'
+    return stage === 'inProgress' || stage === 'done'
   })
   const startStatus: ActualStatus =
     leaves.length === 0

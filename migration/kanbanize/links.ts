@@ -1,6 +1,7 @@
 import { initiativeTypeId, parentRefusal } from '../../src/domain/board.ts'
 import { canDepend, canPlaceInSection, type Graph } from '../../src/domain/derive.ts'
-import { STAGES, leavesUnder } from '../../src/domain/lanes.ts'
+import { leavesUnder } from '../../src/domain/lanes.ts'
+const KZ_STAGES = ['backlog', 'notStarted', 'inProgress', 'done'] as const
 import type { Edge, Item, ItemLink, Placement } from '../../src/domain/types.ts'
 import type { CardsResult } from './cards.ts'
 import { count, warn, type Report } from './report.ts'
@@ -176,7 +177,7 @@ function sectionCells(boardId: string, structure: Structure): string[] {
   const root = structure.lanes.find((l) => l.flowId === flow.id && l.parentId === null)
   if (!root) return []
   const cells: string[] = []
-  for (const stage of STAGES) {
+  for (const stage of KZ_STAGES) {
     const column = structure.lanes.find((l) => l.parentId === root.id && l.stage === stage)
     const first = column ? leavesUnder(structure.lanes, column.id)[0] : undefined
     if (first) cells.push(first.id)

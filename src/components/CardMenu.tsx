@@ -13,24 +13,25 @@ import {
   FolderInput,
   Minus,
   MoreHorizontal,
-  Plus,
   Shapes,
+  Plus,
   ShieldCheck,
   Tag,
   Trash2,
   CornerDownRight,
   Unlink,
 } from 'lucide-react'
-import { boardCardTypeId, boardInitiativeTypes, cardTypes, defaultDropLane, initiativeTypeById, isAggregating, isInitiativeItem, isPortfolio, NONE_TYPE_ID, parentRefusal, placementOn } from '@/domain/board'
+import { boardCardTypeId, boardInitiativeCategories, cardTypes, defaultDropLane, initiativeCategoryById, isAggregating, isInitiativeItem, isPortfolio, NONE_TYPE_ID, parentRefusal, placementOn } from '@/domain/board'
 import { decompositionParent, descendants, isComplete } from '@/domain/derive'
 import { PRIORITY_META, PRIORITY_ORDER, type Priority } from './PriorityBadge'
-import { lanePath, leafLanes } from '@/domain/lanes'
+import { effectiveStage, lanePath, leafLanes } from '@/domain/lanes'
 import { cn } from '@/lib/utils'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
 import { announce } from '@/lib/announce'
-import { cardsFlows } from '@/domain/flows'
+import { cardsFlows, flowTitle } from '@/domain/flows'
+import { commitTargets } from '@/domain/commit'
 import { canPromoteToInitiative } from '@/domain/promote'
 import { VocabularyMark } from './TypeIcon'
 import { moveTargets } from '@/domain/columnStrip'
@@ -48,7 +49,7 @@ interface Props {
   onClose: () => void
 }
 
-type Panel = 'move' | 'priority' | 'type' | 'kind' | 'start' | 'end' | 'block'
+type Panel = 'move' | 'commit' | 'priority' | 'type' | 'category' | 'start' | 'end' | 'block'
 
 const ITEM = 'tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta text-slate-700 transition hover:bg-slate-100'
 const FIELD = 'tap min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400'
@@ -92,7 +93,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
   const links = useStore((s) => s.links)
   const objectives = useStore((s) => s.objectives)
   const setItemsType = useStore((s) => s.setItemsType)
-  const setItemsKind = useStore((s) => s.setItemsKind)
+  const setItemsCategory = useStore((s) => s.setItemsCategory)
   const setItemsTargetStart = useStore((s) => s.setItemsTargetStart)
   const setItemsTargetEnd = useStore((s) => s.setItemsTargetEnd)
   const blockItems = useStore((s) => s.blockItems)
@@ -100,6 +101,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
   const archiveItems = useStore((s) => s.archiveItems)
   const askConfirm = useStore((s) => s.askConfirm)
   const promoteToInitiative = useStore((s) => s.promoteToInitiative)
+  const commitOption = useStore((s) => s.commitOption)
   const addCard = useStore((s) => s.addCard)
   const moveCard = useStore((s) => s.moveCard)
   const multiSelect = useStore((s) => s.multiSelect)
@@ -135,15 +137,14 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
   // The Initiative type is reserved: an initiative is never retyped, so the menu does not
   // offer it — not even as a mixed selection where it would apply to some of the group.
   const selectionHasInitiative = itemIds.some((id) => isInitiativeItem(items.find((i) => i.id === id), issueTypes))
-  // A kind is only ever an initiative's, so the menu offers it only when the whole selection is
-  // initiatives — the mirror of hiding Type whenever any of it is one. Nothing here would apply
-  // to "some of the group".
+  // A category is only ever an initiative's, so the menu offers it only when the whole selection is
+  // initiatives — the mirror of hiding Type whenever any of it is one.
   const selectionAllInitiatives = itemIds.length > 0 && itemIds.every((id) => isInitiativeItem(items.find((i) => i.id === id), issueTypes))
-  // The kinds of the board the menu is on, and the one this initiative actually wears — which may
-  // be a kind defined on another board, and is still shown so the menu does not lie about it.
-  const kinds = boardInitiativeTypes(boards.find((b) => b.id === boardId))
-  const kind = initiativeTypeById(boards, only?.initiativeTypeId)
-  const kindElsewhere = kind && !kinds.some((k) => k.id === kind.id)
+  // The categories of the board the menu is on, and the one this initiative actually wears — which
+  // may be a category defined on another board, and is still shown so the menu does not lie about it.
+  const categories = boardInitiativeCategories(boards.find((b) => b.id === boardId))
+  const category = initiativeCategoryById(boards, only?.initiativeCategoryId)
+  const categoryElsewhere = category && !categories.some((c) => c.id === category.id)
   // One card, one board, one cell: the conversion moves the same item out of a cards flow and
   // into the initiatives flow, so a group would have several sections to choose between. The
   // domain decides, the same rule the server asks, so an offered action is one that will work.
@@ -163,7 +164,20 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
     single && isInitiativeItem(only, issueTypes) && !aggregating && may('item.write') && childTypeId && childLane
       ? { typeId: childTypeId, laneId: childLane.id }
       : undefined
-  const lanesLeaf = cardsFlows(flows, boardId).flatMap((flow) => leafLanes(lanes, flow.id))
+  // A selection moves within its own family: cards between cards flows, discovery options between
+  // discovery cells. Discovery never crosses into delivery by drag — that is the commitment gate.
+  const flowOfSelection = (itemId: string): string | undefined => {
+    const placement = placementOn(placements, itemId, boardId)
+    return placement ? lanes.find((lane) => lane.id === placement.laneId)?.flowId : undefined
+  }
+  const selectionFlows = [...new Set(targets.map((target) => flowOfSelection(target.id)).filter((id): id is string => Boolean(id)))]
+  const discoverySelection =
+    selectionFlows.length > 0 &&
+    selectionFlows.every((flowId) => flows.find((flow) => flow.id === flowId)?.kind === 'discovery')
+  const moveFlows = discoverySelection
+    ? flows.filter((flow) => flow.boardId === boardId && flow.kind === 'discovery')
+    : cardsFlows(flows, boardId)
+  const lanesLeaf = moveFlows.flatMap((flow) => leafLanes(lanes, flow.id))
   /**
    * A move by name goes where a drop goes: one card through the board's move seam, so its WIP
    * policy, the reason it may ask for and the notice it may raise all apply; a group
@@ -191,6 +205,22 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
       if (!itemIds.includes(child)) below.add(child)
     }
   }
+  const optionPlacement = single && only ? placementOn(placements, only!.id, boardId) : undefined
+  const optionLane = optionPlacement ? lanes.find((lane) => lane.id === optionPlacement.laneId) : undefined
+  const optionFlow = optionLane ? flows.find((flow) => flow.id === optionLane.flowId) : undefined
+  const canCommit =
+    single &&
+    Boolean(only) &&
+    !only!.archived &&
+    may('item.write') &&
+    optionFlow?.kind === 'discovery' &&
+    effectiveStage(lanes, optionLane!.id) === 'readyToCommit'
+  const commitChoices = canCommit && only ? commitTargets(flows, board) : []
+  const commitTo = (flowId: string) => {
+    if (!only) return
+    commitOption(only.id, boardId, flowId)
+  }
+
   const requestPromote = () => {
     if (!only) return
     askConfirm({
@@ -424,7 +454,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
     )
 
     if (open === 'move') {
-      const flowsHere = cardsFlows(flows, boardId)
+      const flowsHere = moveFlows
       const lane = (l: (typeof lanesLeaf)[number], inset: string) => (
         <button key={l.id} className={cn(ITEM, inset)} onClick={() => runMove(() => moveTo(l.id))}>
           {lanePath(lanes, l.id).join(' / ')}
@@ -443,6 +473,21 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
               </div>
             ))
           : lanesLeaf.map((l) => lane(l, 'pl-2.5')),
+      )
+    }
+
+    if (open === 'commit') {
+      return wrap(
+        commitChoices.length === 0 ? (
+          <p className="px-2.5 py-1.5 text-meta text-slate-600">This board has no delivery flow to commit into.</p>
+        ) : (
+          commitChoices.map((flow) => (
+            <button key={flow.id} className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => commitTo(flow.id))}>
+              <span className="flex-1">{flowTitle(flow)}</span>
+              <span className="shrink-0 text-micro uppercase tracking-wide text-slate-500">{flow.kind}</span>
+            </button>
+          ))
+        ),
       )
     }
 
@@ -484,9 +529,9 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
       )
     }
 
-    if (open === 'kind') {
-      const set = (id: string | undefined) => setItemsKind(itemIds, id)
-      const mark = (id: string | undefined) => single && only?.initiativeTypeId === id
+    if (open === 'category') {
+      const set = (id: string | undefined) => setItemsCategory(itemIds, id)
+      const mark = (id: string | undefined) => single && only?.initiativeCategoryId === id
       return wrap(
         <>
           <button className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(undefined))}>
@@ -494,19 +539,19 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
             <span className="flex-1">None</span>
             {mark(undefined) && <Check size={12} className="shrink-0 text-indigo-600" />}
           </button>
-          {kinds.map((k) => (
-            <button key={k.id} className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(k.id))}>
-              <VocabularyMark icon={k.icon} fallback="initiative" color={k.color} size={13} dotClassName="h-2.5 w-2.5" />
-              <span className="flex-1">{k.name}</span>
-              {mark(k.id) && <Check size={12} className="shrink-0 text-indigo-600" />}
+          {categories.map((c) => (
+            <button key={c.id} className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(c.id))}>
+              <VocabularyMark icon={c.icon} fallback="initiative" color={c.color} size={13} dotClassName="h-2.5 w-2.5" />
+              <span className="flex-1">{c.name}</span>
+              {mark(c.id) && <Check size={12} className="shrink-0 text-indigo-600" />}
             </button>
           ))}
-          {kindElsewhere && (
-            <button className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(kind.id))}>
-              <VocabularyMark icon={kind.icon} fallback="initiative" color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />
-              <span className="flex-1">{kind.name}</span>
+          {categoryElsewhere && (
+            <button className={cn(ITEM, 'pl-2.5')} onClick={() => run(() => set(category.id))}>
+              <VocabularyMark icon={category.icon} fallback="initiative" color={category.color} size={13} dotClassName="h-2.5 w-2.5" />
+              <span className="flex-1">{category.name}</span>
               <span className="shrink-0 text-micro text-slate-500">another board</span>
-              {mark(kind.id) && <Check size={12} className="shrink-0 text-indigo-600" />}
+              {mark(category.id) && <Check size={12} className="shrink-0 text-indigo-600" />}
             </button>
           )}
         </>,
@@ -599,7 +644,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           .map((t) => lanes.find((l) => l.id === placementOn(placements, t.id, boardId)?.laneId)?.flowId)
           .filter((id): id is string => Boolean(id)),
       )
-      const shown = flowIds.size > 0 ? flows.filter((f) => flowIds.has(f.id)) : cardsFlows(flows, boardId)
+      const shown = flowIds.size > 0 ? flows.filter((f) => flowIds.has(f.id)) : moveFlows
       const rows = (flowId: string) =>
         moveTargets(lanes, flowId).map((column) => (
           <SheetItem
@@ -618,6 +663,26 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
                 </SheetGroup>
               ))
             : shown.map((flow) => rows(flow.id))}
+        </Sheet>
+      )
+    }
+
+    if (page === 'commit') {
+      return (
+        <Sheet open onClose={onClose} onBack={back} title="Commit to" menu>
+          {commitChoices.length === 0 ? (
+            <p className="px-4 py-3 text-meta text-slate-600">This board has no delivery flow to commit into.</p>
+          ) : (
+            commitChoices.map((flow) => (
+              <SheetItem
+                key={flow.id}
+                icon={icon(<ArrowUpRight size={18} />)}
+                label={flowTitle(flow)}
+                hint={flow.kind}
+                onSelect={() => act(() => commitTo(flow.id), false)}
+              />
+            ))
+          )}
         </Sheet>
       )
     }
@@ -657,28 +722,28 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
       )
     }
 
-    if (page === 'kind') {
-      const set = (id: string | undefined) => act(() => setItemsKind(itemIds, id))
-      const mark = (id: string | undefined) => (single ? only?.initiativeTypeId === id : undefined)
+    if (page === 'category') {
+      const set = (id: string | undefined) => act(() => setItemsCategory(itemIds, id))
+      const mark = (id: string | undefined) => (single ? only?.initiativeCategoryId === id : undefined)
       return (
-        <Sheet open onClose={onClose} onBack={back} title="Kind" menu>
+        <Sheet open onClose={onClose} onBack={back} title="Category" menu>
           <SheetItem icon={<Minus size={16} className="text-slate-400" />} label="None" checked={mark(undefined)} onSelect={() => set(undefined)} />
-          {kinds.map((k) => (
+          {categories.map((c) => (
             <SheetItem
-              key={k.id}
-              icon={<VocabularyMark icon={k.icon} fallback="initiative" color={k.color} size={15} dotClassName="h-3 w-3" />}
-              label={k.name}
-              checked={mark(k.id)}
-              onSelect={() => set(k.id)}
+              key={c.id}
+              icon={<VocabularyMark icon={c.icon} fallback="initiative" color={c.color} size={15} dotClassName="h-3 w-3" />}
+              label={c.name}
+              checked={mark(c.id)}
+              onSelect={() => set(c.id)}
             />
           ))}
-          {kindElsewhere && (
+          {categoryElsewhere && (
             <SheetItem
-              icon={<VocabularyMark icon={kind.icon} fallback="initiative" color={kind.color} size={15} dotClassName="h-3 w-3" />}
-              label={kind.name}
+              icon={<VocabularyMark icon={category.icon} fallback="initiative" color={category.color} size={15} dotClassName="h-3 w-3" />}
+              label={category.name}
               hint="another board"
-              checked={mark(kind.id)}
-              onSelect={() => set(kind.id)}
+              checked={mark(category.id)}
+              onSelect={() => set(category.id)}
             />
           )}
         </Sheet>
@@ -806,6 +871,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         {single && only && decompositionParent(only.id, edges) && (
           <SheetItem icon={icon(<Unlink size={18} />)} label="Remove parent" onSelect={() => act(() => setParent(only.id, null))} />
         )}
+        {canCommit && <SheetItem icon={icon(<ArrowUpRight size={18} />)} label="Commit to" trailing={more} onSelect={deeper('commit')} />}
         {canPromote && <SheetItem icon={icon(<ArrowUpRight size={18} />)} label="Convert to initiative" onSelect={() => act(requestPromote)} />}
         <SheetItem
           icon={icon(<Flag size={18} />)}
@@ -815,7 +881,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           onSelect={deeper('priority')}
         />
         {!selectionHasInitiative && <SheetItem icon={icon(<Tag size={18} />)} label="Type" trailing={more} onSelect={deeper('type')} />}
-        {selectionAllInitiatives && <SheetItem icon={icon(<Shapes size={18} />)} label="Kind" trailing={more} onSelect={deeper('kind')} />}
+        {selectionAllInitiatives && <SheetItem icon={icon(<Shapes size={18} />)} label="Category" trailing={more} onSelect={deeper('category')} />}
         <SheetItem
           icon={icon(<CalendarClock size={18} />)}
           label="Target start"
@@ -952,6 +1018,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         {/* A card becoming an initiative is its own act, not a retype: the item keeps its id and
             history, and its placement leaves the cards flow for the initiatives section of its
             stage. Offered only where the domain would accept it. */}
+        {canCommit && header('commit', <ArrowUpRight size={13} />, 'Commit to')}
         {canPromote && (
           <button className={ITEM} onClick={() => run(requestPromote)}>
             <span className="shrink-0 text-slate-600">
@@ -967,7 +1034,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         {/* An initiative is not retyped: the type is what makes it one, and the
             initiatives workflow reads it. */}
         {!selectionHasInitiative && header('type', <Tag size={13} />, 'Type')}
-        {selectionAllInitiatives && header('kind', <Shapes size={13} />, 'Kind')}
+        {selectionAllInitiatives && header('category', <Shapes size={13} />, 'Category')}
         {header('start', <CalendarClock size={13} />, 'Target start', single ? only?.targetStartDate ?? '' : '')}
         {header('end', <CalendarClock size={13} />, 'Target end', single ? only?.targetEndDate ?? '' : '')}
         {!allBlocked && header('block', <Ban size={13} />, 'Block…')}

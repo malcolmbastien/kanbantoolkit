@@ -59,7 +59,7 @@ export function sameTimelineFilters(a: TimelineFilters, b: TimelineFilters): boo
     a.boardName === b.boardName &&
     a.priority === b.priority &&
     a.typeId === b.typeId &&
-    a.kindId === b.kindId &&
+    a.categoryId === b.categoryId &&
     a.tagId === b.tagId &&
     a.warningsOnly === b.warningsOnly &&
     a.hideDone === b.hideDone
@@ -114,7 +114,7 @@ function filtersOf(value: unknown): TimelineFilters {
     query: typeof raw.query === 'string' ? raw.query : '',
     ownerId: stringOrNull(raw.ownerId),
     stage:
-      stage === 'backlog' || stage === 'notStarted' || stage === 'inProgress' || stage === 'done'
+      stage === 'backlog' || stage === 'notStarted' || stage === 'committed' || stage === 'inProgress' || stage === 'done'
         ? stage
         : null,
     boardName: stringOrNull(raw.boardName),
@@ -123,7 +123,7 @@ function filtersOf(value: unknown): TimelineFilters {
         ? priority
         : null,
     typeId: stringOrNull(raw.typeId),
-    kindId: stringOrNull(raw.kindId),
+    categoryId: stringOrNull(raw.categoryId ?? raw.kindId),
     tagId: stringOrNull(raw.tagId),
     warningsOnly: raw.warningsOnly === true,
     hideDone: raw.hideDone === true,

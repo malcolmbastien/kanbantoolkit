@@ -62,8 +62,8 @@ describe('importing a Trello board', () => {
     const plan = planImport(parsed, mapping, { types, users, defaultTypeId: 't-story' })
     expect(plan.cards.map((card) => card.title)).toEqual(['First imported card', 'Second card'])
     expect(plan.cards.find((card) => card.title === 'First imported card')?.assigneeIds).toEqual(['u-riley'])
-    expect(plan.lanes.find((lane) => lane.key === 'stage:backlog')).toMatchObject({ orientation: 'columns' })
-    expect(plan.lanes.filter((lane) => lane.parentKey === 'stage:backlog').map((lane) => lane.name)).toEqual(['To Do', 'Later'])
+    expect(plan.lanes.find((lane) => lane.key === 'stage:committed')).toMatchObject({ orientation: 'columns' })
+    expect(plan.lanes.filter((lane) => lane.parentKey === 'stage:committed').map((lane) => lane.name)).toEqual(['To Do', 'Later'])
     expect(plan.tags.map((tag) => tag.name)).toEqual(['bug'])
   })
 
@@ -199,7 +199,7 @@ describe('importing a plain CSV', () => {
     const first = plan.cards.find((card) => card.key === 'K-1')
     const child = plan.cards.find((card) => card.key === 'K-2')
     expect(first).toMatchObject({ laneKey: 'stage:inProgress', typeId: 't-bug', assigneeIds: ['u-riley'], dueDate: '2026-10-10' })
-    expect(child).toMatchObject({ laneKey: 'stage:notStarted', typeId: 't-task', assigneeIds: ['u-maya'], parentKey: 'K-1' })
+    expect(child).toMatchObject({ laneKey: 'stage:committed', typeId: 't-task', assigneeIds: ['u-maya'], parentKey: 'K-1' })
   })
 
   it('infers a destination from a completion date when there is no status column', () => {
@@ -263,8 +263,8 @@ describe('importing a plain CSV', () => {
 
 describe('stage inference', () => {
   it('reads ordinary list names, and leaves the mapping step to correct them', () => {
-    expect(inferStage('Backlog')).toBe('backlog')
-    expect(inferStage('To Do')).toBe('notStarted')
+    expect(inferStage('Backlog')).toBe('committed')
+    expect(inferStage('To Do')).toBe('committed')
     expect(inferStage('In Progress')).toBe('inProgress')
     expect(inferStage('In Review')).toBe('inProgress')
     expect(inferStage('Done')).toBe('done')

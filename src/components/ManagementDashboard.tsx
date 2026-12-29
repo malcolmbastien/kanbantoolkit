@@ -19,18 +19,18 @@ import { PRIORITY_META } from './PriorityBadge'
 import { rollupOf, type Graph, type Rollup } from '@/domain/derive'
 import { buildBoardModel } from '@/domain/boardModel'
 import { indexBoards } from '@/domain/lookups'
-import { boardInitiatives, initiativeTypeById, isAggregating, isPortfolio, linkedBoardIdsOf, portfolioInitiatives } from '@/domain/board'
+import { boardInitiatives, initiativeCategoryById, isAggregating, isPortfolio, linkedBoardIdsOf, portfolioInitiatives } from '@/domain/board'
 import { ATTENTION_TILES, boardAttention, linkedBoardAttention, type AttentionKey } from '@/domain/attention'
 import { HEALTH_META, initiativeHealth, type HealthFlagInfo } from '@/domain/health'
-import { STAGE_LABELS, subtreeIds, topLevelLanes } from '@/domain/lanes'
+import { effectiveStage, rootLane, STAGE_LABELS, subtreeIds, topLevelLanes } from '@/domain/lanes'
 import { laneAges, medianOf, STALE_AFTER_DAYS } from '@/domain/filters'
 import { BAND_ACCENT, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_COLOR, stageChip } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { usePhone } from '@/lib/viewport'
 import { RowList, RowListItem } from './RowList'
-import type { Item, Stage } from '@/domain/types'
-import { cardsFlows } from '@/domain/flows'
+import type { BoardFlow, Item, Stage } from '@/domain/types'
+import { cardsFlows, discoveryFlow } from '@/domain/flows'
 import { dueLabel, dueState, dueWhy } from '@/domain/due'
 
 /** The promise's voice in the Dates column: a passed day is rose, the coming week amber. */
@@ -93,6 +93,14 @@ function formatDate(iso?: string): string {
   return d ? d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
 }
 
+/** A flow group's grid: one cell per column, with no filler cell left showing the gap ground. */
+function columnGridClass(columns: number): string {
+  if (columns <= 1) return 'grid-cols-1'
+  if (columns === 2) return 'grid-cols-2'
+  if (columns === 3) return 'grid-cols-1 sm:grid-cols-3'
+  return 'grid-cols-2 sm:grid-cols-4'
+}
+
 /**
  * A summary dashboard for a board: its initiatives with their rolled-up work progress,
  * target date, computed status, and an indicator of any blocked work down the chain.
@@ -129,23 +137,42 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
   // empty cards flow on those boards, so the presence of a flow is not the answer — the board's
   // type is. A team board's empty columns are a real reading.
   const makesCards = !isAggregating(board)
-  // The cards workflow's columns, each reading how long its work has sat still — derived
-  // from the placements' lane stamps, never stored, never acting on anything.
+  // The board's flows, each reading how long its work has sat still — derived from the
+  // placements' lane stamps, never stored, never acting on anything. Discovery options are read
+  // here as their own shape; the rest of the dashboard stays delivery-only.
   const flowColumns = useMemo(() => {
     if (!makesCards) return []
-    const done = new Set(items.filter((i) => i.archived).map((i) => i.id))
-    const boardPlacements = placements.filter((p) => p.boardId === boardId && !done.has(p.itemId))
-    // One group per cards flow: "Backlog" is only half an answer when a board carries several, and a
-    // dashboard that read only the first would hide the rest of the board's work.
-    return cardsFlows(flows, boardId).map((flow) => ({
-      flow,
-      columns: topLevelLanes(lanes, flow.id).map((c) => {
+    const archived = new Set(items.filter((i) => i.archived).map((i) => i.id))
+    const boardPlacements = placements.filter((p) => p.boardId === boardId && !archived.has(p.itemId))
+    const boardFlows = [discoveryFlow(flows, boardId), ...cardsFlows(flows, boardId)].filter(
+      (flow): flow is BoardFlow => Boolean(flow),
+    )
+    // One group per flow: a flow's columns are its own, and a dashboard that read only one flow
+    // would hide the rest of the board's work.
+    return boardFlows.map((flow) => {
+      const columns = topLevelLanes(lanes, flow.id).map((c) => {
         const ids = new Set(subtreeIds(lanes, c.id))
-        const cards = boardPlacements.filter((p) => ids.has(p.laneId)).length
+        const count = boardPlacements.filter((p) => ids.has(p.laneId)).length
         const ages = laneAges(lanes, boardPlacements, c.id)
-        return { lane: c, cards, oldest: ages.length ? Math.max(...ages) : undefined, median: medianOf(ages) }
-      }),
-    }))
+        return {
+          lane: c,
+          stage: effectiveStage(lanes, c.id) ?? 'inProgress',
+          cards: count,
+          oldest: ages.length ? Math.max(...ages) : undefined,
+          median: medianOf(ages),
+        }
+      })
+      const root = rootLane(lanes, flow.id)
+      const ages = root ? laneAges(lanes, boardPlacements, root.id) : []
+      const ready = columns.find((column) => column.stage === 'readyToCommit')?.cards ?? 0
+      return {
+        flow,
+        columns,
+        options: flow.kind === 'discovery' ? columns.reduce((sum, column) => sum + column.cards, 0) : 0,
+        ready,
+        oldest: ages.length ? Math.max(...ages) : undefined,
+      }
+    })
   }, [boardId, flows, items, lanes, makesCards, placements])
   const band = board?.band ?? 'team'
   // A team dashboard's section headers stand on their own: the explanatory line under Time in
@@ -217,8 +244,18 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
       .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry && !entry.archived))
       .map((linked) => {
         const population = boardInitiatives(graph, linked.id, issueTypes)
-        const counts = { total: population.length, backlog: 0, notStarted: 0, inProgress: 0, done: 0 }
-        for (const item of population) counts[rollupOf(item.id, graph).bucket] += 1
+        const counts = {
+          total: population.length,
+          committed: 0,
+          inProgress: 0,
+          done: 0,
+        }
+        for (const item of population) {
+          const bucket = rollupOf(item.id, graph).bucket
+          if (bucket === 'done') counts.done += 1
+          else if (bucket === 'inProgress') counts.inProgress += 1
+          else counts.committed += 1
+        }
         return { board: linked, counts, open: counts.total - counts.done }
       })
   }, [board, boardIndex, boards, graph, issueTypes])
@@ -397,7 +434,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
               {!filtersInitiatives && phone && (
                 <RowList label={linkedAttention ? 'Initiatives to review' : 'Items to review'}>
                   {visibleRows.map(({ item, boardId: rowBoardId, status, stage: rowStage, ageDays: age, signals }) => {
-                    const kind = initiativeTypeById(boards, item.initiativeTypeId)
+                    const category = initiativeCategoryById(boards, item.initiativeCategoryId)
                     const priority = item.priority ? PRIORITY_META[item.priority] : undefined
                     const rowBoardName = linkedAttention && rowBoardId ? boardIndex.get(rowBoardId)?.name : undefined
                     const where = rowBoardName ?? board?.name ?? 'the board'
@@ -420,13 +457,13 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                             ) : (
                               <span>{status}</span>
                             )}
-                            {kind && (
+                            {category && (
                               <span
-                                data-attention-kind={kind.id}
+                                data-attention-category={category.id}
                                 className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
-                                style={{ backgroundColor: kind.color, color: '#fff' }}
+                                style={{ backgroundColor: category.color, color: '#fff' }}
                               >
-                                {kind.name}
+                                {category.name}
                               </span>
                             )}
                             {priority && <span data-priority={item.priority}>{priority.label} priority</span>}
@@ -476,7 +513,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                 </thead>
                 <tbody>
                   {visibleRows.map(({ item, boardId: rowBoardId, status, stage: rowStage, ageDays: age, signals }) => {
-                    const kind = initiativeTypeById(boards, item.initiativeTypeId)
+                    const category = initiativeCategoryById(boards, item.initiativeCategoryId)
                     const priority = item.priority ? PRIORITY_META[item.priority] : undefined
                     const PriorityIcon = priority?.icon
                     const rowBoard = linkedAttention && rowBoardId ? boardIndex.get(rowBoardId) : undefined
@@ -493,14 +530,14 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                         )}
                       >
                         <td className="max-w-[320px] px-4 py-2">
-                          {kind && (
+                          {category && (
                             <div className="flex items-center gap-1.5">
                               <span
-                                data-attention-kind={kind.id}
+                                data-attention-category={category.id}
                                 className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
-                                style={{ backgroundColor: kind.color, color: '#fff' }}
+                                style={{ backgroundColor: category.color, color: '#fff' }}
                               >
-                                {kind.name}
+                                {category.name}
                               </span>
                             </div>
                           )}
@@ -631,10 +668,10 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
           </div>
         </div>
 
-        {/* Time in column — the board's high-level shape: how many cards sit in each column,
-            and how long they have been there. Laid out as the board itself: four cells, left to
-            right, one per typed column. The count leads; the oldest age still speaks at the same
-            staleness threshold the card's own aging cue does. */}
+        {/* Time in column — the board's high-level shape: how many options and cards sit in each
+            column, and how long they have been there. Laid out as the board itself: one cell per
+            top-level column, filling the row. The count leads; the oldest age still speaks at the
+            same staleness threshold the card's own aging cue does. */}
         {makesCards ? (
         <section className="mb-4">
           <div className="mb-2 flex flex-wrap items-end gap-x-4 gap-y-1">
@@ -646,32 +683,68 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
 
           {flowColumns.length === 0 ? (
             <div className="rounded-lg border border-slate-300 bg-surface px-4 py-3 text-meta text-slate-600 shadow-sm">
-              This board has no cards flow.
+              This board has no flows to read.
             </div>
           ) : (
-            flowColumns.map(({ flow, columns }) => (
-              <div key={flow.id} className="mb-3 last:mb-0">
-                <h3 className="mb-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">{flow.name}</h3>
+            flowColumns.map(({ flow, columns, options, ready, oldest: flowOldest }) => {
+              const discovery = flow.kind === 'discovery'
+              const noun = discovery ? 'option' : 'card'
+              const staleFlow = flowOldest !== undefined && flowOldest >= STALE_AFTER_DAYS
+              return (
+              <div key={flow.id} data-column-flow={flow.id} className="mb-3 last:mb-0">
+                <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                  <h3 className="text-meta font-bold uppercase tracking-wide text-slate-600">{flow.name}</h3>
+                  {discovery && (
+                    <span
+                      data-discovery-summary
+                      className="flex flex-wrap items-baseline gap-x-1.5 text-micro text-slate-600"
+                    >
+                      <span>
+                        <strong className="font-semibold tabular-nums text-slate-800">{options}</strong> open{' '}
+                        {options === 1 ? 'option' : 'options'}
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span>
+                        <strong
+                          className={cn(
+                            'font-semibold tabular-nums',
+                            ready > 0 ? 'text-amber-800' : 'text-slate-800',
+                          )}
+                        >
+                          {ready}
+                        </strong>{' '}
+                        ready to commit
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span className={cn(staleFlow && 'font-semibold text-amber-700')}>
+                        oldest {daysLabel(flowOldest)}
+                      </span>
+                    </span>
+                  )}
+                </div>
                 {columns.length === 0 ? (
                   <div className="rounded-lg border border-slate-300 bg-surface px-4 py-3 text-meta text-slate-600 shadow-sm">
                     This flow has no columns yet.
                   </div>
                 ) : (
                   <div className="overflow-hidden rounded-lg border border-slate-300 shadow-sm">
-                    <div className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-4">
-                      {columns.map(({ lane, cards, oldest, median }) => {
-                        const stage = lane.stage ?? 'inProgress'
+                    <div
+                      data-column-grid={flow.id}
+                      className={cn('grid gap-px bg-slate-200', columnGridClass(columns.length))}
+                    >
+                      {columns.map(({ lane, stage, cards, oldest, median }) => {
                         const name = lane.name || STAGE_LABELS[stage]
                         const stale = oldest !== undefined && oldest >= STALE_AFTER_DAYS
+                        const unit = cards === 1 ? noun : `${noun}s`
                         return (
-                          <div key={lane.id} className="bg-surface px-4 py-2.5">
+                          <div key={lane.id} data-column-cell={`${flow.id}:${stage}`} className="bg-surface px-4 py-2.5">
                             <span className="flex items-center gap-1.5 text-meta text-slate-600">
                               <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: STAGE_COLOR[stage] }} />
                               <span className="truncate">{name}</span>
                             </span>
                             <div
                               className="mt-0.5 flex items-baseline gap-1.5"
-                              title={`${cards} card${cards === 1 ? '' : 's'} in ${name}`}
+                              title={`${cards} ${unit} in ${name}`}
                             >
                               <span
                                 className={cn(
@@ -681,14 +754,14 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                               >
                                 {cards}
                               </span>
-                              <span className="text-micro text-slate-500">cards</span>
+                              <span className="text-micro text-slate-500">{noun}s</span>
                             </div>
-                            <div className="mt-1 flex items-center gap-1.5 text-micro text-slate-600">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-micro text-slate-600">
                               <span
                                 className={cn(stale && 'font-semibold text-amber-700')}
                                 title={
                                   stale
-                                    ? 'A card has been in this column past the stale threshold'
+                                    ? `A ${noun} has been in this column past the stale threshold`
                                     : undefined
                                 }
                               >
@@ -704,7 +777,8 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                   </div>
                 )}
               </div>
-            ))
+              )
+            })
           )}
 
         </section>
@@ -736,9 +810,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                     <span aria-hidden>·</span>
                     <span>{counts.inProgress} active</span>
                     <span aria-hidden>·</span>
-                    <span>{counts.notStarted} not started</span>
-                    <span aria-hidden>·</span>
-                    <span>{counts.backlog} backlog</span>
+                    <span>{counts.committed} committed</span>
                   </div>
                 </button>
               ))}
@@ -770,7 +842,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
           {phone ? (
             <RowList label="Initiatives">
               {visibleInitiatives.map(({ item, roll, due, childInits, health }) => {
-                const kind = initiativeTypeById(boards, item.initiativeTypeId)
+                const category = initiativeCategoryById(boards, item.initiativeCategoryId)
                 const bucket = roll.bucket as Stage
                 return (
                   <RowListItem
@@ -796,13 +868,13 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                         >
                           {HEALTH_META[health.level].label}
                         </span>
-                        {kind && (
+                        {category && (
                           <span
-                            data-initiative-kind={kind.id}
+                            data-initiative-category={category.id}
                             className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
-                            style={{ backgroundColor: kind.color, color: '#fff' }}
+                            style={{ backgroundColor: category.color, color: '#fff' }}
                           >
-                            {kind.name}
+                            {category.name}
                           </span>
                         )}
                         {childInits > 0 && <span>{childInitiativesLabel(childInits)}</span>}
@@ -857,7 +929,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
             </thead>
             <tbody>
               {visibleInitiatives.map(({ item, roll, due, childInits, health }) => {
-                const kind = initiativeTypeById(boards, item.initiativeTypeId)
+                const category = initiativeCategoryById(boards, item.initiativeCategoryId)
                 const bucket = roll.bucket as Stage
                 return (
                   <tr
@@ -870,14 +942,14 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                     )}
                   >
                     <td className="max-w-[280px] px-4 py-2.5 align-top">
-                      {kind && (
+                      {category && (
                         <div className="flex items-center gap-1.5">
                           <span
-                            data-initiative-kind={kind.id}
+                            data-initiative-category={category.id}
                             className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
-                            style={{ backgroundColor: kind.color, color: '#fff' }}
+                            style={{ backgroundColor: category.color, color: '#fff' }}
                           >
-                            {kind.name}
+                            {category.name}
                           </span>
                         </div>
                       )}

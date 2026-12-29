@@ -19,8 +19,8 @@ import {
   TIMELINE_COLUMN_LABELS,
   TIMELINE_COLUMNS,
   TIMELINE_GROUPINGS,
+  TIMELINE_NO_CATEGORY,
   TIMELINE_GROUPING_LABELS,
-  TIMELINE_NO_KIND,
   TIMELINE_SORTS,
   TIMELINE_SORT_LABELS,
   timelineEntryCount,
@@ -277,7 +277,7 @@ function TimelineLabelRow({
     shown,
     row.entry.boardName,
     STAGE_LABELS[row.entry.bucket],
-    row.entry.typeName ?? row.entry.kindName,
+    row.entry.typeName ?? row.entry.categoryName,
     who,
     rollupTitle,
   ]
@@ -339,8 +339,8 @@ function TimelineLabelRow({
 
   if (row.header) {
     const expandable = Boolean(group && group.below > 0)
-    const headerKind =
-      showType && !synthetic && row.entry.itemKind === 'initiative' ? row.entry.kindName ?? '' : ''
+    const headerType =
+      showType && !synthetic && row.entry.itemKind === 'initiative' ? row.entry.categoryName ?? '' : ''
     const datedBelow = group ? group.below - group.undated : 0
     const archivedBelow = group?.archived ?? 0
     const workSegments = group
@@ -436,26 +436,26 @@ function TimelineLabelRow({
                     {dateError}
                   </span>
                 ) : (
-                  (showStatus || headerKind || workSegments.length > 0 || early || boardName) && (
+                  (showStatus || headerType || workSegments.length > 0 || early || boardName) && (
                     <span className="flex min-w-0 items-center gap-1 text-micro leading-tight text-slate-500">
                       <span className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
                         {showStatus && <span className="shrink-0">{STAGE_LABELS[row.entry.bucket]}</span>}
-                        {headerKind && (
+                        {headerType && (
                           <>
                             {showStatus && <span aria-hidden>·</span>}
-                            <span data-timeline-label-kind className="shrink-0">{headerKind}</span>
+                            <span data-timeline-label-category className="shrink-0">{headerType}</span>
                           </>
                         )}
                         {boardName && (
                           <>
-                            {(showStatus || headerKind) && <span aria-hidden>·</span>}
+                            {(showStatus || headerType) && <span aria-hidden>·</span>}
                             <span className="truncate">{boardName}</span>
                           </>
                         )}
                         {workSegments.length > 0 ? (
                           workSegments.map((segment, index) => (
                             <span key={segment.key} className="inline-flex shrink-0 items-center gap-1">
-                              {(showStatus || headerKind || boardName || index > 0) && <span aria-hidden>·</span>}
+                              {(showStatus || headerType || boardName || index > 0) && <span aria-hidden>·</span>}
                               {segment.action ? (
                                 <button
                                   type="button"
@@ -472,7 +472,7 @@ function TimelineLabelRow({
                             </span>
                           ))
                         ) : (
-                          !showStatus && !headerKind && !boardName && <span>No work below</span>
+                          !showStatus && !headerType && !boardName && <span>No work below</span>
                         )}
                       </span>
                       {early && <span className="shrink-0 font-medium text-amber-700">due before target</span>}
@@ -489,7 +489,7 @@ function TimelineLabelRow({
   const indent = row.groupId ? 30 + row.depth * TREE_STEP : 8 + Math.min(row.depth, 5) * 10
   const fragmentNotes = [
     showStatus ? STAGE_LABELS[row.entry.bucket] : '',
-    showType ? (row.entry.itemKind === 'initiative' ? row.entry.kindName : row.entry.typeName) ?? '' : '',
+    showType ? (row.entry.itemKind === 'initiative' ? row.entry.categoryName : row.entry.typeName) ?? '' : '',
     boardName,
     showOwner ? who : '',
   ].filter(Boolean)
@@ -809,7 +809,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
       const window = childWindows.get(entry.id)
       return window ? { ...entry, rollupStartDate: window.start, rollupEndDate: window.end } : entry
     }
-    const raw = timelineGroupsFor(graph, boards, issueTypes, initiatives, (id) => model.rollup.get(id)?.bucket ?? 'backlog').map(
+    const raw = timelineGroupsFor(graph, boards, issueTypes, initiatives, (id) => model.rollup.get(id)?.bucket ?? 'committed').map(
       (group) => ({ ...group, root: withWindow(group.root), children: group.children.map(withWindow) }),
     )
     const now = Date.now()
@@ -953,14 +953,14 @@ export function TimelineView({ boardId }: { boardId: string }) {
       .filter((type) => type.id !== reserved)
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [issueTypes])
-  const kindFilterOptions = useMemo(() => {
-    const kinds = new Map<string, string>()
+  const categoryFilterOptions = useMemo(() => {
+    const categories = new Map<string, string>()
     for (const candidate of boards) {
-      for (const kind of candidate.initiativeTypes ?? []) {
-        if (!kinds.has(kind.id)) kinds.set(kind.id, kind.name)
+      for (const category of candidate.initiativeCategories ?? []) {
+        if (!categories.has(category.id)) categories.set(category.id, category.name)
       }
     }
-    return [...kinds.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+    return [...categories.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
   }, [boards])
   const tagFilterOptions = useMemo(() => {
     const tags = new Map<string, string>()
@@ -978,7 +978,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const facets = useMemo(() => timelineFacetCounts(groups, filters), [groups, filters])
   const colourLegend = useMemo(() => {
     if (colourBy === 'stage') {
-      return (['backlog', 'notStarted', 'inProgress', 'done'] as const).map((stage) => ({
+      return (['committed', 'inProgress', 'done'] as const).map((stage) => ({
         key: stage,
         label: STAGE_LABELS[stage],
         ...STAGE_BAR[stage],
@@ -1245,7 +1245,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
       return {
         title: row.entry.title,
         boardName: row.entry.boardName,
-        typeName: row.entry.typeName,
+        typeName: row.entry.itemKind === 'initiative' ? row.entry.categoryName : row.entry.typeName,
         status: STAGE_LABELS[row.entry.bucket],
         owners: people.map((person) => person.name).join('; '),
         targetStartDate: item?.targetStartDate ?? row.entry.targetStartDate,
@@ -1279,7 +1279,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
       ...(filters.stage ? { timelineStage: filters.stage } : {}),
       ...(filters.priority ? { timelinePriority: filters.priority } : {}),
       ...(filters.typeId ? { timelineTypeId: filters.typeId } : {}),
-      ...(filters.kindId ? { timelineKindId: filters.kindId } : {}),
       ...(filters.tagId ? { timelineTagId: filters.tagId } : {}),
       ...(filters.warningsOnly ? { timelineWarningsOnly: true } : {}),
       ...(filters.hideDone ? { timelineHideDone: true } : {}),
@@ -1789,7 +1788,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
                   className="tap rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
                 >
                   <option value="">All stages ({Object.values(facets.stage).reduce((sum, count) => sum + count, 0)})</option>
-                  {(['backlog', 'notStarted', 'inProgress', 'done'] as const).map((stage) => (
+                  {(['committed', 'inProgress', 'done'] as const).map((stage) => (
                     <option key={stage} value={stage}>{STAGE_LABELS[stage]} ({facets.stage[stage] ?? 0})</option>
                   ))}
                 </select>
@@ -1829,24 +1828,24 @@ export function TimelineView({ boardId }: { boardId: string }) {
                 </select>
               </label>
               <label className="flex min-w-0 flex-col gap-0.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
-                Initiative kind
+                Initiative category
                 <select
-                  data-timeline-filter-kind
-                  aria-label="Filter timeline by initiative kind"
-                  value={filters.kindId ?? ''}
-                  onChange={(event) => patchFilters({ kindId: event.target.value || null })}
+                  data-timeline-filter-category
+                  aria-label="Filter timeline by initiative category"
+                  value={filters.categoryId ?? ''}
+                  onChange={(event) => patchFilters({ categoryId: event.target.value || null })}
                   className="tap rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta font-normal normal-case tracking-normal text-slate-700"
                 >
                   <option value="">
-                    All initiative kinds ({Object.values(facets.kind).reduce((sum, count) => sum + count, 0)})
+                    All initiative categories ({Object.values(facets.category).reduce((sum, count) => sum + count, 0)})
                   </option>
-                  {kindFilterOptions.map((kind) => (
-                    <option key={kind.id} value={kind.id}>
-                      {kind.name} ({facets.kind[kind.id] ?? 0})
+                  {categoryFilterOptions.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name} ({facets.category[category.id] ?? 0})
                     </option>
                   ))}
-                  <option value={TIMELINE_NO_KIND}>
-                    No kind ({facets.kind[TIMELINE_NO_KIND] ?? 0})
+                  <option value={TIMELINE_NO_CATEGORY}>
+                    No category ({facets.category[TIMELINE_NO_CATEGORY] ?? 0})
                   </option>
                 </select>
               </label>

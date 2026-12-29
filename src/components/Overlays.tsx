@@ -10,6 +10,7 @@ import { SHORTCUTS_EVENT } from '@/lib/shortcutDialog'
  */
 const ApprovalPrompt = lazy(() => import('./ApprovalPrompt').then((m) => ({ default: m.ApprovalPrompt })))
 const CardMenu = lazy(() => import('./CardMenu').then((m) => ({ default: m.CardMenu })))
+const CommitPicker = lazy(() => import('./CommitPicker').then((m) => ({ default: m.CommitPicker })))
 const ShortcutsSheet = lazy(() => import('./ShortcutsSheet').then((m) => ({ default: m.ShortcutsSheet })))
 
 /**
@@ -38,6 +39,7 @@ const APPROVAL_CODE = (() => {
 export function Overlays() {
   const cardMenu = useStore((s) => s.cardMenu)
   const closeCardMenu = useStore((s) => s.closeCardMenu)
+  const commitPick = useStore((s) => s.commitPick)
   const multiSelect = useStore((s) => s.multiSelect)
   const parentPickId = useStore((s) => s.parentPickId)
   const cancelParentPick = useStore((s) => s.cancelParentPick)
@@ -128,6 +130,11 @@ export function Overlays() {
             boardId={cardMenu.boardId}
             onClose={closeCardMenu}
           />
+        </Suspense>
+      )}
+      {commitPick && (
+        <Suspense fallback={null}>
+          <CommitPicker />
         </Suspense>
       )}
       {/* The keyboard's reference: mounted here with the other floating surfaces, and opened by

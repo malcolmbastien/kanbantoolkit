@@ -29,11 +29,14 @@ const DIST = 'dist'
  * saved views — added its URL codec and store fields to the eager shell, taking it to 231.2 KB.
  * Phase 2's validated schedule seam (`timelineSchedule.ts` in the eager store, with its presence
  * and role read) and the timeline's scheduling lenses took it to 232.5 KB; warning references for
- * named items in attention/health took it to 233.1 KB, so the ceiling is 234 KB — room for gzip
- * variance while still catching a regression from a new eager import. A raise belongs in this
- * comment with the reason, so the budget is a decision rather than drift.
+ * named items in attention/health took it to 233.1 KB. The board-owned discovery flow — its view
+ * routing, eager store commitment action and delivery-only readings — took it to 238.3 KB, so the
+ * ceiling is 239 KB — room for gzip variance while still catching a regression from a new eager
+ * import. Restoring the board-owned initiative category vocabulary — its labels, icons, filters and
+ * persisted migration helpers in the eager shell — took it to 239.1 KB, so the ceiling is 240 KB.
+ * A raise belongs in this comment with the reason, so the budget is a decision rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 234)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 240)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

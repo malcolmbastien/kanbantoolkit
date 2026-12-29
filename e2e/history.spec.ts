@@ -30,7 +30,7 @@ test('a browser that never held the history still reads it', async ({ browser })
   const author = await browser.newContext()
   const writer = await author.newPage()
   await openInstanceBoard(writer, ORIGIN, BOARD, ADA)
-  await addCardTo(writer, 'Backlog')
+  await addCardTo(writer, 'Committed')
 
   const card = writer.locator('[data-workflow="cards"] [data-card-id]').first()
   await expect(card).toBeVisible()
@@ -76,8 +76,19 @@ test('a browser that never held the history still reads it', async ({ browser })
   await writer.keyboard.press('Enter')
   await expect(laneRegion(writer, 'Done').locator(`[data-card-id="${cardId}"]`)).toBeVisible()
 
-  // Both writes reached the instance before the second browser asks.
+  // Both writes reached the instance before the second browser asks. The board design travels on
+  // its own debounced write, so wait for the placement too: otherwise the second browser can read
+  // an empty workspace before the board has landed.
   await expect.poll(logKinds).toEqual(expect.arrayContaining(['noted', 'moved']))
+  const placementSaved = async () => {
+    const workspace = (await (await writer.request.get(`${ORIGIN}/api/workspace`)).json()) as {
+      boards?: Array<{ id: string; name: string }>
+      placements?: Array<{ itemId: string; boardId: string }>
+    }
+    const board = workspace.boards?.find((entry) => entry.name === BOARD)
+    return Boolean(board && workspace.placements?.some((p) => p.boardId === board.id && p.itemId === cardId))
+  }
+  await expect.poll(placementSaved, { timeout: 20_000 }).toBe(true)
 
   // ---- A second browser, with nothing of its own, signs in and reads the same card. ----
   const reader = await browser.newContext()

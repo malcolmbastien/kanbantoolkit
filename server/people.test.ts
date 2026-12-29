@@ -109,12 +109,15 @@ describe('the migration from one role column to two axes', () => {
     // ...and each card's last-updated stamp, added by migration 69 and filled from its history.
     const withoutUpdateStamp = (rows: Array<Record<string, unknown>>) =>
       rows.map(({ updated_at: _updated, ...rest }) => rest)
+    // ...and the initiative kind column migration 72 renamed to initiative_category_id.
+    const withoutInitiativeKind = (rows: Array<Record<string, unknown>>) =>
+      rows.map(({ initiative_type_id: _kind, ...rest }) => ({ ...rest, initiative_category_id: null }))
 
     expect(
       withoutUpdateStamp(
         withoutMarks(withoutLink(withoutDue(withoutDisposition(withoutCreator(unscoped(await db.all('SELECT * FROM items'))))))),
       ),
-    ).toEqual(withoutEstimate(withoutUpdateStamp(before)))
+    ).toEqual(withoutInitiativeKind(withoutEstimate(withoutUpdateStamp(before))))
     expect(withoutBoardLinks(unscoped(await db.all('SELECT * FROM boards')))).toEqual(withoutBoardLinks(boardsBefore))
     expect(unscoped(await db.all('SELECT * FROM placements'))).toEqual(placementsBefore)
     expect(before[0]).toMatchObject({ title: 'A card', rev: 3 })

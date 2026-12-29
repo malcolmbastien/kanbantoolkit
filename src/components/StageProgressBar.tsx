@@ -7,10 +7,11 @@ import type { Stage } from '@/domain/types'
  * The stage distribution of an initiative's leaves, as one bar.
  *
  * A single fill answered "how much is done" and threw the rest away. This bar keeps the whole
- * answer: the shares of Done, In Progress, Not Started and Backlog, in the order a reader moves
- * through the work. Discarded work is not in the counts at all — it was thrown away, so it is not
- * a status of the plan — and the same rollup that computes the percentage supplies every segment,
- * so the bar and the number cannot disagree.
+ * answer: the shares of Done, In Progress and Committed, in the order a reader moves through the
+ * work. Discovery work is outside delivery progress; a legacy fixture's old Backlog leaves still
+ * draw as a fourth quiet segment. Discarded work is not in the counts at all — it was thrown away,
+ * so it is not a status of the plan — and the same rollup that computes the percentage supplies
+ * every segment, so the bar and the number cannot disagree.
  *
  * The colour is never the only meaning: the bar carries a title and an accessible label naming
  * every count, and every surface that draws it has the percentage and the numbers beside it.
@@ -18,8 +19,10 @@ import type { Stage } from '@/domain/types'
 export interface StageCounts {
   /** Leaves that count toward progress. Discarded leaves are already out of this total. */
   total: number
-  backlog: number
-  notStarted: number
+  /** Committed delivery leaves not yet started. */
+  committed: number
+  /** Legacy Backlog leaves still present in an old fixture. */
+  backlog?: number
   inProgress: number
   done: number
 }
@@ -28,34 +31,35 @@ export interface StageCounts {
 export function stageCountsOf(roll: {
   total: number
   uncommitted: number
-  notStarted: number
+  committed?: number
+  notStarted?: number
   inProgress: number
   done: number
 }): StageCounts {
   return {
     total: roll.total,
-    backlog: roll.uncommitted,
-    notStarted: roll.notStarted,
+    committed: roll.committed ?? roll.notStarted ?? 0,
+    ...(roll.uncommitted > 0 ? { backlog: roll.uncommitted } : {}),
     inProgress: roll.inProgress,
     done: roll.done,
   }
 }
 
 /**
- * Done first, then the work under way, then what has not begun. Backlog is the quiet tail rather
- * than another strong colour, so the eye reads how much is finished before it reads how much is
- * planned. The four colours are the stacked-chart palette the Cumulative Flow diagram uses, so a
- * stage reads the same in a progress bar and in the Flow view.
+ * Done first, then the work under way, then what has not begun. The colours are the stacked-chart
+ * palette the Cumulative Flow diagram uses, so a stage reads the same in a progress bar and in
+ * the Flow view.
  */
-const SEGMENTS: Array<{ stage: Stage; color: string }> = [
+type ProgressStage = 'backlog' | 'notStarted' | 'committed' | 'inProgress' | 'done'
+const SEGMENTS: Array<{ stage: ProgressStage; color: string }> = [
   { stage: 'done', color: STAGE_STACK.done },
   { stage: 'inProgress', color: STAGE_STACK.inProgress },
-  { stage: 'notStarted', color: STAGE_STACK.notStarted },
+  { stage: 'committed', color: STAGE_STACK.committed },
   { stage: 'backlog', color: STAGE_STACK.backlog },
 ]
 
-/** The order the bar and the initiative pips read in: delivered, under way, not begun, backlog. */
-export const PROGRESS_STAGE_ORDER: Stage[] = SEGMENTS.map((segment) => segment.stage)
+/** The order the bar and the initiative pips read in: delivered, under way, committed, legacy. */
+export const PROGRESS_STAGE_ORDER: Stage[] = ['done', 'inProgress', 'committed', 'notStarted', 'backlog']
 
 export function StageProgressBar({
   counts,
@@ -69,8 +73,14 @@ export function StageProgressBar({
   height?: string
 }) {
   if (counts.total <= 0) return null
-  const parts = SEGMENTS.filter((segment) => counts[segment.stage] > 0)
-  const summary = SEGMENTS.map((segment) => `${counts[segment.stage]} ${STAGE_LABELS[segment.stage].toLowerCase()}`).join(', ')
+  const segments = SEGMENTS.filter((segment) => segment.stage !== 'backlog' || (counts.backlog ?? 0) > 0)
+  const countOf = (stage: ProgressStage): number => {
+    if (stage === 'backlog') return counts.backlog ?? 0
+    if (stage === 'notStarted') return 0
+    return stage === 'committed' ? counts.committed : counts[stage]
+  }
+  const parts = segments.filter((segment) => countOf(segment.stage) > 0)
+  const summary = segments.map((segment) => `${countOf(segment.stage)} ${STAGE_LABELS[segment.stage].toLowerCase()}`).join(', ')
   const noun = counts.total === 1 ? 'item' : 'items'
   return (
     <div
@@ -84,7 +94,7 @@ export function StageProgressBar({
         <span
           key={segment.stage}
           data-stage-segment={segment.stage}
-          style={{ width: `${(counts[segment.stage] / counts.total) * 100}%`, backgroundColor: segment.color }}
+          style={{ width: `${(countOf(segment.stage) / counts.total) * 100}%`, backgroundColor: segment.color }}
           className="h-full shrink-0 transition-all"
         />
       ))}

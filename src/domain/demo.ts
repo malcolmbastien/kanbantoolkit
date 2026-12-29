@@ -91,13 +91,17 @@ export interface SupportLanes {
 
 export interface WorkflowLanes {
   r: Lane
+  /** Legacy handle kept for seed/fixture call sites; now the Committed delivery column. */
   backlog: Lane
+  /** Legacy handle; now the Committed delivery column. */
   ns: Lane
+  committed: Lane
   ip: Lane
   done: Lane
   dev: Lane
   test?: Lane
-  init: { r: Lane; backlog: Lane; ns: Lane; ip: Lane; done: Lane }
+  disc?: { r: Lane; ideas: Lane; explore: Lane; ready: Lane; flow: BoardFlow }
+  init: { r: Lane; backlog: Lane; ns: Lane; committed: Lane; ip: Lane; done: Lane }
   /**
    * Team Atlas carries a second cards flow — a support queue beside the team's own — so the demo
    * shows a board with two trees rather than only ever one.
@@ -470,6 +474,33 @@ const TEMPLATE_DRAFTS: TemplateDraft[] = [
   },
 ]
 
+function deliveryTemplateLanes(lanes: TemplateDraft['lanes']): TemplateDraft['lanes'] {
+  // Templates describe delivery cards flows only. Legacy Backlog roots (and their cells) are
+  // dropped; Not Started becomes Committed while In Progress and Done keep their meaning.
+  const dropped = new Set<string>()
+  const collect = (key: string) => {
+    dropped.add(key)
+    for (const child of lanes.filter((lane) => lane.parentKey === key)) collect(child.key)
+  }
+  for (const lane of lanes) if (lane.parentKey === null && lane.stage === 'backlog') collect(lane.key)
+  const kept = lanes.filter((lane) => !dropped.has(lane.key))
+  const remap = (stage: TemplateLane['stage']): TemplateLane['stage'] => {
+    if (stage === 'notStarted') return 'committed'
+    if (stage === 'backlog' || stage === 'ideas' || stage === 'explore' || stage === 'readyToCommit') return undefined
+    return stage
+  }
+  const top = kept.filter((lane) => lane.parentKey === null).sort((a, b) => a.order - b.order)
+  const orderOf = new Map(top.map((lane, i) => [lane.key, i] as const))
+  return kept.map((lane) => ({
+    ...lane,
+    ...(lane.parentKey === null
+      ? { order: orderOf.get(lane.key) ?? lane.order, stage: remap(lane.stage) }
+      : lane.stage
+        ? { stage: remap(lane.stage) }
+        : {}),
+  }))
+}
+
 export const BUILT_IN_TEMPLATES: BoardTemplate[] = TEMPLATE_DRAFTS.map(({ flows, lanes, ...template }) => {
   // A program has no cards of its own, so its template is the initiatives flow and nothing else;
   // a team template starts from its cards flow(s). Every template gains the initiatives flow the
@@ -478,7 +509,7 @@ export const BUILT_IN_TEMPLATES: BoardTemplate[] = TEMPLATE_DRAFTS.map(({ flows,
   return withInitiatives({
     ...template,
     flows: actual,
-    lanes: lanes.map((lane) => ({ ...lane, flowKey: lane.flowKey ?? actual[0]?.key ?? 'i' })),
+    lanes: deliveryTemplateLanes(lanes).map((lane) => ({ ...lane, flowKey: lane.flowKey ?? actual[0]?.key ?? 'i' })),
   })
 })
 
@@ -532,11 +563,12 @@ const root = (boardId: string, flowId: string) => lane(boardId, '', null, 0, flo
 /** The standard four typed columns, one cell each — where any flow starts. */
 function columns(boardId: string, flowId: string) {
   const r = root(boardId, flowId)
-  const backlog = lane(boardId, 'Backlog', r.id, 0, flowId, { stage: 'backlog' })
-  const ns = lane(boardId, 'Not Started', r.id, 1, flowId, { stage: 'notStarted' })
-  const ip = lane(boardId, 'In Progress', r.id, 2, flowId, { stage: 'inProgress' })
-  const done = lane(boardId, 'Done', r.id, 3, flowId, { stage: 'done' })
-  return { r, backlog, ns, ip, done }
+  const committed = lane(boardId, 'Committed', r.id, 0, flowId, { stage: 'committed' })
+  const ip = lane(boardId, 'In Progress', r.id, 1, flowId, { stage: 'inProgress' })
+  const done = lane(boardId, 'Done', r.id, 2, flowId, { stage: 'done' })
+  // Generic delivery columns. A board with a discovery flow exposes its Ideas lane as the legacy
+  // `backlog` handle in `workflow` below; standalone cards flows keep the committed queue alias.
+  return { r, backlog: committed, ns: committed, committed, ip, done }
 }
 
 /**
@@ -545,7 +577,7 @@ function columns(boardId: string, flowId: string) {
  * initiatives flow keeps its four standard sections — a team refines its board, the
  * organisation still reads the same shape.
  */
-function workflow(boardId: string, splitProgress: boolean): WorkflowLanes {
+function workflow(boardId: string, splitProgress: boolean, discovery = false): WorkflowLanes {
   const cards: BoardFlow = { id: `flow-${boardId}-cards`, boardId, kind: 'cards', name: 'Cards', order: 0 }
   const initiatives: BoardFlow = { id: `flow-${boardId}-initiatives`, boardId, kind: 'initiatives', name: 'Initiatives', order: 0 }
   flows.push(cards, initiatives)
@@ -554,23 +586,33 @@ function workflow(boardId: string, splitProgress: boolean): WorkflowLanes {
   const dev = splitProgress ? lane(boardId, 'Dev', c.ip.id, 0, cards.id) : c.ip
   const test = splitProgress ? lane(boardId, 'Test', c.ip.id, 1, cards.id) : undefined
   const init = columns(boardId, initiatives.id)
-  return { ...c, dev, test, init }
+  let disc: WorkflowLanes['disc']
+  if (discovery) {
+    const flow: BoardFlow = { id: `flow-${boardId}-discovery`, boardId, kind: 'discovery', name: 'Discovery', order: -1 }
+    flows.push(flow)
+    const r = root(boardId, flow.id)
+    const ideas = lane(boardId, 'Ideas', r.id, 0, flow.id, { stage: 'ideas' })
+    const explore = lane(boardId, 'Explore', r.id, 1, flow.id, { stage: 'explore' })
+    const ready = lane(boardId, 'Ready to commit', r.id, 2, flow.id, { stage: 'readyToCommit' })
+    disc = { r, ideas, explore, ready, flow }
+  }
+  return { ...c, backlog: disc?.ideas ?? c.committed, dev, test, init, ...(disc ? { disc } : {}) }
 }
 
 // A four-altitude demo: teams roll up to a value stream, to a line of business,
 // to the company strategy. Coordination/strategic boards aggregate, so their
 // lanes are plain columns.
 const st = workflow('b-strategy', false)
-const lob = workflow('b-lob', false)
-const del = workflow('b-delivery', false)
-const p = workflow('b-portfolio', false)
+const lob = workflow('b-lob', false, true)
+const del = workflow('b-delivery', false, true)
+const p = workflow('b-portfolio', false, true)
 // Team boards: In Progress refined into Dev / Test.
-const a = workflow('b-atlas', true)
-const n = workflow('b-nova', true)
+const a = workflow('b-atlas', true, true)
+const n = workflow('b-nova', true, true)
 
 // Team Atlas carries a second cards flow: the support queue, with the standard four columns. It is
-// the demo's proof that a board is not one tree — two Backlogs, two Doned, and a card that can be
-// dragged from one to the other.
+// the demo's proof that a board is not one tree — two cards flows with their own columns, and a
+// card that can be dragged from one to the other.
 const support = ((): SupportLanes => {
   const flow: BoardFlow = { id: 'flow-b-atlas-support', boardId: 'b-atlas', kind: 'cards', name: 'Support', order: 1 }
   flows.push(flow)
@@ -579,7 +621,8 @@ const support = ((): SupportLanes => {
 })()
 a.support = support
 
-// Demo WIP limits: Not Started is at its limit (yellow); Backlog is over it (red).
+// Demo WIP limits: Committed holds two against a limit of one, and Nova's Ideas holds three
+// against two — both over their limit.
 a.ns.wipLimit = 1
 n.backlog.wipLimit = 2
 

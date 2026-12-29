@@ -1,0 +1,303 @@
+# discovery-flow Specification
+
+## Purpose
+
+Defines a board's contained discovery flow: its fixed stages, option types, Discovery and Delivery views with an unlisted End-to-end link, the board-local commitment gate into delivery flows, and how abandoned and excluded discovery work is read.
+
+## Requirements
+
+### Requirement: Each Team and Program board owns one discovery flow
+
+A Team or Program board SHALL own exactly one discovery flow with three fixed stages: **Ideas**, **Explore** and **Ready to commit**. A split SHALL refine a stage into cells without adding another top-level stage. A Portfolio board SHALL NOT have a discovery flow, and discovery work SHALL NOT be shared across boards or committed across boards.
+
+#### Scenario: The discovery flow's stages
+
+- **WHEN** a person opens a Team or Program board's discovery flow
+- **THEN** it has the top-level stages Ideas, Explore and Ready to commit in that order
+
+#### Scenario: Refining a discovery stage
+
+- **WHEN** a person splits Explore into Research and Validate
+- **THEN** both cells still read as Explore
+- **AND** the discovery flow still has three top-level stages
+
+#### Scenario: Portfolio boards have no discovery flow
+
+- **WHEN** a portfolio board is opened
+- **THEN** it offers no discovery flow or Discovery view
+
+### Requirement: Discovery options use the existing card-type vocabulary
+
+An option in a discovery flow MAY carry any existing workspace card type, or None. Discovery SHALL NOT introduce a third type vocabulary. The reserved **Initiative** type and a board's initiative categories SHALL NOT be offered on an option before it is committed to an Initiatives flow. The type SHALL NOT determine the option's destination, shape, stage or lifecycle.
+
+#### Scenario: An untyped option
+
+- **WHEN** a person creates an option in Ideas without choosing a type
+- **THEN** it reads as type None and can move through discovery and commit normally
+
+#### Scenario: A tentative card type in discovery
+
+- **WHEN** an option carries the workspace type Bug while in Explore
+- **THEN** the Bug label is shown from the existing card-type vocabulary
+- **AND** the option is still an option, not a delivery card
+
+#### Scenario: No initiative category before commitment
+
+- **WHEN** a person opens an option's type fields in discovery
+- **THEN** the reserved Initiative type and the board's initiative categories are not offered
+
+### Requirement: Commitment enters one own delivery flow
+
+Only an option in **Ready to commit** SHALL cross into a delivery flow of the same board. Every own delivery flow SHALL be an open destination with no acceptance or opt-in control. A Team board SHALL offer its Initiatives flow and its Cards flows; a Program board SHALL offer only its Initiatives flow. One option SHALL commit to one delivery flow.
+
+#### Scenario: Committing a task-sized option to a Cards flow
+
+- **WHEN** a person commits a Ready to commit option to one of the team board's Cards flows
+- **THEN** the same item is placed in that flow's Committed stage
+- **AND** it stays a card and keeps its card type or None
+
+#### Scenario: Committing an outcome to the Initiatives flow
+
+- **WHEN** a person commits a Ready to commit option to the team board's Initiatives flow
+- **THEN** the same item becomes an Initiative in that flow's Committed section
+- **AND** its old card type is named in its history
+
+#### Scenario: Several Cards flows through an Initiative
+
+- **WHEN** a committed Initiative is broken into child cards placed in several of the board's Cards flows
+- **THEN** its section derives from the rollup across all those child cards
+- **AND** the option committed once, to the Initiatives flow
+
+#### Scenario: A Program board's single destination
+
+- **WHEN** a person commits an option on a Program board
+- **THEN** its own Initiatives flow is the only destination offered
+- **AND** the commitment lands there with no destination picker
+
+### Requirement: Commitment checks Ready to commit and target WIP
+
+Commitment SHALL require the Ready to commit cell's exit criteria to be met and SHALL apply the target flow's WIP policy at the landing cell. If either refuses, the whole commitment SHALL be refused before any item, placement or history change.
+
+#### Scenario: An open exit criterion
+
+- **WHEN** an option in Ready to commit has an unticked exit criterion
+- **THEN** commitment is refused and the option stays in its cell
+- **AND** nothing changes on the target flow
+
+#### Scenario: A WIP refusal at the target
+
+- **WHEN** the target Cards flow's WIP policy refuses the landing move
+- **THEN** commitment is refused and the option stays in Ready to commit
+
+### Requirement: Commitment keeps one item and one placement on the board
+
+Commitment SHALL change the existing placement's cell from the discovery flow to the chosen delivery flow; it SHALL NOT copy the item or create a second placement. The item SHALL keep its identity, history, people, tags and links. The crossing SHALL be recorded in history with its commitment time. A committed item SHALL NOT be moved back into a discovery flow by dragging.
+
+#### Scenario: Committing leaves one placement
+
+- **WHEN** an option commits to a delivery flow
+- **THEN** it has one placement on the board, now in that delivery flow
+- **AND** its history records the commitment crossing
+
+#### Scenario: Dragging back is refused
+
+- **WHEN** a person drags a committed card from a delivery flow over a discovery cell
+- **THEN** the discovery cell does not accept it and the card stays in delivery
+
+### Requirement: A board offers Discovery, Delivery and End-to-end views
+
+A Team or Program board SHALL offer a **Discovery** working view for its discovery flow and the
+existing **Delivery** board view with its flow tabs in its top bar and phone view controls. Those
+controls SHALL NOT list an **End-to-end** view. An explicit `view=end-to-end` link SHALL still open
+the board's read-only composition of its own discovery flow, commitment gate and delivery flows.
+
+#### Scenario: Switching views
+
+- **WHEN** a person opens Discovery and then switches to Delivery
+- **THEN** each view shows only the matching part of this board
+- **AND** the URL and reload keep the selected view
+
+#### Scenario: Discovery works like a board flow
+
+- **WHEN** a person creates, moves, splits or edits an option in Discovery
+- **THEN** its cells, WIP limits, exit criteria, policy and card details behave as on the board's other flows
+
+#### Scenario: Phone access
+
+- **WHEN** a person opens the board on a phone
+- **THEN** Discovery and Delivery are reachable from the board's view controls without page overflow
+- **AND** End-to-end is not offered there
+
+#### Scenario: End-to-end is unlisted
+
+- **WHEN** a person reads a Team or Program board's top bar or phone view controls
+- **THEN** no End-to-end view button is shown
+- **AND** an explicit `view=end-to-end` link still opens the read-only End-to-end view
+
+### Requirement: The End-to-end view is a read-only composition
+
+The End-to-end view SHALL compose the board's own discovery stages, commitment gate and own delivery flows in one reading. It SHALL NOT edit, move, create, commit or drag work, and it SHALL offer no actions that change the workspace.
+
+#### Scenario: Reading the whole board
+
+- **WHEN** a person opens End-to-end
+- **THEN** the discovery stages, gate and every own delivery flow are visible together
+- **AND** options appear before the gate and committed work appears after it
+
+#### Scenario: No edits in End-to-end
+
+- **WHEN** a person tries to drag, commit or edit an item there
+- **THEN** the workspace is unchanged and no edit control is offered
+
+### Requirement: Archive accepts discarded discovery work
+
+An option in any discovery stage SHALL be discardable with an optional reason. Discarding SHALL remove it from the live Discovery and End-to-end views, record it in the board's Archive as **Discarded** — never **Completed** — and allow it to be restored to its previous discovery cell. The Archive SHALL list discarded discovery options beside filed delivery work.
+
+#### Scenario: Abandoning an option
+
+- **WHEN** a person discards an option in Explore with a reason
+- **THEN** it leaves the live discovery flow
+- **AND** the board Archive lists it as Discarded with the reason in its history
+
+#### Scenario: Restoring an abandoned option
+
+- **WHEN** a person restores that option from the Archive
+- **THEN** it returns to its previous discovery cell
+
+#### Scenario: Completed is never invented for an option
+
+- **WHEN** an option is discarded from any discovery stage
+- **THEN** the Archive never labels it Completed
+
+### Requirement: Discovery wears its own exploratory surface
+
+The Discovery view SHALL wear a warm dot-grid scratchpad canvas, an amber **Discovery Mode**
+sub-header with the note **shape and validate ideas before committing to Delivery**, and dashed
+top-level column frames, while Delivery stays flat and solid-framed. An
+over-limit Discovery column SHALL read **Crowded** in amber without rose tape or an alarm icon.
+Ready to commit SHALL offer a **Send to Delivery →** action committing one ready option or listing
+several before the destination picker.
+
+#### Scenario: Entering Discovery
+
+- **WHEN** a person opens a Team or Program board's Discovery view
+- **THEN** the canvas is warm and dotted, the mode bar carries the helper note and the column frames are dashed
+- **AND** Ready to commit shows **Send to Delivery →**
+
+#### Scenario: Sending an option
+
+- **WHEN** a ready option is sent with **Send to Delivery →**
+- **THEN** it opens the destination picker (or commits to the single destination)
+- **AND** Delivery is unchanged except for the committed work
+
+### Requirement: Discovery offers the board's reading controls
+
+The Discovery view SHALL offer the same sub-nav controls as Delivery: level of detail,
+**Connections**, **Activity**, **Filters**, **Edit layout** and **Board settings**, with the same
+permissions, responsive toolbar, handheld Board actions sheet and edit-mode rules. Filters SHALL
+narrow the discovery options and count them; Activity SHALL read the board stream; Connections
+SHALL draw hierarchy and dependency strings over rendered discovery options.
+
+#### Scenario: Reading discovery controls
+
+- **WHEN** a person opens a board's Discovery view
+- **THEN** the sub-nav offers detail, Connections, Activity, Filters, Edit layout and Board settings
+- **AND** a filter narrows the discovery options and the closed-filter notice counts options
+- **AND** Connections draws the board's hierarchy and dependency strings over discovery cards
+
+#### Scenario: Handheld discovery controls
+
+- **WHEN** the same view is opened on a handheld screen
+- **THEN** detail and Filters sit in its bar and Connections and Activity sit in its Board actions sheet
+
+### Requirement: Discovery warnings follow explicit states and dates
+
+A discovery option SHALL carry only warnings about its explicit state, its links and dates the user
+entered: **Blocked**, **Waiting on**, overdue and due-soon due dates, **Due before target**, late
+sub-tasks and **Late start** from a passed target start. Delivery-only **Nd in lane** / **Stale**
+and **Unowned** badges SHALL NOT appear on discovery cards or in their warnings, and initiative
+health and rollup flags SHALL NOT apply to options.
+
+#### Scenario: A dated discovery option
+
+- **WHEN** a discovery option has a passed due date, a late checklist entry and a passed target start
+- **THEN** its card and drawer show the overdue, late sub-task and Late start warnings
+- **AND** the drawer also shows Due before target when the dates disagree
+
+#### Scenario: An old, unowned discovery option
+
+- **WHEN** a discovery option has sat in Ideas beyond the staleness threshold with no assignee
+- **THEN** its card and warnings show no Nd in lane, Stale or Unowned warning
+
+### Requirement: Delivery readings ignore discovery work
+
+Discovery options, discovery moves, discovery assignments and abandoned discovery work SHALL NOT appear in, be counted by or affect any delivery-only reading: Timeline, Planning, Flow, Work map, or the Dashboard's Initiatives, Needs attention, health and delivery rollups. The Dashboard's Time in column SHALL show the Discovery flow separately as its own option counts and ages, without treating them as delivery work.
+
+#### Scenario: A dated option
+
+- **WHEN** an option in Explore has target and due dates
+- **THEN** Timeline does not draw it or list it in the undated tray
+- **AND** it affects no timeline counts
+
+#### Scenario: Discovery moves before commitment
+
+- **WHEN** an option moves through Ideas, Explore and Ready to commit
+- **THEN** no Flow throughput, WIP, cycle time, lead time or flow efficiency reads those moves
+
+#### Scenario: An assigned option
+
+- **WHEN** a person is assigned only to a discovery option
+- **THEN** Work map does not show that person or the option
+
+#### Scenario: Abandoned before commitment
+
+- **WHEN** an option is discarded in discovery
+- **THEN** Planning records no delivery, Dashboard's Initiatives and Needs attention raise no signal and Flow counts no throughput
+
+#### Scenario: Discovery shape on the team dashboard
+
+- **WHEN** a team dashboard renders Time in column
+- **THEN** Discovery options appear only in the Discovery group's counts, ages and summary
+- **AND** the Initiatives table, Needs attention and health remain delivery-only
+
+### Requirement: An option context menu commits through a nested destination menu
+
+For a Ready to commit option, its context menu SHALL present **Commit to** as a nested menu item
+opening a destination menu of this board's delivery flows, and a nested sheet page on a handheld
+screen. Choosing a destination commits into that flow; a refusal leaves the option unchanged and
+announces why. A Team board offers its Initiatives flow and Cards flows; a Program board offers
+only its Initiatives flow.
+
+#### Scenario: Team destinations are nested in the option menu
+
+- **WHEN** a person opens a Ready to commit option's context menu on a Team board and chooses **Commit to**
+- **THEN** a nested destination menu lists the Initiatives flow and the board's Cards flows
+- **AND** choosing one commits the option into that flow
+
+#### Scenario: Program has one nested destination
+
+- **WHEN** a person opens **Commit to** on a Program board option
+- **THEN** the nested destination menu lists only the Initiatives flow
+- **AND** choosing it commits the option
+
+#### Scenario: Refused commitment stays put
+
+- **WHEN** a person chooses a destination while a Ready to commit exit criterion is unticked
+- **THEN** the option stays in its discovery cell
+- **AND** the refusal is announced without changing work
+
+### Requirement: A new option lands at the bottom of Ideas
+
+Creating an option in Ideas SHALL append it after every option already in that cell, including
+older placements without an explicit rank. Under the board's manual order it SHALL appear at the
+bottom of Ideas, and later moves, reorders or chosen sorts SHALL treat it like any other option.
+
+#### Scenario: Adding an option to seeded Ideas
+
+- **WHEN** a person creates a new option on a board whose Ideas column already holds unranked options
+- **THEN** the new option sits below every existing option in Ideas
+
+#### Scenario: Adding a second option
+
+- **WHEN** a person creates another option in Ideas
+- **THEN** it appends below both the seeded options and the first new option

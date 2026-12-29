@@ -407,9 +407,9 @@ export function AgingWork({
   )
   const allAged = aging(records, now, (record) => entered.get(record.id))
   const phone = usePhone()
-  // Backlog is inventory, not work in flight, so it is off until asked for. The other two are the
-  // committed stages, and Done is never here: delivering is what leaves the aging list.
-  const [stages, setStages] = useState<ReadonlySet<Stage>>(() => new Set<Stage>(['notStarted', 'inProgress']))
+  // Committed and In Progress are work in flight; Done is never here, because delivering is what
+  // leaves the aging list. Discovery options are not delivery work and never enter it.
+  const [stages, setStages] = useState<ReadonlySet<Stage>>(() => new Set<Stage>(['committed', 'inProgress']))
   const toggleStage = (stage: Stage) =>
     setStages((current) => {
       const next = new Set(current)
@@ -431,7 +431,7 @@ export function AgingWork({
     >
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">
         <span className="font-semibold uppercase tracking-wide">Columns</span>
-        {(['backlog', 'notStarted', 'inProgress'] as const).map((stage) => (
+        {(['committed', 'inProgress'] as const).map((stage) => (
           <label key={stage} className="flex items-center gap-1 pointer-coarse:min-h-11">
             <input
               type="checkbox"
@@ -726,7 +726,7 @@ export function WipAging({
       title="WIP and age"
       note={`Work in flight, aged from commitment. ${
         grain === 'day' ? 'Each column is a day' : 'Each column is a week'
-      }; Backlog, Done and filed work are not counted.`}
+      }; discovery work, Done and filed work are not counted.`}
     >
       {empty ? (
         <div className="text-meta text-slate-600">No work was in flight in this window.</div>

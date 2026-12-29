@@ -85,14 +85,15 @@ test('a program board reads cross-board connections while a linked-band card ope
   await expect(page.locator('[data-connection-link]')).toHaveCount(0)
 })
 
-test('a linked band keeps the initiative kind banner', async ({ page }) => {
+test('a linked band keeps the initiative category banner', async ({ page }) => {
   await page.goto('/app?board=b-lob')
   await expect(page.getByText('Linked workflows', { exact: true })).toBeVisible()
 
-  // Growth value stream is viewed here in its own flow, but its initiatives keep the kinds its
+  // Growth value stream is viewed here in its own flow, and its initiatives keep the categories its
   // own board gave them: the band is that board's flow, not a copy of it.
   const band = page.locator('[data-linked-workflow="flow-b-portfolio-initiatives"]')
-  await expect(band.getByLabel('Kind: Workstream').first()).toBeVisible()
+  await expect(band.getByLabel('Category: Workstream').first()).toBeVisible()
+  await expect(band.locator('[data-initiative-stack]').first()).toBeVisible()
 })
 
 test('a programme board links a workflow from the foot of the board, in edit mode', async ({ page }) => {
@@ -160,14 +161,14 @@ test('a linked cards workflow is editable from the program board', async ({ page
     linkedLane(band, 'In Progress').locator('[data-card-id="st-triage-request"]'),
   ).toBeVisible()
 
-  // New work can be added from the linked workflow's own Backlog.
-  await band.getByRole('button', { name: 'Add card to Backlog' }).click()
+  // New work can be added from the linked workflow's own Committed column.
+  await band.getByRole('button', { name: 'Add card to Committed' }).click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel.getByLabel('Title')).toHaveValue('New card')
   await panel.getByRole('button', { name: 'Close' }).click()
-  await expect(linkedLane(band, 'Backlog').locator('[data-card-id]')).toHaveCount(1)
-  await expect(linkedLane(band, 'Backlog')).toContainText('New card')
+  await expect(linkedLane(band, 'Committed').locator('[data-card-id]')).toHaveCount(1)
+  await expect(linkedLane(band, 'Committed')).toContainText('New card')
 
   // A card opened from the band is read-only until it opens on Team Atlas.
   await band.locator('[data-card-id="st-triage-request"]').click()
@@ -192,8 +193,8 @@ test('a linked cards workflow’s lanes are editable in Edit layout and save to 
 
   // The band's workflow appearance and lane design controls are available here.
   await expect(band.getByRole('button', { name: 'Edit Support appearance' })).toBeVisible()
-  const backlog = band.locator('[data-lane-cell]').filter({ hasText: 'Backlog' }).last()
-  await backlog.getByRole('button', { name: 'Layout options' }).click()
+  const committed = band.locator('[data-lane-cell]').filter({ hasText: 'Committed' }).last()
+  await committed.getByRole('button', { name: 'Layout options' }).click()
   await page.getByRole('menuitem', { name: 'Split into columns', exact: true }).click()
   await expect(band.getByText('Column 1', { exact: true })).toBeVisible()
   await expect(band.getByText('Column 2', { exact: true })).toBeVisible()
@@ -361,8 +362,7 @@ test('a program Flow compares linked initiatives workflows at a high level', asy
 
   const nova = flow.locator('[data-program-flow-workflow="flow-b-nova-initiatives"]')
   await expect(nova).toContainText('Team Nova · Initiatives flow')
-  await expect(nova.locator('[data-program-flow-stat="Open"] [data-program-flow-stat-value]')).toHaveText('4')
-  await expect(nova.locator('[data-program-flow-stat="In Backlog"] [data-program-flow-stat-value]')).toHaveText('1')
+  await expect(nova.locator('[data-program-flow-stat="Open"] [data-program-flow-stat-value]')).toHaveText('5')
   await expect(nova.locator('[data-program-flow-stat="Delivered"] [data-program-flow-stat-value]')).toHaveText('0')
   await expect(nova.locator('[data-program-flow-stat="Delivery time"] [data-program-flow-stat-value]')).toHaveText('—')
 
@@ -395,7 +395,7 @@ test('a linked cards workflow joins the program Flow overview beside initiative 
   await expect(support).toContainText('Team Atlas · Support workflow')
   await expect(support.locator('[data-program-flow-stat="In flight"] [data-program-flow-stat-value]')).toHaveText('2')
   await expect(support.locator('[data-program-flow-stat="Delivered"] [data-program-flow-stat-value]')).toHaveText('1')
-  await expect(support.locator('[data-program-flow-stat="Lead time"] [data-program-flow-stat-value]')).toHaveText('4d')
+  await expect(support.locator('[data-program-flow-stat="Lead time"] [data-program-flow-stat-value]')).toHaveText('2.4d')
   await expect(support.locator('[data-program-flow-stat="Flow efficiency"] [data-program-flow-stat-value]')).toHaveText('100%')
 
   // The cards reading does not absorb or replace the linked initiatives workflows.

@@ -6,7 +6,7 @@ Where a candidate has since been built, its row says so.
 ## The product in one paragraph
 
 Kanban Toolkit is a team's board and the management reading of the same work. The board is the
-team's own: four fixed stages, cards flows it can reshape, WIP limits, a card's history and a
+team's own: three delivery stages and a board-owned discovery flow, cards flows it can reshape, WIP limits, a card's history and a
 deliberate refusal to invent numbers. The management layer — initiatives, rollups, health,
 objectives and key results — is derived from those same cards, so there is no second tracker. It
 runs as a static, browser-only workspace or as a self-hosted instance with accounts, roles, audit,

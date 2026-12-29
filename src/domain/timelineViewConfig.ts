@@ -2,8 +2,8 @@ import type { RollupBucket } from './derive'
 import type { Item } from './types'
 
 /** The timeline's reading filters: what a reader wants to see on the plan right now. */
-/** The filter value that selects initiatives with no kind. */
-export const TIMELINE_NO_KIND = 'none'
+/** The filter value that selects initiatives with no category. */
+export const TIMELINE_NO_CATEGORY = 'none'
 
 export interface TimelineFilters {
   query: string
@@ -13,8 +13,8 @@ export interface TimelineFilters {
   priority: NonNullable<Item['priority']> | null
   /** A card's issue type; cards of other types drop while initiative swimlanes remain context. */
   typeId: string | null
-  /** An initiative's kind; only swimlanes of that kind remain (cards stay with a matching root). */
-  kindId: string | null
+  /** An initiative's category; only swimlanes of that category remain (cards stay with a matching root). */
+  categoryId: string | null
   /** A tag carried by an item. */
   tagId: string | null
   warningsOnly: boolean
@@ -28,7 +28,7 @@ export const EMPTY_TIMELINE_FILTERS: TimelineFilters = {
   boardName: null,
   priority: null,
   typeId: null,
-  kindId: null,
+  categoryId: null,
   tagId: null,
   warningsOnly: false,
   hideDone: false,
@@ -42,7 +42,7 @@ export function timelineFiltersActive(filters: TimelineFilters): boolean {
     filters.boardName !== null ||
     filters.priority !== null ||
     filters.typeId !== null ||
-    filters.kindId !== null ||
+    filters.categoryId !== null ||
     filters.tagId !== null ||
     filters.warningsOnly ||
     filters.hideDone
@@ -85,7 +85,7 @@ export type TimelineColumn = (typeof TIMELINE_COLUMNS)[number]
 export const TIMELINE_COLUMN_LABELS: Record<TimelineColumn, string> = {
   dates: 'Dates',
   board: 'Board',
-  type: 'Type / kind',
+  type: 'Type / category',
   status: 'Status',
   owner: 'Owner',
   progress: 'Progress',

@@ -40,6 +40,8 @@ const ManagementDashboard = lazy(() => import('./components/ManagementDashboard'
 const MetricsView = lazy(() => import('./components/MetricsView').then((m) => ({ default: m.MetricsView })))
 const PlanningView = lazy(() => import('./components/PlanningView').then((m) => ({ default: m.PlanningView })))
 const WorkMapView = lazy(() => import('./components/WorkMapView').then((m) => ({ default: m.WorkMapView })))
+const DiscoveryView = lazy(() => import('./components/DiscoveryView').then((m) => ({ default: m.DiscoveryView })))
+const EndToEndView = lazy(() => import('./components/EndToEndView').then((m) => ({ default: m.EndToEndView })))
 const TimelineView = lazy(() => import('./components/TimelineView').then((m) => ({ default: m.TimelineView })))
 const AdminView = lazy(() => import('./components/AdminView').then((m) => ({ default: m.AdminView })))
 const ItemPanel = lazy(() => import('./components/ItemPanel').then((m) => ({ default: m.ItemPanel })))
@@ -73,6 +75,8 @@ export default function App() {
   const showMetrics = useStore((s) => s.showMetrics)
   const showPlanning = useStore((s) => s.showPlanning)
   const showWorkMap = useStore((s) => s.showWorkMap)
+  const showDiscovery = useStore((s) => s.showDiscovery)
+  const showEndToEnd = useStore((s) => s.showEndToEnd)
   const showDashboard = useStore((s) => s.showDashboard)
   const showArchive = useStore((s) => s.showArchive)
   const showSearch = useStore((s) => s.showSearch)
@@ -262,7 +266,8 @@ export default function App() {
    */
   const handheld = useHandheld()
   const cardPanelOpen = Boolean(selectedItemId) && !portfolioBoard
-  const drawer = showFilters && boardSurface ? 'filters' : showBoardActivity && boardSurface ? 'activity' : cardPanelOpen ? 'card' : null
+  const boardPanelSurface = boardSurface || showDiscovery
+  const drawer = showFilters && boardPanelSurface ? 'filters' : showBoardActivity && boardPanelSurface ? 'activity' : cardPanelOpen ? 'card' : null
   const covered = handheld && (drawer !== null || showMyWork)
   const views = boardViews({
     board: boards.find((b) => b.id === boardId),
@@ -273,6 +278,8 @@ export default function App() {
     showMetrics,
     showPlanning,
     showWorkMap,
+    showDiscovery,
+    showEndToEnd,
     showBoards,
     showToday,
     showFiles,
@@ -282,6 +289,8 @@ export default function App() {
     onShowTimeline: () => setView('timeline'),
     onShowPlanning: () => setView('planning'),
     onShowWorkMap: () => setView('workmap'),
+    onShowDiscovery: () => setView('discovery'),
+    onShowEndToEnd: () => setView('end-to-end'),
     onShowMetrics: () => setView('flow'),
     onShowArchive: () => setView('archive'),
     onShowSearch: () => setView('search'),
@@ -396,6 +405,8 @@ export default function App() {
         showMetrics={showMetrics}
         showPlanning={showPlanning}
         showWorkMap={showWorkMap}
+        showDiscovery={showDiscovery}
+        showEndToEnd={showEndToEnd}
         showBoards={showBoards}
         showToday={showToday}
         showFiles={showFiles}
@@ -447,6 +458,17 @@ export default function App() {
                 <PlanningView boardId={boardId} />
               ) : showWorkMap ? (
                 <WorkMapView boardId={boardId} />
+              ) : showDiscovery ? (
+                <DiscoveryView
+                  onMove={requestMove}
+                  editChanged={editChanged}
+                  onEditBoard={beginEdit}
+                  onSaveEdit={saveEdit}
+                  onCancelEdit={cancelEdit}
+                  onOpenBoardSettings={toggleBoardSettings}
+                />
+              ) : showEndToEnd ? (
+                <EndToEndView />
               ) : showMetrics ? (
                 <MetricsView boardId={boardId} />
               ) : showTimeline ? (
@@ -473,13 +495,13 @@ export default function App() {
         </main>
         {/* The standard side drawer first: a card, filters or activity. My work is a second
             sidebar at the far right, so a card opened from it leaves the list where it was. */}
-        {showFilters && boardSurface ? (
+        {showFilters && boardPanelSurface ? (
           <ErrorBoundary label="The filters">
             <Suspense fallback={<aside aria-busy="true" className={`${PANEL_LOADING} bg-slate-50`} />}>
               <FilterPanel />
             </Suspense>
           </ErrorBoundary>
-        ) : showBoardActivity && boardSurface ? (
+        ) : showBoardActivity && boardPanelSurface ? (
           <ErrorBoundary label="Board activity">
             <Suspense fallback={<aside aria-busy="true" className={`${PANEL_LOADING} bg-slate-50`} />}>
               <BoardActivityPanel />

@@ -144,10 +144,10 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   expect(new Set(railHeights).size).toBe(1)
   const railActivation = rail.locator('[data-objective-rail-item="obj-activation"]')
   await expect(railActivation).toContainText('At risk')
-  await expect(railActivation).toContainText('9% · 1/11 done')
+  await expect(railActivation).toContainText('13% · 1/8 done')
   await expect(railActivation).toContainText('1 Initiative')
   await expect(railActivation.locator('[data-stage-progress]')).toBeVisible()
-  await expect(railActivation.locator('[data-stage-segment]')).toHaveCount(4)
+  await expect(railActivation.locator('[data-stage-segment]')).toHaveCount(3)
   await expect(railActivation).not.toContainText('Mapped initiatives')
   const detailPanel = inspector.locator('[data-objective-detail]')
   await expect(detailPanel).toHaveCount(1)
@@ -220,7 +220,7 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   await expect(rollup).toContainText('Work below with warnings')
   await expect(rollup).not.toContainText('Issues with warnings')
   await expect(rollup).not.toContainText('Issue rollup')
-  await expect(rollup).not.toContainText('1 of 11 done')
+  await expect(rollup).not.toContainText('1 of 8 done')
   // The rollup does not repeat the initiative's own board origin; issue rows keep theirs.
   await expect(rollup).not.toContainText('Digital line of business')
   await expect(rollup).not.toContainText('Program')
@@ -231,8 +231,8 @@ test('objective cards carry the same health, progress and reasons as the rail', 
   await expect(blockedIssue.locator('[data-open-in-board="st-coupon-retire"]')).toContainText('Retire the legacy coupon service')
   await expect(rollup.locator('[data-inspector-issue="st-pricing-cache"]')).toContainText('Cache the pricing catalogue')
   await expect(rollup.locator('[data-inspector-issue="st-invoice-numbering"]')).toContainText('Migrate invoice numbering')
-  await expect(rollup.locator('[data-inspector-issue="st-pricing-experiment"]')).toContainText(
-    'Split the pricing experiment framework',
+  await expect(rollup.locator('[data-inspector-issue="st-signup-validation"]')).toContainText(
+    'Signup validation on retry',
   )
   await expect(rollup.locator('[data-inspector-issue-list]')).not.toContainText('1 card')
   // The row count names the warning findings the expanded rollup shows: each specific issue plus
@@ -697,7 +697,7 @@ test('a portfolio board offers only General settings and no linked workflows', a
 
   // A portfolio reads work rather than holding it: it has no cards columns of its own, carries no
   // card vocabulary, and has no design for a template to keep.
-  for (const section of ['Card types', 'Initiative kinds', 'Tags', 'WIP limit enforcement', 'Template']) {
+  for (const section of ['Card types', 'Initiative categories', 'Tags', 'WIP limit enforcement', 'Template']) {
     await expect(dialog.getByText(section, { exact: true })).toHaveCount(0)
   }
   await expect(dialog.getByText('New cards land in')).toHaveCount(0)

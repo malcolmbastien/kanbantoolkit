@@ -1,4 +1,5 @@
 import { boardInitiatives } from './board'
+import { effectiveStage, isDeliveryWorkStage } from './lanes'
 import { lineageOf, rollupOf, type Graph } from './derive'
 import { initialsOf, peopleOf } from './users'
 import type { Edge, IssueType, Item, Lane, Placement, Stage, User } from './types'
@@ -81,6 +82,7 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
     if (placement.boardId !== boardId || seenCards.has(placement.itemId)) continue
     const item = items.find((candidate) => candidate.id === placement.itemId)
     if (!item || seenCards.has(item.id)) continue
+    if (!isDeliveryWorkStage(effectiveStage(lanes, placement.laneId))) continue
     seenCards.add(item.id)
     if (item.archived || item.typeId === subtaskTypeId || initiativeIds.has(item.id)) continue
     if (initiativeIds.size === 0) continue

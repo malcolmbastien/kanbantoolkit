@@ -18,7 +18,6 @@ test('a team board offers Planning, with its historical delivery and open scope'
   await expect(view).toBeVisible()
   await expect(view.locator('[data-planning-history]')).toContainText(/delivered in 12 4-week periods/)
   await expect(view.locator('[data-planning-stat="Open"] [data-planning-stat-value]')).toHaveText('3')
-  await expect(view.locator('[data-planning-stat="In Backlog"] [data-planning-stat-value]')).toHaveText('0')
   await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('9')
   await expect(view.locator('[data-planning-stat="Delivery time"] [data-planning-stat-value]')).toHaveText(/\d+(\.\d+)?d/)
   await expect(view.locator('[data-planning-stat="Oldest open"] [data-planning-stat-value]')).toHaveText(/\d+(\.\d+)?d/)
@@ -107,30 +106,28 @@ test('the forecasts answer both planning questions and name their assumptions', 
   await expect(capacity.locator('[data-planning-capacity-refusal]')).toContainText('Choose a date after today')
 })
 
-test('the kind filter and Backlog scope are readings on a program board', async ({ page }) => {
+test('the category filter and delivery scope are readings on a program board', async ({ page }) => {
   await page.goto('/app?board=b-portfolio&view=planning')
   const view = page.locator('[data-planning-view]')
   await expect(view).toBeVisible()
   await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('6')
 
-  const kind = view.getByLabel('Initiative kind')
-  const workstream = await kind.locator('option', { hasText: 'Workstream' }).getAttribute('value')
+  const category = view.getByLabel('Initiative category')
+  const workstream = await category.locator('option', { hasText: 'Workstream' }).getAttribute('value')
   expect(workstream).toBeTruthy()
-  await kind.selectOption(workstream!)
-  await expect(page).toHaveURL(new RegExp('kind=' + (workstream as string)))
+  await category.selectOption(workstream!)
+  await expect(page).toHaveURL(new RegExp('category=' + (workstream as string)))
   await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('3')
   await expect(view.locator('[data-planning-delivered-row]')).toHaveCount(3)
   await page.reload()
-  await expect(page.getByLabel('Initiative kind')).toHaveValue(workstream as string)
+  await expect(page.getByLabel('Initiative category')).toHaveValue(workstream as string)
 
-  // The shared scope control adds the one backlog initiative to the open forecast.
+  // Discovery work is outside delivery planning: there is no Backlog scope control and every
+  // delivery initiative is read as committed open scope.
   await page.goto('/app?board=b-nova&view=planning')
   const nova = page.locator('[data-planning-view]')
-  await expect(nova.locator('[data-planning-stat="In Backlog"] [data-planning-stat-value]')).toHaveText('1')
-  const scope = nova.getByRole('checkbox')
-  await expect(scope).toBeEnabled()
-  await expect(nova.locator('[data-planning-when-scope]')).toContainText('4 open initiatives')
-  await scope.check()
+  await expect(nova.locator('[data-planning-stat="In Backlog"]')).toHaveCount(0)
+  await expect(nova.getByRole('checkbox')).toHaveCount(0)
   await expect(nova.locator('[data-planning-when-scope]')).toContainText('5 open initiatives')
 })
 
@@ -143,8 +140,7 @@ test('delivered history stays clickable and archived work stays in the sample', 
   await expect(row.locator('[data-planning-delivered-date]')).toContainText(/Delivered \w+ \d+/)
   await expect(row.locator('[data-planning-delivered-span]')).toContainText(/\d+(\.\d+)?d delivery/)
 
-  // A chart names its periods and its kinds, keeps its long explanation on demand, and keeps
-  // the numbers in a fold.
+  // A chart names its periods, keeps its long explanation on demand, and keeps its numbers in a fold.
   await expect(view.locator('[data-planning-period]')).toHaveCount(12)
   await view.locator('[data-panel-info="Delivery throughput"]').click()
   await expect(view.locator('[data-panel-note="Delivery throughput"]')).toContainText(

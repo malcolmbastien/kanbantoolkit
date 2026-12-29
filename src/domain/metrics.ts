@@ -1,4 +1,5 @@
 import type { FlowWindow } from './flowWindow'
+import { isDeliveryStage } from './lanes'
 import type { Item, ItemLogEntry, LaneKind, Stage } from './types'
 
 /**
@@ -143,8 +144,12 @@ export function stageAt(record: FlowRecord, at: number): Stage {
  * was, which is why a cycle time is missing rather than zero.
  */
 export function committedAt(record: FlowRecord): number | undefined {
-  if (record.startedIn !== 'backlog') return record.createdAt
-  return record.moves.find((m) => m.to !== 'backlog')?.at
+  if (isLegacyRecord(record)) {
+    if (record.startedIn !== 'backlog') return record.createdAt
+    return record.moves.find((m) => m.to !== 'backlog')?.at
+  }
+  if (isDeliveryStage(record.startedIn)) return record.createdAt
+  return record.moves.find((m) => isDeliveryStage(m.to))?.at
 }
 
 /**
@@ -189,6 +194,12 @@ export interface FlowStats {
 }
 
 const FLOW_STAGES: Stage[] = ['backlog', 'notStarted', 'inProgress', 'done']
+const DELIVERY_FLOW_STAGES: Stage[] = ['committed', 'inProgress', 'done']
+
+const isLegacyStage = (stage: Stage | undefined): boolean => stage === 'backlog' || stage === 'notStarted'
+const isDiscoveryStage = (stage: Stage | undefined): boolean => stage === 'ideas' || stage === 'explore' || stage === 'readyToCommit'
+const isLegacyRecord = (record: FlowRecord): boolean =>
+  isLegacyStage(record.startedIn) || record.moves.some((move) => isLegacyStage(move.to) || isLegacyStage(move.from))
 
 /**
  * A card's life, split by stage.
@@ -205,6 +216,71 @@ export function flowStats(record: FlowRecord, now: number, stopAt?: number): Flo
     record.archivedAt ?? Number.POSITIVE_INFINITY,
   )
   const stop = Math.max(record.createdAt, Math.min(stopAt ?? naturalStop, naturalStop, now))
+  if (!isLegacyRecord(record)) {
+    // Delivery readings start at commitment: discovery time is outside every delivery clock.
+    const committed = committedAt(record)
+    const start = Math.max(record.createdAt, committed ?? record.createdAt)
+    const ordered = record.moves
+      .filter((move) => move.at > start && move.at <= stop && isDeliveryStage(move.to))
+      .sort((a, b) => a.at - b.at)
+    const ms = new Map<Stage, number>(DELIVERY_FLOW_STAGES.map((stage) => [stage, 0]))
+    let stage: Stage = isDeliveryStage(record.startedIn) ? record.startedIn : 'committed'
+    // If a delivery move landed exactly at commitment, start there.
+    for (const move of record.moves) {
+      if (move.at <= start && isDeliveryStage(move.to)) stage = move.to
+    }
+    let at = start
+    let kind: LaneKind = 'active'
+    let activeMs = 0
+    const mergedBlockedForNew: BlockedSpan[] = []
+    for (const span of [...(record.blocked ?? [])].sort((a, b) => a.from - b.from)) {
+      const last = mergedBlockedForNew[mergedBlockedForNew.length - 1]
+      const to = span.to ?? Number.POSITIVE_INFINITY
+      if (last && span.from <= (last.to ?? Number.POSITIVE_INFINITY)) {
+        if (to > (last.to ?? Number.POSITIVE_INFINITY)) last.to = span.to
+      } else mergedBlockedForNew.push({ from: span.from, to: span.to })
+    }
+    const creditActive = (from: number, to: number) => {
+      if (kind !== 'active' || committed === undefined) return
+      const lo = Math.max(from, committed)
+      const hi = Math.min(to, stop)
+      if (hi <= lo) return
+      let blockedMs = 0
+      for (const span of mergedBlockedForNew) {
+        blockedMs += Math.max(0, Math.min(span.to ?? stop, hi) - Math.max(span.from, lo))
+      }
+      activeMs += Math.max(0, hi - lo - blockedMs)
+    }
+    for (const move of ordered) {
+      if (move.at > at) ms.set(stage, (ms.get(stage) ?? 0) + move.at - at)
+      creditActive(at, move.at)
+      stage = move.to
+      kind = move.kind === 'queue' ? 'queue' : 'active'
+      at = Math.max(at, move.at)
+    }
+    if (stop > at) ms.set(stage, (ms.get(stage) ?? 0) + stop - at)
+    creditActive(at, stop)
+    const total = Math.max(0, stop - start)
+    const segments = DELIVERY_FLOW_STAGES.map((entry) => ({
+      stage: entry,
+      ms: ms.get(entry) ?? 0,
+      share: total > 0 ? (ms.get(entry) ?? 0) / total : 0,
+      current: entry === stage,
+    }))
+    return {
+      start,
+      stop,
+      total,
+      currentStage: stage,
+      segments,
+      waitingMs: ms.get('committed') ?? 0,
+      workingMs: ms.get('inProgress') ?? 0,
+      finishedMs: ms.get('done') ?? 0,
+      ...(committed !== undefined && stop > committed
+        ? { flowEfficiency: activeMs / (stop - committed) }
+        : {}),
+    }
+  }
   const moves = record.moves
     .filter((move) => move.at > record.createdAt && move.at <= stop)
     .sort((a, b) => a.at - b.at)
@@ -334,7 +410,7 @@ export function cardFlowReading(
     }
   }
 
-  const order = new Map(FLOW_STAGES.map((stage, index) => [stage, index]))
+  const order = new Map((isLegacyRecord(record) ? FLOW_STAGES : DELIVERY_FLOW_STAGES).map((stage, index) => [stage, index]))
   const backwardMoves = record.moves.filter((move) => {
     if (move.at > stats.stop || move.from === undefined) return false
     return (order.get(move.to) ?? 0) < (order.get(move.from) ?? 0)
@@ -359,9 +435,13 @@ export function cardFlowReading(
   }
 }
 
-/** Whether the card was still work in flight at a moment — delivered or filed away is neither. */
+/** Whether the card was still delivery work in flight at a moment — delivered or filed away is neither. */
 export function inFlightAt(record: FlowRecord, at: number): boolean {
-  if (stageAt(record, at) === 'done') return false
+  const stage = stageAt(record, at)
+  // A new-family record still in a discovery stage has not been committed: discovery is outside
+  // every delivery reading. Legacy records keep their historical Backlog reading.
+  if (!isLegacyRecord(record) && !isDeliveryStage(stage)) return false
+  if (stage === 'done') return false
   return !(record.archivedAt !== undefined && record.archivedAt <= at)
 }
 
@@ -443,7 +523,9 @@ export interface BacklogHealth {
 export function backlogHealth(records: FlowRecord[], now: number): BacklogHealth {
   const waiting = records.filter(
     (record) =>
-      stageAt(record, now) === 'backlog' && (record.archivedAt === undefined || record.archivedAt > now),
+      isLegacyRecord(record) &&
+      stageAt(record, now) === 'backlog' &&
+      (record.archivedAt === undefined || record.archivedAt > now),
   )
   if (waiting.length === 0) return { n: 0 }
   const ages = waiting.map((record) => days(record.createdAt, now))
@@ -536,7 +618,9 @@ export function wipAgesAt(records: FlowRecord[], at: number): Record<WipAgeBucke
   for (const record of records) {
     if (record.createdAt > at) continue
     const stage = stageAt(record, at)
-    if (stage !== 'notStarted' && stage !== 'inProgress') continue
+    if (isLegacyRecord(record)) {
+      if (stage !== 'notStarted' && stage !== 'inProgress') continue
+    } else if (stage !== 'committed' && stage !== 'inProgress') continue
     if (record.resolvedAt !== undefined && record.resolvedAt <= at) continue
     if (record.archivedAt !== undefined && record.archivedAt <= at) continue
     const committed = committedAt(record)
@@ -661,13 +745,25 @@ export function bucketsFor(window: FlowWindow, records: FlowRecord[], now = Date
  * before it does not, however long its lead time was.
  */
 export function deliveredSince(records: FlowRecord[], since?: number): FlowRecord[] {
-  return records.filter((record) => record.resolvedAt !== undefined && (since === undefined || record.resolvedAt > since))
+  return records.filter(
+    (record) =>
+      record.resolvedAt !== undefined &&
+      (isLegacyRecord(record) || committedAt(record) !== undefined) &&
+      (since === undefined || record.resolvedAt > since),
+  )
 }
 
 /** Items resolved in each bucket's own week: the week ending at that boundary, and not before. */
 export function throughput(records: FlowRecord[], buckets: number[]): number[] {
-  return buckets.map((b) =>
-    records.filter((r) => r.resolvedAt !== undefined && r.resolvedAt > b - WEEK_MS && r.resolvedAt <= b).length,
+  return buckets.map(
+    (b) =>
+      records.filter(
+        (r) =>
+          r.resolvedAt !== undefined &&
+          (isLegacyRecord(r) || committedAt(r) !== undefined) &&
+          r.resolvedAt > b - WEEK_MS &&
+          r.resolvedAt <= b,
+      ).length,
   )
 }
 
@@ -775,13 +871,20 @@ export function throughputStability(records: FlowRecord[], buckets: number[]): T
  * is the whole reason to draw the diagram rather than a number.
  */
 export function cumulativeFlow(records: FlowRecord[], buckets: number[]): Record<Stage, number>[] {
+  const legacy = records.some(isLegacyRecord)
   return buckets.map((b) => {
-    const counts = { backlog: 0, notStarted: 0, inProgress: 0, done: 0 } as Record<Stage, number>
+    const counts = (legacy
+      ? { backlog: 0, notStarted: 0, inProgress: 0, done: 0 }
+      : { committed: 0, inProgress: 0, done: 0 }) as unknown as Record<Stage, number>
     for (const r of records) {
       if (r.createdAt > b) continue
+      const committed = committedAt(r)
+      if (!legacy && (committed === undefined || committed > b)) continue
       const stage = stageAt(r, b)
+      if (!legacy && isDiscoveryStage(stage)) continue
       if (r.archivedAt !== undefined && r.archivedAt <= b && stage !== 'done') continue
-      counts[stage] += 1
+      if (legacy) counts[stage] += 1
+      else if (stage === 'committed' || stage === 'inProgress' || stage === 'done') counts[stage] += 1
     }
     return counts
   })
@@ -854,9 +957,12 @@ export function mulberry32(seed: number): () => number {
 
 /** Open cards in the scope: in flight, and committed unless Backlog is asked for. */
 export function openScope(records: FlowRecord[], now: number, includeBacklog = false): number {
-  return records.filter(
-    (record) => inFlightAt(record, now) && (includeBacklog || stageAt(record, now) !== 'backlog'),
-  ).length
+  return records.filter((record) => {
+    if (!inFlightAt(record, now)) return false
+    const stage = stageAt(record, now)
+    if (isLegacyRecord(record)) return includeBacklog || stage !== 'backlog'
+    return isDeliveryStage(stage)
+  }).length
 }
 
 export type ForecastResult =

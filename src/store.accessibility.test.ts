@@ -49,7 +49,11 @@ function crowdedLane() {
 describe('what the app says', () => {
   it('says where a card went, by its name and the lane path — never by an id', () => {
     const state = s()
-    const from = state.placements.find((p) => p.boardId === state.boardId)!
+    const kindOfLane = (laneId: string) => {
+      const lane = state.lanes.find((entry) => entry.id === laneId)
+      return lane ? state.flows.find((flow) => flow.id === lane.flowId)?.kind : undefined
+    }
+    const from = state.placements.find((p) => p.boardId === state.boardId && kindOfLane(p.laneId) === 'cards')!
     const other = state.lanes.find(
       (l) => state.flows.find((f) => f.id === l.flowId)?.kind === 'cards' && l.id !== from.laneId && l.parentId,
     )!

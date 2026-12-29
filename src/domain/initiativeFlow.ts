@@ -11,6 +11,7 @@
 import { decompositionChildren, openDescendants, progressLeaves, rollupOf, stageOf, type Graph } from './derive'
 import { initiativeHealth } from './health'
 import type { StageMove } from './metrics'
+import { isDeliveryWorkStage } from './lanes'
 import type { Item, Stage } from './types'
 
 /** At least one day has to have passed for a late log to be worth mentioning. */
@@ -34,7 +35,11 @@ export interface InitiativeFlowReading {
   percent: number
   leaves: {
     total: number
+    /** Committed delivery leaves not yet started. */
+    committed: number
+    /** @deprecated legacy Backlog leaves. */
     backlog: number
+    /** @deprecated compatibility alias for `committed`. */
     notStarted: number
     inProgress: number
     done: number
@@ -56,7 +61,7 @@ export interface InitiativeFlowReading {
 
 /** The first move out of Backlog, or the first recorded move that landed in a committed stage. */
 function commitmentOf(moves: readonly StageMove[] | undefined): number | undefined {
-  return moves?.find((move) => move.to !== 'backlog')?.at
+  return moves?.find((move) => isDeliveryWorkStage(move.to))?.at
 }
 
 /**
@@ -77,7 +82,10 @@ export function initiativeFlowReading(
   const roll = rollupOf(item.id, graph)
   const open = openDescendants(item.id, graph)
   const openLeaves = hasLeaves
-    ? progressLeaves(item.id, graph).filter((leaf) => !leaf.archived && stageOf(leaf.id, graph) !== 'done')
+    ? progressLeaves(item.id, graph).filter((leaf) => {
+        const stage = stageOf(leaf.id, graph)
+        return !leaf.archived && isDeliveryWorkStage(stage) && stage !== 'done'
+      })
     : []
   const health = initiativeHealth(item.id, graph, now)
   const flagItems = (flag: string) => health.flags.find((entry) => entry.flag === flag)?.items?.length ?? 0
@@ -115,17 +123,18 @@ export function initiativeFlowReading(
   return {
     stop,
     openMs: Math.max(0, stop - item.createdAt),
-    section: hasLeaves ? roll.bucket : stageOf(item.id, graph) ?? 'backlog',
+    section: hasLeaves ? roll.bucket : stageOf(item.id, graph) ?? 'committed',
     percent: hasLeaves ? roll.percent : 0,
     leaves: hasLeaves
       ? {
           total: roll.total,
+          committed: roll.committed,
           backlog: roll.uncommitted,
           notStarted: roll.notStarted,
           inProgress: roll.inProgress,
           done: roll.done,
         }
-      : { total: 0, backlog: 0, notStarted: 0, inProgress: 0, done: 0 },
+      : { total: 0, committed: 0, backlog: 0, notStarted: 0, inProgress: 0, done: 0 },
     ...(oldest ? { oldest } : {}),
     blocked: flagItems('blocked'),
     waiting: flagItems('waiting'),

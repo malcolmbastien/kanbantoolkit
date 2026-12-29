@@ -88,8 +88,8 @@ export function createFixture(): FlowState {
     externalUrl: 'https://design.example.com/fig-88',
     log: [
       { id: 'log-design-1', at: T - 58 * DAY, kind: 'created' },
-      moved('log-design-2', T - 56 * DAY, a.backlog, a.ns, 'backlog', 'notStarted'),
-      moved('log-design-3', T - 45 * DAY, a.ns, a.ip, 'notStarted', 'inProgress'),
+      moved('log-design-2', T - 56 * DAY, a.backlog, a.ns, 'ideas', 'committed'),
+      moved('log-design-3', T - 45 * DAY, a.ns, a.ip, 'committed', 'inProgress'),
       moved('log-design-4', T - 2 * DAY, a.ip, a.done, 'inProgress', 'done'),
     ],
   })
@@ -98,8 +98,8 @@ export function createFixture(): FlowState {
     assignees: ['u-rk', 'u-mb'],
     log: [
       { id: 'log-form-1', at: T - 20 * DAY, kind: 'created' },
-      moved('log-form-2', T - 14 * DAY, a.backlog, a.ns, 'backlog', 'notStarted'),
-      moved('log-form-3', T - 6 * DAY, a.ns, a.dev!, 'notStarted', 'inProgress'),
+      moved('log-form-2', T - 14 * DAY, a.backlog, a.ns, 'ideas', 'committed'),
+      moved('log-form-3', T - 6 * DAY, a.ns, a.dev!, 'committed', 'inProgress'),
     ],
     checklist: [
       { id: 'cl-form-1', text: 'Form markup + validation', done: true },
@@ -112,7 +112,7 @@ export function createFixture(): FlowState {
     createdAt: T - 35 * DAY,
     log: [
       { id: 'log-email-1', at: T - 35 * DAY, kind: 'created' },
-      moved('log-email-3', T - 30 * DAY, a.backlog, a.ns, 'backlog', 'notStarted'),
+      moved('log-email-3', T - 30 * DAY, a.backlog, a.ns, 'ideas', 'committed'),
     ],
     checklist: [
       { id: 'cl-email-1', text: 'Draft the template', done: true },
@@ -125,8 +125,8 @@ export function createFixture(): FlowState {
     createdAt: T - 18 * DAY,
     log: [
       { id: 'log-sso-1', at: T - 18 * DAY, kind: 'created' },
-      moved('log-sso-3', T - 15 * DAY, a.backlog, a.ns, 'backlog', 'notStarted'),
-      moved('log-sso-4', T - 12 * DAY, a.ns, a.test!, 'notStarted', 'inProgress'),
+      moved('log-sso-3', T - 15 * DAY, a.backlog, a.ns, 'ideas', 'committed'),
+      moved('log-sso-4', T - 12 * DAY, a.ns, a.test!, 'committed', 'inProgress'),
       { id: 'log-sso-2', at: T - 12 * DAY, kind: 'blocked', note: 'Gateway contract not ready' },
     ],
   })
@@ -154,8 +154,8 @@ export function createFixture(): FlowState {
       archivedAt: done + DAY,
       log: [
         { id: `${id}-1`, at: created, kind: 'created' },
-        moved(`${id}-2`, started, a.backlog, a.ns, 'backlog', 'notStarted'),
-        moved(`${id}-3`, worked, a.ns, a.ip, 'notStarted', 'inProgress'),
+        moved(`${id}-2`, started, a.backlog, a.ns, 'ideas', 'committed'),
+        moved(`${id}-3`, worked, a.ns, a.ip, 'committed', 'inProgress'),
         moved(`${id}-4`, done, a.ip, a.done, 'inProgress', 'done'),
         { id: `${id}-5`, at: done + DAY, kind: 'archived' },
       ],

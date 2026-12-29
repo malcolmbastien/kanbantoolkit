@@ -89,7 +89,7 @@ export function initiativeHealth(
   now = Date.now(),
   model: BoardModel = buildBoardModel(graph),
 ): InitiativeHealth {
-  const roll = model.rollup.get(id) ?? { total: 0, done: 0, inProgress: 0, notStarted: 0, uncommitted: 0, percent: 0, bucket: 'backlog' as const }
+  const roll = model.rollup.get(id) ?? { total: 0, done: 0, inProgress: 0, committed: 0, notStarted: 0, uncommitted: 0, percent: 0, bucket: 'committed' as const }
   const open = (model.openDescendantIds.get(id) ?? [])
     .map((childId) => model.itemsById.get(childId))
     .filter((child): child is Item => Boolean(child))
@@ -201,7 +201,7 @@ export function initiativeHealth(
 
   // Stale progress: committed work nothing has moved for longer than the staleness threshold —
   // the same threshold a card's own aging cue speaks at, so the surfaces agree on "too long".
-  const committed = roll.bucket === 'notStarted' || roll.bucket === 'inProgress'
+  const committed = roll.bucket === 'committed' || roll.bucket === 'notStarted' || roll.bucket === 'inProgress'
   const newest = model.newestArrival.get(id)
   if (committed && newest !== undefined && now - newest >= STALE_AFTER_DAYS * DAY_MS) {
     const days = Math.floor((now - newest) / DAY_MS)

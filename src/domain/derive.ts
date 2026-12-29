@@ -1,6 +1,6 @@
-import { effectiveStage } from './lanes'
+import { effectiveStage, isDeliveryStage, isDeliveryWorkStage, isDiscoveryStage } from './lanes'
 import { dueState } from './due'
-import type { ChecklistEntry, Edge, Item, ItemLink, KeyResult, Lane, Objective, Placement, Stage } from './types'
+import type { ChecklistEntry, DeliveryStage, Edge, Item, ItemLink, KeyResult, Lane, LegacyStage, Objective, Placement, Stage } from './types'
 
 export interface Graph {
   items: Item[]
@@ -78,12 +78,14 @@ export interface Status {
 
 /** A card's status is the stage of the top-level column its cell sits under. */
 export function statusOf(itemId: string, graph: Graph): Status {
-  const placement = graph.placements.find((p) => p.itemId === itemId)
-  if (!placement) return { resolved: false, started: false }
-  const stage = effectiveStage(graph.lanes, placement.laneId)
+  const placements = graph.placements.filter((p) => p.itemId === itemId)
+  const stage = placements
+    .map((p) => effectiveStage(graph.lanes, p.laneId))
+    .find((value): value is Stage => isDeliveryWorkStage(value))
+  if (!stage) return { resolved: false, started: false }
   if (stage === 'done') return { resolved: true, started: true }
   if (stage === 'inProgress') return { resolved: false, started: true }
-  return { resolved: false, started: false } // notStarted, backlog, or unknown
+  return { resolved: false, started: false } // committed / legacy notStarted
 }
 
 /**
@@ -116,9 +118,15 @@ export function archiveOutcome(item: Item, graph: Graph): 'completed' | 'discard
 }
 
 /** The stage (commitment state) a leaf currently sits in. */
+/** The stage a leaf currently sits in — its delivery placement when it has one. */
 export function stageOf(itemId: string, graph: Graph): Stage | undefined {
-  const placement = graph.placements.find((p) => p.itemId === itemId)
-  return placement ? effectiveStage(graph.lanes, placement.laneId) : undefined
+  const placements = graph.placements.filter((p) => p.itemId === itemId)
+  const delivery = placements.find((p) => {
+    const stage = effectiveStage(graph.lanes, p.laneId)
+    return isDeliveryWorkStage(stage)
+  })
+  const chosen = delivery ?? placements[0]
+  return chosen ? effectiveStage(graph.lanes, chosen.laneId) : undefined
 }
 
 /* ------------------------------------------------------------------ *
@@ -275,7 +283,7 @@ export function openDescendants(id: string, graph: Graph): Item[] {
   return descendants(id, graph)
     .map((d) => graph.items.find((i) => i.id === d))
     .filter((i): i is Item => Boolean(i))
-    .filter((i) => !i.archived && !statusOf(i.id, graph).resolved)
+    .filter((i) => !i.archived && !statusOf(i.id, graph).resolved && !isDiscoveryStage(stageOf(i.id, graph)))
 }
 
 /**
@@ -296,7 +304,7 @@ export function blockedBelowItems(id: string, graph: Graph): Item[] {
   return descendants(id, graph)
     .map((d) => graph.items.find((i) => i.id === d))
     .filter((i): i is Item => Boolean(i))
-    .filter((i) => !i.archived && i.blocked === true && !statusOf(i.id, graph).resolved)
+    .filter((i) => !i.archived && i.blocked === true && !statusOf(i.id, graph).resolved && !isDiscoveryStage(stageOf(i.id, graph)))
 }
 
 /**
@@ -429,20 +437,19 @@ export function leafItems(id: string, graph: Graph): Item[] {
   return out
 }
 
-export type RollupBucket = Stage
+export type RollupBucket = DeliveryStage | LegacyStage
 
 export interface Rollup {
   total: number
   done: number
   inProgress: number
+  /** Committed delivery leaves not yet started. */
+  committed: number
+  /** @deprecated compatibility alias for `committed`. */
   notStarted: number
-  /** Leaves still in Backlog — uncommitted inventory, still counted in `percent`. */
+  /** @deprecated delivery rollup ignores discovery work; kept at zero for old readers. */
   uncommitted: number
-  /**
-   * The finished issues as a percentage of **everything below** — one issue, one share. Backlog
-   * leaves are in it: unplanned work is still work, so adding a card moves the number back rather
-   * than leaving the bar where it was.
-   */
+  /** The finished delivery leaves as a percentage of all delivery leaves below. */
   percent: number
   bucket: RollupBucket
 }
@@ -480,7 +487,14 @@ export function progressLeaves(id: string, graph: Graph): Item[] {
 }
 
 export function rollupOf(id: string, graph: Graph): Rollup {
-  return rollupFrom(progressLeaves(id, graph), graph)
+  const leaves = progressLeaves(id, graph)
+  // A legacy (four-stage) tree whose leaves were all discarded has no progress leaves left.
+  // Its old Backlog bucket stays readable when the graph still carries legacy stage columns;
+  // a new delivery tree reads an empty rollup as Committed.
+  const emptyLegacy =
+    leaves.length === 0 &&
+    graph.lanes.some((lane) => lane.stage === 'backlog' || lane.stage === 'notStarted')
+  return rollupFrom(leaves, graph, emptyLegacy)
 }
 
 /**
@@ -501,35 +515,66 @@ export function statusStageOf(itemId: string, graph: Graph): Stage | undefined {
  * below the initiatives that serve one objective. One implementation, so an initiative and an
  * objective can never disagree about what "how far along" means.
  */
-function rollupFrom(leaves: Item[], graph: Graph): Rollup {
-  const total = leaves.length
-  const isBacklog = (l: Item) => stageOf(l.id, graph) === 'backlog'
-  const backlog = leaves.filter(isBacklog).length
-  const committed = total - backlog
-  const done = leaves.filter((l) => !isBacklog(l) && statusOf(l.id, graph).resolved).length
-  const started = leaves.filter((l) => !isBacklog(l) && statusOf(l.id, graph).started).length
-  // Progress is the number of finished issues over the number of issues below: no weighting, and
-  // nothing to weight with. The counts beside it are the same numbers, which is the point — a bar
-  // a reader can check against the pips above it.
+function rollupFrom(leaves: Item[], graph: Graph, legacy = false): Rollup {
+  // Compatibility mode for old fixtures and move logs that still carry legacy Backlog/Not
+  // Started stages. New boards never write these tokens; new delivery rollup ignores discovery
+  // placements entirely and uses Committed / In progress / Done buckets.
+  const usesLegacy =
+    legacy ||
+    leaves.some((leaf) => {
+      const stage = stageOf(leaf.id, graph)
+      return stage === 'backlog' || stage === 'notStarted'
+    })
+  if (usesLegacy) {
+    const total = leaves.length
+    const backlog = leaves.filter((l) => stageOf(l.id, graph) === 'backlog').length
+    const committedTotal = total - backlog
+    const done = leaves.filter((l) => stageOf(l.id, graph) !== 'backlog' && statusOf(l.id, graph).resolved).length
+    const started = leaves.filter((l) => stageOf(l.id, graph) !== 'backlog' && statusOf(l.id, graph).started).length
+    const notStarted = Math.max(0, committedTotal - started)
+    let bucket: RollupBucket = total > 0 ? 'committed' : 'backlog'
+    if (total > 0) {
+      if (done === total) bucket = 'done'
+      else if (started > 0) bucket = 'inProgress'
+      else if (committedTotal > 0) bucket = 'notStarted'
+      else bucket = 'backlog'
+    }
+    return {
+      total,
+      done,
+      inProgress: Math.max(0, started - done),
+      committed: notStarted,
+      notStarted,
+      uncommitted: backlog,
+      percent: total === 0 ? 0 : Math.min(100, Math.round((done / total) * 100)),
+      bucket,
+    }
+  }
+
+  const deliveryLeaves = leaves.filter((leaf) => {
+    const stage = stageOf(leaf.id, graph)
+    return isDeliveryStage(stage)
+  })
+  const total = deliveryLeaves.length
+  const done = deliveryLeaves.filter((l) => statusOf(l.id, graph).resolved).length
+  const started = deliveryLeaves.filter((l) => statusOf(l.id, graph).started).length
   const percent = total === 0 ? 0 : Math.round((done / total) * 100)
 
-  // A parent is as advanced as the work beneath it, but never claims completion early:
-  // everything done → done; anything under way → inProgress; anything committed →
-  // notStarted; only when every leaf is still uncommitted → backlog. A single Backlog
-  // leaf does not drag the parent backwards, so an initiative with one stream under way
-  // reads as in progress even while another stream is still unplanned.
-  let bucket: RollupBucket = 'backlog'
+  let bucket: RollupBucket = 'committed'
   if (total > 0) {
     if (done === total) bucket = 'done'
     else if (started > 0) bucket = 'inProgress'
-    else if (committed > 0) bucket = 'notStarted'
+    else bucket = 'committed'
   }
+  const inProgress = Math.max(0, started - done)
+  const committed = Math.max(0, total - done - inProgress)
   return {
     total,
     done,
-    inProgress: Math.max(0, started - done),
-    notStarted: Math.max(0, committed - started),
-    uncommitted: backlog,
+    inProgress,
+    committed,
+    notStarted: committed,
+    uncommitted: 0,
     percent: Math.min(100, percent),
     bucket,
   }
@@ -563,8 +608,11 @@ export function canPlaceInSection(itemId: string, laneId: string, graph: Graph):
 }
 
 export function uncommittedBelow(id: string, graph: Graph): number {
-  const roll = rollupOf(id, graph)
-  return roll.bucket === 'notStarted' || roll.bucket === 'inProgress' ? roll.uncommitted : 0
+  // Delivery ignores discovery work. Legacy Backlog leaves still trigger the old warning in
+  // historical fixtures until they are migrated.
+  const bucket = rollupOf(id, graph).bucket
+  if (bucket !== 'committed' && bucket !== 'inProgress' && bucket !== 'notStarted') return 0
+  return progressLeaves(id, graph).filter((leaf) => stageOf(leaf.id, graph) === 'backlog').length
 }
 
 export function attributedObjectives(itemId: string, edges: Edge[], objectives: Objective[]): Objective[] {

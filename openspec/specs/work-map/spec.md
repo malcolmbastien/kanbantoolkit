@@ -181,6 +181,7 @@ A selected person's Work map inspector SHALL group each connected initiative and
 
 - **WHEN** a selected person has no live initiative connection
 - **THEN** the inspector says no live initiative is connected to this person
+
 ### Requirement: A selected initiative's Work map inspector shows everyone involved
 
 The Work map's selected-initiative inspector SHALL show an **Everyone involved** reading from the same derived involvement as an initiative's Relationships tab: each person assigned directly or to work beneath the initiative once, with the work they carry beneath their name, and unassigned leaf work under **Unassigned**. A listed person who is a Work map node SHALL be selectable to switch the selection to that person.
@@ -197,3 +198,22 @@ The Work map's selected-initiative inspector SHALL show an **Everyone involved**
 
 - **WHEN** a selected initiative has no assignees directly or beneath it
 - **THEN** the inspector says nobody is assigned to the initiative or the work below it yet
+
+### Requirement: Work map reads delivery work only
+
+The Work map SHALL derive its nodes, connections and inspector only from live delivery work on the board. Discovery options and their assignees SHALL NOT appear as nodes, people, work rows or direct connections, and abandoning a discovery option SHALL NOT change the Work map.
+
+#### Scenario: A person assigned only to discovery
+
+- **WHEN** a person is assigned to an option in Explore and to no delivery work on the board
+- **THEN** Work map does not show that person or the option
+
+#### Scenario: A discovery option below an initiative
+
+- **WHEN** an item placed in a discovery flow sits in decomposition below an initiative
+- **THEN** the Work map omits it and its assignees
+
+#### Scenario: Discarded discovery option
+
+- **WHEN** an option is discarded from discovery
+- **THEN** the Work map's nodes, connections and list are unchanged

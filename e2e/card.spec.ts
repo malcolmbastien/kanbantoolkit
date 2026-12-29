@@ -173,9 +173,9 @@ test('pressing the roll-up opens the card it sits on, not the card it names', as
 test('priority keeps the top-right corner when the card has no type', async ({ page }) => {
   await openBoard(page)
 
-  // The seeded card in Backlog, given a type of None and a priority: the card is a card without
+  // The seeded card in Committed, given a type of None and a priority: the card is a card without
   // its leading chip, and the weight a reader scans for must not move to where the chip was.
-  await page.locator('[data-card-id="st-usage-billing"]').click()
+  await page.locator('[data-card-id="st-invoice-numbering"]').click()
   const panel = page.locator('[data-item-panel]')
   await openOverviewDetails(panel)
   await panel.getByRole('button', { name: /^Type:/ }).click()
@@ -184,9 +184,9 @@ test('priority keeps the top-right corner when the card has no type', async ({ p
   await panel.getByRole('button', { name: 'High', exact: true }).click()
   await page.getByRole('button', { name: 'Close' }).click()
 
-  const mark = page.locator('[data-card-id="st-usage-billing"] [role="img"][aria-label^="Priority"]')
+  const mark = page.locator('[data-card-id="st-invoice-numbering"] [role="img"][aria-label^="Priority"]')
   await expect(mark).toBeVisible()
-  const gap = await page.locator('[data-card-id="st-usage-billing"]').evaluate((card) => {
+  const gap = await page.locator('[data-card-id="st-invoice-numbering"]').evaluate((card) => {
     const badge = card.querySelector('[role="img"][aria-label^="Priority"]')!
     return Math.round(card.getBoundingClientRect().right - badge.getBoundingClientRect().right)
   })
@@ -237,12 +237,12 @@ test('waiting is a warning; being waited on is not', async ({ page }) => {
   await expect(blocker).not.toContainText('depends on it')
 })
 
-test('a new card is offered only in the Backlog column', async ({ page }) => {
+test('a new card is offered only in the Committed column', async ({ page }) => {
   await openBoard(page)
   const cards = page.locator('[data-workflow="cards"]').first()
-  // The offer is a Backlog affordance: one per backlog cell, and nowhere downstream.
+  // The offer is a Committed affordance: one per committed cell, and nowhere downstream.
   await expect(cards.getByRole('button', { name: /^Add card to / })).toHaveCount(1)
-  for (const name of ['Not Started', 'In Progress', 'Done']) {
+  for (const name of ['In Progress', 'Done']) {
     await expect(laneRegion(page, name).getByRole('button', { name: /^Add card to / })).toHaveCount(0)
   }
 })
@@ -325,11 +325,13 @@ test('a card type wears its soft tint and cap, and never truncates its name', as
   expect(bug.borderColor).toBe('rgb(255, 228, 230)')
   expect(bug.textColor).toBe('rgb(136, 19, 55)')
   expect(bug.iconColor).toBe('rgb(190, 18, 60)')
+  await page.goto('/app?board=b-atlas&view=discovery')
   const spike = await tokens('st-pricing-experiment')
   expect(spike.capColor).toBe('rgb(217, 119, 6)')
   expect(spike.headerColor).toBe('rgb(255, 251, 235)')
   expect(spike.textColor).toBe('rgb(120, 53, 15)')
   expect(spike.iconColor).toBe('rgb(180, 83, 9)')
+  await openBoard(page)
   const task = await tokens('st-pricing-cache')
   expect(task.capColor).toBe('rgb(100, 116, 139)')
   expect(task.headerColor).toBe('rgb(242, 246, 250)')
@@ -469,7 +471,7 @@ test('Full spacing is tight, and the Summary title sits higher between header an
 
 test('the selected card wears a layered frame above its header without adding a check marker', async ({ page }) => {
   await openBoard(page)
-  const card = page.locator('[data-card-id="st-usage-billing"]')
+  const card = page.locator('[data-card-id="st-invoice-numbering"]')
   const strip = card.locator('[data-card-type-strip]')
   const typeIcon = strip.locator('[data-type-icon]').first()
   const leftBefore = (await typeIcon.boundingBox())!.x - (await strip.boundingBox())!.x
@@ -561,7 +563,7 @@ test('a new card is selected, with its title ready to type', async ({ page }) =>
   await openBoard(page)
   const before = await page.locator('[data-workflow="cards"] [data-card-id]').count()
 
-  await page.getByRole('button', { name: 'Add card to Backlog' }).first().click()
+  await page.getByRole('button', { name: 'Add card to Committed' }).first().click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   const title = panel.getByLabel('Title')

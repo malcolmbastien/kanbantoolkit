@@ -108,8 +108,8 @@ test('a program dashboard separates its own initiatives from linked attention', 
   await expect(attention.locator('[data-item-row="init-signup-redesign"]')).toBeVisible()
 
   // Linked initiatives carry the same status pill as the Initiatives table, not plain text.
-  const trialStatus = attention.locator('[data-item-row="init-trial"] [data-attention-status="notStarted"]')
-  await expect(trialStatus).toHaveText('Not Started')
+  const trialStatus = attention.locator('[data-item-row="init-trial"] [data-attention-status="committed"]')
+  await expect(trialStatus).toHaveText('Committed')
   await expect(trialStatus).toHaveClass(/bg-blue-50/)
 })
 
@@ -167,7 +167,7 @@ test('Needs attention shows priority, and the urgent work leads', async ({ page 
   const statusPill = sso.locator('[data-attention-status="inProgress"]')
   await expect(statusPill).toHaveText('Dev')
   await expect(statusPill).toHaveClass(/bg-violet-50/)
-  // Not Started work with no owner is not a finding; In Progress work is.
+  // Committed work with no owner is not a finding; In Progress work is.
   const notStarted = rows.filter({ hasText: 'Migrate invoice numbering' })
   await expect(notStarted).not.toContainText('Unowned')
 })
@@ -212,6 +212,55 @@ test('a team dashboard keeps its section headers free of explanatory filler', as
   }
 })
 
+test('Time in column fills every flow row and reads Discovery beside delivery', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.goto('/app?board=b-atlas&view=dashboard')
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Time in column' }) })
+  const flows = section.locator('[data-column-flow]')
+  await expect(flows).toHaveCount(3)
+  await expect(flows.first()).toContainText('Discovery')
+
+  // Every flow has one filled cell per top-level column — no blank fourth cell showing the gap ground.
+  for (const flow of await flows.all()) {
+    const cells = flow.locator('[data-column-cell]')
+    await expect(cells).toHaveCount(3)
+    const grid = flow.locator('[data-column-grid]')
+    const tracks = await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length)
+    expect(tracks).toBe(3)
+    const [gridBox, firstBox, lastBox] = [
+      await grid.boundingBox(),
+      await cells.first().boundingBox(),
+      await cells.last().boundingBox(),
+    ]
+    expect(Math.abs(firstBox!.x - gridBox!.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(lastBox!.x + lastBox!.width - (gridBox!.x + gridBox!.width))).toBeLessThanOrEqual(1)
+  }
+
+  // Discovery reads as its own flow: Ideas, Explore and Ready to commit with option counts and ages,
+  // plus a summary of open options, ready-to-commit options and the oldest option.
+  const discovery = section.locator('[data-column-flow="flow-b-atlas-discovery"]')
+  const summary = discovery.locator('[data-discovery-summary]')
+  await expect(summary).toContainText('3 open options')
+  await expect(summary).toContainText('0 ready to commit')
+  await expect(summary).toContainText(/oldest \d+d/)
+  const cells = discovery.locator('[data-column-cell]')
+  for (const name of ['Ideas', 'Explore', 'Ready to commit']) {
+    await expect(cells.filter({ hasText: name })).toHaveCount(1)
+  }
+  await expect(cells.first()).toContainText(/options/)
+  const cards = section.locator('[data-column-flow="flow-b-atlas-cards"]')
+  await expect(cards.locator('[data-column-cell]').first()).toContainText(/cards/)
+
+  // The Initiatives table and Needs attention remain delivery-only: no discovery option enters them.
+  const options = ['Add usage-based billing events', 'Split the pricing experiment framework', 'Instrument the trial funnel']
+  for (const title of options) {
+    await expect(page.locator('[data-item-row]').filter({ hasText: title })).toHaveCount(0)
+    await expect(page.locator('[data-attention-tile]').filter({ hasText: title })).toHaveCount(0)
+  }
+  await expect(page.getByRole('heading', { name: 'Initiatives', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Needs attention', exact: true })).toBeVisible()
+})
+
 test('the Dates column names the plan and the promise separately', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=dashboard')
 
@@ -241,11 +290,8 @@ test('health separates the level from the warnings behind it', async ({ page }) 
   await expect(warnings).toBeVisible()
   await expect(warnings.locator('[data-health-warning]')).not.toHaveCount(0)
   await expect(warnings.getByText('1 blocked')).toBeVisible()
-  // A reason that names particular cards names them, so the reader can see the work it means.
-  await expect(warnings.locator('[data-health-warning="uncommitted"]')).toHaveAttribute(
-    'title',
-    /Split the pricing experiment framework/,
-  )
+  // Discovery options beneath an initiative never raise a delivery health warning.
+  await expect(warnings.locator('[data-health-warning="uncommitted"]')).toHaveCount(0)
 })
 
 test('the initiatives table does not repeat the child pips', async ({ page }) => {
@@ -258,27 +304,21 @@ test('the initiatives table does not repeat the child pips', async ({ page }) =>
   await expect(row.locator('td').first()).toContainText('1 child initiative')
 })
 
-test('an initiative row shows its board kind when one is set', async ({ page }) => {
+test('an initiative row shows its board category when one is set', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=dashboard')
   const attention = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention' }) })
-  const kind = attention.locator('[data-attention-kind]').first()
-  await expect(kind).toBeVisible()
-  await expect(kind).toHaveText('Workstream')
+  const category = attention.locator('[data-attention-category]').first()
+  await expect(category).toBeVisible()
+  await expect(category).toHaveText('Workstream')
 })
 
-test('a parent initiative warning is visible on the child card', async ({ page }) => {
+test('a discovery option carries no parent delivery warning', async ({ page }) => {
   await page.goto('/app?board=b-nova&item=st-cost-attribution')
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
 
-  // The initiative says one card below is still in Backlog; opening that card now says the
-  // same finding from the card's side: its initiative is committed, so it should be too.
-  const parentWarnings = panel.locator('[data-parent-warnings]')
-  await expect(parentWarnings).toBeVisible()
-  await expect(parentWarnings).toContainText('Still in Backlog')
-  await expect(parentWarnings).toContainText('“Lakehouse cutover”')
-  await expect(parentWarnings.locator('[data-warning-reference="init-lakehouse"]')).toHaveCSS('cursor', 'pointer')
-  await expect(parentWarnings).toContainText("This card's initiative is committed, so this card should be too")
+  // Discovery work is outside delivery health: its parent initiative raises no warning about it.
+  await expect(panel.locator('[data-parent-warnings]')).toHaveCount(0)
 })
 
 test('the target range shares the due value column and never breaks a date', async ({ page }) => {
@@ -350,7 +390,7 @@ test('an initiative’s own past planned start is a Late start in Health and the
   await page.goto('/app?board=b-atlas&view=dashboard')
   await expect(page.locator('[data-item-row="init-trial"]')).toBeVisible()
 
-  // Give Not Started Trial experience a past planned start, a passed promise before its planned
+  // Give committed Trial experience a past planned start, a passed promise before its planned
   // finish, so its own warnings can be compared with the Health column.
   const changed = await page.evaluate(() => {
     const key = 'kanbantoolkit-state-v3'

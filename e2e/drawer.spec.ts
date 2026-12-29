@@ -6,9 +6,9 @@ import { cardsIn, openBoard, openOverviewDetails } from './support'
  * closed. A field that changes inside a panel and nowhere else is a field that did not change.
  */
 
-/** Open the first card of the Backlog and answer its id. */
-async function openFirstBacklogCard(page: Page): Promise<string> {
-  const [id] = await cardsIn(page, 'Backlog')
+/** Open the first card of the Committed and answer its id. */
+async function openFirstCommittedCard(page: Page): Promise<string> {
+  const [id] = await cardsIn(page, 'Committed')
   await page.locator(`[data-card-id="${id}"]`).click()
   await expect(page.getByLabel('Title')).toBeVisible()
   return id
@@ -19,7 +19,7 @@ const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`)
 
 test('a title edited in the drawer is the card’s title', async ({ page }) => {
   await openBoard(page)
-  const id = await openFirstBacklogCard(page)
+  const id = await openFirstCommittedCard(page)
 
   await page.getByLabel('Title').fill('Renamed where a person renames it')
   await closeDrawer(page)
@@ -381,7 +381,7 @@ test('a description is one rich editor, and the toolbar formats in place', async
 
 test('the description placeholder leaves when the editor is active', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-pricing-experiment"]').click()
+  await page.locator('[data-card-id="st-pricing-cache"]').click()
   const editor = page.getByRole('textbox', { name: 'Description' })
   const placeholder = page.locator('[data-description-placeholder]')
 
@@ -514,7 +514,7 @@ test('chips and controls do not select their text, while fields stay copyable', 
 
 test('a tag added in the drawer is on the card', async ({ page }) => {
   await openBoard(page)
-  const id = await openFirstBacklogCard(page)
+  const id = await openFirstCommittedCard(page)
   await openOverviewDetails(page)
 
   const tags = page.getByLabel('Add a tag')
@@ -801,8 +801,18 @@ test('card warning rows stack labels above reasons with dividers and wrap warnin
   )
   expect(await warnings.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
 
-  // The parent-initiative box uses the same stacked rows.
-  await page.goto('/app?board=b-nova&item=st-cost-attribution')
+  // The parent-initiative box uses the same stacked rows: a child planned past its initiative's
+  // target end raises the parent's "ending later" finding without an own-card warning of its own.
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const stored = JSON.parse(localStorage.getItem(key)!) as {
+      state: { items: Array<{ id: string; targetEndDate?: string }> }
+    }
+    const item = stored.state.items.find((entry) => entry.id === 'st-invoice-numbering')!
+    item.targetEndDate = '2027-06-01'
+    localStorage.setItem(key, JSON.stringify(stored))
+  })
+  await page.goto('/app?board=b-atlas&item=st-invoice-numbering')
   const parentRows = page.locator('[data-item-panel] [data-parent-warning]')
   await expect(parentRows.first()).toBeVisible()
   const parentLayout = await parentRows.first().evaluate((element) => {
@@ -853,7 +863,7 @@ test('the Column dropdown stays inside the window with a long column name', asyn
 
 test('a due date set in the drawer is on the card, and says how late it is', async ({ page }) => {
   await openBoard(page)
-  const id = await openFirstBacklogCard(page)
+  const id = await openFirstCommittedCard(page)
   await openOverviewDetails(page)
 
   // A day that has passed: the drawer records the promise, and the card is where it is read.
@@ -869,7 +879,7 @@ test('a due date set in the drawer is on the card, and says how late it is', asy
 
 test('a link set in the drawer is on the card, and opens in a new tab', async ({ page }) => {
   await openBoard(page)
-  const id = await openFirstBacklogCard(page)
+  const id = await openFirstCommittedCard(page)
   await openOverviewDetails(page)
   // The target is never fetched by the app; the test does not fetch it either.
   await page.route('https://jira.example.com/**', (route) => route.abort())
@@ -924,7 +934,7 @@ test('the External link field is a control group, not a forwarding label', async
 
 test('the type and priority menus colour their options and keep None bare', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-usage-billing"]').click()
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
   await openOverviewDetails(panel)
   const type = panel.getByRole('button', { name: /^Type:/ })
@@ -984,7 +994,7 @@ test('the type and priority menus colour their options and keep None bare', asyn
 
 test('a person added in the drawer is on the card', async ({ page }) => {
   await openBoard(page)
-  const id = await openFirstBacklogCard(page)
+  const id = await openFirstCommittedCard(page)
   await openOverviewDetails(page)
 
   const people = page.getByPlaceholder('Add a person…')
@@ -998,7 +1008,7 @@ test('a person added in the drawer is on the card', async ({ page }) => {
 
 test('only an existing person can be added, and the list can be clicked', async ({ page }) => {
   await openBoard(page)
-  const id = await openFirstBacklogCard(page)
+  const id = await openFirstCommittedCard(page)
   await openOverviewDetails(page)
 
   const people = page.getByPlaceholder('Add a person…')
@@ -1105,7 +1115,7 @@ test('the drawer More menu pops up without moving the drawer', async ({ page }) 
 
 test('a parent chosen in Overview is the card’s lineage', async ({ page }) => {
   await openBoard(page)
-  const id = await openFirstBacklogCard(page)
+  const id = await openFirstCommittedCard(page)
   await openOverviewDetails(page)
 
   const picker = page.locator('[data-parent-picker]')
@@ -1222,7 +1232,7 @@ test('Set parent from the card menu links on a click, and does not open the draw
   await expect(page.locator('[data-parent-pick]')).toBeVisible()
 
   // A dimmed card is not a parent, and pressing it changes nothing: the pick stays open.
-  await page.locator('[data-card-id="st-usage-billing"]').click()
+  await page.locator('[data-card-id="st-invoice-numbering"]').click()
   await expect(page.locator('[data-parent-pick]')).toBeVisible()
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
 
@@ -1292,7 +1302,7 @@ test('Connect a card dims the cards the initiative already holds, and links on a
 
   // What is already connected is not a choice again: it recedes, while the cards still to connect
   // stay lit, so the eye lands on the ones that would change something.
-  await expect(page.locator('[data-card-id="st-usage-billing"]')).toHaveClass(/opacity-40/)
+  await expect(page.locator('[data-card-id="st-coupon-retire"]')).toHaveClass(/opacity-40/)
   await expect(page.locator('[data-card-id="st-payment-retries"]')).toHaveClass(/opacity-40/)
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).not.toHaveClass(/opacity-40/)
   await expect(page.locator('[data-card-id="st-enterprise-sso"]')).not.toHaveClass(/opacity-40/)
@@ -1301,7 +1311,7 @@ test('Connect a card dims the cards the initiative already holds, and links on a
   await expect(page.locator('[data-boundary-card="init-identity"]')).toHaveClass(/opacity-40/)
 
   // A press on a dimmed card does nothing: no link, no drawer, and the pick stays open.
-  await page.locator('[data-card-id="st-usage-billing"]').click()
+  await page.locator('[data-card-id="st-invoice-numbering"]').click()
   await expect(page.locator('[data-child-pick]')).toBeVisible()
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
   // A dimmed boundary card does nothing either: it does not become the "linked" reading, so no
@@ -1317,7 +1327,7 @@ test('Connect a card dims the cards the initiative already holds, and links on a
   await expect(page.locator('[data-child-pick]')).toHaveCount(0)
   await expect(page.locator('[data-item-panel]')).toHaveCount(0)
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toContainText('Billing migration')
-  await expect(page.locator('[data-card-id="st-usage-billing"]')).not.toHaveClass(/opacity-40/)
+  await expect(page.locator('[data-card-id="st-coupon-retire"]')).not.toHaveClass(/opacity-40/)
   await expect(page.locator('[data-boundary-card="init-identity"]')).not.toHaveClass(/opacity-40/)
   await expect(page.locator('[data-card-id="init-billing"]')).not.toHaveAttribute('data-pick-root')
 })

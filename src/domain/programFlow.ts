@@ -52,7 +52,7 @@ export function programLinkedWorkflows(
   return (parent.linkedWorkflows ?? []).flatMap((link) => {
     const board = boards.find((candidate) => candidate.id === link.boardId)
     const flow = flows.find((candidate) => candidate.id === link.flowId && candidate.boardId === link.boardId)
-    if (!board || board.archived || !flow) return []
+    if (!board || board.archived || !flow || flow.kind === 'discovery') return []
     return [{ board, flow }]
   })
 }

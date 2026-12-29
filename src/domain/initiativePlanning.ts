@@ -23,7 +23,7 @@ import {
   stageOf,
   type Graph,
 } from './derive'
-import { effectiveStage } from './lanes'
+import { effectiveStage, isDeliveryWorkStage } from './lanes'
 import {
   committedAt,
   flowRecordFromMoves,
@@ -54,7 +54,8 @@ export const PLANNING_TRIALS = 5_000
 export interface InitiativePlanRecord {
   id: string
   title: string
-  kindId?: string
+  /** The initiative's category, when it carries one — kept so a reading can group or filter by it. */
+  categoryId?: string
   createdAt: number
   committedAt?: number
   /** False while the move history has not arrived; true once it can be read or is absent. */
@@ -84,6 +85,7 @@ export function planningInitiatives(graph: Graph, boardId: string, issueTypes: I
   const seen = new Set<string>()
   for (const placement of graph.placements) {
     if (placement.boardId !== boardId || seen.has(placement.itemId)) continue
+    if (!isDeliveryWorkStage(effectiveStage(graph.lanes, placement.laneId))) continue
     const item = graph.items.find((candidate) => candidate.id === placement.itemId)
     if (!item) continue
     const isInitiative = initiativeTypeId
@@ -120,7 +122,10 @@ export function planningLeaves(id: string, graph: Graph): Item[] {
     if (!root && isDiscarded(item, graph)) return
     const kids = decompositionChildren(nodeId, graph.edges)
     if (kids.length === 0) {
-      if (!root) out.push(item)
+      if (!root) {
+        const stage = stageOf(item.id, graph)
+        if (!stage || isDeliveryWorkStage(stage)) out.push(item)
+      }
       return
     }
     for (const kid of kids) walk(kid, false)
@@ -203,7 +208,7 @@ export function planningRecord(
   return {
     id: root.id,
     title: root.title,
-    ...(root.initiativeTypeId ? { kindId: root.initiativeTypeId } : {}),
+    ...(root.initiativeCategoryId ? { categoryId: root.initiativeCategoryId } : {}),
     createdAt: root.createdAt,
     ...(committedAtValue === undefined ? {} : { committedAt: committedAtValue }),
     commitmentKnown: moves !== undefined,

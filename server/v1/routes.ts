@@ -43,6 +43,7 @@ import {
   moveItem,
   ok,
   promoteItem,
+  commitItem,
   search,
   unlinkItems,
   updateItem,
@@ -256,7 +257,8 @@ export function v1Routes(runtime: Runtime) {
         { name: 'dueBefore', description: '`YYYY-MM-DD`: only items due that day or earlier.' },
         {
           name: 'stage',
-          description: 'One or more of `backlog,notStarted,inProgress,done`, comma-separated. A cell inherits its column’s stage.',
+          description:
+            'One or more of `ideas,explore,readyToCommit,committed,inProgress,done` (legacy `backlog,notStarted` still read), comma-separated. A cell inherits its column’s stage.',
         },
         { name: 'includeArchived', description: '`true` to include filed-away items.' },
         { name: 'limit', description: 'Default 50, max 200.' },
@@ -522,6 +524,33 @@ export function v1Routes(runtime: Runtime) {
     },
     {
       method: 'POST',
+      path: '/boards/:boardId/items/:itemId/commit',
+      summary: 'Commit a discovery option into one delivery flow on the same board.',
+      scope: 'items:write',
+      action: 'item.write',
+      responses: {
+        '200': { description: 'The same item, now in the chosen delivery flow' },
+        '404': { description: 'No such item, board or flow' },
+        '409': { description: 'The option moved past the revision the commitment was based on' },
+        '422': { description: 'The domain refused it: not ready, exit criteria open, WIP blocked or reason required' },
+        '423': { description: 'A person has the option open: the lease refuses the change' },
+      },
+      handler: async (c, caller) => {
+        const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown> | null
+        return respond(
+          c,
+          await commitItem(
+            caller,
+            c.req.param('boardId') ?? '',
+            c.req.param('itemId') ?? '',
+            body ?? {},
+            c.req.header('idempotency-key'),
+          ),
+        )
+      },
+    },
+    {
+      method: 'POST',
       path: '/boards/:boardId/items/:itemId/promote',
       summary: 'Turn a card into an initiative: the same item, moved to the initiatives section of its stage.',
       scope: 'items:write',
@@ -709,7 +738,7 @@ const itemSchema = {
     title: { type: 'string' },
     typeId: { type: 'string' },
     createdById: { type: 'string', description: 'Who made the item. Recorded by the server; never writable.' },
-    initiativeTypeId: { type: 'string' },
+    initiativeCategoryId: { type: 'string' },
     priority: { type: 'string', enum: ['urgent', 'high', 'medium', 'low'] },
     assignees: { type: 'array', items: { type: 'string' } },
     tagIds: { type: 'array', items: { type: 'string' } },
@@ -753,7 +782,7 @@ const schemas = {
     properties: {
       id: { type: 'string' },
       name: { type: 'string', description: 'What the board calls it: "Delivery", "Support", "Cards".' },
-      kind: { type: 'string', enum: ['cards', 'initiatives'], description: 'The kind of tree. A board has one initiatives flow and one or more cards flows.' },
+      kind: { type: 'string', enum: ['cards', 'initiatives', 'discovery'], description: 'The kind of tree. A Team or Program board has one discovery flow, one initiatives flow and one or more cards flows.' },
       order: { type: 'integer', description: 'Position among the board\'s flows; 0 is the first.' },
       lanes: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'The same lane tree `workflows` carries, for this flow.' },
     },

@@ -89,19 +89,24 @@ Every board is a **team**, **program** or **portfolio** board; [Board types](boa
 what each level is for and when to choose it. The level is fixed when the board is made: **Board settings**
 shows it but does not offer to change it.
 
+A Team or Program board has two board views in its top bar (and phone view bar): **Discovery** and
+**Delivery**. Discovery holds the board's own Ideas / Explore / Ready to commit work, and Delivery is
+the existing board with its Initiatives and Cards flows. A Portfolio has no discovery flow and
+offers neither Discovery nor Delivery.
+
 **Board settings** is a tabbed dialog whose width and height stay put as you switch tabs, so the
 window never jumps; a long tab scrolls inside it. **General** holds the board’s name and
 description, the template a board design can be saved as, and — on a **team** board — its WIP
 enforcement; a **program** board makes no cards flow of its own, so its General tab omits WIP
 enforcement and each linked cards workflow follows its owning board’s policy; **Cards** its
-card types and the type new cards default to; **Initiatives** this board’s own initiative kinds;
-**Tags** its tags; **Boards** the workflows a program reads beneath it; and **Export**,
-its own rarely used tab on a team board, writes the board’s cards as a CSV table. A type, kind or tag takes its colour from a named
+card types and the type new cards default to; **Initiatives** this board’s own initiative
+categories; **Tags** its tags; **Boards** the workflows a program reads beneath it; and **Export**,
+its own rarely used tab on a team board, writes the board’s cards as a CSV table. A type, category or tag takes its colour from a named
 set of eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
 Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — rather than a colour wheel; a workflow header
-offers the same swatches in **Edit layout**. Creating a type,
-a kind or a tag waits behind its **New card type**, **New initiative kind** or **New tag** button, so
-the tabs open on the lists themselves. A card type edits its colour and icon together in one
+offers the same swatches in **Edit layout**. Creating a type, category or tag waits behind its
+**New card type**, **New initiative category** or **New tag** button, so the tabs open on the lists
+themselves. A card type edits its colour and icon together in one
 popover opened from its mark in the **Cards** tab (an existing type's edit row and **New card
 type**): the panel offers the colour presets and **Default icon** plus every curated glyph.
 Choosing updates the mark at once and keeps the popup open; wheel or scrollbar movement inside it
@@ -110,14 +115,14 @@ heights (it scrolls internally only in a short window); **Done**, Escape or an o
 closes it.
 Without a custom icon it wears the default **Card** glyph (a check in a square) in its colour, and
 choosing **Default icon** returns it to that default. The icon stands beside the type's name on
-every card that carries the type. An initiative kind uses the same combined colour-and-icon
-control on the **Initiatives** tab (rows and **New initiative kind**) and in a template's kind and
-new-type forms: it stands in the kind's header on initiatives that wear it, and without a custom
-choice wears the default **Launch** rocket glyph in the kind's colour. A tag edits its colour and
-optional icon together on the **Tags** tab, standing beside the tag's name on the card, in the
-drawer and in the tag picker. Wherever a card type or initiative kind is listed or chosen it draws
-its chosen or default icon in the entry’s colour, never a colour dot; a tag draws its chosen icon
-in colour or its colour dot when none is chosen, never both. A tag is
+every card that carries the type. An initiative category uses the same combined colour-and-icon
+control on the **Initiatives** tab (rows and **New initiative category**) and in a template's
+category and new-type forms: it stands in the category band on initiatives that wear it, and
+without a custom choice wears the default **Launch** rocket glyph in the category's colour. A tag
+edits its colour and optional icon together on the **Tags** tab, standing beside the tag's name on
+the card, in the drawer and in the tag picker. Wherever a card type or initiative category is listed
+or chosen it draws its chosen or default icon in the entry’s colour, never a colour dot; a tag
+draws its chosen icon in colour or its colour dot when none is chosen, never both. A tag is
 edited like a card type — its pencil
 swaps in one row for colour, icon and name, committed together on **Save** — and deleting a tag
 cards still wear warns that it will be removed from all of them, then does exactly that.
@@ -126,7 +131,7 @@ you edit.
 
 <img src="img/guide/board-settings.webp" alt="Board settings on its Cards tab: the stable-size dialog with tabs for General, Cards, Initiatives, Tags and Export, card types with their colours and icons, and the New card type control" width="1000">
 
-*Board settings keeps one window size across tabs; card types, initiative kinds and tags live on their own lists.*
+*Board settings keeps one window size across tabs; card types, initiative categories and tags live on their own lists.*
 
 The **Detail** control in the board’s secondary bar chooses how much of a card the board draws —
 **Mini**, **Compact**, **Summary** or **Full**. Compact is
@@ -228,9 +233,17 @@ An initiative card's hierarchy and connections badge scopes the same lens to tha
 initiative without opening the side drawer, so its hierarchy stays in view; pressing it again
 clears the scope.
 
-Every board has four fixed stages: **Backlog**, **Not Started**, **In Progress** and **Done**. The
-stage belongs to the column, so a card's status is never a word somebody chose; the shape inside a
-stage is the team's. **Edit layout** splits a column into cells, renames them, adds a lane, or removes
+Every Team and Program board owns one **Discovery** flow with three fixed stages — **Ideas**,
+**Explore** and **Ready to commit** — and its delivery flows use three fixed stages: **Committed**,
+**In Progress** and **Done**. The stage belongs to the column, so a card's status is never a word
+somebody chose; the shape inside a stage is the team's. Discovery options are not delivery work:
+they stay out of delivery rollup, status, Timeline, Planning, Flow, Work map and the Dashboard’s
+Initiatives and Needs attention readings; a team dashboard’s **Time in column** shows the
+Discovery flow’s own option counts and ages beside the cards flows. An
+option crosses into delivery only from Ready to commit — through **Commit to** in the card menu or
+**Commit…** in the drawer — into one of the board's own delivery flows. Options reuse the workspace
+card types (or None); committing to the
+Initiatives flow applies the reserved Initiative type and records the old type in history. **Edit layout** splits a column into cells, renames them, adds a lane, or removes
 one. Every editable lane header carries two controls, **Layout options** then **Column
 properties**: Layout options opens its structural actions — split this cell into columns or rows,
 add a column or row to a split, flip columns ↔ rows, move, insert a sibling after, duplicate, and
@@ -241,9 +254,10 @@ changing a name back disables it again — so **Cancel** is the only way out of 
 whose remaining cell holds cards is left as it is rather than folded over them. Removing an empty
 lane or cell in **Edit layout** happens immediately, without a confirmation dialog. **Column
 properties** marks a lane **Queue** (work waits there) or **Active** (work is done there);
-**Backlog** and **Not Started** default to Queue and the later stages to Active, and a marked lane
-passes its mark to its sub-lanes. Flow efficiency counts Active time since a card leaves Backlog,
-so marking the waiting columns is what makes that figure mean something. Any column folds to
+**Committed** defaults to Queue and **In Progress** and **Done** to Active, and a marked lane
+passes its mark to its sub-lanes. Flow efficiency counts Active time since commitment, so marking
+the waiting columns is what makes that figure mean something. Discovery lanes carry no Queue/Active
+mark. Any column folds to
 a narrow vertical rail, including the subcolumns of a split — Dev and Test under In Progress can be
 folded independently; a row sub-lane of a rows split folds to the same inset rounded strip laid
 horizontally, with all four accent borders and its count at the right of its name. Expanding either
@@ -254,10 +268,10 @@ vertically centered on the row point to the side with more columns; the hint fol
 its own and clears at the end. On a handheld screen the column strip in the workflow header names
 every column instead.
 
-<img src="img/guide/board-overview.webp" alt="The Team Atlas demo board: the initiatives flow above the team's Cards flow, with Backlog, Not Started, In Progress and Done columns" width="1100">
+<img src="img/guide/board-overview.webp" alt="The Team Atlas demo board: the discovery flow, initiatives flow and Cards flow with Ideas, Explore, Ready to commit and Committed, In Progress, Done columns" width="1100">
 
-*The Team Atlas demo board. The initiatives flow sits above the team's Cards flow; both read the same
-four stages, and the cards' progress rolls into the initiatives above them.*
+*The Team Atlas demo board. Discovery sits beside the delivery flows; delivery uses Committed,
+In Progress and Done, and the cards' progress rolls into the initiatives above them.*
 
 A **portfolio** board has no **Edit layout** in the lane sense and links no workflows: its Board
 settings show only **General**, and its surface is based only on the initiatives mapped to its
@@ -265,15 +279,15 @@ objectives. Each objective belongs to one period, and the board reads one period
 at a time: changing the period picker changes the objectives shown in the **Objectives** rail and
 focused detail. Below the period summary, the board uses a master–detail inspector: a uniform
 **Objectives** rail on the left keeps every objective the same compact height: title and health
-pill at the top, a full-width segmented progress bar through done, in progress, not started and
-backlog, and `38% · 12/32 done` opposite an **N Initiatives** count pill. The focused detail panel
+pill at the top, a full-width segmented progress bar through done, in progress and committed,
+and `38% · 12/32 done` opposite an **N Initiatives** count pill. The focused detail panel
 on the right leads with the objective's static information as cards: **Description** with a
 **Show more** toggle for long text and **Key results** with a tile per statement (the trailing
 target such as `85%` reads as a badge). When both are
 present they sit side by side; description alone or key results alone takes the full width, with
 key results tiling horizontally; neither draws no static card. Then comes one row per mapped
 initiative with its own stage badge, board origin, progress, derived status
-(a count of warnings, on schedule, scheduled, in backlog, unassigned or completed) and assignee.
+(a count of warnings, on schedule, scheduled, unassigned or completed) and assignee.
 On a wide window those columns line up across every initiative row; on a narrow window the facts
 wrap inside each row. Stage badges stay on one line, and a quiet on-track initiative reads **On
 schedule** without a zero count or an expand chevron.
@@ -329,13 +343,15 @@ fall back to their icons while keeping their tooltips and accessible names. On a
 **Detail** button opens a small anchored menu of the four levels; on a phone it opens the detail
 sheet.
 
-A board carries **flows**, each a set of those four columns. It has exactly one **initiatives** flow and **one or more cards flows**: the team's own. Two columns named Backlog can mean different things on different flows, so each
-band names its flow, and a card belongs to exactly one of them.
+A board carries **flows**. A Team or Program board has one **discovery** flow and its delivery
+flows: exactly one **initiatives** flow and one or more **cards flows** (a Program board has only
+the initiatives delivery flow). Two columns named Committed can mean different things on different
+flows, so each band names its flow, and a card belongs to exactly one of them.
 
 In **Edit layout** a cards flow can be added (**Add a cards flow**), copied, renamed, moved up or
 down, and removed — but only while it is empty and another cards flow remains, so a board never
 drops to none and work is never thrown away with a column set. On a **team** board the initiatives
-flow can be renamed in its header too; its four typed sections and their order stay fixed. **Copy** keeps the flow's columns and
+flow can be renamed in its header too; its three typed delivery sections and their order stay fixed. **Copy** keeps the flow's columns and
 description under a name ending in “Copy”; its cards stay where they are. A program board aggregates other
 boards and has no cards flow of its own; a portfolio links no workflows and reads the initiatives mapped to its objectives. While **Edit layout** is open the board switcher is disabled;
 the workspace-home link asks before leaving, because leaving would discard the unsaved design.
@@ -360,14 +376,16 @@ icon replaces it, and **Default icon** returns to it.
 
 The drawer, card pips, initiative rollups and external dependencies are explained in [Reading a board](reading-a-board.md).
 
-A card is made in a **Backlog** column's footer (**Add card to …**) or from **Card** in the
+A card is made in a **Committed** column's footer (**Add card to …**) or from **Card** in the
 toolbar. When the board has more than one cards workflow, the arrow beside **Card** names the flow
 the card belongs to; choosing a flow also makes the card there. An initiative is made in the
-initiatives workflow's Backlog footer (**Initiative**) or from **Initiative** in the toolbar. A card
+initiatives workflow's Committed footer (**Initiative**) or from **Initiative** in the toolbar.
+A discovery option is made with **Option** in the Discovery view (or **New** on a phone),
+in Ideas, as type None unless another card type is chosen. A card
 that turns out to be an outcome can be converted from its card menu (**Convert to initiative**):
 the same item is kept — its id, people, tags, links, comments, dependencies, parent and history —
 and it takes the Initiative type, with the old type recorded in its history. Its placement leaves
-the cards flow for the initiatives section of the same stage; its kind is left for you to choose.
+the cards flow for the initiatives section of the same stage; its category is left for you to choose.
 It is one card at a time, and offered only where the board has an initiatives cell. Drag a card to
 another cell to move it — including into another cards flow, where the target flow's WIP limit
 applies. A column can carry a **WIP limit**; on a team board, **Board settings** decides what a limit does — show a soft amber
@@ -407,7 +425,7 @@ pressed, a criterion is ticked or the card is opened. Ticking or unticking a cri
 entry to the card's **Flow & History** naming the criterion, with who and when. Templates carry no
 exit criteria.
 
-<img src="img/guide/exit-criteria.webp" alt="A Full card in Backlog with its Exit criteria section below the footer, showing 0/1 and a tickable Ready for review row" width="680">
+<img src="img/guide/exit-criteria.webp" alt="A Full card in Committed with its Exit criteria section below the footer, showing 0/1 and a tickable Ready for review row" width="680">
 
 *At Full detail the cell’s exit criteria sit below the card footer; a row ticks in place and the counts turn emerald when complete.*
 
@@ -477,7 +495,7 @@ status and column, then priority and type sharing one row, then **Parent**, then
 **Target start** and **Target end** side by side, the **Due** row beneath them (its label and
 explanation on the left, the date and its due or overdue chip in the right column under **Target
 end**; a phone stacks it), an external link to where the work lives elsewhere and the creator (on
-an initiative, status spans the row and priority shares the next with its kind). The description (a rich editor with a
+an initiative, status spans the row and priority shares the next with its category). The description (a rich editor with a
 formatting toolbar) follows directly below the Details card, then the sub-tasks, exit criteria and
 files. A tag or person chip is removed by its own
 X; pressing the chip's name leaves it in place. The creator is recorded and is not editable.
@@ -494,7 +512,7 @@ card across the workspace; archived cards are never offered. Escape closes the p
 closing the card, and `# ` at the start of a line still makes a heading. Each choice is an inline
 chip that keeps the target’s stable id and follows its
 current name or title after a rename. A card chip also wears a small card mark and a live badge for
-the target’s current stage — Backlog, Not Started, In Progress or Done — updating as the card moves
+the target’s current stage — Ideas, Explore, Ready to commit, Committed, In Progress or Done — updating as the card moves
 (or as its work rolls up on an initiative); clicking a card chip opens that card, including from
 another board, a deleted target keeps its saved label without a status badge, and a card archived
 later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
@@ -578,7 +596,7 @@ An initiative is the unit the wider organisation reads. It has no estimate and n
 status is the rollup of the cards below it, and its percentage is the share of those cards that are
 done.
 
-Its **section** — Backlog, Not Started, In Progress, Done — is derived from that rollup; the **cell**
+Its **section** — Committed, In Progress, Done — is derived from the delivery rollup; the **cell**
 inside the section is where a person arranged it. Dragging an initiative moves it within its section.
 Another section — or a cards workflow — empty space or a card shows the no-drop cursor, and a
 destination that accepts it shows the grabbing hand.
@@ -586,21 +604,50 @@ Its parent or objective is set from the **Parent** selector below Priority in Ov
 initiative parent from **Set parent…** in the card menu. The Overview selector is a searchable
 dropdown grouped into **Objectives** and **Initiatives** for initiatives (a card lists only
 **Initiatives**, since cards cannot serve objectives), each naming what it is with its period and
-board or its kind and board; it lists all applicable choices (disabled choices say why) and offers
+board or its category and board; it lists all applicable choices (disabled choices say why) and offers
 **No parent** to clear either. **Set parent…** accepts any visible initiative the hierarchy rule allows,
 including a linked band's initiative on a programme board. While a parent or child pick is running,
 the card menu stays closed until the pick finishes, Escape cancels it, or its Cancel button ends it.
 
 ## The views
 
-- **Dashboard** — the board's initiatives at a glance: work progress, the target plan, the due
-  date and their health, each read as its own fact. Its **Needs attention** table also names each
+- **Discovery** — the board's working discovery flow: **Ideas**, **Explore** and **Ready to commit**
+  columns. New options start at the bottom of Ideas as type None; **Option** adds one. The view
+  wears a warm neutral dot-grid scratchpad canvas, a cool-tinted **Discovery Mode** bar explaining
+  that it shapes and validates ideas before Delivery, and dashed column frames; an over-limit
+  discovery column reads **Crowded** in a quiet violet nudge rather than Delivery's red
+  **Over WIP limit** breach, and its at-limit state stays neutral rather than amber.
+  Splits, WIP limits, policy, exit criteria and drags inside discovery behave like a cards flow,
+  without Queue/Active marks. The Discovery sub-nav carries the same reading controls as Delivery —
+  level of detail, **Connections**, **Activity**, **Filters** (narrowing discovery options and
+  counting them), **Edit layout** and **Board settings** — with the same responsive handheld sheet.
+  The Ready to commit column carries a **Send to Delivery →** action:
+  with one option it opens the delivery destination picker (or commits straight away on a Program
+  board's single destination), and with several it lists them first. From Ready to commit, the
+  card menu also offers **Commit to** as a nested destination menu listing the board's delivery
+  flows; the drawer's **Commit…** action opens the destination picker. A Team board lists its
+  Cards flows and its Initiatives flow, while a Program board has only its one Initiatives flow.
+  Options carry explicit and user-entered-date warnings — **Blocked**, waiting, due dates,
+  **Due before target**, late sub-tasks and **Late start** — never delivery aging or **Unowned**.
+  Options cannot be dragged between discovery and delivery.
+- **Delivery** — the board's existing delivery flows (`view=board`): the Initiatives flow and its
+  Cards flows. Discovery options are not shown here.
+- **End-to-end** is an unlisted read-only composition opened only by an explicit
+  `view=end-to-end` link: discovery stages, the commitment gate and the board's delivery flows in
+  one reading, with no edit controls.
+- **Dashboard** — the board's delivery initiatives at a glance (discovery options and abandoned
+  options raise no row, signal or warning): work progress, the target plan, the due
+  date and their health, each read as its own fact. A team dashboard's **Time in column** reads
+  every board flow with one filled cell per column — Discovery’s Ideas, Explore and Ready to
+  commit options with counts and ages plus an open / ready-to-commit / oldest summary, then each
+  cards flow’s Committed, In Progress and Done cards. Its **Needs attention** table also names each
   item's priority and leads with the highest one. The Needs attention signal tiles keep every
   label on one line, including **Late sub-task**, with their counts aligned beneath.
-- **Timeline** — the same initiatives over their target dates. Each block carries its own people,
+- **Timeline** — the board's delivery initiatives over their target dates; discovery options and
+  their dates, markers, undated entries and archived counts are omitted. Each block carries its own people,
   as initials beside its dates; a bar too narrow for them keeps its title, and the names travel in
   its tooltip. The frozen Initiative column names the target window, status, a card's type or an initiative's
-  kind and — for initiatives — progress, so a row remains readable when its bar is outside the visible slice; a row
+  category and — for initiatives — progress, so a row remains readable when its bar is outside the visible slice; a row
   does not repeat the board being read, and a child from another board names it. A subtle focus
   control on every row with a bar scrolls the timeline so that bar is centred in view; no floating
   edge indicators are drawn over the chart. Top-level initiative rows share one left edge whether
@@ -627,10 +674,10 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   arrow and a legend, turns a line red when the dependent's target start falls before the blocker's
   target finish, lets a line be selected for its explanation, and can hide the dependency layer.
   Search and a Filters panel narrow the plan by text, board, owner, stage, priority, card type,
-  initiative kind, tag, warnings-only and hide-done without changing the work; each choice carries
-  its matching count and the result count stays beside the controls. Card type narrows cards while
-  keeping their initiative headings as context; initiative kind narrows swimlanes and includes
-  **No kind**; a tag matches any item carrying it. The same panel groups by hierarchy, board, primary owner, stage
+  initiative category, tag, warnings-only and hide-done without changing the work; each choice
+  carries its matching count and the result count stays beside the controls. Card type narrows
+  cards while keeping their initiative headings as context; initiative category narrows swimlanes
+  and includes **No category**; a tag matches any item carrying it. The same panel groups by hierarchy, board, primary owner, stage
   or priority, sorts within groups (including **Manual order**), and toggles the optional label
   columns (dates, board, type, status, owner, progress). In Manual order each row inside a group
   carries up/down buttons, a drag grip on a wide window and Alt+↑/↓ on its name; that order lives
@@ -685,24 +732,25 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   initiative with work below has an expand control as well: it starts folded, and expanding shows
   its dated child cards and nested initiatives on indented rows — their dates are edited inline on
   the row, and the title opens the panel.
-- **Planning** — on a team or program board, how the board's initiatives have actually been
-  delivered and when its open ones are likely to finish. Commitment is the first leaf leaving
-  Backlog and delivery is when the last leaf reaches Done; archived completed initiatives stay in
-  the sample and discarded ones do not. The header reads open, Backlog, delivered in the window,
+- **Planning** — on a team or program board, how the board's delivery initiatives have actually
+  been delivered and when its open ones are likely to finish. Commitment is the first delivery
+  leaf entering Committed and delivery is when the last leaf reaches Done; discovery options,
+  their moves and abandoned options stay out of the sample. Archived completed initiatives stay in
+  the sample and discarded ones do not. The header reads open, committed, delivered in the window,
   delivery time (median, p85, p95 and sample) and oldest open age. The charts show delivered
   initiatives per four-week period and delivery-time distribution, and the lists name the open and
   delivered initiatives (a row opens its panel). Two Monte Carlo forecasts answer the quarter
   questions: **When all open initiatives are done** (p50/p85/p95 dates) and **How many can we
   deliver by a date** (counts at 50/85/95% confidence and the chance of delivering at least a
-  planned count), with an optional Backlog scope and a reference finish date on each open row.
+  planned count), with a reference finish date on each open row.
   **Definitions** opens the time glossary on demand, and each panel or forecast card has an info
   control for its explanation and trial assumptions, so the reading stays compact. The window
-  (6, 12 or 24 four-week periods, or all history capped at two years) and the initiative-kind
+  (6, 12 or 24 four-week periods, or all history capped at two years) and the initiative-category
   filter are kept in the page's address. A portfolio has no own initiatives and no Planning view.
   Planning is separate from Flow: a team board's Flow is the cards reading, and a program
   board's Flow compares its linked workflows at a high level; both are explained in
   [Lean metrics](metrics.md).
-- **Work map** — on a **team** board only, the board's live initiatives mapped to the people
+- **Work map** — on a **team** board only, the board's live delivery initiatives mapped to the people
   assigned to them directly or through the cards that roll up beneath them. Cards stay on the
   board; a card with no initiative parent contributes nobody, and people only on such cards do not
   appear. Choose **Map** to see people and initiatives as connected nodes, or **List** for the same
@@ -716,7 +764,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   initiative selected, **Open initiative** opens its full item drawer beside the map. The map pans by left- or right-button dragging, including a
   right-button drag started over a node, and zooms by wheel, pinch or the zoom and Fit map controls. The view is read-only and derived live; nothing is saved there. Program and
   portfolio boards do not offer it.
-- **Flow** — on a team board, lead time (how long a card takes from start to finish) and cycle time
+- **Flow** — reads delivery flows only; discovery options and moves before commitment enter no
+  chart or clock. On a team board, lead time (committed to done) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,
   throughput, aging work, WIP by age, net flow, a service level you can read from either end (a
   confidence gives the days, a duration gives the share) and a forecast of when the open work could
@@ -724,15 +773,18 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   chart, keeping the definitions and long chart notes out of the reading; **Export CSV** sits at the
   top right of the header card. The time window (4 to 26 weeks, or all history), the cards-flow
   filter and the card-type filter are kept in the page's address. A program board's Flow is a
-  higher-level comparison of its linked workflows: each cards workflow shows in flight, delivered,
-  lead time, cycle time and flow efficiency, and each initiatives workflow shows open, Backlog,
-  delivered, delivery time and the oldest open initiative. The same window is in the address, each
+  higher-level comparison of its linked workflows: each linked delivery workflow shows in flight,
+  delivered, lead time, cycle time and flow efficiency, and each initiatives workflow shows open
+  committed initiatives, delivered, delivery time and the oldest open initiative; discovery flows
+  are ignored. The same window is in the address, each
   workflow is read independently from its own board, and the overview carries no detailed charts,
   forecast or CSV export. A portfolio board offers no Flow view. The definitions and the reasoning
   are in [Lean metrics](metrics.md).
 - **Archive** — work that has left this board. Each board has its own archive, and it lists only
-  the work filed from that board. A card in a Done column is **archived**; anything else is
-  **discarded**, dropped without claiming it was finished. Discarding asks for an optional reason,
+  the work filed from that board. A card in a Done column is **archived**; anything else,
+  including every discarded discovery option, is **discarded**, dropped without claiming it was
+  finished. A discarded option restores to its previous discovery cell (or its stage's first cell
+  when that cell was removed). Discarding asks for an optional reason,
   which is kept in the item's history. Discarding a parent files its whole
   subtree: finished work is archived, unfinished work is discarded, and a parent with cards below
   asks first. The archive keeps that one fact, not the column the work sat in, and either item can
@@ -825,13 +877,14 @@ A **template** is a board design without its work, and only the two boards that 
 be one. For a **team** board it keeps the cards flows — their names, columns and limits — and the
 initiatives flow the cards roll up through. For a **program** board it keeps the initiatives flow and
 its cells. A **portfolio** is never a template: its surface is its
-objectives, their coverage and the four typed columns that roll the work up. The four typed sections of the initiatives flow keep the app's names and order in every
+objectives, their coverage and the three typed delivery columns that roll the work up. The three typed sections of the initiatives flow keep the app's names and order in every
 template — what a designer adds is the cells within them — and the initiatives flow is fixed at the
-top, above every cards flow. A team's template also carries its **initiative kinds** — colour and
-icon included — so a board made from it starts with the same labels. **Edit** opens the design as a draft: **Save** keeps it,
+top, above every cards flow. A team's template also carries its **initiative categories** — colour
+and icon included — so a board made from it starts with the same labels. **Edit** opens the design
+as a draft: **Save** keeps it,
 and **Cancel** (or closing the dialog) reverts to what was there. The app ships a collection: **Basic Kanban**, **Personal
 Kanban**, **Scrumban**, **Shape Up**, **Incident Response**, **Design Sprint**, **Feature Flow**,
-**Scrum**, **Upstream Kanban** (discovery and delivery as the four stages of one flow), **Marketing**,
+**Scrum**, **Upstream Kanban** (one delivery flow with three stages), **Marketing**,
 **Sales Pipeline**, **Hiring** and **Onboarding**. A template is used from the **Templates**
 tab — **Use template** on its card, or the same button in its preview — so the new-board dialog itself
 asks only for a name and a board type.

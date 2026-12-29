@@ -66,10 +66,10 @@ function group<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
 }
 
 async function readBoards(db: Database, workspaceId: string): Promise<Board[]> {
-  const [boards, kinds, tags] = await Promise.all([
+  const [boards, categories, tags] = await Promise.all([
     db.all<Row>('SELECT * FROM boards WHERE workspace_id = ?1 ORDER BY position, id', [workspaceId]),
     db.all<Row>(
-      'SELECT k.* FROM board_initiative_types k JOIN boards b ON b.id = k.board_id WHERE b.workspace_id = ?1 ORDER BY k.board_id, k.position',
+      'SELECT k.* FROM board_initiative_categories k JOIN boards b ON b.id = k.board_id WHERE b.workspace_id = ?1 ORDER BY k.board_id, k.position',
       [workspaceId],
     ),
     db.all<Row>(
@@ -78,20 +78,20 @@ async function readBoards(db: Database, workspaceId: string): Promise<Board[]> {
     ),
   ])
 
-  const kindsByBoard = group(kinds, (row) => text(row.board_id))
+  const categoriesByBoard = group(categories, (row) => text(row.board_id))
   const tagsByBoard = group(tags, (row) => text(row.board_id))
 
   return boards.map((row) => {
     const board = boardFromRow(row)
     const id = board.id
 
-    const boardKinds = kindsByBoard.get(id) ?? []
-    if (boardKinds.length) {
-      board.initiativeTypes = boardKinds.map((kind) => ({
-        id: text(kind.id),
-        name: text(kind.name),
-        color: text(kind.color),
-        ...(isTypeIconKey(kind.icon) ? { icon: text(kind.icon) } : {}),
+    const boardCategories = categoriesByBoard.get(id) ?? []
+    if (boardCategories.length) {
+      board.initiativeCategories = boardCategories.map((category) => ({
+        id: text(category.id),
+        name: text(category.name),
+        color: text(category.color),
+        ...(isTypeIconKey(category.icon) ? { icon: text(category.icon) } : {}),
       }))
     }
 
@@ -248,8 +248,8 @@ function itemFrom(row: Row, checklist: Row[], log: Row[]): Item {
     if (description !== undefined) item.description = description
     const createdById = maybeText(row.created_by_id)
     if (createdById !== undefined) item.createdById = createdById
-    const initiativeTypeId = maybeText(row.initiative_type_id)
-    if (initiativeTypeId !== undefined) item.initiativeTypeId = initiativeTypeId
+    const initiativeCategoryId = maybeText(row.initiative_category_id)
+    if (initiativeCategoryId !== undefined) item.initiativeCategoryId = initiativeCategoryId
     const tagIds = parse<string[]>(row.tag_ids)
     if (tagIds !== undefined) item.tagIds = tagIds
     const assignees = parse<string[]>(row.assignees)
@@ -461,7 +461,7 @@ export async function readGraph(db: Database, workspaceId: string = WORKSPACE_RO
 
 
 async function readTemplates(db: Database, workspaceId: string): Promise<BoardTemplate[]> {
-  const [templates, flows, lanes, kinds] = await Promise.all([
+  const [templates, flows, lanes, categories] = await Promise.all([
     db.all<Row>('SELECT * FROM board_templates WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
     db.all<Row>(
       `SELECT f.* FROM template_flows f
@@ -478,7 +478,7 @@ async function readTemplates(db: Database, workspaceId: string): Promise<BoardTe
       [workspaceId],
     ),
     db.all<Row>(
-      `SELECT k.* FROM template_initiative_types k
+      `SELECT k.* FROM template_initiative_categories k
          JOIN board_templates t ON t.id = k.template_id
         WHERE t.workspace_id = ?1
         ORDER BY k.template_id, k.position`,
@@ -487,7 +487,7 @@ async function readTemplates(db: Database, workspaceId: string): Promise<BoardTe
   ])
   const lanesByTemplate = group(lanes, (row) => text(row.template_id))
   const flowsByTemplate = group(flows, (row) => text(row.template_id))
-  const kindsByTemplate = group(kinds, (row) => text(row.template_id))
+  const categoriesByTemplate = group(categories, (row) => text(row.template_id))
 
   return templates.map((row) => {
     const id = text(row.id)
@@ -520,13 +520,13 @@ async function readTemplates(db: Database, workspaceId: string): Promise<BoardTe
           : {}),
       })),
     }
-    const templateKinds = kindsByTemplate.get(id) ?? []
-    if (templateKinds.length) {
-      template.initiativeTypes = templateKinds.map((kind) => ({
-        id: text(kind.id),
-        name: text(kind.name),
-        color: text(kind.color),
-        ...(isTypeIconKey(kind.icon) ? { icon: text(kind.icon) } : {}),
+    const templateCategories = categoriesByTemplate.get(id) ?? []
+    if (templateCategories.length) {
+      template.initiativeCategories = templateCategories.map((category) => ({
+        id: text(category.id),
+        name: text(category.name),
+        color: text(category.color),
+        ...(isTypeIconKey(category.icon) ? { icon: text(category.icon) } : {}),
       }))
     }
     const cardType = maybeText(row.default_card_type_id)

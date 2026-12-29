@@ -124,7 +124,7 @@ export function readDesign(
     // rather than stored, so a newer build's kind cannot wedge an older reader. The mark is a
     // delivery fact, so an initiatives lane carrying one loses it here too.
     if (lane.kind !== 'queue' && lane.kind !== 'active') delete lane.kind
-    if (flow.kind === 'initiatives') delete lane.kind
+    if (flow.kind === 'initiatives' || flow.kind === 'discovery') delete lane.kind
   }
   const laneIds = new Set(lanes.map((lane) => lane.id))
   const placements = rows<Placement>(raw.placements, 20_000).filter((placement) => laneIds.has(placement.laneId))
@@ -179,8 +179,8 @@ export async function writeDesign(
     { sql: 'DELETE FROM placements WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM lanes WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM board_flows WHERE workspace_id = ?1', params: [workspaceId] },
-    // A board's own vocabularies — its kinds and its tags — belong to it through a foreign key, so
-    // replacing the board takes them with it and they are written back below.
+    // A board's own vocabularies — its categories and its tags — belong to it through a foreign
+    // key, so replacing the board takes them with it and they are written back below.
     { sql: 'DELETE FROM boards WHERE workspace_id = ?1', params: [workspaceId] },
     ...removed.map((board) => ({
       sql: 'DELETE FROM board_activity WHERE workspace_id = ?1 AND board_id = ?2',
@@ -210,17 +210,17 @@ export async function writeDesign(
         index,
       ],
     })
-    for (const [position, kind] of (board.initiativeTypes ?? []).entries()) {
+    for (const [position, category] of (board.initiativeCategories ?? []).entries()) {
       statements.push({
-        sql: `INSERT OR REPLACE INTO board_initiative_types (workspace_id, board_id, id, name, color, icon, position)
+        sql: `INSERT OR REPLACE INTO board_initiative_categories (workspace_id, board_id, id, name, color, icon, position)
               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
         params: [
           workspaceId,
           board.id,
-          kind.id,
-          kind.name,
-          kind.color,
-          isTypeIconKey(kind.icon) ? kind.icon : null,
+          category.id,
+          category.name,
+          category.color,
+          isTypeIconKey(category.icon) ? category.icon : null,
           position,
         ],
       })

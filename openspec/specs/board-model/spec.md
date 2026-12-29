@@ -6,29 +6,13 @@ Defines the fixed shape every board's work is read through: typed stages, flows,
 
 ## Requirements
 
-### Requirement: Every flow has four fixed stages
-
-A board SHALL have exactly one top-level column for each of Backlog, Not Started, In Progress and Done in every flow. A split SHALL refine a stage into cells without adding another stage.
-
-#### Scenario: A stage is split
-
-- **WHEN** a team splits In Progress into Dev and Test
-- **THEN** both cells still read as In Progress
-- **AND** the board still has one In Progress section
-
-#### Scenario: The top-level stages cannot be added or removed
-
-- **WHEN** a person edits a board's flows
-- **THEN** the four stage columns remain fixed
-- **AND** refinement happens by splitting a column
-
 ### Requirement: A card is one item with one placement per board
 
 A card SHALL keep its identity, history and relationships when it moves. Its board and cell SHALL be a placement, not a copy of the item.
 
 #### Scenario: A card moves between cells
 
-- **WHEN** a card moves from Backlog to Dev
+- **WHEN** a card moves from Committed to Dev
 - **THEN** it is the same card with the same id and history
 - **AND** its placement now names the Dev cell
 
@@ -109,14 +93,19 @@ The board bar SHALL offer **Edit layout** before **Board settings**, in the bar 
 - **WHEN** the bar's actions step into the More actions menu
 - **THEN** **Edit layout** still precedes **Board settings** there
 
-### Requirement: Card types and initiative kinds are created from behind their buttons
+### Requirement: Card types and initiative categories are created from behind their buttons
 
-Board settings' **Cards** tab SHALL NOT show the new-card-type form until **New card type** is pressed, its **Initiatives** tab SHALL NOT show the new-initiative-kind form until **New initiative kind** is pressed, and its **Tags** tab SHALL NOT show the new-tag form until **New tag** is pressed. Opening a form SHALL focus its name field. Creating the type, kind or tag, or cancelling, SHALL close the form again. Enter in the name field SHALL create; Escape SHALL cancel.
+Board settings' **Cards** tab SHALL NOT show the new-card-type form until **New card type** is
+pressed, its **Initiatives** tab SHALL NOT show the new-initiative-category form until
+**New initiative category** is pressed, and its **Tags** tab SHALL NOT show the new-tag form until
+**New tag** is pressed. Opening a form SHALL focus its name field. Creating the type, category or
+tag, or cancelling, SHALL close the form again. Enter in the name field SHALL create; Escape SHALL
+cancel.
 
 #### Scenario: The tab at rest
 
 - **WHEN** a person opens Board settings on the Cards or Initiatives tab
-- **THEN** Cards lists the card types and Initiatives lists the kinds
+- **THEN** Cards lists the card types and Initiatives lists the board's initiative categories
 - **AND** neither creation form is shown, only its button
 
 #### Scenario: Creating a type
@@ -124,10 +113,10 @@ Board settings' **Cards** tab SHALL NOT show the new-card-type form until **New 
 - **WHEN** a person presses **New card type**, names the type and confirms
 - **THEN** the type exists, the form closes, and the new type stands in the list
 
-#### Scenario: Creating a kind
+#### Scenario: Creating a category
 
-- **WHEN** a person presses **New initiative kind**, names the kind and confirms
-- **THEN** the kind exists, the form closes, and the new kind stands in the list
+- **WHEN** a person presses **New initiative category**, names the category and confirms
+- **THEN** the category exists, the form closes, and the new category stands in the list
 
 #### Scenario: Creating a tag
 
@@ -136,7 +125,11 @@ Board settings' **Cards** tab SHALL NOT show the new-card-type form until **New 
 
 ### Requirement: Board settings keeps one size and separates Cards from Initiatives
 
-The Board settings dialog SHALL keep the same width and height on every tab, capped by the viewport, with content scrolling inside. Team boards SHALL offer **General**, **Cards**, **Initiatives**, **Tags** and **Export**; program boards add **Boards** and omit Export; a portfolio offers only **General**. **Cards** holds card types and the default; **Initiatives** holds kinds and their creation form; **Export** holds the CSV download.
+The Board settings dialog SHALL keep the same width and height on every tab, capped by the viewport,
+with content scrolling inside. Team boards SHALL offer **General**, **Cards**, **Initiatives**,
+**Tags** and **Export**; program boards add **Boards** and omit Export; a portfolio offers only
+**General**. **Cards** holds card types and the default; **Initiatives** holds the board's own
+initiative categories; **Export** holds the CSV download.
 
 #### Scenario: Switching tabs keeps the window still
 
@@ -147,7 +140,7 @@ The Board settings dialog SHALL keep the same width and height on every tab, cap
 
 - **WHEN** a person opens the Cards tab
 - **THEN** it lists card types and the default card type only
-- **AND** the initiative kinds and **New initiative kind** are on the Initiatives tab
+- **AND** the initiative categories and **New initiative category** are on the Initiatives tab
 
 #### Scenario: Export has its own tab
 
@@ -163,7 +156,7 @@ The Board settings dialog SHALL keep the same width and height on every tab, cap
 
 ### Requirement: A type's icon is picked from a popover, like its colour
 
-A card type, initiative kind or tag SHALL edit colour and icon in one popup opened from a trigger showing its mark and a chevron. The popup SHALL offer the eighteen colour presets, **Default icon** (or **No icon** for a tag), every curated glyph, and **Done**. Choosing SHALL update at once and keep it open; Done, Escape, an outside press, or an outside scroll or resize closes it without closing Board settings, returning focus to the trigger. Wheel or scrollbar movement inside keeps it open.
+A card type, initiative category or tag SHALL edit colour and icon in one popup opened from a trigger showing its mark and a chevron. The popup SHALL offer the eighteen colour presets, **Default icon** (or **No icon** for a tag), every curated glyph, and **Done**. Choosing SHALL update at once and keep it open; Done, Escape, an outside press, or an outside scroll or resize closes it without closing Board settings, returning focus to the trigger. Wheel or scrollbar movement inside keeps it open.
 
 #### Scenario: Picking a glyph
 
@@ -172,7 +165,7 @@ A card type, initiative kind or tag SHALL edit colour and icon in one popup open
 
 #### Scenario: Returning to the default
 
-- **WHEN** a person opens the appearance trigger for a type or kind and chooses Default icon
+- **WHEN** a person opens the appearance trigger for a type or category and chooses Default icon
 - **THEN** the popup stays open and the trigger shows the category default glyph
 
 #### Scenario: Leaving the panel alone
@@ -193,13 +186,13 @@ A card type, initiative kind or tag SHALL edit colour and icon in one popup open
 
 #### Scenario: Colour and icon in one visit
 
-- **WHEN** a person opens an initiative kind's appearance popup and chooses Rose and the Bug icon
+- **WHEN** a person opens an initiative category's appearance popup and chooses Rose and the Bug icon
 - **THEN** the trigger updates colour and icon without closing the popup
 - **AND** Escape closes it and returns focus to the trigger
 
 #### Scenario: Settings and templates share the combined control
 
-- **WHEN** a person edits or creates a card type, initiative kind or tag in Board settings, or edits kinds and creates types in a template editor
+- **WHEN** a person edits or creates a card type, initiative category or tag in Board settings, or edits categories and creates types in a template editor
 - **THEN** its mark trigger opens the same combined colour-and-icon popup
 - **AND** no separate colour or icon trigger sits beside it
 
@@ -360,10 +353,10 @@ cancelled design SHALL otherwise behave as before.
 ### Requirement: A cards-flow lane may be Queue or Active
 
 A cards-flow lane SHALL be **Queue** or **Active**. With no mark on it or any ancestor it SHALL
-take its stage default: **Queue** in Backlog and Not Started, **Active** in In Progress and Done.
-The kind is set in lane settings, inherited from the nearest marked ancestor, and recorded on each
-move; it is a label only (no move held, status, rollup, WIP or filter affected). Template lanes
-carry the same mark onto boards made from them and back on save.
+take its stage default: **Queue** in Committed, **Active** in In progress and Done. The kind is set
+in lane settings, inherited from the nearest marked ancestor, and recorded on each move; it is a
+label only (no move held, status, rollup, WIP or filter affected). Template lanes carry the same
+mark onto boards made from them and back on save.
 
 #### Scenario: A queue, marked
 
@@ -373,12 +366,12 @@ carry the same mark onto boards made from them and back on save.
 
 #### Scenario: Backlog and Not Started default Queue
 
-- **WHEN** a cards lane in Backlog or Not Started carries no kind of its own or from an ancestor
+- **WHEN** a cards lane in Committed carries no kind of its own or from an ancestor
 - **THEN** it reads Queue and its header shows the queue mark
 
 #### Scenario: Unmarked reads Active
 
-- **WHEN** an unmarked cards lane sits in In Progress or Done
+- **WHEN** an unmarked cards lane sits in In progress or Done
 - **THEN** it reads Active
 
 #### Scenario: A split inherits
@@ -674,12 +667,18 @@ SHALL keep the ordinary gap; releasing SHALL raise the move-blocked notice.
 
 ### Requirement: The lane info glyph is easy to spot
 
-Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke and at least a 24px hit target. It SHALL take its column stage's offset ink — slate for Backlog, blue for Not Started, violet for In Progress and emerald for Done — including nested cells in that stage; an over-limit header SHALL show it full white, and a collapsed header uses slate. It SHALL show the lane's own policy and exit criteria without changing counts, status, rollup or WIP.
+Every lane's info control SHALL draw a 15px glyph with a 2.25 stroke and a 24px hit target. It SHALL take its column stage's offset ink — slate for Backlog, blue for Not Started, violet for In Progress and emerald for Done — including nested cells; an over-limit Delivery header shows it full white, a crowded Discovery header keeps violet ink, and a collapsed header uses slate. It SHALL show the lane's policy and exit criteria without changing counts, status, rollup or WIP.
 
 #### Scenario: An over-limit lane
 
-- **WHEN** a lane is over its WIP limit and carries a policy or exit criteria
+- **WHEN** a Delivery lane is over its WIP limit and carries a policy or exit criteria
 - **THEN** its info glyph is 15px and full white on the rose header
+- **AND** its hit target is still at least 24px square
+
+#### Scenario: A crowded discovery lane
+
+- **WHEN** a Discovery lane is over its WIP limit and carries a policy or exit criteria
+- **THEN** its info glyph is 15px and keeps the violet crowded ink
 - **AND** its hit target is still at least 24px square
 
 #### Scenario: An ordinary lane
@@ -814,7 +813,7 @@ Every board flow SHALL have a mark colour and MAY carry one curated icon, editab
 #### Scenario: Returning to the default mark
 
 - **WHEN** a person chooses Default icon for a workflow
-- **THEN** its header returns to the kind's default glyph in its mark colour
+- **THEN** its header returns to the workflow's default glyph in its mark colour
 
 ### Requirement: Edit layout edits a workflow's appearance from its mark
 
@@ -949,7 +948,7 @@ mark.
 
 ### Requirement: Vocabulary colours choose from the named preset palette
 
-Workflow marks, card types, initiative kinds and tags SHALL choose their colour from one shared
+Workflow marks, card types, initiative categories and tags SHALL choose their colour from one shared
 picker of eighteen named presets: Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink,
 Lime, Orange, Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia. Each swatch SHALL carry its
 name for assistive technology. A new entry SHALL start from the first preset the vocabulary is not
@@ -961,15 +960,15 @@ using. Choosing a preset SHALL change only that mark or label colour.
 - **THEN** its colour section offers all eighteen named swatches, including Red, Blue and Purple
 - **AND** choosing Blue updates the workflow mark and saves with the design
 
-#### Scenario: Card types, kinds and tags share the picker
+#### Scenario: Card types, categories and tags share the picker
 
-- **WHEN** a person opens the combined appearance popup for a card type, an initiative kind or a tag
+- **WHEN** a person opens the combined appearance popup for a card type, an initiative category or a tag
 - **THEN** its colour section offers the same eighteen named swatches
 - **AND** the chosen colour applies where that vocabulary entry is read
 
 #### Scenario: A new entry starts from an unused preset
 
-- **WHEN** the vocabulary uses some presets and a new type or kind is started
+- **WHEN** the vocabulary uses some presets and a new type or category is started
 - **THEN** its opening colour is the first unused preset, or a fresh hue once all eighteen are used
 
 ### Requirement: Descriptions tag teammates and reference cards inline
@@ -1446,10 +1445,10 @@ for an active selection SHALL stay the same.
 
 ### Requirement: A vocabulary mark draws its icon in colour or its dot, never both
 
-A card type, initiative kind or tag shown with a colour mark beside its name SHALL draw one mark,
-never both an icon and a dot, wherever listed or chosen: settings, menus, pickers, filters and
-summaries. A card type or initiative kind SHALL draw its chosen icon or category default when
-absent or unknown; a tag SHALL draw its chosen icon or colour dot. **None** SHALL be bare in
+A card type, initiative category or tag shown with a colour mark beside its name SHALL draw one
+mark, never both an icon and a dot, wherever listed or chosen: settings, menus, pickers, filters
+and summaries. A card type or initiative category SHALL draw its chosen icon or category default
+when absent or unknown; a tag SHALL draw its chosen icon or colour dot. **None** SHALL be bare in
 priority and type menus, including the drawer Type control, and keeps a dash where a type is listed
 elsewhere.
 
@@ -1475,9 +1474,9 @@ elsewhere.
 - **WHEN** a tag's icon is cleared or unknown
 - **THEN** its list row and pickers show its colour dot alone with no icon
 
-#### Scenario: An initiative kind without an icon
+#### Scenario: An initiative category without an icon
 
-- **WHEN** an initiative kind carries a colour and no custom icon
+- **WHEN** an initiative category carries a colour and no custom icon
 - **THEN** its menu row shows the Launch rocket glyph in its colour and no dot
 
 #### Scenario: None in a priority or type menu
@@ -2036,9 +2035,9 @@ outside click, scroll or resize SHALL close it, and choosing an action closes it
 
 When the Overview **Details** are expanded, the card drawer's properties SHALL place **Priority**
 and **Type** side by side in one row, each occupying one column of the two-column field grid. On an
-initiative, **Status** SHALL span the row and **Priority** SHALL share the next row with **Kind**
-in the same two columns. Both controls SHALL fit inside their column without overflowing the
-drawer or the properties card.
+initiative, **Status** SHALL span the row and **Priority** SHALL share the next row with
+**Category** in the same two columns. Both controls SHALL fit inside their column without
+overflowing the drawer or the properties card.
 
 #### Scenario: A card in the Overview drawer
 
@@ -2056,7 +2055,7 @@ drawer or the properties card.
 
 - **WHEN** a person opens an initiative in the side drawer on Overview and expands Details
 - **THEN** its Status takes the full row
-- **AND** Priority sits in the left column and Kind in the right on the next row
+- **AND** Priority sits in the left column and Category in the right on the next row
 - **AND** Parent follows that row
 
 ### Requirement: Overview dropdowns align None and keep only one open
@@ -2240,7 +2239,7 @@ are made, typing `#`, or mentions being context. An empty relationship group SHA
 
 ### Requirement: A card's type is a soft-tint header strip under a 3px cap
 
-On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 28px at Full, 24px at Summary. The strip carries its icon (chosen or default) and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full one status pill and one priority square sit right; Waiting on N sits on the parent row in the body. Type None and kindless initiatives draw none; initiative kinds and dependency identities share it.
+On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 28px at Full, 24px at Summary. The strip carries its icon (chosen or default) and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full its right holds one status pill and one priority square; Waiting on N stays on the parent row. Type None draws none; an initiative's category and dependency identities share the same cap and strip.
 
 #### Scenario: The seeded card types
 
@@ -2267,20 +2266,20 @@ On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header 
 
 #### Scenario: A type None card and an initiative
 
-- **WHEN** a card has type None, or an initiative has no kind
+- **WHEN** a card has type None, or an initiative has no category
 - **THEN** no cap or tinted strip is drawn
-- **WHEN** an initiative wears a kind
-- **THEN** its kind uses the same cap and header strip and wraps its name rather than truncating
+- **WHEN** an initiative wears a category
+- **THEN** its category uses the same cap and header strip and wraps its name rather than truncating
 
 #### Scenario: External dependency cards
 
-- **WHEN** an external dependency card with a type or kind is drawn at Full or Summary
+- **WHEN** an external dependency card with a type or category is drawn at Full or Summary
 - **THEN** its identity is the same cap and soft-tinted header strip
 - **AND** Compact keeps the left edge and Mini keeps the coloured tile
 
 ### Requirement: A blocked card wears the rose surface with a stronger header
 
-On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-700 3px cap, rose-100 header strip, and rose-800 type/kind icon and label ink, while keeping the type/kind glyph and name visible. The card, body, footer and exit criteria use rose-50, with rose-200 hairlines and priority border, rose-300 outer border, rose-100 callout and a solid rose **Blocked** pill. Compact keeps its blocked accent; Mini keeps its type tile and rose marker.
+On a blocked card the blocked state SHALL own the rose palette: solid-rose-700 cap, rose-100 header strip, rose-800 type/category icon and label ink, rose-50 card/body/footer/exit criteria, rose-200 hairlines and priority border, rose-300 outer border, rose-100 callout and solid-rose Blocked pill. An initiative keeps its rose surface and stack; Compact keeps its blocked accent and Mini its type tile and marker.
 
 #### Scenario: A blocked card
 
@@ -2297,8 +2296,8 @@ On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-70
 
 - **WHEN** a blocked card is drawn at Compact
 - **THEN** its row uses the rose-50 surface and its left accent is rose-200 with a rose-300 divider, 4px solid-rose-700 cap and rose-800 Ban glyph
-- **AND** the blocked accent replaces the type/kind accent and its icon
-- **AND** no separate Blocked pill is drawn, while the accessible name and hover reading keep Blocked, the reason and the type/kind name
+- **AND** the blocked accent replaces the type/category accent and its icon
+- **AND** no separate Blocked pill is drawn, while the accessible name and hover reading keep Blocked, the reason and the type/category name
 - **WHEN** a blocked card is drawn at Mini
 - **THEN** the tile keeps its type colour and rose marker
 
@@ -2312,9 +2311,9 @@ On a blocked card, the blocked state SHALL own the rose palette: a solid-rose-70
 
 At **Compact**, a non-blocked typed card SHALL draw a 4px saturated cap over a soft-tinted left
 accent slice carrying its icon — chosen or default — in the header icon tone. An initiative uses
-its kind's colour and icon; a kindless one draws no accent. No type label words appear; the name
-stays in the reading. Type None keeps the 4px edge alone. A blocked card uses the blocked accent
-instead. Boundary cards follow the same rule.
+its category's colour and icon; one with no category draws no accent. No type label words appear;
+the name stays in the reading. Type None keeps the 4px edge alone. A blocked card uses the blocked
+accent instead. Boundary cards follow the same rule.
 
 #### Scenario: A typed Compact card
 
@@ -2326,14 +2325,14 @@ instead. Boundary cards follow the same rule.
 
 #### Scenario: An initiative at Compact
 
-- **WHEN** a non-blocked initiative with a kind icon is drawn at Compact detail
-- **THEN** its tinted left accent slice uses the kind's colour tokens and carries the kind icon
-- **AND** a kindless initiative draws no accent or icon
+- **WHEN** a non-blocked initiative with a category icon is drawn at Compact detail
+- **THEN** its tinted left accent slice uses the category's colour tokens and carries the category icon
+- **AND** an initiative with no category draws no accent or icon
 
 #### Scenario: A blocked Compact card
 
-- **WHEN** a card that would otherwise have a type or kind icon is blocked at Compact
-- **THEN** the blocked accent replaces the type/kind accent and icon
+- **WHEN** a card that would otherwise have a type or category icon is blocked at Compact
+- **THEN** the blocked accent replaces the type/category accent and icon
 - **AND** the blocked mark stays in the left accent with no separate Blocked pill
 
 #### Scenario: A Compact card with no icon
@@ -2380,44 +2379,56 @@ footer. Wide initiative cards at Full SHALL use the same tight body and footer s
 - **WHEN** a wide initiative card is drawn at Full
 - **THEN** its body and footer use the same tight spacing as a regular Full card
 
-### Requirement: An initiative kind may carry an icon beside its name
+### Requirement: An initiative category may carry an icon beside its name
 
-An initiative kind SHALL carry an icon from the curated set, chosen in its combined appearance
-popup in Board settings' Initiatives tab (rows and creation form) and carried by templates.
-Wherever a kind is shown with a colour mark — its card header strip, boundary identity, drawer Kind
-picker, card-menu Kind lists and template list — the icon SHALL draw in the kind's colour: its
-chosen glyph or the default Launch rocket glyph when absent or unknown, never a dot. It derives
-nothing.
+An initiative category SHALL carry an icon from the curated set, chosen in its combined appearance popup in Board settings' Initiatives tab and carried by templates. Wherever a category is shown with a colour mark — card header strip, boundary identity, drawer picker, card-menu lists and template list — the icon SHALL draw in the category's colour: its chosen glyph or the Launch rocket default, never a dot. It derives nothing.
 
-#### Scenario: Choosing a kind icon in Board settings
+#### Scenario: Choosing a category icon in Board settings
 
-- **WHEN** a person picks an icon for an initiative kind in its combined appearance popup and closes it
-- **THEN** the kind trigger shows that icon in the kind's colour
-- **AND** the kind header strip on every initiative that wears the kind shows the same icon in the kind's icon tone
-- **AND** the drawer Kind picker and card-menu Kind lists show the icon in place of the colour dot
+- **WHEN** a person picks an icon for an initiative category in its combined appearance popup and closes it
+- **THEN** the category trigger shows that icon in the category's colour
+- **AND** the category header strip on every initiative that wears it shows the same icon in the category's icon tone
+- **AND** the drawer Category picker and card-menu Category lists show the icon in place of the colour dot
 
-#### Scenario: Creating a kind with an icon
+#### Scenario: A category icon survives a round trip
 
-- **WHEN** a person opens New initiative kind, picks an icon and creates the kind
-- **THEN** the new kind row shows the chosen icon
-- **AND** the icon is saved with the kind
+- **WHEN** a board with a category icon is reloaded, saved as a template and copied into a new board
+- **THEN** the icon is still carried by the category and drawn on the new board's initiative cards
+### Requirement: A wide initiative card wears a stacked identity
 
-#### Scenario: Creating a kind without a custom icon
+A wide initiative card SHALL wear a rounded surface with a pale stacked sheet beneath it, an uppercase **Initiative** label with a target glyph and a `done/total cards` pill counting delivery leaves. It shows title, lineage, pips, progress bar, percentage, tags and people. A category adds its soft-tint cap strip above the identity row; none with no category. Empty initiatives draw no pill, percentage or bar.
 
-- **WHEN** a person creates an initiative kind without choosing an icon
-- **THEN** the kind and its initiatives wear the default Launch rocket glyph in the kind's colour
+#### Scenario: An initiative at Full
 
-#### Scenario: Clearing a kind icon
+- **WHEN** an initiative with delivery work below it is drawn at Full
+- **THEN** its bottom stack, Initiative label, `done/total cards` pill, progress bar, percentage and
+  people are visible
+- **AND** it draws its own stacked identity rather than a card type strip
 
-- **WHEN** a person chooses Default icon for an initiative kind
-- **THEN** its card header strip and every listing return to the default Launch rocket glyph in the kind's colour
-- **AND** no colour dot is drawn
+#### Scenario: Blocked initiative
 
-#### Scenario: A kind icon survives a round trip
+- **WHEN** an initiative is blocked
+- **THEN** its surface and bottom stack use the blocked rose palette
 
-- **WHEN** a board with a kind icon is reloaded, saved as a template and copied into a new board
-- **THEN** the icon is still carried by the kind and drawn on the new board's initiative cards
+### Requirement: Initiative cards stay distinct at Summary, Compact and Mini
 
+At Summary an initiative SHALL keep its bottom stack, Initiative label, cards pill, title, progress
+bar and percentage without an item-count line. At Compact it uses its category's tinted accent slice
+and icon, or no accent when it has no category; Mini keeps its indigo type tile. Every initiative
+SHALL be able to carry a board-owned category from the drawer, context menu and settings, and no
+surface calls that vocabulary a kind.
+
+#### Scenario: An initiative at Summary
+
+- **WHEN** the same initiative is drawn at Summary
+- **THEN** the Initiative label, cards pill, title, progress bar, percentage and bottom stack shadow
+  are visible without an item-count line
+
+#### Scenario: Category controls
+
+- **WHEN** a person opens Board settings, a template editor, the card menu or the drawer
+- **THEN** each offers the board's initiative categories labelled Category, never Kind
+- **AND** every surface labels that vocabulary Category
 ### Requirement: Create actions lead with a prominent plus
 
 On the wide secondary bar, the **Card** and **Initiative** create actions SHALL each lead with a
@@ -2530,7 +2541,7 @@ still be drawn.
 
 ### Requirement: Card faces keep 6px horizontal padding
 
-Card faces SHALL use 6px left and right padding for the type or kind header strip, the Full and
+Card faces SHALL use 6px left and right padding for the type or category header strip, the Full and
 Summary body rows, footers, the exit-criteria checklist and an external dependency card body. A
 Compact row SHALL use 6px on both sides, with its left accent replacing the leading inset where
 present. A card's type label, priority marks, title and details SHALL align to that same edge.
@@ -2853,7 +2864,7 @@ properties grid rather than appearing in the summary.
 #### Scenario: An initiative summary
 
 - **WHEN** a person reads an initiative's collapsed summary
-- **THEN** no Type row is drawn and its editable Kind remains in the expanded properties
+- **THEN** no Type row is drawn and its editable Category remains in the expanded properties
 
 ### Requirement: The Details control expands the existing properties in place
 
@@ -3435,3 +3446,50 @@ Read-only badge with a lock icon and say to open the card on its own board to ed
 
 - **WHEN** a person opens a Team Atlas card from the dashboard with Team Atlas selected
 - **THEN** its drawer stays editable
+
+### Requirement: Every flow has its family's fixed stages
+
+Every Team or Program board SHALL have one discovery flow with the three fixed stages Ideas, Explore and Ready to commit, and delivery flows with the three fixed stages Committed, In progress and Done. A split SHALL refine a stage into cells without adding another top-level stage; top-level stages cannot be added or removed.
+
+#### Scenario: A delivery stage is split
+
+- **WHEN** a team splits In progress into Dev and Test
+- **THEN** both cells still read as In progress
+- **AND** the board still has one In progress column
+
+#### Scenario: The top-level stages cannot be added or removed
+
+- **WHEN** a person edits a board's flows
+- **THEN** each flow keeps its family's fixed stage columns
+- **AND** refinement happens by splitting a column
+
+#### Scenario: Backlog is not a delivery stage
+
+- **WHEN** a person reads a board's delivery flows
+- **THEN** they show Committed, In progress and Done
+- **AND** no delivery flow has a Backlog stage
+
+### Requirement: Initiatives workflow columns wear a slightly darker tint
+
+On a Team or Program board, the top-level columns of every initiatives workflow SHALL wear a
+slightly darker stage tint on header and background than the same stage columns in cards flows, in
+both themes. This covers a program board's own initiatives flow and linked initiatives bands. The
+workflow header shelf SHALL stay neutral; counts, controls, placements, filters, rollups and
+metrics SHALL be unchanged.
+
+#### Scenario: In Progress columns read apart
+
+- **WHEN** a team board renders its initiatives flow above a cards flow
+- **THEN** the initiatives In Progress column header and background are darker than the cards In Progress column header and background
+- **AND** both workflow headers keep the neutral shelf
+
+#### Scenario: A program board's initiative row
+
+- **WHEN** a program board renders its own and linked initiatives workflows
+- **THEN** their top-level columns wear the same deeper stage header and background tint
+
+#### Scenario: Dark theme keeps the separation
+
+- **WHEN** the dark theme is drawn
+- **THEN** the initiatives column header and background still read darker than the cards column
+- **AND** the column name, count and controls remain readable

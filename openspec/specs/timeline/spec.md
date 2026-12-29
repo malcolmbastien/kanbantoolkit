@@ -254,7 +254,7 @@ sequence or overlap reading.
 
 ### Requirement: Timeline search and facets narrow the plan
 
-The timeline SHALL offer search and filters for board, owner, stage, priority, card type, initiative kind, tag, warnings-only and hide-done, with active result count and Clear filters. Filters narrow rows before layout without changing work; a matching descendant keeps its heading. Card type narrows cards, initiative kind narrows swimlanes, tags match carried tags, and mismatches leave no work. Search matches title, description, board, type and stage.
+The timeline SHALL offer search and filters for board, owner, stage, priority, card type, initiative category, tag, warnings-only and hide-done, with active result count and Clear filters. Filters narrow rows before layout without changing work; a matching descendant keeps its heading. Card type narrows cards, initiative category narrows swimlanes, tags match carried tags, and mismatches leave no work. Search matches title, description, board, type and stage.
 
 #### Scenario: Searching the plan
 
@@ -268,11 +268,11 @@ The timeline SHALL offer search and filters for board, owner, stage, priority, c
 - **THEN** the chart says no work matches these filters rather than claiming nothing is dated
 - **AND** Clear filters restores the full plan
 
-#### Scenario: Filtering by card type and initiative kind
+#### Scenario: Filtering by card type and initiative category
 
-- **WHEN** a person chooses a card type or an initiative kind in the filter panel
-- **THEN** cards of another type drop while initiative headings remain context, and swimlanes of another kind disappear
-- **AND** the choice is carried by `tltype` or `tlkind`
+- **WHEN** a person chooses a card type or an initiative category in the filter panel
+- **THEN** cards of another type drop while initiative headings remain context, and swimlanes of another category disappear
+- **AND** the choice is carried by `tltype` or `tlcategory`
 
 #### Scenario: Filtering by tag
 
@@ -321,7 +321,7 @@ a separate promise.
 
 The timeline SHALL offer grouping by hierarchy, board, primary owner, stage or priority, sorting
 within groups by start date, end date, title or priority, and toggling label columns for dates,
-board, type/kind, status, owner and progress. Non-hierarchy groupings SHALL flatten the filtered
+board, type/category, status, owner and progress. Non-hierarchy groupings SHALL flatten the filtered
 entries beneath synthetic group headings; a matching descendant keeps its swimlane heading in
 hierarchy mode. Group and sort choices SHALL NOT change the work.
 
@@ -358,16 +358,16 @@ skipped rather than breaking the view.
 
 ### Requirement: Timeline filters show choice counts
 
-Each timeline filter (board, owner, stage, priority, card type, initiative kind and tag) SHALL show how many entries match that choice under every other active filter, ignoring the field's own filter. Search remains the text query and warnings/done remain toggles; no-kind counts initiatives with no kind.
+Each timeline filter (board, owner, stage, priority, card type, initiative category and tag) SHALL show how many entries match that choice under every other active filter, ignoring the field's own filter. Search remains the text query and warnings/done remain toggles; no-category counts initiatives with no category.
 
 #### Scenario: Reading a filter's counts
 
 - **WHEN** a person opens the timeline filter panel with an owner filter active
 - **THEN** owner choices count all entries while board, stage and priority choices respect the owner filter
 
-#### Scenario: Card type and initiative kind counts
+#### Scenario: Card type and category counts
 
-- **WHEN** a person reads the card-type or initiative-kind filter choices
+- **WHEN** a person reads the card-type or initiative-category filter choices
 - **THEN** each choice shows its matching entry count under the other active filters
 
 #### Scenario: Tag counts
@@ -461,7 +461,7 @@ From target windows and wait-for links the timeline SHALL derive earliest/latest
 
 ### Requirement: Timeline reading can be copied and exported
 
-**Copy link** SHALL copy the canonical complete timeline address (board, view, scale, grouping, sort, filters including type, kind and tag, columns, dependency layer, critical path and colour lens) to the clipboard. **Export CSV** SHALL download a read-only CSV of the filtered visible rows using the chosen label columns, escaping commas, quotes and line breaks, without changing the workspace or reading.
+**Copy link** SHALL copy the canonical complete timeline address (board, view, scale, grouping, sort, filters including type, category and tag, columns, dependency layer, critical path and colour lens) to the clipboard. **Export CSV** SHALL download a read-only CSV of the filtered visible rows using the chosen label columns, escaping commas, quotes and line breaks, without changing the workspace or reading.
 
 #### Scenario: Exporting the filtered view
 
@@ -676,3 +676,23 @@ Undated work SHALL NOT be given an axis position. Top-level swimlanes SHALL coun
 - **WHEN** a person reads a row in the Items with no dates section
 - **THEN** its issue type, parent, status and inline date fields are visible
 - **AND** clicking its title opens the drawer while editing its fields does not
+
+### Requirement: Timeline reads delivery work only
+
+The Timeline SHALL include only work placed in a board's delivery flows. A discovery option, whatever its dates, SHALL NOT appear as a swimlane, row, bar, milestone or entry in the **Items with no dates** tray, and SHALL NOT affect dated, undated or archived counts. Discarding a discovery option SHALL NOT change the Timeline.
+
+#### Scenario: A dated discovery option
+
+- **WHEN** an option in Explore has target start, target end and due dates
+- **THEN** Timeline draws no row or marker for it
+- **AND** the option is absent from the Items with no dates tray
+
+#### Scenario: Discovery work below an initiative
+
+- **WHEN** an item placed in a discovery flow is a descendant of a top-level initiative
+- **THEN** the swimlane omits it and its counts do not include it
+
+#### Scenario: An abandoned option
+
+- **WHEN** an option is discarded from discovery
+- **THEN** the Timeline and its archived counts are unchanged

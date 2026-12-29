@@ -78,13 +78,13 @@ test('the views are at the bottom', async ({ page }) => {
   const nav = viewBar(page)
   await expect(nav).toBeVisible()
   expect(await nav.getByRole('button').evaluateAll((els) => els.map((el) => el.textContent?.trim()))).toEqual([
-    'Board',
+    'Discovery',
+    'Delivery',
     'Dashboard',
     'Timeline',
     'Planning',
-    'Flow',
   ])
-  await expect(nav.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('button', { name: 'Delivery', exact: true })).toHaveAttribute('aria-current', 'page')
 
   await nav.getByRole('button', { name: 'Timeline', exact: true }).tap()
   await expect(page).toHaveURL(/view=timeline/)
@@ -126,6 +126,7 @@ test('more is a sheet', async ({ page }) => {
     'Search the workspace',
     'Commands',
     'Workspace home',
+    'Flow',
     'Work map',
     'Archive',
     'Search',
@@ -278,7 +279,7 @@ test('a wide window has no view bar', async ({ page }) => {
   await openAtlas(page)
   await expect(page.locator('[data-view-bar]')).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Board navigation' })
-  for (const name of ['Board', 'Dashboard', 'Timeline', 'Planning', 'Flow', 'Work map', 'Archive', 'Search']) {
+  for (const name of ['Discovery', 'Delivery', 'Dashboard', 'Timeline', 'Planning', 'Flow', 'Work map', 'Archive', 'Search']) {
     await expect(nav.getByRole('button', { name, exact: true })).toBeVisible()
   }
   await expect(page.getByRole('textbox', { name: 'Search the workspace' })).toBeVisible()

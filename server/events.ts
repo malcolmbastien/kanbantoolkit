@@ -140,7 +140,7 @@ const EDITABLE_FIELDS: Array<{ key: keyof Item; label: string }> = [
   { key: 'title', label: 'title' },
   { key: 'description', label: 'description' },
   { key: 'typeId', label: 'type' },
-  { key: 'initiativeTypeId', label: 'kind' },
+  { key: 'initiativeCategoryId', label: 'category' },
   { key: 'priority', label: 'priority' },
   { key: 'assignees', label: 'assignees' },
   { key: 'tagIds', label: 'tags' },

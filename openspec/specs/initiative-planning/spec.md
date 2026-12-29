@@ -99,19 +99,20 @@ reference, and a Delivered initiatives list newest first. Rows SHALL open the it
 ### Requirement: The Planning reading lives in the URL
 
 Planning SHALL offer a window of 6, 12 or 24 four-week periods or all recorded history capped at 26
-periods, and an initiative-kind filter when the board defines kinds. The window and kind SHALL be in
-the URL and restored on reload, and an unknown kind SHALL fall back to every kind.
+periods, and an initiative-category filter when the board defines categories. The window and
+category SHALL be in the URL and restored on reload, and an unknown category SHALL fall back to
+every category.
 
 #### Scenario: The URL keeps the reading
 
 - **WHEN** a person selects 6 periods and reloads the link
 - **THEN** the view opens on 6 periods with the same delivered sample
 
-#### Scenario: Kind filter
+#### Scenario: Category filter
 
-- **WHEN** a board with initiative kinds selects Workstream
-- **THEN** the history, open list and forecasts narrow to that kind
-- **AND** the kind is named in the URL
+- **WHEN** a board with initiative categories selects Workstream
+- **THEN** the history, open list and forecasts narrow to that category
+- **AND** the category is named in the URL
 
 ### Requirement: Planning forecasts when open initiatives are done
 
@@ -205,3 +206,22 @@ Delivery time and Forecasts.
 - **THEN** the delivery glossary is not expanded in the page
 - **AND** activating **Definitions** shows the glossary
 - **AND** each panel's info control shows that panel's explanation
+
+### Requirement: Planning reads delivery work only
+
+Planning SHALL read only the board's delivery flows and the delivery work below its top-level initiatives. Discovery options, discovery moves and abandoned discovery options SHALL NOT appear as initiatives, deliveries, open or backlog counts, commitment dates, delivery times or forecast samples.
+
+#### Scenario: An option in discovery
+
+- **WHEN** an option sits in Ready to commit on the board's discovery flow
+- **THEN** Planning shows no delivery unit or forecast entry for it
+
+#### Scenario: Options discarded before commitment
+
+- **WHEN** several options are discarded from discovery
+- **THEN** Planning's open, delivered and delivery-time readings do not change
+
+#### Scenario: Delivery leaves unaffected
+
+- **WHEN** a leaf card is delivered through a delivery flow
+- **THEN** Planning reads its delivery exactly as before

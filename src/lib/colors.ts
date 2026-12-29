@@ -352,7 +352,11 @@ export const FLAG_BADGE: Record<'risk' | 'watch', string> = {
  */
 export const STAGE_COLOR: Record<Stage, string> = {
   backlog: '#94a3b8',
+  ideas: '#94a3b8',
+  explore: '#38bdf8',
+  readyToCommit: '#f59e0b',
   notStarted: '#60a5fa',
+  committed: '#60a5fa',
   inProgress: '#a78bfa',
   done: '#34d399',
 }
@@ -371,6 +375,30 @@ export const STAGE_BAR: Record<Stage, { background: string; color: string; borde
     color: 'var(--color-slate-900, #0f172a)',
     border: '#64748b',
     dot: '#64748b',
+  },
+  ideas: {
+    background: 'var(--color-slate-300, #cbd5e1)',
+    color: 'var(--color-slate-900, #0f172a)',
+    border: '#64748b',
+    dot: '#64748b',
+  },
+  explore: {
+    background: 'var(--color-sky-200, #bae6fd)',
+    color: 'var(--color-sky-950, #082f49)',
+    border: '#0284c7',
+    dot: '#0284c7',
+  },
+  readyToCommit: {
+    background: 'var(--color-amber-200, #fde68a)',
+    color: 'var(--color-amber-950, #451a03)',
+    border: '#d97706',
+    dot: '#d97706',
+  },
+  committed: {
+    background: 'var(--color-blue-200, #bfdbfe)',
+    color: 'var(--color-blue-950, #172554)',
+    border: '#3b82f6',
+    dot: '#3b82f6',
   },
   notStarted: {
     background: 'var(--color-blue-200, #bfdbfe)',
@@ -402,16 +430,26 @@ export function stageChip(stage: Stage): string {
     case 'inProgress':
       return 'bg-violet-50 text-violet-800 ring-1 ring-violet-300'
     case 'notStarted':
+    case 'committed':
       return 'bg-blue-50 text-blue-800 ring-1 ring-blue-300'
     case 'backlog':
+    case 'ideas':
       return 'bg-slate-100 text-slate-700 ring-1 ring-slate-300'
+    case 'explore':
+      return 'bg-sky-50 text-sky-800 ring-1 ring-sky-300'
+    case 'readyToCommit':
+      return 'bg-amber-50 text-amber-800 ring-1 ring-amber-300'
   }
 }
 
 /** Small card-symbol dot colour by rollup bucket. */
 export const BUCKET_DOT: Record<Stage, string> = {
   backlog: 'bg-slate-400',
+  ideas: 'bg-slate-400',
+  explore: 'bg-sky-400',
+  readyToCommit: 'bg-amber-400',
   notStarted: 'bg-blue-400',
+  committed: 'bg-blue-400',
   inProgress: 'bg-solid-violet-500',
   done: 'bg-solid-emerald-500',
 }
@@ -443,6 +481,34 @@ export const STAGE_COLUMN: Record<
     fold: 'text-slate-700 hover:bg-slate-400/40 hover:text-slate-950',
     info: 'text-slate-600 hover:bg-slate-400/40 hover:text-slate-950',
   },
+  ideas: {
+    surface: 'border-slate-200 bg-slate-100/60',
+    header: 'bg-slate-300 text-slate-900',
+    count: 'bg-surface text-slate-700 ring-1 ring-slate-300',
+    fold: 'text-slate-700 hover:bg-slate-400/40 hover:text-slate-950',
+    info: 'text-slate-600 hover:bg-slate-400/40 hover:text-slate-950',
+  },
+  explore: {
+    surface: 'border-sky-200 bg-sky-50/50',
+    header: 'bg-sky-200 text-sky-950',
+    count: 'bg-surface text-sky-800 ring-1 ring-sky-300',
+    fold: 'text-sky-800 hover:bg-sky-300/60 hover:text-sky-950',
+    info: 'text-sky-700 hover:bg-sky-300/60 hover:text-sky-950',
+  },
+  readyToCommit: {
+    surface: 'border-amber-200 bg-amber-50/50',
+    header: 'bg-amber-200 text-amber-950',
+    count: 'bg-surface text-amber-800 ring-1 ring-amber-300',
+    fold: 'text-amber-800 hover:bg-amber-300/60 hover:text-amber-950',
+    info: 'text-amber-700 hover:bg-amber-300/60 hover:text-amber-950',
+  },
+  committed: {
+    surface: 'border-blue-200 bg-blue-50/50',
+    header: 'bg-blue-200 text-blue-950',
+    count: 'bg-surface text-blue-800 ring-1 ring-blue-300',
+    fold: 'text-blue-800 hover:bg-blue-300/60 hover:text-blue-950',
+    info: 'text-blue-700 hover:bg-blue-300/60 hover:text-blue-950',
+  },
   notStarted: {
     surface: 'border-blue-200 bg-blue-50/50',
     header: 'bg-blue-200 text-blue-950',
@@ -463,6 +529,40 @@ export const STAGE_COLUMN: Record<
     count: 'bg-surface text-emerald-800 ring-1 ring-emerald-300',
     fold: 'text-emerald-800 hover:bg-emerald-300/60 hover:text-emerald-950',
     info: 'text-emerald-700 hover:bg-emerald-300/60 hover:text-emerald-950',
+  },
+}
+
+/**
+ * A Team board's initiatives columns wear a slightly deeper stage tint than its cards columns —
+ * header and background both — so the strategic flow reads apart from the delivery flows beneath
+ * it without changing a stage's meaning. The role tokens in index.css/dark.css carry the light and
+ * dark answers; the rest of the column furniture keeps the stage's contrast-safe ink.
+ */
+const initiativeBlueColumn: (typeof STAGE_COLUMN)[Stage] = {
+  surface: 'border-blue-300 bg-initiative-committed-surface',
+  header: 'bg-initiative-committed-header text-blue-950',
+  count: 'bg-surface text-blue-900 ring-1 ring-blue-400',
+  fold: 'text-blue-900 hover:bg-blue-400/50 hover:text-blue-950',
+  info: 'text-blue-800 hover:bg-blue-400/50 hover:text-blue-950',
+}
+
+export const INITIATIVE_STAGE_COLUMN: Record<Stage, (typeof STAGE_COLUMN)[Stage]> = {
+  ...STAGE_COLUMN,
+  committed: initiativeBlueColumn,
+  notStarted: initiativeBlueColumn,
+  inProgress: {
+    surface: 'border-violet-300 bg-initiative-inprogress-surface',
+    header: 'bg-initiative-inprogress-header text-violet-950',
+    count: 'bg-surface text-violet-900 ring-1 ring-violet-400',
+    fold: 'text-violet-900 hover:bg-violet-400/50 hover:text-violet-950',
+    info: 'text-violet-900 hover:bg-violet-400/50 hover:text-violet-950',
+  },
+  done: {
+    surface: 'border-emerald-300 bg-initiative-done-surface',
+    header: 'bg-initiative-done-header text-emerald-950',
+    count: 'bg-surface text-emerald-900 ring-1 ring-emerald-400',
+    fold: 'text-emerald-900 hover:bg-emerald-400/50 hover:text-emerald-950',
+    info: 'text-emerald-900 hover:bg-emerald-400/50 hover:text-emerald-950',
   },
 }
 
@@ -499,7 +599,11 @@ export const STAGE_STACK: Record<Stage, string> = STAGE_COLOR
  */
 export const STAGE_SURFACE: Record<Stage, string> = {
   backlog: 'bg-slate-200/80',
+  ideas: 'bg-slate-200/80',
+  explore: 'bg-sky-100/70',
+  readyToCommit: 'bg-amber-100/70',
   notStarted: 'bg-blue-100/70',
+  committed: 'bg-blue-100/70',
   inProgress: 'bg-violet-100/70',
   done: 'bg-emerald-100/70',
 }
@@ -513,7 +617,11 @@ export const STAGE_SURFACE: Record<Stage, string> = {
  */
 export const STAGE_PILL: Record<Stage, string> = {
   backlog: 'bg-slate-200/80 text-slate-700 ring-1 ring-slate-300/70',
+  ideas: 'bg-slate-200/80 text-slate-700 ring-1 ring-slate-300/70',
+  explore: 'bg-sky-100 text-sky-700 ring-1 ring-sky-200',
+  readyToCommit: 'bg-amber-100 text-amber-700 ring-1 ring-amber-200',
   notStarted: 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
+  committed: 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
   inProgress: 'bg-violet-100 text-violet-700 ring-1 ring-violet-200',
   done: 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200',
 }
@@ -521,7 +629,11 @@ export const STAGE_PILL: Record<Stage, string> = {
 /** The dot that marks a lane's stage in its header. */
 export const STAGE_DOT: Record<Stage, string> = {
   backlog: 'bg-solid-slate-500',
+  ideas: 'bg-solid-slate-500',
+  explore: 'bg-solid-sky-500',
+  readyToCommit: 'bg-solid-amber-500',
   notStarted: 'bg-solid-blue-500',
+  committed: 'bg-solid-blue-500',
   inProgress: 'bg-solid-violet-600',
   done: 'bg-solid-emerald-600',
 }

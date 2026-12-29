@@ -3,11 +3,12 @@ import { DragLayer } from './DragLayer'
 import { insertionIndex } from '@/lib/dropIndex'
 import { parentTargetUnder } from '@/lib/dropTarget'
 import type { Graph } from '@/domain/derive'
-import { boardCardTypeId } from '@/domain/board'
+import { boardCardTypeId, NONE_TYPE_ID } from '@/domain/board'
 import { exitCriteriaMoveBlock } from '@/domain/exitCriteria'
 import { detailFor, type BoardDetail } from '@/domain/boardDetail'
 import { cardGroupingFor, cardSortFor, type CardGrouping, type CardSort } from '@/domain/boardView'
-import { rootLane } from '@/domain/lanes'
+import { placementsInOrder, rootLane } from '@/domain/lanes'
+import { kindOf } from '@/domain/flows'
 import { ageDays, initiativeScope } from '@/domain/filters'
 import { useCardLift } from '@/lib/useCardLift'
 import { cn } from '@/lib/utils'
@@ -109,6 +110,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
   const root = rootLane(lanes, flowId)
   const boardName = boards.find((b) => b.id === boardId)?.name
   const flowName = flows.find((f) => f.id === flowId)?.name
+  const discovery = kindOf(flows, flowId) === 'discovery'
   const editMode = storeEdit && interactive
   // Designing a board needs the full card: a Mini tile has no fields to compare across a split.
   // The chosen level is untouched and returns when design mode ends.
@@ -134,15 +136,20 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
     [openCardMenu, boardId],
   )
 
-  // The board's placements in rank order: a fact about the data, so it is found when the data
-  // changes rather than on every selection, drag or hover.
-  const boardPlacements = useMemo(
-    () =>
-      placements
-        .filter((p) => p.boardId === boardId)
-        .sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER)),
-    [placements, boardId],
-  )
+  // The board's placements in their lanes' own order: a fact about the data, so it is found when
+  // the data changes rather than on every selection, drag or hover. Each lane uses
+  // `placementsInOrder` so an unranked placement keeps its arrival slot — a new option ranked
+  // after it lands at the bottom instead of sorting ahead of every unranked seed card.
+  const boardPlacements = useMemo(() => {
+    const byLane = new Map<string, Placement[]>()
+    for (const placement of placements) {
+      if (placement.boardId !== boardId) continue
+      const lane = byLane.get(placement.laneId)
+      if (lane) lane.push(placement)
+      else byLane.set(placement.laneId, [placement])
+    }
+    return [...byLane.entries()].flatMap(([laneId, list]) => placementsInOrder(list, laneId))
+  }, [placements, boardId])
   const initiativeTypeId = useMemo(() => issueTypes.find((t) => t.name === 'Initiative')?.id, [issueTypes])
   const isInitiative = useCallback((typeId: string) => typeId === initiativeTypeId, [initiativeTypeId])
 
@@ -314,6 +321,8 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
     ageOf: (itemId) => ageDays(boardPlacement.get(itemId)),
     initiativeScope: initiativeScope(filters, graph),
     interactive,
+    cardsFlow: kindOf(flows, flowId) === 'cards',
+    discovery,
     parentPickId,
     childPickId,
     drag: {
@@ -379,6 +388,10 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
     openItem, splitLane, addLane, insertLaneAfter, duplicateLane, toggleCollapse, collapsedLanes, moveLane, setLaneOrientation, setLaneWip, setLaneKind, setLaneDescription, setLaneExitCriteria, removeLane, renameLane,
     openDependencies: openItemDependencies,
     onAddCard: (laneId) => {
+      if (discovery) {
+        addCard({ boardId, typeId: NONE_TYPE_ID, laneId, title: 'New option' })
+        return
+      }
       const typeId = boardCardTypeId(boards.find((b) => b.id === boardId), issueTypes)
       if (typeId) addCard({ boardId, typeId, laneId, title: 'New card' })
     },
@@ -471,6 +484,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
         columns={stripColumns(lanes, flowId, { countOf: (laneId) => countInLane(laneId, ctx), collapsed: collapsedLanes })}
         scroller={pan.ref}
         paging={detail !== 'mini'}
+        discovery={discovery}
       />
       {lift && (
         <DragLayer

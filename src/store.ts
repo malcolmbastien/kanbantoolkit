@@ -3,8 +3,9 @@ import { persist } from 'zustand/middleware'
 import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, movesBackward, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
+import { commitOption as commitOptionOperation, type CommitOutcome } from '@/domain/commit'
 import { criterionTextOf, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
-import { boardTags, canDesignBoard, canLinkWorkflow, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, isAggregating, isPortfolio, duplicateBoard as copyBoardDesign, initiativeTypeById, initiativesCarrying, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
+import { boardTags, canDesignBoard, canLinkWorkflow, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, initiativeCategoryById, initiativesCarryingCategory, isAggregating, isPortfolio, duplicateBoard as copyBoardDesign, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
@@ -12,6 +13,7 @@ import {
   canReorderFlow,
   cardsFlows,
   copyCardsFlow as copyCardsFlowOperation,
+  createDiscoveryFlow,
   FLOW_DESCRIPTION_LIMIT,
   initiativesFlow,
   isFlowColor,
@@ -88,7 +90,7 @@ import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import { isBoardDetail, type BoardDetail } from '@/domain/boardDetail'
 import { isDemoWorkspace } from '@/lib/demo'
 import { noteVisit, pruneFavourites, pruneVisits, toggleFavourite, type BoardVisit } from '@/domain/boardShortcuts'
-import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, ExitCriterion, FlowState, InitiativeType, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
+import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, ExitCriterion, FlowState, InitiativeCategory, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
 import { demoInboxRows, type InboxRow } from '@/domain/inbox'
 
 export interface Draft {
@@ -206,6 +208,13 @@ export interface CardMenuState {
   boardId?: string
 }
 
+export interface CommitPickState {
+  itemId: string
+  boardId: string
+  targetFlowId?: string
+  held?: { laneId: string; laneName: string; limit: number; message: string }
+}
+
 /** Whose browser this is: My work reads it. Persisted with the workspace like the users it points into. */
 interface WorkspaceIdentity {
   meUserId?: string
@@ -293,10 +302,14 @@ export interface ViewState {
   showPlanning: boolean
   /** Show the Work map — live initiatives and the people working on them, for a team board. */
   showWorkMap: boolean
+  /** Show the board's Discovery flow working view. */
+  showDiscovery: boolean
+  /** Show the board's read-only End-to-end view. */
+  showEndToEnd: boolean
   /** The Planning view's window, in four-week periods, or all recorded history. */
   planningWindow: PlanningWindow
-  /** The initiative kind the Planning view reads, or null for every kind on the board. */
-  planningKindId: string | null
+  /** The initiative category the Planning view reads, or null for every category on the board. */
+  planningCategoryId: string | null
   /**
    * The Flow view's window: how many weeks back, or all recorded history. View state, so a board
    * read over a quarter and the same board read over a year are two readings of one dataset.
@@ -425,6 +438,10 @@ export interface ViewState {
   moveBlocked: MoveBlocked | null
   /** The open card context menu (a topmost layer for Escape/click-away). */
   cardMenu: CardMenuState | null
+  /** The commitment destination/reason picker. View-only. */
+  commitPick: CommitPickState | null
+  /** The open drawer is read-only because it was opened from the End-to-end view. */
+  readOnlyPanel: boolean
 }
 export interface Actions {
   /**
@@ -451,7 +468,7 @@ export interface Actions {
    * Open an item's drawer. Reading an item does not change the board behind it. `boardId` names
    * the board its controls act on when the card was opened from another board's linked band.
    */
-  openItem: (id: string | null, boardId?: string) => void
+  openItem: (id: string | null, boardId?: string, readOnly?: boolean) => void
   /**
    * Open a card, navigating to it: select its board when it is elsewhere, unfold its workflow band
    * and every folded column above its cell, then open the drawer. The board's reveal hook scrolls
@@ -510,10 +527,14 @@ export interface Actions {
   setPlanning: (v: boolean) => void
   /** The team board's read-only Work map — live initiatives and their people, derived. */
   setWorkMap: (v: boolean) => void
+  /** The board's Discovery flow working view. */
+  setDiscovery: (v: boolean) => void
+  /** The board's read-only End-to-end view. */
+  setEndToEnd: (v: boolean) => void
   /** The Planning view's window — a number of four-week periods, or all history. */
   setPlanningWindow: (window: PlanningWindow) => void
-  /** The initiative kind the Planning view reads, or null for every kind. */
-  setPlanningKind: (kindId: string | null) => void
+  /** The initiative category the Planning view reads, or null for every category. */
+  setPlanningCategory: (categoryId: string | null) => void
   /** How much of a card one board draws. Remembered in this browser, per board. */
   setBoardDetail: (boardId: string, detail: BoardDetail) => void
   /** How cards are ordered inside a lane on one board. */
@@ -651,6 +672,8 @@ export interface Actions {
   /** Open/close the card context menu. `boardId` scopes it to a linked band's source board. */
   openCardMenu: (itemId: string, x: number, y: number, boardId?: string) => void
   closeCardMenu: () => void
+  openCommitPicker: (itemId: string, boardId: string) => void
+  closeCommitPicker: () => void
 
   addObjective: (title: string, periodId: string) => string | undefined
   updateObjective: (id: string, patch: Partial<Objective>) => void
@@ -736,7 +759,7 @@ export interface Actions {
    * initiatives flow fixed at the top — and a band a template cannot describe is left as it was.
    */
   replaceBoardTemplate: (template: BoardTemplate) => void
-  /** Change a template's settings — its board type, card types, initiative kinds, default type, WIP policy. */
+  /** Change a template's settings — its board type, card types, default type, WIP policy. */
   updateBoardTemplate: (id: string, patch: Partial<Omit<BoardTemplate, 'id' | 'lanes'>>) => void
   removeBoard: (id: string) => void
   /**
@@ -807,13 +830,6 @@ export interface Actions {
    */
   addCard: (input: { boardId: string; typeId: string; laneId: string; title: string; parentId?: string }) => void
   /**
-   * Give an initiative its kind — or `undefined` for None. Refused for anything that is not an
-   * initiative, and for an id no board defines: the rule is the model's, not the panel's.
-   */
-  setInitiativeKind: (itemId: string, kindId: string | undefined) => void
-  /** The same for a whole selection — a kind is set on whatever in it is an initiative. */
-  setItemsKind: (itemIds: string[], kindId: string | undefined) => void
-  /**
    * Turn one card into an initiative on the board it is placed on.
    *
    * The item itself is converted — never copied — so its id, people, tags, links, dependencies,
@@ -823,23 +839,31 @@ export interface Actions {
    * its own section to land in and its own old type to record. Answers whether it happened.
    */
   promoteToInitiative: (itemId: string) => boolean
-  /** A board's own vocabulary for its initiatives. None is not an entry here — it is absence. */
-  addInitiativeType: (boardId: string, name: string, color: string, icon?: string) => void
-  updateInitiativeType: (boardId: string, id: string, patch: Partial<InitiativeType>) => void
+  /** Commit a discovery option into one own delivery flow. */
+  commitOption: (itemId: string, boardId: string, targetFlowId?: string, reason?: string) => CommitOutcome
   /**
-   * Remove a kind. **Refused while any initiative still carries it** — refused rather than
-   * corrected, never a silent blanking; the settings panel says how many carry it and disables
-   * the control. (The opposite of `removeIssueType`, which filters and leaves items pointing at
-   * nothing.)
+   * Give an initiative its category — or `undefined` for None. Refused for anything that is not an
+   * initiative, and for an id no board defines: the rule is the model's, not the panel's.
    */
-  removeInitiativeType: (boardId: string, id: string) => void
+  setInitiativeCategory: (itemId: string, categoryId: string | undefined) => void
+  /** The same for a whole selection — a category is set on whatever in it is an initiative. */
+  setItemsCategory: (itemIds: string[], categoryId: string | undefined) => void
+  /** A board's own vocabulary for its initiatives. None is not an entry here — it is absence. */
+  addInitiativeCategory: (boardId: string, name: string, color: string, icon?: string) => void
+  updateInitiativeCategory: (boardId: string, id: string, patch: Partial<InitiativeCategory>) => void
+  /**
+   * Remove a category. **Refused while any initiative still carries it** — refused rather than
+   * corrected, never a silent blanking; the settings panel says how many carry it and disables
+   * the control.
+   */
+  removeInitiativeCategory: (boardId: string, id: string) => void
   /**
    * Add or remove one of a board's tags on an item — a card or an initiative alike. Adding is
    * refused for a tag that board does not define; removing is always allowed, so an item can
    * always be cleared even if its tag is long gone.
    */
   toggleItemTag: (boardId: string, itemId: string, tagId: string) => void
-  /** A board's own tags, like its kinds and for the same reason. */
+  /** A board's own tags. */
   addTag: (boardId: string, name: string, color: string, icon?: string) => string | undefined
   updateTag: (boardId: string, id: string, patch: Partial<Tag>) => void
   /** Refused while any item still carries it, and the settings say how many do. */
@@ -1109,12 +1133,12 @@ export const useStore = create<Store>()(
           showAdmin: false,
           showMetrics: false,
           showPlanning: false,
-          showWorkMap: false,
+          showWorkMap: false, showDiscovery: false, showEndToEnd: false,
           showBoardActivity: false,
           showSearch: false,
           metricsFlowId: null,
           metricsTypeId: null,
-          planningKindId: null,
+          planningCategoryId: null,
           metricsServiceBasis: DEFAULT_SERVICE_BASIS,
           metricsServiceShare: DEFAULT_SERVICE_SHARE,
           timelineGroupState: {},
@@ -1179,10 +1203,12 @@ export const useStore = create<Store>()(
           collapsedWorkflows: { ...get().collapsedWorkflows, [key]: !get().collapsedWorkflows[key] },
         }),
 
-      openItem: (selectedItemId, boardId) => {
+      openItem: (selectedItemId, boardId, readOnly = false) => {
         const s = get()
         set({
           selectedItemId,
+          // End-to-end is a read-only composition, including when a link opens it with an item.
+          readOnlyPanel: Boolean(selectedItemId) && (readOnly || s.showEndToEnd),
           itemPanelBoardId: selectedItemId ? boardId : undefined,
           // Every door opens on the same face unless it says otherwise; the dependency badge is
           // the one that asks for Hierarchy below.
@@ -1256,7 +1282,7 @@ export const useStore = create<Store>()(
           showAdmin: false,
           showMetrics: false,
           showPlanning: false,
-          showWorkMap: false,
+          showWorkMap: false, showDiscovery: false, showEndToEnd: false,
           showBoardActivity: false,
           selectedItemId: null,
         }),
@@ -1476,6 +1502,8 @@ export const useStore = create<Store>()(
         set({ cardMenu: { itemId, x, y, ...(boardId ? { boardId } : {}) } })
       },
       closeCardMenu: () => set({ cardMenu: null }),
+      openCommitPicker: (itemId, boardId) => set({ commitPick: { itemId, boardId }, cardMenu: null }),
+      closeCommitPicker: () => set({ commitPick: null }),
 
       moveCardsToBoard: (itemIds, targetBoardId, sourceBoardId) => {
         const state = get()
@@ -1484,6 +1512,18 @@ export const useStore = create<Store>()(
         // A board with nowhere to put them cannot take them, and doing nothing is better than
         // dropping the cards on the floor. Moving a board to itself is not a move.
         if (targetBoardId === fromBoardId) return
+        // Discovery work is contained to its own board: an option is committed on this board, never
+        // carried to another board as a card.
+        const discoveryFlowIds = new Set(
+          state.flows.filter((flow) => flow.boardId === fromBoardId && flow.kind === 'discovery').map((flow) => flow.id),
+        )
+        const discoveryLaneIds = new Set(
+          state.lanes.filter((lane) => discoveryFlowIds.has(lane.flowId)).map((lane) => lane.id),
+        )
+        if (state.placements.some((p) => p.boardId === fromBoardId && ids.has(p.itemId) && discoveryLaneIds.has(p.laneId))) {
+          announce('Discovery options stay on their board; commit them into one of its delivery flows instead.')
+          return
+        }
         const lane = defaultDropLane(state.boards.find((b) => b.id === targetBoardId), state.flows, state.lanes, targetBoardId)
         if (!lane) return
         // Handing cards to another board asks for exit criteria only when it moves them forward;
@@ -1929,7 +1969,7 @@ export const useStore = create<Store>()(
       setUser: (id: string | undefined) => set({ meUserId: id }),
       // The nav is tabs, not toggles: a tab selects its view and never switches off, and the
       // Board tab is the board itself — every view flag clears, the workspace with it.
-      setBoard: () => set({ showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false }),
+      setBoard: () => set({ showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showSearch: false }),
       /**
        * Go to a view by name — what a URL says, and the one door for all seven.
        *
@@ -1953,6 +1993,8 @@ export const useStore = create<Store>()(
         else if (view === 'flow') s.setMetrics(true)
         else if (view === 'planning') s.setPlanning(true)
         else if (view === 'workmap') s.setWorkMap(true)
+        else if (view === 'discovery') s.setDiscovery(true)
+        else if (view === 'end-to-end') s.setEndToEnd(true)
         else if (view === 'archive') s.setArchive(true)
         else if (view === 'boards') s.setBoards(true)
         else if (view === 'today') s.setToday(true)
@@ -1962,9 +2004,9 @@ export const useStore = create<Store>()(
           if (changed) s.openBoardSearch('')
         } else s.setBoard()
       },
-      setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
-      setTimeline: (v) => set({ showTimeline: v, ...(v ? { showDashboard: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
-      setArchive: (v) => set({ showArchive: v, ...(v ? { showDashboard: false, showTimeline: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}) }),
+      setDashboard: (v) => set({ showDashboard: v, ...(v ? { showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showSearch: false } : {}) }),
+      setTimeline: (v) => set({ showTimeline: v, ...(v ? { showDashboard: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showSearch: false } : {}) }),
+      setArchive: (v) => set({ showArchive: v, ...(v ? { showDashboard: false, showTimeline: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showSearch: false } : {}) }),
       // Flow sits with the board tabs and clears them like every other view does. A team board
       // reads its cards flows; a program compares its linked workflows.
       setMetrics: (v) => {
@@ -1973,7 +2015,7 @@ export const useStore = create<Store>()(
         if (v && isPortfolio(get().boards.find((board) => board.id === get().boardId))) return
         set({
           showMetrics: v,
-          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showPlanning: false, showWorkMap: false, showSearch: false } : {}),
+          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showSearch: false } : {}),
         })
       },
       // Planning reads a board's own initiatives. A portfolio holds none of its own, so a link or
@@ -1983,7 +2025,7 @@ export const useStore = create<Store>()(
         if (v && isPortfolio(get().boards.find((board) => board.id === get().boardId))) return
         set({
           showPlanning: v,
-          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showWorkMap: false, showSearch: false } : {}),
+          ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showSearch: false } : {}),
         })
       },
       // The Work map reads a team board's own initiatives and people: programme and portfolio
@@ -2003,6 +2045,8 @@ export const useStore = create<Store>()(
                 showAdmin: false,
                 showMetrics: false,
                 showPlanning: false,
+                showDiscovery: false,
+                showEndToEnd: false,
                 showSearch: false,
                 showFilters: false,
                 showBoardActivity: false,
@@ -2011,10 +2055,68 @@ export const useStore = create<Store>()(
             : {}),
         })
       },
+      setDiscovery: (v) => {
+        if (v && isPortfolio(get().boards.find((board) => board.id === get().boardId))) return
+        set({
+          showDiscovery: v,
+          ...(v
+            ? {
+                showDashboard: false,
+                showTimeline: false,
+                showArchive: false,
+                showBoards: false,
+                showToday: false,
+                showFiles: false,
+                showAdmin: false,
+                showMetrics: false,
+                showPlanning: false,
+                showWorkMap: false,
+                showEndToEnd: false,
+                showSearch: false,
+                showFilters: false,
+                showBoardActivity: false,
+                selectedItemId: null,
+                multiSelect: [],
+                cardMenu: null,
+                commitPick: null,
+                moveBlocked: null,
+              }
+            : {}),
+        })
+      },
+      setEndToEnd: (v) => {
+        if (v && isPortfolio(get().boards.find((board) => board.id === get().boardId))) return
+        set({
+          showEndToEnd: v,
+          ...(v
+            ? {
+                showDashboard: false,
+                showTimeline: false,
+                showArchive: false,
+                showBoards: false,
+                showToday: false,
+                showFiles: false,
+                showAdmin: false,
+                showMetrics: false,
+                showPlanning: false,
+                showWorkMap: false,
+                showDiscovery: false,
+                showSearch: false,
+                showFilters: false,
+                showBoardActivity: false,
+                selectedItemId: null,
+                multiSelect: [],
+                cardMenu: null,
+                commitPick: null,
+                moveBlocked: null,
+              }
+            : {}),
+        })
+      },
       setPlanningWindow: (planningWindow) => {
         if (isPlanningWindow(planningWindow)) set({ planningWindow })
       },
-      setPlanningKind: (planningKindId) => set({ planningKindId }),
+      setPlanningCategory: (planningCategoryId) => set({ planningCategoryId }),
       setFlowWindow: (flowWindow) => set({ flowWindow }),
       setMetricsFlow: (metricsFlowId) => set({ metricsFlowId }),
       setMetricsType: (metricsTypeId) => set({ metricsTypeId }),
@@ -2093,21 +2195,21 @@ export const useStore = create<Store>()(
         set({
           showBoards: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showFilters: false, selectedItemId: null, showSearch: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showFilters: false, selectedItemId: null, showSearch: false }
             : {}),
         }),
       setToday: (v) =>
         set({
           showToday: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
             : {}),
         }),
       setFiles: (v) =>
         set({
           showFiles: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showFilters: false, selectedItemId: null, showSearch: false, showBoardActivity: false }
             : {}),
         }),
 
@@ -2116,7 +2218,7 @@ export const useStore = create<Store>()(
         set({
           showAdmin: v,
           ...(v
-            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showMetrics: false, showPlanning: false, showWorkMap: false, showFilters: false, selectedItemId: null, showSearch: false }
+            ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showFilters: false, selectedItemId: null, showSearch: false }
             : {}),
         }),
 
@@ -2515,10 +2617,10 @@ export const useStore = create<Store>()(
           band: resolvedBand,
           description: '',
           ...(resolvedBand === 'program' ? { linkedWorkflows: [] } : {}),
-          // A board keeps its kinds as its own vocabulary, so a template's labels are minted fresh
-          // for each board made from it.
-          ...(applied?.initiativeTypes?.length
-            ? { initiativeTypes: applied.initiativeTypes.map((kind) => ({ ...kind, id: uid() })) }
+          // A board keeps its categories as its own vocabulary, so a template's labels are minted
+          // fresh for each board made from it.
+          ...(applied?.initiativeCategories?.length
+            ? { initiativeCategories: applied.initiativeCategories.map((category) => ({ ...category, id: uid() })) }
             : {}),
           ...(resolvedBand === 'team' && applied?.defaultCardTypeId ? { defaultCardTypeId: applied.defaultCardTypeId } : {}),
           ...(resolvedBand === 'team' && applied?.wipEnforcement ? { wipEnforcement: applied.wipEnforcement } : {}),
@@ -2560,10 +2662,11 @@ export const useStore = create<Store>()(
           : initRoot
             ? defaultColumns(boardId, initRoot.id, initFlow.id, uid)
             : []
+        const discovery = resolvedBand === 'portfolio' ? undefined : createDiscoveryFlow(boardId, uid)
         set({
           boards: [...get().boards, board],
-          flows: [...get().flows, ...cardsFlowsForBoard, initFlow],
-          lanes: [...get().lanes, ...cardsRoots, ...(initRoot ? [initRoot] : []), ...cards, ...initiatives],
+          flows: [...get().flows, ...cardsFlowsForBoard, initFlow, ...(discovery ? [discovery.flow] : [])],
+          lanes: [...get().lanes, ...cardsRoots, ...(initRoot ? [initRoot] : []), ...cards, ...initiatives, ...(discovery ? discovery.lanes : [])],
           ...(open ? { boardId, editMode: canDesignBoard(board) } : {}),
         })
         return boardId
@@ -2729,17 +2832,18 @@ export const useStore = create<Store>()(
         // outcomes yet: the shape is the board's, and an import does not make a second kind of board.
         const initFlowId = uid()
         const initRootId = uid()
-        const initLanes = defaultColumns(boardId, initRootId, initFlowId, uid)
+        const initLanes = defaultColumns(boardId, initRootId, initFlowId, uid, 'initiatives')
+        const discovery = createDiscoveryFlow(boardId, uid)
         const tagIdOf = new Map(plan.tags.map((tag) => [tag.key, uid()]))
         const tags: Tag[] = plan.tags.map((tag) => ({ id: tagIdOf.get(tag.key)!, name: tag.name, color: '#64748b' }))
-        const backlogKey = plan.lanes.find((lane) => lane.stage === 'backlog' && lane.parentKey !== null)?.key ?? 'stage:backlog'
+        const firstLaneKey = plan.lanes.find((lane) => lane.parentKey !== null)?.key ?? 'stage:committed'
         const board: Board = {
           id: boardId,
           name: plan.boardName,
           band: 'team',
           description: `Imported from ${plan.source}.`,
           defaultCardTypeId: plan.defaultTypeId,
-          ...(laneIdOf.get(backlogKey) ? { defaultDropLaneId: laneIdOf.get(backlogKey)! } : {}),
+          ...(laneIdOf.get(firstLaneKey) ? { defaultDropLaneId: laneIdOf.get(firstLaneKey)! } : {}),
           ...(tags.length > 0 ? { tags } : {}),
         }
 
@@ -2772,7 +2876,7 @@ export const useStore = create<Store>()(
 
         const rankByLane = new Map<string, number>()
         const placements: Placement[] = plan.cards.map((card) => {
-          const laneId = laneIdOf.get(card.laneKey) ?? laneIdOf.get(backlogKey)!
+          const laneId = laneIdOf.get(card.laneKey) ?? laneIdOf.get(firstLaneKey)!
           const rank = rankByLane.get(laneId) ?? 0
           rankByLane.set(laneId, rank + 1)
           return {
@@ -2794,8 +2898,8 @@ export const useStore = create<Store>()(
 
         set({
           boards: [...state.boards, board],
-          flows: [...state.flows, { id: cardsFlowId, boardId, kind: 'cards', name: 'Cards', order: 0 }, { id: initFlowId, boardId, kind: 'initiatives', name: 'Initiatives', order: 0 }],
-          lanes: [...state.lanes, ...lanes, { id: initRootId, boardId, parentId: null, order: 0, name: '', orientation: 'columns', flowId: initFlowId }, ...initLanes],
+          flows: [...state.flows, { id: cardsFlowId, boardId, kind: 'cards', name: 'Cards', order: 0 }, { id: initFlowId, boardId, kind: 'initiatives', name: 'Initiatives', order: 0 }, discovery.flow],
+          lanes: [...state.lanes, ...lanes, { id: initRootId, boardId, parentId: null, order: 0, name: '', orientation: 'columns', flowId: initFlowId }, ...initLanes, ...discovery.lanes],
           items: [...state.items, ...items],
           placements: [...state.placements, ...placements],
           edges: [...state.edges, ...edges],
@@ -3021,8 +3125,6 @@ export const useStore = create<Store>()(
         if (currentAuthor()) get().setWatching(item.id, true)
       },
 
-      setInitiativeKind: (itemId, kindId) => get().setItemsKind([itemId], kindId),
-
       promoteToInitiative: (itemId) => {
         const state = get()
         const outcome = promoteCard(
@@ -3063,68 +3165,133 @@ export const useStore = create<Store>()(
       },
 
 
-      setItemsKind: (itemIds, kindId) => {
+      commitOption: (itemId, boardId, targetFlowId, reason) => {
+        const state = get()
+        const outcome = commitOptionOperation(
+          {
+            items: state.items,
+            boards: state.boards,
+            placements: state.placements,
+            lanes: state.lanes,
+            flows: state.flows,
+            issueTypes: state.issueTypes,
+          },
+          { itemId, boardId, ...(targetFlowId ? { targetFlowId } : {}), ...(reason === undefined ? {} : { reason }) },
+          { at: Date.now(), ...(currentAuthor() ? { by: currentAuthor() } : {}), id: uid },
+        )
+        if (outcome.kind === 'held') {
+          set({
+            commitPick: {
+              itemId,
+              boardId,
+              ...(targetFlowId ? { targetFlowId } : {}),
+              held: { laneId: outcome.laneId, laneName: outcome.laneName, limit: outcome.limit, message: outcome.message },
+            },
+          })
+          return outcome
+        }
+        if (outcome.kind !== 'committed') {
+          const title = state.items.find((entry) => entry.id === itemId)?.title ?? 'The option'
+          announce(`${title} was not committed: ${outcome.refusal.message}`)
+          return outcome
+        }
+        const items = writeItems(state, (entry) => (entry.id === itemId ? outcome.item : entry))
+        const replaced = state.placements.map((placement) =>
+          placement.id === outcome.placement.id ? outcome.placement : placement,
+        )
+        const rankById = new Map<string, number>()
+        for (const laneId of new Set([outcome.fromLaneId, outcome.toLaneId])) {
+          placementsInOrder(replaced.filter((placement) => placement.laneId === laneId), laneId).forEach((placement, index) =>
+            rankById.set(placement.id, index),
+          )
+        }
+        const activity = mergeBoardActivity(state.boardActivity ?? [], activityEvent(boardId, 'card.updated', itemId))
+        set({
+          items,
+          placements: replaced.map((placement) =>
+            rankById.has(placement.id) ? { ...placement, rank: rankById.get(placement.id)! } : placement,
+          ),
+          boardActivity: activity.next,
+          commitPick: null,
+        })
+        void postBoardActivity(activity.written)
+        void appendHistory(itemId, addedLog(state, { items }, itemId))
+        announce(`Committed “${outcome.item.title}” to ${outcome.targetFlow.name}.`)
+        return outcome
+      },
+
+      setInitiativeCategory: (itemId, categoryId) => get().setItemsCategory([itemId], categoryId),
+
+      setItemsCategory: (itemIds, categoryId) => {
         const state = get()
         // An id no board defines is refused: the panel only offers what exists, and the model does
         // not keep labels that cannot be read back.
-        if (kindId !== undefined && !initiativeTypeById(state.boards, kindId)) return
+        if (categoryId !== undefined && !initiativeCategoryById(state.boards, categoryId)) return
         const ids = new Set(itemIds)
         set({
           items: writeItems(state, (i) =>
-            // Only an initiative carries a kind. Refused per item rather than merely hidden by the
-            // callers, because the rule is the model's: a card's label is its `typeId` and nothing
-            // else. A mixed selection sets the kind on the initiatives in it and leaves the rest.
-            ids.has(i.id) && isInitiativeItem(i, state.issueTypes) ? { ...i, initiativeTypeId: kindId } : i,
+            // Only an initiative carries a category. Refused per item rather than merely hidden by
+            // the callers, because the rule is the model's: a card's label is its `typeId` and
+            // nothing else. A mixed selection sets the category on the initiatives in it and
+            // leaves the rest.
+            ids.has(i.id) && isInitiativeItem(i, state.issueTypes) ? { ...i, initiativeCategoryId: categoryId } : i,
           ),
         })
       },
 
-      addInitiativeType: (boardId, name, color, icon) => {
+      addInitiativeCategory: (boardId, name, color, icon) => {
         const trimmed = name.trim()
-        // Nothing may be called None: None is the *absence* of a kind, so a kind with that name
-        // would be a second thing meaning the same, and the picker could not tell them apart.
+        // Nothing may be called None: None is the *absence* of a category, so a category with that
+        // name would be a second thing meaning the same, and the picker could not tell them apart.
         if (!trimmed || /^none$/i.test(trimmed)) return
         set({
           boards: get().boards.map((b) =>
             b.id === boardId
               ? {
                   ...b,
-                  initiativeTypes: [
-                    ...(b.initiativeTypes ?? []),
+                  initiativeCategories: [
+                    ...(b.initiativeCategories ?? []),
                     { id: uid(), name: trimmed, color, ...(icon ? { icon } : {}) },
                   ],
                 }
               : b,
           ),
         })
-        recordBoardChange(boardId, `added the initiative kind “${trimmed}”`)
+        recordBoardChange(boardId, `added the initiative category “${trimmed}”`)
       },
 
-      updateInitiativeType: (boardId, id, patch) => {
-        // The same guard as `addInitiativeType`: renaming a kind to None is refused too.
+      updateInitiativeCategory: (boardId, id, patch) => {
+        // The same guard as `addInitiativeCategory`: renaming a category to None is refused too.
         const next = patch.name === undefined ? patch : { ...patch, name: patch.name.trim() }
         if (next.name !== undefined && /^none$/i.test(next.name)) return
         set({
           boards: get().boards.map((b) =>
             b.id === boardId
-              ? { ...b, initiativeTypes: (b.initiativeTypes ?? []).map((t) => (t.id === id ? { ...t, ...next } : t)) }
+              ? {
+                  ...b,
+                  initiativeCategories: (b.initiativeCategories ?? []).map((t) =>
+                    t.id === id ? { ...t, ...next } : t,
+                  ),
+                }
               : b,
           ),
         })
-        recordBoardChange(boardId, 'changed an initiative kind')
+        recordBoardChange(boardId, 'changed an initiative category')
       },
 
-      removeInitiativeType: (boardId, id) => {
+      removeInitiativeCategory: (boardId, id) => {
         const state = get()
         // In use: refused, and the settings panel says how many carry it. Nothing is blanked
         // behind anyone's back — the items keep saying what they said.
-        if (initiativesCarrying(state.items, id) > 0) return
+        if (initiativesCarryingCategory(state.items, id) > 0) return
         set({
           boards: state.boards.map((b) =>
-            b.id === boardId ? { ...b, initiativeTypes: (b.initiativeTypes ?? []).filter((t) => t.id !== id) } : b,
+            b.id === boardId
+              ? { ...b, initiativeCategories: (b.initiativeCategories ?? []).filter((t) => t.id !== id) }
+              : b,
           ),
         })
-        recordBoardChange(boardId, 'removed an initiative kind')
+        recordBoardChange(boardId, 'removed an initiative category')
       },
 
       toggleItemTag: (boardId, itemId, tagId) => {
@@ -3215,8 +3382,8 @@ export const useStore = create<Store>()(
           showBoards: false, homeTab: 'boards', showToday: false, showFiles: false, showAdmin: false,
           showMetrics: false,
           showPlanning: false,
-          showWorkMap: false,
-          planningKindId: null,
+          showWorkMap: false, showDiscovery: false, showEndToEnd: false,
+          planningCategoryId: null,
         })
       },
 
@@ -3730,7 +3897,7 @@ export const useStore = create<Store>()(
         const state = get()
         const lane = state.lanes.find((l) => l.id === laneId)
         if (!lane) return false
-        const cardsLane = kindOf(state.flows, lane.flowId) === 'cards'
+        const cardsLane = kindOf(state.flows, lane.flowId) !== 'initiatives'
         // A cards column is removed only when it is empty: a design action is not a move, and a
         // card changing cell because a column went is exactly the accident this prevents. A split
         // is not folded over work either — folding lifts the survivor's cards to the parent.
@@ -4101,7 +4268,30 @@ export const useStore = create<Store>()(
           ancestorId = decompositionParent(ancestorId, state.edges)
         }
         const ids = new Set([itemId, ...descendants(itemId, state)])
+        // If the cell an archived item sat in was redesigned away, restore it to the first cell
+        // of the stage its last move names (or the board's discovery Ideas cell).
+        const placements = state.placements.map((placement) => {
+          if (!ids.has(placement.itemId)) return placement
+          if (state.lanes.some((lane) => lane.id === placement.laneId)) return placement
+          const item = state.items.find((entry) => entry.id === placement.itemId)
+          const lastStage = [...(item?.log ?? [])].reverse().find((entry) => entry.toStage)?.toStage
+          const boardFlows = state.flows.filter((flow) => flow.boardId === placement.boardId)
+          const preferred = [
+            ...boardFlows.filter((flow) => flow.kind === 'discovery'),
+            ...boardFlows.filter((flow) => flow.kind !== 'discovery'),
+          ]
+          for (const flow of preferred) {
+            const leaf = leafLanes(state.lanes, flow.id).find(
+              (lane) => !lastStage || effectiveStage(state.lanes, lane.id) === lastStage,
+            )
+            if (leaf) return { ...placement, laneId: leaf.id, laneEnteredAt: Date.now() }
+          }
+          const fallbackFlow = preferred[0]
+          const fallback = fallbackFlow ? leafLanes(state.lanes, fallbackFlow.id)[0] : undefined
+          return fallback ? { ...placement, laneId: fallback.id } : placement
+        })
         set({
+          placements,
           items: writeItems(state, (i) =>
             ids.has(i.id) && i.archived
               ? {

@@ -135,7 +135,7 @@ portfolio board follows the objective Search requirement below.
 
 The board Search view's Type, Priority, Tag and Initiative filters SHALL render each choice with
 the same mark used elsewhere: card types with their colour/icon (None bare), initiatives with
-their kind mark or Initiative type mark, priorities with their chevron and tone, and tags with
+their Initiative type mark, priorities with their chevron and tone, and tags with
 their colour/icon. The selected trigger SHALL show the chosen mark and label. The eight filter
 fields SHALL stay aligned and the controls SHALL remain operable by keyboard and touch.
 

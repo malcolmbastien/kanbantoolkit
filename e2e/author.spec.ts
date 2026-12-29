@@ -13,7 +13,7 @@ test('a change made while signed in names its author in the History', async ({ p
   await page.getByLabel('Whose work to show').selectOption({ label: 'Maya Blake' })
   await page.getByRole('button', { name: 'Close My work' }).click()
 
-  const [id] = await cardsIn(page, 'Backlog')
+  const [id] = await cardsIn(page, 'Committed')
   await page.locator(`[data-card-id="${id}"]`).click()
   await page.getByLabel('Title').fill('Edited by someone')
   await page.getByRole('button', { name: 'Flow & History' }).click()

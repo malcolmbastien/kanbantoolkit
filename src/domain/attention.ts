@@ -99,7 +99,7 @@ export const ATTENTION_TILES: { key: AttentionKey; label: string }[] = [
   { key: 'unassigned', label: 'Unowned' },
 ]
 
-const COMMITTED = new Set<Stage>(['notStarted', 'inProgress'])
+const COMMITTED = new Set<Stage>(['committed', 'notStarted', 'inProgress'])
 
 /**
  * Read a board's attention: the population it renders, every row with its signals, and the counts.

@@ -20,7 +20,7 @@ import {
   type InitiativePlanRecord,
   type PlanningRefusalReason,
 } from '@/domain/initiativePlanning'
-import { initiativeTypeById } from '@/domain/board'
+import { initiativeCategoryById } from '@/domain/board'
 import { histogram, MIN_SAMPLE, type StageMove } from '@/domain/metrics'
 import { STAGE_LABELS } from '@/domain/lanes'
 import { days, calendarDate, shortDate } from './metrics/format'
@@ -111,7 +111,7 @@ function periodWindowLabel(window: PlanningWindow): string {
   return window === 'all' ? 'all recorded history' : `${window} ${PERIOD_LABEL}`
 }
 
-interface KindLookup {
+interface CategoryLookup {
   name: string
   color: string
 }
@@ -135,9 +135,9 @@ export function PlanningView({ boardId }: { boardId: string }) {
   const openItem = useStore((s) => s.openItem)
   const selectedItemId = useStore((s) => s.selectedItemId)
   const planningWindow = useStore((s) => s.planningWindow)
-  const planningKindId = useStore((s) => s.planningKindId)
+  const planningCategoryId = useStore((s) => s.planningCategoryId)
   const setPlanningWindow = useStore((s) => s.setPlanningWindow)
-  const setPlanningKind = useStore((s) => s.setPlanningKind)
+  const setPlanningCategory = useStore((s) => s.setPlanningCategory)
 
   const board = boards.find((candidate) => candidate.id === boardId)
   const graph = useMemo(
@@ -231,35 +231,35 @@ export function PlanningView({ boardId }: { boardId: string }) {
     [roots, graph, boardId, movesByItem],
   )
 
-  const kindLookup = useMemo(() => {
-    const map = new Map<string, KindLookup>()
+  const categoryLookup = useMemo(() => {
+    const map = new Map<string, CategoryLookup>()
     for (const record of allRecords) {
-      const key = record.kindId ?? ''
+      const key = record.categoryId ?? ''
       if (map.has(key)) continue
-      const kind = record.kindId ? initiativeTypeById(boards, record.kindId) : undefined
+      const category = record.categoryId ? initiativeCategoryById(boards, record.categoryId) : undefined
       map.set(key, {
-        name: kind?.name ?? (key ? 'Initiative' : 'No kind'),
-        color: kind?.color ?? '#94a3b8',
+        name: category?.name ?? (key ? 'Initiative' : 'No category'),
+        color: category?.color ?? '#94a3b8',
       })
     }
     return map
   }, [allRecords, boards])
 
-  const kindOptions = useMemo(
-    () => [...kindLookup.entries()].filter(([id]) => id !== '').map(([id, meta]) => ({ id, ...meta })),
-    [kindLookup],
+  const categoryOptions = useMemo(
+    () => [...categoryLookup.entries()].filter(([id]) => id !== '').map(([id, meta]) => ({ id, ...meta })),
+    [categoryLookup],
   )
-  // A kind from another board or a deleted vocabulary is not a filter this board can apply.
+  // A category from another board or a deleted vocabulary is not a filter this board can apply.
   useEffect(() => {
-    if (planningKindId && !kindOptions.some((kind) => kind.id === planningKindId)) {
-      setPlanningKind(null)
+    if (planningCategoryId && !categoryOptions.some((category) => category.id === planningCategoryId)) {
+      setPlanningCategory(null)
     }
-  }, [planningKindId, kindOptions, setPlanningKind])
-  const selectedKindId = kindOptions.some((kind) => kind.id === planningKindId) ? planningKindId : null
+  }, [planningCategoryId, categoryOptions, setPlanningCategory])
+  const selectedCategoryId = categoryOptions.some((category) => category.id === planningCategoryId) ? planningCategoryId : null
 
   const scoped = useMemo(
-    () => (selectedKindId ? allRecords.filter((record) => record.kindId === selectedKindId) : allRecords),
-    [allRecords, selectedKindId],
+    () => (selectedCategoryId ? allRecords.filter((record) => record.categoryId === selectedCategoryId) : allRecords),
+    [allRecords, selectedCategoryId],
   )
 
   const since = planningWindowStart(planningWindow, now)
@@ -272,7 +272,6 @@ export function PlanningView({ boardId }: { boardId: string }) {
 
   const openRecords = scoped.filter((record) => !record.archived && record.stage !== 'done')
   const committedOpen = openRecords.filter((record) => record.stage !== 'backlog')
-  const backlogOpen = openRecords.filter((record) => record.stage === 'backlog')
   const oldestOpen = committedOpen.reduce<{ record: InitiativePlanRecord; age: number } | undefined>(
     (oldest, record) => {
       const age = Math.max(0, (now - record.createdAt) / DAY_MS)
@@ -281,10 +280,9 @@ export function PlanningView({ boardId }: { boardId: string }) {
     undefined,
   )
 
-  const [includeBacklog, setIncludeBacklog] = useState(false)
-  const remaining = committedOpen.length + (includeBacklog ? backlogOpen.length : 0)
-  const scopeName = selectedKindId
-    ? `${kindLookup.get(selectedKindId)?.name ?? 'the selected kind'} initiatives`
+  const remaining = committedOpen.length
+  const scopeName = selectedCategoryId
+    ? `${categoryLookup.get(selectedCategoryId)?.name ?? 'the selected category'} initiatives`
     : 'this board’s initiatives'
 
   const [planDate, setPlanDate] = useState(() => nextQuarterEnd(now))
@@ -299,20 +297,20 @@ export function PlanningView({ boardId }: { boardId: string }) {
     planned: plannedNumber,
   })
 
-  const periodKinds = useMemo(
+  const periodCategories = useMemo(
     () =>
       buckets.map((boundary) => {
         const counts = new Map<string, number>()
         for (const record of planningPeriodDelivered(scoped, boundary)) {
-          const key = record.kindId ?? ''
+          const key = record.categoryId ?? ''
           counts.set(key, (counts.get(key) ?? 0) + 1)
         }
         return counts
       }),
     [buckets, scoped],
   )
-  const deliveredKinds = useMemo(
-    () => [...new Set(delivered.map((record) => record.kindId ?? ''))],
+  const deliveredCategories = useMemo(
+    () => [...new Set(delivered.map((record) => record.categoryId ?? ''))],
     [delivered],
   )
 
@@ -327,18 +325,18 @@ export function PlanningView({ boardId }: { boardId: string }) {
         ? 'Move history is truncated; older commitment dates may be missing.'
         : `${delivered.length} delivered in ${periodWindowLabel(planningWindow)} · archived delivered initiatives stay in the sample.`
 
-  const kindChip = (kindId: string | undefined) => {
-    if (!kindId) return null
-    const kind = initiativeTypeById(boards, kindId)
-    if (!kind) return null
-    const colors = chipColors(kind.color)
+  const categoryChip = (categoryId: string | undefined) => {
+    if (!categoryId) return null
+    const category = initiativeCategoryById(boards, categoryId)
+    if (!category) return null
+    const colors = chipColors(category.color)
     return (
       <span
-        data-initiative-kind={kind.id}
+        data-initiative-category={category.id}
         className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
         style={{ backgroundColor: colors.background, color: colors.color }}
       >
-        {kind.name}
+        {category.name}
       </span>
     )
   }
@@ -365,19 +363,13 @@ export function PlanningView({ boardId }: { boardId: string }) {
 
             <div
               data-planning-stats
-              className="ml-auto grid w-full min-w-0 shrink grid-cols-2 gap-x-6 gap-y-2 rounded-lg bg-slate-50/80 px-4 py-2 ring-1 ring-slate-200/70 sm:w-auto sm:basis-[43rem] sm:grid-cols-5"
+              className="ml-auto grid w-full min-w-0 shrink grid-cols-2 gap-x-6 gap-y-2 rounded-lg bg-slate-50/80 px-4 py-2 ring-1 ring-slate-200/70 sm:w-auto sm:basis-[36rem] sm:grid-cols-4"
             >
               <Stat
                 label="Open"
                 value={committedOpen.length}
                 note="committed, not done"
-                hint="Initiatives in Not Started or In Progress that are not archived."
-              />
-              <Stat
-                label="In Backlog"
-                value={backlogOpen.length}
-                note="uncommitted"
-                hint="Initiatives whose work below has not left Backlog, or a no-work initiative still in Backlog."
+                hint="Initiatives in Committed or In Progress that are not archived."
               />
               <Stat
                 label="Delivered"
@@ -392,7 +384,7 @@ export function PlanningView({ boardId }: { boardId: string }) {
                 note={`p85 ${days(delivery.p85)} · p95 ${days(delivery.p95)} · ${delivery.n} initiative${
                   delivery.n === 1 ? '' : 's'
                 }${delivery.n > 0 && delivery.n < MIN_SAMPLE ? ' · thin sample' : ''}`}
-                hint="Commitment (first work below leaves Backlog) to delivery (every leaf done)."
+                hint="Commitment (first work below enters a delivery flow's Committed stage) to delivery (every leaf done)."
               />
               <Stat
                 label="Oldest open"
@@ -426,19 +418,19 @@ export function PlanningView({ boardId }: { boardId: string }) {
                 <option value="all">All history</option>
               </select>
             </label>
-            {kindOptions.length > 1 && (
+            {categoryOptions.length > 1 && (
               <label className="flex items-center gap-1.5 text-meta text-slate-600">
-                Initiative kind
+                Initiative category
                 <select
-                  aria-label="Initiative kind"
-                  value={selectedKindId ?? ''}
-                  onChange={(event) => setPlanningKind(event.target.value || null)}
+                  aria-label="Initiative category"
+                  value={selectedCategoryId ?? ''}
+                  onChange={(event) => setPlanningCategory(event.target.value || null)}
                   className="tap rounded-md border border-slate-200 bg-surface px-1.5 py-1 text-meta text-slate-700 outline-none focus:ring-2 focus:ring-indigo-300"
                 >
-                  <option value="">All initiative kinds</option>
-                  {kindOptions.map((kind) => (
-                    <option key={kind.id} value={kind.id}>
-                      {kind.name}
+                  <option value="">All initiative categories</option>
+                  {categoryOptions.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
                     </option>
                   ))}
                 </select>
@@ -460,7 +452,7 @@ export function PlanningView({ boardId }: { boardId: string }) {
                 <dl className="space-y-2 text-slate-600">
                   <div>
                     <dt className="font-semibold text-slate-800">Committed</dt>
-                    <dd>The first time any leaf below the initiative leaves Backlog.</dd>
+                    <dd>The first time any leaf below the initiative enters a delivery flow's Committed stage.</dd>
                   </div>
                   <div>
                     <dt className="font-semibold text-slate-800">Delivered</dt>
@@ -491,28 +483,11 @@ export function PlanningView({ boardId }: { boardId: string }) {
               </div>
               <InfoTip label="About forecast scope">
                 <p>
-                  The open forecast counts the committed initiatives in {scopeName} ({committedOpen.length}).
-                  Ticking Backlog adds {backlogOpen.length} uncommitted initiative{backlogOpen.length === 1 ? '' : 's'} to that scope.
+                  The open forecast counts the committed delivery initiatives in {scopeName}
+                  ({committedOpen.length}). Discovery options are not part of delivery planning.
                 </p>
               </InfoTip>
             </div>
-            <label className="flex shrink-0 items-center gap-1.5 text-meta text-slate-700 pointer-coarse:min-h-11">
-              <input
-                type="checkbox"
-                checked={includeBacklog}
-                disabled={backlogOpen.length === 0}
-                onChange={(event) => setIncludeBacklog(event.target.checked)}
-                title={
-                  backlogOpen.length === 0
-                    ? 'Nothing is in Backlog to add.'
-                    : `Count the ${backlogOpen.length} uncommitted initiative${backlogOpen.length === 1 ? '' : 's'} in Backlog`
-                }
-                className="accent-indigo-600 disabled:opacity-40"
-              />
-              {backlogOpen.length === 0
-                ? 'No initiatives in Backlog'
-                : `Include ${backlogOpen.length} in Backlog`}
-            </label>
           </div>
 
           <div className="grid gap-3 lg:grid-cols-2">
@@ -658,7 +633,7 @@ export function PlanningView({ boardId }: { boardId: string }) {
                     title={record.title}
                     meta={
                       <>
-                        {kindChip(record.kindId)}
+                        {categoryChip(record.categoryId)}
                         <span
                           data-status-level={record.stage}
                           className={cn(
@@ -709,7 +684,7 @@ export function PlanningView({ boardId }: { boardId: string }) {
             <div data-planning-throughput>
               <div className="flex items-end gap-1.5">
                 {throughput.map((count, index) => {
-                  const kinds = [...periodKinds[index].entries()]
+                  const categories = [...periodCategories[index].entries()]
                   return (
                     <div key={buckets[index]} data-planning-period={buckets[index]} className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="text-center text-micro font-bold tabular-nums text-slate-600">{count}</div>
@@ -722,15 +697,15 @@ export function PlanningView({ boardId }: { boardId: string }) {
                           {count === 0 ? (
                             <div className="h-full w-full bg-slate-200" />
                           ) : (
-                            kinds.map(([kindId, n]) => (
+                            categories.map(([categoryId, n]) => (
                               <div
-                                key={kindId || 'none'}
-                                data-planning-kind={kindId || 'none'}
+                                key={categoryId || 'none'}
+                                data-planning-category={categoryId || 'none'}
                                 style={{
                                   height: `${(n / count) * 100}%`,
-                                  backgroundColor: kindLookup.get(kindId)?.color ?? '#94a3b8',
+                                  backgroundColor: categoryLookup.get(categoryId)?.color ?? '#94a3b8',
                                 }}
-                                title={`${n} ${kindLookup.get(kindId)?.name ?? 'initiative'} in the period ending ${shortDate(buckets[index])}`}
+                                title={`${n} ${categoryLookup.get(categoryId)?.name ?? 'initiative'} in the period ending ${shortDate(buckets[index])}`}
                               />
                             ))
                           )}
@@ -743,15 +718,15 @@ export function PlanningView({ boardId }: { boardId: string }) {
                   )
                 })}
               </div>
-              {deliveredKinds.length > 0 && (
-                <div data-planning-kind-legend className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">
-                  {deliveredKinds.map((kindId) => (
-                    <span key={kindId || 'none'} className="flex items-center gap-1">
+              {deliveredCategories.length > 0 && (
+                <div data-planning-category-legend className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">
+                  {deliveredCategories.map((categoryId) => (
+                    <span key={categoryId || 'none'} className="flex items-center gap-1">
                       <span
                         className="h-2 w-2 rounded-sm"
-                        style={{ backgroundColor: kindLookup.get(kindId)?.color ?? '#94a3b8' }}
+                        style={{ backgroundColor: categoryLookup.get(categoryId)?.color ?? '#94a3b8' }}
                       />
-                      {kindLookup.get(kindId)?.name ?? 'No kind'}
+                      {categoryLookup.get(categoryId)?.name ?? 'No category'}
                     </span>
                   ))}
                 </div>
@@ -865,8 +840,7 @@ export function PlanningView({ boardId }: { boardId: string }) {
                       title={record.title}
                       meta={
                         <>
-                          {kindChip(record.kindId)}
-                          <span data-planning-delivered-date>
+                            <span data-planning-delivered-date>
                             Delivered {calendarDate(record.completedAt)}
                           </span>
                           <span data-planning-delivered-span>{span}</span>

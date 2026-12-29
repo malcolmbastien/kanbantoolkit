@@ -95,10 +95,9 @@ test('the strip names the columns', async ({ page }) => {
   await openAt(page, 'summary')
   // Atlas splits In Progress into Dev and Test: the strip lists the places a reader pages through.
   const buttons = strip(page).getByRole('button')
-  await expect(buttons).toHaveCount(5)
+  await expect(buttons).toHaveCount(4)
   expect(await strip(page).locator('[data-strip-name]').allTextContents()).toEqual([
-    'Backlog',
-    'Not Started',
+    'Committed',
     'In Progress › Dev',
     'In Progress › Test',
     'Done',
@@ -108,7 +107,7 @@ test('the strip names the columns', async ({ page }) => {
     columns.map((column) => column.querySelector('[data-lane-count]')?.textContent?.trim() ?? ''),
   )
   expect(await strip(page).locator('[data-strip-count]').allTextContents()).toEqual(headerCounts)
-  await expect(stripButton(page, 'Backlog')).toHaveAttribute('aria-current', 'true')
+  await expect(stripButton(page, 'Committed')).toHaveAttribute('aria-current', 'true')
   await expect(strip(page).locator('[aria-current="true"]')).toHaveCount(1)
 })
 
@@ -120,7 +119,7 @@ test('jumping to a column', async ({ page }) => {
   const done = (await offsets(cardsScroller(page))).find((c) => c.id === doneId)!
   expect(Math.abs(done.left)).toBeLessThanOrEqual(12)
   await expect(stripButton(page, 'Done')).toHaveAttribute('aria-current', 'true')
-  await expect(stripButton(page, 'Backlog')).not.toHaveAttribute('aria-current', 'true')
+  await expect(stripButton(page, 'Committed')).not.toHaveAttribute('aria-current', 'true')
 })
 
 test('swiping comes to rest on a column', async ({ page }) => {
@@ -140,17 +139,17 @@ test('swiping comes to rest on a column', async ({ page }) => {
 
 test('a column over its limit', async ({ page }) => {
   await openAt(page, 'summary')
-  const notStarted = stripButton(page, 'Not Started')
-  await expect(notStarted).toHaveAttribute('data-wip', 'over')
-  await expect(notStarted.locator('[data-strip-count]')).toHaveText('2/1')
+  const committed = stripButton(page, 'Committed')
+  await expect(committed).toHaveAttribute('data-wip', 'over')
+  await expect(committed.locator('[data-strip-count]')).toHaveText('2/1')
   // Said by more than colour: the hazard mark, and the words for a reader who cannot see either.
-  await expect(notStarted.locator('[data-wip-mark]')).toBeVisible()
-  await expect(notStarted).toHaveAccessibleName(/over its limit/)
+  await expect(committed.locator('[data-wip-mark]')).toBeVisible()
+  await expect(committed).toHaveAccessibleName(/over its limit/)
 })
 
 test('a flow that is not four plain columns', async ({ page }) => {
   await openAt(page, 'summary')
-  // Not Started in two, In Progress in three, Done in two: eight columns, one of them folded.
+  // Committed in two, In Progress in three, Done in two: seven columns, one of them folded.
   const expected = await page.evaluate((key) => {
     const stored = JSON.parse(localStorage.getItem(key)!)
     const state = stored.state as {
@@ -173,7 +172,7 @@ test('a flow that is not four plain columns', async ({ page }) => {
     for (const p of state.placements) if (p.boardId === 'b-atlas' && below.some((l) => l.id === p.laneId)) p.laneId = topOf(p.laneId)
     state.lanes = state.lanes.filter((l) => !below.includes(l))
     const splits: Record<string, string[]> = {
-      notStarted: ['Refining', 'Ready'],
+      committed: ['Refining', 'Ready'],
       inProgress: ['Building', 'Reviewing', 'Testing'],
       done: ['Accepted', 'Released'],
     }
@@ -204,7 +203,7 @@ test('a flow that is not four plain columns', async ({ page }) => {
   await page.waitForLoadState('networkidle')
 
   expect(await strip(page).locator('[data-strip-name]').allTextContents()).toEqual(expected.names)
-  expect(await offsets(cardsScroller(page)).then((c) => c.map((x) => x.id).length)).toBe(8)
+  expect(await offsets(cardsScroller(page)).then((c) => c.map((x) => x.id).length)).toBe(7)
 
   // The folded column stays a rail: it is listed, it is not a page.
   const rail = (await cardsScroller(page).locator(`[data-column-id="${expected.folded}"]`).boundingBox())!
@@ -240,7 +239,7 @@ test('long names', async ({ page }) => {
       const stored = JSON.parse(localStorage.getItem(key)!)
       const state = stored.state
       const flow = state.flows.find((f: { boardId: string; name: string }) => f.boardId === 'b-atlas' && f.name === 'Cards')
-      const backlog = state.lanes.find((l: { flowId: string; stage?: string }) => l.flowId === flow.id && l.stage === 'backlog')
+      const backlog = state.lanes.find((l: { flowId: string; stage?: string }) => l.flowId === flow.id && l.stage === 'committed')
       backlog.name = name
       const placement = state.placements.find((p: { boardId: string; laneId: string }) => p.boardId === 'b-atlas' && p.laneId === backlog.id)
       state.items.find((i: { id: string }) => i.id === placement.itemId).title = title
@@ -279,14 +278,14 @@ test('mini is the overview', async ({ page }) => {
   await openAt(page, 'mini')
   // Atlas's Support flow has four plain columns: all four in the window at once.
   const support = page.locator('section[data-flow-name="Support"] [data-flow-scroll] [data-column-id]')
-  await expect(support).toHaveCount(4)
+  await expect(support).toHaveCount(3)
   for (const box of await support.evaluateAll((columns) => columns.map((c) => c.getBoundingClientRect().toJSON()))) {
     expect(box.left).toBeGreaterThanOrEqual(0)
     expect(box.right).toBeLessThanOrEqual(390)
   }
-  // Its Cards flow has five (In Progress in two halves): they share the width, each at least 4.5rem,
+  // Its Cards flow has four (In Progress in two halves): they share the width, each at least 4.5rem,
   // and the flow scrolls sideways only by what they cannot fit.
-  await expect(cardsColumns(page)).toHaveCount(5)
+  await expect(cardsColumns(page)).toHaveCount(4)
   for (const width of await cardsColumns(page).evaluateAll((columns) => columns.map((c) => c.getBoundingClientRect().width))) {
     expect(width).toBeGreaterThanOrEqual(72 - 0.5)
     expect(width).toBeLessThan(176)
@@ -304,7 +303,7 @@ test('mini is the overview', async ({ page }) => {
         tall: el.scrollHeight - el.clientHeight,
       })),
   )
-  expect(names.map((n) => n.name)).toEqual(expect.arrayContaining(['Backlog', 'Not Started', 'In Progress', 'Done', 'Dev', 'Test']))
+  expect(names.map((n) => n.name)).toEqual(expect.arrayContaining(['Committed', 'In Progress', 'Done', 'Dev', 'Test']))
   for (const n of names) {
     expect(n.wide, `${n.name} fits its width`).toBeLessThanOrEqual(0)
     expect(n.tall, `${n.name} fits its height`).toBeLessThanOrEqual(0)
@@ -369,7 +368,7 @@ test('a column split into rows, one of them split into columns', async ({ page }
   const listed = await strip(page).getByRole('button').evaluateAll((els) => els.map((el) => el.getAttribute('data-strip-id')))
   const drawn = await cardsColumns(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-column-id')))
   expect(drawn).toEqual(listed)
-  expect(await strip(page).locator('[data-strip-name]').allTextContents()).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
+  expect(await strip(page).locator('[data-strip-name]').allTextContents()).toEqual(['Committed', 'In Progress', 'Done'])
 
   // The card in the inner split's last sub-column comes into view and answers a tap.
   await stripButton(page, 'In Progress').tap()
@@ -422,7 +421,7 @@ test('a wide window', async ({ page }) => {
     }
     const backlogOf = (flowId: string) => {
       const root = state.lanes.find((l) => l.flowId === flowId && l.parentId === null)!
-      return state.lanes.find((l) => l.parentId === root.id && l.stage === 'backlog')!.id
+      return state.lanes.find((l) => l.parentId === root.id && l.stage === 'committed')!.id
     }
     const cards = backlogOf(state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!.id)
     const initiatives = backlogOf(state.flows.find((f) => f.boardId === 'b-atlas' && f.kind === 'initiatives')!.id)

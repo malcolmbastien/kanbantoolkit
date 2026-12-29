@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { boardCsv, BOARD_CSV_HEADER, csvField, csvFilename, dashboardCsv, flowCsv, FLOW_CSV_HEADER, toCsv } from './csv'
 import { blockedBelow, rollupOf, type Graph } from './derive'
-import { boardInitiatives, initiativeTypeById, tagsOf } from './board'
+import { boardInitiatives, initiativeCategoryById, tagsOf } from './board'
 import { initiativeHealth } from './health'
 import { HEALTH_META } from './health'
 import { createFixture } from './fixture'
@@ -159,7 +159,7 @@ describe('csv', () => {
       blocked: blockedBelow(item.id, graph),
       overdue: false,
       health: initiativeHealth(item.id, graph),
-      kind: initiativeTypeById(seed.boards, item.initiativeTypeId)?.name ?? 'None',
+      category: initiativeCategoryById(seed.boards, item.initiativeCategoryId)?.name ?? 'None',
       tags: tagsOf(seed.boards, item).map((t) => t.name).join('; '),
     }))
     const parsed = parseCsv(dashboardCsv(rows, seed.issueTypes))
@@ -168,7 +168,7 @@ describe('csv', () => {
     const signup = parsed.find((r) => at(r, 'Initiative') === 'New signup flow')!
     const roll = rollupOf('init-signup', graph)
     expect(at(signup, 'Type')).toBe('Initiative')
-    expect(at(signup, 'Kind')).toBe('None') // the fixture's initiatives carry no kind
+    expect(at(signup, 'Category')).toBe('None')
     expect(at(signup, 'Progress %')).toBe(String(roll.percent))
     expect(at(signup, 'Done')).toBe(String(roll.done))
     expect(at(signup, 'Total')).toBe(String(roll.total))
@@ -220,7 +220,7 @@ describe('csv', () => {
           blocked: 0,
           overdue: false,
           health: initiativeHealth(item.id, graph),
-          kind: 'None',
+          category: 'None',
           tags: '',
         })),
         seed.issueTypes,

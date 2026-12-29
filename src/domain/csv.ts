@@ -133,7 +133,7 @@ export interface DashboardCsvRow {
   overdue: boolean
   health: InitiativeHealth
   /** The board's own label for the initiative, or "None" — which is the absence of one. */
-  kind: string
+  category: string
   /** The item's tags, joined the way assignees are. */
   tags: string
 }
@@ -141,7 +141,7 @@ export interface DashboardCsvRow {
 export const DASHBOARD_CSV_HEADER = [
   'Initiative',
   'Type',
-  'Kind',
+  'Category',
   'Progress %',
   'Done',
   'Total',
@@ -162,10 +162,10 @@ export function dashboardCsv(rows: DashboardCsvRow[], types: IssueType[]): strin
   const nameOf = (id: string) => types.find((t) => t.id === id)?.name ?? 'Item'
   return toCsv([
     DASHBOARD_CSV_HEADER,
-    ...rows.map(({ item, roll, blocked, overdue, health, kind, tags }) => [
+    ...rows.map(({ item, roll, blocked, overdue, health, category, tags }) => [
       item.title,
       nameOf(item.typeId),
-      kind,
+      category,
       roll.percent,
       roll.done,
       roll.total,

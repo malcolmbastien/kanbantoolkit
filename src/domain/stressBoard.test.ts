@@ -34,7 +34,7 @@ describe('the load-test board', () => {
 
   it('refines the cards workflow three levels deep, into the swim-lane grid', () => {
     const columns = topLevelLanes(lanes, flow(built.flows, board.id))
-    expect(columns.map((c) => c.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+    expect(columns.map((c) => c.stage)).toEqual(['committed', 'inProgress', 'done'])
 
     // The grid: a columns split whose children are rows splits that have children of their own —
     // the shape that makes a board expensive to draw.
@@ -58,7 +58,7 @@ describe('the load-test board', () => {
   it('carries a second cards flow, with real work in it', () => {
     const support = built.flows.find((f) => f.kind === 'cards' && f.name === 'Support')!
     const cells = leafLanes(lanes, support.id)
-    expect(cells.map((c) => c.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+    expect(cells.map((c) => c.stage)).toEqual(['committed', 'inProgress', 'done'])
     const inSupport = placements.filter((p) => cells.some((c) => c.id === p.laneId))
     expect(inSupport.length).toBeGreaterThan(0)
     // Same stage, other tree: the card's history still says what it walked.
@@ -77,7 +77,7 @@ describe('the load-test board', () => {
       expect(stageOfLane(at.laneId)).toBeDefined()
       // The card's own log ends where it sits: the history and the placement agree.
       const moves = (card.log ?? []).filter((e) => e.kind === 'moved')
-      expect(moves.at(-1)?.toStage ?? 'backlog').toBe(stageOfLane(at.laneId))
+      expect(moves.at(-1)?.toStage ?? 'committed').toBe(stageOfLane(at.laneId))
       // Resolved exactly when it is done, and filed away only if it was delivered.
       expect(Boolean(card.resolvedAt)).toBe(stageOfLane(at.laneId) === 'done')
       expect(Boolean(card.archived)).toBe(Boolean(card.resolvedAt) && Boolean(card.archivedAt))
@@ -162,6 +162,6 @@ describe('the load-test board', () => {
     }
     // Every stage the model has is somewhere in the cards workflow.
     const stages = new Set(topLevelLanes(lanes, flow(built.flows, board.id)).map((c) => c.stage as Stage))
-    expect([...stages].sort()).toEqual(['backlog', 'done', 'inProgress', 'notStarted'])
+    expect([...stages].sort()).toEqual(['committed', 'done', 'inProgress'])
   })
 })

@@ -56,7 +56,7 @@ import type { RollupBucket } from '@/domain/derive'
 import type { Item } from '@/domain/types'
 
 /** Every view the app can be in. `board` is the board's own flow — the Board tab. */
-export type ViewName = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'workmap' | 'archive' | 'search' | 'boards' | 'today' | 'files' | 'admin'
+export type ViewName = 'board' | 'discovery' | 'end-to-end' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'workmap' | 'archive' | 'search' | 'boards' | 'today' | 'files' | 'admin'
 
 /** The Flow view's service-level defaults, left out of the URL so an ordinary link stays short. */
 export const DEFAULT_SERVICE_BASIS: ServiceBasis = 'cycle'
@@ -71,6 +71,10 @@ export interface ViewFlags {
   showPlanning: boolean
   /** The team board's read-only Work map: who is working on which initiatives. */
   showWorkMap: boolean
+  /** The board's discovery flow working view. */
+  showDiscovery?: boolean
+  /** The board's read-only end-to-end composition. */
+  showEndToEnd?: boolean
   showTimeline: boolean
   /** The board's search view: a reviewable table of this board's live work. */
   showSearch: boolean
@@ -98,8 +102,8 @@ export interface Place {
   typeId?: string | null
   /** The Planning view's window, when it is not the default. */
   planningWindow?: PlanningWindow
-  /** The initiative kind the Planning view reads, when it is one rather than every kind. */
-  planningKindId?: string | null
+  /** The initiative category the Planning view reads, when it is one rather than every category. */
+  planningCategoryId?: string | null
   /** The Flow view's service-level clock, when it is lead rather than cycle. */
   serviceBasis?: ServiceBasis
   /** The Flow view's service-level confidence, when it is not the default 85 percent. */
@@ -120,7 +124,7 @@ export interface Place {
   timelineStage?: RollupBucket
   timelinePriority?: NonNullable<Item['priority']>
   timelineTypeId?: string
-  timelineKindId?: string
+  timelineCategoryId?: string
   timelineTagId?: string
   timelineWarningsOnly?: boolean
   timelineHideDone?: boolean
@@ -148,6 +152,8 @@ export function viewOf(flags: ViewFlags): ViewName {
   if (flags.showFiles) return 'files'
   if (flags.showBoards) return 'boards'
   if (flags.showArchive) return 'archive'
+  if (flags.showDiscovery) return 'discovery'
+  if (flags.showEndToEnd) return 'end-to-end'
   if (flags.showDashboard) return 'dashboard'
   if (flags.showPlanning) return 'planning'
   if (flags.showWorkMap) return 'workmap'
@@ -179,12 +185,12 @@ export function urlQuery(place: Place): string {
       params.set('sle-share', String(Math.round(place.serviceShare * 10) / 10))
     }
   }
-  // The Planning view's window and initiative kind are its reading, in four-week periods.
+  // The Planning view's window and initiative category are its reading, in four-week periods.
   if (place.view === 'planning') {
     if (place.planningWindow !== undefined && place.planningWindow !== DEFAULT_PLANNING_WINDOW) {
       params.set('periods', planningWindowParam(place.planningWindow))
     }
-    if (place.planningKindId) params.set('kind', place.planningKindId)
+    if (place.planningCategoryId) params.set('category', place.planningCategoryId)
   }
   // The same rule for the Timeline's scale: the default is left out, so an ordinary link stays
   // the shortest true thing to say.
@@ -198,7 +204,7 @@ export function urlQuery(place: Place): string {
     if (place.timelineStage) params.set('tlstage', place.timelineStage)
     if (place.timelinePriority) params.set('tlpriority', place.timelinePriority)
     if (place.timelineTypeId) params.set('tltype', place.timelineTypeId)
-    if (place.timelineKindId) params.set('tlkind', place.timelineKindId)
+    if (place.timelineCategoryId) params.set('tlcategory', place.timelineCategoryId)
     if (place.timelineTagId) params.set('tltag', place.timelineTagId)
     if (place.timelineWarningsOnly) params.set('tlwarn', '1')
     if (place.timelineHideDone) params.set('tldone', '1')
@@ -236,6 +242,9 @@ export function urlQuery(place: Place): string {
  */
 const VIEW_NAMES: Record<string, ViewName> = {
   board: 'board',
+  delivery: 'board',
+  discovery: 'discovery',
+  'end-to-end': 'end-to-end',
   dashboard: 'dashboard',
   timeline: 'timeline',
   planning: 'planning',
@@ -295,8 +304,8 @@ export function placeFromQuery(search: string): Partial<Place> {
     const window = periods === 'all' ? 'all' : Number(periods)
     if (isPlanningWindow(window)) place.planningWindow = window
   }
-  const kind = params.get('kind')
-  if (kind) place.planningKindId = kind
+  const category = params.get('category') ?? params.get('kind')
+  if (category) place.planningCategoryId = category
   const sle = params.get('sle')
   if (sle === 'cycle' || sle === 'lead') place.serviceBasis = sle
   const sleShare = params.get('sle-share')
@@ -325,7 +334,7 @@ export function placeFromQuery(search: string): Partial<Place> {
     const board = params.get('tlboard')
     if (board) place.timelineBoard = board
     const stage = params.get('tlstage')
-    if (stage === 'backlog' || stage === 'notStarted' || stage === 'inProgress' || stage === 'done') {
+    if (stage === 'backlog' || stage === 'notStarted' || stage === 'committed' || stage === 'inProgress' || stage === 'done') {
       place.timelineStage = stage
     }
     const priority = params.get('tlpriority')
@@ -334,8 +343,8 @@ export function placeFromQuery(search: string): Partial<Place> {
     }
     const typeId = params.get('tltype')
     if (typeId) place.timelineTypeId = typeId
-    const kindId = params.get('tlkind')
-    if (kindId) place.timelineKindId = kindId
+    const categoryId = params.get('tlcategory') ?? params.get('tlkind')
+    if (categoryId) place.timelineCategoryId = categoryId
     const tagId = params.get('tltag')
     if (tagId) place.timelineTagId = tagId
     if (params.get('tlwarn') === '1') place.timelineWarningsOnly = true

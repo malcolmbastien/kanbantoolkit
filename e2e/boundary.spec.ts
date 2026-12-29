@@ -8,7 +8,7 @@ import { cardsIn, dropAtEnd, openBoard, openOverviewDetails } from './support'
  * and a few others — so this is the seeded truth rather than a fixture invented for the test.
  */
 
-test('boundary work is a workflow below the cards, in the three live stages', async ({ page }) => {
+test('boundary work is a workflow below the cards, in the two live delivery stages', async ({ page }) => {
   await openBoard(page)
 
   const workflow = page.locator('[data-workflow="boundary"]')
@@ -20,7 +20,7 @@ test('boundary work is a workflow below the cards, in the three live stages', as
   })
   expect(afterCards).toBe(true)
 
-  for (const stage of ['backlog', 'notStarted', 'inProgress']) {
+  for (const stage of ['committed', 'inProgress']) {
     await expect(page.locator(`[data-boundary-stage="${stage}"]`)).toBeVisible()
   }
   // A dependency in Done is resolved, so the workflow has no Done column.
@@ -33,7 +33,7 @@ test('boundary work is a workflow below the cards, in the three live stages', as
 
   // An empty stage stays empty: no placeholder sentence fills the space under its header.
   await expect(workflow).not.toContainText('Nothing waiting here')
-  await expect(page.locator('[data-boundary-stage="backlog"]')).not.toContainText('Nothing waiting here')
+  await expect(page.locator('[data-boundary-stage="committed"]')).not.toContainText('Nothing waiting here')
 
   // Its header wears its own warm ground, distinct from the neutral shelf of the board's flows,
   // and a fixed chain-link mark in place of the orange dot.
@@ -96,9 +96,9 @@ test('the boundary header uses a fixed dependency mark and is not customizable',
   await expect(header.getByRole('button', { name: /Dependencies from other boards appearance/ })).toHaveCount(0)
 })
 
-test('an external item with no type or kind wears no accent or type badge', async ({ page }) => {
+test('an external item with no type or category wears no accent or type badge', async ({ page }) => {
   await openBoard(page)
-  // Identity platform is an initiative with no kind: no top accent and no badge.
+  // Identity platform is an initiative with no category: no top accent and no badge.
   const initiative = page.locator('[data-boundary-card="init-identity"]')
   await expect(initiative.locator('[data-boundary-accent]')).toHaveCount(0)
   await expect(initiative.locator('[data-boundary-type]')).toHaveCount(0)
@@ -180,7 +180,7 @@ test('a dependency card names the cards here that wait on it, and each counts wh
   await expect(linkedBadge.locator('svg')).toHaveCount(1)
   // The dependents are highlighted without dimming the unrelated cards around them.
   const dependent = page.locator('[data-card-id="st-enterprise-sso"]')
-  const other = page.locator('[data-card-id="st-usage-billing"]')
+  const other = page.locator('[data-card-id="st-invoice-numbering"]')
   await expect(dependent).toHaveClass(/outline-slate-900/)
   await expect(other).not.toHaveClass(/opacity-40/)
 
@@ -227,10 +227,17 @@ test('an external dependency Open link opens it without dismissing the open draw
 })
 
 test('the count includes work this board waits on itself, not only its external dependencies', async ({ page }) => {
-  // Cost attribution waits on the lakehouse pipeline, and both live on Team Nova.
   await openBoard(page, '/app?board=b-nova')
-  const attribution = page.locator('[data-card-id="st-cost-attribution"]')
-  const count = attribution.locator('[data-open-dependencies]')
+  await page.waitForFunction(() => Boolean(localStorage.getItem('kanbantoolkit-state-v3')))
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    stored.state.links.push({ id: 'lnk-internal-test', from: 'st-lakehouse-ingest', to: 'st-identity-contract' })
+    localStorage.setItem(key, JSON.stringify(stored))
+  })
+  await page.goto('/app?board=b-nova')
+  const card = page.locator('[data-card-id="st-identity-contract"]')
+  const count = card.locator('[data-open-dependencies]')
   await expect(count).toHaveAttribute('data-open-dependencies', '1')
   await expect(count).toHaveAttribute('aria-label', /^Waiting on 1/)
 })
@@ -315,7 +322,7 @@ test('clicking away ends the focus, and a card takes it over', async ({ page }) 
 
   const identity = page.locator('[data-boundary-card="init-identity"]')
   const title = identity.getByRole('button', { name: 'Identity platform', exact: true })
-  const other = page.locator('[data-card-id="st-usage-billing"]')
+  const other = page.locator('[data-card-id="st-invoice-numbering"]')
 
   // Focus a boundary card: dependents are highlighted, while other cards stay undimmed.
   await title.click()
@@ -328,7 +335,7 @@ test('clicking away ends the focus, and a card takes it over', async ({ page }) 
   await expect(other).not.toHaveClass(/opacity-40/)
   await expect(page.locator('[data-item-panel]')).toHaveAttribute(
     'aria-label',
-    'Card details: Add usage-based billing events',
+    'Card details: Migrate invoice numbering',
   )
   await page.keyboard.press('Escape')
 
@@ -344,7 +351,7 @@ test('the three live stages stay in one row at every desktop width', async ({ pa
   // Wide enough for three columns: they share the width and the row does not scroll.
   await page.setViewportSize({ width: 1400, height: 900 })
   await openBoard(page)
-  const row = page.locator('[data-boundary-stage="backlog"]').locator('..')
+  const row = page.locator('[data-boundary-stage="committed"]').locator('..')
   await expect(row).toBeVisible()
   await row.scrollIntoViewIfNeeded()
 
@@ -361,14 +368,14 @@ test('the three live stages stay in one row at every desktop width', async ({ pa
   const rowWidths = () => row.evaluate((element) => ({ client: element.clientWidth, scroll: element.scrollWidth }))
 
   const wide = await stages()
-  expect(wide).toHaveLength(3)
+  expect(wide).toHaveLength(2)
   // One row, left to right in the typed order: a stage that wrapped would share a `top` with none
   // of its neighbours and start left of the one before it.
-  expect(new Set(wide.map((s) => s.top)).size, 'all three stages sit on one row').toBe(1)
-  expect(wide.map((s) => s.stage)).toEqual(['backlog', 'notStarted', 'inProgress'])
+  expect(new Set(wide.map((s) => s.top)).size, 'both live stages sit on one row').toBe(1)
+  expect(wide.map((s) => s.stage)).toEqual(['committed', 'inProgress'])
   const lefts = wide.map((s) => s.left)
   expect(lefts, 'the stages read left to right in their typed order').toEqual([...lefts].sort((a, b) => a - b))
-  expect((await rowWidths()).scroll, 'three columns fit, so nothing scrolls').toBeLessThanOrEqual(
+  expect((await rowWidths()).scroll, 'two columns fit, so nothing scrolls').toBeLessThanOrEqual(
     (await rowWidths()).client + 1,
   )
 
@@ -379,8 +386,8 @@ test('the three live stages stay in one row at every desktop width', async ({ pa
   expect(new Set(narrow.map((s) => s.top)).size, 'still one row when the page is narrow').toBe(1)
   await expect(row).toHaveCSS('overflow-x', 'auto')
   const widths = await rowWidths()
-  expect(widths.scroll, 'three columns fit the desktop minimum, so nothing scrolls').toBeLessThanOrEqual(widths.client + 1)
-  for (const stage of ['backlog', 'notStarted', 'inProgress']) {
+  expect(widths.scroll, 'two columns fit the desktop minimum, so nothing scrolls').toBeLessThanOrEqual(widths.client + 1)
+  for (const stage of ['committed', 'inProgress']) {
     await expect(page.locator(`[data-boundary-stage="${stage}"]`)).toBeInViewport()
   }
 })

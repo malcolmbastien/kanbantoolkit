@@ -282,9 +282,8 @@ export function ProgramFlowView({ boardId }: { boardId: string }) {
                   <div>
                     <dt className="font-semibold text-slate-800">Initiatives workflows</dt>
                     <dd>
-                      Open committed initiatives, uncommitted Backlog, delivered in the window,
-                      delivery time (first leaf leaves Backlog → last leaf Done) and the oldest open
-                      initiative.
+                      Open committed initiatives, delivered in the window, delivery time (first leaf
+                      enters Committed → last leaf Done) and the oldest open initiative.
                     </dd>
                   </div>
                 </dl>
@@ -367,7 +366,7 @@ export function ProgramFlowView({ boardId }: { boardId: string }) {
                           label="Lead time"
                           value={days(row.cards.lead.p50)}
                           note={sampleNote(row.cards.lead, 'cards')}
-                          hint="Committed to done — the wait in Backlog is not counted."
+                          hint="Committed to done — time before commitment is not counted."
                         />
                         <ProgramStat
                           label="Cycle time"
@@ -416,18 +415,12 @@ export function ProgramFlowView({ boardId }: { boardId: string }) {
                       className="rounded-lg border border-slate-300 bg-surface shadow-sm"
                     >
                       {workflowHeader(row)}
-                      <div className="grid grid-cols-2 gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-5">
+                      <div className="grid grid-cols-2 gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-4">
                         <ProgramStat
                           label="Open"
                           value={row.initiatives.open}
                           note="committed, not done"
-                          hint="Live initiatives in Not Started or In Progress."
-                        />
-                        <ProgramStat
-                          label="In Backlog"
-                          value={row.initiatives.inBacklog}
-                          note="uncommitted"
-                          hint="Live initiatives whose work below stays in Backlog."
+                          hint="Live initiatives in Committed or In Progress."
                         />
                         <ProgramStat
                           label="Delivered"
@@ -440,7 +433,7 @@ export function ProgramFlowView({ boardId }: { boardId: string }) {
                           label="Delivery time"
                           value={days(row.initiatives.deliveryTime.p50)}
                           note={sampleNote(row.initiatives.deliveryTime, 'initiatives')}
-                          hint="Commitment (first leaf leaves Backlog) to delivery (last leaf Done)."
+                          hint="Commitment (first leaf enters Committed) to delivery (last leaf Done)."
                         />
                         <ProgramStat
                           label="Oldest open"

@@ -109,14 +109,14 @@ describe('the query a place writes', () => {
     expect(urlQuery(place({ view: 'planning', planningWindow: 12 }))).toBe('?board=b-atlas&view=planning')
     expect(urlQuery(place({ view: 'planning', planningWindow: 6 }))).toBe('?board=b-atlas&view=planning&periods=6')
     expect(urlQuery(place({ view: 'planning', planningWindow: 'all' }))).toBe('?board=b-atlas&view=planning&periods=all')
-    expect(urlQuery(place({ view: 'planning', planningKindId: 'k-bet' }))).toBe(
-      '?board=b-atlas&view=planning&kind=k-bet',
+    expect(urlQuery(place({ view: 'planning', planningCategoryId: 'c-bet' }))).toBe(
+      '?board=b-atlas&view=planning&category=c-bet',
     )
-    expect(urlQuery(place({ view: 'planning', planningWindow: 24, planningKindId: 'k-bet' }))).toBe(
-      '?board=b-atlas&view=planning&periods=24&kind=k-bet',
+    expect(urlQuery(place({ view: 'planning', planningWindow: 24, planningCategoryId: 'c-bet' }))).toBe(
+      '?board=b-atlas&view=planning&periods=24&category=c-bet',
     )
     // Planning's parts mean nothing on another view.
-    expect(urlQuery(place({ planningWindow: 6, planningKindId: 'k-bet' }))).toBe('?board=b-atlas')
+    expect(urlQuery(place({ planningWindow: 6, planningCategoryId: 'c-bet' }))).toBe('?board=b-atlas')
   })
 
   it('says nothing at all for a place with no board', () => {
@@ -236,7 +236,7 @@ describe('the place a query names', () => {
         timelineStage: 'inProgress',
         timelinePriority: 'high',
         timelineTypeId: 't-story',
-        timelineKindId: 'kind-bet',
+        timelineCategoryId: 'c-bet',
         timelineTagId: 'tag-security',
         timelineWarningsOnly: true,
         timelineHideDone: true,
@@ -259,7 +259,7 @@ describe('the place a query names', () => {
     expect(query).toContain('tlstage=inProgress')
     expect(query).toContain('tlpriority=high')
     expect(query).toContain('tltype=t-story')
-    expect(query).toContain('tlkind=kind-bet')
+    expect(query).toContain('tlcategory=c-bet')
     expect(query).toContain('tltag=tag-security')
     expect(query).toContain('tlwarn=1')
     expect(query).toContain('tldone=1')
@@ -284,7 +284,6 @@ describe('the place a query names', () => {
       timelineStage: 'inProgress',
       timelinePriority: 'high',
       timelineTypeId: 't-story',
-      timelineKindId: 'kind-bet',
       timelineTagId: 'tag-security',
       timelineWarningsOnly: true,
       timelineHideDone: true,
@@ -347,17 +346,18 @@ describe('the place a query names', () => {
     expect(placeFromQuery('?q=signup')).toEqual({ view: 'board' })
   })
 
-  it('reads a Planning window and initiative kind, dropping what it does not know', () => {
-    expect(placeFromQuery('?board=b-atlas&view=planning&periods=24&kind=k-bet')).toEqual({
+  it('reads a Planning window and initiative category, dropping what it does not know', () => {
+    expect(placeFromQuery('?board=b-atlas&view=planning&periods=24&category=c-bet')).toEqual({
       boardId: 'b-atlas',
       view: 'planning',
       planningWindow: 24,
-      planningKindId: 'k-bet',
+      planningCategoryId: 'c-bet',
     })
+    // An old kind link still names the category.
+    expect(placeFromQuery('?view=planning&kind=c-legacy').planningCategoryId).toBe('c-legacy')
     expect(placeFromQuery('?view=planning&periods=all').planningWindow).toBe('all')
     expect(placeFromQuery('?view=planning&periods=4').planningWindow).toBeUndefined()
     expect(placeFromQuery('?view=planning&periods=nonsense').planningWindow).toBeUndefined()
-    expect(placeFromQuery('?view=planning&kind=').planningKindId).toBeUndefined()
   })
 
   it('reads every view the app has', () => {

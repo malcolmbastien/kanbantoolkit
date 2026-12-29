@@ -4,7 +4,7 @@
  * Part of the operations contract in `./shared.ts`; `../operations.ts` re-exports it.
  */
 
-import { cardsFlows, initiativesFlow } from '../../src/domain/flows'
+import { cardsFlows, discoveryFlow, initiativesFlow } from '../../src/domain/flows'
 import { boardFromRow, readWorkspace } from '../workspace/read'
 import { boardView, boundedLimit, compactItem, decodeCursor, no, ok, pageOf, tree, type Op, type OpCaller } from './shared'
 
@@ -39,13 +39,14 @@ export async function getBoard(caller: OpCaller, boardId: string) {
   // board with more than one cards flow returns the rest in `flows`, which is the additive door.
   const cards = cardsFlows(state.flows, board.id)
   const initiatives = initiativesFlow(state.flows, board.id)
+  const discovery = discoveryFlow(state.flows, board.id)
   return ok({
     board: boardView(board),
     workflows: {
       cards: cards[0] ? tree(state.lanes, cards[0]) : [],
       initiatives: initiatives ? tree(state.lanes, initiatives) : [],
     },
-    flows: [...cards, ...(initiatives ? [initiatives] : [])].map((flow) => ({
+    flows: [...cards, ...(initiatives ? [initiatives] : []), ...(discovery ? [discovery] : [])].map((flow) => ({
       id: flow.id,
       name: flow.name,
       kind: flow.kind,

@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeftRight, Ban, Check, CornerDownRight, Link2, ListChecks, Lock, TriangleAlert } from 'lucide-react'
+import { ArrowLeftRight, Ban, Check, CornerDownRight, Layers, Link2, ListChecks, Lock, Target, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { BUCKET_DOT, cardTypeColors, softChipColors, STAGE_COLOR, tintOn } from '@/lib/colors'
 import type { BoardDetail } from '@/domain/boardDetail'
@@ -13,7 +13,7 @@ import { dependencyTone } from '@/domain/derive'
 import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
-import type { InitiativeType, Tag } from '@/domain/types'
+import type { InitiativeCategory, Tag } from '@/domain/types'
 import { CardHeader, CardPeople, ChecklistPill, CompactBlockedAccent, CompactTypeAccent, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
@@ -22,7 +22,7 @@ import { PROGRESS_STAGE_ORDER, StageProgressBar, type StageCounts } from './Stag
 import { PriorityBadge } from './PriorityBadge'
 import { DueChip } from './DueChip'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
-import { initiativeKindIconKey, issueTypeIconKey } from '@/domain/typeIcons'
+import { initiativeCategoryIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { MiniHoverCard, MiniHoverReasons } from './MiniHoverCard'
 import type { IssueType, Item, Stage, User } from '@/domain/types'
@@ -74,8 +74,8 @@ export interface CardSymbol {
    * see if they opened it — without the initiative card walking the whole workspace for each pip.
    */
   type?: IssueType
-  /** An initiative child's own kind, when it has one. */
-  kind?: InitiativeType
+  /** An initiative child's own category, when it has one. */
+  category?: InitiativeCategory
   assigneeIds?: string[]
   dueDate?: string
   priority?: Item['priority']
@@ -126,7 +126,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
     </div>
   )
   const type = symbol.type
-  const kind = symbol.kind
+  const category = symbol.category
 
   return createPortal(
     <div
@@ -169,7 +169,7 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
           </div>
         )}
 
-        {(type || kind) && (
+        {(type || category) && (
           <div className="flex flex-wrap items-center gap-1">
             {type && type.id !== NONE_TYPE_ID && (
               <span
@@ -183,10 +183,10 @@ function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOM
             {type && type.id === NONE_TYPE_ID && (
               <span className="text-micro text-slate-500">Type: None</span>
             )}
-            {kind && (
+            {category && (
               <span className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-px text-micro font-medium text-slate-700">
-                <VocabularyMark icon={initiativeKindIconKey(kind)} color={kind.color} size={11} dotClassName="h-2 w-2" />
-                {kind.name}
+                <VocabularyMark icon={initiativeCategoryIconKey(category)} color={category.color} size={11} dotClassName="h-2 w-2" />
+                {category.name}
               </span>
             )}
           </div>
@@ -368,11 +368,11 @@ interface Props {
    */
   blockedTone?: 'detail' | 'aggregate'
   /**
-   * An initiative's kind, already resolved (`initiativeTypeById`). Given only on the initiatives
-   * surface: a card has no kind, so nothing renders on the cards workflow. The band reads the
-   * kind; it is changed from the card menu or the drawer, never from the card face.
+   * An initiative's category, already resolved (`initiativeCategoryById`). Given only on the
+   * initiatives surface: a card has no category, so nothing renders on the cards workflow. The band
+   * reads the category; it is changed from the card menu or the drawer, never from the card face.
    */
-  kind?: InitiativeType
+  category?: InitiativeCategory
   /**
    * How much of the card to draw. The board's dial chooses `mini`, `summary` or `full`; a surface
    * that has no dial (the Timeline, a dashboard card) leaves it out and gets the full card.
@@ -658,7 +658,7 @@ function PriorityMark({
   )
 }
 
-function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, kind, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, connectionsOpen = false, showConnections = true, lateStart, multi, dimmed, filterDimmed, inert: inertProp, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
+function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, category, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, connectionsOpen = false, showConnections = true, lateStart, multi, dimmed, filterDimmed, inert: inertProp, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
   const complete = summary.done || completed
   // A card dimmed by an active filter is context, not a control: it keeps its place and its
   // reading, but every interaction waits for the filter to be cleared.
@@ -840,9 +840,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   /** The richer reading behind a Mini tile and a Compact row — the same facts at either density. */
   const hoverLayer = () => {
     const identity = wide
-      ? kind
-        ? { name: kind.name, color: kind.color, icon: initiativeKindIconKey(kind) }
-        : null
+      ? category
+        ? { name: category.name, color: category.color, icon: initiativeCategoryIconKey(category) }
+        : { name: 'Initiative', color: type.color, icon: issueTypeIconKey(type) }
       : type.id !== NONE_TYPE_ID
         ? { name: type.name, color: type.color, icon: issueTypeIconKey(type) }
         : null
@@ -953,8 +953,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           (wide && (summary.childCount > 0 || Boolean(hasDependencies)) && openDependenciesDoor),
       )
     const summaryIdentity = wide
-      ? kind
-        ? { label: kind.name, color: kind.color, icon: initiativeKindIconKey(kind), role: 'Kind' as const }
+      ? category
+        ? { label: category.name, color: category.color, icon: initiativeCategoryIconKey(category), role: 'Category' as const }
         : undefined
       : type.id !== NONE_TYPE_ID
         ? { label: type.name, color: type.color, icon: issueTypeIconKey(type), role: 'Type' as const }
@@ -989,7 +989,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     const summaryPriority = (
       <PriorityMark
         priority={item.priority}
-        blocked={blocked && Boolean(summaryIdentity)}
+        blocked={blocked && (wide || Boolean(summaryIdentity))}
         borderColor={summaryIdentity ? cardTypeColors(summaryIdentity.color).headerBorder : undefined}
       />
     )
@@ -1038,6 +1038,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         onContextMenu={openOnContextMenu}
         className={cn(
           'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs',
+          wide && 'rounded-xl',
+          wide && 'mb-1 shadow-[0_4px_0_-1px_var(--color-indigo-100),0_5px_0_0_var(--color-indigo-200)]',
           cardSurface,
           cardEdges,
           FOCUS_RING,
@@ -1055,29 +1057,53 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           connectRootCls,
         )}
       >
-        {/* The type or kind leads the tinted header strip with the status and priority marks;
-            the title row below keeps the compact dependency door when the card waits on work. */}
         {summaryIdentity && (
           <CardHeader
             label={summaryIdentity.label}
             color={summaryIdentity.color}
             icon={'icon' in summaryIdentity ? summaryIdentity.icon : undefined}
-            role={summaryIdentity.role}
+            role={summaryIdentity.role as 'Type' | 'Category'}
             blocked={blocked}
             selected={selectedFocus}
             right={summaryHeaderRight}
-            attrs={{ 'data-card-type-band': '' }}
+            attrs={summaryIdentity.role === 'Type' ? { 'data-card-type-band': '' } : undefined}
             size="summary"
           />
         )}
-        <div data-summary-title-row className="flex items-start gap-1.5 px-1.5 pb-1 pt-1">
-          <div
-            className={cn(
-              'min-w-0 flex-1 line-clamp-2 break-words text-body font-semibold leading-snug',
-              summary.done ? 'text-slate-700' : 'text-slate-900',
+        <div data-summary-title-row className={cn('flex items-start gap-1.5 px-1.5', wide ? 'pb-0.5 pt-0.5' : 'pb-1 pt-1')}>
+          <div className="min-w-0 flex-1">
+            {wide && (
+              <div data-card-initiative-header className="flex items-center gap-1.5">
+                <span
+                  data-card-initiative-label
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1 text-micro font-bold uppercase leading-3 tracking-wider',
+                    blocked ? 'text-rose-700' : 'text-indigo-600',
+                  )}
+                >
+                  <Target size={11} aria-hidden /> Initiative
+                </span>
+                {summaryStages && (
+                  <span
+                    data-initiative-card-count
+                    className={cn(
+                      'ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 text-micro font-semibold leading-3 tabular-nums',
+                      blocked ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-indigo-200 bg-indigo-50/70 text-indigo-700',
+                    )}
+                  >
+                    <Layers size={10} aria-hidden /> {summaryStages.done}/{summaryStages.total} cards
+                  </span>
+                )}
+              </div>
             )}
-          >
-            {item.title}
+            <div
+              className={cn(
+                'min-w-0 line-clamp-2 break-words text-body font-semibold leading-snug',
+                summary.done ? 'text-slate-700' : 'text-slate-900',
+              )}
+            >
+              {item.title}
+            </div>
           </div>
           {hasSummaryTitleRight && <span className="flex shrink-0 items-center gap-1 pt-0.5">{summaryTitleRight}</span>}
         </div>
@@ -1128,11 +1154,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     const compactWarnings = blocked ? [] : attention(false)
     const compactTone = compactWarnings.some((warning) => warning.tone === 'risk') ? 'risk' : 'watch'
     const compactIdentity = wide
-      ? kind
-        ? { name: kind.name, color: kind.color, icon: initiativeKindIconKey(kind), isKind: true }
+      ? category
+        ? { name: category.name, color: category.color, icon: initiativeCategoryIconKey(category), isCategory: true }
         : null
       : type.id !== NONE_TYPE_ID
-        ? { name: type.name, color: type.color, icon: issueTypeIconKey(type), isKind: false }
+        ? { name: type.name, color: type.color, icon: issueTypeIconKey(type), isCategory: false }
         : null
     const compactTokens = compactIdentity ? cardTypeColors(compactIdentity.color) : null
     const compactHasIcon = Boolean(compactTokens && compactIdentity?.icon)
@@ -1211,7 +1237,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         )}
       >
         {/* The left accent is the row's identity strip. Blockage takes priority over the type:
-            a blocked row's accent is the rose Ban mark, while the type/kind accent and its
+            a blocked row's accent is the rose Ban mark, while the type accent and its
             icon return only once the card is unblocked. */}
         {blocked ? (
           <CompactBlockedAccent />
@@ -1219,13 +1245,13 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           <CompactTypeAccent
             color={compactIdentity.color}
             icon={compactIdentity.icon!}
-            attrs={compactIdentity.isKind ? { 'data-card-kind-accent': '' } : undefined}
+            attrs={compactIdentity.isCategory ? { 'data-card-category-accent': '' } : undefined}
           />
         ) : compactTokens ? (
           <span
             aria-hidden
             data-card-type-edge=""
-            {...(compactIdentity?.isKind ? { 'data-card-kind-edge': '' } : {})}
+            {...(compactIdentity?.isCategory ? { 'data-card-category-edge': '' } : {})}
             className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]"
             style={{ backgroundColor: compactTokens.cap }}
           />
@@ -1370,25 +1396,14 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   }
 
   if (wide) {
-    // A rollup is a statement about the work below. An initiative with nothing counting below it
-    // has no percentage to show and no bar to fill: both would say "0%" about work that has not
-    // been planned, or only about work that was discarded, which is a different fact and the
-    // wrong one.
+    // An initiative wears its own shape rather than the card's Soft Tint + Cap: a rounded card
+    // with a stacked sheet beneath it, an uppercase INITIATIVE label and a cards count, while a
+    // chosen category keeps its soft-tint band. A rollup is a statement about the work below: an
+    // initiative with nothing below it has no percentage and no bar.
     const stages = summary.rollupStages && summary.rollupStages.total > 0 ? summary.rollupStages : undefined
     const pct = stages ? summary.rollupPercent : undefined
-    // The children's own stages, in the progress bar's order — delivered, under way, not begun,
-    // backlog. The pips and the bar beside them are the same reading at two sizes.
     const pips = [...(symbols ?? [])].sort((a, b) => PROGRESS_STAGE_ORDER.indexOf(a.bucket) - PROGRESS_STAGE_ORDER.indexOf(b.bucket))
     const MAX_PIPS = 12
-    // Aggregate health flags are not drawn as badges on an initiative card: with many children
-    // they become a second report beside the title. The child pips below carry each child's
-    // blocked/warning marker, and their previews name the reasons; the drawer and dashboard keep
-    // the aggregate rules. The initiative's own late start, when it has one, is the only warning
-    // badge this face draws, in the top-right slot Blocked uses — and Blocked supersedes it.
-
-    // The foot is a band for what a reader acts on: the promise, the link, the finished stamp
-    // and the people. People sit there at Summary and Full alike — below the progress bar — even
-    // when they are the only thing in the foot.
     const footBand =
       Boolean(item.dueDate) || Boolean(summary.done) || hasExternalLink(item) || assignees.length > 0 || Boolean(tags?.length)
     const wideStatus = blocked ? (
@@ -1401,13 +1416,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         />
       </span>
     ) : null
-    const widePriority = (
-      <PriorityMark
-        priority={item.priority}
-        blocked={blocked && Boolean(kind)}
-        borderColor={kind ? cardTypeColors(kind.color).headerBorder : undefined}
-      />
-    )
+    const widePriority = <PriorityMark priority={item.priority} blocked={blocked} borderColor={category ? cardTypeColors(category.color).headerBorder : undefined} />
     const wideHeld = held ? (
       <span
         title={`${held.holderName} has this card open. You can read it and move it.`}
@@ -1418,15 +1427,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       </span>
     ) : null
     const wideHeaderRight =
-      kind && (wideHeld || wideStatus || item.priority) ? (
-        <>
-          {wideHeld}
-          {wideStatus}
-          {widePriority}
-        </>
-      ) : undefined
-    const wideTitleRight =
-      !kind && (wideHeld || wideStatus || item.priority) ? (
+      wideHeld || wideStatus || item.priority ? (
         <>
           {wideHeld}
           {wideStatus}
@@ -1454,8 +1455,6 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         title={filterDimmed ? 'Does not match the active filters' : undefined}
         data-card-id={item.id}
         data-card-detail="full"
-        // The wide card is the initiative, and an initiative is what a card can roll up to — so
-        // the marker is how a drop finds the cards that could be its target. A card is not one.
         data-card-initiative=""
         data-card-blocked={blocked ? '' : undefined}
         data-card-exit-criteria={exitCriteriaState}
@@ -1478,153 +1477,168 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           else onOpen(item.id)
         }}
         className={cn(
-          // `@container` lets the card shed detail as its column narrows (see the `@[Npx]:`
-          // variants below) instead of overflowing a customised flow.
-          '@container group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm',
-          cardSurface,
-          cardEdges,
+          '@container group relative flex w-full flex-col pb-1.5 text-left',
           FOCUS_RING,
-          // On touch: a vertical swipe still scrolls the board (the browser takes it, and the
-          // lift aborts on `pointercancel`), while a horizontal swipe is the drag. Both axes ours
-          // would make the board unscrollable from a card; both the browser's would make a card
-          // undraggable.
           draggable && !locked && !inert && LIFTABLE,
-          locked || inert
-            ? 'cursor-default'
-            : cn(
-                'cursor-pointer hover:shadow-md',
-                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
-              ),
+          locked || inert ? 'cursor-default' : 'cursor-pointer',
           selectionCls,
           lockCls,
           dimCls,
-          // Last, so it wins: `cn` keeps the last ring of the group, and the target is what the
-          // gesture is about to do rather than what the card is.
-          dropTarget && 'ring-2 ring-indigo-500',
+          dropTarget && 'rounded-xl ring-2 ring-indigo-500',
           connectRootCls,
         )}
       >
-        {/* The initiative's kind in the same Soft Tint + Cap header as a card type. */}
-        {kind && (
-          <CardHeader
-            label={kind.name}
-            color={kind.color}
-            icon={initiativeKindIconKey(kind)}
-            role="Kind"
-            blocked={blocked}
-            selected={selectedFocus}
-            right={wideHeaderRight}
-          />
-        )}
-
-        <div data-card-body className="flex flex-1 flex-col gap-1 px-1.5 pb-1.5 pt-1.5">
-          {/* The title, at the size the reading happens at. */}
-          <div className="flex items-start gap-2">
-            <span className={cn('min-w-0 flex-1 line-clamp-3 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
-              {item.title}
+        {/* The stacked sheet beneath the card gives an initiative its own silhouette. */}
+        <span
+          aria-hidden
+          data-initiative-stack
+          className={cn(
+            'pointer-events-none absolute inset-x-2 bottom-0 top-3 rounded-b-xl border border-t-0',
+            blocked ? 'border-rose-200 bg-rose-100' : 'border-indigo-200 bg-indigo-50',
+          )}
+        />
+        <div
+          data-initiative-card
+          className={cn(
+            'relative z-10 flex w-full flex-col overflow-hidden rounded-xl border text-left shadow-sm',
+            cardSurface,
+            cardEdges,
+            locked || inert ? undefined : blocked ? 'hover:shadow-md' : summary.done ? 'hover:shadow-md' : 'hover:shadow-md',
+            selectedFocus && 'border-indigo-600',
+          )}
+        >
+          {category && (
+            <CardHeader
+              label={category.name}
+              color={category.color}
+              icon={initiativeCategoryIconKey(category)}
+              role="Category"
+              blocked={blocked}
+              selected={selectedFocus}
+              right={wideHeaderRight}
+            />
+          )}
+          <div data-card-initiative-header className="flex min-h-[22px] items-center gap-2 px-1.5 pt-2">
+            <span
+              data-card-initiative-label
+              className={cn(
+                'inline-flex shrink-0 items-center gap-1.5 text-micro font-bold uppercase tracking-wider',
+                blocked ? 'text-rose-700' : 'text-indigo-600',
+              )}
+            >
+              <Target size={13} aria-hidden /> Initiative
             </span>
-            {wideTitleRight && (
-              <span className="flex shrink-0 items-center gap-1.5 pt-px">{wideTitleRight}</span>
-            )}
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {stages && (
+                <span
+                  data-initiative-card-count
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-micro font-semibold tabular-nums',
+                    blocked ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-indigo-200 bg-indigo-50/70 text-indigo-700',
+                  )}
+                >
+                  <Layers size={11} aria-hidden /> {stages.done}/{stages.total} cards
+                </span>
+              )}
+              {!category && wideHeaderRight && (
+                <span data-card-header-actions className="flex shrink-0 items-center gap-1.5">
+                  {wideHeaderRight}
+                </span>
+              )}
+            </span>
           </div>
 
-          {/* The parent and the hierarchy door share the lineage row beneath the title. */}
-          {(parent || wideHasDependency) && (
-            <div data-card-lineage className="flex min-w-0 items-center justify-between gap-2">
-              {parent ? <RollupLine parent={parent} blocked={blocked} /> : null}
-              {wideHasDependency && <span className="ml-auto shrink-0">{wideDependency}</span>}
+          <div data-card-body className="flex flex-1 flex-col gap-1.5 px-1.5 pb-1.5 pt-2">
+            <div className="flex items-start gap-2">
+              <span className={cn('min-w-0 flex-1 line-clamp-3 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
+                {item.title}
+              </span>
             </div>
-          )}
 
-          {/* What is below it, and how far along: the children's own stages as pips, then the
-              rollup. The pips say it on their own — a count beside them only repeated what the
-              colours already show. The bar underneath is the same number, wider. */}
-          {(pips.length > 0 || pct !== undefined) && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro leading-4 text-slate-600">
-              {pips.length > 0 ? (
-                <span data-child-pips className="flex items-center gap-1">
-                  {pips.slice(0, MAX_PIPS).map((p) => (
-                    <ChildPip key={p.id} symbol={p} onOpen={onOpenChild ?? onOpen} users={users} />
-                  ))}
-                  {pips.length > MAX_PIPS && <span className="font-semibold text-slate-600">+{pips.length - MAX_PIPS}</span>}
-                </span>
-              ) : null}
-              {pct !== undefined && (
-                <span className="ml-auto flex shrink-0 items-center gap-2">
-                  {/* One step under the title, as it was before the title came down a step: the
-                      number is the initiative's reading, and the title is still what it is called. */}
-                  <span
-                    className="text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
-                    data-percent-tone={pct >= 100 ? 'done' : pct > 0 ? 'moving' : 'none'}
-                    title="Share of the work below that is done"
-                  >
-                    {pct}%
+            {(parent || wideHasDependency) && (
+              <div data-card-lineage className="flex min-w-0 items-center justify-between gap-2">
+                {parent ? <RollupLine parent={parent} blocked={blocked} /> : null}
+                {wideHasDependency && <span className="ml-auto shrink-0">{wideDependency}</span>}
+              </div>
+            )}
+
+            {(pips.length > 0 || pct !== undefined) && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro leading-4 text-slate-600">
+                {pips.length > 0 ? (
+                  <span data-child-pips className="flex items-center gap-1">
+                    {pips.slice(0, MAX_PIPS).map((p) => (
+                      <ChildPip key={p.id} symbol={p} onOpen={onOpenChild ?? onOpen} users={users} />
+                    ))}
+                    {pips.length > MAX_PIPS && <span className="font-semibold text-slate-600">+{pips.length - MAX_PIPS}</span>}
                   </span>
+                ) : null}
+                {pct !== undefined && (
+                  <span className="ml-auto flex shrink-0 items-center gap-2">
+                    <span
+                      className="text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
+                      data-percent-tone={pct >= 100 ? 'done' : pct > 0 ? 'moving' : 'none'}
+                      title="Share of the work below that is done"
+                    >
+                      {pct}%
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
+            {stages && <StageProgressBar counts={stages} />}
+
+            {summary.checklist && summary.checklist.total > 0 && (
+              <div className="flex items-center gap-2">
+                <span
+                  className="flex shrink-0 items-center gap-1 text-meta font-semibold text-slate-700"
+                  title={`Sub-tasks: ${summary.checklist.done} of ${summary.checklist.total} done`}
+                >
+                  <ListChecks size={13} className="shrink-0 text-slate-600" />
+                  {summary.checklist.done} / {summary.checklist.total} sub-tasks
                 </span>
+                <span
+                  className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200"
+                  title={`${Math.round((summary.checklist.done / summary.checklist.total) * 100)}% of the sub-tasks done`}
+                >
+                  <span
+                    className="block h-full transition-all"
+                    style={{
+                      width: `${Math.round((summary.checklist.done / summary.checklist.total) * 100)}%`,
+                      backgroundColor: summary.checklist.done === summary.checklist.total ? STAGE_COLOR.done : STAGE_COLOR.inProgress,
+                    }}
+                  />
+                </span>
+              </div>
+            )}
+
+            {blockedAlert}
+          </div>
+
+          {footBand && (
+            <div
+              data-card-footer
+              className={cn(
+                'mt-auto flex items-center justify-between gap-2 border-t px-1.5 pb-1.5 pt-1.5',
+                blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
+              )}
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <TagChips tags={tags} />
+                <DueChip item={item} complete={complete} className={FOOT_CHIP} />
+                {summary.done && <DoneStamp />}
+              </div>
+              {(hasExternalLink(item) || assignees.length > 0) && (
+                <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1.5">
+                  <ExternalLinkChip item={item} disabled={inert} />
+                  <CardPeople people={assignees} />
+                </div>
               )}
             </div>
           )}
-          {stages && <StageProgressBar counts={stages} />}
-
-          {/* Sub-tasks, if this initiative carries any — the same row, in the same place, a card
-              gives it. */}
-          {summary.checklist && summary.checklist.total > 0 && (
-            <div className="flex items-center gap-2">
-              <span
-                className="flex shrink-0 items-center gap-1 text-meta font-semibold text-slate-700"
-                title={`Sub-tasks: ${summary.checklist.done} of ${summary.checklist.total} done`}
-              >
-                <ListChecks size={13} className="shrink-0 text-slate-600" />
-                {summary.checklist.done} / {summary.checklist.total} sub-tasks
-              </span>
-              <span
-                className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200"
-                title={`${Math.round((summary.checklist.done / summary.checklist.total) * 100)}% of the sub-tasks done`}
-              >
-                <span
-                  className="block h-full transition-all"
-                  style={{
-                    width: `${Math.round((summary.checklist.done / summary.checklist.total) * 100)}%`,
-                    backgroundColor: summary.checklist.done === summary.checklist.total ? STAGE_COLOR.done : STAGE_COLOR.inProgress,
-                  }}
-                />
-              </span>
-            </div>
-          )}
-
-          {/* The initiative's own blocker reason. Aggregate warnings from the work below are not
-              badges on this face: the child pips carry them, one marker per child. */}
-          {blockedAlert}
-
-
+          {multi && <span className="pointer-events-none absolute inset-0 z-20 bg-indigo-500/15" aria-hidden />}
+          {selectedWash}
         </div>
-
-        {/* The same foot a card wears: the promise, the link and the finished stamp on one quiet
-            rule, with the people at the right. The progress bar above is the initiative's own
-            reading; this row says what a reader can act on. */}
-        {footBand && (
-          <div
-            data-card-footer
-            className={cn(
-              'mt-auto flex items-center justify-between gap-2 border-t px-1.5 pb-1 pt-1',
-              blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
-            )}
-          >
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <TagChips tags={tags} />
-              <DueChip item={item} complete={complete} className={FOOT_CHIP} />
-              {summary.done && <DoneStamp />}
-            </div>
-            {(hasExternalLink(item) || assignees.length > 0) && (
-              <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1.5">
-                <ExternalLinkChip item={item} disabled={inert} />
-                <CardPeople people={assignees} />
-              </div>
-            )}
-          </div>
-        )}
-      {selectedWash}
-    </div>
+      </div>
     )
   }
 
@@ -1836,7 +1850,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
 function symbolEqual(a: CardSymbol, b: CardSymbol): boolean {
   if (a.id !== b.id || a.bucket !== b.bucket || a.title !== b.title) return false
   if (a.type?.id !== b.type?.id || a.type?.name !== b.type?.name || a.type?.color !== b.type?.color || a.type?.icon !== b.type?.icon) return false
-  if (a.kind?.id !== b.kind?.id || a.kind?.name !== b.kind?.name || a.kind?.color !== b.kind?.color || a.kind?.icon !== b.kind?.icon) return false
+  if (a.category?.id !== b.category?.id || a.category?.name !== b.category?.name || a.category?.color !== b.category?.color || a.category?.icon !== b.category?.icon) return false
   if (a.dueDate !== b.dueDate || a.priority !== b.priority || a.blocked !== b.blocked || a.warned !== b.warned) return false
   if (a.blockedReason !== b.blockedReason || a.boardName !== b.boardName || a.flowName !== b.flowName || a.laneName !== b.laneName) return false
   if (a.assigneeIds?.length !== b.assigneeIds?.length || a.assigneeIds?.some((id, i) => id !== b.assigneeIds![i])) return false
@@ -1881,8 +1895,7 @@ export function cardPropsEqual(a: Props, b: Props): boolean {
   if (a.lateStart !== b.lateStart) return false
   if (a.dropTarget !== b.dropTarget) return false
   if (a.parent?.id !== b.parent?.id || a.parent?.title !== b.parent?.title) return false
-  // The kind is drawn, so a change to it re-renders.
-  if (a.kind?.id !== b.kind?.id || a.kind?.name !== b.kind?.name || a.kind?.color !== b.kind?.color || a.kind?.icon !== b.kind?.icon) return false
+  if (a.category?.id !== b.category?.id || a.category?.name !== b.category?.name || a.category?.color !== b.category?.color || a.category?.icon !== b.category?.icon) return false
   if (a.tags?.length !== b.tags?.length) return false
   if (a.tags && b.tags && a.tags.some((t, i) => t.id !== b.tags![i].id || t.name !== b.tags![i].name || t.color !== b.tags![i].color || t.icon !== b.tags![i].icon)) return false
   if (a.symbols?.length !== b.symbols?.length) return false
@@ -1924,7 +1937,7 @@ const summaryEqual = (a: CardSummary, b: CardSummary) =>
   a.unowned === b.unowned &&
   a.rollupStages?.total === b.rollupStages?.total &&
   a.rollupStages?.backlog === b.rollupStages?.backlog &&
-  a.rollupStages?.notStarted === b.rollupStages?.notStarted &&
+  a.rollupStages?.committed === b.rollupStages?.committed &&
   a.rollupStages?.inProgress === b.rollupStages?.inProgress &&
   a.rollupStages?.done === b.rollupStages?.done &&
   a.done === b.done &&

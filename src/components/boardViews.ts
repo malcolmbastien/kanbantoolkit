@@ -1,4 +1,4 @@
-import { Archive, CalendarRange, ChartNoAxesGantt, Kanban, LayoutDashboard, Search, TrendingUp, Waypoints, type LucideIcon } from 'lucide-react'
+import { Archive, CalendarRange, ChartNoAxesGantt, Kanban, LayoutDashboard, Lightbulb, Search, TrendingUp, Waypoints, type LucideIcon } from 'lucide-react'
 import { isPortfolio } from '@/domain/board'
 import { isBoardSurface } from '@/store/view'
 import type { Board } from '@/domain/types'
@@ -11,7 +11,7 @@ import type { Board } from '@/domain/types'
  * cannot disagree about which views a board has, in which order, or which one is current.
  */
 
-export type BoardViewId = 'board' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'workmap' | 'archive' | 'search'
+export type BoardViewId = 'board' | 'discovery' | 'end-to-end' | 'dashboard' | 'timeline' | 'planning' | 'flow' | 'workmap' | 'archive' | 'search'
 
 export interface BoardViewEntry {
   id: BoardViewId
@@ -30,6 +30,8 @@ export interface BoardViewsInput {
   showMetrics: boolean
   showPlanning: boolean
   showWorkMap: boolean
+  showDiscovery: boolean
+  showEndToEnd: boolean
   showBoards: boolean
   showToday: boolean
   showFiles: boolean
@@ -39,6 +41,8 @@ export interface BoardViewsInput {
   onShowTimeline: () => void
   onShowPlanning: () => void
   onShowWorkMap: () => void
+  onShowDiscovery: () => void
+  onShowEndToEnd: () => void
   onShowMetrics: () => void
   onShowArchive: () => void
   onShowSearch: () => void
@@ -60,7 +64,8 @@ export function boardViews(input: BoardViewsInput): BoardViewEntry[] {
   const views: BoardViewEntry[] = []
   if (!portfolio) {
     views.push(
-      { id: 'board', label: 'Board', icon: Kanban, active: boardActive, onSelect: input.onShowBoard },
+      { id: 'discovery', label: 'Discovery', icon: Lightbulb, active: input.showDiscovery, onSelect: input.onShowDiscovery },
+      { id: 'board', label: 'Delivery', icon: Kanban, active: boardActive, onSelect: input.onShowBoard },
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, active: input.showDashboard, onSelect: input.onShowDashboard },
       { id: 'timeline', label: 'Timeline', icon: ChartNoAxesGantt, active: input.showTimeline, onSelect: input.onShowTimeline },
       { id: 'planning', label: 'Planning', icon: CalendarRange, active: input.showPlanning, onSelect: input.onShowPlanning },

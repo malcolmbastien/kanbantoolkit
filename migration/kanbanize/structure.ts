@@ -1,5 +1,5 @@
-import { STAGES, defaultColumns, leavesUnder, splitLaneNodes } from '../../src/domain/lanes.ts'
-import type { Board, BoardFlow, IssueType, Lane, LaneKind, Stage, Tag, User } from '../../src/domain/types.ts'
+import { leavesUnder, splitLaneNodes } from '../../src/domain/lanes.ts'
+import type { Board, BoardFlow, IssueType, Lane, LaneKind, Tag, User } from '../../src/domain/types.ts'
 import { count, warn, type Report } from './report.ts'
 import type { KzCard, KzColumn, KzExport, KzStructure, KzWorkflow } from './types.ts'
 
@@ -33,7 +33,10 @@ export interface Structure {
   isInitiativeFlow(workflowId: number): boolean
 }
 
-const SECTION_STAGE: Record<number, Stage> = { 1: 'backlog', 2: 'notStarted', 3: 'inProgress', 4: 'done', 5: 'done' }
+type KzStage = 'backlog' | 'notStarted' | 'inProgress' | 'done'
+const KZ_STAGES: KzStage[] = ['backlog', 'notStarted', 'inProgress', 'done']
+const KZ_STAGE_NAMES: Record<KzStage, string> = { backlog: 'Backlog', notStarted: 'Not Started', inProgress: 'In Progress', done: 'Done' }
+const SECTION_STAGE: Record<number, KzStage> = { 1: 'backlog', 2: 'notStarted', 3: 'inProgress', 4: 'done', 5: 'done' }
 const DEFAULT_COLOR = '#64748b'
 const INITIATIVE_TYPE: IssueType = { id: 'kz-type-initiative', name: 'Initiative', color: '#6366f1' }
 
@@ -44,7 +47,7 @@ function flowIds(key: string) {
   return {
     flow: `kz-flow-${key}`,
     root: `kz-root-${key}`,
-    stage: (stage: Stage) => `kz-stage-${key}-${stage}`,
+    stage: (stage: KzStage) => `kz-stage-${key}-${stage}`,
   }
 }
 
@@ -65,9 +68,9 @@ function hex(color: string): string {
 /** What one flow needs to answer `cellFor`. */
 interface FlowInfo {
   flowId: string
-  stageIds: Record<Stage, string>
+  stageIds: Record<KzStage, string>
   /** The first leaf under each typed column. */
-  firstLeaf: Record<Stage, string>
+  firstLeaf: Record<KzStage, string>
 }
 
 /** What `cellFor` needs about one converted workflow. */
@@ -169,7 +172,7 @@ function columnTree(columns: KzColumn[], childColumnIds: Record<number, number[]
     children.set(parent, kids.sort((a, b) => rank(a) - rank(b))) // stable: unnamed ones keep the reader's order
   }
 
-  const tops = new Map<Stage, KzColumn[]>(STAGES.map((s) => [s, []]))
+  const tops = new Map<KzStage, KzColumn[]>(KZ_STAGES.map((s) => [s, []]))
   // Sections first (the reader's order already is), so Ready to Archive (5) follows the Done columns (4).
   const topLevel = columns.filter((c) => c.parentColumnId === null || !ids.has(c.parentColumnId)).sort((a, b) => a.section - b.section)
   for (const column of topLevel) {
@@ -189,13 +192,24 @@ function columnTree(columns: KzColumn[], childColumnIds: Record<number, number[]
 function spine(board: string, key: string): Lane[] {
   const ids = flowIds(key)
   const root: Lane = { id: ids.root, boardId: board, parentId: null, order: 0, name: '', orientation: 'columns', flowId: ids.flow }
-  return [root, ...defaultColumns(board, ids.root, ids.flow, idQueue(STAGES.map(ids.stage)))]
+  return [
+    root,
+    ...KZ_STAGES.map((stage, order) => ({
+      id: ids.stage(stage),
+      boardId: board,
+      parentId: ids.root,
+      order,
+      name: KZ_STAGE_NAMES[stage],
+      stage,
+      flowId: ids.flow,
+    })),
+  ]
 }
 
 function flowInfo(lanes: Lane[], key: string): FlowInfo {
   const ids = flowIds(key)
-  const stageIds = Object.fromEntries(STAGES.map((s) => [s, ids.stage(s)])) as Record<Stage, string>
-  const firstLeaf = Object.fromEntries(STAGES.map((s) => [s, leavesUnder(lanes, ids.stage(s))[0]!.id])) as Record<Stage, string>
+  const stageIds = Object.fromEntries(KZ_STAGES.map((s) => [s, ids.stage(s)])) as Record<KzStage, string>
+  const firstLeaf = Object.fromEntries(KZ_STAGES.map((s) => [s, leavesUnder(lanes, ids.stage(s))[0]!.id])) as Record<KzStage, string>
   return { flowId: ids.flow, stageIds, firstLeaf }
 }
 
@@ -229,7 +243,7 @@ function cardsFlowLanes(
     }
   }
 
-  for (const stage of STAGES) {
+  for (const stage of KZ_STAGES) {
     const tops = tree.tops.get(stage)!
     const total = tops.reduce((n, c) => n + 1 + tree.descendants(c), 0)
     if (total === 0) continue
@@ -375,7 +389,7 @@ export function convertStructure(exp: KzExport, boardIds: number[], report: Repo
 
   const cellFor: Structure['cellFor'] = (card) => {
     if (!converted.has(card.boardId)) return undefined
-    const fallback: Stage = card.state === 'archived' ? 'done' : 'backlog'
+    const fallback: KzStage = card.state === 'archived' ? 'done' : 'backlog'
     const workflow = workflows.get(card.workflowId)
     if (!workflow) {
       // The workflow is gone or was not converted: the board's first cards flow, like a lost column.

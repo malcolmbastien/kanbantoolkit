@@ -25,7 +25,7 @@ test('a card is assigned to me from the palette, and the chip is on the card', a
   await openBoard(page)
   await beMaya(page)
 
-  const [id] = await cardsIn(page, 'Backlog')
+  const [id] = await cardsIn(page, 'Committed')
   await page.locator(`[data-card-id="${id}"]`).click()
   await palette(page)
   await page.getByLabel('Command palette query').fill('assign to me')
@@ -39,20 +39,20 @@ test('a card is assigned to me from the palette, and the chip is on the card', a
 
 test('blocking from the palette asks for a reason, and the card carries it', async ({ page }) => {
   await openBoard(page)
-  await page.locator('[data-card-id="st-pricing-experiment"]').click()
+  await page.locator('[data-card-id="st-pricing-cache"]').click()
   await palette(page)
   await page.getByLabel('Command palette query').fill('block')
   await page.keyboard.press('Enter')
 
   // The palette's box becomes the question rather than opening a second dialog.
-  const reason = page.getByLabel('Why is Split the pricing experiment framework blocked?')
+  const reason = page.getByLabel('Why is Cache the pricing catalogue blocked?')
   await expect(reason).toBeVisible()
   await reason.fill('Needs a pricing decision')
   await page.keyboard.press('Enter')
 
   await page.getByRole('button', { name: 'Close' }).click()
-  await expect(page.locator('[data-card-id="st-pricing-experiment"]')).toContainText('Blocked')
-  await expect(page.locator('[data-card-id="st-pricing-experiment"]')).toContainText('Needs a pricing decision')
+  await expect(page.locator('[data-card-id="st-pricing-cache"]')).toContainText('Blocked')
+  await expect(page.locator('[data-card-id="st-pricing-cache"]')).toContainText('Needs a pricing decision')
 })
 
 test('a move into a full block column is refused with the board’s own words', async ({ page }) => {
@@ -87,7 +87,7 @@ test('a move into a full block column is refused with the board’s own words', 
   await page.goto('/app?board=b-atlas')
   await expect(page.locator('[data-workflow="cards"] [data-card-id]').first()).toBeVisible()
 
-  const [id] = await cardsIn(page, 'Backlog')
+  const [id] = await cardsIn(page, 'Committed')
   await page.locator(`[data-card-id="${id}"]`).click()
   await palette(page)
   await page.getByLabel('Command palette query').fill('move to done')

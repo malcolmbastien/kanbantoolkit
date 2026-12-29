@@ -19,7 +19,7 @@ place.
 
 **WIP and age** draws the window a day at a time (a week at a time for the 26-week and all-history
 readings): work in flight stacked by time since commitment, the total on top, and the window's
-average WIP as a line. Backlog is inventory, not in flight, and Done or filed work has left the flow.
+average WIP as a line. Discovery work is not in flight, and Done or filed work has left the flow.
 The chart is descriptive; it carries no warning threshold or score.
 
 **Flow stability** sits beside **Throughput**, which keeps its own weekly bars. Its chart is **net
@@ -36,21 +36,20 @@ the window stays as context.
 On a **program** board, **Flow** is a high-level overview of the linked workflows rather than the
 team screen. Each linked cards workflow shows **In flight**, **Delivered** in the selected window,
 **Lead time**, **Cycle time** and **Flow efficiency**; each linked initiatives workflow shows
-**Open** committed initiatives, **In Backlog**, **Delivered** in the window, **Delivery time** and
-**Oldest open**, read with the Planning view's commitment and delivery clocks. The shared 4–26-week
+**Open** committed initiatives, **Delivered** in the window, **Delivery time** and **Oldest open**,
+read with the Planning view's commitment and delivery clocks. Discovery flows are ignored. The shared 4–26-week
 or all-history window is kept in the URL. Each workflow is read independently from its own board's
 recorded moves and nothing is summed across workflows; the program overview has no detailed charts,
 forecast or CSV export. A portfolio board has no Flow view.
 
 The header's **Definitions** control opens **How times are measured** on demand, defining the
 moments the numbers are built from: **Created** (when the card was made), **Committed** (the first
-time it leaves Backlog; a card made into a committed column counts from creation), **Lead time**
-(Committed → Done — the wait in Backlog is not counted), **Cycle time** (first entering In Progress
-→ Done) and **Flow efficiency**. Each chart panel's info icon opens its own explanation on hover,
+time it enters a delivery flow's Committed stage from discovery; a card made into a committed
+column counts from creation), **Lead time** (Committed → Done — discovery time is not counted),
+**Cycle time** (first entering In Progress → Done) and **Flow efficiency**. Each chart panel's info icon opens its own explanation on hover,
 focus or tap instead of printing a long note under the panel title; the forecast cards keep their
-trial assumptions behind the same kind of control. **Backlog health** — how many cards wait in
-Backlog and how old they are — is read under the header figures, apart from every delivery figure:
-backlog age is inventory health, not the team's speed.
+trial assumptions behind the same kind of control. Discovery options, discovery moves and
+abandoned options enter no Flow reading at all.
 
 The cycle-time dots and the throughput bars are coloured by the card's **type**, using the board's
 own type colours. Each chart carries a legend naming the types in its window; the tooltip names the
@@ -84,12 +83,13 @@ program board and reads that board's own top-level initiatives, archived complet
 with each initiative's leaves followed across boards. It is not card Flow with another filter: an
 initiative's delivery is slower, so the grain is a **four-week period** and the windows are 6, 12
 or 24 periods, or all recorded history capped at two years. A board may also filter by its own
-initiative kinds.
+
 
 The clocks are derived from the same recorded moves and fixed stages:
 
-- **Committed** is the first time any leaf below the initiative leaves Backlog (or creation, when
-  created straight into a committed column). A no-work initiative reads its own placement and moves.
+- **Committed** is the first time any delivery leaf below the initiative enters a delivery flow's
+  Committed stage (or creation, when created straight into a committed column). A no-work
+  initiative reads its own placement and moves. Discovery options never contribute.
 - **Delivered** is when the last leaf reaches Done; an archived completed initiative stays in the
   sample and its Done stamps supply the date. A discarded initiative is not a delivery.
 - **Delivery time** is committed → delivered in days. The view shows its median, p85 and p95 with
@@ -101,7 +101,7 @@ open initiatives are done** draws periods with replacement until the open scope 
 reporting p50/p85/p95 dates. **How many can we deliver by a date** draws a period count for the time
 until a chosen date (a partial final period enters in proportion to its share) and reports the count
 deliverable at 50%, 85% and 95% confidence plus the chance of delivering at least a planned count.
-A shared scope control optionally adds Backlog initiatives to the open scope. Forecasts refuse below
+Discovery work and abandoned options never enter the open scope or forecast samples. Forecasts refuse below
 **4 periods and 3 delivered initiatives**, and a date not after today, naming what is missing.
 Each open row shows a likely-finish reference — commitment plus the window's p50/p85 delivery time —
 and says when a mark is already past rather than moving a date into the future.
@@ -138,7 +138,7 @@ not predictive.
 
 **What this plan takes from that.** The additions that pay first are the distribution (scatter and
 histogram) and aging work. Forecasting comes next. Flow efficiency is read off the lane marking:
-lanes are marked Queue or Active (unmarked Backlog and Not Started default to Queue; later stages to Active), the mark is stamped on each move, and
+lanes are marked Queue or Active (unmarked Committed defaults to Queue; In Progress and Done to Active), the mark is stamped on each move, and
 efficiency is the unblocked Active share of the time since commitment (blocked time counts as
 waiting), median across the delivered sample.
 
@@ -146,8 +146,8 @@ waiting), median across the delivered sample.
 
 1. **Derived, never stored.** Every number comes from the item log, placements, lanes and flows that
    already exist. No snapshot table, no nightly rollup, no target to keep in step.
-2. **The stage is the stable grain.** A team renames and splits columns; the four stages do not
-   move. Column-level history is used only where a log entry carries a lane id, and the queue/active
+2. **The stage is the stable grain.** A team renames and splits columns; the three delivery stages
+   do not move. Column-level history is used only where a log entry carries a lane id, and the queue/active
    kind is stamped on the move for the same reason — a lane re-marked tomorrow does not rewrite the
    past it is measured from.
 3. **A percentile carries its sample.** Every figure shows `n`, and thin history says so in words
@@ -178,12 +178,12 @@ No schema change. One pull request per line, or two small ones.
 | 1.1 | **Range, flow and type controls.** 4, 8, 12, 26 weeks or all history (default 12); all cards flows or one; all card types or one. Kept in the URL (`range`, `flow`, `type`) so a link shows the same reading. | The board can carry several flows and several types now, and 8 weeks is a guess. Sharing a reading is how a team discusses it. | S |
 | 1.2 | **Distribution summary.** p50, p85 and p95 for lead and cycle, each with `n`; keep in flight and delivered. A one-line definition behind each label. | Percentiles are the SLE language the references use; the current median + p85 is almost there. | S |
 | 1.3 | **Cycle time scatterplot.** One dot per delivered card, x = completion date, y = cycle days; p50/p85/p95 lines; hover says the card and its dates; click opens the card. The y axis caps at p98, with the rest drawn as a count above an axis break so the long tail cannot squash the bulk. No trend line by default. | Outliers are the story, and a scatter is the cheapest way to see them. A straight trend line over a scattered cloud looks more certain than it is. | M |
-| 1.4 | **Aging work.** Open cards in the selected flow **and the selected columns** — the checkboxes offer Backlog (off by default), Not Started and In Progress — oldest first: card, its type and status as pills, time in that column, and **time since commitment** — with the cycle-time p85 drawn as the reference line. A card past the line has been in flight longer than 85% of the work the team finished. Click opens the card. | The most actionable lean metric is "what is old right now", and the data is already there (`laneEnteredAt` and the last move). The line belongs on time since commitment, not time in the column, or it compares two different clocks. | M |
+| 1.4 | **Aging work.** Open delivery cards in the selected flow **and the selected columns** — the checkboxes offer Committed and In Progress (both on by default) — oldest first: card, its type and status as pills, time in that column, and **time since commitment** — with the cycle-time p85 drawn as the reference line. A card past the line has been in flight longer than 85% of the work the team finished. Click opens the card. | The most actionable lean metric is "what is old right now", and the data is already there (`laneEnteredAt` and the last move). The line belongs on time since commitment, not time in the column, or it compares two different clocks. | M |
 | 1.5 | **Blocked work** *removed*. Cards blocked now, days blocked so far; in the window, total blocked days, median and p85 blocked duration, and the five most common blocker reasons. | Blocked time is invisible in lead time, and the log already has both ends of every interval. | S–M |
 | 1.6 | **The two histograms.** Cycle time in day buckets and weekly throughput counts, with the p50/p85 markers on the cycle one. | The shape a median hides; also shows whether "done" arrives in batches. | S–M |
 | 1.7 | **Little's Law check** *removed*. Average WIP ÷ throughput = implied cycle time, shown beside the measured cycle time. | One sentence that teaches the relationship, and a check that the two panels agree. | S |
 | 1.8 | **Thin data, said plainly.** "Not enough delivered cards" states instead of empty charts, and thin samples are named where they are read; no provenance or history-coverage filler line sits under the header. | The individual panels say thin history where it matters instead of a header line nobody reads. | S |
-| 1.9 | **Data quality** *removed*. A short section under the header with counts and links: moved backwards, moved back to Backlog after commitment, changed after Done, finished before it started, created outside Backlog, done with open children or checklist items, and cards placed on more than one board. Each names what it means and never blocks a chart. | JiraMetrics' lesson: the charts are only as good as the data, and the reader should know where the process bends the model. | S–M |
+| 1.9 | **Data quality** *removed*. A short section under the header with counts and links: moved backwards, changed after Done, finished before it started, done with open children or checklist items, and cards placed on more than one board. Each names what it means and never blocks a chart. | JiraMetrics' lesson: the charts are only as good as the data, and the reader should know where the process bends the model. | S–M |
 
 **Ends with:** a team can open Flow for a chosen quarter and flow, see the shape of its cycle time,
 find the cards that are old today, and click any of them. No migration, no new field.
@@ -195,7 +195,7 @@ Still no schema change.
 | # | What | Why | Size |
 | --- | --- | --- | --- |
 | 2.1 | **Service level expectation.** "85% of delivered cards took N days or less", with a 50/85/95 selector, from the same cycle-time sample. | The simplest useful planning number, and it is already a percentile. | S |
-| 2.2 | **When all open cards are done.** Monte Carlo over weekly throughput: draw weeks with replacement until the remaining cards are consumed, 5,000 trials, answer p50/p85/p95 dates. The open count is every card still in play in the selected flow (or all flows), excluding Backlog; the **Forecast scope** control above both forecast questions adds the Backlog cards to both, and the service level never reads it. | The question people actually ask, answered as a range rather than a date. | M–L |
+| 2.2 | **When all open cards are done.** Monte Carlo over weekly throughput: draw weeks with replacement until the remaining cards are consumed, 5,000 trials, answer p50/p85/p95 dates. The open count is every delivery card still in play in the selected flow (or all flows); discovery options are outside the scope, and the service level reads only delivered work. | The question people actually ask, answered as a range rather than a date. | M–L |
 | 2.3 | **Chance all open cards are done by a date.** The same trials, read the other way: probability that N or more of the open cards finish by a chosen date. | The fixed-date counterpart for a release or a quarter. | S (shares the simulation) |
 | 2.4 | **The assumptions, available on demand.** Scope stays fixed; the future resembles the sampled weeks; weekly grain; dependencies and batch size are not modelled. Re-forecast when scope changes. | A range without its assumptions is a promise the data cannot keep. | S |
 | 2.5 | **The rows behind the charts** *removed*. A CSV of delivered cards with created, committed, done, lead, cycle and blocked days for the window. | A team that wants a spreadsheet should not have to scrape the screen, and it fits the existing board CSV. | S |
@@ -207,9 +207,8 @@ range would be a second source of truth beside the board.
 <img src="img/guide/flow-planning.webp" alt="The panels above Planning — cumulative flow, throughput and flow stability — then the service-level controls, the forecast range and the chance of a number by a date" width="1200">
 
 *The Forecast panel reads the same window and throughput three ways: the service level of the past,
-the forecast range for the open scope, and the chance of a number by a date. The two forecasts share
-one **Forecast scope** control above them — **Include N cards in Backlog** names the cards it would add to both — and
-the service level sits beside it, unaffected.*
+the forecast range for the open delivery scope, and the chance of a number by a date. Discovery
+options never enter either forecast or the service level.*
 
 **Ends with:** "at this pace, this scope is done between these two dates, with this confidence" — and
 the evidence to argue with it on the same screen.
@@ -283,7 +282,7 @@ Rules that need writing down and testing:
 
 - **One toolbar** above the panels: range, flow, and the definition of the four headline numbers.
 - Panels in the current visual language: white card, uppercase title, one line of explanation.
-  Charts use the shared stage palette (`STAGE_STACK`), the root columns' Slate, Blue, Violet and Emerald hues and the same four colours as initiative progress bars; no new palette.
+  Charts use the shared stage palette (`STAGE_STACK`), the root columns' Blue, Violet and Emerald hues and the same three colours as initiative progress bars; no new palette.
 - Every dot and every aging row opens the card panel.
 - The empty and thin states are sentences, not blank axes: what is missing, and what would make it
   appear.
@@ -327,13 +326,15 @@ Phase 1 is about a week of work; Phase 2 is two to three days.
 
 Taken:
 
-- **Lead starts when the card leaves Backlog** — the team's commitment point. That matches
-  Planview's commitment-point framing, not "work started", and the screen says which. The wait in
-  Backlog before commitment is read as backlog health, never charged to the team's lead time.
+- **Lead starts at commitment into a delivery flow's Committed stage** — the team's commitment
+  point. That matches Planview's commitment-point framing, not "work started", and the screen says
+  which. Discovery time before commitment is never charged to the team's lead time and is outside
+  every delivery reading.
 - **Lead is committed → done; cycle is first entering In Progress → done.** One definition each,
   everywhere. A card delivered without entering In Progress has a lead time and no cycle time.
 - **Flow efficiency is the unblocked Active share since commitment.** Lanes are marked Queue or Active;
-  unmarked Backlog and Not Started default to Queue and In Progress and Done to Active. The mark is
+  unmarked Committed defaults to Queue and In Progress and Done to Active; discovery lanes carry no
+  Queue/Active mark. The mark is
   stamped on moves, so the reading holds for history recorded since lanes could be marked, and
   earlier moves read as Active, the old default. Template lanes carry the same mark, so a board made
   from a template starts with its queues marked.
@@ -353,8 +354,6 @@ Taken:
 
 Open, to settle before Phase 2:
 
-- Should the forecast scope default to committed work only, or to everything open including
-  Backlog? (Recommendation: committed, with a checkbox for all open.)
 - Is a 12-week default too long for a fast board, or too short for a slow one? The range control
   makes this cheap either way; a first run could pick by sample size.
 

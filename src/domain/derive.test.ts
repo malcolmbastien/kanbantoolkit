@@ -156,11 +156,11 @@ describe('generic hierarchy — parent / child', () => {
 describe('recursive LeanKit lanes', () => {
   const s = createFixture()
 
-  it('every board root is a column split with the standard typed columns', () => {
+  it('every board root is a column split with the standard delivery columns', () => {
     expect(rootLane(s.lanes, flow(s, 'b-atlas'))?.orientation).toBe('columns')
     expect(rootLane(s.lanes, flow(s, 'b-portfolio'))?.orientation).toBe('columns')
-    expect(topLevelLanes(s.lanes, flow(s, 'b-atlas')).length).toBe(4)
-    expect(topLevelLanes(s.lanes, flow(s, 'b-portfolio')).length).toBe(4)
+    expect(topLevelLanes(s.lanes, flow(s, 'b-atlas')).length).toBe(3)
+    expect(topLevelLanes(s.lanes, flow(s, 'b-portfolio')).length).toBe(3)
   })
 
   it('In Progress is refined into Dev / Test on team boards', () => {
@@ -172,8 +172,8 @@ describe('recursive LeanKit lanes', () => {
   })
 
   it('wip counts walk the subtree', () => {
-    const ns = laneByName(s, 'b-atlas', 'Not Started')
-    expect(laneCardCount(s.lanes, s.placements, ns.id)).toBeGreaterThan(0)
+    const committed = laneByName(s, 'b-atlas', 'Committed')
+    expect(laneCardCount(s.lanes, s.placements, committed.id)).toBeGreaterThan(0)
   })
 })
 
@@ -279,7 +279,8 @@ describe('blocked is an explicit status, not derived from links', () => {
     expect(blockedBelow('st-sso', g)).toBe(0) // a leaf has nothing below it
     expect(blockedBelow('init-signup', g)).toBe(1)
     expect(blockedBelow('init-onboarding', g)).toBe(1)
-    expect(blockedBelow('init-gateway', g)).toBe(1) // st-ratelimit
+    // Gateway's cards are discovery options now, and discovery never raises a delivery warning.
+    expect(blockedBelow('init-gateway', g)).toBe(0)
   })
 })
 
@@ -413,95 +414,94 @@ describe('an objective is as far along as the work that serves it', () => {
   })
 })
 
-describe('rollup — a parent status is determined by the lowest-level work', () => {
+describe('rollup — a parent status is determined by delivery work', () => {
   const s = createFixture()
   const g = graphOf(s)
 
   it('reads a reference status from a card column or an initiative rollup, none when unplaced', () => {
     // A leaf card reads its placed column, an initiative the derived bucket of the work below.
-    expect(statusStageOf('st-email', g)).toBe('notStarted')
+    expect(statusStageOf('st-email', g)).toBe('committed')
     expect(statusStageOf('init-signup', g)).toBe(rollupOf('init-signup', g).bucket)
-    expect(statusStageOf('init-platform', g)).toBe('backlog')
+    expect(statusStageOf('init-platform', g)).toBe('committed')
     // An unplaced or unknown item has no guessed status.
     expect(statusStageOf('missing', g)).toBeUndefined()
     const unplaced = { ...g, placements: g.placements.filter((p) => p.itemId !== 'st-email') }
     expect(statusStageOf('st-email', unplaced)).toBeUndefined()
   })
 
-  it('all committed, some started → inProgress; all uncommitted → backlog', () => {
+  it('all committed, some started → inProgress; no delivery leaves → committed', () => {
     expect(rollupOf('init-signup', g).bucket).toBe('inProgress')
     expect(rollupOf('init-signup', g).percent).toBe(20)
     expect(rollupOf('init-onboarding', g).bucket).toBe('inProgress')
-    // Platform work is all Backlog (uncommitted).
-    expect(rollupOf('init-gateway', g).bucket).toBe('backlog')
-    expect(rollupOf('init-platform', g).bucket).toBe('backlog')
+    // Gateway's cards are still discovery options today: they contribute no delivery leaves.
+    expect(rollupOf('init-gateway', g).total).toBe(0)
+    expect(rollupOf('init-gateway', g).bucket).toBe('committed')
+    expect(rollupOf('init-platform', g).bucket).toBe('committed')
   })
 
-  it('a child stream under way lifts the parent out of Backlog', () => {
-    // Customer Growth decomposes into Onboarding Redesign (already under way) and
-    // Platform Consolidation (entirely uncommitted). The parent is in progress — one
-    // uncommitted stream must not drag the whole initiative back to Backlog.
+  it('a delivery child stream under way keeps the parent in progress', () => {
     expect(rollupOf('init-onboarding', g).bucket).toBe('inProgress')
-    expect(rollupOf('init-platform', g).bucket).toBe('backlog')
+    expect(rollupOf('init-platform', g).bucket).toBe('committed')
     expect(rollupOf('init-growth', g).bucket).toBe('inProgress')
   })
 
-  it('progress is acknowledged even while part of the work is still uncommitted', () => {
+  it('moving an option back to discovery drops it from delivery rollup', () => {
     const s2 = createFixture()
-    const backlog = laneByName(s2, 'b-atlas', 'Backlog')
+    const ideas = laneByName(s2, 'b-atlas', 'Ideas')
     s2.placements = s2.placements.map((p) =>
-      p.itemId === 'st-email' && p.boardId === 'b-atlas' ? { ...p, laneId: backlog.id } : p,
+      p.itemId === 'st-email' && p.boardId === 'b-atlas' ? { ...p, laneId: ideas.id } : p,
     )
-    // st-email went back to Backlog, but its siblings are already under way.
-    expect(rollupOf('init-signup', graphOf(s2)).bucket).toBe('inProgress')
+    // st-email is now a discovery option; its delivery siblings still count.
+    const roll = rollupOf('init-signup', graphOf(s2))
+    expect(roll.total).toBe(4)
+    expect(roll.bucket).toBe('inProgress')
     expect(rollupOf('init-onboarding', graphOf(s2)).bucket).toBe('inProgress')
   })
 
-  it('moving the last Backlog leaf out returns the ancestors to a committed stage', () => {
+  it('moving discovery options into Committed includes them in delivery rollup', () => {
     const s2 = createFixture()
-    const backlog = laneByName(s2, 'b-nova', 'Backlog')
-    const notStarted = laneByName(s2, 'b-nova', 'Not Started')
-    // API gateway's three leaves all start in Backlog, so it and its parent are Backlog.
-    expect(rollupOf('init-gateway', graphOf(s2)).bucket).toBe('backlog')
-    expect(rollupOf('init-platform', graphOf(s2)).bucket).toBe('backlog')
+    const ideas = laneByName(s2, 'b-nova', 'Ideas')
+    const committed = laneByName(s2, 'b-nova', 'Committed')
+    const inProgress = laneByName(s2, 'b-nova', 'Dev')
+    expect(rollupOf('init-gateway', graphOf(s2)).total).toBe(0)
+    expect(rollupOf('init-gateway', graphOf(s2)).bucket).toBe('committed')
 
     s2.placements = s2.placements.map((p) =>
-      p.boardId === 'b-nova' && p.laneId === backlog.id ? { ...p, laneId: notStarted.id } : p,
+      p.boardId === 'b-nova' && p.laneId === ideas.id ? { ...p, laneId: committed.id } : p,
     )
+    expect(rollupOf('init-gateway', graphOf(s2)).total).toBe(3)
+    expect(rollupOf('init-gateway', graphOf(s2)).bucket).toBe('committed')
+    expect(rollupOf('init-platform', graphOf(s2)).bucket).toBe('committed')
 
-    // The last Backlog leaf is gone — ancestors recalculate back to committed.
-    expect(rollupOf('init-gateway', graphOf(s2)).bucket).toBe('notStarted')
-    expect(rollupOf('init-platform', graphOf(s2)).bucket).toBe('notStarted')
+    s2.placements = s2.placements.map((p) =>
+      p.itemId === 'st-gateway-contract' && p.boardId === 'b-nova' ? { ...p, laneId: inProgress.id } : p,
+    )
+    expect(rollupOf('init-gateway', graphOf(s2)).bucket).toBe('inProgress')
+    expect(rollupOf('init-platform', graphOf(s2)).bucket).toBe('inProgress')
   })
 
-  it('committed work sitting over uncommitted leaves is flagged, not blocked', () => {
-    // Customer Growth is under way, but Platform Consolidation's three leaves are all
-    // still in Backlog — so part of the commitment isn't committed.
+  it('discovery options below a committed initiative are not counted or flagged', () => {
     expect(rollupOf('init-growth', g).bucket).toBe('inProgress')
-    expect(uncommittedBelow('init-growth', g)).toBe(3)
-
-    // Nothing is claimed while the item itself is still uncommitted…
-    expect(rollupOf('init-platform', g).bucket).toBe('backlog')
+    expect(uncommittedBelow('init-growth', g)).toBe(0)
+    expect(rollupOf('init-platform', g).bucket).toBe('committed')
     expect(uncommittedBelow('init-platform', g)).toBe(0)
-
-    // …and nothing is flagged when every leaf is committed.
     expect(rollupOf('init-signup', g).bucket).toBe('inProgress')
     expect(uncommittedBelow('init-signup', g)).toBe(0)
   })
 
-  it('flags a Not Started initiative too, once part of its work is uncommitted', () => {
+  it('a committed initiative over a discovery option stays committed', () => {
     const s2 = createFixture()
-    const ns = laneByName(s2, 'b-atlas', 'Not Started')
-    const backlog = laneByName(s2, 'b-atlas', 'Backlog')
+    const committed = laneByName(s2, 'b-atlas', 'Committed')
+    const ideas = laneByName(s2, 'b-atlas', 'Ideas')
     s2.placements = s2.placements.map((p) => {
       if (p.boardId !== 'b-atlas') return p
-      return { ...p, laneId: p.itemId === 'st-email' ? backlog.id : ns.id }
+      return { ...p, laneId: p.itemId === 'st-email' ? ideas.id : committed.id }
     })
-    expect(rollupOf('init-signup', graphOf(s2)).bucket).toBe('notStarted')
-    expect(uncommittedBelow('init-signup', graphOf(s2))).toBe(1)
+    expect(rollupOf('init-signup', graphOf(s2)).bucket).toBe('committed')
+    expect(uncommittedBelow('init-signup', graphOf(s2))).toBe(0)
   })
 
-  it('all committed leaves done → the parent rolls up to done', () => {
+  it('all delivery leaves done → the parent rolls up to done', () => {
     const s2 = createFixture()
     const done = laneByName(s2, 'b-atlas', 'Done')
     const children = ['st-signup-design', 'st-signup-form', 'st-email', 'st-sso', 'df-signup']
@@ -513,23 +513,21 @@ describe('rollup — a parent status is determined by the lowest-level work', ()
     expect(roll.percent).toBe(100)
   })
 
-  it('the percentage agrees with the bucket when one leaf is still unplanned', () => {
-    // This used to be the case that made the number and the bucket disagree: every committed leaf
-    // finished, so the percentage read 100 while one leaf sat in Backlog and the bucket refused to
-    // say done. The denominator is every leaf now, so the number says what the bucket says.
+  it('a discovery option left below the initiative does not hold its percentage back', () => {
     const s2 = createFixture()
     const done = laneByName(s2, 'b-atlas', 'Done')
-    const backlog = laneByName(s2, 'b-atlas', 'Backlog')
+    const ideas = laneByName(s2, 'b-atlas', 'Ideas')
     const finished = ['st-signup-design', 'st-signup-form', 'st-email', 'st-sso']
     s2.placements = s2.placements.map((p) => {
       if (p.boardId !== 'b-atlas') return p
       if (finished.includes(p.itemId)) return { ...p, laneId: done.id }
-      if (p.itemId === 'df-signup') return { ...p, laneId: backlog.id }
+      if (p.itemId === 'df-signup') return { ...p, laneId: ideas.id }
       return p
     })
     const roll = rollupOf('init-signup', graphOf(s2))
-    expect(roll.percent).toBe(80) // four of five leaves delivered
-    expect(roll.bucket).not.toBe('done')
+    expect(roll.total).toBe(4) // df-signup is discovery, not a delivery leaf
+    expect(roll.percent).toBe(100)
+    expect(roll.bucket).toBe('done')
   })
 })
 
@@ -577,14 +575,22 @@ describe('WIP limit state', () => {
   })
 })
 
-describe('typed stage columns (Backlog / Not Started / In Progress / Done)', () => {  const s = createFixture()
+describe('typed stage columns (Committed / In Progress / Done)', () => {
+  const s = createFixture()
 
-  it('every seeded board includes Backlog as the first typed column', () => {
+  it('every seeded board has three delivery columns and Team/Program boards own a discovery flow', () => {
     expect(s.boards.length).toBeGreaterThan(0)
     for (const board of s.boards) {
       const tops = topLevelLanes(s.lanes, flow(s, board.id))
-      expect(tops.map((t) => t.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
-      expect(tops.map((t) => t.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+      expect(tops.map((t) => t.name)).toEqual(['Committed', 'In Progress', 'Done'])
+      expect(tops.map((t) => t.stage)).toEqual(['committed', 'inProgress', 'done'])
+      const discovery = s.flows.find((f) => f.boardId === board.id && f.kind === 'discovery')
+      if (board.band === 'portfolio') {
+        expect(discovery).toBeUndefined()
+      } else {
+        expect(discovery).toBeDefined()
+        expect(topLevelLanes(s.lanes, discovery!.id).map((t) => t.stage)).toEqual(['ideas', 'explore', 'readyToCommit'])
+      }
     }
   })
 

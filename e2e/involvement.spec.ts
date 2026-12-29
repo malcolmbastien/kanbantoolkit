@@ -43,7 +43,7 @@ test('Everyone involved lists each person once with their work and unassigned wo
       .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-involved-work'))),
   ).toEqual(['st-coupon-retire', 'st-payment-retries', 'st-usage-billing'])
   await expect(diego).toContainText('Retire the legacy coupon service')
-  await expect(diego.locator('[data-involved-work="st-coupon-retire"]')).toContainText('Not Started')
+  await expect(diego.locator('[data-involved-work="st-coupon-retire"]')).toContainText('Committed')
 
   // Maya is on a shared card only, so she appears once with that card beneath her.
   const maya = involved.locator('[data-involved-person="u-mb"]')

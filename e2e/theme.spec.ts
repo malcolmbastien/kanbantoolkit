@@ -217,7 +217,9 @@ test('changing the theme repaints the whole screen without staggered colour tran
   const state = await page.evaluate(() => {
     const button = [...document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')].find((el) => el.checkVisibility())
     if (!button) throw new Error('no visible appearance control')
-    const card = document.querySelector<HTMLElement>('[data-card-id]')!
+    const card = document.querySelector<HTMLElement>(
+      '[data-initiative-card], [data-card-id]:not([data-card-initiative])',
+    )!
     const before = getComputedStyle(card).backgroundColor
     button.click()
     void document.body.offsetHeight

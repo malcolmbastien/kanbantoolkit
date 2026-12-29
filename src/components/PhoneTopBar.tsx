@@ -17,7 +17,9 @@ import { useMay } from '@/lib/permissions'
 import { openShortcuts } from '@/lib/shortcutDialog'
 import { openAccountMenu, openCommandPalette } from '@/lib/shellEvents'
 import { useCoarsePointer } from '@/lib/viewport'
-import { canAddInitiative, canDesignBoard, isAggregating } from '@/domain/board'
+import { canAddInitiative, canDesignBoard, isAggregating, NONE_TYPE_ID } from '@/domain/board'
+import { discoveryFlow } from '@/domain/flows'
+import { leafLanes } from '@/domain/lanes'
 import { isBoardSurface, useStore } from '@/store'
 
 /** An icon in the narrow bar: a finger's size, no box until it is pressed. */
@@ -37,7 +39,7 @@ const icon = (Icon: typeof Search) => <Icon size={20} aria-hidden className="tex
  * only where they are drawn differs.
  */
 export function PhoneTopBar(props: TopBarProps) {
-  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showPlanning, showWorkMap, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
+  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showPlanning, showWorkMap, showDiscovery, showEndToEnd, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards, onEditBoard, onSaveEdit, onCancelEdit, onOpenBoardSettings, cardFlows, onAddCard, onAddInitiative } = props
   const may = useMay()
   const mayWrite = may('item.write')
   const mayDesign = may('board.design')
@@ -48,6 +50,9 @@ export function PhoneTopBar(props: TopBarProps) {
   const syncNotice = useSyncNotice()
   const importNotice = useImportNoticeShown()
   const setMyWork = useStore((state) => state.setMyWork)
+  const addCard = useStore((state) => state.addCard)
+  const flows = useStore((state) => state.flows)
+  const lanes = useStore((state) => state.lanes)
 
   const [sheet, setSheet] = useState<'more' | 'new' | null>(null)
   const [searching, setSearching] = useState(false)
@@ -59,7 +64,9 @@ export function PhoneTopBar(props: TopBarProps) {
 
   const board = boards.find((b) => b.id === boardId)
   const onBoard = !showBoards && !showToday && !showFiles && !showAdmin
-  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showPlanning, showWorkMap, showSearch, showAdmin })
+  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showPlanning, showWorkMap, showDiscovery, showEndToEnd, showSearch, showAdmin })
+  // Discovery is a working board surface even though it is its own view tab.
+  const workingBoard = boardActive || showDiscovery
   const mayDesignThisBoard = mayDesign && canDesignBoard(board)
   const inEditMode = editMode && mayDesign
   const moreViews = onBoard ? viewBarSplit(views).more : []
@@ -68,13 +75,27 @@ export function PhoneTopBar(props: TopBarProps) {
   // renders one, an initiative where the board makes its own. One thing is made at once; more than
   // one is a choice, and the choice is a sheet.
   const makes: Array<{ key: string; label: string; hint?: string; run: () => void }> = []
-  if (boardActive && mayWrite) {
-    if (!isAggregating(board)) {
-      for (const flow of cardFlows) {
-        makes.push({ key: `card:${flow.id}`, label: 'Card', hint: cardFlows.length > 1 ? flow.name : undefined, run: () => onAddCard(flow.id) })
+  // End-to-end is a read-only reading and offers no create action. Discovery creates an option in
+  // its first Ideas cell instead of a delivery Card or Initiative.
+  if (workingBoard && mayWrite && !showEndToEnd) {
+    if (showDiscovery) {
+      const flow = discoveryFlow(flows, boardId)
+      const lane = flow ? leafLanes(lanes, flow.id)[0] : undefined
+      if (lane) {
+        makes.push({
+          key: 'option',
+          label: 'Option',
+          run: () => addCard({ boardId, typeId: NONE_TYPE_ID, laneId: lane.id, title: 'New option' }),
+        })
       }
+    } else {
+      if (!isAggregating(board)) {
+        for (const flow of cardFlows) {
+          makes.push({ key: `card:${flow.id}`, label: 'Card', hint: cardFlows.length > 1 ? flow.name : undefined, run: () => onAddCard(flow.id) })
+        }
+      }
+      if (canAddInitiative(board)) makes.push({ key: 'initiative', label: 'Initiative', run: onAddInitiative })
     }
-    if (canAddInitiative(board)) makes.push({ key: 'initiative', label: 'Initiative', run: onAddInitiative })
   }
 
   /**
@@ -112,7 +133,7 @@ export function PhoneTopBar(props: TopBarProps) {
           <span className="min-w-0 flex-1 truncate px-1 text-title font-semibold tracking-tight text-slate-900">Kanban Toolkit</span>
         )}
 
-        {boardActive && inEditMode ? (
+        {workingBoard && inEditMode ? (
           // An open design is finished or abandoned here; nothing else in the bar competes with it.
           <>
             {/* The press area is a finger's; what is drawn inside it keeps the bar's own size. */}
@@ -223,10 +244,10 @@ export function PhoneTopBar(props: TopBarProps) {
         {/* A finger has no keys to learn. */}
         {!coarse && <SheetItem icon={icon(Keyboard)} label="Keyboard shortcuts" onSelect={() => then(openShortcuts)} />}
         <ThemeToggle variant="sheet" />
-        {boardActive && !editMode && maySettings && (
+        {workingBoard && !showEndToEnd && !editMode && maySettings && (
           <SheetItem icon={icon(Settings)} label="Board settings" onSelect={() => then(onOpenBoardSettings)} />
         )}
-        {boardActive && mayDesignThisBoard && !inEditMode && (
+        {workingBoard && !showEndToEnd && mayDesignThisBoard && !inEditMode && (
           <SheetItem icon={icon(Pencil)} label="Edit board" onSelect={() => then(onEditBoard)} />
         )}
       </Sheet>

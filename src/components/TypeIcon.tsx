@@ -154,7 +154,7 @@ export function VocabularyMark({
   swatch,
 }: {
   icon: string | undefined
-  /** Card types and initiative kinds draw their default glyph instead of a colour dot. */
+  /** Card types and initiative categories draw their default glyph instead of a colour dot. */
   fallback?: WorkTypeIconFallback
   /** The vocabulary entry's own colour: the icon ink, or the dot's fill. */
   color: string

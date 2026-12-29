@@ -412,7 +412,7 @@ test('the timeline filters by search and facets without changing the work', asyn
   await expect(panel.getByLabel('Filter timeline by stage')).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by priority')).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by card type')).toBeVisible()
-  await expect(panel.getByLabel('Filter timeline by initiative kind')).toBeVisible()
+  await expect(panel.getByLabel('Filter timeline by initiative category')).toBeVisible()
   await expect(panel.getByLabel('Filter timeline by tag')).toBeVisible()
   await panel.getByLabel('Hide done').check()
   await expect(page.locator('[data-timeline-filter-status]')).toContainText('of')
@@ -436,26 +436,26 @@ test('the timeline filters by search and facets without changing the work', asyn
   await page.locator('[data-timeline-column="progress"]').check()
 })
 
-test('the timeline filters by card type and initiative kind, keeping the choice in the link', async ({ page }) => {
+test('the timeline filters by card type and initiative category, keeping the choice in the link', async ({ page }) => {
   await page.goto('/app?board=b-portfolio&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
   await page.locator('[data-timeline-filters-toggle]').click()
   const panel = page.locator('[data-timeline-filter-panel]')
-  const kind = panel.getByLabel('Filter timeline by initiative kind')
-  await expect(kind.locator('option[value="kind-b-portfolio-workstream"]')).toContainText(/Workstream \(\d+\)/)
-  await expect(kind.locator('option[value="none"]')).toContainText(/No kind \(\d+\)/)
+  const category = panel.getByLabel('Filter timeline by initiative category')
+  await expect(category.locator('option[value="category-b-portfolio-workstream"]')).toContainText(/Workstream \(\d+\)/)
+  await expect(category.locator('option[value="none"]')).toContainText(/No category \(\d+\)/)
 
-  await kind.selectOption('kind-b-portfolio-workstream')
-  await expect(page).toHaveURL(/tlkind=kind-b-portfolio-workstream/)
+  await category.selectOption('category-b-portfolio-workstream')
+  await expect(page).toHaveURL(/tlcategory=category-b-portfolio-workstream/)
   await expect(page.locator('[data-timeline-label-id="init-journey"]')).toBeVisible()
-  await expect(page.locator('[data-timeline-label-id="init-journey"] [data-timeline-label-kind]')).toHaveText('Workstream')
+  await expect(page.locator('[data-timeline-label-id="init-journey"] [data-timeline-label-category]')).toHaveText('Workstream')
   await expect(page.locator('[data-timeline-label-id="init-trust"]')).toHaveCount(0)
 
-  await kind.selectOption('none')
-  await expect(page).toHaveURL(/tlkind=none/)
+  await category.selectOption('none')
+  await expect(page).toHaveURL(/tlcategory=none/)
   await expect(page.locator('[data-timeline-label-id="init-trust"]')).toBeVisible()
   await expect(page.locator('[data-timeline-label-id="init-journey"]')).toHaveCount(0)
-  await kind.selectOption('')
+  await category.selectOption('')
 
   const type = panel.getByLabel('Filter timeline by card type')
   await expect(type.locator('option[value="t-bug"]')).toContainText(/Bug \(\d+\)/)
@@ -490,7 +490,7 @@ test('dependencies draw on the timeline, flag date overlap, and explain their st
   expect(lineCount, 'the demo timeline draws a dependency').toBeGreaterThan(0)
   await expect(dependencyCount).toHaveText(String(lineCount))
   const toggleBoxOn = (await dependencyToggle.boundingBox())!
-  const dependency = page.locator('[data-timeline-dependency="lnk-2"]')
+  const dependency = page.locator('[data-timeline-dependency="lnk-5"]')
   await expect(dependency).toBeVisible()
   await expect(dependency).toHaveAttribute('data-timeline-dependency-conflict', 'false')
   await dependencyToggle.click()
@@ -519,12 +519,12 @@ test('dependencies draw on the timeline, flag date overlap, and explain their st
     localStorage.setItem(key, JSON.stringify(stored))
   })
   await page.reload()
-  const conflicted = page.locator('[data-timeline-dependency="lnk-2"]')
+  const conflicted = page.locator('[data-timeline-dependency="lnk-5"]')
   await expect(conflicted).toHaveAttribute('data-timeline-dependency-conflict', 'true')
   await conflicted.locator('path').last().dispatchEvent('click')
   await expect(page.locator('[data-timeline-dependency-detail]')).toContainText('target dates overlap')
   await expect(page.locator('[data-timeline-dependency-detail]')).toContainText('Lakehouse ingest pipeline')
-  await expect(page.locator('[data-timeline-dependency-detail]')).toContainText('Cost attribution per tenant')
+  await expect(page.locator('[data-timeline-dependency-detail]')).toContainText('Error budget dashboard')
 })
 
 test('undated descendants are listed in the tray and can be given dates there', async ({ page }) => {
@@ -704,12 +704,12 @@ test('timeline marks are described, including the dashed rolled-up mark', async 
 test('a single-day target reads as its date in the row and tooltip', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const row = page.locator('[data-timeline-label-id="st-cost-attribution"]')
+  const row = page.locator('[data-timeline-label-id="st-error-budget"]')
   await expect(row).toContainText('Team Nova')
   await expect(row.locator('[data-timeline-inline-date-end]')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/)
   await expect(row).not.toContainText('Milestone')
   // The tooltip names the same day without jargon either.
-  const marker = page.locator('[data-timeline-milestone-id="st-cost-attribution"]')
+  const marker = page.locator('[data-timeline-milestone-id="st-error-budget"]')
   await expect(marker).toHaveAttribute('title', /· [A-Z][a-z]{2} \d+ ·/)
   await expect(marker).not.toHaveAttribute('title', /Milestone/)
 })
@@ -761,8 +761,8 @@ test('timeline filter choices carry counts and saved timeline views restore the 
   const panel = page.locator('[data-timeline-filter-panel]')
   const stage = panel.getByLabel('Filter timeline by stage')
   await expect(stage.locator('option').first()).toContainText(/All stages \(\d+\)/)
-  await expect(stage.locator('option[value="notStarted"]')).toContainText(/Not Started \(\d+\)/)
-  await stage.selectOption('notStarted')
+  await expect(stage.locator('option[value="committed"]')).toContainText(/Committed \(\d+\)/)
+  await stage.selectOption('committed')
   await page.locator('[data-timeline-search]').fill('invoice numbering')
   await expect(page.locator('[data-timeline-label-id="st-invoice-numbering"]')).toBeVisible()
 
@@ -809,8 +809,7 @@ test('timeline stage colours match the board columns', async ({ page }) => {
     const probe = document.createElement('div')
     document.body.append(probe)
     const classes = {
-      backlog: 'bg-slate-300',
-      notStarted: 'bg-blue-200',
+      committed: 'bg-blue-200',
       inProgress: 'bg-violet-200',
       done: 'bg-emerald-200',
     } as const
@@ -946,7 +945,7 @@ test('initiative rows align in the label column with or without child rows', asy
 test('timeline conflicts-only filters dependency lines and collapsing hides them with no hidden-dependency control', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const dependency = page.locator('[data-timeline-dependency="lnk-2"]')
+  const dependency = page.locator('[data-timeline-dependency="lnk-5"]')
   await expect(dependency).toBeVisible()
 
   await page.locator('[data-timeline-filters-toggle]').click()
@@ -1040,7 +1039,7 @@ test('timeline bars stay undraggable and clicking one opens its drawer intention
 test('a dependency line can be selected to read its detail without editing links', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()
-  const dependency = page.locator('[data-timeline-dependency="lnk-2"]')
+  const dependency = page.locator('[data-timeline-dependency="lnk-5"]')
   await expect(dependency).toBeVisible()
   await dependency.locator('path').last().dispatchEvent('click')
   const detail = page.locator('[data-timeline-dependency-detail]')
@@ -1063,7 +1062,7 @@ test('the critical-path lens marks the chain, draws float and survives the link'
       item.targetEndDate = end
     }
     set('st-lakehouse-ingest', '2027-12-01', '2027-12-10')
-    set('st-cost-attribution', '2027-12-11', '2027-12-15')
+    set('st-error-budget', '2027-12-11', '2027-12-15')
     localStorage.setItem(key, JSON.stringify(stored))
   }, KANBAN_KEY)
   await page.reload()
@@ -1073,8 +1072,8 @@ test('the critical-path lens marks the chain, draws float and survives the link'
   await expect(page).toHaveURL(/tlcritical=1/)
   await expect(page.locator('[data-timeline-critical-legend]')).toContainText('critical path')
   await expect(page.locator('[data-timeline-bar-id="st-lakehouse-ingest"]')).toHaveAttribute('data-timeline-critical', 'true')
-  await expect(page.locator('[data-timeline-bar-id="st-cost-attribution"]')).toHaveAttribute('data-timeline-critical', 'true')
-  await expect(page.locator('[data-timeline-dependency="lnk-2"]')).toHaveAttribute('data-timeline-dependency-critical', 'true')
+  await expect(page.locator('[data-timeline-bar-id="st-error-budget"]')).toHaveAttribute('data-timeline-critical', 'true')
+  await expect(page.locator('[data-timeline-dependency="lnk-5"]')).toHaveAttribute('data-timeline-dependency-critical', 'true')
   await expect(page.locator('[data-timeline-bar-id="init-revenue"]')).not.toHaveAttribute('data-timeline-critical', 'true')
   await expect(page.locator('[data-timeline-slack-id="init-revenue"]')).toHaveAttribute('data-timeline-slack-days', /\d+/)
   await page.locator('[data-timeline-filter-weekdays]').check()
@@ -1094,7 +1093,7 @@ test('timeline exports the filtered visible columns and copies the complete read
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('[data-timeline-export]').click()])
   expect(download.suggestedFilename()).toMatch(/^timeline-.*\.csv$/)
   const csv = readFileSync((await download.path())!, 'utf8')
-  expect(csv.split('\r\n')[0]).toContain('Title,Target start,Target end,Due,Board,Type / kind,Status,Progress %')
+  expect(csv.split('\r\n')[0]).toContain('Title,Target start,Target end,Due,Board,Type / category,Status,Progress %')
   expect(csv).toContain('Migrate invoice numbering')
   expect(csv).not.toContain('Lakehouse ingest pipeline')
 

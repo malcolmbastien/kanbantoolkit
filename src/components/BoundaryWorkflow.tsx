@@ -12,14 +12,14 @@ import { useHandheld } from '@/lib/viewport'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
-import { initiativeTypeById, isInitiativeItem, NONE_TYPE_ID } from '@/domain/board'
+import { initiativeCategoryById, isInitiativeItem, NONE_TYPE_ID } from '@/domain/board'
 import { cellFloor, columnPage, LANE_COUNT, LANE_HEAD, laneName, LANE_TITLE, MINI_HEAD, MINI_ROW, PAGED_SCROLL } from './board/LaneBox'
 import { FlowStrip, StripScope } from './board/ColumnStrip'
 import { FlowScrollHint } from './board/FlowScrollHint'
 import { CardHeader, CompactTypeAccent } from './CardParts'
 import { MiniHoverCard } from './MiniHoverCard'
 import type { IssueType, Item } from '@/domain/types'
-import { initiativeKindIconKey, issueTypeIconKey } from '@/domain/typeIcons'
+import { initiativeCategoryIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 
 /**
  * The boundary workflow (task 174): the external work this board is waiting on, as a flow.
@@ -140,20 +140,22 @@ export function BoundaryWorkflow({ boardId }: { boardId: string }) {
     if (boundaryId && !collapsed) reveal(`[data-boundary-card="${boundaryId}"]`)
   }, [boundaryId, collapsed])
 
-  if (entries.length === 0) return null
-
   const boardName = (id: string | undefined) => boards.find((b) => b.id === id)?.name ?? 'another board'
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
+
+  if (entries.length === 0) return null
   const typeOf = (id: string): IssueType => typeIndex.get(id) ?? unknownIssueType(id)
   /**
-   * What the dependency shows as its identity: a card's type, or an initiative's kind — the same
+   * What the dependency shows as its identity: a card's type, or an initiative's category — the same
    * rule the board's own cards follow. None means no identity (a None card, or an initiative with
-   * no kind), and None is the absence of the decoration, not a grey badge that says "None".
+   * no category), and None is the absence of the decoration, not a grey badge that says "None".
    */
   const identityOf = (item: Item) => {
     if (isInitiativeItem(item, issueTypes)) {
-      const kind = initiativeTypeById(boards, item.initiativeTypeId)
-      return kind ? { name: kind.name, color: kind.color, icon: initiativeKindIconKey(kind), role: 'Kind' as const } : undefined
+      const category = initiativeCategoryById(boards, item.initiativeCategoryId)
+      return category
+        ? { name: category.name, color: category.color, icon: initiativeCategoryIconKey(category), role: 'Category' as const }
+        : undefined
     }
     const type = typeOf(item.typeId)
     return type.id === NONE_TYPE_ID
@@ -292,8 +294,8 @@ function BoundaryCard({
 }: {
   entry: BoundaryEntry
   homeBoard: string
-  /** The band's name, colour and icon: the card's type or the initiative's kind; none when absent. */
-  identity?: { name: string; color: string; icon?: string; role: 'Type' | 'Kind' }
+  /** The band's name, colour and icon: the card's type or the initiative's category; none when absent. */
+  identity?: { name: string; color: string; icon?: string; role: 'Type' | 'Category' }
   selected: boolean
   detail: BoardDetail
   /** A pick mode is open on the board; this card is not one of that edge's choices. */

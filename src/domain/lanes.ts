@@ -1,6 +1,9 @@
-import type { Lane, LaneKind, Placement, SplitOrientation, Stage } from './types'
+import type { DeliveryStage, DiscoveryStage, FlowKind, Lane, LaneKind, Placement, SplitOrientation, Stage } from './types'
 
-export const STAGES: Stage[] = ['backlog', 'notStarted', 'inProgress', 'done']
+export const DISCOVERY_STAGES: DiscoveryStage[] = ['ideas', 'explore', 'readyToCommit']
+export const DELIVERY_STAGES: DeliveryStage[] = ['committed', 'inProgress', 'done']
+export const LEGACY_STAGES = ['backlog', 'notStarted'] as const
+export const STAGES: Stage[] = DELIVERY_STAGES
 
 /**
  * The structural spine every lane tree shares — the part the **editing rules** read.
@@ -222,14 +225,53 @@ export function setLaneOrientationNode<T extends LaneNode>(nodes: T[], id: strin
   if (!lane || lane.parentId === null) return nodes // never flip the board root
   return nodes.map((n) => (n.id === id ? { ...n, orientation } : n))
 }
-/** The committed stages — everything except Backlog (uncommitted inventory). */
-export const COMMITTED_STAGES: Stage[] = ['notStarted', 'inProgress', 'done']
+/** The committed delivery stages. */
+export const COMMITTED_STAGES: Stage[] = ['committed', 'inProgress', 'done']
 export const STAGE_LABELS: Record<Stage, string> = {
   backlog: 'Backlog',
+  ideas: 'Ideas',
+  explore: 'Explore',
+  readyToCommit: 'Ready to commit',
   notStarted: 'Not Started',
+  committed: 'Committed',
   inProgress: 'In Progress',
   done: 'Done',
 }
+
+export function isDiscoveryStage(stage: Stage | undefined): stage is DiscoveryStage {
+  return Boolean(stage && (DISCOVERY_STAGES as readonly string[]).includes(stage))
+}
+
+export function isDeliveryStage(stage: Stage | undefined): stage is DeliveryStage {
+  return Boolean(stage && (DELIVERY_STAGES as readonly string[]).includes(stage))
+}
+
+/** New delivery stages plus the legacy delivery tokens old fixtures still carry. */
+export function isLegacyStage(stage: Stage | undefined): boolean {
+  return stage === 'backlog' || stage === 'notStarted'
+}
+
+export function isDeliveryWorkStage(stage: Stage | undefined): boolean {
+  return isDeliveryStage(stage) || isLegacyStage(stage)
+}
+
+export function stageFamily(stage: Stage | undefined): 'discovery' | 'delivery' | undefined {
+  if (isDiscoveryStage(stage) || stage === 'backlog') return 'discovery'
+  if (isDeliveryStage(stage) || stage === 'notStarted') return 'delivery'
+  return undefined
+}
+
+/** The fixed stages of a flow kind. Legacy stage tokens are not offered to new flows. */
+export function stagesForFlowKind(kind: FlowKind | undefined): Stage[] {
+  return kind === 'discovery' ? DISCOVERY_STAGES : DELIVERY_STAGES
+}
+
+/** The fixed top-level stage names of a flow, for headings and assertions. */
+export function defaultStageNames(kind: FlowKind | undefined): string[] {
+  return stagesForFlowKind(kind).map((stage) => STAGE_LABELS[stage])
+}
+
+const STAGE_ORDER: Stage[] = ['backlog', 'ideas', 'explore', 'readyToCommit', 'notStarted', 'committed', 'inProgress', 'done']
 
 /** The top-level columns of one of a board's flows. */
 export function topLevelLanes(lanes: Lane[], flowId: string): Lane[] {
@@ -247,7 +289,10 @@ export function isTopLevel(lanes: Lane[], laneId: string): boolean {
  * and is done in In Progress and Done.
  */
 export function defaultLaneKindForStage(stage: Stage | undefined): LaneKind {
-  return stage === 'backlog' || stage === 'notStarted' ? 'queue' : 'active'
+  // Discovery lanes carry no Queue/Active mark; a caller that reads kind ignores it for a
+  // discovery flow. The neutral default here is Active so no queue cue leaks onto them.
+  if (stageFamily(stage) === 'discovery') return 'active'
+  return stage === 'backlog' || stage === 'notStarted' || stage === 'committed' ? 'queue' : 'active'
 }
 
 /** A lane's own mark, or its stage's default when it has none. */
@@ -294,7 +339,7 @@ export function movesBackward(lanes: readonly Lane[], fromLaneId: string | undef
   const from = effectiveStage(lanes, fromLaneId)
   const to = effectiveStage(lanes, toLaneId)
   if (!from || !to) return false
-  return STAGES.indexOf(to) < STAGES.indexOf(from)
+  return STAGE_ORDER.indexOf(to) < STAGE_ORDER.indexOf(from)
 }
 
 export function childrenOf(lanes: Lane[], parentId: string): Lane[] {
@@ -355,8 +400,9 @@ export function defaultColumns(
   rootId: string,
   flowId: string,
   uid: () => string,
+  kind: FlowKind = 'cards',
 ): Lane[] {
-  return STAGES.map((s, i) => ({
+  return stagesForFlowKind(kind).map((s, i) => ({
     id: uid(),
     boardId,
     parentId: rootId,

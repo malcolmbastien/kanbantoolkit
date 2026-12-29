@@ -20,7 +20,11 @@ export type InboxTargetKind = 'mentioned' | 'assigned' | 'removed'
 /** The stages, in the words a board prints. */
 const STAGE_NAMES: Record<Stage, string> = {
   backlog: 'Backlog',
+  ideas: 'Ideas',
+  explore: 'Explore',
+  readyToCommit: 'Ready to commit',
   notStarted: 'Not started',
+  committed: 'Committed',
   inProgress: 'In progress',
   done: 'Done',
 }

@@ -194,19 +194,21 @@ A program dashboard SHALL show a **Linked work** card for each active board the 
 - **WHEN** a linked board has no initiatives
 - **THEN** its card says it has none rather than inventing work
 
-### Requirement: An initiative row shows its kind
+### Requirement: An initiative row shows its category
 
-An initiative row SHALL show its board's **Kind** when one is set, in both the tracked Initiatives table and the linked Needs attention list. It SHALL NOT repeat the generic **Initiative** type. When no Kind is set, no Kind badge is drawn.
+An initiative row SHALL show its board's **Category** when one is set, in both the tracked
+Initiatives table and the linked Needs attention list. It SHALL NOT repeat the generic
+**Initiative** type. When no category is set, no category badge is drawn.
 
-#### Scenario: A kind is set
+#### Scenario: A category is set
 
-- **WHEN** an initiative carries a Workstream kind
+- **WHEN** an initiative carries a Workstream category
 - **THEN** its row shows the Workstream badge
 
-#### Scenario: No kind is set
+#### Scenario: No category is set
 
-- **WHEN** an initiative has no kind
-- **THEN** its row draws no Kind badge
+- **WHEN** an initiative has no category
+- **THEN** its row draws no category badge
 - **AND** the section and, for linked work, the board name distinguish it
 
 ### Requirement: Initiative Health and the drawer carry the same warnings
@@ -330,3 +332,43 @@ both SHALL clear when the date moves, the plan aligns or the item finishes.
 - **WHEN** a card already shows its own overdue or due-before-target warning
 - **THEN** its drawer does not repeat the parent's rollup for that rule
 - **AND** the parent initiative still shows its rolled-up count
+
+### Requirement: Dashboard reads delivery work only
+
+The Dashboard SHALL read only delivery work on the board. Discovery options, their dates, assignments, blockers and abandonments SHALL NOT appear in its initiatives table, attention tiles, review list, warnings, health readings or counts.
+
+#### Scenario: A blocked discovery option
+
+- **WHEN** an option in Explore is blocked and overdue
+- **THEN** the Dashboard shows no row, attention signal or warning for it
+
+#### Scenario: Discovery discarded
+
+- **WHEN** an option is discarded from discovery
+- **THEN** the Dashboard counts and health readings are unchanged
+
+#### Scenario: Delivery health still counts
+
+- **WHEN** a committed delivery card is blocked
+- **THEN** the Dashboard shows its attention signal and health reading as before
+
+### Requirement: A team dashboard's Time in column reads Discovery and card flows
+
+A team board's **Time in column** SHALL list its own Discovery flow and each cards flow, one group
+per flow, with exactly one cell per top-level column filling the row. Each cell SHALL show live
+count, oldest age and median age, calling discovery work **options** and delivery work **cards**.
+The Discovery group SHALL summarise open options, ready-to-commit options and the oldest option.
+Initiatives, Needs attention, health and delivery rollups SHALL stay delivery-only.
+
+#### Scenario: Three columns fill the row
+
+- **WHEN** a team board renders a cards flow with Committed, In Progress and Done columns
+- **THEN** the three cells fill the row with no empty filler cell
+- **AND** each cell shows its card count, oldest age and median age
+
+#### Scenario: Discovery is read beside delivery
+
+- **WHEN** a team board's dashboard renders Time in column
+- **THEN** a Discovery group lists Ideas, Explore and Ready to commit with option counts and ages
+- **AND** the group summarises open options, options ready to commit and the oldest option
+- **AND** the Initiatives table, Needs attention and health do not count discovery options as delivery work

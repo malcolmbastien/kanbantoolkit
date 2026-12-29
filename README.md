@@ -23,7 +23,7 @@ what gets in the way — have gone into how this tool is built and designed.
 
 [![CI](https://github.com/malcolmbastien/kanbantoolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/malcolmbastien/kanbantoolkit/actions/workflows/ci.yml) &nbsp; [![Licence](https://img.shields.io/badge/licence-AGPL--3.0-brightgreen)](LICENSE)
 
-<img src="docs/img/demo.gif" alt="A card dragged from Backlog into In Progress, then opened in the side drawer beside the board" width="880">
+<img src="docs/img/demo.gif" alt="An option committed into delivery, then opened in the side drawer beside the board" width="880">
 
 </div>
 
@@ -32,8 +32,9 @@ your browser. No account, nothing collected.
 
 ## How it works
 
-1. **The team works on its board.** Four fixed stages — **Backlog → Not Started → In Progress →
-   Done**. Drag a card into a column: the column's stage is its status.
+1. **The team works on its board.** A board owns a **Discovery** flow — **Ideas → Explore → Ready
+   to commit** — and delivery flows with three fixed stages: **Committed → In Progress → Done**.
+   An option crosses only at the commitment gate, into one of the board's own delivery flows.
 2. **The board is shaped around the work.** Split a stage into named steps in columns or rows, with
    a limit on work in flight where that helps. The stage stays underneath, so reporting does not
    change when the board does. A board can carry more than one cards flow — delivery and support,
@@ -43,19 +44,25 @@ your browser. No account, nothing collected.
    board.
 4. **Other groups read the same work.** A program board, a portfolio or another team reads the
    initiatives flow — what is planned, what is moving and what depends on what — from the same
-   cards.
+   cards. Delivery readings ignore discovery options.
 
 <img src="site/img/initiatives.webp" alt="The initiatives flow: four initiatives under their stage headings, each showing progress and the work beneath it" width="960">
 
 ## Features
 
 - **Boards**
-  - One or more cards flows per board, stacked as bands, each with its own columns, limits,
-    description, name and order. Each flow may carry an optional colour and icon, and a team board
-    can rename its initiatives flow while its four typed sections stay fixed.
-  - Four fixed stages — Backlog, Not Started, In Progress and Done — that can be split into named
+  - One or more delivery cards flows per board, stacked as bands, each with its own columns,
+    limits, description, name and order, plus one board-owned **Discovery** flow. Each flow may
+    carry an optional colour and icon, and a team board can rename its initiatives flow while its
+    three typed sections stay fixed.
+  - Three fixed delivery stages — **Committed**, **In Progress** and **Done** — and three fixed
+    discovery stages — **Ideas**, **Explore** and **Ready to commit** — that can be split into named
     cells in columns or rows. Cells carry WIP limits and policies; cards-flow lanes can be marked
     **Queue** or **Active** so flow efficiency counts working time rather than waiting.
+  - **Discovery** and **Delivery** views on every Team and Program board. Discovery options reuse
+    the workspace card types (or None); committing from Ready to commit enters a delivery flow on
+    the same board and is the only crossing. Delivery readings stay delivery-only; discarded
+    options are restored from Archive.
   - **Exit criteria** on a cell: the steps a card must tick before it moves forward. Criteria inherit
     from parent lanes, show on the card face at every detail level, gate moves with a clear refusal
     and drag preview, and record their ticks and unticking in the card history.
@@ -67,9 +74,9 @@ your browser. No account, nothing collected.
     default and remembered per browser.
   - **Board settings** is a fixed-size tabbed dialog: **General**, **Cards**, **Initiatives**,
     **Tags**, plus **Boards** for coordination boards and **Export** on team boards. Card types and
-    initiative kinds live on their own tabs, tags on Tags, and every vocabulary colour comes from
-    the shared set of eighteen named swatches; types, kinds, tags and flows may also carry a curated
-    icon.
+    initiative categories live on their own tabs, tags on Tags, and every vocabulary colour comes
+    from the shared set of eighteen named swatches; types, categories, tags and flows may also carry
+    a curated icon.
   - **Light, dark or system appearance**, remembered in this browser and never part of the
     workspace.
   - A **Board activity** stream of card created/updated/deleted events and design changes, with

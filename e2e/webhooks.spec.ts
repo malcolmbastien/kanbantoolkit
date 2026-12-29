@@ -45,7 +45,7 @@ test('an administrator creates an endpoint, and a card event is delivered and si
     // A card is made on the board, which is an item.created event.
     await page.goto(`${ORIGIN}/app?view=boards`)
     await page.getByRole('button', { name: BOARD, exact: true }).click()
-    await addCardTo(page, 'Backlog')
+    await addCardTo(page, 'Committed')
 
     // Send what is due now rather than waiting for the process's own timer.
     await page.goto(`${ORIGIN}/app?view=boards`)

@@ -19,7 +19,7 @@ test('the title follows the place, and going back returns it', async ({ page }) 
 
 test('opening a card does not rename the page, and closing it leaves the board’s', async ({ page }) => {
   await openBoard(page)
-  const [id] = await cardsIn(page, 'Backlog')
+  const [id] = await cardsIn(page, 'Committed')
   await page.locator(`[data-card-id="${id}"]`).click()
 
   // The open card is deliberately not part of the name (see `src/lib/title.ts`): a tab that

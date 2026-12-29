@@ -8,16 +8,16 @@
 
 ```
 IssueType  { id, name, color, icon? }                       # custom card types, editable in-app
-InitiativeType { id, name, color, icon? }                   # a board's own initiative kinds
+InitiativeCategory { id, name, color, icon? }               # a board's own initiative categories
 Tag        { id, name, color, icon? }                       # board vocabulary, optional icon
 Board      { id, name, band: team|program|portfolio, description,
-             linkedWorkflows?, initiativeTypes?, tags?, ... }
-BoardFlow  { id, boardId, kind: cards|initiatives, name, order,
+             linkedWorkflows?, initiativeCategories?, tags?, ... }
+BoardFlow  { id, boardId, kind: cards|initiatives|discovery, name, order,
              description?, color?, icon? }                  # one lane tree each
 Lane       { id, boardId, flowId, parentId, order, name,     # recursive tree, inside one flow
              orientation?, stage?, wipLimit?, description?, kind?,  # Queue/Active is kind
              exitCriteria? }                                # criteria a card meets before leaving
-Item       { id, title, description?, typeId, createdById?, initiativeTypeId?,
+Item       { id, title, description?, typeId, createdById?, initiativeCategoryId?,
              tagIds?, assignees?, priority?, targetStartDate?, targetEndDate?,
              dueDate?, externalLabel?, externalUrl?, blocked?, blockedReason?,
              archived?, discarded?, createdAt, updatedAt?, checklist?, criteriaChecks?, log? }  # no board/state/level field
@@ -47,10 +47,12 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
   The same board may appear more than once with different flows, never with the same workflow
   twice, and the board graph stays acyclic. Removing a board or flow removes links to it.
 - **A board carries flows, and every lane names its own.** One **initiatives** flow (the external
-  representation: typed sections, cells initiatives are arranged in) and one or more **cards**
-  flows (the team's own column sets). A lane belongs to exactly one flow, and a subtree never
-  mixes flows, so a lane walk is given a flow id rather than a kind. A card keeps one placement
-  per board, so it is in exactly one cards flow and a move between cards flows is a move.
+  representation), one or more **cards** flows (the team's own column sets), and one **discovery**
+  flow on every Team and Program board (Ideas / Explore / Ready to commit). Delivery flows use
+  Committed / In progress / Done; a Portfolio owns no discovery flow. A lane belongs to exactly
+  one flow, and a subtree never mixes flows, so a lane walk is given a flow id rather than a kind.
+  A card keeps one placement per board. Only committing a Ready to commit option crosses from
+  discovery into one own delivery flow; delivery-to-discovery moves are refused.
 - **Lanes are a recursive tree.**
   - A lane with **no children is a cell**. Placements reference cells.
   - A lane with children is a **container**; `orientation` says how children are arranged:
@@ -60,8 +62,8 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
     is **non-uniform** — exactly LeanKit.
   - A cards-flow lane may be marked **Queue** or **Active** (`kind?`) in its lane settings: work
     waits in a queue and is done in an active lane. An unmarked lane takes its stage default —
-    Queue in Backlog and Not Started, Active in In Progress and Done — and splits inherit the
-    nearest marked ancestor's mark; the initiatives flow offers none. A move stamps the kind it
+    Queue in Committed, Active in In Progress and Done — and splits inherit the nearest marked
+    ancestor's mark; the initiatives and discovery flows offer none. A move stamps the kind it
     landed in, so flow readings keep the marking the card actually sat in.
   - A cell may list **exit criteria** (`exitCriteria?`: at most 50, each an id and a line of at most
     2,000 characters), what a card meets before moving forward out of the cell. A card carries its

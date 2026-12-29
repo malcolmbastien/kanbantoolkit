@@ -190,7 +190,7 @@ it explains why a feature exists.
    deliberately caps day width for legibility; parity needs semantic scales, not just more
    arbitrary widths.
 5. **No filtering or search.** Only initiative/top-level/unscheduled counts, Today and zoom; no
-   filter by owner, stage, board, type/kind, priority, tag, health/warning, date range or text;
+   filter by owner, stage, board, type/category, priority, tag, health/warning, date range or text;
    no saved timeline views.
 6. **Grouping and row controls are fixed.** Program swimlanes are fixed; no group-by-owner/board/
    stage/type, no sort within groups, no reorder rows, no configurable frozen columns, no inline
@@ -300,13 +300,13 @@ Goal: the timeline reads like a planning surface before we let it write.
      filter toggle for dependencies and conflict-only.
 3. **Filters, search, grouping, columns**
    - A timeline filter bar/panel: text search over titles/descriptions/work type; filters for
-     board/team, owner, stage, type/kind, priority, tag, health/warning flags, date range,
+     board/team, owner, stage, type/category, priority, tag, health/warning flags, date range,
      has/no dates, completed toggle and “hide undated descendants” (undated work stays in the
      tray only when shown). Counts on choices where useful; clear-all; URL-encoded state.
    - Grouping/sorting: hierarchy (default for Program), initiative, board, owner, stage,
-     type/kind, priority, health; sort within groups by start/end/title/priority. Collapsible
+     type/category, priority, health; sort within groups by start/end/title/priority. Collapsible
      groups persist in the view state; keep guides where hierarchy is the grouping.
-   - Frozen-column columns: show/hide and order optional fields (dates, board, type/kind, owner,
+   - Frozen-column columns: show/hide and order optional fields (dates, board, type/category, owner,
      status/health, due/overdue, progress) with sensible fixed defaults; colour-by lens (stage
      default, health, owner, board) and a legend. Start read-only for fields; inline editing
      follows in Phase 2.

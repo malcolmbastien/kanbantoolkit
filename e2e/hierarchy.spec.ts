@@ -26,29 +26,28 @@ test('an initiative reads progress and planned dates above its children', async 
 
   const progress = panel.locator('[data-hierarchy-progress]')
   await expect(progress).toContainText('0%')
-  await expect(progress).toContainText('0 of 5 done')
+  await expect(progress).toContainText('0 of 4 done')
   await expect(progress).not.toContainText('items below it')
   await expect(progress).not.toContainText('Waiting')
   await expect(progress).not.toContainText('Finished')
-  await expect(panel.locator('[data-hierarchy-stage="backlog"]')).toContainText('1')
-  await expect(panel.locator('[data-hierarchy-stage="notStarted"]')).toContainText('2')
+  await expect(panel.locator('[data-hierarchy-stage="committed"]')).toContainText('2')
   await expect(panel.locator('[data-hierarchy-stage="inProgress"]')).toContainText('2')
   await expect(panel.locator('[data-hierarchy-stage="done"]')).toContainText('0')
 
-  // The bar is the card face's bar: done → in progress → not started → backlog, in the same
-  // stacked-stage palette the Cumulative Flow diagram uses.
+  // The bar is the card face's bar: done → in progress → committed, in the same stacked-stage
+  // palette the Cumulative Flow diagram uses.
   const bar = progress.locator('[data-stage-progress]')
   await expect(bar).toBeVisible()
   expect(
     await bar.locator('[data-stage-segment]').evaluateAll((elements) =>
       elements.map((element) => element.getAttribute('data-stage-segment')),
     ),
-  ).toEqual(['inProgress', 'notStarted', 'backlog'])
+  ).toEqual(['inProgress', 'committed'])
   // The stages keep the root columns' hues in both themes; the same palette is shared with the
   // Flow view's Cumulative Flow diagram.
   expect(
     await bar.locator('[data-stage-segment]').evaluateAll((elements) => elements.map((element) => (element as HTMLElement).style.backgroundColor)),
-  ).toEqual(['rgb(167, 139, 250)', 'rgb(96, 165, 250)', 'rgb(148, 163, 184)'])
+  ).toEqual(['rgb(167, 139, 250)', 'rgb(96, 165, 250)'])
 
   // Progress below is only the detailed progress reading: no warning chips, no filter group.
   await expect(panel.locator('[data-hierarchy-flag]')).toHaveCount(0)
@@ -72,7 +71,7 @@ test('an initiative reads progress and planned dates above its children', async 
   await expect(plan).toContainText('Feb 28')
   await expect(plan).toContainText('Nov 29')
   await expect(plan).toContainText('Actual start')
-  await expect(plan).toContainText('Oct 1')
+  await expect(plan).toContainText('Oct 4')
   await expect(plan).toContainText('Not finished')
 
   // The child list is the direct children, flat in stage order, each with its current-status
@@ -80,9 +79,9 @@ test('an initiative reads progress and planned dates above its children', async 
   const children = panel.locator('[data-hierarchy-children] > [data-hierarchy-child]')
   await expect(children).toHaveCount(5)
   expect(await children.locator('[data-child-status]').allTextContents()).toEqual([
-    'Backlog',
-    'Not Started',
-    'Not Started',
+    'Ideas',
+    'Committed',
+    'Committed',
     'In Progress',
     'In Progress',
   ])

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, X } from 'lucide-react'
 import { BUCKET_DOT, STAGE_DOT, STAGE_PILL, stageChip } from '@/lib/colors'
-import { STAGE_LABELS } from '@/domain/lanes'
+import { effectiveStage, isDeliveryWorkStage, STAGE_LABELS } from '@/domain/lanes'
 import {
   buildWorkMap,
   matchWorkMap,
@@ -325,6 +325,22 @@ function WorkInspector({
 }) {
   const model = useMemo(() => buildBoardModel(graph), [graph])
   const selectable = useMemo(() => new Set(map.people.map((person) => person.personId)), [map.people])
+  // The inspector is a delivery reading: discovery children beneath a delivered initiative never
+  // appear as people or unassigned work here.
+  const deliveryGraph = useMemo(() => {
+    const deliveryIds = new Set(
+      graph.placements
+        .filter(
+          (placement) =>
+            placement.boardId === graph.placements.find((entry) => entry.itemId === work.itemId)?.boardId ||
+            placement.boardId === map.boardId,
+        )
+        .filter((placement) => isDeliveryWorkStage(effectiveStage(graph.lanes, placement.laneId)))
+        .map((placement) => placement.itemId),
+    )
+    deliveryIds.add(work.itemId)
+    return { ...graph, items: graph.items.filter((item) => deliveryIds.has(item.id)) }
+  }, [graph, map.boardId, work.itemId])
   return (
     <div>
       <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">Selected initiative</p>
@@ -347,7 +363,7 @@ function WorkInspector({
       <div data-workmap-involved className="mt-4">
         <InitiativeInvolvement
           itemId={work.itemId}
-          graph={graph}
+          graph={deliveryGraph}
           users={users}
           model={model}
           headingLevel="h4"
@@ -377,9 +393,17 @@ function PersonInspector({
   // Only live work placed on this board belongs to the map — archived cards and cards on another
   // board never leak in through a decomposition edge.
   const liveOnBoard = useMemo(() => {
-    const placed = new Set(graph.placements.filter((placement) => placement.boardId === map.boardId).map((placement) => placement.itemId))
+    const placed = new Set(
+      graph.placements
+        .filter(
+          (placement) =>
+            placement.boardId === map.boardId &&
+            isDeliveryWorkStage(effectiveStage(graph.lanes, placement.laneId)),
+        )
+        .map((placement) => placement.itemId),
+    )
     return new Set(graph.items.filter((item) => !item.archived && placed.has(item.id)).map((item) => item.id))
-  }, [graph.items, graph.placements, map.boardId])
+  }, [graph.items, graph.placements, graph.lanes, map.boardId])
   // The same derived involvement the initiative inspector reads, pivoted around this person:
   // every connected initiative with the work beneath it they carry — direct ownership and the
   // descendant items assigned to them, in decomposition order.

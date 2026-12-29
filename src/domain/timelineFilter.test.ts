@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { TIMELINE_NO_CATEGORY } from './timelineViewConfig'
 import { EMPTY_TIMELINE_FILTERS, filterTimelineGroups, timelineEntryCount, timelineFacetCounts, timelineFiltersActive, timelineGroupInputs } from './timelineFilter'
-import { TIMELINE_NO_KIND } from './timelineViewConfig'
 import type { TimelineEntry, TimelineGroupInput } from './timelineLayout'
 
 const entry = (id: string, patch: Partial<TimelineEntry> = {}): TimelineEntry => ({
@@ -63,10 +63,10 @@ describe('timeline filters', () => {
     ])
   })
 
-  it('filters cards by type and initiatives by kind', () => {
+  it('filters cards by type, initiatives by category, and entries by tags', () => {
     const typed: TimelineGroupInput[] = [
       {
-        root: entry('a', { title: 'Activation', itemKind: 'initiative', kindId: 'kind-bet' }),
+        root: entry('a', { title: 'Activation', itemKind: 'initiative', categoryId: 'category-bet' }),
         children: [
           entry('a1', { title: 'Signup card', itemKind: 'card', typeId: 't-story', tagIds: ['tag-security'] }),
           entry('a2', { title: 'Billing bug', itemKind: 'card', typeId: 't-bug', tagIds: ['tag-billing'] }),
@@ -78,14 +78,14 @@ describe('timeline filters', () => {
       },
     ]
     expect(timelineFiltersActive({ ...EMPTY_TIMELINE_FILTERS, typeId: 't-bug' })).toBe(true)
-    expect(timelineFiltersActive({ ...EMPTY_TIMELINE_FILTERS, kindId: 'kind-bet' })).toBe(true)
+    expect(timelineFiltersActive({ ...EMPTY_TIMELINE_FILTERS, categoryId: 'category-bet' })).toBe(true)
     expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, typeId: 't-bug' })).toEqual([
       { root: typed[0].root, children: [typed[0].children[1]] },
     ])
-    expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, kindId: 'kind-bet' })).toEqual([
+    expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, categoryId: 'category-bet' })).toEqual([
       { root: typed[0].root, children: typed[0].children },
     ])
-    expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, kindId: TIMELINE_NO_KIND })).toEqual([
+    expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, categoryId: TIMELINE_NO_CATEGORY })).toEqual([
       { root: typed[1].root, children: typed[1].children },
     ])
     expect(filterTimelineGroups(typed, { ...EMPTY_TIMELINE_FILTERS, tagId: 'tag-security' })).toEqual([
@@ -94,7 +94,7 @@ describe('timeline filters', () => {
     ])
     const counts = timelineFacetCounts(typed, EMPTY_TIMELINE_FILTERS)
     expect(counts.type).toEqual({ 't-story': 2, 't-bug': 1 })
-    expect(counts.kind).toEqual({ 'kind-bet': 1, [TIMELINE_NO_KIND]: 1 })
+    expect(counts.category).toEqual({ 'category-bet': 1, [TIMELINE_NO_CATEGORY]: 1 })
     expect(counts.tag).toEqual({ 'tag-security': 2, 'tag-billing': 1 })
   })
 

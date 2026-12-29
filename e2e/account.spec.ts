@@ -97,7 +97,7 @@ test('an empty workspace makes its first board, and the board outlives the brows
   await expect(page.locator('[data-workflow="cards"]')).toBeVisible()
 
   // A card, so the board has something in it — a lane's own footer is the one way in for new work.
-  await addCardTo(page, 'Backlog')
+  await addCardTo(page, 'Committed')
 
   // The design is on the server, not only in this browser: a reload asks the instance and gets the
   // board back (this is the write that used to have no path at all).
@@ -134,7 +134,7 @@ test('an empty workspace makes its first board, and the board outlives the brows
 
 test('a card says who made it, in the panel and in the workspace’s own record', async ({ page }) => {
   await boardOpen(page)
-  await addCardTo(page, 'Backlog')
+  await addCardTo(page, 'Committed')
   await openCardTitled(page, 'New card')
 
   const panel = page.locator('[data-item-panel]')
@@ -173,7 +173,7 @@ test('an edit made offline waits, and lands when the connection comes back', asy
   await boardOpen(page)
   // A card of this test's own: an earlier card's lease would still be live for up to a minute, and
   // the drawer shuts its fields while somebody else holds the pen.
-  await addCardTo(page, 'Backlog')
+  await addCardTo(page, 'Committed')
   await page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last().click()
   await expect(page.getByLabel('Title')).toBeVisible()
 
@@ -220,7 +220,7 @@ test('a change made on one device arrives on another without a reload', async ({
       return { items: body.items.length, placements: body.placements.length }
     }
     const before = await counted()
-    await addCardTo(away, 'Backlog')
+    await addCardTo(away, 'Committed')
     await expect
       .poll(async () => {
         const now = await counted()
@@ -248,7 +248,7 @@ test('a change made on one device arrives on another without a reload', async ({
 test('a card somebody has open is held, and the pen is refused to anybody else', async ({ page }) => {
   await boardOpen(page)
   // A card of this test's own, so the test does not depend on what earlier tests left behind.
-  await addCardTo(page, 'Backlog')
+  await addCardTo(page, 'Committed')
 
   const card = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last()
   const id = await card.getAttribute('data-card-id')
@@ -401,7 +401,7 @@ test('a card held in one session closes its fields in another, and names the hol
   try {
     const holder = await one.newPage()
     await boardOpen(holder)
-    await addCardTo(holder, 'Backlog')
+    await addCardTo(holder, 'Committed')
     const card = holder.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last()
     const id = await card.getAttribute('data-card-id')
     // Opening the drawer is what takes the pen, so the holder needs only to look at the card.
@@ -493,7 +493,7 @@ test('a child card keeps its parent on the instance, across a reload', async ({ 
 
 test('a conversion on an instance reaches the server as the same card, now an initiative', async ({ page }) => {
   await boardOpen(page)
-  await addCardTo(page, 'Backlog')
+  await addCardTo(page, 'Committed')
   const card = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' }).last()
   const id = await card.getAttribute('data-card-id')
   await card.click({ button: 'right' })

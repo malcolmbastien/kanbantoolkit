@@ -57,7 +57,7 @@ export const compactItem = (item: Item, placement?: Placement) => ({
   title: item.title,
   typeId: item.typeId,
   ...(item.createdById ? { createdById: item.createdById } : {}),
-  ...(item.initiativeTypeId ? { initiativeTypeId: item.initiativeTypeId } : {}),
+  ...(item.initiativeCategoryId ? { initiativeCategoryId: item.initiativeCategoryId } : {}),
   ...(item.priority ? { priority: item.priority } : {}),
   ...(item.assignees?.length ? { assignees: item.assignees } : {}),
   ...(item.tagIds?.length ? { tagIds: item.tagIds } : {}),

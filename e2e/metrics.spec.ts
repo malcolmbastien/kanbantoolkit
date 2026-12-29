@@ -15,7 +15,7 @@ test('a program board offers Flow across its linked workflows, and a portfolio h
   // A program links workflows from other boards, so its Flow compares them at a high level. A
   // portfolio has only its strategy map and no Flow tab.
   await page.goto('/app?board=b-lob')
-  await expect(page.getByRole('button', { name: 'Board', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Delivery', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Flow', exact: true }).click()
   const overview = page.locator('[data-program-flow-view]')
   await expect(overview).toBeVisible()
@@ -23,7 +23,7 @@ test('a program board offers Flow across its linked workflows, and a portfolio h
   await expect(overview.locator('[data-program-flow-workflow="flow-b-portfolio-initiatives"]')).toBeVisible()
 
   await page.goto('/app?board=b-strategy')
-  await expect(page.getByRole('button', { name: 'Board', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Delivery', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Flow', exact: true })).toHaveCount(0)
 
   // A team board still reads its own flow.
@@ -211,7 +211,7 @@ test('aging work lists what is old, and a row opens the card', async ({ page }) 
   const title = (await rows.first().locator('[data-flow-aging-title]').textContent())?.trim() ?? ''
   expect(title.length).toBeGreaterThan(0)
   // A type pill and a status pill, so the row reads without a separate column.
-  expect(await rows.first().textContent()).toMatch(/Backlog|Not Started|In Progress|Done/)
+  expect(await rows.first().textContent()).toMatch(/Committed|In Progress|Done/)
   // The cycle-time reference line is a real line, not a hairline.
   expect(await view.locator('[data-aging-p85]').first().evaluate((el) => getComputedStyle(el).width)).toBe('2px')
 
@@ -221,28 +221,23 @@ test('aging work lists what is old, and a row opens the card', async ({ page }) 
   expect(await panel.getAttribute('aria-label')).toContain(title)
 })
 
-test('aging work chooses its columns, with Backlog off by default', async ({ page }) => {
+test('aging work chooses its delivery columns, with no Backlog control', async ({ page }) => {
   await page.goto(FLOW)
   const view = page.locator('[data-flow-view]')
   const rows = view.locator('[data-flow-aging-row]')
 
-  const backlog = view.getByRole('checkbox', { name: 'Backlog', exact: true })
-  const notStarted = view.getByRole('checkbox', { name: 'Not Started', exact: true })
+  const committed = view.getByRole('checkbox', { name: 'Committed', exact: true })
   const inProgress = view.getByRole('checkbox', { name: 'In Progress', exact: true })
-
-  // Inventory is not work in flight: Backlog starts off, the committed columns start on.
-  await expect(rows.first()).toBeVisible()
-  await expect(backlog).not.toBeChecked()
-  await expect(notStarted).toBeChecked()
+  await expect(view.getByRole('checkbox', { name: 'Backlog', exact: true })).toHaveCount(0)
+  await expect(committed).toBeChecked()
   await expect(inProgress).toBeChecked()
-  const without = await rows.count()
+  const all = await rows.count()
+  expect(all).toBeGreaterThan(0)
 
-  await backlog.check()
-  await expect.poll(() => rows.count()).toBeGreaterThan(without)
+  await committed.uncheck()
+  await expect.poll(() => rows.count()).toBeLessThan(all)
 
   // No columns chosen is a state with a sentence, not an empty table.
-  await backlog.uncheck()
-  await notStarted.uncheck()
   await inProgress.uncheck()
   await expect(view.getByText('No cards in the selected columns.')).toBeVisible()
 })
@@ -509,23 +504,18 @@ test('the planning cards say what they answer and what they count', async ({ pag
   const openLine = view.locator('[data-forecast]').getByText(/open cards? in /)
   await expect(openLine).toContainText('weeks of history')
 
-  // The scope control names the cards it would add.
-  await expect(view.locator('[data-forecast-scope]').getByRole('checkbox')).toBeVisible()
-  await expect(view.locator('[data-forecast-scope]')).toContainText(/Include \d+ cards? in Backlog|No cards in Backlog/)
+  // The forecast scope reads delivery work only and offers no Backlog control.
+  await expect(view.locator('[data-forecast-scope]').getByRole('checkbox')).toHaveCount(0)
+  await expect(view.locator('[data-forecast-scope]')).toContainText('Forecast scope')
 })
 
-test('the forecast scope is one control above both questions', async ({ page }) => {
+test('the forecast scope sits above both delivery questions, with no Backlog checkbox', async ({ page }) => {
   await page.goto(FLOW)
-
-  // The checkbox belongs to the Forecast panel, not to either forecast card: it changes the
-  // open count both answers are read from.
   const scope = page.locator('[data-forecast-scope]')
-  const backlog = scope.getByRole('checkbox')
-  await expect(backlog).toBeVisible()
+  await expect(scope.getByRole('checkbox')).toHaveCount(0)
   await expect(page.locator('[data-forecast] input[type="checkbox"]')).toHaveCount(0)
   await expect(page.locator('[data-forecast-by] input[type="checkbox"]')).toHaveCount(0)
 
-  // It sits above both cards it decides, and to the side of the one it does not.
   const box = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!
   const scopeBox = await box(scope)
   for (const card of ['[data-forecast]', '[data-forecast-by]']) {
@@ -533,17 +523,7 @@ test('the forecast scope is one control above both questions', async ({ page }) 
     expect(cardBox.y, `${card} is below the shared scope`).toBeGreaterThanOrEqual(scopeBox.y + scopeBox.height - 1)
   }
   expect((await box(page.locator('[data-sle]'))).y, 'service level is beside the scope, not under it').toBeLessThan(scopeBox.y + 2)
-
-  // Both questions read it: the open count and the "at least" ceiling move together, and the
-  // service level — which does not count Backlog — does not.
-  const openLine = page.locator('[data-forecast-scope-line]')
-  const before = await openLine.innerText()
-  const maxBefore = await page.getByLabel('At least cards').getAttribute('max')
-  const sleBefore = await page.locator('[data-sle]').innerText()
-  await backlog.check()
-  await expect(openLine).not.toHaveText(before)
-  expect(await page.getByLabel('At least cards').getAttribute('max')).not.toBe(maxBefore)
-  expect(await page.locator('[data-sle]').innerText()).toBe(sleBefore)
+  await expect(page.locator('[data-forecast-scope-line]')).toContainText('open cards in')
 })
 
 test('the glossary defines the clocks the charts use', async ({ page }) => {
@@ -562,29 +542,16 @@ test('the glossary defines the clocks the charts use', async ({ page }) => {
   for (const term of ['Created', 'Committed', 'Lead time', 'Cycle time', 'Flow efficiency']) {
     await expect(glossary.getByText(term, { exact: true })).toBeVisible()
   }
-  // The distinctions a reader most often gets wrong: commitment leaves Backlog, lead starts
-  // there (the backlog wait is not counted), and cycle starts at In Progress.
-  await expect(glossary).toContainText('first time it leaves Backlog')
-  await expect(glossary).toContainText('The wait in Backlog is not counted')
+  // The distinctions a reader most often gets wrong: commitment enters a delivery flow's
+  // Committed stage, time before commitment is not counted, and cycle starts at In Progress.
+  await expect(glossary).toContainText("first time it enters a delivery flow's Committed stage")
+  await expect(glossary).toContainText('Time before commitment, including discovery, is not counted')
   await expect(glossary).toContainText('the work once it is under way')
 })
 
-test('backlog health is read apart from the delivery figures', async ({ page }) => {
+test('delivery Flow reports no Backlog health', async ({ page }) => {
   await page.goto(FLOW)
   const view = page.locator('[data-flow-view]')
-
-  // The demo board carries work still in Backlog: its count and age are shown as their own
-  // reading, beside — never inside — the lead, cycle and efficiency figures above them, as
-  // three labelled metrics on one aligned row.
-  const health = view.locator('[data-backlog-health]')
-  await expect(health).toContainText('Backlog health')
-  await expect(health.locator('[data-backlog-metric="waiting"]')).toContainText(/\d+cards?/)
-  await expect(health.locator('[data-backlog-metric="median-age"]')).toContainText(/\d+(\.\d+)?d/)
-  await expect(health.locator('[data-backlog-metric="oldest"]')).toContainText(/\d+(\.\d+)?d/)
-  const metrics = health.locator('[data-backlog-metric]')
-  await expect(metrics).toHaveCount(3)
-  const tops = await metrics.evaluateAll((els) =>
-    els.map((el) => Math.round(el.getBoundingClientRect().top)),
-  )
-  expect(new Set(tops).size, 'the three backlog readings share one row').toBe(1)
+  await expect(view.locator('[data-backlog-health]')).toHaveCount(0)
+  await expect(view).not.toContainText('Backlog health')
 })

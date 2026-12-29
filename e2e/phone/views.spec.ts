@@ -170,6 +170,12 @@ test("the dashboard's initiatives are a list", async ({ page }) => {
   const billing = rows.filter({ hasText: 'Billing migration' })
   await expect(billing.locator('[data-date="target"]')).toContainText('2027')
   expect(await shownTables(page), 'no table is shown').toBe(0)
+
+  // Time in column reads Discovery too, with three filled cells per flow and no overflow.
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Time in column' }) })
+  const discovery = section.locator('[data-column-flow="flow-b-atlas-discovery"]')
+  await expect(discovery.locator('[data-discovery-summary]')).toContainText('3 open options')
+  await expect(discovery.locator('[data-column-cell]')).toHaveCount(3)
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })
 
@@ -361,7 +367,7 @@ const more = async (page: Page, item: string) => {
 
 const SCREENS: Screen[] = [
   { name: 'b-atlas board', open: async (page) => { await page.goto(board()); await page.waitForLoadState('networkidle') } },
-  ...['dashboard', 'timeline', 'planning', 'flow', 'archive', 'search'].flatMap((name) => view('b-atlas', name)),
+  ...['discovery', 'end-to-end', 'dashboard', 'timeline', 'planning', 'flow', 'archive', 'search'].flatMap((name) => view('b-atlas', name)),
   ...view('b-delivery', 'flow'),
   {
     name: 'b-atlas search results',
@@ -378,7 +384,7 @@ const SCREENS: Screen[] = [
     // A card under an initiative that carries a warning: the panel names the parent in a sentence.
     name: 'b-atlas backlog card',
     open: async (page) => {
-      await page.goto(`${board()}&item=st-usage-billing`)
+      await page.goto(`${board()}&item=st-invoice-numbering`)
       await expect(page.locator('[data-panel="card"]')).toBeVisible()
     },
   },
@@ -472,14 +478,12 @@ const SCREENS: Screen[] = [
       }, STORE_KEY)
       await page.reload()
       await page.waitForLoadState('networkidle')
-      // Not Started is over its limit: moving a card in from the card panel asks for a reason.
-      const first = page.locator('section[data-flow-name="Cards"] [data-column-id]').first().locator('[data-card-id]').first()
-      const id = await first.getAttribute('data-card-id')
-      await page.goto(`${board()}&item=${id}`)
+      // Committed is over its limit: moving a card in from the card panel asks for a reason.
+      await page.goto(`${board()}&item=st-signup-rebuild`)
       const card = page.locator('[data-panel="card"]')
       await openOverviewDetails(card)
       await card.getByRole('button', { name: /^Column/ }).tap()
-      await page.getByRole('option', { name: /Not Started/ }).or(page.getByRole('menuitemradio', { name: /Not Started/ })).first().tap()
+      await page.getByRole('option', { name: /Committed/ }).or(page.getByRole('menuitemradio', { name: /Committed/ })).first().tap()
       await expect(page.locator('[data-reason-dialog]')).toBeVisible()
     },
   },
@@ -540,8 +544,8 @@ test('the timeline filters and marks stay usable by touch', async ({ page }) => 
   expect(await smallTargets(page, { within: '[data-timeline-filter-panel]' })).toEqual([])
   expect(await smallFields(page)).toEqual([])
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-  await panel.getByLabel('Filter timeline by initiative kind').selectOption('none')
-  await expect(page).toHaveURL(/tlkind=none/)
+  await panel.getByLabel('Filter timeline by initiative category').selectOption('none')
+  await expect(page).toHaveURL(/tlcategory=none/)
 })
 
 test('a date is edited inline from a timeline bar on a phone', async ({ page }) => {

@@ -23,36 +23,36 @@ test('a card in play is discarded, and the archive says so without keeping its c
   await openBoard(page)
 
   // The card menu says the same word: one act, named by what the work is.
-  await page.locator('[data-card-id="st-usage-billing"]').click({ button: 'right' })
+  await page.locator('[data-card-id="st-invoice-numbering"]').click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
   await expect(menu.getByRole('button', { name: 'Discard', exact: true })).toBeVisible()
   await expect(menu.getByRole('button', { name: 'Archive', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  // A card in Backlog: there is nothing to archive, so the panel offers the honest word.
-  const panel = await openMore(page, 'st-usage-billing')
+  // A card in Committed: there is nothing to archive, so the panel offers the honest word.
+  const panel = await openMore(page, 'st-invoice-numbering')
   await expect(panel.getByRole('menuitem', { name: 'Discard' })).toBeVisible()
   await expect(panel.getByRole('menuitem', { name: 'Archive', exact: true })).toHaveCount(0)
   await panel.getByRole('menuitem', { name: 'Discard' }).click()
   const confirm = page.locator('[data-confirm-dialog]')
-  await confirm.getByLabel(/Why are you discarding it/).fill('Superseded by usage-based billing')
+  await confirm.getByLabel(/Why are you discarding it/).fill('Superseded by the new invoice flow')
   await confirm.getByRole('button', { name: 'Discard', exact: true }).click()
 
   // It leaves the board…
-  await expect(page.locator('[data-card-id="st-usage-billing"]')).toHaveCount(0)
+  await expect(page.locator('[data-card-id="st-invoice-numbering"]')).toHaveCount(0)
 
   // …and the archive holds it as discarded, with no column status beside it.
   await page.goto('/app?board=b-atlas&view=archive')
-  const row = page.locator('tr', { hasText: 'Add usage-based billing events' })
+  const row = page.locator('tr', { hasText: 'Migrate invoice numbering' })
   await expect(row).toBeVisible()
   await expect(row.getByText('Discarded')).toBeVisible()
-  await expect(row.getByText('Backlog')).toHaveCount(0)
+  await expect(row.getByText('Committed')).toHaveCount(0)
 
   // A row is a way into the item, not only a line in a table.
   await row.click()
   const drawer = page.locator('[data-item-panel]')
   await expect(drawer).toBeVisible()
-  expect(await drawer.getAttribute('aria-label')).toContain('Add usage-based billing events')
+  expect(await drawer.getAttribute('aria-label')).toContain('Migrate invoice numbering')
 
   // The drawer is read-only in the archive.
   await expect(drawer.getByLabel('Title')).toBeDisabled()
@@ -62,7 +62,7 @@ test('a card in play is discarded, and the archive says so without keeping its c
   await expect(drawer.getByRole('button', { name: 'Restore' })).toBeVisible()
   // The optional reason travels with the discard into the record.
   await drawer.getByRole('button', { name: 'Flow & History' }).click()
-  await expect(drawer.getByText('Discarded — Superseded by usage-based billing')).toBeVisible()
+  await expect(drawer.getByText('Discarded — Superseded by the new invoice flow')).toBeVisible()
 
   // Pressing on another row is not a click on the backdrop: the drawer must not close before the
   // row's own click opens the next item.
@@ -70,7 +70,7 @@ test('a card in play is discarded, and the archive says so without keeping its c
   await expect(other).toBeVisible()
   await other.dispatchEvent('mousedown')
   await expect(drawer).toBeVisible()
-  expect(await drawer.getAttribute('aria-label')).toContain('Add usage-based billing events')
+  expect(await drawer.getAttribute('aria-label')).toContain('Migrate invoice numbering')
   await other.click()
   await expect(drawer).toHaveAttribute('aria-label', /Rate limit messaging/)
 
@@ -83,12 +83,12 @@ test('a discarded child stays in the drawer, not as a warning on the initiative 
 
   // A card under Billing migration: discarding it is allowed, and does not trap the initiative in
   // an impossible completion.
-  await page.locator('[data-card-id="st-usage-billing"]').click()
+  await page.locator('[data-card-id="st-invoice-numbering"]').click()
   const childPanel = page.locator('[data-item-panel]')
   await childPanel.getByRole('button', { name: 'More', exact: true }).click()
   await childPanel.getByRole('menuitem', { name: 'Discard', exact: true }).click()
   await page.locator('[data-confirm-dialog]').getByRole('button', { name: 'Discard', exact: true }).click()
-  await expect(page.locator('[data-card-id="st-usage-billing"]')).toHaveCount(0)
+  await expect(page.locator('[data-card-id="st-invoice-numbering"]')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   // The parent stays live without wearing the count on its face.
@@ -102,8 +102,8 @@ test('a discarded child stays in the drawer, not as a warning on the initiative 
   await expect(drawer).toHaveAttribute('aria-label', 'Card details: Billing migration')
   await expect(drawer.getByText('1 discarded')).toBeVisible()
   await drawer.getByRole('button', { name: 'Relationships', exact: true }).click()
-  const discardedChild = drawer.locator('[data-hierarchy-child="st-usage-billing"]')
-  await expect(discardedChild.getByRole('button', { name: 'Add usage-based billing events' })).toBeVisible()
+  const discardedChild = drawer.locator('[data-hierarchy-child="st-invoice-numbering"]')
+  await expect(discardedChild.getByRole('button', { name: 'Migrate invoice numbering' })).toBeVisible()
   await expect(discardedChild.getByText('discarded', { exact: true })).toBeVisible()
 })
 

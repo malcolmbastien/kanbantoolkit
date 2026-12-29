@@ -24,10 +24,10 @@ test('a breach wears the alarm; a full column only says so quietly', async ({ pa
   const cell = (name: string) =>
     cards.locator('[data-lane-cell]').filter({ has: page.getByText(name, { exact: true }) }).first()
 
-  // Not Started holds two cards against a limit of one. The breach is on the column in a pattern
+  // Committed holds two cards against a limit of one. The breach is on the column in a pattern
   // the board uses nowhere else — hazard tape and the words — not a tint another stage could be
   // mistaken for. The cards stay white, which keeps a busy column reading as a column.
-  const over = cell('Not Started')
+  const over = cell('Committed')
   await expect(over).toHaveClass(/border-rose-400/)
   await expect(over.locator('[data-wip-stripe="over"]')).toHaveCount(1)
   expect(
@@ -44,18 +44,18 @@ test('a breach wears the alarm; a full column only says so quietly', async ({ pa
   // A column with no limit is untouched.
   await expect(cell('In Progress')).not.toHaveClass(/border-(rose|amber)-(400|500)/)
 
-  // Bring Backlog to its own count. Meeting the limit is normal: the column keeps its stage
+  // Bring Done to its own count. Meeting the limit is normal: the column keeps its stage
   // colours, loses the tape and gets one quiet line saying the next card would exceed it.
   await page.getByRole('button', { name: 'Edit layout' }).click()
-  await laneRegion(page, 'Backlog')
+  await laneRegion(page, 'Done')
     .getByRole('button', { name: 'Column properties' })
     .click()
-  await page.locator('#lane-wip').fill('3')
+  await page.locator('#lane-wip').fill('1')
   await page.locator('#lane-wip').press('Enter')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Save' }).click()
 
-  const at = cell('Backlog')
+  const at = cell('Done')
   await expect(at).not.toHaveClass(/border-(amber|rose)-(400|500)/)
   await expect(at.locator('[data-wip-stripe]')).toHaveCount(0)
   await expect(at.locator('[data-wip-label="at"]')).toHaveText('At limit')
@@ -65,7 +65,7 @@ test('a breach wears the alarm; a full column only says so quietly', async ({ pa
   await over.getByTitle('Collapse column').click()
   const strip = page
     .locator('[data-workflow="cards"] [role="treeitem"][aria-expanded="false"]')
-    .filter({ hasText: 'Not Started' })
+    .filter({ hasText: 'Committed' })
     .first()
   const edge = await strip.evaluate((el) => getComputedStyle(el).borderTopColor)
   expect(edge).toBe('rgb(225, 29, 72)')
@@ -75,11 +75,11 @@ test('cancelling the reason leaves the card exactly where it was', async ({ page
   await openBoard(page)
   await askForReasons(page)
 
-  const backlog = await cardsIn(page, 'Backlog')
-  const target = await cardsIn(page, 'Not Started')
-  const moved = backlog[0]
+  const source = await cardsIn(page, 'Dev')
+  const target = await cardsIn(page, 'Committed')
+  const moved = source[0]
 
-  // Not Started holds more than its limit, so the drop asks before it lands.
+  // Committed holds more than its limit, so the drop asks before it lands.
   await dropAbove(page, moved, target[0])
   await expect(reasonDialog(page)).toBeVisible()
 
@@ -87,16 +87,16 @@ test('cancelling the reason leaves the card exactly where it was', async ({ page
   await expect(reasonDialog(page)).toHaveCount(0)
 
   // Nothing moved: not the lane, and not the position.
-  expect(await cardsIn(page, 'Backlog')).toEqual(backlog)
-  expect(await cardsIn(page, 'Not Started')).toEqual(target)
+  expect(await cardsIn(page, 'Dev')).toEqual(source)
+  expect(await cardsIn(page, 'Committed')).toEqual(target)
 })
 
 test('a reason lands the card where it was dropped, and is recorded on it', async ({ page }) => {
   await openBoard(page)
   await askForReasons(page)
 
-  const target = await cardsIn(page, 'Not Started')
-  const [moved] = await cardsIn(page, 'Backlog')
+  const target = await cardsIn(page, 'Committed')
+  const [moved] = await cardsIn(page, 'Dev')
   const reason = 'Signed off by the product owner for the pilot'
 
   await dropAbove(page, moved, target[0])
@@ -105,7 +105,7 @@ test('a reason lands the card where it was dropped, and is recorded on it', asyn
   await expect(reasonDialog(page)).toHaveCount(0)
 
   // Where it was dropped: above the card it was dropped above.
-  await expect.poll(() => cardsIn(page, 'Not Started')).toEqual([moved, ...target])
+  await expect.poll(() => cardsIn(page, 'Committed')).toEqual([moved, ...target])
 
   // On the card's History...
   await page.locator(`[data-card-id="${moved}"]`).click()
@@ -156,7 +156,7 @@ test('an initiative section warns from its own rollup, and never holds a card', 
   await expect(section.locator('[data-lane-count]')).toHaveText('2/1')
 
   // A warning only: the card still lands. The initiative count follows the work on the next render.
-  const [moved] = await cardsIn(page, 'Backlog')
+  const moved = 'st-invoice-numbering'
   await dropAtEnd(page, moved, 'Done')
   expect(await cardsIn(page, 'Done')).toContain(moved)
 })

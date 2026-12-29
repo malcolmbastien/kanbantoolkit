@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueBeforeTarget, dueDay, dueLabel, dueState, dueWhy, lateSubtasks } from './due'
+import { dueBeforeTarget, dueDay, dueLabel, dueState, dueWhy, lateStartDay, lateSubtasks } from './due'
 import { DUE_SOON_DAYS } from './filters'
 
 /** Noon, so "today" and "tomorrow" are unambiguous wherever this runs. */
@@ -69,6 +69,18 @@ describe('the due date, as a reading', () => {
   it('writes the day as a person reads it, and leaves anything unparseable as it came', () => {
     expect(dueDay(day(0))).toMatch(/\d/)
     expect(dueDay('not a day')).toBe('not a day')
+  })
+
+  it('calls a passed target start late before delivery begins, including in discovery', () => {
+    const passed = day(-2)
+    expect(lateStartDay(passed, 'committed', NOON)).toBe(dueDay(passed))
+    expect(lateStartDay(passed, 'ideas', NOON)).toBe(dueDay(passed))
+    expect(lateStartDay(passed, 'explore', NOON)).toBe(dueDay(passed))
+    expect(lateStartDay(passed, 'readyToCommit', NOON)).toBe(dueDay(passed))
+    expect(lateStartDay(passed, 'inProgress', NOON)).toBeUndefined()
+    expect(lateStartDay(passed, 'done', NOON)).toBeUndefined()
+    expect(lateStartDay(day(2), 'ideas', NOON)).toBeUndefined()
+    expect(lateStartDay(undefined, 'ideas', NOON)).toBeUndefined()
   })
 
   it('finds the sub-tasks still open past their day — and only those', () => {

@@ -11,7 +11,7 @@ import type { ReactNode } from 'react'
 import { Ban, Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, TriangleAlert } from 'lucide-react'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
-import type { InitiativeType, Item, Tag } from '@/domain/types'
+import type { InitiativeCategory, Item, Tag } from '@/domain/types'
 import { cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_COLOR, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { isTypeIconKey, typeIconKey } from '@/domain/typeIcons'
@@ -174,8 +174,8 @@ export function UnownedBadge({ why }: { why: string }) {
  * status and priority marks on the right. The name wraps rather than truncating, and a card with
  * no type and no right-hand marks draws no header at all.
  *
- * An initiative's kind, an external dependency card's type or kind and a regular card's type all
- * use this one shape; `role` is only the accessible prefix and title. A blocked card gives up the
+ * An initiative's category, an external dependency card's type or category and a regular card's type
+ * all use this one shape; `role` is only the accessible prefix and title. A blocked card gives up the
  * type palette for the blocked rose one: solid-rose-700 cap, rose-100 strip and rose-800 icon and
  * label ink, while keeping the type's glyph and name so its identity is still read. A selected
  * card keeps its cap in the selection frame's indigo without adding a marker to the strip.
@@ -194,7 +194,7 @@ export function CardHeader({
   label?: string
   color?: string
   icon?: string
-  role?: 'Type' | 'Kind'
+  role?: 'Type' | 'Category'
   right?: ReactNode
   blocked?: boolean
   /** The card is the current single selection; its cap takes the frame's indigo. */
@@ -206,7 +206,7 @@ export function CardHeader({
   if (!label && !right) return null
   const tokens = label && color ? cardTypeColors(color) : null
   const blockedTint = Boolean(tokens && blocked)
-  const iconKey = typeIconKey(icon, role === 'Kind' ? 'initiative' : 'card')
+  const iconKey = typeIconKey(icon, role === 'Category' ? 'initiative' : 'card')
   return (
     <div {...attrs} data-card-header>
       {tokens && (
@@ -275,6 +275,11 @@ export function CardHeader({
   )
 }
 
+/** An initiative's category header band. */
+export function CategoryBand({ category }: { category: InitiativeCategory }) {
+  return <CardHeader label={category.name} color={category.color} icon={category.icon} role="Category" />
+}
+
 /**
  * A Compact row's type accent: the 4px saturated cap on the left edge plus the soft-tinted
  * section that carries the type's coloured icon. It matches the Soft Tint + Cap header in a
@@ -337,9 +342,6 @@ export function CompactBlockedAccent({ attrs }: { attrs?: Record<string, string>
   )
 }
 
-export function KindBand({ kind }: { kind: InitiativeType }) {
-  return <CardHeader label={kind.name} color={kind.color} icon={kind.icon} role="Kind" />
-}
 
 /**
  * An item's tags, on the card face.

@@ -9,8 +9,8 @@ import { cardsIn, dropAtEnd, openBoard, openOverviewDetails } from './support'
  * teammate's move as exactly one new row — one that opens the card where it lives.
  */
 
-async function openFirstBacklogCard(page: Page): Promise<{ id: string; title: string }> {
-  const [id] = await cardsIn(page, 'Backlog')
+async function openFirstCommittedCard(page: Page): Promise<{ id: string; title: string }> {
+  const [id] = await cardsIn(page, 'Committed')
   await page.locator(`[data-card-id="${id}"]`).click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
@@ -23,7 +23,7 @@ const closeDrawer = (page: Page) => page.getByRole('button', { name: 'Close' }).
 test('a teammate’s watched move is one inbox row, but the reader’s own move is not', async ({ page }) => {
   await bePerson(page, 'Maya Blake')
   await openBoard(page)
-  const { id, title } = await openFirstBacklogCard(page)
+  const { id, title } = await openFirstCommittedCard(page)
 
   // The drawer's bell is the watch. It is not a write to the card, so it is offered to a Viewer too.
   await page.getByRole('button', { name: 'Watch this item' }).click()

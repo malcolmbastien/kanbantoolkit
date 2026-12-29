@@ -80,7 +80,7 @@ test('the board search takes the slash key and opens a result with the keyboard'
 
 test('a card is moved to another lane with the keyboard alone, and it is announced', async ({ page }) => {
   await openBoard(page)
-  const cards = await cardsIn(page, 'Backlog')
+  const cards = await cardsIn(page, 'Committed')
   const moving = cards[0]
 
   // Into the menu the way the keyboard does: Shift+F10 on a focused card.
@@ -95,20 +95,20 @@ test('a card is moved to another lane with the keyboard alone, and it is announc
   const flyout = page.locator('[data-card-flyout]')
   await expect(flyout).toBeVisible()
 
-  // Several flows, several Not Starteds: this moves it in the board's own flow.
-  const destination = flyout.getByRole('group', { name: 'Cards' }).getByRole('button', { name: /Not Started/ })
+  // Several flows, several columns: this moves it in the board's own flow.
+  const destination = flyout.getByRole('group', { name: 'Cards' }).getByRole('button', { name: /In Progress \/ Dev/ })
   await destination.focus()
   await page.keyboard.press('Enter')
 
   // The card is in the new cell, and the app said so rather than leaving it to be discovered.
   await expect(page.locator(`[data-workflow="cards"] [data-lane-id] [data-card-id="${moving}"]`)).toHaveCount(1)
-  await expect(lane(page, 'Not Started').locator(`[data-card-id="${moving}"]`)).toBeVisible()
+  await expect(lane(page, 'Dev').locator(`[data-card-id="${moving}"]`)).toBeVisible()
   await expect(page.locator('[data-announcer]')).toContainText(/moved to/i)
 })
 
 test('a pointer drag is announced too, so the two ways in agree', async ({ page }) => {
   await openBoard(page)
-  const [card] = await cardsIn(page, 'Backlog')
+  const [card] = await cardsIn(page, 'Committed')
   const title = await page.locator(`[data-card-id="${card}"]`).getAttribute('data-card-title')
 
   const box = (await laneRegion(page, 'Done').boundingBox())!

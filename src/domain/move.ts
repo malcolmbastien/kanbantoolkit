@@ -158,8 +158,10 @@ export function movedEntry(
   const fromStage = fromLaneId ? effectiveStage(lanes, fromLaneId) : undefined
   const toStage = effectiveStage(lanes, toLaneId)
   // The destination's kind, stamped beside its stage: the kind is editable later, and flow
-  // readings of this interval must not change when a lane is re-marked.
-  const toLaneKind = effectiveLaneKind(lanes, toLaneId)
+  // readings of this interval must not change when a lane is re-marked. Only cards flows carry
+  // the mark; discovery and initiatives moves leave it off.
+  const toFlowKind = flowOfLane(toLaneId)?.kind
+  const toLaneKind = !flows || toFlowKind === 'cards' ? effectiveLaneKind(lanes, toLaneId) : undefined
   return {
     id: context.id(),
     at: context.at,
@@ -170,7 +172,7 @@ export function movedEntry(
     toLaneId,
     ...(fromStage ? { fromStage } : {}),
     ...(toStage ? { toStage } : {}),
-    toLaneKind,
+    ...(toLaneKind ? { toLaneKind } : {}),
     ...(context.by ? { by: context.by } : {}),
   }
 }
@@ -218,10 +220,11 @@ function placeAt(
 export function moveCard(slice: MoveSlice, input: MoveInput, context: MoveContext): MoveOutcome {
   const lane = slice.lanes.find((l) => l.id === input.laneId)
   if (!lane) return { kind: 'refused', refusal: { code: 'not_found', message: 'no such lane' } }
-  if (kindOf(slice.flows, lane.flowId) !== 'cards') {
+  const targetKind = kindOf(slice.flows, lane.flowId)
+  if (targetKind !== 'cards' && targetKind !== 'discovery') {
     return {
       kind: 'refused',
-      refusal: { code: 'wrong_workflow', message: 'cards live in a cards flow; that cell is for initiatives' },
+      refusal: { code: 'wrong_workflow', message: 'cards live in a cards flow or a discovery flow; that cell is for initiatives' },
     }
   }
 
@@ -229,6 +232,25 @@ export function moveCard(slice: MoveSlice, input: MoveInput, context: MoveContex
   if (!item) return { kind: 'refused', refusal: { code: 'not_found', message: 'no such item' } }
 
   const existing = slice.placements.find((p) => p.itemId === input.itemId && p.boardId === input.boardId)
+  const sourceLane = existing ? slice.lanes.find((l) => l.id === existing.laneId) : undefined
+  const sourceKind = sourceLane ? kindOf(slice.flows, sourceLane.flowId) : undefined
+  if (existing && sourceLane && existing.laneId !== lane.id) {
+    if (sourceKind === 'initiatives') {
+      return { kind: 'refused', refusal: { code: 'wrong_workflow', message: 'an initiative is arranged in the initiatives flow' } }
+    }
+    if (sourceKind === 'cards' && targetKind === 'discovery') {
+      return {
+        kind: 'refused',
+        refusal: { code: 'wrong_workflow', message: 'committed work cannot return to discovery' },
+      }
+    }
+    if (sourceKind === 'discovery' && targetKind === 'cards') {
+      return {
+        kind: 'refused',
+        refusal: { code: 'wrong_workflow', message: 'commit an option from Ready to commit to enter a delivery flow' },
+      }
+    }
+  }
   const board = slice.boards.find((b) => b.id === input.boardId)
 
   if (existing && existing.laneId === input.laneId) {

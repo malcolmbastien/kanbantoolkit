@@ -348,7 +348,7 @@ test('a saved view keeps the Search text alongside the property filters', async 
   await expect(view.locator('[data-search-row="st-signup-rebuild"]')).toHaveCount(0)
 
   // The same saved set restores its text and property filter in the drawer.
-  await page.getByRole('button', { name: 'Board', exact: true }).click()
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
   await page.locator('[data-filters-toggle]').click()
   const drawer = page.locator('[data-filters-panel]')
   await drawer
@@ -521,7 +521,7 @@ test('the Search filter options wear their card, initiative, priority and tag st
   await expect(tagOptions.getByRole('option', { name: optionName('customer-facing') }).locator('[data-tag-swatch]')).toBeVisible()
   await tagOptions.getByRole('option', { name: optionName('security') }).click()
 
-  // Initiatives carry their kind, falling back to the Initiative type's default rocket icon.
+  // Initiatives carry their category, falling back to the Initiative type's default rocket icon.
   await filters.getByRole('button', { name: 'Filter by initiative' }).click()
   const initiativeOptions = page.getByRole('listbox', { name: 'Initiative filter options' })
   const signup = initiativeOptions.getByRole('option', { name: optionName('Signup redesign') })
@@ -531,7 +531,6 @@ test('the Search filter options wear their card, initiative, priority and tag st
   await signup.click()
   await expect(filters).toContainText('Filters active')
 
-  // A kind defined on a portfolio board replaces the fallback with the kind's own colour.
   await page.goto('/app?board=b-portfolio&view=search')
   const portfolioFilters = page.locator('#board-search-filters')
   await portfolioFilters.getByRole('button', { name: 'Filter by initiative' }).click()
@@ -731,7 +730,7 @@ test('navigating between board views clears active filters and the Search query'
   await input.fill('signup')
   await pickFilter(page, 'type', 'Bug')
   await expect(searchFilters).toContainText('Filters active')
-  await page.getByRole('button', { name: 'Board', exact: true }).click()
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
   await expect(view).toHaveCount(0)
   await page.locator('[data-filters-toggle]').click()
   const panel = page.locator('[data-filters-panel]')
@@ -752,7 +751,7 @@ test('navigating between board views clears active filters and the Search query'
   await expect(searchFilters).toContainText('No filters')
 
   // Returning to Board after another section is clean as well.
-  await page.getByRole('button', { name: 'Board', exact: true }).click()
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
   await page.locator('[data-filters-toggle]').click()
   const drawerAgain = page.locator('[data-filters-panel]')
   await expect(drawerAgain.locator('[data-filter-active-bar]')).toHaveCount(0)

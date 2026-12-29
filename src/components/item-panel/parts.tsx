@@ -138,6 +138,7 @@ export function BoardTarget({ name, away }: { name?: string; away: boolean }) {
 export function stageCount(progress: HierarchyProgress, stage: Stage): number {
   if (stage === 'backlog') return progress.backlog
   if (stage === 'notStarted') return progress.notStarted
+  if (stage === 'committed') return progress.committed
   if (stage === 'inProgress') return progress.inProgress
   return progress.done
 }

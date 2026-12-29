@@ -29,7 +29,7 @@ const TABLES = [
   'placements',
   'lanes',
   'board_flows',
-  'board_initiative_types',
+  'board_initiative_categories',
   'board_tags',
   'boards',
   'items',
@@ -40,7 +40,7 @@ const TABLES = [
   'periods',
   'template_lanes',
   'template_flows',
-  'template_initiative_types',
+  'template_initiative_categories',
   'board_templates',
   'people',
   'issue_types',
@@ -87,15 +87,15 @@ const CHILD_DELETE: Record<string, string> = {
   workspace: 'DELETE FROM workspace WHERE id = ?1',
   item_checklist: 'DELETE FROM item_checklist WHERE item_id IN (SELECT id FROM items WHERE workspace_id = ?1)',
   item_log: 'DELETE FROM item_log WHERE item_id IN (SELECT id FROM items WHERE workspace_id = ?1)',
-  board_initiative_types:
-    'DELETE FROM board_initiative_types WHERE board_id IN (SELECT id FROM boards WHERE workspace_id = ?1)',
+  board_initiative_categories:
+    'DELETE FROM board_initiative_categories WHERE board_id IN (SELECT id FROM boards WHERE workspace_id = ?1)',
   board_tags: 'DELETE FROM board_tags WHERE board_id IN (SELECT id FROM boards WHERE workspace_id = ?1)',
   template_lanes:
     'DELETE FROM template_lanes WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)',
   template_flows:
     'DELETE FROM template_flows WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)',
-  template_initiative_types:
-    'DELETE FROM template_initiative_types WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)',
+  template_initiative_categories:
+    'DELETE FROM template_initiative_categories WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)',
 }
 
 const value = <T>(input: T | undefined | null): T | null => input ?? null
@@ -138,7 +138,7 @@ function itemRow(item: Item): Row {
     description: value(item.description),
     type_id: item.typeId,
     created_by_id: value(item.createdById),
-    initiative_type_id: value(item.initiativeTypeId),
+    initiative_category_id: value(item.initiativeCategoryId),
     tag_ids: json(item.tagIds),
     assignees: json(item.assignees),
     criteria_checks: json(item.criteriaChecks),
@@ -435,6 +435,16 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
       default_card_type_id: value(template.defaultCardTypeId),
       wip_enforcement: value(template.wipEnforcement),
     }, workspaceId)
+    for (const [position, category] of (template.initiativeCategories ?? []).entries()) {
+      add(statements, 'template_initiative_categories', {
+        template_id: template.id,
+        id: category.id,
+        name: category.name,
+        color: category.color,
+        icon: value(isTypeIconKey(category.icon) ? category.icon : undefined),
+        position,
+      }, workspaceId)
+    }
     for (const flow of template.flows ?? []) {
       add(statements, 'template_flows', {
         template_id: template.id,
@@ -459,16 +469,6 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
         wip_limit: value(lane.wipLimit),
         description: value(lane.description),
         kind: value(lane.kind),
-      }, workspaceId)
-    }
-    for (const [position, kind] of (template.initiativeTypes ?? []).entries()) {
-      add(statements, 'template_initiative_types', {
-        template_id: template.id,
-        id: kind.id,
-        name: kind.name,
-        color: kind.color,
-        icon: value(isTypeIconKey(kind.icon) ? kind.icon : undefined),
-        position,
       }, workspaceId)
     }
   }
@@ -524,7 +524,7 @@ export async function writeVocabulary(
     // Children before parents, and only this workspace's rows.
     { sql: 'DELETE FROM template_lanes WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)', params: [workspaceId] },
     { sql: 'DELETE FROM template_flows WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)', params: [workspaceId] },
-    { sql: 'DELETE FROM template_initiative_types WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)', params: [workspaceId] },
+    { sql: 'DELETE FROM template_initiative_categories WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)', params: [workspaceId] },
     { sql: 'DELETE FROM board_templates WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM issue_types WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM objectives WHERE workspace_id = ?1', params: [workspaceId] },
@@ -567,13 +567,13 @@ export async function writeWorkspace(
       wip_enforcement: value(board.wipEnforcement),
       position: index,
     }, workspaceId)
-    for (const [position, kind] of (board.initiativeTypes ?? []).entries()) {
-      add(statements, 'board_initiative_types', {
+    for (const [position, category] of (board.initiativeCategories ?? []).entries()) {
+      add(statements, 'board_initiative_categories', {
         board_id: board.id,
-        id: kind.id,
-        name: kind.name,
-        color: kind.color,
-        icon: value(isTypeIconKey(kind.icon) ? kind.icon : undefined),
+        id: category.id,
+        name: category.name,
+        color: category.color,
+        icon: value(isTypeIconKey(category.icon) ? category.icon : undefined),
         position,
       }, workspaceId)
     }

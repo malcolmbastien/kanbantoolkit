@@ -1,4 +1,4 @@
-import { STAGE_LABELS } from './lanes'
+import { DELIVERY_STAGES, isDiscoveryStage, STAGE_LABELS } from './lanes'
 import type { IssueType, Stage, User } from './types'
 
 /**
@@ -109,7 +109,7 @@ export interface ImportPlan {
   warnings: string[]
 }
 
-const STAGES: Stage[] = ['backlog', 'notStarted', 'inProgress', 'done']
+const STAGES: Stage[] = DELIVERY_STAGES
 
 /**
  * What a list or status name probably means, before anybody corrects it.
@@ -121,8 +121,8 @@ export function inferStage(name: string): Stage {
   const value = name.trim().toLowerCase()
   if (/(done|closed|resolved|complete|released|shipped|merged)/.test(value)) return 'done'
   if (/(progress|doing|active|review|qa|testing|development|building|started)/.test(value)) return 'inProgress'
-  if (/(to do|todo|not started|ready|planned|selected|next|open|new)/.test(value)) return 'notStarted'
-  return 'backlog'
+  // Imported boards carry delivery flows only, so unstarted source lists land in Committed.
+  return 'committed'
 }
 
 /** A timestamp from the several shapes the two exports use, or undefined rather than a guess. */
@@ -617,13 +617,15 @@ export function planImport(
   options: { types: IssueType[]; users: User[]; defaultTypeId: string; includeArchived?: boolean; boardName?: string },
 ): ImportPlan {
   const warnings = [...parsed.warnings]
+  const normalise = (stage: Stage): Stage =>
+    stage === 'backlog' || stage === 'notStarted' || isDiscoveryStage(stage) ? 'committed' : stage
   const stageOf = new Map<string, Stage>()
-  for (const list of parsed.lists) stageOf.set(list.key, mapping.listStages[list.key] ?? inferStage(list.name))
+  for (const list of parsed.lists) stageOf.set(list.key, normalise(mapping.listStages[list.key] ?? inferStage(list.name)))
 
   const byStage = new Map<Stage, ParsedList[]>()
   for (const stage of STAGES) byStage.set(stage, [])
   for (const list of parsed.lists) {
-    const stage = stageOf.get(list.key) ?? 'backlog'
+    const stage = stageOf.get(list.key) ?? 'committed'
     byStage.get(stage)!.push(list)
   }
 
@@ -703,7 +705,7 @@ export function planImport(
   const included = parsed.cards.filter((card) => options.includeArchived === true || !card.archived)
   const cards: PlanCard[] = []
   for (const card of included) {
-    const stage = stageOf.get(card.listKey) ?? 'backlog'
+    const stage = stageOf.get(card.listKey) ?? 'committed'
     const laneKey = laneOfList.get(card.listKey) ?? `stage:${stage}`
     const createdAt = card.createdAt ?? card.lastActivity ?? Date.now()
     let resolvedAt = card.resolvedAt

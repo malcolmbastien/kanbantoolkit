@@ -96,7 +96,6 @@ function TeamFlowView({ boardId }: { boardId: string }) {
   const [customShare, setCustomShare] = useState(false)
   const [dayDraft, setDayDraft] = useState<string | null>(null)
   const [cycleWeekFocus, setCycleWeekFocus] = useState<number | null>(null)
-  const [includeBacklog, setIncludeBacklog] = useState(false)
   const [byDate, setByDate] = useState(() => new Date(Date.now() + 8 * 7 * DAY_MS).toISOString().slice(0, 10))
   const [atLeast, setAtLeast] = useState('')
   const flowWindow = useStore((s) => s.flowWindow)
@@ -255,10 +254,7 @@ function TeamFlowView({ boardId }: { boardId: string }) {
 
   const serviceSample = serviceBasis === 'lead' ? leadTimes(deliveredRecords) : cycleTimes(deliveredRecords)
   const sle = serviceLevelOf(serviceSample, serviceShare)
-  const openCommitted = openScope(records, now, false)
-  // What the shared scope control would add: the cards still in play *because* they are in Backlog.
-  const backlogCards = Math.max(0, openScope(records, now, true) - openCommitted)
-  const remaining = openScope(records, now, includeBacklog)
+  const remaining = openScope(records, now, false)
   const scopeName = `${selectedFlow ? `the ${selectedFlow.name} flow` : 'all flows'}${
     selectedType ? ` (${selectedType.name} only)` : ''
   }`
@@ -357,7 +353,7 @@ function TeamFlowView({ boardId }: { boardId: string }) {
                 note={`p85 ${days(summary.lead.p85)} · p95 ${days(summary.lead.p95)} · ${summary.lead.n} cards${
                   summary.lead.n > 0 && summary.lead.n < MIN_SAMPLE ? ' · thin sample' : ''
                 }`}
-                hint="Committed to done — the wait in Backlog is not counted. p85 and p95 are the tail: that share finished within this long."
+                hint="Committed to done — time before commitment is not counted. p85 and p95 are the tail: that share finished within this long."
               />
               <Stat
                 label="Cycle time"
@@ -375,53 +371,6 @@ function TeamFlowView({ boardId }: { boardId: string }) {
               />
             </div>
           </div>
-
-          {/* Backlog health, apart from the delivery figures above: how much waits, and how
-              old the waiting has grown. Its three readings share one row and one baseline so a
-              long card title stays in its own column instead of pushing the ages around. It never
-              enters lead, cycle, throughput or efficiency. */}
-          {summary.backlog.n > 0 && (
-            <section
-              data-backlog-health
-              aria-label="Backlog health"
-              className="mx-4 mt-3 flex flex-col gap-x-6 gap-y-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2.5 sm:flex-row sm:items-center"
-            >
-              <div className="shrink-0 text-micro font-bold uppercase tracking-wide text-amber-800 sm:w-32">
-                Backlog health
-              </div>
-              <dl className="grid min-w-0 flex-1 grid-cols-3 gap-x-5">
-                <div data-backlog-metric="waiting" className="min-w-0">
-                  <dt className="text-micro uppercase tracking-wide text-amber-800">Waiting</dt>
-                  <dd className="text-title font-semibold leading-tight tabular-nums text-slate-900">
-                    {summary.backlog.n}
-                  </dd>
-                  <dd className="text-micro leading-tight text-slate-600">
-                    {summary.backlog.n === 1 ? 'card' : 'cards'}
-                  </dd>
-                </div>
-                <div data-backlog-metric="median-age" className="min-w-0">
-                  <dt className="text-micro uppercase tracking-wide text-amber-800">Median age</dt>
-                  <dd className="text-title font-semibold leading-tight tabular-nums text-slate-900">
-                    {days(summary.backlog.medianDays)}
-                  </dd>
-                </div>
-                <div data-backlog-metric="oldest" className="min-w-0">
-                  <dt className="text-micro uppercase tracking-wide text-amber-800">Oldest</dt>
-                  <dd className="text-title font-semibold leading-tight tabular-nums text-slate-900">
-                    {days(summary.backlog.oldest?.days)}
-                  </dd>
-                  {summary.backlog.oldest && (
-                    <dd
-                      className="truncate text-micro leading-tight text-slate-600"
-                      title={summary.backlog.oldest.title}
-                    >
-                      {summary.backlog.oldest.title}
-                    </dd>
-                  )}
-                </div>
-              </dl>
-            </section>
-          )}
 
           {/* The reading is part of the place: both controls write the URL, so a quarter of one
               flow can be sent to somebody rather than described over a call. */}
@@ -497,11 +446,11 @@ function TeamFlowView({ boardId }: { boardId: string }) {
                   </div>
                   <div>
                     <dt className="font-semibold text-slate-800">Committed</dt>
-                    <dd>The first time it leaves Backlog. A card made into a committed column counts from its creation.</dd>
+                    <dd>The first time it enters a delivery flow's Committed stage. Discovery time is not counted.</dd>
                   </div>
                   <div>
                     <dt className="font-semibold text-slate-800">Lead time</dt>
-                    <dd>Committed → Done. The wait in Backlog is not counted; it is read as backlog health.</dd>
+                    <dd>Committed → Done. Time before commitment, including discovery, is not counted.</dd>
                   </div>
                   <div>
                     <dt className="font-semibold text-slate-800">Cycle time</dt>
@@ -788,28 +737,11 @@ function TeamFlowView({ boardId }: { boardId: string }) {
                     </div>
                     <InfoTip label="About forecast scope">
                       <p>
-                        Both questions count the cards still in play in {scopeName}, excluding Backlog. Ticking
-                        Backlog moves both answers and leaves the service level alone.
+                        Both questions count the cards still in play in {scopeName}, excluding discovery
+                        work and cards not yet committed.
                       </p>
                     </InfoTip>
                   </div>
-                  <label className="flex shrink-0 items-center gap-1.5 text-meta text-slate-700 pointer-coarse:min-h-11">
-                    <input
-                      type="checkbox"
-                      checked={includeBacklog}
-                      disabled={backlogCards === 0}
-                      onChange={(event) => setIncludeBacklog(event.target.checked)}
-                      title={
-                        backlogCards === 0
-                          ? 'Nothing is in Backlog to add.'
-                          : `Count the ${backlogCards} uncommitted card${backlogCards === 1 ? '' : 's'} in Backlog in both questions`
-                      }
-                      className="accent-indigo-600 disabled:opacity-40"
-                    />
-                    {backlogCards === 0
-                      ? 'No cards in Backlog'
-                      : `Include ${backlogCards} card${backlogCards === 1 ? '' : 's'} in Backlog`}
-                  </label>
                 </div>
 
                 <section data-forecast className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">

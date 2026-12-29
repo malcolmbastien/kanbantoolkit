@@ -42,15 +42,26 @@ const at = (id: string) => placements.find((p) => p.itemId === id)!
 const stageOf = (id: string) => effectiveStage(lanes, at(id).laneId)
 
 describe('the demo dataset', () => {
-  it('is built on the boards the app ships, four typed columns and all', () => {
+  it('is built on the boards the app ships, with delivery stages and a discovery flow where offered', () => {
     const shared = demoWorkspace()
     expect(seed.boards.map((b) => b.id)).toEqual(shared.boards.map((b) => b.id))
     expect(seed.boards).toHaveLength(6)
     for (const board of seed.boards) {
       const cards = topLevelLanes(lanes, flow(seed.flows, board.id, 'cards'))
       const init = topLevelLanes(lanes, flow(seed.flows, board.id, 'initiatives'))
-      expect(cards.map((c) => c.stage), board.name).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
-      expect(init.map((c) => c.stage), board.name).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+      expect(cards.map((c) => c.stage), board.name).toEqual(['committed', 'inProgress', 'done'])
+      expect(init.map((c) => c.stage), board.name).toEqual(['committed', 'inProgress', 'done'])
+      const discovery = seed.flows.find((f) => f.boardId === board.id && f.kind === 'discovery')
+      if (board.band === 'portfolio') {
+        expect(discovery, board.name).toBeUndefined()
+      } else {
+        expect(discovery, board.name).toBeDefined()
+        expect(topLevelLanes(lanes, discovery!.id).map((c) => c.stage), board.name).toEqual([
+          'ideas',
+          'explore',
+          'readyToCommit',
+        ])
+      }
     }
   })
 
@@ -74,7 +85,7 @@ describe('the demo dataset', () => {
       // A card's own log ends where it sits, and its arrival stamp is that same moment.
       const moves = (card.log ?? []).filter((e) => e.kind === 'moved')
       const stage = stageOf(card.id) as Stage
-      expect(moves.at(-1)?.toStage ?? 'backlog', card.title).toBe(stage)
+      expect(moves.at(-1)?.toStage ?? 'ideas', card.title).toBe(stage)
       if (moves.length > 0) expect(placement.laneEnteredAt, card.title).toBe(moves.at(-1)!.at)
       // Resolved exactly when it is done; filed away only once it was delivered.
       expect(Boolean(card.resolvedAt), card.title).toBe(stage === 'done')
@@ -163,7 +174,7 @@ describe('the demo dataset', () => {
     // Blocked work, including one nobody has picked up.
     const blocked = cards.filter((c) => c.blocked)
     expect(blocked.length).toBeGreaterThanOrEqual(2)
-    expect(blocked.some((c) => stageOf(c.id) === 'backlog')).toBe(true)
+    expect(blocked.some((c) => stageOf(c.id) === 'ideas')).toBe(true)
 
     // An initiative with nothing under it, and one whose only work was delivered.
     expect(initiatives.filter((i) => descendants(i.id, graph).length === 0).map((i) => i.id)).toEqual(['init-data-quality'])
@@ -183,26 +194,22 @@ describe('the demo dataset', () => {
     // A column over its limit: the demo's WIP limits are meant to bite.
     const over = lanes.filter((l) => l.wipLimit !== undefined && laneCardCount(lanes, placements, l.id) > l.wipLimit!)
     expect(over.length).toBeGreaterThan(0)
-    expect(childrenOf(lanes, topLevelLanes(lanes, flow(seed.flows, 'b-atlas'))[2].id).map((l) => l.name)).toEqual(['Dev', 'Test'])
+    const atlasProgress = topLevelLanes(lanes, flow(seed.flows, 'b-atlas')).find((l) => l.stage === 'inProgress')!
+    expect(childrenOf(lanes, atlasProgress.id).map((l) => l.name)).toEqual(['Dev', 'Test'])
   })
 
-  it('labels initiatives with the board’s own kinds, and leaves the team boards plain', () => {
-    const kinds = (boardId: string) => boards.find((b) => b.id === boardId)!.initiativeTypes ?? []
-    // A portfolio defines no kinds: it holds no initiatives of its own to label.
-    expect(kinds('b-strategy')).toEqual([])
-    expect(kinds('b-portfolio').map((k) => k.name)).toEqual(['Workstream', 'Enabler'])
-    // A team board has none, which is what "None is the only option" looks like.
-    expect(kinds('b-atlas')).toEqual([])
-
-    // A kind belongs to the board that owns the outcome, so the demo never labels an initiative
-    // with another board's vocabulary — and no kind is called None.
+  it('labels initiatives with the board’s own categories, and leaves the team boards plain', () => {
+    const categories = (boardId: string) => boards.find((b) => b.id === boardId)!.initiativeCategories ?? []
+    expect(categories('b-strategy')).toEqual([])
+    expect(categories('b-portfolio').map((c) => c.name)).toEqual(['Workstream', 'Enabler'])
+    expect(categories('b-atlas')).toEqual([])
     for (const init of initiatives) {
       const board = boards.find((b) => b.id === at(init.id).boardId)!
-      if (!init.initiativeTypeId) continue
-      expect(board.initiativeTypes?.some((k) => k.id === init.initiativeTypeId), init.title).toBe(true)
+      if (!init.initiativeCategoryId) continue
+      expect(board.initiativeCategories?.some((c) => c.id === init.initiativeCategoryId), init.title).toBe(true)
     }
-    expect(initiatives.filter((i) => i.initiativeTypeId).length).toBeGreaterThanOrEqual(3)
-    expect(boards.flatMap((b) => b.initiativeTypes ?? []).every((k) => !/^none$/i.test(k.name))).toBe(true)
+    expect(initiatives.filter((i) => i.initiativeCategoryId).length).toBeGreaterThanOrEqual(3)
+    expect(boards.flatMap((b) => b.initiativeCategories ?? []).every((c) => !/^none$/i.test(c.name))).toBe(true)
   })
 
   it('tags its work with the board’s own labels, on cards and initiatives alike', () => {
@@ -266,14 +273,6 @@ describe('the demo dataset', () => {
       expect(forecastInitiativesWhen(2, delivered, now).ok, boardId).toBe(true)
       expect(forecastInitiativeCapacity(delivered, now, now + 3 * PLANNING_PERIOD_MS, { planned: 2 }).ok, boardId).toBe(true)
     }
-    // The growth value stream's history carries both kinds, so the kind filter has a reading.
-    const portfolio = planningRecords(
-      planningInitiatives(graph, 'b-portfolio', seed.issueTypes),
-      graph,
-      'b-portfolio',
-      moves,
-    )
-    expect(new Set(portfolio.filter((r) => r.delivered).map((r) => r.kindId)).size).toBe(2)
   })
 
   it('gives Team Atlas a weekly delivery history the forecast can read on first visit', () => {

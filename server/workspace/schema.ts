@@ -184,8 +184,8 @@ export const WORKSPACE_SCHEMA = 1
  * 66 adds `rate_windows`: the per-credential minute windows that survive a restart. A database
  * without it would silently reset every token's budget on each open, so it is refused at the door.
  *
- * 67 adds `icon` to board and template initiative kinds: a kind's optional icon is part of its
- * stored label, and a database without the column would refuse every design or vocabulary write.
+ * 67 adds `icon` to board and template initiative categories: an entry's optional icon is part of
+ * its stored label, and a database without the column would refuse every design or vocabulary write.
  *
  * 68 adds `boards.linked_workflows`: a coordination board links specific workflows (a board and
  * flow pair) rather than whole boards. A database without it would drop workflow links on every
@@ -196,5 +196,13 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 70 drops `objectives.status`: an objective has no lifecycle status of its own; its period says
  * when it is committed.
+ *
+ * 71 gives every Team and Program board its discovery flow, moves old Backlog work into it and
+ * changes delivery stages to Committed / In progress / Done. A database without it would still
+ * hold Backlog delivery columns and Not Started stages that this code no longer reads.
+ *
+ * 72 renames initiative kinds to initiative categories: the board and template kind tables and
+ * `items.initiative_type_id` become the category tables and `items.initiative_category_id`, so
+ * existing rows survive the rename.
  */
-export const REQUIRED_SCHEMA = 70
+export const REQUIRED_SCHEMA = 72

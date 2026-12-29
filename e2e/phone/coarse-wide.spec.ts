@@ -26,7 +26,7 @@ async function openAtlas(page: Page, url = board()): Promise<void> {
   await page.waitForLoadState('networkidle')
 }
 
-/** Hold the first Backlog card still and let go: on a wide layout its menu opens as a popover. */
+/** Hold the first Committed card still and let go: on a wide layout its menu opens as a popover. */
 async function holdForMenu(page: Page): Promise<void> {
   const card = page.locator('[data-card-id]:not([data-card-initiative])').first()
   await card.scrollIntoViewIfNeeded()
@@ -108,7 +108,7 @@ for (const size of [
   test(`the card menu of a card low on the screen stays in the window at ${size.width} × ${size.height}`, async ({ page }) => {
     await page.setViewportSize(size)
     await openAtlas(page)
-    // Bring a Backlog card of the cards flow to the lower part of the screen, then hold it.
+    // Bring a Committed card of the cards flow to the lower part of the screen, then hold it.
     const card = page.locator('section[data-flow-name="Cards"] [data-card-id]:not([data-card-initiative])').first()
     await card.evaluate((el) => {
       const scroller = el.closest<HTMLElement>('[data-board-scroll]')!

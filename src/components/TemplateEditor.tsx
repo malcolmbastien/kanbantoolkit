@@ -34,7 +34,7 @@ import { STAGE_ACCENT } from '@/lib/colors'
 import { cn, uid } from '@/lib/utils'
 import { useStore } from '@/store'
 import { useDialogFocus } from '@/lib/useDialogFocus'
-import type { BoardTemplate, InitiativeType, TemplateLane } from '@/domain/types'
+import type { BoardTemplate, InitiativeCategory, TemplateLane } from '@/domain/types'
 import { VocabularySaveError } from './VocabularySaveError'
 import { VocabularyAppearancePicker } from './AppearancePicker'
 import { VocabularyMark } from './TypeIcon'
@@ -78,12 +78,12 @@ export function TemplateEditor({
   // The draft a click on Save should keep, even when the commit came from a field's blur in the
   // same gesture (a name edited and then saved without pressing Enter).
   const draftRef = useRef(draft)
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [newCategoryColor, setNewCategoryColor] = useState('#0ea5e9')
+  const [newCategoryIcon, setNewCategoryIcon] = useState<string | undefined>(undefined)
   const [newTypeName, setNewTypeName] = useState('')
   const [newTypeColor, setNewTypeColor] = useState('#8b5cf6')
   const [newTypeIcon, setNewTypeIcon] = useState<string | undefined>(undefined)
-  const [newKindName, setNewKindName] = useState('')
-  const [newKindColor, setNewKindColor] = useState('#0ea5e9')
-  const [newKindIcon, setNewKindIcon] = useState<string | undefined>(undefined)
   const dialogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export function TemplateEditor({
   const shown = editing ? draft : template
   const orderedFlows = templateFlowsInOrder(shown)
   const cardsInOrder = orderedFlows.filter((flow) => flow.kind === 'cards')
-  const kinds = shown.initiativeTypes ?? []
+  const categories = shown.initiativeCategories ?? []
 
   const beginEdit = () => {
     setDraft(template)
@@ -193,23 +193,23 @@ export function TemplateEditor({
 
   const types = cardTypes(issueTypes)
 
-  const setKinds = (next: InitiativeType[]) =>
-    setDraft((d) => ({ ...d, initiativeTypes: next.length > 0 ? next : undefined }))
+  const setCategories = (next: InitiativeCategory[]) =>
+    setDraft((d) => ({ ...d, initiativeCategories: next.length > 0 ? next : undefined }))
 
-  const addKind = () => {
-    const name = newKindName.trim()
+  const addCategory = () => {
+    const name = newCategoryName.trim()
     if (!name || /^none$/i.test(name)) return
-    setKinds([...kinds, { id: uid(), name, color: newKindColor, ...(newKindIcon ? { icon: newKindIcon } : {}) }])
-    setNewKindName('')
-    setNewKindIcon(undefined)
+    setCategories([...categories, { id: uid(), name, color: newCategoryColor, ...(newCategoryIcon ? { icon: newCategoryIcon } : {}) }])
+    setNewCategoryName('')
+    setNewCategoryIcon(undefined)
   }
 
-  const updateKind = (id: string, p: Partial<InitiativeType>) => {
+  const updateCategory = (id: string, p: Partial<InitiativeCategory>) => {
     if (p.name !== undefined && /^none$/i.test(p.name.trim())) return
-    setKinds(kinds.map((kind) => (kind.id === id ? { ...kind, ...p } : kind)))
+    setCategories(categories.map((category) => (category.id === id ? { ...category, ...p } : category)))
   }
 
-  const removeKind = (id: string) => setKinds(kinds.filter((kind) => kind.id !== id))
+  const removeCategory = (id: string) => setCategories(categories.filter((category) => category.id !== id))
 
   /** Define a brand-new type for the workspace, as Board settings does. */
   const addType = () => {
@@ -417,33 +417,33 @@ export function TemplateEditor({
               )}
             </dd>
 
-            <dt className={dt}>Initiative kinds</dt>
+            <dt className={dt}>Initiative categories</dt>
             <dd className="max-w-md space-y-1">
               {editing ? (
                 <>
-                  {kinds.length === 0 && <p className="text-meta text-slate-600">No kinds of your own yet.</p>}
-                  {kinds.map((kind) => (
-                    <div key={kind.id} className="flex items-center gap-1.5">
+                  {categories.length === 0 && <p className="text-meta text-slate-600">No categories of your own yet.</p>}
+                  {categories.map((category) => (
+                    <div key={category.id} className="flex items-center gap-1.5">
                       <VocabularyAppearancePicker
-                        color={kind.color}
-                        icon={kind.icon}
+                        color={category.color}
+                        icon={category.icon}
                         fallback="initiative"
-                        label={`${kind.name} kind`}
-                        onChangeColor={(color) => updateKind(kind.id, { color })}
-                        onChangeIcon={(icon) => updateKind(kind.id, { icon })}
+                        label={`${category.name} category`}
+                        onChangeColor={(color) => updateCategory(category.id, { color })}
+                        onChangeIcon={(icon) => updateCategory(category.id, { icon })}
                         size="sm"
                       />
                       <InlineEdit
-                        value={kind.name}
-                        onSave={(name) => name.trim() && updateKind(kind.id, { name: name.trim() })}
-                        ariaLabel={`${kind.name} name`}
-                        title="Rename this kind"
+                        value={category.name}
+                        onSave={(name) => name.trim() && updateCategory(category.id, { name: name.trim() })}
+                        ariaLabel={`${category.name} name`}
+                        title="Rename this category"
                         className="min-w-0 flex-1 rounded px-1 py-0.5 text-left text-meta font-medium text-slate-800 transition hover:bg-slate-100"
                         inputClassName="min-w-0 flex-1 rounded border border-indigo-300 px-1 py-0.5 text-meta font-medium text-slate-800 outline-none"
                       />
                       <button
-                        onClick={() => removeKind(kind.id)}
-                        title={`Remove ${kind.name}`}
+                        onClick={() => removeCategory(category.id)}
+                        title={`Remove ${category.name}`}
                         className="shrink-0 rounded p-0.5 text-slate-600 transition hover:text-rose-600"
                       >
                         <Trash2 size={12} />
@@ -452,45 +452,45 @@ export function TemplateEditor({
                   ))}
                   <div className="flex items-center gap-1 pt-0.5">
                     <VocabularyAppearancePicker
-                      color={newKindColor}
-                      icon={newKindIcon}
+                      color={newCategoryColor}
+                      icon={newCategoryIcon}
                       fallback="initiative"
-                      label="New kind"
-                      onChangeColor={setNewKindColor}
-                      onChangeIcon={setNewKindIcon}
+                      label="New category"
+                      onChangeColor={setNewCategoryColor}
+                      onChangeIcon={setNewCategoryIcon}
                       size="sm"
                     />
                     <input
-                      value={newKindName}
-                      onChange={(e) => setNewKindName(e.target.value)}
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') addKind()
+                        if (e.key === 'Enter') addCategory()
                       }}
-                      placeholder="Define a new initiative kind…"
-                      aria-label="New initiative kind name"
+                      placeholder="Define a new initiative category…"
+                      aria-label="New initiative category name"
                       className="min-w-0 flex-1 rounded border border-slate-200 px-1.5 py-0.5 text-meta outline-none focus:border-indigo-300"
                     />
                     <button
-                      disabled={!newKindName.trim()}
-                      onClick={addKind}
+                      disabled={!newCategoryName.trim()}
+                      onClick={addCategory}
                       className="flex shrink-0 items-center gap-1 rounded bg-solid-slate-800 px-2 py-0.5 text-meta font-medium text-white disabled:opacity-40"
-                      title="Create this kind on the template"
+                      title="Create this category on the template"
                     >
-                      <Plus size={11} /> Add kind
+                      <Plus size={11} /> Add category
                     </button>
                   </div>
                 </>
-              ) : kinds.length === 0 ? (
-                <span className="text-slate-600">No initiative kinds</span>
+              ) : categories.length === 0 ? (
+                <span className="text-slate-600">No initiative categories</span>
               ) : (
                 <div className="flex flex-wrap gap-1">
-                  {kinds.map((kind) => (
+                  {categories.map((category) => (
                     <span
-                      key={kind.id}
+                      key={category.id}
                       className="inline-flex items-center gap-1 rounded border border-slate-200 bg-surface px-1.5 py-px text-micro text-slate-700"
                     >
-                      <VocabularyMark icon={kind.icon} fallback="initiative" color={kind.color} size={11} dotClassName="h-2 w-2" />
-                      {kind.name}
+                      <VocabularyMark icon={category.icon} fallback="initiative" color={category.color} size={11} dotClassName="h-2 w-2" />
+                      {category.name}
                     </span>
                   ))}
                 </div>

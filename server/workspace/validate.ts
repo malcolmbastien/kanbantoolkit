@@ -13,7 +13,7 @@ import type {
   ChecklistEntry,
   CriterionCheck,
   Edge,
-  InitiativeType,
+  InitiativeCategory,
   Item,
   ItemLink,
   ItemLogEntry,
@@ -41,7 +41,7 @@ const LIMITS = { id: 100, title: 300, description: 20_000, text: 2_000, list: 20
 const PRIORITIES = new Set(['urgent', 'high', 'medium', 'low'])
 /** An ISO day, and nothing else: the shape a due date is stored and compared in. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const STAGES = new Set<Stage>(['backlog', 'notStarted', 'inProgress', 'done'])
+const STAGES = new Set<Stage>(['backlog', 'notStarted', 'inProgress', 'done', 'ideas', 'explore', 'readyToCommit', 'committed'])
 const KINDS = new Set<ItemLogKind>([
   'created',
   'moved',
@@ -190,8 +190,8 @@ export function parseItem(input: unknown): Item | null {
   if (description !== undefined) item.description = description
   const createdById = text(raw.createdById, LIMITS.id)
   if (createdById !== undefined) item.createdById = createdById
-  const initiativeTypeId = text(raw.initiativeTypeId, LIMITS.id)
-  if (initiativeTypeId !== undefined) item.initiativeTypeId = initiativeTypeId
+  const initiativeCategoryId = text(raw.initiativeCategoryId, LIMITS.id)
+  if (initiativeCategoryId !== undefined) item.initiativeCategoryId = initiativeCategoryId
   const tagIds = strings(raw.tagIds)
   if (tagIds !== undefined) item.tagIds = tagIds
   const assignees = strings(raw.assignees)
@@ -293,6 +293,7 @@ export function parseWorkspace(input: unknown): Workspace | null {
     if (!isTypeIconKey(next.icon)) delete next.icon
     return next
   })
+  if (flows.some((flow) => flow.kind !== 'cards' && flow.kind !== 'initiatives' && flow.kind !== 'discovery')) return null
   if (lanes.length > 0 && flows.length === 0) return null
 
   return {
@@ -388,7 +389,8 @@ const parseTemplate = (raw: Record<string, unknown>): BoardTemplate | null => {
     const flow = value as Record<string, unknown>
     const key = requiredText(flow.key, LIMITS.id)
     const flowName = requiredText(flow.name, LIMITS.title)
-    // The two flows a board has: the team's cards and the organisation's initiatives.
+    // Templates describe delivery flows only: a team's cards and the organisation's initiatives.
+    // The discovery flow is board infrastructure and never part of a template.
     if (!key || !flowName || (flow.kind !== 'cards' && flow.kind !== 'initiatives')) return null
     flows.push({
       key,
@@ -431,24 +433,24 @@ const parseTemplate = (raw: Record<string, unknown>): BoardTemplate | null => {
   if (laneKeys.size !== lanes.length) return null
   if (lanes.some((l) => l.parentKey !== null && !laneKeys.has(l.parentKey))) return null
 
-  // A template's initiative kinds are a board's own labels, carried with the design. None is the
-  // absence of a kind, so it is not an entry here — the same rule a board's own list keeps.
-  const initiativeTypes: InitiativeType[] = []
-  if (raw.initiativeTypes !== undefined) {
-    if (!Array.isArray(raw.initiativeTypes) || raw.initiativeTypes.length > 100) return null
+  // A template's initiative categories are a board's own labels, carried with the design. None is
+  // the absence of a category, so it is not an entry here — the same rule a board's own list keeps.
+  const initiativeCategories: InitiativeCategory[] = []
+  if (raw.initiativeCategories !== undefined) {
+    if (!Array.isArray(raw.initiativeCategories) || raw.initiativeCategories.length > 100) return null
     const seen = new Set<string>()
-    for (const value of raw.initiativeTypes) {
+    for (const value of raw.initiativeCategories) {
       if (!value || typeof value !== 'object') return null
-      const kind = value as Record<string, unknown>
-      const kindId = requiredText(kind.id, LIMITS.id)
-      const kindName = requiredText(kind.name, LIMITS.title)
-      if (!kindId || !kindName || seen.has(kindId) || /^none$/i.test(kindName)) return null
-      seen.add(kindId)
-      initiativeTypes.push({
-        id: kindId,
-        name: kindName,
-        color: text(kind.color, 20) || '#64748b',
-        ...(isTypeIconKey(kind.icon) ? { icon: kind.icon } : {}),
+      const category = value as Record<string, unknown>
+      const categoryId = requiredText(category.id, LIMITS.id)
+      const categoryName = requiredText(category.name, LIMITS.title)
+      if (!categoryId || !categoryName || seen.has(categoryId) || /^none$/i.test(categoryName)) return null
+      seen.add(categoryId)
+      initiativeCategories.push({
+        id: categoryId,
+        name: categoryName,
+        color: text(category.color, 20) || '#64748b',
+        ...(isTypeIconKey(category.icon) ? { icon: category.icon } : {}),
       })
     }
   }
@@ -459,7 +461,7 @@ const parseTemplate = (raw: Record<string, unknown>): BoardTemplate | null => {
     band,
     flows,
     lanes,
-    ...(initiativeTypes.length ? { initiativeTypes } : {}),
+    ...(initiativeCategories.length ? { initiativeCategories } : {}),
     ...(requiredText(raw.defaultCardTypeId, LIMITS.id) ? { defaultCardTypeId: requiredText(raw.defaultCardTypeId, LIMITS.id) } : {}),
     ...(raw.wipEnforcement === 'justify' || raw.wipEnforcement === 'block' || raw.wipEnforcement === 'visualize'
       ? { wipEnforcement: raw.wipEnforcement }
@@ -533,13 +535,13 @@ export function canonicalTemplate(template: BoardTemplate): BoardTemplate {
         ...(l.kind ? { kind: l.kind } : {}),
       }))
       .sort((a, b) => a.key.localeCompare(b.key)),
-    ...(template.initiativeTypes?.length
+    ...(template.initiativeCategories?.length
       ? {
-          initiativeTypes: template.initiativeTypes.map((kind) => ({
-            id: kind.id,
-            name: kind.name,
-            color: kind.color,
-            ...(isTypeIconKey(kind.icon) ? { icon: kind.icon } : {}),
+          initiativeCategories: template.initiativeCategories.map((category) => ({
+            id: category.id,
+            name: category.name,
+            color: category.color,
+            ...(isTypeIconKey(category.icon) ? { icon: category.icon } : {}),
           })),
         }
       : {}),

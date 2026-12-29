@@ -132,15 +132,15 @@ test('a Trello board is imported as one board and opens with its cards', async (
   await expect(dialog.locator('[data-import-preview]')).toContainText('3 cards')
   // The stage mapping wears the board's own stage colour, not a grey native select.
   const stage = dialog.getByRole('button', { name: 'Stage for To Do' })
-  await expect(stage).toContainText('Not Started')
+  await expect(stage).toContainText('Committed')
   await expect(stage.locator('span').first()).toHaveClass(/bg-blue-100/)
   await stage.click()
   // The menu is portalled out of the dialog so its scroll cannot clip it.
-  for (const name of ['Backlog', 'Not Started', 'In Progress', 'Done']) {
+  for (const name of ['Committed', 'In Progress', 'Done']) {
     await expect(page.getByRole('option', { name })).toBeVisible()
   }
-  await page.getByRole('option', { name: 'Not Started' }).click()
-  await expect(stage).toContainText('Not Started')
+  await page.getByRole('option', { name: 'Committed' }).click()
+  await expect(stage).toContainText('Committed')
   // An existing account is associated by name; a name with no account defaults to None, and the
   // import never offers to create one.
   await expect(dialog.getByLabel('Person for Riley Kim')).toHaveValue('u-rk')

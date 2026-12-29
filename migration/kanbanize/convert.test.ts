@@ -61,11 +61,11 @@ describe('convert', () => {
     expect(workspace.items.some((i) => i.typeId === NONE_TYPE_ID)).toBe(true)
   })
 
-  it('takes the items and placements of the links step, and the kinds the cards step added', () => {
+  it('takes the items and placements of the links step, and the categories the cards step added', () => {
     const { workspace } = run()
     // Related links are dropped and reported, never written: the field does not exist here.
     expect('relatedIds' in workspace.items.find((i) => i.id === 'kz-card-101')!).toBe(false)
-    expect(workspace.boards[0]!.initiativeTypes?.length).toBeGreaterThan(0)
+    expect(workspace.boards[0]!.initiativeCategories?.length).toBeGreaterThan(0)
   })
 
   it('has exactly one initiatives flow per board and a place for every card', () => {

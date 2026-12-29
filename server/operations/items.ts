@@ -5,9 +5,11 @@
  */
 
 import { canDepend, decompositionParent, rollupOf } from '../../src/domain/derive'
-import { boardCardTypeId, boardTags, canRetype, canServeObjective, canSetParent, defaultDropLane, isInitiativeItem } from '../../src/domain/board'
+import { boardCardTypeId, boardTags, canRetype, canServeObjective, canSetParent, defaultDropLane, isInitiativeItem, NONE_TYPE_ID } from '../../src/domain/board'
 import { moveCard, moveInitiative } from '../../src/domain/move'
 import { promoteToInitiative } from '../../src/domain/promote'
+import { commitOption } from '../../src/domain/commit'
+import { placementsInOrder } from '../../src/domain/lanes'
 import { kindOf } from '../../src/domain/flows'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { isIsoDay, targetWindowReversed } from '../../src/domain/dates'
@@ -36,13 +38,13 @@ export interface ItemFilters {
   blocked?: boolean
   /** `YYYY-MM-DD`: only items promised for that day or earlier. Items with no due date are left out. */
   dueBefore?: string
-  /** One or more of `backlog`, `notStarted`, `inProgress`, `done` — the stage the cell inherits. */
+  /** One or more delivery or discovery stages — the stage the cell inherits. */
   stage?: string
   limit?: unknown
   cursor?: string
 }
 
-const STAGES = ['backlog', 'notStarted', 'inProgress', 'done'] as const
+const STAGES = ['ideas', 'explore', 'readyToCommit', 'committed', 'inProgress', 'done', 'backlog', 'notStarted'] as const
 
 function parseStages(value: string | undefined): Op<string[]> {
   if (value === undefined || value.trim() === '') return ok([])
@@ -271,13 +273,6 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
   const id = typeof body.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.id) ? body.id : newId()
   if (state.items.some((i) => i.id === id)) return no(409, 'conflict', 'an item with that id already exists')
 
-  const initiativeType = state.issueTypes.find((t) => t.name === 'Initiative')?.id
-  const typeId = typeof body.typeId === 'string' ? body.typeId : boardCardTypeId(board, state.issueTypes)
-  if (!typeId || !state.issueTypes.some((t) => t.id === typeId)) {
-    return no(422, 'invalid', '`typeId` must be an issue type on this instance', { field: 'typeId' })
-  }
-  const initiative = typeId === initiativeType
-
   const laneParam = typeof body.laneId === 'string' ? body.laneId : undefined
   const lane = laneParam
     ? state.lanes.find((l) => l.id === laneParam && l.boardId === board.id)
@@ -285,13 +280,27 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
   if (!lane) {
     return no(422, 'invalid', laneParam ? 'that lane is not on this board' : 'this board has no cell to put a card in', { field: 'laneId' })
   }
-  if (kindOf(state.flows, lane.flowId) !== (initiative ? 'initiatives' : 'cards')) {
+  const laneKind = kindOf(state.flows, lane.flowId)
+
+  const initiativeType = state.issueTypes.find((t) => t.name === 'Initiative')?.id
+  // A discovery option defaults to None; a delivery card keeps the board's default card type.
+  const typeId =
+    typeof body.typeId === 'string'
+      ? body.typeId
+      : laneKind === 'discovery'
+        ? NONE_TYPE_ID
+        : boardCardTypeId(board, state.issueTypes)
+  if (!typeId || !state.issueTypes.some((t) => t.id === typeId)) {
+    return no(422, 'invalid', '`typeId` must be an issue type on this instance', { field: 'typeId' })
+  }
+  const initiative = typeId === initiativeType
+  if (laneKind !== (initiative ? 'initiatives' : laneKind === 'discovery' ? 'discovery' : 'cards')) {
     return no(
       422,
       'wrong_workflow',
       initiative
         ? 'an initiative is placed in the initiatives workflow, not in a card lane'
-        : 'a card is placed in the cards workflow, not in an initiatives cell',
+        : 'a card is placed in a cards or discovery flow, not in an initiatives cell',
     )
   }
 
@@ -959,6 +968,125 @@ export async function moveItem(caller: OpCaller, boardId: string, itemId: string
     placement: { boardId, laneId: outcome.placement.laneId, rank: outcome.placement.rank ?? 0 },
     ...(outcome.justified ? { justified: true, reason: intent.reason } : {}),
     ...(outcome.positionOnly ? { positionOnly: true } : {}),
+  })
+}
+
+export interface CommitInputBody {
+  targetFlowId?: unknown
+  reason?: unknown
+  baseRev?: unknown
+}
+
+export async function commitItem(caller: OpCaller, boardId: string, itemId: string, body: CommitInputBody, key?: string) {
+  const fingerprint = key ? await requestFingerprint('item.commit', { boardId, itemId, body }) : undefined
+  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const current = state.items.find((item) => item.id === itemId)
+  if (!current) return no(404, 'not_found', 'no such item')
+  if (!state.boards.some((board) => board.id === boardId)) return no(404, 'not_found', 'no such board')
+  if (key) {
+    const applied = await appliedItemOf(caller.db, key)
+    if (applied) {
+      if (applied.fingerprint !== fingerprint || applied.itemId !== itemId) {
+        return no(409, 'idempotency_conflict', 'this idempotency key was used for a different request')
+      }
+      const existing = await readItem(caller.db, itemId, caller.workspaceId)
+      if (existing) {
+        return ok({
+          item: compactItem(existing, state.placements.find((placement) => placement.itemId === itemId && placement.boardId === boardId)),
+          replayed: true,
+        })
+      }
+    }
+  }
+  const held = await heldFromAgent(caller, itemId)
+  if (held) return held
+  if (typeof body.baseRev === 'number' && (current.rev ?? 0) !== body.baseRev) {
+    return no(409, 'stale', 'this card has moved past the revision the commitment was based on', { item: compactItem(current) })
+  }
+  const placementBefore = state.placements.find((placement) => placement.itemId === itemId && placement.boardId === boardId)
+  const now = Date.now()
+  const outcome = commitOption(
+    state,
+    {
+      itemId,
+      boardId,
+      ...(typeof body.targetFlowId === 'string' ? { targetFlowId: body.targetFlowId } : {}),
+      ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+    },
+    {
+      at: now,
+      by: caller.user.id,
+      ...(caller.tokenName ? { via: caller.tokenName } : {}),
+      id: () => newId(),
+    },
+  )
+  if (outcome.kind === 'refused') {
+    return no(
+      outcome.refusal.code === 'not_found' ? 404 : 422,
+      outcome.refusal.code,
+      outcome.refusal.message,
+      'details' in outcome.refusal ? (outcome.refusal.details as Record<string, unknown>) : undefined,
+    )
+  }
+  if (outcome.kind === 'held') {
+    return no(422, 'reason_required', outcome.message, {
+      laneId: outcome.laneId,
+      laneName: outcome.laneName,
+      limit: outcome.limit,
+    })
+  }
+  const stored: Item = { ...outcome.item, rev: (current.rev ?? 0) + 1, updatedAt: now }
+  // Keep both lanes' ranks dense, exactly as the app's own commit action does.
+  const replaced = state.placements.map((placement) =>
+    placement.id === outcome.placement.id ? outcome.placement : placement,
+  )
+  const rankById = new Map<string, number>()
+  for (const laneId of new Set([outcome.fromLaneId, outcome.toLaneId])) {
+    placementsInOrder(
+      replaced.filter((placement) => placement.laneId === laneId),
+      laneId,
+    ).forEach((placement, index) => rankById.set(placement.id, index))
+  }
+  const original = new Map(state.placements.map((placement) => [placement.id, placement]))
+  const changedPlacements = replaced
+    .map((placement) => (rankById.has(placement.id) ? { ...placement, rank: rankById.get(placement.id)! } : placement))
+    .filter((placement) => {
+      const before = original.get(placement.id)
+      return (
+        !before ||
+        before.laneId !== placement.laneId ||
+        before.laneEnteredAt !== placement.laneEnteredAt ||
+        (before.rank ?? 0) !== (placement.rank ?? 0)
+      )
+    })
+  const landed = changedPlacements.find((placement) => placement.id === outcome.placement.id) ?? outcome.placement
+  const applied = await writeItemAndPlacements(caller.db, stored, changedPlacements, caller.workspaceId, {
+    baseRev: typeof body.baseRev === 'number' ? body.baseRev : (current.rev ?? 0),
+    ...(key && fingerprint ? { key, fingerprint } : {}),
+    audit: auditWrite(caller, 'item.commit', itemId, {
+      boardId,
+      from: placementBefore?.laneId,
+      to: outcome.toLaneId,
+      flowId: outcome.targetFlow.id,
+    }),
+    extra: boardActivityWrites(caller, 'card.updated', itemId, [boardId]),
+  })
+  if (!applied) {
+    const latest = await readItem(caller.db, itemId, caller.workspaceId)
+    return no(409, 'stale', 'this card has moved past the revision the commitment was based on', latest ? { item: compactItem(latest) } : undefined)
+  }
+  await emitItemChange(
+    caller.db,
+    caller.workspaceId,
+    current,
+    stored,
+    { items: state.items, edges: state.edges, links: state.links, placements: state.placements, lanes: state.lanes },
+    caller.user.id,
+  )
+  return ok({
+    item: compactItem(stored, landed),
+    placement: { boardId, laneId: landed.laneId, flowId: outcome.targetFlow.id, rank: landed.rank ?? 0 },
+    targetFlowId: outcome.targetFlow.id,
   })
 }
 

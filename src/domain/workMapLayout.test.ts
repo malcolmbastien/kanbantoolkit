@@ -77,7 +77,10 @@ describe('layoutWorkMap', () => {
     expect(empty.height).toBeGreaterThan(0)
     const unassigned = layoutWorkMap(map(['one', 'two'], []))
     expect(Object.keys(unassigned.nodes)).toHaveLength(2)
-    expect(unassigned.nodes['work:two'].y).toBeGreaterThan(unassigned.nodes['work:one'].y)
+    expect([unassigned.nodes['work:one'].x, unassigned.nodes['work:one'].y]).not.toEqual([
+      unassigned.nodes['work:two'].x,
+      unassigned.nodes['work:two'].y,
+    ])
   })
 
   it('lays out disconnected components deterministically, bounded and without overlaps', () => {
@@ -118,6 +121,53 @@ describe('layoutWorkMap', () => {
       personNodeId: 'person:ds',
     })
     expect(path).not.toBe('')
+  })
+
+  it('keeps disconnected clusters compact instead of stretching the canvas', () => {
+    // Team Nova after discovery options are excluded: three disconnected clusters (one pair, one
+    // four-node component, one three-node component). Clearing a crossing must not push them far
+    // apart into a tall empty canvas.
+    const graph = map(
+      ['identity', 'audit', 'lakehouse', 'observability', 'data-quality'],
+      [
+        ['jt', ['identity']],
+        ['ds', ['identity', 'lakehouse']],
+        ['lm', ['audit', 'data-quality']],
+        ['rk', ['observability']],
+      ],
+    )
+    const laid = layoutWorkMap(graph)
+    expect(workMapLayoutMetrics(laid, graph.edges)).toEqual({
+      nodeOverlaps: 0,
+      edgeCrossings: 0,
+      blockedEdges: 0,
+    })
+    expect(laid.width).toBeLessThan(1000)
+    expect(laid.height).toBeLessThan(1000)
+  })
+
+  it('clears the crossing when an unassigned initiative joins Team Nova’s clusters', () => {
+    // Team Nova with an empty "New initiative" is four disconnected components. The crossing
+    // between Lena–Audit and Diego–Identity cannot be cleared by moving one card: the whole
+    // Audit/Lena/Data-quality cluster has to move clear of the Identity cluster.
+    const graph = map(
+      ['identity', 'audit', 'lakehouse', 'observability', 'data-quality', 'new'],
+      [
+        ['jt', ['identity']],
+        ['ds', ['identity', 'lakehouse']],
+        ['lm', ['audit', 'data-quality']],
+        ['rk', ['observability']],
+      ],
+    )
+    const laid = layoutWorkMap(graph)
+    expect(workMapLayoutMetrics(laid, graph.edges)).toEqual({
+      nodeOverlaps: 0,
+      edgeCrossings: 0,
+      blockedEdges: 0,
+    })
+    expect(laid.width).toBeLessThan(1000)
+    expect(laid.height).toBeLessThan(1000)
+    expect(layoutWorkMap(graph)).toEqual(laid)
   })
 
   it('escapes a local trap to move a lightly connected card clear of another edge', () => {

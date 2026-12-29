@@ -23,7 +23,7 @@ const ManagementBoard = lazy(() =>
 )
 import { NotFilteredBadge, WorkflowHeader } from './WorkflowHeader'
 import { FlowAppearancePicker } from './FlowAppearance'
-import { DEFAULT_INITIATIVE_KIND_ICON, flowIconKey } from '@/domain/typeIcons'
+import { DEFAULT_INITIATIVE_CATEGORY_ICON, flowIconKey } from '@/domain/typeIcons'
 import { isAggregating, isInitiativeItem } from '@/domain/board'
 import { boardDensityFor } from '@/domain/boardView'
 import { hasActiveFilters } from '@/domain/filters'
@@ -385,8 +385,8 @@ export function BoardView({
           </Suspense>
         )}
         {/* Initiatives workflow — this team's initiatives, by rollup. The strategic surface:
-            a tinted band of its own, so a reader knows which workflow they are looking at
-            before reading a single column. */}
+            its columns wear a slightly deeper stage tint on a team board, so a reader knows which
+            workflow they are looking at before reading a single column. */}
         {/* A flow's header sits close over its own columns and further from the flow above: the
             body carries 4px of its own, so the pair reads as one band. */}
         <section className="space-y-0.5">
@@ -396,7 +396,7 @@ export function BoardView({
             collapsed={initiativesCollapsed}
             onToggle={(button) => toggleWorkflow(initiativesKey, button)}
             color={initiativesBand ? flowColor(initiativesBand, board?.band ?? 'team') : FLOW_DEFAULT_COLORS.team}
-            icon={initiativesBand ? flowIconKey(initiativesBand) : DEFAULT_INITIATIVE_KIND_ICON}
+            icon={initiativesBand ? flowIconKey(initiativesBand) : DEFAULT_INITIATIVE_CATEGORY_ICON}
             mark={
               editMode && editable && initiativesBand ? (
                 initiativesRenameable ? null : <FlowAppearancePicker flow={initiativesBand} band={board?.band ?? 'team'} />
@@ -428,8 +428,8 @@ export function BoardView({
             }
           />
           {/* `variant` says this surface is the board's *own* initiatives flow — the one that owns
-              the board's kinds. Without it a team board's initiatives were read as somebody else's
-              band: a kind could be set and stored, and the card never grew the header that says so. */}
+              the board's categories. Without it a team board's initiatives were read as somebody else's
+              band: a category could be set and stored, and the card never grew the header that says so. */}
           {!initiativesCollapsed && <BoardSummary boardId={boardId} variant="initiatives" interactive={editable} />}
           </StripScope>
         </section>

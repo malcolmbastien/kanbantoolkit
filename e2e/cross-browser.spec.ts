@@ -41,15 +41,15 @@ test('a card moves between columns on a desktop engine', async ({ page, isMobile
 
   // Bring the cards row into the viewport before aiming: the initiatives band and the drawer's
   // surrounding layout make the row's vertical position engine-dependent.
-  const backlogLane = lane(page, 'Backlog')
+  const backlogLane = lane(page, 'Committed')
   await backlogLane.scrollIntoViewIfNeeded()
   await card.scrollIntoViewIfNeeded()
   const backlog = await backlogLane.boundingBox()
-  if (!backlog) throw new Error('The Backlog lane has no box to drop into.')
+  if (!backlog) throw new Error('The Committed lane has no box to drop into.')
 
   await dragCardTo(page, 'st-enterprise-sso', {
     x: backlog.x + 20,
     y: backlog.y + 40,
   })
-  await expect(lane(page, 'Backlog').locator('[data-card-id="st-enterprise-sso"]')).toBeVisible()
+  await expect(lane(page, 'Committed').locator('[data-card-id="st-enterprise-sso"]')).toBeVisible()
 })

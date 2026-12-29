@@ -40,9 +40,9 @@ export function useUrl() {
   const metricsTypeId = useStore((s) => s.metricsTypeId)
   const metricsServiceBasis = useStore((s) => s.metricsServiceBasis)
   const metricsServiceShare = useStore((s) => s.metricsServiceShare)
-  // The Planning view's reading: the four-week window and the initiative kind.
+  // The Planning view's reading: the four-week window and the initiative category.
   const planningWindow = useStore((s) => s.planningWindow)
-  const planningKindId = useStore((s) => s.planningKindId)
+  const planningCategoryId = useStore((s) => s.planningCategoryId)
   // The Timeline's reading, subscribed for the same reason: a change to it changes the place.
   const timelineScale = useStore((s) => s.timelineScale)
   const timelineFilters = useStore((s) => s.timelineFilters)
@@ -100,17 +100,18 @@ export function useUrl() {
   }, [])
 
   /**
-   * Apply the Planning view's window and kind from a place. A kind the board does not define is
-   * not a reading this link can give, so it falls back to every kind and the URL normalises.
+   * Apply the Planning view's window and category from a place. A category the board does not
+   * define is not a reading this link can give, so it falls back to every category and the URL
+   * normalises.
    */
   const applyPlanningReading = useCallback((place: Partial<Place>) => {
     if (place.view !== 'planning') return
     const s = useStore.getState()
     s.setPlanningWindow(place.planningWindow ?? DEFAULT_PLANNING_WINDOW)
-    const kindId = place.planningKindId
+    const categoryId = place.planningCategoryId
     const board = s.boards.find((candidate) => candidate.id === s.boardId)
-    const known = Boolean(kindId) && Boolean(board?.initiativeTypes?.some((kind) => kind.id === kindId))
-    s.setPlanningKind(known ? kindId! : null)
+    const known = Boolean(categoryId) && Boolean(board?.initiativeCategories?.some((c) => c.id === categoryId))
+    s.setPlanningCategory(known ? categoryId! : null)
   }, [])
 
   /**
@@ -140,7 +141,7 @@ export function useUrl() {
       ...(place.timelineStage ? { stage: place.timelineStage } : {}),
       ...(place.timelinePriority ? { priority: place.timelinePriority } : {}),
       ...(place.timelineTypeId ? { typeId: place.timelineTypeId } : {}),
-      ...(place.timelineKindId ? { kindId: place.timelineKindId } : {}),
+      ...(place.timelineCategoryId ? { categoryId: place.timelineCategoryId } : {}),
       ...(place.timelineTagId ? { tagId: place.timelineTagId } : {}),
       ...(place.timelineWarningsOnly ? { warningsOnly: true } : {}),
       ...(place.timelineHideDone ? { hideDone: true } : {}),
@@ -238,7 +239,7 @@ export function useUrl() {
       view: currentView,
       itemId: s.selectedItemId,
       ...(flow ? { range: s.flowWindow, flowId: s.metricsFlowId, typeId: s.metricsTypeId, serviceBasis: s.metricsServiceBasis, serviceShare: s.metricsServiceShare } : {}),
-      ...(currentView === 'planning' ? { planningWindow: s.planningWindow, planningKindId: s.planningKindId } : {}),
+      ...(currentView === 'planning' ? { planningWindow: s.planningWindow, planningCategoryId: s.planningCategoryId } : {}),
       ...(currentView === 'timeline'
         ? {
             scale: s.timelineScale,
@@ -250,7 +251,7 @@ export function useUrl() {
             ...(s.timelineFilters.stage ? { timelineStage: s.timelineFilters.stage } : {}),
             ...(s.timelineFilters.priority ? { timelinePriority: s.timelineFilters.priority } : {}),
             ...(s.timelineFilters.typeId ? { timelineTypeId: s.timelineFilters.typeId } : {}),
-            ...(s.timelineFilters.kindId ? { timelineKindId: s.timelineFilters.kindId } : {}),
+            ...(s.timelineFilters.categoryId ? { timelineCategoryId: s.timelineFilters.categoryId } : {}),
             ...(s.timelineFilters.tagId ? { timelineTagId: s.timelineFilters.tagId } : {}),
             ...(s.timelineFilters.warningsOnly ? { timelineWarningsOnly: true } : {}),
             ...(s.timelineFilters.hideDone ? { timelineHideDone: true } : {}),
@@ -279,7 +280,7 @@ export function useUrl() {
     const samePlace = before !== null && before.boardId === place.boardId && before.view === place.view
     if (wasFirst || samePlace) window.history.replaceState(null, '', query)
     else window.history.pushState(null, '', query)
-  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningKindId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
+  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningCategoryId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
 
   // ---- And back: the places the app has been ----
   useEffect(() => {

@@ -85,7 +85,12 @@ test('the board cannot be reached', async ({ page }) => {
       const box = card.getBoundingClientRect()
       // In view both ways: a flow pages its columns on a phone, so the next one is mostly off screen.
       const across = box.left >= view.left && box.left + 24 <= view.right
-      if (across && box.top > view.top + 8 && box.top + 24 < view.bottom) return { x: box.left + 12, y: box.top + 12 }
+      if (!(across && box.top > view.top + 8 && box.top + 24 < view.bottom)) continue
+      // A card partly under a sticky header or clipped at its column's edge is in the box but not
+      // what the finger would hit; tap a point that actually belongs to the card.
+      const x = box.left + 12
+      const y = box.top + 12
+      if (document.elementFromPoint(x, y)?.closest('[data-card-id]') === card) return { x, y }
     }
     return null
   })

@@ -2,7 +2,7 @@ import { STAGE_LABELS } from './lanes'
 import type { RollupBucket } from './derive'
 import type { TimelineEntry, TimelineGroupInput } from './timelineLayout'
 import type { Item } from './types'
-import { TIMELINE_NO_KIND, timelineFiltersActive, type TimelineFilters, type TimelineGrouping, type TimelineSort } from './timelineViewConfig'
+import { TIMELINE_NO_CATEGORY, timelineFiltersActive, type TimelineFilters, type TimelineGrouping, type TimelineSort } from './timelineViewConfig'
 
 export * from './timelineViewConfig'
 
@@ -14,9 +14,9 @@ export function timelineEntryMatches(entry: TimelineEntry, filters: TimelineFilt
   if (filters.priority && entry.priority !== filters.priority) return false
   if (filters.typeId && entry.itemKind === 'card' && entry.typeId !== filters.typeId) return false
   if (
-    filters.kindId &&
+    filters.categoryId &&
     entry.itemKind === 'initiative' &&
-    (entry.kindId ?? TIMELINE_NO_KIND) !== filters.kindId
+    (entry.categoryId ?? TIMELINE_NO_CATEGORY) !== filters.categoryId
   ) {
     return false
   }
@@ -50,7 +50,7 @@ export function filterTimelineGroups(groups: TimelineGroupInput[], filters: Time
   for (const group of groups) {
     const rootMatches = timelineEntryMatches(group.root, filters)
     const children = group.children.filter((child) => timelineEntryMatches(child, filters))
-    if (filters.kindId && !rootMatches) continue
+    if (filters.categoryId && !rootMatches) continue
     if (filters.typeId && !children.some((child) => child.itemKind === 'card')) continue
     if (!rootMatches && children.length === 0) continue
     out.push({ ...group, root: group.root, children })
@@ -74,7 +74,7 @@ export function decorateTimelineEntries(
       ...(item.assignees ? { assignees: item.assignees } : {}),
       ...(item.priority ? { priority: item.priority } : {}),
       ...(item.typeId ? { typeId: item.typeId } : {}),
-      ...(item.initiativeTypeId ? { kindId: item.initiativeTypeId } : {}),
+      ...(item.initiativeCategoryId ? { categoryId: item.initiativeCategoryId } : {}),
       ...(item.tagIds?.length ? { tagIds: item.tagIds } : {}),
       ...(warningCountOf ? { warningCount: warningCountOf(item) } : {}),
       ...(warningToneOf && warningToneOf(item) ? { warningTone: warningToneOf(item) } : {}),
@@ -94,7 +94,7 @@ export function timelineEntryCount(groups: TimelineGroupInput[]): number {
 
 
 const PRIORITY_RANK: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 }
-const STAGE_ORDER: RollupBucket[] = ['backlog', 'notStarted', 'inProgress', 'done']
+const STAGE_ORDER: RollupBucket[] = ['backlog', 'notStarted', 'committed', 'inProgress', 'done']
 
 const dateKey = (entry: TimelineEntry, sort: TimelineSort): string => {
   const dates = [entry.targetStartDate, entry.targetEndDate, entry.dueDate].filter(Boolean) as string[]
@@ -192,7 +192,7 @@ export function timelineGroupInputs(
       root: {
         id: `group:${grouping}:${key}`,
         title: bucket.label,
-        bucket: 'notStarted',
+        bucket: 'committed',
         depth: 0,
         itemKind: 'initiative',
         isGroup: true,
@@ -208,7 +208,7 @@ export interface TimelineFacetCounts {
   stage: Record<string, number>
   priority: Record<string, number>
   type: Record<string, number>
-  kind: Record<string, number>
+  category: Record<string, number>
   tag: Record<string, number>
 }
 
@@ -220,7 +220,7 @@ const entriesOf = (groups: TimelineGroupInput[]): TimelineEntry[] =>
  * The field named by `ignore` is cleared for its own counts, the same way a facet count reads.
  */
 export function timelineFacetCounts(groups: TimelineGroupInput[], filters: TimelineFilters): TimelineFacetCounts {
-  const out: TimelineFacetCounts = { board: {}, owner: {}, stage: {}, priority: {}, type: {}, kind: {}, tag: {} }
+  const out: TimelineFacetCounts = { board: {}, owner: {}, stage: {}, priority: {}, type: {}, category: {}, tag: {} }
   const all = entriesOf(groups)
   const bump = (bucket: Record<string, number>, key: string) => {
     bucket[key] = (bucket[key] ?? 0) + 1
@@ -234,7 +234,7 @@ export function timelineFacetCounts(groups: TimelineGroupInput[], filters: Timel
     if (matches({ stage: null })) bump(out.stage, entry.bucket)
     if (matches({ priority: null })) bump(out.priority, entry.priority ?? 'none')
     if (entry.itemKind === 'card' && matches({ typeId: null })) bump(out.type, entry.typeId ?? '')
-    if (entry.itemKind === 'initiative' && matches({ kindId: null })) bump(out.kind, entry.kindId ?? TIMELINE_NO_KIND)
+    if (entry.itemKind === 'initiative' && matches({ categoryId: null })) bump(out.category, entry.categoryId ?? TIMELINE_NO_CATEGORY)
     if (matches({ tagId: null })) {
       for (const tagId of new Set(entry.tagIds ?? [])) bump(out.tag, tagId)
     }

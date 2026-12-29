@@ -22,7 +22,7 @@ async function barriers(page: Page, { nestedInteractive = false } = {}) {
      * their menus and their buttons — which this rule reads as an interactive element inside one.
      * The alternative is to abandon the tree and leave the nesting unsaid, which is worse for the
      * person the role exists for, so the exception is made here, by name, on the board only. The
-     * lane's own label carries its full path ("Backlog / Dev — 2 cards"), so the structure is
+     * lane's own label carries its full path ("Committed / Dev — 2 cards"), so the structure is
      * still said in words.
      */
     builder.disableRules(['nested-interactive'])
@@ -55,7 +55,7 @@ test('the board has no barrier a machine can find', async ({ page }) => {
   await expect(card).toHaveAttribute('aria-roledescription', 'card')
   await expect(card).toHaveAttribute('aria-keyshortcuts', /Enter/)
   // The current view is a pressed state, not only a colour.
-  await expect(page.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Delivery', exact: true })).toHaveAttribute('aria-pressed', 'true')
   expect(await barriers(page, { nestedInteractive: true })).toEqual([])
 })
 
@@ -170,7 +170,7 @@ test('the initiative hierarchy has no barrier a machine can find', async ({ page
   await expect(panel.getByRole('heading', { name: 'Planned dates' })).toBeVisible()
   // The bar is decoration; the counts are in text. Progress below has no risk filter; the
   // whole direct child list follows.
-  await expect(panel.locator('[data-hierarchy-progress]')).toContainText('0 of 5 done')
+  await expect(panel.locator('[data-hierarchy-progress]')).toContainText('0 of 4 done')
   await expect(panel.locator('[data-hierarchy-flag]')).toHaveCount(0)
   await expect(panel.locator('[data-hierarchy-child]')).toHaveCount(5)
 

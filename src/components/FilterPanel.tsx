@@ -3,7 +3,7 @@ import { PANEL_LAYER, PanelClose, usePanelLayer } from './item-panel/parts'
 import { boardInitiatives, boardTags, cardTypes, initiativeTypeId, NONE_TYPE_ID, tagsOf } from '@/domain/board'
 import { peopleOf } from '@/domain/users'
 import { lineageOf, statusOf, type Graph } from '@/domain/derive'
-import { effectiveStage } from '@/domain/lanes'
+import { effectiveStage, isDeliveryWorkStage, isDiscoveryStage } from '@/domain/lanes'
 import { cardsFlows } from '@/domain/flows'
 import { ageDays, hasActiveFilters, initiativeScope, matchesFilters, sameSavedView, savedFiltersForBoard, snapshotOfSavedView, snapshotOfView, type SavedFilter } from '@/domain/filters'
 import { BOARD_DETAIL_LABEL, BOARD_DETAIL_LEVELS } from '@/domain/boardDetail'
@@ -43,6 +43,7 @@ const OPTION_CLS =
  */
 export function FilterPanel() {
   const boardId = useStore((s) => s.boardId)
+  const showDiscovery = useStore((s) => s.showDiscovery)
   const boards = useStore((s) => s.boards)
   const items = useStore((s) => s.items)
   const edges = useStore((s) => s.edges)
@@ -73,9 +74,13 @@ export function FilterPanel() {
   const types = cardTypes(issueTypes)
   const initiativeId = initiativeTypeId(issueTypes)
 
-  // The cards this board shows (same set the cards workflow renders).
+  const itemNoun = showDiscovery ? 'option' : 'card'
+  const itemNouns = showDiscovery ? 'options' : 'cards'
+  const inViewFlow = (stage: ReturnType<typeof effectiveStage>) =>
+    showDiscovery ? isDiscoveryStage(stage) : isDeliveryWorkStage(stage)
+  // The work this surface shows: the delivery cards, or the discovery options while on Discovery.
   const boardCards = placements
-    .filter((p) => p.boardId === boardId)
+    .filter((p) => p.boardId === boardId && inViewFlow(effectiveStage(lanes, p.laneId)))
     .map((p) => items.find((i) => i.id === p.itemId))
     .filter((i): i is Item => Boolean(i))
     .filter((i) => !i.archived && i.typeId !== initiativeId)
@@ -153,7 +158,7 @@ export function FilterPanel() {
   const activeSaved = filtersActive ? presets.find((s) => sameSavedView(s, filters, view)) : undefined
   const shareUrl = (saved?: SavedFilter) =>
     shareViewUrl(
-      { boardId, view: 'board' },
+      { boardId, view: showDiscovery ? 'discovery' : 'board' },
       saved ? snapshotOfSavedView(saved, view) : snapshotOfView(filters, view),
     )
 
@@ -162,16 +167,17 @@ export function FilterPanel() {
       ref={panelRef}
       data-filters-panel
       data-panel="filters"
-      aria-label="Card filters"
+      aria-label={showDiscovery ? 'Option filters' : 'Card filters'}
       {...layer}
       className={cn('flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[46]')}
     >
       <div data-panel-start tabIndex={-1} className="flex shrink-0 items-center gap-2 outline-none border-b border-slate-200 bg-surface px-4 py-3 handheld:py-1.5 handheld:pr-2">
         <div className="min-w-0 flex-1">
-          <h2 className="text-title font-semibold text-slate-800">Card filters</h2>
+          <h2 className="text-title font-semibold text-slate-800">{showDiscovery ? 'Option filters' : 'Card filters'}</h2>
           <div className="text-meta text-slate-600">
-            Narrow the cards workflow; initiatives and external work stay as context
-            {flowsHere.length > 1 ? ' — every cards flow' : ''}.
+            {showDiscovery
+              ? 'Narrow the options in the discovery flow; Delivery work stays as context.'
+              : `Narrow the cards workflow; initiatives and external work stay as context${flowsHere.length > 1 ? ' — every cards flow' : ''}.`}
           </div>
         </div>
         <PanelClose label="Close filters" onClick={toggleFilters} />
@@ -199,8 +205,8 @@ export function FilterPanel() {
             </p>
             <p data-filter-count className="mt-0.5 text-micro leading-snug text-indigo-700">
               {filterDisplay === 'dim'
-                ? `${matched} of ${boardCards.length} cards match · ${boardCards.length - matched} dimmed`
-                : `Showing ${matched} of ${boardCards.length} cards`}
+                ? `${matched} of ${boardCards.length} ${itemNouns} match · ${boardCards.length - matched} dimmed`
+                : `Showing ${matched} of ${boardCards.length} ${itemNouns}`}
             </p>
           </div>
           <button
@@ -237,10 +243,11 @@ export function FilterPanel() {
                 onClick={() => {
                   setFilterDisplay(display)
                   if (hasActiveFilters(filters)) {
+                    const count = boardCards.length - matched
                     announce(
                       display === 'dim'
-                        ? `${boardCards.length - matched} non-matching card${boardCards.length - matched === 1 ? '' : 's'} dimmed.`
-                        : `${boardCards.length - matched} non-matching card${boardCards.length - matched === 1 ? '' : 's'} hidden.`,
+                        ? `${count} non-matching ${count === 1 ? itemNoun : itemNouns} dimmed.`
+                        : `${count} non-matching ${count === 1 ? itemNoun : itemNouns} hidden.`,
                     )
                   }
                 }}

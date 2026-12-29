@@ -51,7 +51,7 @@ export interface CascadeResult {
   cycle: boolean
 }
 
-const unstarted = (bucket: RollupBucket): boolean => bucket === 'backlog' || bucket === 'notStarted'
+const unstarted = (bucket: RollupBucket): boolean => bucket === 'backlog' || bucket === 'notStarted' || bucket === 'committed'
 
 const shiftDates = (dates: ScheduleDates, days: number): ScheduleDates => ({
   ...dates,

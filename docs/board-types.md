@@ -6,11 +6,12 @@ made; it is fixed from then on, and the board settings name it without offering 
 | | Team | Program | Portfolio |
 | --- | --- | --- | --- |
 | **What it holds** | Its team's cards, and the initiatives they roll up into | Its own initiatives, plus a band for each linked workflow | Objectives and the initiatives mapped to them, wherever those live |
-| **What it shows** | Cards flows, the initiatives flow, dashboard, timeline, planning, flow metrics, archive | The initiatives flow and bands of linked workflows — a team's initiatives or cards flow, another program's initiatives flow; dashboard, timeline, planning, flow overview | A strategy map: objectives, key results, coverage gaps |
+| **What it shows** | Discovery and Delivery views; cards flows, the initiatives flow, dashboard, timeline, planning, flow metrics, archive | The initiatives flow and bands of linked workflows — a team's initiatives or cards flow, another program's initiatives flow; dashboard, timeline, planning, flow overview | A strategy map: objectives, key results, coverage gaps |
 | **Cards** | Yes — a card belongs to a team board | No cards flow of its own; a linked team cards flow is editable there | No cards flow |
 | **Flow metrics** | Yes — cards delivery | Yes — linked workflow overview | Not offered |
 | **Initiative planning** | Yes | Yes | Not offered |
 | **Work map** | Yes | Not offered | Not offered |
+| **Discovery flow** | One board-owned flow (Ideas / Explore / Ready to commit) | One board-owned flow (Ideas / Explore / Ready to commit) | None |
 | **Used for** | Doing the work | Coordinating teams and rolling work up | Deciding and communicating what the work is for |
 
 A program can link a specific workflow: a team board's initiatives flow or any of its cards flows,
@@ -21,8 +22,12 @@ and mix the levels, so long as it stays **acyclic** — a board cannot end up be
 
 ## Team boards
 
-The working board. It carries the team's own **cards flows** — one or more sets of the four typed
-columns — and the **initiatives flow** the cards roll up into.
+The working board. It carries the team's own **cards flows** — one or more sets of the three
+delivery columns — the **initiatives flow** the cards roll up into, and one board-owned
+**discovery flow** (Ideas, Explore, Ready to commit). The Discovery view works that flow; the
+Delivery view shows only delivery. Options reuse the workspace card types and commit from Ready to
+commit into one of this board's delivery flows through the card menu's nested **Commit to** menu or
+the drawer's **Commit…** action.
 
 An initiative on the same board is the outcome the work belongs to, and its progress is computed from
 the cards below it. The **Work map** reads those live initiatives and the people on their cards,
@@ -32,7 +37,8 @@ work instead and has no Work map of its own.
 ## Program boards
 
 A coordination board; the app's label for this level is **Program**. A program board has its own
-initiatives flow, which holds the outcomes the program owns, and a **band for each linked workflow**:
+discovery flow, its own initiatives flow (the only delivery destination for commitment), and a
+**band for each linked workflow**:
 a linked initiatives flow shows the initiatives from the team or program beneath it, and a linked
 cards flow shows that workflow's lanes and cards as an editable cards workflow. It carries no cards
 flow of its own: the work belongs to the team that does it.
@@ -50,16 +56,17 @@ On the **Dashboard**, the Initiatives table is the program's own tracked work; *
 reads the initiatives from the boards it links, names the board that carries each one, and opens that
 board when a row is chosen. In place of a cards-flow reading, **Linked work** summarises each linked
 board: its initiatives by derived status and how many are open. Choosing a card opens that board. An
-initiative row shows its board's **Kind** where one is set; the generic
+initiative row shows its board's **Category** where one is set; the generic
 **Initiative** type is not repeated.
 
 On **Planning**, a program board reads the delivery history and forecasts of its own initiatives,
 with the leaves below them followed wherever those leaves live on linked teams.
 
-On **Flow**, a program board compares the workflows it links at a high level. Each linked cards
-workflow shows in flight, delivered in the selected window, lead time, cycle time and flow
-efficiency. Each linked initiatives workflow shows open committed initiatives, Backlog, delivered
-in the window, delivery time and the oldest open initiative, using the Planning view's clocks.
+On **Flow**, a program board compares the delivery workflows it links at a high level. Each linked
+cards workflow shows in flight, delivered in the selected window, lead time, cycle time and flow
+efficiency. Each linked initiatives workflow shows open committed initiatives, delivered in the
+window, delivery time and the oldest open initiative, using the Planning view's clocks; discovery
+flows are ignored.
 A shared window (4 to 26 weeks, or all history) is in the URL; each workflow is read independently
 from its own board's recorded moves and nothing is summed across workflows. The program overview
 carries no detailed charts, forecast or CSV export.
@@ -73,7 +80,7 @@ descendant's start to its latest descendant's end; when the initiative has no da
 derived range is its bar. A due date is a rose diamond on the row, separate from the target window.
 A heading counts its dated, undated and archived descendants — or hidden dated rows while folded —
 and top-level headings align whether or not they have child rows; a card row names its type and an
-initiative row names its kind; work with no dates stays counted rather than given an invented day.
+initiative row names its category; work with no dates stays counted rather than given an invented day.
 The **Items with no dates** section lists wholly undated roots and every undated descendant as rows
 naming issue type, parent and status with inline date fields; a heading's undated count highlights
 that lane's rows there, scrolls the first into view and focuses its first date field, while the
@@ -96,7 +103,7 @@ on every row with a bar scrolls the timeline so that bar is centred in view; no 
 left/right edge indicators are drawn. The timeline can switch
 semantic scales (Day/Week/Month/Quarter/Year) or Fit the whole span, use Expand all and Collapse
 all to open or fold every group chevron, filters its rows by search, board, owner, stage,
-priority, card type, initiative kind, tag, warnings and done state with matching counts, groups by
+priority, card type, initiative category, tag, warnings and done state with matching counts, groups by
 hierarchy, board, owner, stage or priority, sorts within groups including manual row order with
 buttons, keyboard and a drag grip, toggles label columns, colours bars by stage, health, owner or
 board with a legend, saves view readings in this browser and draws dependency lines between
@@ -136,8 +143,8 @@ beneath it.
 selected objective, with the initiatives mapped to it beneath.*
 
 **Its settings.** A portfolio board's settings are its title and description: **General** is its
-only tab. It has none of the work-shaped settings a team board has — no card types, no initiative
-kinds, no tags, no cell for new cards to land in, no WIP policy and no template — and no **Boards**
+only tab. It has none of the work-shaped settings a team board has — no card types, no tags, no cell for
+new cards to land in, no WIP policy and no template — and no **Boards**
 tab, because it holds no cards, arranges no lanes and links no workflows. It also has no
 level-of-detail control: its master–detail objective inspector is the one fixed reading, so the
 Detail dial and its compact button are absent on every width.
@@ -240,7 +247,7 @@ its initiatives — each item once.
 **Relationships** tab with one rounded **Rolls up to** table: an indigo target row labelled
 **Objective** naming the objective, its period and the portfolio board, with its **Rolls up to**
 chain rows directly beneath it in the same table before **Parent**, each chain row naming the
-initiative's type and kind. Choosing the target row opens the portfolio
+initiative's type and category. Choosing the target row opens the portfolio
 board at that objective, from a team or program board as well as from another portfolio; on the
 portfolio itself it scrolls straight to the objective's card. A root initiative keeps the
 editable objective picker there; a nested initiative with no mapped ancestor gets no objective
@@ -258,7 +265,7 @@ one does, and absent when neither does; key results carry a tile per statement w
 target shown as a badge — then the mapped initiatives as one row per
 initiative, each with its own stage badge, board origin, progress bar and percentage, derived
 status (a warning count matching the own warnings, specific issues and subtree findings shown when
-expanded, on schedule, scheduled, in backlog, unassigned or completed on a day) and assignee faces.
+expanded, on schedule, scheduled, unassigned or completed on a day) and assignee faces.
 On wide windows each row aligns its stage badge, title, board origin, progress bar, percentage,
 status and avatar into columns across initiatives; on narrow windows the facts wrap inside the
 row. Stage badges stay on one line, and a quiet on-track initiative reads **On schedule** without a

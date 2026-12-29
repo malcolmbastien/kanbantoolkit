@@ -146,8 +146,8 @@ task-master list            # terminal 2
   enforces it). `depth` is derived — never add a `level` field. Because a parent is always an
   initiative, only an initiative has a **Breaks down into** section in Relationships; a card never
   breaks down into anything. The drawer's **Overview** pairs **Priority** with **Type** on a card
-  and with **Kind** on an initiative, each sharing the row beneath a full-width **Status** where
-  there is no Column control; a **Parent** selector follows: a searchable dropdown over every
+  and with **Category** on an initiative, each sharing the row beneath a full-width **Status**
+  where there is no Column control; a **Parent** selector follows: a searchable dropdown over every
   applicable objective or initiative with what each is and where it lives (a card lists
   initiatives only, since a card cannot serve an objective); it names the current parent or
   objective, offers **No parent**, and is the one place a parent or objective is chosen.
@@ -186,38 +186,37 @@ task-master list            # terminal 2
   (`src/domain/typeIcons.ts`), drawn beside the type's name in its colour in menus, or in the
   header strip's icon tone on a card face; it affects nothing derived. Columns come from a board's
   lane tree, never from the type. Never add a lifecycle to `IssueType`. A card type or initiative
-  kind never falls back to a plain colour dot: an absent or unknown icon draws its category default
-  in the entry's colour — `DEFAULT_CARD_TYPE_ICON` (`square-check`, the **Card** glyph) for card
-  types, and `DEFAULT_INITIATIVE_KIND_ICON` (`rocket`, the **Launch** glyph) for initiative kinds and
-  the reserved Initiative type, through `typeIconKey`/`issueTypeIconKey`/`initiativeKindIconKey`, on
-  every card face, Compact accent, menu, picker, filter, search and settings list. Tags keep their
-  own `VocabularyMark` rule: a chosen icon in colour or the colour dot, never both; the built-in
-  None stays bare. `AppearancePicker` and `VocabularyAppearancePicker` put colour and icon in
-  one combined popup behind the entry's own mark: eighteen colour presets plus **Default icon**
-  for card types and initiative kinds (clearing the custom icon returns to the default glyph) or
-  **No icon** for tags, followed by every curated glyph. Choices apply immediately and keep the
-  popup open; Escape, an outside press, or a scroll/resize outside the popup closes it without
-  closing the settings dialog. Wheel or scrollbar movement inside the panel keeps it open, and the
-  panel is sized to show its full content without a scrollbar at desktop heights (scrolling
-  internally only in a short viewport). A footer **Done** button closes it and returns focus to the trigger. The same combined control sits in Board settings' Cards, Initiatives and Tags rows and
-  creation forms, a template's kind and new-type forms, and workflow headers in Edit layout.
+  category never falls back to a plain colour dot: an absent or unknown icon draws its category
+  default in the entry's colour — `DEFAULT_CARD_TYPE_ICON` (`square-check`, the **Card** glyph) for
+  card types, and `DEFAULT_INITIATIVE_CATEGORY_ICON` (`rocket`, the **Launch** glyph) for initiative
+  categories and the reserved Initiative type, through
+  `typeIconKey`/`issueTypeIconKey`/`initiativeCategoryIconKey`, on every card face, Compact accent,
+  menu, picker, filter, search and settings list. Tags keep their own `VocabularyMark` rule: a
+  chosen icon in colour or the colour dot, never both; the built-in None stays bare.
+  `AppearancePicker` and `VocabularyAppearancePicker` put colour and icon in one combined popup
+  behind the entry's own mark: eighteen colour presets plus **Default icon** for card types and
+  initiative categories (clearing the custom icon returns to the default glyph) or **No icon** for
+  tags, followed by every curated glyph. Choices apply immediately and keep the popup open; Escape,
+  an outside press, or a scroll/resize outside the popup closes it without closing the settings
+  dialog. Wheel or scrollbar movement inside the panel keeps it open, and the panel is sized to show
+  its full content without a scrollbar at desktop heights (scrolling internally only in a short
+  viewport). A footer **Done** button closes it and returns focus to the trigger. The same combined
+  control sits in Board settings' Cards, Initiatives and Tags rows and creation forms, a template's
+  category and new-type forms, and workflow headers in Edit layout.
 - **Vocabulary colours come from one named palette.** `VOCABULARY_SWATCHES` is the shared set of
   eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
   Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — offered for workflow marks, card types,
-  initiative kinds and tags; `nextUnusedColor` walks it. A colour is a value only and never derives
+  initiative categories and tags; `nextUnusedColor` walks it. A colour is a value only and never derives
   status, rollup or metrics.
-- **An initiative kind carries an optional icon like a card type.** `InitiativeType.icon` is a key
-  into the same curated set, chosen and cleared from the same combined appearance popup on the
-  **Initiatives** tab (row and creation form) and in a template's kind and new-type lists. It is drawn in the
-  kind's colour in the kind header strip on initiative cards, in the Compact left accent slice, in
-  boundary identities, in the drawer's Kind picker and the card-menu Kind flyouts, replacing the
-  colour dot; absent or unknown draws the default **Launch** rocket glyph in the kind's colour (a
-  kindless initiative draws no Compact accent; a blocked Compact row's blocked accent takes
-  priority over its kind). It is carried through board
-  templates and stored on both `board_initiative_types.icon` and `template_initiative_types.icon`;
-  it derives nothing.
-- **A card's type is a 3px cap over a soft-tinted header strip.** `cardTypeColors` turns a type
-  or kind colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
+- **An initiative card has its own identity, distinct from a card.** A wide initiative card wears
+  a rounded surface with a pale stacked sheet peeking below it, an uppercase **Initiative** label
+  with a target glyph and a `done/total cards` pill with a layers glyph, then its title, parent
+  lineage, progress pips, progress bar and percentage, tags and avatar cluster. When it has a category, the category's soft-tint band sits above that row;
+  with no category no type strip is drawn. Blocked keeps the rose surface and stack; Compact uses
+  the category's tinted accent slice and icon (no accent with no category); Summary keeps the label,
+  cards pill, title, progress bar, percentage and bottom-stack shadow.
+- **A card's type is a 3px cap over a soft-tinted header strip.** `cardTypeColors` turns a type or
+  category colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
   and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
   tokens: sky, slate, rose and amber). The strip carries the `15px` icon and `11px` bold uppercase
   name on the left, wrapping rather than truncating. The strip is `28px` high at Full and `24px`
@@ -226,8 +225,8 @@ task-master list            # terminal 2
   first warning) and one `20px` priority square with a border matching the header tint; any
   further warnings sit in a secondary row in the body. `Waiting on N` sits on the parent row in
   the body, never in the strip. Type None draws no cap or tint; a bare header row holds marks
-  if the card has any. Initiative kinds and external dependency identities use the same cap and
-  strip, while Compact embeds the card's coloured type icon (or an initiative's kind icon) in a
+  if the card has any. Initiative categories and external dependency identities use the same cap and
+  strip, while Compact embeds the card's coloured type icon (or an initiative's category icon) in a
   soft-tint left accent slice under its 4px cap (no words) and Mini keeps its colour tile.
 - **A blocked card wears the rose surface throughout with a stronger header.** Blocked SHALL keep
   the type cap, icon and label ink, while the whole card surface — card, body, footer and
@@ -237,13 +236,13 @@ task-master list            # terminal 2
   solid rose. The callout is `px-2 py-1.5` with a bold uppercase micro header and meta-step reason.
   A blocked Compact row takes the rose-50 surface and folds the blocked state into its left accent:
   a rose-200 slice with a rose-300 divider, a 4px `bg-solid-rose-700` cap and a `14px` rose-800 Ban
-  glyph, replacing the type/kind accent and its separate Blocked pill, while the type name stays in
+  glyph, replacing the type/category accent and its separate Blocked pill, while the type name stays in
   the reading. Its hover/focus reading gets a rose-300 border and a dedicated rose-100 Blocked
   callout under the title with the recorded reason when present; remaining findings stay in **Why
   it is marked**, never duplicating Blocked. Mini keeps its type tile and rose marker. No other
   warning pill is drawn on a blocked card.
 - **Card faces keep tight spacing and 6px side insets.** Every card face uses `6px` left/right
-  padding for its type or kind header strip, Full and Summary body rows, footer, exit-criteria
+  padding for its type or category header strip, Full and Summary body rows, footer, exit-criteria
   checklist, a plain Compact row (both sides, with its left accent replacing the leading inset
   where present) and an external dependency card body; a card's type label, priority marks, title
   and details align to that same edge. The Full card body has `6px` top/bottom padding and a `4px`
@@ -282,9 +281,10 @@ task-master list            # terminal 2
   signal on that side** (`FlowScrollHint`, per row, pointer-transparent, hidden on handheld where
   the header strip names every column).
   **A cards-flow lane may be marked Queue or Active** (`Lane.kind`) in its
-  lane settings — a label only: an unmarked lane takes its stage default (Queue in Backlog and Not
-  Started, Active in In Progress and Done), splits inherit the nearest marked ancestor's mark as
-  stage inherits — no copy is stamped on split children — the initiatives flow offers none, template
+  lane settings — a label only: an unmarked lane takes its stage default (Queue in Committed,
+  Active in In Progress and Done), splits inherit the nearest marked ancestor's mark as
+  stage inherits — no copy is stamped on split children — the initiatives and discovery flows
+  offer none, template
   lanes carry the same mark through the same popover, and a move stamps the kind it landed in
   (`toLaneKind`, beside the stage) so re-marking a lane never rewrites the flow history the metrics
   are read from. **Removing an empty cards lane or initiatives cell in Edit layout takes effect at
@@ -326,17 +326,45 @@ task-master list            # terminal 2
   reshape its board on Tuesday and the portfolio is still correct on Wednesday. A card is in
   exactly one flow (one placement per board), so a move between cards flows is a move, and the
   target flow's WIP applies.
-- **Four typed top-level columns, per flow.** Each root has exactly the four typed columns
-  `stage: 'backlog' | 'notStarted' | 'inProgress' | 'done'` (Backlog / Not Started / In
-  Progress / Done) — one per stage, never more. These are fixed — `addLane`/`removeLane`
-  on the root and `setLaneOrientation` on the root are no-ops; refinement happens by
-  **splitting**, and descendants inherit the stage via `effectiveStage`. A leaf's status
-  comes from its column's stage, which makes status roll up the hierarchy. A board that
-  needs two *done* states (accepted vs released) splits Done into cells; it does not add a
-  column.
-- **At Mini on a wide window the four top-level columns share the board width equally.** The cards
-  flows, initiatives flow and dependency workflow use `minmax(max-content, 1fr)` tracks at Mini, so
-  every flow's Backlog / Not Started / In Progress / Done columns line up down the board and tiles
+- **Three typed top-level columns, per flow, fixed by the flow family.** Discovery flows carry
+  `ideas | explore | readyToCommit` (Ideas / Explore / Ready to commit); delivery flows carry
+  `committed | inProgress | done` (Committed / In Progress / Done). Legacy `backlog` /
+  `notStarted` tokens remain readable only through migration and old move logs. These columns
+  are fixed — `addLane`/`removeLane` on the root and `setLaneOrientation` on the root are
+  no-ops; refinement happens by **splitting**, and descendants inherit the stage via
+  `effectiveStage`. A leaf's delivery status comes from its column's stage, which makes status
+  roll up the hierarchy. A board that needs two *done* states (accepted vs released) splits Done
+  into cells; it does not add a column.
+- **Discovery is board-contained and delivery readings ignore it.** Every Team and Program board
+  owns exactly one standard discovery flow (`createDiscoveryFlow`), including boards created,
+  imported, duplicated or seeded; portfolios have none, and templates carry only delivery flows.
+  The Discovery view works that flow (`view=discovery`), the Delivery view is the existing
+  `view=board`, and End-to-end (`view=end-to-end`) is read-only; phone view access shares
+  `boardViews`. Options reuse the existing card types or None (default), never the reserved
+  Initiative type or initiative categories until committed to Initiatives. The pure `commitOption`
+  rule (`src/domain/commit.ts`) is the only crossing: it requires Ready to commit, checks exit
+  criteria and the target Cards flow's WIP policy, rewrites the one existing placement, logs the
+  crossing, and on Initiatives applies the reserved type while recording the old type. Every own
+  delivery flow is an open target (Program: Initiatives only); `moveCard` refuses both directions
+  across the boundary. Filing an option from any discovery stage records Discarded and keeps its
+  placement; Archive restores it to its previous cell (or the stage's first cell when removed)
+  and auto-archive never files it. The Discovery view wears a warm neutral dot-grid scratchpad
+  canvas, a cool-tinted **Discovery Mode** sub-header with its helper note, dashed column frames
+  and a quiet violet **Crowded** over-limit nudge with a neutral at-limit pill (never amber/rose
+  hazard/tape), plus a **Send to Delivery →** footer action on Ready to commit that sends one ready
+  option or lists several; its sub-nav carries the same controls as Delivery — level of detail,
+  Connections, Activity, Filters (narrowing and counting discovery options), Edit layout and Board
+  settings — with the same handheld sheet; Delivery keeps its flat ground, solid frames and rose
+  breach. Delivery rollup/status, timeline (rows, markers, tray and
+  counts), Planning, Flow (including Program linked workflows and lead/cycle/efficiency clocks),
+  Work map (nodes, people, inspector) and Dashboard/health (rows, attention, warning inputs) use
+  `isDeliveryWorkStage` / the delivery predicates and ignore discovery work entirely. Discovery
+  options keep only explicit, relational and user-entered-date warnings — **Blocked**, waiting,
+  due dates, **Due before target**, late sub-tasks and **Late start** — and never draw delivery
+  aging (`Nd in lane`/`Stale`) or **Unowned**.
+- **At Mini on a wide window the top-level columns share the board width equally.** The cards
+  flows, discovery flow, initiatives flow and dependency workflow use `minmax(max-content, 1fr)`
+  tracks at Mini, so every delivery flow's Committed / In Progress / Done columns line up down the board and tiles
   wrap inside them. Each keeps its full header name, count and controls and at least the Mini leaf
   floor; a long header widens its column and the flow scrolls sideways; a handheld screen keeps
   Mini's side-by-side columns. A Mini container's body is `contain: inline-size`, so nested splits
@@ -351,7 +379,7 @@ task-master list            # terminal 2
   columns. At those levels a folded sub-lane gives its width back: a folded column or subcolumn
   contributes only its rail, not a leaf unit, and a folded row does not set its parent's width —
   the widest open row does — so the parent narrows and the freed width goes to the other columns.
-  Expanding restores the share; at Mini on a wide window the four top-level stage columns keep
+  Expanding restores the share; at Mini on a wide window the top-level stage columns keep
   their equal shares. The Connections overlay caches each card’s layout box in content coordinates
   plus its inner scroll ancestors (`ConnectionsLinks`), then repaints paths in one
   `requestAnimationFrame` from a capture scroll listener instead of re-measuring the board; every
@@ -365,24 +393,22 @@ task-master list            # terminal 2
   column does none of this — the flows are independent — and `moveInitiative`/`moveCard` each
   refuse the other kind's lanes. Lane editing is surfaced in the initiatives flow too, because a
   program board has no cards flow to edit from.
-- **Rollup reads leaves only, and never claims completion early.** All done → `done`; anything
-  under way → `inProgress`; anything committed → `notStarted`; every leaf uncommitted →
-  `backlog`. A Backlog leaf does **not** drag its parent's *status* backwards — a partly-planned
-  initiative is still in progress — but it does count in `Rollup.percent`, which is the size of
-  the delivered leaves over the size of **all** the leaves below an item, unsized counting as 1.
-  Unplanned work is work, so adding it moves the number back; the counts stay counts, beside it.
-  The inconsistency is surfaced, not enforced: when a committed item (Not Started / In Progress)
-  sits over Backlog leaves, `uncommittedBelow` raises a **warning** on the card. Never a block,
-  never an auto-correction.
+- **Rollup reads delivery leaves only, and never claims completion early.** All delivery leaves
+  done → `done`; anything under way → `inProgress`; otherwise committed (or no delivery leaves
+  → `committed`). Discovery options below an initiative never enter its delivery rollup or
+  percentage. Legacy four-stage fixtures retain their historical Backlog reading through the
+  compatibility branch only. `Rollup.percent` is the done delivery leaves over all delivery
+  leaves below an item; counts stay beside it, and `uncommittedBelow` is zero for new-family
+  work.
 - **An initiative has no estimate.** Its size is the sum of the sizes of the items below it, and
-  the field is refused for one the way a kind is refused for a card — a card keeps its estimate.
+  the field is refused for one the way a category is refused for a card — a card keeps its estimate.
   The health rules that read an initiative's own numbers therefore lose their input: the size
   warning is gone, the date warning (`outlasted`) stays.
 - **Board settings is one stable-size tabbed dialog.** Its width and height stay fixed across tabs
   (content scrolls inside), so switching tabs never moves the window. Team and program boards show
   **General**, **Cards**, **Initiatives**, **Tags**; team boards add a rarely used **Export** tab,
-  program boards add **Boards**, and a portfolio shows only **General**. Card types live on Cards
-  and initiative kinds on Initiatives. **WIP limit enforcement** is offered on General only for
+  program boards add **Boards**, and a portfolio shows only **General**. Card types live on Cards and
+  initiative categories on Initiatives. **WIP limit enforcement** is offered on General only for
   **team** boards: a program board makes no cards flow of its own and each linked cards band
   follows its owning board's policy, so its settings omit the control and `setBoardWipEnforcement`
   refuses a non-team board; a program keeps its template, while a portfolio keeps its identity.
@@ -464,7 +490,7 @@ task-master list            # terminal 2
   conflict is dependent target start before blocker target finish, while due dates are promises
   and never constraints. Grouping, scale, sort, filters, columns and dependency visibility live in
   the URL (`scale`, `tlgroup`, `tlsort`, `tlq`, `tlowner`, `tlboard`, `tlstage`, `tlpriority`,
-  `tltype`, `tlkind`, `tltag`, `tlwarn`, `tldone`, `tldeps`, `tlconflict`, `tlcritical`, `tlweekdays`, `tlcolor`,
+  `tltype`, `tlcategory`, `tltag`, `tlwarn`, `tldone`, `tldeps`, `tlconflict`, `tlcritical`, `tlweekdays`, `tlcolor`,
   `tlcols`, `tlopen`, `tlclosed`, `tlorder`); local saved views carry the same reading including
   group expansion and manual order, and live under
   `kanbantoolkit-timeline-views-v1` in this browser only (`parseTimelineSavedViews` skips corrupt
@@ -481,7 +507,7 @@ task-master list            # terminal 2
   or secondary menu, and it is still the one wait-for `ItemLink` truth. The dependency
   layer, filters and saved views never write work; Phase 2 adds the write path. The frozen column
   keeps a card from repeating the board being read, shows a card's type and an initiative's
-  kind, shows progress only on initiatives, counts dated, undated and archived work below an
+  category, shows progress only on initiatives, counts dated, undated and archived work below an
   initiative (or hidden dated rows when folded), and leaves the child range in the tooltip.
   A single-day target reads as its day without a **Milestone** label, and due-only stays **Due**.
   Timeline is offered on Team and Program boards only, not Portfolio.
@@ -635,7 +661,7 @@ task-master list            # terminal 2
   (Search passes its query), preserving the name/id/board scope and marking it active; it is
   disabled when no filter is active.
   Search's Type, Priority, Tag and Initiative fields use styled listbox menus for card-type marks,
-  priority chevrons/tones, tag colour/icon marks and initiative kind marks (falling back to the
+  priority chevrons/tones, tag colour/icon marks and initiative category marks (falling back to the
   Initiative type mark). Every Search filter dropdown shows how many matching items each choice
   holds under the current query, stage and other filters, ignoring that field's own filter; its
   **Any**/**All** choice counts every item matching the other filters, and counts are announced
@@ -732,7 +758,7 @@ task-master list            # terminal 2
   `data-objective-rail` lists every selected-period objective in uniform `h-24` buttons
   (`data-objective-rail-item`, `aria-pressed`, with `data-objective-rail-health` and
   `data-objective-rail-progress` readings): each card has title + health pill on top, a full-width
-  segmented `StageProgressBar` (`stageCountsOf(roll)`, done/in-progress/not-started/backlog) in the
+  segmented `StageProgressBar` (`stageCountsOf(roll)`, done/in-progress/committed) in the
   middle, and `percent% · done/total done` opposite a bordered **N Initiative(s)** count pill at the
   bottom (`No mapped work` when unserved) — there is no **Mapped initiatives** line in the rail;
   selecting a rail item sets `selectedObjectiveId` and renders the single focused detail
@@ -751,13 +777,13 @@ task-master list            # terminal 2
   mapped initiatives section **Mapped
   initiatives (N)** (no hint line), the `Map an initiative` picker and `data-objective-initiatives` /
   `data-objective-initiative-list`: one row per mapped initiative in stage reading order
-  (`inProgress`, `notStarted`, `backlog`, `done`, preserving mapped order within a stage) from
+  (`inProgress`, `committed`, `done`, preserving mapped order within a stage) from
   `objectiveInitiativeRows`/`objectiveInitiativeStatus` in `src/domain/portfolio.ts` (pure,
   unit-tested). Each row (`data-inspector-initiative` with `data-inspector-initiative-stage`/
   `-state`) shows its non-wrapping stage badge (`whitespace-nowrap`), static title text carrying `data-card-id`, a board-origin button (`data-inspector-origin` + `data-open-in-board`) with icon, name and external-link mark, bounded progress bar + percent, derived state (`N warnings` in rose/amber for risk/watch,
   counting the own warnings plus specific issues and subtree findings the page shows when
   expanded, `On
-  schedule`, `Scheduled`, `In backlog`, `Unassigned`, or `Completed <day>` for done)
+  schedule`, `Scheduled`, `In backlog` (legacy), `Unassigned`, or `Completed <day>` for done)
   and assignee faces or an unassigned dash. At `lg`+ widths the row is a CSS grid whose fixed
   columns align across rows — chevron, stage badge, flexible title, board origin, progress bar,
   percentage, status and avatar — with the origin, progress, percent, status and avatar marked
@@ -770,7 +796,7 @@ task-master list            # terminal 2
   (`selectBoard` then `openItem`). Right-click still opens the card menu. Only rows with warnings draw the expand chevron
   (`Expand/Collapse warnings for <title>`) and open a `data-inspector-rollup`; a quiet initiative
   has an empty 24px first-column spacer, no clickable expansion, no rollup and no filler message,
-  and keeps its derived status (On schedule, Scheduled, In backlog, Unassigned or Completed).
+  and keeps its derived status (On schedule, Scheduled, In backlog for legacy/compatibility, Unassigned or Completed).
   `initiativeWarningReading` (pure, unit-tested) splits `health.flags` into `own` (flags starting
   `own*`), `issues` (named connected cards) and `general` (subtree findings with no named issue);
   the row's `warningCount` is `own.length + issues.length + general.length`. The rollup's
@@ -839,7 +865,7 @@ task-master list            # terminal 2
   initiative's percentage is its own rollup. In the drawer's **Relationships** tab a connected
   objective leads as one rounded **Rolls up to** table: an indigo target row labelled **Objective**
   with title, period and board, the **Rolls up to** chain rows directly beneath it in the same
-  table (each naming its issue type and kind); with no objective the chain alone stands under the
+  table (each naming its issue type and category); with no objective the chain alone stands under the
   same **Rolls up to** heading, and with neither an objective nor a parent chain no section is
   drawn. A parented item shows its parent
   once, as the last ancestor row of that chain, and every board link in the table — the objective
@@ -848,13 +874,13 @@ task-master list            # terminal 2
   **No parent** clears either. A card's selector omits objectives because a card cannot serve
   one; a mapped root lists initiatives disabled with the reason to choose **No parent** before
   picking one. **Progress below** is only the detailed view of the progress bar — percentage,
-  done-of-total and the four stage counts — with no separate item-count line, grouped
+  done-of-total and the three delivery stage counts — with no separate item-count line, grouped
   waiting/working/finished text, risk chips or child-list filter; risks stay in the warning
   summary and on the cards. **Planned dates** follows **Progress below** before **Breaks down
   into** and carries no dated-count summary beside its heading. **Breaks down into** lists every
   direct child whole. Relationships
   uses no leading decorative dots: **Breaks down into** is one flat list in stage order whose rows
-  put the title above its issue type and kind, matching the chain, and carry a current-status
+  put the title above its issue type and category, matching the chain, and carry a current-status
   badge; dependency rows keep their status badge. Relationships does not list an item's board
   placements (no **On these boards** section).
   **An initiative serves one objective**, so attribution
@@ -941,19 +967,20 @@ task-master list            # terminal 2
   the same rule; a portfolio link lands on its strategy map). A program's Flow is `ProgramFlowView`
   over `src/domain/programFlow.ts`: each active linked cards workflow shows In flight, Delivered in
   the window, Lead time, Cycle time and Flow efficiency from its own owner board's moves; each
-  linked initiatives workflow shows Open, In Backlog, Delivered, Delivery time and Oldest open from
-  the Planning clocks (`planningInitiatives`/`planningRecords`), archived completed roots included
-  and discarded branches excluded. The shared `flowWindow` is in the URL (`range`), each workflow
+  linked initiatives workflow shows Open, Delivered, Delivery time and Oldest open from the
+  Planning clocks (`planningInitiatives`/`planningRecords`), archived completed roots included
+  and discarded branches excluded; discovery flows are never compared. The shared `flowWindow` is in the URL (`range`), each workflow
   is read separately from workspace movements merged with local logs, nothing is summed across
   workflows, and the overview carries no detailed charts, forecast or CSV export.
 - **Initiative planning is a lighter reading, separate from Flow.** `PlanningView` is lazy and
   served on team and program boards only; a portfolio stays on its strategy map. It reads the
   board's top-level initiatives in its own initiatives flow — archived completed ones included,
   roots within the board's population only, leaves across boards, discarded branches excluded.
-  Commitment is the first leaf leaving Backlog (creation if created committed); delivery is the
-  last leaf reaching Done; delivery time is the difference; none of it is stored, and archiving
-  is not the delivery timestamp. Its grain is four-week periods (`planningWindow.ts`, 6/12/24 or
-  all capped at 26); windows and the initiative-kind filter live in the URL. Forecasts are seeded
+  Commitment is the first delivery leaf entering Committed (creation if created committed) and
+  discovery options or discovery moves never enter the sample; delivery is the last leaf reaching
+  Done; delivery time is the difference; none of it is stored, and archiving is not the delivery
+  timestamp. Its grain is four-week periods (`planningWindow.ts`, 6/12/24 or
+  all capped at 26); windows and the initiative-category filter live in the URL. Forecasts are seeded
   Monte Carlo over delivered-per-period counts (`initiativePlanning.ts`), refusing below 4
   periods and 3 delivered initiatives; an open row's likely-finish reference is commitment plus
   the window's p50/p85, never a stored date. An instance reads workspace-wide moves through
@@ -970,7 +997,8 @@ task-master list            # terminal 2
   that depend on an initiative are not a health warning; their wait is read on the dependent items
   and in Connections.
   An own late start is **Late start** (the initiative's target start passed while its derived
-  section is Backlog or Not Started) and is distinct from the below-work **N late start** flag.
+  section is Committed) and is distinct from the below-work **N late start** flag. Discovery
+  options are excluded from every delivery health input and flag.
   A completed or archived initiative raises no own warnings; card faces filter `own*` flags so the
   compact face keeps its own due/late-start vocabulary. On initiative cards the people sit in the
   foot beneath the progress reading at Summary and Full alike — a foot with only people is still

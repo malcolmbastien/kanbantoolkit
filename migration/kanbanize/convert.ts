@@ -159,7 +159,6 @@ export function convert(exp: KzExport, options: { boards: number[] }): Converted
 
   const report = newReport()
   const structure = convertStructure(exp, boards, report)
-  // The kinds of the initiatives are added to the boards here, so the boards are read after this.
   const cards = convertCards(exp, structure, report)
   const linked = convertLinks(exp, structure, cards, report)
 

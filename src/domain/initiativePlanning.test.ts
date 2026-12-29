@@ -88,7 +88,7 @@ describe('initiative planning records', () => {
     // A root, a child nested under it on the same board, and a child whose parent is on another board.
     const g = graphOf(
       [
-        item('root', { typeId: initiativeType, initiativeTypeId: 'k-bet' }),
+        item('root', { typeId: initiativeType }),
         item('nested', { typeId: initiativeType }),
         item('elsewhere-parent', { typeId: initiativeType }),
         item('team-child', { typeId: initiativeType }),

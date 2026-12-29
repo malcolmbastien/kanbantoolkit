@@ -51,6 +51,78 @@ test('a team board names its initiatives workflow from the header', async ({ pag
   await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible()
 })
 
+test('a team board tints its initiatives columns darker than its cards columns', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await openBoard(page)
+  const initiatives = page.locator('[data-workflow="initiatives"]')
+  const cards = band(page, 'Cards')
+  const initiativeColumn = () =>
+    initiatives.locator(':scope > [data-section-id]').filter({ hasText: /In Progress/i }).first()
+  const cardsColumn = () =>
+    cards
+      .locator('[role="treeitem"][aria-level="2"]:not([data-lane-cell])')
+      .filter({ hasText: /In Progress/i })
+      .first()
+
+  // The workflow shelf stays the neutral header both flows share; the columns carry the tint.
+  const initiativesShelf = page
+    .locator('[data-flow-header]')
+    .filter({ has: page.getByRole('heading', { name: 'Initiatives workflow' }) })
+    .first()
+  const cardsShelf = band(page, 'Cards').locator('[data-flow-header]').first()
+  const background = (locator: typeof initiativesShelf) =>
+    locator.evaluate((el) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const g = canvas.getContext('2d')!
+      g.fillStyle = getComputedStyle(el).backgroundColor
+      g.fillRect(0, 0, 1, 1)
+      return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join(',')
+    })
+  expect(await background(initiativesShelf)).toBe(await background(cardsShelf))
+
+  const luminance = (locator: typeof initiatives) =>
+    locator.evaluate((el) => {
+      const ground = el.closest('[data-board-density]')!
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const g = canvas.getContext('2d')!
+      // Composite a translucent column ground over the board, as the eye sees it.
+      g.fillStyle = getComputedStyle(ground).backgroundColor
+      g.fillRect(0, 0, 1, 1)
+      g.fillStyle = getComputedStyle(el).backgroundColor
+      g.fillRect(0, 0, 1, 1)
+      const [r, gr, b] = [...g.getImageData(0, 0, 1, 1).data].map((v) => {
+        const c = v / 255
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * gr + 0.0722 * b
+    })
+
+  const check = async () => {
+    expect(await luminance(initiativeColumn())).toBeLessThan(await luminance(cardsColumn()))
+    const initiativeHeader = initiativeColumn().locator('[data-lane-header]').first()
+    const cardsHeader = cardsColumn().locator('[data-lane-header]').first()
+    expect(await luminance(initiativeHeader)).toBeLessThan(await luminance(cardsHeader))
+  }
+  await check()
+
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  await check()
+})
+
+test('a program board uses the same deeper initiatives column tint', async ({ page }) => {
+  await page.goto('/app?board=b-delivery')
+  const flows = page.locator('[data-workflow="initiatives"]')
+  await expect(flows).toHaveCount(3)
+  for (const flow of await flows.all()) {
+    const column = flow.locator(':scope > [data-section-id]').filter({ hasText: /In Progress/i }).first()
+    await expect(column).toHaveClass(/bg-initiative-inprogress-surface/)
+    await expect(column.locator('[data-lane-header]').first()).toHaveClass(/bg-initiative-inprogress-header/)
+  }
+})
+
 test('a workflow’s colour and icon are chosen in edit mode and persist', async ({ page }) => {
   await openBoard(page)
   const cards = band(page, 'Cards')
@@ -187,11 +259,11 @@ test('the demo ships a board with two cards flows, and they read apart', async (
   // Team Atlas carries its own flow and a support queue: two bands, in the board's order.
   expect(await flowNames(page)).toEqual(['Cards', 'Support'])
   // The support queue holds real work, in its own columns, without editing anything.
-  expect(await cardsIn(page, 'Backlog', 'Support')).toEqual(['st-triage-request'])
+  expect(await cardsIn(page, 'Committed', 'Support')).toEqual(['st-triage-request'])
   expect(await cardsIn(page, 'In Progress', 'Support')).toEqual(['st-reproduce-report'])
   expect(await cardsIn(page, 'Done', 'Support')).toEqual(['st-answer-customer'])
-  // And the team's own flow is untouched by it: its Backlog is another set of cards.
-  expect(await cardsIn(page, 'Backlog', 'Cards')).not.toContain('st-triage-request')
+  // And the team's own flow is untouched by it: its Committed is another set of cards.
+  expect(await cardsIn(page, 'Committed', 'Cards')).not.toContain('st-triage-request')
 })
 
 test('a one-flow board is the band it always was — no tabs, one header', async ({ page }) => {
@@ -212,12 +284,12 @@ test('a new flow is another band, with its own name, count and columns', async (
   // Three bands, stacked in the board's order, each a tree of its own.
   await expect(bands(page)).toHaveCount(3)
   expect(await flowNames(page)).toEqual(['Cards', 'Support', 'Escalations'])
-  for (const column of ['Backlog', 'Not Started', 'In Progress', 'Done']) {
+  for (const column of ['Committed', 'In Progress', 'Done']) {
     await expect(lane(page, column, 'Escalations')).toBeVisible()
   }
   // The new flow is empty; the team's own cards are still where they were.
-  expect(await cardsIn(page, 'Backlog', 'Escalations')).toEqual([])
-  expect((await cardsIn(page, 'Backlog', 'Cards')).length).toBeGreaterThan(0)
+  expect(await cardsIn(page, 'Committed', 'Escalations')).toEqual([])
+  expect((await cardsIn(page, 'Committed', 'Cards')).length).toBeGreaterThan(0)
 })
 
 test('a cards flow is copied with its columns and description, without its cards', async ({ page }) => {
@@ -233,12 +305,12 @@ test('a cards flow is copied with its columns and description, without its cards
   const copy = band(page, 'Cards Copy')
   await expect(copy).toBeVisible()
   await expect(copy).toContainText('Delivery and support.')
-  for (const column of ['Backlog', 'Not Started', 'Dev', 'Test', 'Done']) {
+  for (const column of ['Committed', 'Dev', 'Test', 'Done']) {
     await expect(lane(page, column, 'Cards Copy')).toBeVisible()
   }
   // The design came across; the work did not.
-  expect(await cardsIn(page, 'Backlog', 'Cards Copy')).toEqual([])
-  expect((await cardsIn(page, 'Backlog', 'Cards')).length).toBeGreaterThan(0)
+  expect(await cardsIn(page, 'Committed', 'Cards Copy')).toEqual([])
+  expect((await cardsIn(page, 'Committed', 'Cards')).length).toBeGreaterThan(0)
 })
 
 test('a flow is named and placed from its header, and only in edit mode', async ({ page }) => {
@@ -302,10 +374,10 @@ test('a card crosses flows by being dragged between two bands', async ({ page })
   await page.setViewportSize({ width: 1400, height: 2200 })
   await openBoard(page)
 
-  const [card] = await cardsIn(page, 'Backlog', 'Cards')
+  const [card] = await cardsIn(page, 'Committed', 'Cards')
   expect(card).toBeTruthy()
   const source = await page.locator(`[data-card-id="${card}"]`).boundingBox()
-  const target = await lane(page, 'Backlog', 'Support').boundingBox()
+  const target = await lane(page, 'Committed', 'Support').boundingBox()
   if (!source || !target) throw new Error('nothing to drag')
 
   // No tab to rest on: both trees are on screen, so this is a plain drop into the other band.
@@ -320,8 +392,8 @@ test('a card crosses flows by being dragged between two bands', async ({ page })
 
   await page.mouse.up()
 
-  await expect.poll(() => cardsIn(page, 'Backlog', 'Support')).toContain(card)
-  expect(await cardsIn(page, 'Backlog', 'Cards')).not.toContain(card)
+  await expect.poll(() => cardsIn(page, 'Committed', 'Support')).toContain(card)
+  expect(await cardsIn(page, 'Committed', 'Cards')).not.toContain(card)
 })
 
 test('the card menu names the flows, and its move lands in the one chosen', async ({ page }) => {
@@ -331,18 +403,18 @@ test('the card menu names the flows, and its move lands in the one chosen', asyn
   await rename(page, 'Cards Workflow 2', 'Escalations')
   await saveBoard(page)
 
-  const [card] = await cardsIn(page, 'Backlog', 'Cards')
+  const [card] = await cardsIn(page, 'Committed', 'Cards')
   await page.locator(`[data-card-id="${card}"]`).click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
   // The sub-menu opens on hover; a click toggles it shut again.
   await menu.getByRole('button', { name: 'Move to lane' }).hover()
 
-  // Three flows, three Backlogs: the destination is named by its flow.
+  // Three flows, three Committeds: the destination is named by its flow.
   const flyout = page.locator('[data-card-flyout]')
   await expect(flyout.getByRole('group', { name: 'Escalations' })).toBeVisible()
-  await flyout.getByRole('group', { name: 'Escalations' }).getByRole('button', { name: 'Backlog' }).click()
+  await flyout.getByRole('group', { name: 'Escalations' }).getByRole('button', { name: 'Committed' }).click()
 
-  await expect.poll(() => cardsIn(page, 'Backlog', 'Escalations')).toContain(card)
+  await expect.poll(() => cardsIn(page, 'Committed', 'Escalations')).toContain(card)
 })
 
 test('the toolbar card button chooses which cards flow a new card belongs to', async ({ page }) => {
@@ -352,22 +424,22 @@ test('the toolbar card button chooses which cards flow a new card belongs to', a
   await rename(page, 'Cards Workflow 2', 'Escalations')
   await saveBoard(page)
 
-  const onCards = await cardsIn(page, 'Backlog', 'Cards')
+  const onCards = await cardsIn(page, 'Committed', 'Cards')
 
   // The arrow beside Card names the board's flows; choosing one makes the card there.
   await page.getByRole('button', { name: 'Choose a workflow for the new card' }).click()
   const menu = page.getByRole('menu', { name: 'Add a card to' })
   await expect(menu.getByRole('menuitem', { name: 'Cards', exact: true })).toBeVisible()
   await menu.getByRole('menuitem', { name: 'Escalations', exact: true }).click()
-  await expect.poll(() => cardsIn(page, 'Backlog', 'Escalations')).toHaveLength(1)
+  await expect.poll(() => cardsIn(page, 'Committed', 'Escalations')).toHaveLength(1)
   // The other flows did not grow: the choice named the destination, not a board-wide default.
-  expect(await cardsIn(page, 'Backlog', 'Cards')).toEqual(onCards)
+  expect(await cardsIn(page, 'Committed', 'Cards')).toEqual(onCards)
   await page.keyboard.press('Escape')
 
   // The choice is the button's next answer too, so adding a second card is one press.
   await page.getByRole('button', { name: 'Card', exact: true }).click()
-  await expect.poll(() => cardsIn(page, 'Backlog', 'Escalations')).toHaveLength(2)
-  expect(await cardsIn(page, 'Backlog', 'Cards')).toEqual(onCards)
+  await expect.poll(() => cardsIn(page, 'Committed', 'Escalations')).toHaveLength(2)
+  expect(await cardsIn(page, 'Committed', 'Cards')).toEqual(onCards)
 })
 
 test('the dashboard reads every flow, one group at a time', async ({ page }) => {
@@ -378,7 +450,7 @@ test('the dashboard reads every flow, one group at a time', async ({ page }) => 
   await saveBoard(page)
 
   await page.getByRole('button', { name: 'Dashboard' }).click()
-  // "Time in column" is per flow: the same four column names would otherwise be four answers.
+  // "Time in column" is per flow: the same column names would otherwise be identical answers.
   const section = page.locator('section').filter({ hasText: 'Time in column' })
   for (const name of ['Cards', 'Support', 'Escalations']) {
     await expect(section.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -393,7 +465,7 @@ test('a card finished in a second flow is archived as completed', async ({ page 
   await saveBoard(page)
 
   // The card finishes in the third flow's Done column — the menu is the deterministic door.
-  const card = 'st-usage-billing'
+  const card = 'st-invoice-numbering'
   await page.locator(`[data-card-id="${card}"]`).click({ button: 'right' })
   const menu = page.locator('[data-card-menu][role="menu"]').first()
   await menu.getByRole('button', { name: 'Move to lane' }).hover()
@@ -414,14 +486,14 @@ test('a card finished in a second flow is archived as completed', async ({ page 
 
   // The archive keeps one fact about it: the work was finished, in whichever flow it finished.
   await page.goto('/app?board=b-atlas&view=archive')
-  const row = page.locator('tr', { hasText: 'Add usage-based billing events' })
+  const row = page.locator('tr', { hasText: 'Migrate invoice numbering' })
   await expect(row).toBeVisible()
   await expect(row.getByText('Completed')).toBeVisible()
   await expect(row.getByText('Discarded')).toHaveCount(0)
 })
 
 test('workflow rows that overflow hint at the edge with more columns', async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 1000 })
+  await page.setViewportSize({ width: 820, height: 1000 })
   await openBoard(page)
 
   const cards = flowBand(page, 'Cards')
@@ -463,7 +535,7 @@ test('workflow rows that overflow hint at the edge with more columns', async ({ 
   await expect(right(cards)).toHaveCount(0)
   await expect(left(cards)).toBeVisible()
 
-  // At the desktop minimum the three live dependency stages still fit, so its row has no hint.
+  // At the desktop minimum the two live dependency stages still fit, so its row has no hint.
   await page.setViewportSize({ width: 640, height: 900 })
   const boundary = page.locator('[data-workflow="boundary"]')
   await expect(boundary.locator('[data-flow-hint]')).toHaveCount(0)
@@ -594,12 +666,12 @@ test('a workflow folds away and keeps its name in view', async ({ page }) => {
   await page.getByRole('button', { name: 'Expand Initiatives workflow' }).click()
   await expect(initiatives).toBeVisible()
 
-  await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(3)
+  await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(2)
   await page.getByRole('button', { name: 'Collapse Dependencies from other boards' }).click()
   await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(0)
   await expect(boundary.getByRole('heading', { name: 'Dependencies from other boards' })).toBeVisible()
   await page.getByRole('button', { name: 'Expand Dependencies from other boards' }).click()
-  await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(3)
+  await expect(boundary.locator('[data-boundary-stage]')).toHaveCount(2)
 })
 
 

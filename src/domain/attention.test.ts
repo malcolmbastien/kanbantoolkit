@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ATTENTION_TILES, boardAttention, linkedBoardAttention, orderRows } from './attention'
+import { ATTENTION_TILES, attentionSignals, boardAttention, linkedBoardAttention, orderRows } from './attention'
 import type { Graph } from './derive'
 import { STALE_AFTER_DAYS } from './filters'
 import type { Board, BoardFlow, Edge, IssueType, Item, Lane, Placement, Stage } from './types'
@@ -213,6 +213,19 @@ describe('board attention on a cards board', () => {
     const signal = boardAttention(single, 'b', [], flows(), { now: NOW }).rows[0].signals[0]
     expect(signal.why).toContain('Sub-task “wire the API”')
     expect(signal.why).toContain('past its due date')
+  })
+
+  it('keeps discovery options to explicit and date-driven warnings only', () => {
+    const idea = card('idea', {
+      dueDate: iso(NOW - 3 * DAY),
+      targetStartDate: iso(NOW - 5 * DAY),
+      checklist: [{ id: 'c1', text: 'Confirm pricing interview', done: false, dueDate: iso(NOW - 2 * DAY) }],
+      assignees: [],
+    })
+    const graph = cardsBoard([idea], [at('idea', 'ideas', NOW - STALE_AFTER_DAYS * 2 * DAY)])
+    const signals = attentionSignals(idea, 'ideas', STALE_AFTER_DAYS * 2, NOW, graph)
+    expect(signals.map((signal) => signal.key)).toEqual(['overdue', 'lateSubtask', 'lateStart'])
+    expect(signals.some((signal) => signal.key === 'stale' || signal.key === 'unassigned')).toBe(false)
   })
 
   it('never calls a card stale without a stamp, and never pulls Backlog backwards', () => {

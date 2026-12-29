@@ -7,14 +7,14 @@ import { cardsIn, dropAbove, dropAtEnd, dropBelow, lane, openBoard } from './sup
  */
 test('a card dragged to another lane lands above the card it was dropped above', async ({ page }) => {
   await openBoard(page)
-  const backlog = await cardsIn(page, 'Backlog')
-  const target = await cardsIn(page, 'Not Started')
-  const [moved] = backlog
+  const committed = await cardsIn(page, 'Committed')
+  const target = await cardsIn(page, 'Done')
+  const [moved] = committed
 
   await dropAbove(page, moved, target[0])
 
-  await expect.poll(() => cardsIn(page, 'Not Started')).toEqual([moved, ...target])
-  await expect.poll(() => cardsIn(page, 'Backlog')).toEqual(backlog.slice(1))
+  await expect.poll(() => cardsIn(page, 'Done')).toEqual([moved, ...target])
+  await expect.poll(() => cardsIn(page, 'Committed')).toEqual(committed.slice(1))
 })
 
 test('a wide card leaving a column does not change the column widths mid-drag', async ({ page }) => {
@@ -29,7 +29,7 @@ test('a wide card leaving a column does not change the column widths mid-drag', 
 
   // The Dev column is wider than its neighbours because this card is its widest content.
   const card = page.locator('[data-card-id="st-enterprise-sso"]')
-  const target = lane(page, 'Backlog')
+  const target = lane(page, 'Done')
   const cardBox = (await card.boundingBox())!
   const targetBox = (await target.boundingBox())!
   await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + 18)
@@ -44,7 +44,7 @@ test('a wide card leaving a column does not change the column widths mid-drag', 
 
   // The gesture still does what it says: the card lands where it was aimed.
   await page.mouse.up()
-  await expect.poll(() => cardsIn(page, 'Backlog')).toContain('st-enterprise-sso')
+  await expect.poll(() => cardsIn(page, 'Done')).toContain('st-enterprise-sso')
 })
 
 test('starting a drag does not make the flow scroll sideways', async ({ page }) => {
@@ -56,7 +56,7 @@ test('starting a drag does not make the flow scroll sideways', async ({ page }) 
   const before = await fits()
   expect(before.scroll).toBeLessThanOrEqual(before.client)
 
-  const card = page.locator('[data-card-id="st-usage-billing"]')
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
   const box = (await card.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + 18)
   await page.mouse.down()
@@ -116,7 +116,7 @@ test('split container headers share the top-level stage tone and refuse drops wh
       placements: Array<{ itemId: string; boardId: string; laneId: string }>
     }
     const flow = state.flows.find((entry) => entry.boardId === 'b-atlas' && entry.name === 'Cards')!
-    const notStarted = state.lanes.find((lane) => lane.flowId === flow.id && lane.stage === 'notStarted')!
+    const notStarted = state.lanes.find((lane) => lane.flowId === flow.id && lane.stage === 'committed')!
     const oldKids = state.lanes.filter((lane) => lane.parentId === notStarted.id).map((lane) => lane.id)
     state.lanes = state.lanes.filter((lane) => !oldKids.includes(lane.id))
     notStarted.orientation = 'columns'
@@ -131,7 +131,7 @@ test('split container headers share the top-level stage tone and refuse drops wh
         flowId: flow.id,
         ...(orientation ? { orientation } : {}),
       })
-    // Not Started → Column 1 (leaf) and Column 2 (a columns container holding a rows container
+    // Committed → Column 1 (leaf) and Column 2 (a columns container holding a rows container
     // with Row 1 / Row 2 and a leaf Column 2): the shape that makes valid targets hard to see.
     add('ns-left', notStarted.id, 0, 'Column 1')
     add('ns-right', notStarted.id, 1, 'Column 2', 'columns')
@@ -160,7 +160,7 @@ test('split container headers share the top-level stage tone and refuse drops wh
   await expect(groupHeader.locator('[data-lane-group-icon]')).toBeVisible()
   const notStartedHeader = cards
     .locator('[data-lane-header]')
-    .filter({ has: page.locator('[data-lane-name]', { hasText: 'Not Started' }) })
+    .filter({ has: page.locator('[data-lane-name]', { hasText: 'Committed' }) })
     .first()
   const rowsGroupHeader = cards
     .locator('[data-lane-header][data-lane-group]')
@@ -243,22 +243,22 @@ test('every top-level column keeps a stage-tinted header while nested leaves sta
 
 test('a card dragged within its lane reorders, and the order survives a reload', async ({ page }) => {
   await openBoard(page)
-  const order = await cardsIn(page, 'Not Started')
+  const order = await cardsIn(page, 'Committed')
   const [first, second] = order
 
   // Below the second card is after it: the two trade places. Above it would be the first card's
   // own place — the lifted card has left the list, so "above the second" means "at the top".
   await dropBelow(page, first, second)
-  await expect.poll(() => cardsIn(page, 'Not Started')).toEqual([second, first, ...order.slice(2)])
+  await expect.poll(() => cardsIn(page, 'Committed')).toEqual([second, first, ...order.slice(2)])
 
   await page.reload()
-  await expect(lane(page, 'Not Started')).toBeVisible()
-  expect(await cardsIn(page, 'Not Started')).toEqual([second, first, ...order.slice(2)])
+  await expect(lane(page, 'Committed')).toBeVisible()
+  expect(await cardsIn(page, 'Committed')).toEqual([second, first, ...order.slice(2)])
 })
 
 test('a drop within its own lane keeps the arrival clock, so the age warning stays', async ({ page }) => {
   await openBoard(page)
-  // A card the demo has held in Not Started long enough to carry the “Nd in lane” warning.
+  // A card the demo has held in Committed long enough to carry the “Nd in lane” warning.
   const card = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'Migrate invoice numbering' })
   const badge = card.getByText(/\d+d in lane/)
   await expect(badge).toBeVisible()
@@ -266,18 +266,18 @@ test('a drop within its own lane keeps the arrival clock, so the age warning sta
   const id = (await card.getAttribute('data-card-id'))!
 
   // A drop at the end of the same lane is a position, not an arrival. The warning must survive it.
-  await dropAtEnd(page, id, 'Not Started')
+  await dropAtEnd(page, id, 'Committed')
   await expect(page.locator(`[data-card-id="${id}"]`).getByText(/\d+d in lane/)).toHaveText(before)
 })
 
 test('a card dropped past the last card lands at the end of the lane', async ({ page }) => {
   await openBoard(page)
-  const backlog = await cardsIn(page, 'Backlog')
+  const committed = await cardsIn(page, 'Committed')
   const done = await cardsIn(page, 'Done')
-  const moved = backlog[backlog.length - 1]
+  const moved = committed[committed.length - 1]
 
   await dropAtEnd(page, moved, 'Done')
 
   await expect.poll(() => cardsIn(page, 'Done')).toEqual([...done, moved])
-  await expect.poll(() => cardsIn(page, 'Backlog')).toEqual(backlog.slice(0, -1))
+  await expect.poll(() => cardsIn(page, 'Committed')).toEqual(committed.slice(0, -1))
 })

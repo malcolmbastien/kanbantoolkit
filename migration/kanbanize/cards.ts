@@ -1,5 +1,5 @@
 import { NONE_TYPE_ID, initiativeTypeId } from '../../src/domain/board.ts'
-import type { ChecklistEntry, InitiativeType, Item, ItemLogEntry, Placement, Stage } from '../../src/domain/types.ts'
+import type { ChecklistEntry, InitiativeCategory, Item, ItemLogEntry, Placement, Stage } from '../../src/domain/types.ts'
 import { convertToMarkdown, convertToText } from './html.ts'
 import { count, flag, warn, type Report } from './report.ts'
 import { editorRoundTrip } from './roundtrip.ts'
@@ -30,7 +30,7 @@ const DEFAULT_COLOR = '34a97b'
 const NO_TITLE = '(ohne Titel)'
 
 const PRIORITY: Record<number, Item['priority']> = { 1: 'urgent', 2: 'high', 4: 'low' } // 3 is the default: none
-const STAGE_NOTE: Record<Stage, string> = { backlog: 'Backlog', notStarted: 'Not started', inProgress: 'In progress', done: 'Done' }
+const STAGE_NOTE: Record<Stage, string> = { backlog: 'Backlog', ideas: 'Ideas', explore: 'Explore', readyToCommit: 'Ready to commit', notStarted: 'Not started', committed: 'Committed', inProgress: 'In progress', done: 'Done' }
 
 /** Epoch milliseconds of an ISO time, `undefined` when it is missing or not a time. */
 function ms(iso: string | null | undefined): number | undefined {
@@ -83,23 +83,23 @@ function userId(kzId: number | null, context: Context, missing: Set<number>): st
 }
 
 /**
- * The initiative kinds of a board: its Kanbanize card types. `convertStructure` leaves the boards'
- * `initiativeTypes` empty, so they are added here, once per type and board (running this again adds
- * nothing). A type the export does not know gives no kind.
+ * The initiative categories of a board: its Kanbanize card types. `convertStructure` leaves the
+ * boards' `initiativeCategories` empty, so they are added here, once per type and board (running
+ * this again adds nothing). A type the export does not know gives no category.
  */
-function kindOf(card: KzCard, context: Context): string | undefined {
+function categoryOf(card: KzCard, context: Context): string | undefined {
   if (card.typeId === null) return undefined
   const type = context.exp.cardTypes.find((t) => t.id === card.typeId)
   if (!type) {
-    warn(context.report, 'kind_missing', String(card.id), String(card.typeId))
+    warn(context.report, 'category_missing', String(card.id), String(card.typeId))
     return undefined
   }
   const board = context.structure.boards.find((b) => b.id === `kz-board-${card.boardId}`)
   if (!board) return undefined
-  const id = `kz-kind-${type.id}`
-  if (!board.initiativeTypes?.some((k) => k.id === id)) {
-    const kind: InitiativeType = { id, name: type.name, color: hex(type.color) }
-    board.initiativeTypes = [...(board.initiativeTypes ?? []), kind]
+  const id = `kz-category-${type.id}`
+  if (!board.initiativeCategories?.some((c) => c.id === id)) {
+    const category: InitiativeCategory = { id, name: type.name, color: hex(type.color) }
+    board.initiativeCategories = [...(board.initiativeCategories ?? []), category]
   }
   return id
 }
@@ -161,8 +161,8 @@ function fieldsOf(card: KzCard, initiative: boolean, context: Context, missing: 
   const createdById = userId(card.reporterUserId, context, missing)
   if (createdById) fields.createdById = createdById
   if (initiative) {
-    const kind = kindOf(card, context)
-    if (kind) fields.initiativeTypeId = kind
+    const category = categoryOf(card, context)
+    if (category) fields.initiativeCategoryId = category
   }
   const tagIds = tagsOf(card, context)
   if (tagIds.length > 0) fields.tagIds = tagIds
@@ -319,7 +319,6 @@ function commentEntry(cardId: number, comment: KzComment, context: Context, miss
  * of another board is left out and counted (`cards_outside`). A card whose lane or column is gone
  * is placed by `structure.cellFor` all the same, with the warning `cell_substituted`.
  *
- * The kinds of the initiatives are added to `structure.boards[].initiativeTypes` as a side effect.
  */
 export function convertCards(exp: KzExport, structure: Structure, report: Report): CardsResult {
   const result: CardsResult = { items: [], placements: [], oversized: [] }

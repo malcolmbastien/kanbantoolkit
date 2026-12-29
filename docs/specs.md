@@ -10,7 +10,8 @@ to.
 
 | Capability | What it owns |
 | --- | --- |
-| [`board-model`](../openspec/specs/board-model/spec.md) | The four typed stages, flows, placements and rollups. |
+| [`board-model`](../openspec/specs/board-model/spec.md) | The three-stage flow families, flows, placements and delivery rollups. |
+| [`discovery-flow`](../openspec/specs/discovery-flow/spec.md) | Each Team/Program board's discovery flow, option types, Discovery and Delivery views, nested commit action, commitment gate, Archive restore and delivery-only exclusion. |
 | [`initiative-hierarchy`](../openspec/specs/initiative-hierarchy/spec.md) | A mapped initiative as a root, a nested initiative inheriting its parent's objective, and the explicit act of clearing one. |
 | [`initiative-wip`](../openspec/specs/initiative-wip/spec.md) | An initiatives section's derived load and its warning-only WIP state. |
 | [`wip-policy`](../openspec/specs/wip-policy/spec.md) | Cards-flow WIP counting, at/over states and the board's visualize/justify/block policy. |

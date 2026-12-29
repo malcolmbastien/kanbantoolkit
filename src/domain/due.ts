@@ -11,6 +11,7 @@
  */
 
 import { DUE_SOON_DAYS, isIsoDay, parseDay } from './dates'
+import { isDiscoveryStage } from './lanes'
 import type { ChecklistEntry, Stage } from './types'
 
 export type DueTone = 'overdue' | 'soon' | 'later'
@@ -94,8 +95,12 @@ export function lateSubtasks(
   return (item.checklist ?? []).filter((entry) => !entry.done && dueState(entry.dueDate, false, now)?.tone === 'overdue')
 }
 
-/** The stages in which the board's own word is "this has not begun". */
-const NOT_STARTED = new Set<Stage>(['backlog', 'notStarted'])
+/**
+ * The stages in which the board's own word is "this has not begun". Discovery stages count too:
+ * an option has not started delivery while it sits in Ideas, Explore or Ready to commit, so a
+ * passed target start is just as late there as on committed work.
+ */
+const NOT_STARTED = new Set<Stage>(['backlog', 'notStarted', 'committed'])
 
 /**
  * The day a planned start slipped, or nothing.
@@ -106,7 +111,7 @@ const NOT_STARTED = new Set<Stage>(['backlog', 'notStarted'])
  * own badge read, so "late start" cannot mean two things on two surfaces.
  */
 export function lateStartDay(startDate: string | undefined, stage: Stage | undefined, now = Date.now()): string | undefined {
-  if (!stage || !NOT_STARTED.has(stage)) return undefined
+  if (!stage || (!NOT_STARTED.has(stage) && !isDiscoveryStage(stage))) return undefined
   const start = dayOf(startDate)
   if (!start) return undefined
   const today = new Date(now)

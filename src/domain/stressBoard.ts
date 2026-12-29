@@ -1,6 +1,6 @@
 import { initiativeTypeId } from './board'
 import { rollupOf, type Graph } from './derive'
-import { STAGES, STAGE_LABELS } from './lanes'
+import { DISCOVERY_STAGES, STAGES, STAGE_LABELS } from './lanes'
 import type { Board, BoardFlow, Edge, IssueType, Item, ItemLink, Lane, Placement, Stage, User } from './types'
 
 /**
@@ -120,17 +120,16 @@ function laneBuilder(boardId: string, flowId: string) {
 function cardsWorkflow(boardId: string, flowId: string) {
   const { lanes, lane } = laneBuilder(boardId, flowId)
   const root = lane('', null, 0, { orientation: 'columns' })
-  const backlog = lane('Backlog', root.id, 0, {
-    stage: 'backlog',
-    wipLimit: 40,
-    description: 'Unrefined intake. Nothing is pulled from here without a size and an owner.',
-  })
-  const notStarted = lane('Not Started', root.id, 1, { stage: 'notStarted', orientation: 'columns' })
-  const inProgress = lane('In Progress', root.id, 2, { stage: 'inProgress', orientation: 'columns' })
-  const done = lane('Done', root.id, 3, { stage: 'done', orientation: 'columns' })
+  const committed = lane('Committed', root.id, 0, { stage: 'committed', orientation: 'columns' })
+  const inProgress = lane('In Progress', root.id, 1, { stage: 'inProgress', orientation: 'columns' })
+  const done = lane('Done', root.id, 2, { stage: 'done', orientation: 'columns' })
 
-  const ready = lane('Ready', notStarted.id, 0, { wipLimit: 12 })
-  const blocked = lane('Blocked', notStarted.id, 1, {
+  const intake = lane('Intake', committed.id, 0, {
+    wipLimit: 40,
+    description: 'Committed intake. Nothing is pulled from here without a size and an owner.',
+  })
+  const ready = lane('Ready', committed.id, 1, { wipLimit: 12 })
+  const blocked = lane('Blocked', committed.id, 2, {
     description: 'Waiting on something outside this team. Nothing sits here without a reason.',
   })
 
@@ -153,7 +152,8 @@ function cardsWorkflow(boardId: string, flowId: string) {
     lanes,
     /** The cells, by the name a person would use for them — the weights below read this. */
     cell: new Map<string, Lane>([
-      ['Backlog', backlog],
+      ['Intake', intake],
+      ['Committed', committed],
       ['Ready', ready],
       ['Blocked', blocked],
       ['Backend', backend],
@@ -166,36 +166,33 @@ function cardsWorkflow(boardId: string, flowId: string) {
       ['Released', released],
     ]),
     section: new Map<Stage, Lane>([
-      ['backlog', backlog],
-      ['notStarted', notStarted],
+      ['committed', committed],
       ['inProgress', inProgress],
       ['done', done],
     ]),
   }
 }
 
-/** The initiatives workflow: the same four sections, with cells a programme arranges work in. */
+/** The initiatives workflow: the three delivery sections, with cells a programme arranges work in. */
 function initiativesWorkflow(boardId: string, flowId: string) {
   const { lanes, lane } = laneBuilder(boardId, flowId)
   const root = lane('', null, 0, { orientation: 'columns' })
-  const backlog = lane('Backlog', root.id, 0, { stage: 'backlog' })
-  const notStarted = lane('Not Started', root.id, 1, { stage: 'notStarted', orientation: 'columns' })
-  const inProgress = lane('In Progress', root.id, 2, { stage: 'inProgress', orientation: 'columns' })
-  const done = lane('Done', root.id, 3, { stage: 'done' })
+  const committed = lane('Committed', root.id, 0, { stage: 'committed', orientation: 'columns' })
+  const inProgress = lane('In Progress', root.id, 1, { stage: 'inProgress', orientation: 'columns' })
+  const done = lane('Done', root.id, 2, { stage: 'done' })
 
-  const h1 = lane('FY26 H1', notStarted.id, 0)
-  const h2 = lane('FY26 H2', notStarted.id, 1)
+  const h1 = lane('FY26 H1', committed.id, 0)
+  const h2 = lane('FY26 H2', committed.id, 1)
   const atlas = lane('Atlas', inProgress.id, 0)
   const nova = lane('Nova', inProgress.id, 1)
   const data = lane('Data', inProgress.id, 2)
 
   return {
     lanes,
-    cells: [backlog, h1, h2, atlas, nova, data, done],
+    cells: [h1, h2, atlas, nova, data, done],
     byName: new Map([['Atlas', atlas], ['Nova', nova], ['Data', data], ['FY26 H1', h1], ['FY26 H2', h2]]),
     section: new Map<Stage, Lane>([
-      ['backlog', backlog],
-      ['notStarted', notStarted],
+      ['committed', committed],
       ['inProgress', inProgress],
       ['done', done],
     ]),
@@ -238,20 +235,26 @@ export function stressBoard(cards = 300, types: IssueType[] = [], now = Date.now
   }
 
   const flows: BoardFlow[] = [
+    { id: `${STRESS_PREFIX}flow-discovery`, boardId: board.id, kind: 'discovery', name: 'Discovery', order: -1 },
     { id: `${STRESS_PREFIX}flow-cards`, boardId: board.id, kind: 'cards', name: 'Cards', order: 0 },
     { id: `${STRESS_PREFIX}flow-support`, boardId: board.id, kind: 'cards', name: 'Support', order: 1 },
     { id: `${STRESS_PREFIX}flow-initiatives`, boardId: board.id, kind: 'initiatives', name: 'Initiatives', order: 0 },
   ]
-  const cardsFlow = cardsWorkflow(board.id, flows[0].id)
-  const initFlow = initiativesWorkflow(board.id, flows[2].id)
-  const lanes = [...cardsFlow.lanes, ...initFlow.lanes]
+  const cardsFlow = cardsWorkflow(board.id, flows[1].id)
+  const initFlow = initiativesWorkflow(board.id, flows[3].id)
+  const discovery = laneBuilder(board.id, flows[0].id)
+  const discoveryRoot = discovery.lane('', null, 0, { orientation: 'columns' })
+  DISCOVERY_STAGES.forEach((stage, order) => {
+    discovery.lane(STAGE_LABELS[stage], discoveryRoot.id, order, { stage })
+  })
+  const lanes = [...cardsFlow.lanes, ...initFlow.lanes, ...discovery.lanes]
   const laneById = new Map(lanes.map((l) => [l.id, l]))
 
   /** The stage a cell inherits from the typed column above it. */
   const stageOfLane = (laneId: string): Stage => {
     let cur: Lane | undefined = laneById.get(laneId)
     while (cur && !cur.stage) cur = cur.parentId ? laneById.get(cur.parentId) : undefined
-    return cur?.stage ?? 'backlog'
+    return cur?.stage ?? 'committed'
   }
 
   const cardTypeList = cardTypes(types)
@@ -266,7 +269,7 @@ export function stressBoard(cards = 300, types: IssueType[] = [], now = Date.now
   // even smear: the queue is the biggest column and Release is the smallest.
   const cell = (name: string) => cardsFlow.cell.get(name)!
   const weights: [Lane, number][] = [
-    [cell('Backlog'), 24],
+    [cell('Intake'), 24],
     [cell('Ready'), 12],
     [cell('Blocked'), 5],
     [cell('Backend'), 11],
@@ -356,9 +359,9 @@ export function stressBoard(cards = 300, types: IssueType[] = [], now = Date.now
   }
 
   // ---- A second cards flow --------------------------------------------------------------------
-  // The same four columns, and every ninth card in them: a board with two cards flows is the shape
-  // the load test exists to survive now, and the stage each card keeps is the one it walked.
-  const support = laneBuilder(board.id, flows[1].id)
+  // The same three delivery columns, and every ninth card in them: a board with two cards flows is
+  // the shape the load test exists to survive now, and the stage each card keeps is the one it walked.
+  const support = laneBuilder(board.id, flows[2].id)
   const supportRoot = support.lane('', null, 0, { orientation: 'columns' })
   const supportCellOf = new Map(
     STAGES.map((stage, i) => [stage, support.lane(STAGE_LABELS[stage], supportRoot.id, i, { stage })]),
@@ -416,7 +419,7 @@ export function stressBoard(cards = 300, types: IssueType[] = [], now = Date.now
   // visible to the next initiative's rollup, because it is the same array.
   const graph: Graph = { items, edges, links, placements, lanes }
   for (const init of INITIATIVES) {
-    const section = initFlow.section.get(rollupOf(init.id, graph).bucket) ?? initFlow.section.get('backlog')!
+    const section = initFlow.section.get(rollupOf(init.id, graph).bucket) ?? initFlow.section.get('committed')!
     const inSection = (cell: Lane) => {
       let cur: Lane | undefined = cell
       while (cur && cur.id !== section.id) cur = cur.parentId ? laneById.get(cur.parentId) : undefined

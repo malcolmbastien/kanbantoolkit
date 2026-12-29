@@ -19,7 +19,7 @@ const splitIntoColumns = async (page: Page, name: string) => {
   await layoutAction(page, 'Split into columns')
 }
 const addColumn = async (page: Page) => {
-  await layoutOptions(cardsHeader(page, 'Backlog'))
+  await layoutOptions(cardsHeader(page, 'Committed'))
   await layoutAction(page, 'Add column')
 }
 
@@ -57,8 +57,8 @@ test('Save waits for a real change, and for the way back', async ({ page }) => {
   await expect(save).toBeDisabled()
   await expect(save).toHaveAttribute('title', 'No changes to save')
 
-  const renameBacklog = async (to: string, from: string) => {
-    // Scoped to the cards workflow: the initiatives band has a Backlog header of its own, and
+  const renameCommitted = async (to: string, from: string) => {
+    // Scoped to the cards workflow: the initiatives band has a Committed header of its own, and
     // the renamed cell is no longer found by its old name.
     const cards = page.locator('[data-workflow="cards"]').first()
     await cards.getByRole('button', { name: `Rename ${from}` }).click()
@@ -66,9 +66,9 @@ test('Save waits for a real change, and for the way back', async ({ page }) => {
     await page.keyboard.press('Enter')
   }
 
-  await renameBacklog('Waiting', 'Backlog')
+  await renameCommitted('Waiting', 'Committed')
   await expect(save).toBeEnabled()
-  await renameBacklog('Backlog', 'Waiting')
+  await renameCommitted('Committed', 'Waiting')
   await expect(save).toBeDisabled()
 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -119,25 +119,25 @@ test('a column header is a shelf over its lane, and a split’s cells stand apar
 
 test('splitting a cell gives it the columns it promised, and the cards move into the first', async ({ page }) => {
   await openBoard(page)
-  const cards = await cardsIn(page, 'Backlog')
+  const cards = await cardsIn(page, 'Committed')
 
   await editBoard(page)
-  await splitIntoColumns(page, 'Backlog')
+  await splitIntoColumns(page, 'Committed')
   await saveBoard(page)
 
   // The cell is now a container of two, and its cards are in the first of them.
   // The split happened in the board's own flow; the demo also carries a support queue, whose
   // lanes are not this count.
-  await expect(page.locator('[data-flow-band]').first().locator('[data-workflow="cards"] [data-lane-id]')).toHaveCount(6)
+  await expect(page.locator('[data-flow-band]').first().locator('[data-workflow="cards"] [data-lane-id]')).toHaveCount(5)
   expect(await cardsIn(page, 'Column 1')).toEqual(cards)
 })
 
 test('a cell added to a split accepts a card', async ({ page }) => {
   await openBoard(page)
-  const [moved] = await cardsIn(page, 'Backlog')
+  const [moved] = await cardsIn(page, 'Committed')
 
   await editBoard(page)
-  await splitIntoColumns(page, 'Backlog')
+  await splitIntoColumns(page, 'Committed')
   await addColumn(page)
   await saveBoard(page)
 
@@ -149,10 +149,10 @@ test('a cell added to a split accepts a card', async ({ page }) => {
 
 test('a cell that holds cards cannot be removed, and an empty one goes without confirmation', async ({ page }) => {
   await openBoard(page)
-  const cards = await cardsIn(page, 'Backlog')
+  const cards = await cardsIn(page, 'Committed')
 
   await editBoard(page)
-  await splitIntoColumns(page, 'Backlog')
+  await splitIntoColumns(page, 'Committed')
   await addColumn(page)
   await saveBoard(page)
   // Splitting moved the cards into Column 1; put one in Column 3 so the third cell is occupied.
@@ -186,15 +186,14 @@ test('a cell that holds cards cannot be removed, and an empty one goes without c
   expect(await cardsIn(page, 'Column 3')).toEqual([moved])
 })
 
-test('Backlog and Not Started default to Queue, and a lane may be marked Active', async ({ page }) => {
+test('Committed defaults to Queue, and a lane may be marked Active', async ({ page }) => {
   await openBoard(page)
   // The stage defaults mark waiting columns, and leave a working column plain.
-  await expect(laneRegion(page, 'Backlog').getByRole('img', { name: 'Queue' })).toBeVisible()
-  await expect(laneRegion(page, 'Not Started').getByRole('img', { name: 'Queue' })).toBeVisible()
+  await expect(laneRegion(page, 'Committed').getByRole('img', { name: 'Queue' })).toBeVisible()
   await expect(laneRegion(page, 'Done').getByRole('img', { name: 'Queue' })).toHaveCount(0)
 
   await editBoard(page)
-  await laneRegion(page, 'Not Started')
+  await laneRegion(page, 'Committed')
     .getByRole('button', { name: 'Column properties' })
     .click()
   const settings = page.locator('[data-lane-settings]')
@@ -203,17 +202,17 @@ test('Backlog and Not Started default to Queue, and a lane may be marked Active'
   await page.keyboard.press('Escape')
   await saveBoard(page)
 
-  await expect(laneRegion(page, 'Not Started').getByRole('img', { name: 'Queue' })).toHaveCount(0)
+  await expect(laneRegion(page, 'Committed').getByRole('img', { name: 'Queue' })).toHaveCount(0)
 })
 
-test('a split In Progress column does not starve Backlog, and narrow cards keep their type header whole', async ({ page }) => {
+test('a split In Progress column does not starve Committed, and narrow cards keep their type header whole', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await openBoard(page, '/app?board=b-nova')
-  await expect(laneRegion(page, 'Backlog')).toBeVisible()
+  await expect(laneRegion(page, 'Committed')).toBeVisible()
 
-  // The root grid that holds the Dev/Test split: its four top-level columns share the row.
+  // The root grid that holds the Dev/Test split: its three top-level columns share the row.
   // In Progress holds two cells, so it may be wider — but a split cell floor must not let it
-  // take three times a single column's share and squeeze Backlog to its minimum.
+  // take three times a single column's share and squeeze Committed to its minimum.
   const widths = await page.locator('[data-lane-grid]').evaluateAll((grids) => {
     const grid = grids.find((g) => {
       const text = g.textContent?.toUpperCase() ?? ''
@@ -222,15 +221,15 @@ test('a split In Progress column does not starve Backlog, and narrow cards keep 
     if (!grid) return []
     return [...grid.querySelectorAll(':scope > [data-lane-col]')].map((el) => Math.round(el.getBoundingClientRect().width))
   })
-  expect(widths).toHaveLength(4)
-  const [backlog, , inProgress] = widths
+  expect(widths).toHaveLength(3)
+  const [committed, inProgress] = widths
   // Leaf columns are equally sized: In Progress holds two cells, so it takes two shares —
   // neither starved to one column's width nor grown to several columns' worth.
-  expect(inProgress / backlog, 'In Progress is two leaf columns wide').toBeGreaterThan(1.7)
-  expect(inProgress / backlog, 'but not three Backlogs worth').toBeLessThan(2.3)
+  expect(inProgress / committed, 'In Progress is two leaf columns wide').toBeGreaterThan(1.7)
+  expect(inProgress / committed, 'but not three Committeds worth').toBeLessThan(2.3)
 
   // At a narrow width the board scrolls instead of squishing: every leaf column keeps its
-  // Full 280px floor (Backlog alone; In Progress as two of them plus the gap).
+  // Full 280px floor (Committed alone; In Progress as two of them plus the gap).
   await page.setViewportSize({ width: 1000, height: 800 })
   const narrow = await page.locator('[data-lane-grid]').evaluateAll((grids) => {
     const grid = grids.find((g) => {
@@ -240,10 +239,10 @@ test('a split In Progress column does not starve Backlog, and narrow cards keep 
     if (!grid) return []
     return [...grid.querySelectorAll(':scope > [data-lane-col]')].map((el) => Math.round(el.getBoundingClientRect().width))
   })
-  expect(narrow[0], 'Backlog keeps its leaf minimum').toBeGreaterThanOrEqual(276)
-  expect(narrow[2] / narrow[0], 'In Progress keeps two leaf minimums').toBeGreaterThan(1.7)
-  expect(narrow[2] / narrow[0]).toBeLessThan(2.3)
-  const card = page.locator('[data-card-id="st-cost-attribution"]')
+  expect(narrow[0], 'Committed keeps its leaf minimum').toBeGreaterThanOrEqual(276)
+  expect(narrow[1] / narrow[0], 'In Progress keeps two leaf minimums').toBeGreaterThan(1.7)
+  expect(narrow[1] / narrow[0]).toBeLessThan(2.3)
+  const card = page.locator('[data-card-id="st-error-budget"]')
   await expect(card.getByText(/Waiting on/)).toBeVisible()
   const strip = card.locator('[data-card-type-strip]')
   await expect(strip).toBeVisible()
@@ -337,13 +336,13 @@ test('a column split into rows counts its widest row, and the flow keeps to 100%
     measured!.client + 1,
   )
   expect(Math.abs(measured!.grid - measured!.client), 'the columns fill the window').toBeLessThanOrEqual(2)
-  expect(measured!.widths).toHaveLength(4)
-  const [backlog, , inProgress] = measured!.widths
-  // Backlog, Not Started and Done are one leaf wide; In Progress is its widest row, three leaves —
+  expect(measured!.widths).toHaveLength(3)
+  const [committed, inProgress] = measured!.widths
+  // Committed and Done are one leaf wide; In Progress is its widest row, three leaves —
   // not the five cells its two rows hold between them.
-  expect(backlog).toBeGreaterThanOrEqual(196)
-  expect(inProgress / backlog, 'In Progress is its widest row wide').toBeGreaterThan(2.7)
-  expect(inProgress / backlog, 'not every leaf in both rows added together').toBeLessThan(3.3)
+  expect(committed).toBeGreaterThanOrEqual(196)
+  expect(inProgress / committed, 'In Progress is its widest row wide').toBeGreaterThan(2.7)
+  expect(inProgress / committed, 'not every leaf in both rows added together').toBeLessThan(3.3)
 })
 
 test('a nested split weights its parent cell and never clips the child columns', async ({ page }) => {
@@ -365,7 +364,7 @@ test('a nested split weights its parent cell and never clips the child columns',
       placements: Array<{ itemId: string; boardId: string; laneId: string }>
     }
     const flow = state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!
-    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'notStarted')!
+    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'committed')!
     const oldKids = state.lanes.filter((l) => l.parentId === notStarted.id).map((l) => l.id)
     state.lanes = state.lanes.filter((l) => !oldKids.includes(l.id))
     notStarted.orientation = 'columns'
@@ -379,7 +378,7 @@ test('a nested split weights its parent cell and never clips the child columns',
         flowId: flow.id,
         ...(orientation ? { orientation } : {}),
       })
-    // Not Started is split into a simple Column 1 and a Column 2 that is itself split in two.
+    // Committed is split into a simple Column 1 and a Column 2 that is itself split in two.
     add('ns-left', notStarted.id, 0, 'Column 1')
     add('ns-right', notStarted.id, 1, 'Column 2', 'columns')
     add('ns-right-a', 'ns-right', 0, 'Column 1')
@@ -394,11 +393,11 @@ test('a nested split weights its parent cell and never clips the child columns',
   const boxes = await page.evaluate(() => {
     const rootGrid = [...document.querySelectorAll<HTMLElement>('[data-lane-grid]')].find((grid) => {
       const text = grid.textContent?.toUpperCase() ?? ''
-      return text.includes('BACKLOG') && text.includes('NOT STARTED') && grid.querySelector(':scope > [data-lane-col]')
+      return text.includes('COMMITTED') && text.includes('IN PROGRESS') && grid.querySelector(':scope > [data-lane-col]')
     })
     if (!rootGrid) return null
     const column = [...rootGrid.querySelectorAll<HTMLElement>(':scope > [data-lane-col]')].find((el) =>
-      el.textContent?.toUpperCase().includes('NOT STARTED'),
+      el.textContent?.toUpperCase().includes('COMMITTED'),
     )
     if (!column) return null
     const parent = column.getBoundingClientRect()
@@ -408,7 +407,7 @@ test('a nested split weights its parent cell and never clips the child columns',
     })
     return { parent: { left: parent.left, right: parent.right }, cells }
   })
-  expect(boxes, 'Not Started and its nested cells are on the board').not.toBeNull()
+  expect(boxes, 'Committed and its nested cells are on the board').not.toBeNull()
   expect(boxes!.cells.length).toBeGreaterThanOrEqual(3)
   for (const cell of boxes!.cells) {
     expect(cell.left, 'the cell starts inside its parent column').toBeGreaterThanOrEqual(boxes!.parent.left - 0.5)
@@ -437,7 +436,7 @@ test('a folded sub-column gives its width back to its parent column', async ({ p
       placements: Array<{ itemId: string; boardId: string; laneId: string }>
     }
     const flow = state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!
-    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'notStarted')!
+    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'committed')!
     const oldKids = state.lanes.filter((l) => l.parentId === notStarted.id).map((l) => l.id)
     state.lanes = state.lanes.filter((l) => !oldKids.includes(l.id))
     notStarted.orientation = 'columns'
@@ -482,7 +481,7 @@ test('a folded sub-column gives its width back to its parent column', async ({ p
 
   const before = await measure()
   expect(before).not.toBeNull()
-  const notStartedBefore = stage(before!, 'Not Started')
+  const notStartedBefore = stage(before!, 'Committed')
   const doneBefore = stage(before!, 'Done')
   expect(notStartedBefore.cells.map((cell) => cell.id)).toEqual(['fold-left', 'fold-right'])
   expect(
@@ -495,7 +494,7 @@ test('a folded sub-column gives its width back to its parent column', async ({ p
   await expect(strip).toBeVisible()
   const folded = await measure()
   expect(folded).not.toBeNull()
-  const notStartedFolded = stage(folded!, 'Not Started')
+  const notStartedFolded = stage(folded!, 'Committed')
   const doneFolded = stage(folded!, 'Done')
   const rightRail = notStartedFolded.cells.find((cell) => cell.id === 'fold-right')!
   const leftOpen = notStartedFolded.cells.find((cell) => cell.id === 'fold-left')!
@@ -517,7 +516,7 @@ test('a folded sub-column gives its width back to its parent column', async ({ p
   await expect(page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: 'Left' })).toBeVisible()
   const both = await measure()
   expect(both).not.toBeNull()
-  const notStartedBoth = stage(both!, 'Not Started')
+  const notStartedBoth = stage(both!, 'Committed')
   expect(notStartedBoth.cells.every((cell) => cell.width < 50), 'both cells are rails').toBe(true)
   expect(notStartedBoth.width, 'rails take less room than rails plus an open leaf').toBeLessThan(notStartedFolded.width - 50)
   expect(notStartedBoth.headerFits, 'the parent header still fits its narrowed column').toBe(true)
@@ -527,7 +526,7 @@ test('a folded sub-column gives its width back to its parent column', async ({ p
   await expect(page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: /Left|Right/ })).toHaveCount(0)
   const reopened = await measure()
   expect(reopened).not.toBeNull()
-  const notStartedReopened = stage(reopened!, 'Not Started')
+  const notStartedReopened = stage(reopened!, 'Committed')
   expect(Math.abs(notStartedReopened.width - notStartedBefore.width)).toBeLessThanOrEqual(2)
   expect(notStartedReopened.cells.find((cell) => cell.id === 'fold-right')!.width).toBeGreaterThanOrEqual(279)
 })
@@ -553,7 +552,7 @@ test('Mini fills the window with equal stage columns even with a nested split', 
     }
     state.boardDetail = { ...state.boardDetail, 'b-atlas': 'mini' }
     const flow = state.flows.find((f) => f.boardId === 'b-atlas' && f.name === 'Cards')!
-    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'notStarted')!
+    const notStarted = state.lanes.find((l) => l.flowId === flow.id && l.stage === 'committed')!
     const oldKids = state.lanes.filter((l) => l.parentId === notStarted.id).map((l) => l.id)
     state.lanes = state.lanes.filter((l) => !oldKids.includes(l.id))
     notStarted.orientation = 'columns'
@@ -583,7 +582,7 @@ test('Mini fills the window with equal stage columns even with a nested split', 
     const scroller = document.querySelector<HTMLElement>('section[data-flow-name="Cards"] [data-flow-scroll]')
     const rootGrid = [...document.querySelectorAll<HTMLElement>('[data-lane-grid]')].find((grid) => {
       const text = grid.textContent?.toUpperCase() ?? ''
-      return text.includes('BACKLOG') && text.includes('NOT STARTED') && grid.querySelector(':scope > [data-lane-col]')
+      return text.includes('COMMITTED') && text.includes('IN PROGRESS') && grid.querySelector(':scope > [data-lane-col]')
     })
     if (!scroller || !rootGrid) return null
     const widths = [...rootGrid.querySelectorAll<HTMLElement>(':scope > [data-lane-col]')].map(
@@ -597,8 +596,8 @@ test('Mini fills the window with equal stage columns even with a nested split', 
     return { widths, names, scroll: scroller.scrollWidth, client: scroller.clientWidth }
   })
   expect(measured, 'the Cards flow and its root grid are drawn').not.toBeNull()
-  expect(measured!.widths).toHaveLength(4)
-  expect(Math.max(...measured!.widths) - Math.min(...measured!.widths), 'the four stages share one width').toBeLessThanOrEqual(1.5)
+  expect(measured!.widths).toHaveLength(3)
+  expect(Math.max(...measured!.widths) - Math.min(...measured!.widths), 'the three stages share one width').toBeLessThanOrEqual(1.5)
   expect(measured!.scroll, 'the nested split does not push the flow past the window').toBeLessThanOrEqual(measured!.client + 1)
   for (const name of measured!.names) {
     expect(name.wide, `${name.text} fits its width`).toBeLessThanOrEqual(0)
@@ -613,10 +612,12 @@ test('both workflows put the column editor controls on the header row', async ({
   const cardsHead = page
     .locator('[data-workflow="cards"] [data-lane-header]')
     .filter({ has: page.locator('[data-lane-controls]') })
+    .filter({ hasText: 'In Progress' })
     .first()
   const initiativesHead = page
     .locator('[data-workflow="initiatives"] [data-lane-header]')
     .filter({ has: page.locator('[data-lane-controls]') })
+    .filter({ hasText: 'In Progress' })
     .first()
   for (const [name, head] of [['cards', cardsHead], ['initiatives', initiativesHead]] as const) {
     await expect(head.locator('[data-lane-controls] button')).toHaveCount(2)
@@ -649,7 +650,7 @@ test('top-level column names step up from sub-columns and workflow headers lead'
         const style = getComputedStyle(el)
         return { size: parseFloat(style.fontSize), transform: style.textTransform }
       })
-  const top = await names('Backlog')
+  const top = await names('Committed')
   const sub = await names('Dev')
   const workflow = await page
     .locator('[data-flow-header] h2')
@@ -671,7 +672,7 @@ test('edit-mode lane headers keep their height and centre their controls', async
     page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: name }).first()
   const heights = async () => {
     const read: Record<string, number> = {}
-    for (const name of ['Backlog', 'Not Started', 'In Progress', 'Dev']) {
+    for (const name of ['Committed', 'In Progress', 'Dev']) {
       read[name] = Math.round((await header(name).boundingBox())!.height)
     }
     return read
@@ -680,7 +681,7 @@ test('edit-mode lane headers keep their height and centre their controls', async
   await editBoard(page)
   expect(await heights(), 'Edit layout does not add height to a lane header').toEqual(readMode)
 
-  for (const name of ['Backlog', 'In Progress', 'Dev']) {
+  for (const name of ['In Progress', 'Dev']) {
     const box = (await header(name).boundingBox())!
     const controls = (await header(name).locator('[data-lane-controls]').boundingBox())!
     expect(
@@ -690,7 +691,7 @@ test('edit-mode lane headers keep their height and centre their controls', async
   }
 
   // The hazard tape stays flush with the top edge of an over-limit lane.
-  const over = header('Not Started')
+  const over = header('Committed')
   const overBox = (await over.boundingBox())!
   const band = (await over.locator('[data-wip-stripe="over"]').boundingBox())!
   expect(Math.abs(band.y - overBox.y), 'the WIP band stays at the top').toBeLessThanOrEqual(1)
@@ -703,7 +704,7 @@ test('column properties holds fields and layout options holds the structure', as
 
   // A typed top-level column can split but is fixed in place: its layout menu has no sibling or
   // removal actions.
-  await layoutOptions(cardsHeader(page, 'Backlog'))
+  await layoutOptions(cardsHeader(page, 'Committed'))
   for (const item of ['Split into columns', 'Split into rows']) {
     await expect(page.getByRole('menuitem', { name: item, exact: true })).toBeVisible()
   }
@@ -711,7 +712,7 @@ test('column properties holds fields and layout options holds the structure', as
     await expect(page.getByRole('menuitem', { name: item, exact: true })).toHaveCount(0)
   }
   await page.keyboard.press('Escape')
-  await expect(cardsHeader(page, 'Backlog').getByRole('button', { name: 'Layout options' })).toBeFocused()
+  await expect(cardsHeader(page, 'Committed').getByRole('button', { name: 'Layout options' })).toBeFocused()
 
   // Column properties edits the lane's own fields; Remove lane is not repeated there.
   await laneRegion(page, 'Dev').getByRole('button', { name: 'Column properties' }).click()
@@ -807,12 +808,12 @@ test('Board settings keeps one size across tabs and keeps Cards and Initiatives 
   const cardsPanel = dialog.locator('#board-settings-panel-cards')
   await expect(cardsPanel.getByText('Card types', { exact: true })).toBeVisible()
   await expect(cardsPanel.getByRole('button', { name: 'New card type' })).toBeVisible()
-  await expect(cardsPanel.getByText('Initiative kinds', { exact: true })).toHaveCount(0)
+  await expect(cardsPanel.getByText('Initiative categories', { exact: true })).toHaveCount(0)
 
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   const initiativesPanel = dialog.locator('#board-settings-panel-initiatives')
-  await expect(initiativesPanel.getByText('Initiative kinds', { exact: true })).toBeVisible()
-  await expect(initiativesPanel.getByRole('button', { name: 'New initiative kind' })).toBeVisible()
+  await expect(initiativesPanel.getByText('Initiative categories', { exact: true })).toBeVisible()
+  await expect(initiativesPanel.getByRole('button', { name: 'New initiative category' })).toBeVisible()
   await expect(initiativesPanel.getByRole('button', { name: 'New card type' })).toHaveCount(0)
 })
 
@@ -823,8 +824,8 @@ test('board settings is a tabbed modal, and its tabs work from the keyboard', as
   await expect(dialog).toBeVisible()
 
   // A team board has its identity and its policies on General, its card vocabulary on Cards,
-  // initiative kinds on Initiatives, its tags on their own tab and the rare CSV download on
-  // Export — one tab per kind of question, and the board's type is not one.
+  // its tags on their own tab and the rare CSV download on Export — one tab per kind of
+  // question, and the board's type is not one.
   await expect(dialog.getByRole('tab')).toHaveText(['General', 'Cards', 'Initiatives', 'Tags', 'Export'])
   await expect(dialog.getByLabel('Title')).toBeVisible()
   // How the board treats a full column is General's, and so is turning it into a template.
@@ -839,22 +840,20 @@ test('board settings is a tabbed modal, and its tabs work from the keyboard', as
   await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'New card type' }).click()
   await expect(dialog.getByPlaceholder('Define a new card type…')).toBeVisible()
-  // Each vocabulary lives on its own tab; the cards panel says nothing about kinds or tags.
+  // Each vocabulary lives on its own tab; the cards panel says nothing about categories or tags.
   const cardsPanel = dialog.locator('#board-settings-panel-cards')
-  await expect(cardsPanel.getByText('Initiative kinds', { exact: true })).toHaveCount(0)
+  await expect(cardsPanel.getByText('Initiative categories', { exact: true })).toHaveCount(0)
   await expect(cardsPanel.getByText('Tags', { exact: true })).toHaveCount(0)
   // Cancelling puts the form away again; the tab key walk resumes from the tab itself.
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(dialog.getByPlaceholder('Define a new card type…')).toHaveCount(0)
   await dialog.getByRole('tab', { name: 'Cards' }).focus()
 
-  // The next arrow reaches Initiatives, where the kinds and their button live.
+  // The next arrow reaches Initiatives, where the categories and their button live.
   await page.keyboard.press('ArrowRight')
   await expect(dialog.getByRole('tab', { name: 'Initiatives' })).toHaveAttribute('aria-selected', 'true')
-  await expect(dialog.getByRole('button', { name: 'New initiative kind' })).toBeVisible()
-  await expect(
-    dialog.locator('#board-settings-panel-initiatives').getByText('Initiative kinds', { exact: true }),
-  ).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'New initiative category' })).toBeVisible()
+  await expect(dialog.locator('#board-settings-panel-initiatives').getByText('Initiative categories', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'New card type' })).toHaveCount(0)
   await dialog.getByRole('tab', { name: 'Initiatives' }).focus()
 
@@ -876,20 +875,20 @@ test('board settings is a tabbed modal, and its tabs work from the keyboard', as
   await expect(dialog).toHaveCount(0)
 })
 
-test('a new type and kind start from colours the vocabulary is not using', async ({ page }) => {
+test('a new type and category start from colours the vocabulary is not using', async ({ page }) => {
   await openBoard(page)
   const palette = await page.evaluate(() => {
     const raw = localStorage.getItem('kanbantoolkit-state-v3')
-    if (!raw) return { types: [], kinds: [] }
+    if (!raw) return { types: [], categories: [] }
     const parsed = JSON.parse(raw) as { state?: Record<string, unknown> }
     const state = (parsed.state ?? parsed) as {
       issueTypes: Array<{ color: string }>
-      boards: Array<{ id: string; initiativeTypes?: Array<{ color: string }> }>
+      boards: Array<{ id: string; initiativeCategories?: Array<{ color: string }> }>
     }
     return {
       types: state.issueTypes.map((type) => type.color.toLowerCase()),
-      kinds: (state.boards.find((board) => board.id === 'b-portfolio')?.initiativeTypes ?? []).map((kind) =>
-        kind.color.toLowerCase(),
+      categories: (state.boards.find((board) => board.id === 'b-portfolio')?.initiativeCategories ?? []).map((c) =>
+        c.color.toLowerCase(),
       ),
     }
   })
@@ -903,7 +902,6 @@ test('a new type and kind start from colours the vocabulary is not using', async
   const newType = await typeColour()
   expect(palette.types).not.toContain(newType)
 
-  // Once a colour is spent, the next new type starts from the next free one.
   await dialog.getByPlaceholder('Define a new card type…').fill('Colour probe')
   await dialog.getByRole('button', { name: 'Add type' }).click()
   await expect(dialog.getByText('Colour probe').first()).toBeVisible()
@@ -913,14 +911,14 @@ test('a new type and kind start from colours the vocabulary is not using', async
   expect(palette.types).not.toContain(nextType)
   await page.keyboard.press('Escape')
 
-  // Kinds are per board: the Growth value stream defines Workstream and Enabler.
+  // Categories are per board: the Growth value stream defines Workstream and Enabler.
   await page.goto('/app?board=b-portfolio')
   await page.getByRole('button', { name: 'Board settings', exact: true }).click()
-  const kinds = page.locator('[data-board-settings]')
-  await kinds.getByRole('tab', { name: 'Initiatives', exact: true }).click()
-  await kinds.getByRole('button', { name: 'New initiative kind' }).click()
-  expect(palette.kinds).not.toContain(
-    await kinds.getByRole('button', { name: 'Edit New kind appearance' }).getAttribute('data-color'),
+  const categories = page.locator('[data-board-settings]')
+  await categories.getByRole('tab', { name: 'Initiatives', exact: true }).click()
+  await categories.getByRole('button', { name: 'New initiative category' }).click()
+  expect(palette.categories).not.toContain(
+    await categories.getByRole('button', { name: 'Edit New category appearance' }).getAttribute('data-color'),
   )
 })
 
@@ -950,12 +948,12 @@ test('a vocabulary colour is a preset, named for the reader', async ({ page }) =
   await expect(dialog).toBeVisible()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
-  // Initiative kinds and tags offer the same combined presets and icon choices.
+  // Initiative categories and tags offer the same combined presets and icon choices.
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
-  await dialog.getByRole('button', { name: 'New initiative kind' }).click()
-  await dialog.getByRole('button', { name: 'Edit New kind appearance' }).click()
-  await expect(dialog.getByRole('group', { name: 'New kind colour presets' }).getByRole('button')).toHaveCount(18)
-  await expect(dialog.getByRole('group', { name: 'New kind icon' }).getByRole('button', { name: 'Default icon' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'New initiative category' }).click()
+  await dialog.getByRole('button', { name: 'Edit New category appearance' }).click()
+  await expect(dialog.getByRole('group', { name: 'New category colour presets' }).getByRole('button')).toHaveCount(18)
+  await expect(dialog.getByRole('group', { name: 'New category icon' }).getByRole('button', { name: 'Default icon' })).toBeVisible()
   await page.keyboard.press('Escape')
 
   await dialog.getByRole('tab', { name: 'Tags', exact: true }).click()
@@ -1015,9 +1013,9 @@ test('a folded column at any depth is a strip, and its outline is not clipped', 
   const strip = (name: string) => page.locator('[role="treeitem"][aria-expanded="false"]').filter({ hasText: name })
 
   // A top-level column folds to a 36px rail. Its wrapper must not round or clip the rail's own
-  // outline: the blue border of Not Started used to be cut at the corners.
-  await fold('Not Started')
-  const notStarted = strip('Not Started')
+  // outline: the blue border of Committed used to be cut at the corners.
+  await fold('Committed')
+  const notStarted = strip('Committed')
   await expect(notStarted).toBeVisible()
   const top = await notStarted.evaluate((el) => {
     const box = el.getBoundingClientRect()
@@ -1162,16 +1160,16 @@ test('a folded column keeps its stage header when it expands again', async ({ pa
   await openBoard(page)
   const header = (locator: ReturnType<typeof page.locator>) => locator.locator('[data-lane-header]').first()
 
-  // The initiatives flow: In Progress wears violet.
+  // The initiatives flow: In Progress wears the deeper team-column violet.
   const initiatives = page.locator('[data-workflow="initiatives"]')
   const initiativeColumn = () => initiatives.locator('[data-section-id]').filter({ hasText: 'IN PROGRESS' }).first()
-  await expect(header(initiativeColumn())).toHaveClass(/bg-violet-200/)
+  await expect(header(initiativeColumn())).toHaveClass(/bg-initiative-inprogress-header/)
   await initiativeColumn().getByTitle('Collapse column').first().click()
   await expect(initiatives.getByTitle('Expand').first()).toBeVisible()
   await initiatives.getByTitle('Expand').first().click()
-  await expect(header(initiativeColumn())).toHaveClass(/bg-violet-200/)
+  await expect(header(initiativeColumn())).toHaveClass(/bg-initiative-inprogress-header/)
 
-  // The cards flow uses the same stage header on its top-level columns.
+  // The cards flow keeps its lighter stage header on its top-level columns.
   const cards = page.locator('[data-flow-band]').first()
   const cardColumn = () =>
     cards
@@ -1187,7 +1185,7 @@ test('a folded column keeps its stage header when it expands again', async ({ pa
 
 test('lane info icons take a stage-offset ink colour', async ({ page }) => {
   await openBoard(page)
-  // Give each top-level column a policy (and clear the demo WIP limit so Not Started is not white
+  // Give each top-level column a policy (and clear the demo WIP limit so Committed is not white
   // on a breach header), then check its info icon wears its stage's offset ink.
   const changed = await page.evaluate((key) => {
     const raw = localStorage.getItem(key)
@@ -1231,8 +1229,7 @@ test('lane info icons take a stage-offset ink colour', async ({ page }) => {
       .first()
       .getByRole('button', { name: 'Lane info' })
   for (const [name, tone] of [
-    ['Backlog', 'text-slate-600'],
-    ['Not Started', 'text-blue-700'],
+    ['Committed', 'text-blue-700'],
     ['In Progress', 'text-violet-700'],
     ['Done', 'text-emerald-700'],
   ] as const) {

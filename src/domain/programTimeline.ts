@@ -1,4 +1,5 @@
-import { boardInitiatives, initiativeTypeById, isInitiativeItem } from './board'
+import { boardInitiatives, initiativeCategoryById, isInitiativeItem } from './board'
+import { effectiveStage, isDeliveryWorkStage } from './lanes'
 import type { Graph, RollupBucket } from './derive'
 import type { TimelineEntry, TimelineGroupInput } from './timelineLayout'
 import type { Board, IssueType, Item } from './types'
@@ -28,6 +29,11 @@ export function timelineGroupsFor(
   if (population.length === 0) return []
 
   const itemsById = new Map(graph.items.map((item) => [item.id, item]))
+  const deliveryIds = new Set(
+    graph.placements
+      .filter((placement) => isDeliveryWorkStage(effectiveStage(graph.lanes, placement.laneId)))
+      .map((placement) => placement.itemId),
+  )
   const placedIds = new Set(population.map((item) => item.id))
   const typeNameById = new Map(issueTypes.map((type) => [type.id, type.name]))
   // One pass over the decomposition: the walk asks for a node's children many times, and a
@@ -57,7 +63,7 @@ export function timelineGroupsFor(
   const entryOf = (item: Item, depth: number): TimelineEntry => {
     const initiative = isInitiative(item)
     const typeName = initiative ? undefined : typeNameById.get(item.typeId)
-    const kind = initiative ? initiativeTypeById(boards, item.initiativeTypeId) : undefined
+    const category = initiative ? initiativeCategoryById(boards, item.initiativeCategoryId) : undefined
     return {
       id: item.id,
       title: item.title,
@@ -70,8 +76,8 @@ export function timelineGroupsFor(
       ...(boardOf.get(item.id) ? { boardName: boardOf.get(item.id)!.name } : {}),
       ...(typeName ? { typeName } : {}),
       ...(item.typeId ? { typeId: item.typeId } : {}),
-      ...(initiative && item.initiativeTypeId ? { kindId: item.initiativeTypeId } : {}),
-      ...(kind ? { kindName: kind.name } : {}),
+      ...(initiative && item.initiativeCategoryId ? { categoryId: item.initiativeCategoryId } : {}),
+      ...(category ? { categoryName: category.name } : {}),
       ...(item.tagIds?.length ? { tagIds: item.tagIds } : {}),
     }
   }
@@ -81,6 +87,7 @@ export function timelineGroupsFor(
 
   /** Top of the board's own subforest: a parent that lives on another board is not this lane. */
   const roots = population.filter((item) => {
+    if (!deliveryIds.has(item.id)) return false
     const parent = parentById.get(item.id)
     return !parent || !placedIds.has(parent)
   })
@@ -93,7 +100,7 @@ export function timelineGroupsFor(
     const children = [...new Set(childrenById.get(item.id) ?? [])]
       .map((id) => itemsById.get(id))
       .filter((child): child is Item => Boolean(child))
-      .filter((child) => !child.archived)
+      .filter((child) => !child.archived && deliveryIds.has(child.id))
       .sort((a, b) => dateKey(a).localeCompare(dateKey(b)) || a.title.localeCompare(b.title))
     return [entryOf(item, depth), ...children.flatMap((child) => walk(child, depth + 1))]
   }
@@ -104,7 +111,7 @@ export function timelineGroupsFor(
     let count = 0
     for (const childId of new Set(childrenById.get(id) ?? [])) {
       const child = itemsById.get(childId)
-      if (!child) continue
+      if (!child || !deliveryIds.has(child.id)) continue
       if (child.archived) count += 1
       count += archivedBelow(childId)
     }

@@ -42,7 +42,7 @@ test('the top bar stays one row as the window narrows', async ({ page }) => {
 })
 
 test('both top bars wear the same brand mark as the browser favicon', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg')
   const wide = page.getByRole('button', { name: 'Kanban Toolkit' }).locator('img[src="/favicon.svg"]')
@@ -71,7 +71,7 @@ test('the workspace home brand control has no outline', async ({ page }) => {
 })
 
 test('board actions live in the secondary bar and keep their words', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
   const bar = page.locator('[data-top-bar]')
   const toolbar = page.locator('[data-board-toolbar]')
@@ -110,7 +110,7 @@ test('board actions live in the secondary bar and keep their words', async ({ pa
 })
 
 test('the secondary bar actions share the height of its reading controls', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
   const bar = page.locator('[data-board-toolbar]')
   const heightOf = async (locator: import('@playwright/test').Locator) => Math.round((await locator.boundingBox())!.height)
@@ -137,7 +137,7 @@ test('the secondary bar actions share the height of its reading controls', async
 })
 
 test('the create actions lead with a prominent plus', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
   const bar = page.locator('[data-board-toolbar]')
   const card = bar.getByRole('button', { name: 'Card', exact: true })
@@ -157,7 +157,7 @@ test('the create actions lead with a prominent plus', async ({ page }) => {
 })
 
 test('edit mode reads edit mode on a centred badge and keeps the bar one row', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
   await page.getByRole('button', { name: 'Edit layout', exact: true }).click()
   const bar = page.locator('[data-board-toolbar]')
@@ -218,7 +218,7 @@ test('program and portfolio boards follow the team board secondary-bar order', a
 })
 
 test('the secondary bar stays one row when the side drawer narrows the board', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
   const bar = page.locator('[data-board-toolbar]')
   const closed = Math.round((await bar.boundingBox())!.height)
@@ -267,7 +267,7 @@ test('the secondary bar stays one row when the side drawer narrows the board', a
  * menu inside it is clipped to the bar's own height and a reader sees nothing when they click.
  */
 test('the board switcher opens its menu below the bar, not inside its scroller', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
 
   const trigger = page.locator('[data-board-nav] button').first()
@@ -307,7 +307,7 @@ test('the board switcher opens its menu below the bar, not inside its scroller',
 test('the views keep their words while the row has room for them', async ({ page }) => {
   // 1440 leaves well over a hundred pixels of slack: the assertion is about measuring the row,
   // not about a boundary the browser's font metrics can tip either way.
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
 
   const bar = page.locator('[data-top-bar]')
@@ -322,7 +322,7 @@ test('the views keep their words while the row has room for them', async ({ page
   await expect(dashboard.locator(':scope > span')).toHaveCSS('position', 'absolute')
   await expect(dashboard).toHaveAttribute('title', /Dashboard/)
 
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await expect.poll(async () => bar.getAttribute('data-bar-words')).toBe('all')
   await expect(dashboard.locator(':scope > span')).toHaveCSS('position', 'static')
 })
@@ -368,8 +368,8 @@ test('a narrow bar keeps every view reachable, by name and by click', async ({ p
   await page.getByRole('button', { name: 'Archive' }).click()
   await expect(page.getByRole('button', { name: 'Archive' })).toHaveAttribute('aria-pressed', 'true')
 
-  await page.getByRole('button', { name: 'Board', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Delivery', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   // The global actions that left the row for the menu are the same actions, still offered.
   await page.getByRole('button', { name: 'More actions' }).click()

@@ -8,7 +8,7 @@ export interface ParentOption {
   value: string
   kind: 'objective' | 'initiative'
   title: string
-  /** The reading that tells what it is: Objective · period · board, or Initiative · kind · board. */
+  /** The reading that tells what it is: Objective · period · board, or Initiative · category · board. */
   meta: string
   disabled?: boolean
   disabledReason?: string

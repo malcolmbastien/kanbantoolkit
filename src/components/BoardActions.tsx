@@ -313,7 +313,7 @@ export function BoardDesignActions({
             <button
               type="button"
               onClick={onOpenBoardSettings}
-              title="Board settings — title, card types, initiative kinds, tags, WIP"
+              title="Board settings — title, card types, initiative categories, tags, WIP"
               aria-label="Board settings"
               className={quiet}
             >

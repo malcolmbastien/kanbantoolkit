@@ -33,6 +33,8 @@ export interface TopBarProps {
   showPlanning: boolean
   /** The team board's read-only Work map — who is working on which initiatives. */
   showWorkMap: boolean
+  showDiscovery: boolean
+  showEndToEnd: boolean
   showBoards: boolean
   showToday: boolean
   showFiles: boolean
@@ -126,7 +128,9 @@ function useBarWords(barRef: RefObject<HTMLElement | null>, navRef: RefObject<HT
  * board has, their order and which is current come from `boardViews`.
  */
 const WIDE_VIEW: Record<BoardViewId, { title: string; lit: string }> = {
-  board: { title: 'Board', lit: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
+  board: { title: 'Delivery — this board’s delivery flows', lit: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
+  discovery: { title: 'Discovery — this board’s discovery flow', lit: 'border-amber-300 bg-amber-50 text-amber-800' },
+  'end-to-end': { title: 'End-to-end — this board’s discovery and delivery, read-only', lit: 'border-emerald-300 bg-emerald-50 text-emerald-700' },
   dashboard: { title: "Dashboard — this board's initiatives at a glance", lit: 'border-violet-300 bg-violet-50 text-violet-700' },
   timeline: { title: "Timeline — this board's initiatives over time", lit: 'border-teal-300 bg-teal-50 text-teal-700' },
   planning: { title: "Planning — initiative delivery history and forecasts", lit: 'border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700' },
@@ -148,7 +152,7 @@ export function TopBar(props: TopBarProps) {
 function WideTopBar(props: TopBarProps) {
   // A Viewer reads and comments; the controls that write are not offered, because the server would
   // refuse them and a button that answers 403 is a lie about what the product does.
-  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showPlanning, showWorkMap, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards } = props
+  const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showPlanning, showWorkMap, showDiscovery, showEndToEnd, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards } = props
 
   // The appearance and shortcuts live under More on a narrow bar, so the views keep their room.
   const [moreOpen, setMoreOpen] = useState(false)
@@ -173,7 +177,7 @@ function WideTopBar(props: TopBarProps) {
   // The Board tab is the board itself, so it is lit when no view sits over it — and not while
   // the organisation workspace is open, because that is not a board either. One definition of
   // "the board is the surface", shared with the panels that read it.
-  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showPlanning, showWorkMap, showSearch, showAdmin })
+  const boardActive = isBoardSurface({ showDashboard, showTimeline, showArchive, showBoards, showToday, showFiles, showMetrics, showPlanning, showWorkMap, showDiscovery, showEndToEnd, showSearch, showAdmin })
   const words = useBarWords(barRef, navRef)
 
   // When the views scroll, the view that is lit is the one to show: on a very narrow bar the
@@ -188,7 +192,7 @@ function WideTopBar(props: TopBarProps) {
       return
     }
     nav.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [boardActive, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showPlanning, showWorkMap])
+  }, [boardActive, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showPlanning, showWorkMap, showDiscovery, showEndToEnd])
 
   // Every control of the bar is `tap`: on a coarse pointer — a tablet, a phone on its side — it is a
   // finger's size and the bar grows to hold it; a mouse gets the bar it always had.

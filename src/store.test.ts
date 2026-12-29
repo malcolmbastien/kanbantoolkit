@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { archiveOutcome, decompositionChildren, decompositionParent, checklistProgress, descendants, openDependenciesOf, rollupOf, statusOf } from './domain/derive'
-import { boardCardTypeId, boardInitiativeTypes, boardInitiatives, cardTypes, defaultDropLane, defaultCardTypeId, descendantBoards, initiativeCellOf, initiativeRanks, initiativeTypeById, initiativesCarrying, itemsCarryingTag, NONE_TYPE_ID, searchItems, tagsOf } from './domain/board'
+import { archiveOutcome, decompositionChildren, decompositionParent, checklistProgress, dependencyState, descendants, openDependenciesOf, rollupOf, statusOf } from './domain/derive'
+import { boardCardTypeId, boardInitiativeCategories, boardInitiatives, cardTypes, defaultDropLane, defaultCardTypeId, descendantBoards, initiativeCellOf, initiativeCategoryById, initiativeRanks, initiativesCarryingCategory, itemsCarryingTag, NONE_TYPE_ID, searchItems, tagsOf } from './domain/board'
 import { cardsFlows } from './domain/flows'
 import { ancestorsOf, childrenOf, effectiveLaneKind, effectiveStage, isLeaf, laneCardCount, leafLanes, placementsInOrder, rootLane, topLevelLanes } from './domain/lanes'
 import type { Board, FlowKind, Item, Lane, Placement, Stage } from './domain/types'
 import { activeFilterCount, ageDays, hasActiveFilters, matchesFilters, NO_FILTERS, type SavedFilter, type ViewSnapshot } from './domain/filters'
+import { EMPTY_TIMELINE_FILTERS } from './domain/timelineFilter'
 import { cumulativeFlow, flowRecord, flowSummary, throughput, weeklyBuckets } from './domain/metrics'
 import { SEED_TODAY } from './domain/seed'
 import { STRESS_BOARD_ID, STRESS_PREFIX } from './domain/stressBoard'
@@ -50,8 +51,19 @@ const flow = (boardId: string, kind: FlowKind = 'cards'): string =>
   s().flows.find((f) => f.boardId === boardId && f.kind === kind)!.id
 const kindOfLane = (lane: Lane): FlowKind | undefined =>
   s().flows.find((f) => f.id === lane.flowId)?.kind
-const laneByName = (boardId: string, name: string, kind: FlowKind = 'cards') =>
-  s().lanes.find((l) => l.boardId === boardId && l.name === name && kindOfLane(l) === kind)!
+const laneByName = (boardId: string, name: string, kind: FlowKind = 'cards') => {
+  if (name === 'Backlog') {
+    const discovery = s().flows.find((f) => f.boardId === boardId && f.kind === 'discovery')
+    const ideas = discovery ? s().lanes.find((l) => l.flowId === discovery.id && l.name === 'Ideas') : undefined
+    if (ideas) return ideas
+    name = 'Committed'
+  } else if (name === 'Not Started') {
+    name = 'Committed'
+  }
+  const lane = s().lanes.find((l) => l.boardId === boardId && l.name === name && kindOfLane(l) === kind)
+  if (lane) return lane
+  return s().lanes.find((l) => l.boardId === boardId && l.name === name)!
+}
 
 describe('store actions', () => {
   beforeEach(() => resetToFixture())
@@ -116,9 +128,11 @@ describe('store actions', () => {
 
     const lanes = s().lanes.filter((lane) => lane.boardId === id)
     const names = lanes.map((lane) => lane.name)
-    for (const name of ['Idea', 'Value analysis', 'Concept', 'Incoming', 'Ready to Pull', 'Next', 'Being Pulled', 'Analysis', 'Development', 'Test', 'UAT', 'Pulled', 'Ready to Deploy']) {
+    for (const name of ['Ready', 'Ready to Pull', 'Next', 'Being Pulled', 'Analysis', 'Development', 'Test', 'UAT', 'Pulled', 'Ready to Deploy']) {
       expect(names, name).toContain(name)
     }
+    // The old Backlog root left delivery with the discovery flow.
+    expect(names).not.toContain('Idea')
     // One tree: every card lane answers to the board's one cards flow.
     const cardsFlows = new Set(flows.map((entry) => entry.id))
     for (const lane of lanes.filter((entry) => cardsFlows.has(entry.flowId))) {
@@ -149,7 +163,7 @@ describe('store actions', () => {
     expect(after.rev).toBe((before.rev ?? 0) + 1)
     // It wears the reserved type, carries no kind, and names the type it gave up.
     expect(after.typeId).toBe('t-initiative')
-    expect(after.initiativeTypeId).toBeUndefined()
+    expect(after.initiativeCategoryId).toBeUndefined()
     expect(after.log?.length).toBe(logBefore + 1)
     expect(after.log?.at(-1)?.note).toBe(`Converted from a card (was ${oldTypeName})`)
 
@@ -311,7 +325,7 @@ describe('store actions', () => {
     expect(rollupOf('init-welcome', g()).bucket).toBe('inProgress')
     const ip = topLevelLanes(s().lanes, flow('b-nova', 'initiatives')).find((l) => l.stage === 'inProgress')!
     const seeded = s().placements.find((p) => p.itemId === 'init-welcome' && p.boardId === 'b-nova')!.laneId
-    expect(effectiveStage(s().lanes, seeded)).toBe('notStarted') // stale, and ignored
+    expect(effectiveStage(s().lanes, seeded)).toBe('committed') // stale, and ignored
 
     const cell = initiativeCellOf('init-welcome', 'b-nova', g(), s().flows)!
     expect(cell.sectionId).toBe(ip.id)
@@ -340,28 +354,27 @@ describe('store actions', () => {
   })
 
   it('an initiative rolls up with the card below it, instead of vanishing from the flow', () => {
-    // The report: an initiative in Backlog, a card in Backlog, the card made its child — then
-    // the card moves to Not Started. The initiative belongs to Not Started by rollup, but its
-    // placement still named the Backlog cell, and the flow read placements — so it was in no
-    // cell of any section and disappeared altogether.
+    // An initiative in Committed and a card in Committed, the card made its child — then the
+    // card moves to In Progress. The initiative belongs to In Progress by rollup, and the flow
+    // places it there rather than leaving it in no cell of any section.
     const boardId = 'b-atlas'
     const section = (stage: Stage) => topLevelLanes(s().lanes, flow(boardId, 'initiatives')).find((l) => l.stage === stage)!
     const ranksOf = (stage: Stage) =>
       [...initiativeRanks(graph(), boardId, section(stage).id, boardInitiatives(graph(), boardId, s().issueTypes), s().flows).values()]
         .flat()
         .map((i) => i.id)
-    s().addCard({ boardId, typeId: 't-initiative', laneId: section('backlog').id, title: 'Rolling initiative' })
-    s().addCard({ boardId, typeId: 't-story', laneId: laneByName(boardId, 'Backlog').id, title: 'Rolling card' })
+    s().addCard({ boardId, typeId: 't-initiative', laneId: section('committed').id, title: 'Rolling initiative' })
+    s().addCard({ boardId, typeId: 't-story', laneId: laneByName(boardId, 'Not Started').id, title: 'Rolling card' })
     const ini = s().items.find((i) => i.title === 'Rolling initiative')!.id
     const card = s().items.find((i) => i.title === 'Rolling card')!.id
     s().setParent(card, ini)
-    expect(ranksOf('backlog')).toContain(ini)
+    expect(ranksOf('committed')).toContain(ini)
 
-    s().moveCard(card, boardId, laneByName(boardId, 'Not Started').id)
+    s().moveCard(card, boardId, laneByName(boardId, 'Dev').id)
 
-    expect(rollupOf(ini, graph()).bucket).toBe('notStarted')
-    expect(ranksOf('notStarted')).toContain(ini)
-    expect(ranksOf('backlog')).not.toContain(ini)
+    expect(rollupOf(ini, graph()).bucket).toBe('inProgress')
+    expect(ranksOf('inProgress')).toContain(ini)
+    expect(ranksOf('committed')).not.toContain(ini)
   })
 
   it('a nested container can gain a child; the top level is fixed', () => {
@@ -374,31 +387,35 @@ describe('store actions', () => {
     const topBefore = childrenOf(s().lanes, root.id).length
     s().addLane(root.id) // top-level columns are fixed
     expect(childrenOf(s().lanes, root.id).length).toBe(topBefore)
-    expect(topBefore).toBe(4)
+    expect(topBefore).toBe(3)
   })
 
   it('dependency self-cleans when the dependency moves to a done lane', () => {
-    const done = laneByName('b-nova', 'Done')
-    expect(statusOf('st-email', graph()).resolved).toBe(false)
-    s().moveCard('init-gateway', 'b-nova', done.id)
-    expect(statusOf('init-gateway', graph()).resolved).toBe(true)
+    const done = laneByName('b-atlas', 'Done')
+    expect(statusOf('st-signup-form', graph()).resolved).toBe(false)
+    expect(dependencyState('st-signup-form', 'st-tour', graph())).toBe('OpenLiveBlockage')
+    s().moveCard('st-signup-form', 'b-atlas', done.id)
+    expect(statusOf('st-signup-form', graph()).resolved).toBe(true)
+    expect(dependencyState('st-signup-form', 'st-tour', graph())).toBe('Satisfied')
   })
 
   it('WIP limits are visual only — they never block a move', () => {
     const done = laneByName('b-nova', 'Done')
     s().setLaneWip(done.id, 1)
-    s().moveCard('st-ratelimit', 'b-nova', done.id)
-    s().moveCard('st-gateway-contract', 'b-nova', done.id) // over the limit, still allowed
-    expect(s().placements.find((p) => p.itemId === 'st-gateway-contract' && p.boardId === 'b-nova')?.laneId).toBe(done.id)
+    s().moveCard('st-welcome-copy', 'b-nova', done.id)
+    s().moveCard('st-tour', 'b-nova', done.id) // over the limit, still allowed
+    expect(s().placements.find((p) => p.itemId === 'st-tour' && p.boardId === 'b-nova')?.laneId).toBe(done.id)
   })
 
-  it('defaults Backlog and Not Started to queue, marks either kind, inherits on split, and refuses initiatives lanes', () => {
+  it('defaults Committed to queue, marks either kind, inherits on split, and refuses initiatives and discovery lanes', () => {
     const ns = laneByName('b-atlas', 'Not Started')
-    const backlog = laneByName('b-atlas', 'Backlog')
+    const ideas = laneByName('b-atlas', 'Backlog')
     const done = laneByName('b-atlas', 'Done')
-    expect(effectiveLaneKind(s().lanes, backlog.id)).toBe('queue')
-    expect(effectiveLaneKind(s().lanes, ns.id)).toBe('queue') // Backlog and Not Started default to Queue
+    expect(effectiveLaneKind(s().lanes, ns.id)).toBe('queue') // Committed defaults to Queue
     expect(effectiveLaneKind(s().lanes, done.id)).toBe('active')
+    // Discovery and initiatives lanes carry no delivery mark, and the write refuses.
+    s().setLaneKind(ideas.id, 'queue')
+    expect(s().lanes.find((l) => l.id === ideas.id)?.kind).toBeUndefined()
     s().setLaneKind(ns.id, 'active')
     expect(s().lanes.find((l) => l.id === ns.id)?.kind).toBe('active')
     expect(effectiveLaneKind(s().lanes, ns.id)).toBe('active')
@@ -537,16 +554,16 @@ describe('store actions', () => {
     const boardId = s().boardId
     const root = rootLane(s().lanes, flow(boardId))!
     const cols = () => childrenOf(s().lanes, root.id)
-    expect(cols().map((c) => c.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
-    expect(cols().map((c) => c.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+    expect(cols().map((c) => c.name)).toEqual(['Committed', 'In Progress', 'Done'])
+    expect(cols().map((c) => c.stage)).toEqual(['committed', 'inProgress', 'done'])
 
-    s().renameLane(cols()[2].id, 'Doing')
-    s().splitLane(cols()[2].id, 'rows', 2)
-    const rows = childrenOf(s().lanes, cols()[2].id)
+    s().renameLane(cols()[1].id, 'Doing')
+    s().splitLane(cols()[1].id, 'rows', 2)
+    const rows = childrenOf(s().lanes, cols()[1].id)
     s().splitLane(rows[0].id, 'columns', 3)
     expect(childrenOf(s().lanes, rows[0].id).length).toBe(3)
     expect(effectiveStage(s().lanes, childrenOf(s().lanes, rows[0].id)[0].id)).toBe('inProgress')
-    expect(leafLanes(s().lanes, flow(boardId)).length).toBeGreaterThanOrEqual(7)
+    expect(leafLanes(s().lanes, flow(boardId)).length).toBeGreaterThanOrEqual(6)
   })
 
   it('renames a typed column without changing its stage or moving anything', () => {
@@ -598,8 +615,8 @@ describe('store actions', () => {
     // Every board starts as the standard typed columns.
     const root = rootLane(s().lanes, flow(created.id))!
     const cols = childrenOf(s().lanes, root.id)
-    expect(cols.map((c) => c.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
-    expect(cols.map((c) => c.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+    expect(cols.map((c) => c.name)).toEqual(['Committed', 'In Progress', 'Done'])
+    expect(cols.map((c) => c.stage)).toEqual(['committed', 'inProgress', 'done'])
 
     // A team board carries no linkedWorkflows.
     s().addBoard('Squad', 'team')
@@ -668,18 +685,15 @@ describe('store actions', () => {
     // fixed at the top of the template.
     expect(template.flows.map((f) => f.name)).toEqual(['Initiatives', 'Cards', 'Support'])
     expect(template.lanes.map((l) => l.name)).toEqual([
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Done',
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Dev',
       'Test',
       'Done',
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Done',
     ])
@@ -689,7 +703,7 @@ describe('store actions', () => {
     const created = s().boards[s().boards.length - 1]
     expect(cardsFlows(s().flows, created.id).map((f) => f.name)).toEqual(['Cards', 'Support'])
     const root = rootLane(s().lanes, cardsFlows(s().flows, created.id)[0].id)!
-    expect(childrenOf(s().lanes, root.id).map((l) => l.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
+    expect(childrenOf(s().lanes, root.id).map((l) => l.name)).toEqual(['Committed', 'In Progress', 'Done'])
     const ip = childrenOf(s().lanes, root.id).find((l) => l.name === 'In Progress')!
     expect(childrenOf(s().lanes, ip.id).map((l) => l.name)).toEqual(['Dev', 'Test'])
     // Its own lanes, and no work copied across.
@@ -697,7 +711,7 @@ describe('store actions', () => {
     expect(childrenOf(s().lanes, root.id)[0].id).not.toBe(childrenOf(s().lanes, atlasRoot.id)[0].id)
     expect(s().placements.length).toBe(placementsBefore)
     // The template is unchanged and still usable.
-    expect(template.lanes).toHaveLength(14)
+    expect(template.lanes).toHaveLength(11)
 
     // A program's template is its initiatives flow: that is the design a program arranges.
     s().saveBoardAsTemplate('b-portfolio', 'Program flow')
@@ -712,8 +726,7 @@ describe('store actions', () => {
     // initiatives flow the template carried.
     expect(cardsFlows(s().flows, created2.id).map((f) => f.name)).toEqual(['Cards'])
     expect(topLevelLanes(s().lanes, flow(created2.id, 'initiatives')).map((l) => l.stage)).toEqual([
-      'backlog',
-      'notStarted',
+      'committed',
       'inProgress',
       'done',
     ])
@@ -730,8 +743,7 @@ describe('store actions', () => {
     expect(portfolio.band).toBe('portfolio')
     expect(cardsFlows(s().flows, portfolio.id).map((f) => f.name)).toEqual(['Cards'])
     expect(topLevelLanes(s().lanes, flow(portfolio.id, 'initiatives')).map((l) => l.stage)).toEqual([
-      'backlog',
-      'notStarted',
+      'committed',
       'inProgress',
       'done',
     ])
@@ -753,8 +765,8 @@ describe('store actions', () => {
     expect(team.flows.map((f) => f.kind)).toEqual(['initiatives', 'cards'])
     for (const flow of team.flows) {
       const lanes = team.lanes.filter((l) => l.flowKey === flow.key)
-      expect(lanes.map((l) => l.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
-      expect(lanes.map((l) => l.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+      expect(lanes.map((l) => l.name)).toEqual(['Committed', 'In Progress', 'Done'])
+      expect(lanes.map((l) => l.stage)).toEqual(['committed', 'inProgress', 'done'])
       expect(lanes.every((l) => l.parentKey === null)).toBe(true)
     }
 
@@ -763,7 +775,7 @@ describe('store actions', () => {
     const program = s().boardTemplates[s().boardTemplates.length - 1]
     expect(program.band).toBe('program')
     expect(program.flows.map((f) => f.kind)).toEqual(['initiatives'])
-    expect(program.lanes.map((l) => l.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
+    expect(program.lanes.map((l) => l.name)).toEqual(['Committed', 'In Progress', 'Done'])
 
     // A portfolio is a reading of the work, not a design of its own.
     const before = s().boardTemplates.length
@@ -792,7 +804,7 @@ describe('store actions', () => {
 
     // The design came across…
     const root = rootLane(s().lanes, flow(copy.id))!
-    expect(childrenOf(s().lanes, root.id).map((l) => l.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
+    expect(childrenOf(s().lanes, root.id).map((l) => l.name)).toEqual(['Committed', 'In Progress', 'Done'])
     const ip = childrenOf(s().lanes, root.id).find((l) => l.name === 'In Progress')!
     expect(childrenOf(s().lanes, ip.id).map((l) => l.name)).toEqual(['Dev', 'Test'])
     // …and the work did not.
@@ -801,7 +813,7 @@ describe('store actions', () => {
 
     // Editing the copy cannot disturb the original.
     s().renameLane(childrenOf(s().lanes, root.id)[0].id, 'Icebox')
-    expect(childrenOf(s().lanes, rootLane(s().lanes, flow('b-atlas'))!.id)[0].name).toBe('Backlog')
+    expect(childrenOf(s().lanes, rootLane(s().lanes, flow('b-atlas'))!.id)[0].name).toBe('Committed')
 
     // A coordination board brings its links with it.
     s().duplicateBoard('b-portfolio')
@@ -817,8 +829,8 @@ describe('store actions', () => {
     const boardId = 'b-atlas'
     const section = (kind: FlowKind, stage: Stage) =>
       topLevelLanes(s().lanes, flow(boardId, kind)).find((l) => l.stage === stage)!
-    const cardsNs = section('cards', 'notStarted')
-    const initNs = section('initiatives', 'notStarted')
+    const cardsNs = section('cards', 'committed')
+    const initNs = section('initiatives', 'committed')
 
     // Splitting a cards column gives the initiatives flow nothing…
     expect(childrenOf(s().lanes, cardsNs.id)).toEqual([])
@@ -833,7 +845,7 @@ describe('store actions', () => {
 
     // Renaming one side never renames the other.
     s().renameLane(cardsNs.id, 'Ready')
-    expect(section('initiatives', 'notStarted').name).toBe('Not Started')
+    expect(section('initiatives', 'committed').name).toBe('Committed')
 
     // And the two trees never share a lane.
     const cardsIds = new Set(s().lanes.filter((l) => kindOfLane(l) === 'cards').map((l) => l.id))
@@ -842,7 +854,7 @@ describe('store actions', () => {
 
   it('a team template carries its initiatives flow, cells and all', () => {
     // The design a board is read through is part of the template: a split section is a split.
-    const ns = topLevelLanes(s().lanes, flow('b-atlas', 'initiatives')).find((l) => l.stage === 'notStarted')!
+    const ns = topLevelLanes(s().lanes, flow('b-atlas', 'initiatives')).find((l) => l.stage === 'committed')!
     s().splitLane(ns.id, 'columns')
     s().saveBoardAsTemplate('b-atlas', 'With initiatives cells')
     const template = s().boardTemplates.at(-1)!
@@ -851,19 +863,18 @@ describe('store actions', () => {
     const board = s().boards.at(-1)!
     // The cards design comes across…
     expect(topLevelLanes(s().lanes, flow(board.id)).map((l) => l.name)).toEqual([
-      'Backlog',
-      'Not Started',
+      'Committed',
       'In Progress',
       'Done',
     ])
     // …and so does the initiatives design, cell for cell.
-    const madeNs = topLevelLanes(s().lanes, flow(board.id, 'initiatives')).find((l) => l.stage === 'notStarted')!
+    const madeNs = topLevelLanes(s().lanes, flow(board.id, 'initiatives')).find((l) => l.stage === 'committed')!
     expect(childrenOf(s().lanes, madeNs.id).map((l) => l.name)).toEqual(['Column 1', 'Column 2'])
   })
 
   it('a program template brings its initiatives cells and no template cards', () => {
     // A program arranges its initiatives sections by hand; that arrangement is its design.
-    const ns = topLevelLanes(s().lanes, flow('b-portfolio', 'initiatives')).find((l) => l.stage === 'notStarted')!
+    const ns = topLevelLanes(s().lanes, flow('b-portfolio', 'initiatives')).find((l) => l.stage === 'committed')!
     s().splitLane(ns.id, 'columns')
     s().saveBoardAsTemplate('b-portfolio', 'Program design')
     const template = s().boardTemplates.at(-1)!
@@ -876,8 +887,8 @@ describe('store actions', () => {
     expect(board.band).toBe('program')
     // The initiatives flow, cell for cell…
     const init = topLevelLanes(s().lanes, flow(board.id, 'initiatives'))
-    expect(init.map((l) => l.name)).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
-    const madeNs = init.find((l) => l.stage === 'notStarted')!
+    expect(init.map((l) => l.name)).toEqual(['Committed', 'In Progress', 'Done'])
+    const madeNs = init.find((l) => l.stage === 'committed')!
     expect(childrenOf(s().lanes, madeNs.id).map((l) => l.name)).toEqual(['Column 1', 'Column 2'])
     // …and the model's hidden scaffold cards flow, not a template's.
     expect(cardsFlows(s().flows, board.id).map((f) => f.name)).toEqual(['Cards'])
@@ -1158,10 +1169,9 @@ describe('store actions', () => {
       const init = migrated.lanes.filter(
         (l) => l.boardId === b.id && migrated.flows.find((f) => f.id === l.flowId)?.kind === 'initiatives',
       )
-      expect(init).toHaveLength(5)
+      expect(init).toHaveLength(4)
       expect(init.filter((l) => l.parentId !== null).map((l) => l.stage)).toEqual([
-        'backlog',
-        'notStarted',
+        'committed',
         'inProgress',
         'done',
       ])
@@ -1178,7 +1188,9 @@ describe('store actions', () => {
     expect(cardsFlows).toHaveLength(new Set(cardsOnly.map((l) => l.boardId)).size)
     expect(cardsFlows.every((f) => f.name === 'Cards')).toBe(true)
     expect(migrated.flows.filter((f) => f.kind === 'initiatives')).toHaveLength(migrated.boards.length)
-    expect(migrated.flows.every((f) => f.order === 0)).toBe(true)
+    // Delivery flows keep order 0; the standard discovery added to Team and Program boards sits first.
+    expect(migrated.flows.filter((f) => f.kind !== 'discovery').every((f) => f.order === 0)).toBe(true)
+    expect(migrated.flows.filter((f) => f.kind === 'discovery').every((f) => f.order === -1)).toBe(true)
     // Every lane names a flow of its own board — nothing is left to be guessed at read time.
     expect(
       migrated.lanes.every((l) => migrated.flows.some((f) => f.id === l.flowId && f.boardId === l.boardId)),
@@ -1357,9 +1369,9 @@ describe('store actions', () => {
     const root = rootLane(s().lanes, flow('b-atlas'))!
     const topNames = () => childrenOf(s().lanes, root.id).map((l) => l.name)
     // Top-level columns cannot move.
-    expect(topNames()).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
+    expect(topNames()).toEqual(['Committed', 'In Progress', 'Done'])
     s().moveLane(laneByName('b-atlas', 'Not Started').id, -1)
-    expect(topNames()).toEqual(['Backlog', 'Not Started', 'In Progress', 'Done'])
+    expect(topNames()).toEqual(['Committed', 'In Progress', 'Done'])
 
     // Sub-columns move within their top-level parent.
     const ip = laneByName('b-atlas', 'In Progress')
@@ -1777,7 +1789,7 @@ describe('store actions', () => {
   it('records who created an item, and will not restate it later', () => {
     s().selectBoard('b-atlas')
     s().setUser('u-mb')
-    const lane = s().lanes.find((l) => l.boardId === 'b-atlas' && kindOfLane(l) === 'cards' && l.stage === 'backlog')!.id
+    const lane = laneByName('b-atlas', 'Not Started').id
     s().addCard({ boardId: 'b-atlas', typeId: 't-story', laneId: lane, title: 'Made by Maya' })
     const made = s().items.find((i) => i.title === 'Made by Maya')!
     expect(made.createdById).toBe('u-mb')
@@ -2405,7 +2417,7 @@ describe('store actions', () => {
     // A card carrying no log at all still records: the history starts where the card is.
     expect(s().items.find((i) => i.id === 'df-signup')!.log).toBeUndefined()
     s().moveCard('df-signup', 'b-atlas', ns)
-    expect(moved('df-signup').map((e) => e.note)).toEqual(['Test → Not Started'])
+    expect(moved('df-signup').map((e) => e.note)).toEqual(['Test → Committed'])
     expect(moved('df-signup')[0]).toMatchObject({ fromLaneId: laneId('Test'), toLaneId: ns })
 
     // Landing where it already is is an arrangement, not a move: nothing is written.
@@ -2415,17 +2427,17 @@ describe('store actions', () => {
 
     // A drag into another cell is a move, and the entry names both ends as they were then.
     s().moveCardToIndex('df-signup', 'b-atlas', dev, 0)
-    expect(moved('df-signup').map((e) => e.note)).toEqual(['Test → Not Started', 'Not Started → Dev'])
+    expect(moved('df-signup').map((e) => e.note)).toEqual(['Test → Committed', 'Committed → Dev'])
 
     // History is what was true then: renaming the lane afterwards does not rewrite it.
     s().renameLane(dev, 'Development')
-    expect(moved('df-signup').at(-1)!.note).toBe('Not Started → Dev')
+    expect(moved('df-signup').at(-1)!.note).toBe('Committed → Dev')
     expect(s().lanes.find((l) => l.id === dev)!.name).toBe('Development')
 
     // A bulk move is a journey for each card in it.
     s().moveCardsToLane(['df-signup', 'st-sso'], ns)
-    expect(moved('df-signup').at(-1)!.note).toBe('Development → Not Started')
-    expect(moved('st-sso').at(-1)!.note).toBe('Test → Not Started')
+    expect(moved('df-signup').at(-1)!.note).toBe('Development → Committed')
+    expect(moved('st-sso').at(-1)!.note).toBe('Test → Committed')
   })
 
   it('an initiative records its moves within its section too', () => {
@@ -2439,7 +2451,7 @@ describe('store actions', () => {
     s().moveInitiative('init-welcome', 'b-nova', cells[1].id)
     expect(moved()).toHaveLength(1)
     expect(moved()[0]).toMatchObject({ fromLaneId: seeded, toLaneId: cells[1].id })
-    expect(moved()[0].note).toBe('Not Started → Column 2')
+    expect(moved()[0].note).toBe('Committed → Column 2')
 
     // A rank within the same cell arranges; it does not move.
     s().moveInitiativeToIndex('init-welcome', 'b-nova', cells[1].id, 0)
@@ -2460,7 +2472,7 @@ describe('store actions', () => {
     // Splitting moved the card into the first cell, and says so — a lane edit is recorded.
     const afterSplit = (s().items.find((i) => i.id === 'st-email')!.log ?? []).at(-1)!
     expect(afterSplit.kind).toBe('moved')
-    expect(afterSplit.note).toBe('Not Started → Row 1 · lane split')
+    expect(afterSplit.note).toBe('Committed → Row 1 · lane split')
 
     // The occupied cell is not offered: refused, untouched, no history entry invented for it.
     expect(s().removeLane(row1.id)).toBe(false)
@@ -2504,7 +2516,7 @@ describe('store actions', () => {
     // window measured from the real date falls off the end of its own history as the weeks pass.
     const buckets = weeklyBuckets(SEED_TODAY, 8)
     const flow = cumulativeFlow(records, buckets)
-    expect(flow.every((c) => c.backlog + c.notStarted + c.inProgress + c.done > 0)).toBe(true)
+    expect(flow.every((c) => c.committed + c.inProgress + c.done > 0)).toBe(true)
     expect(flow[flow.length - 1].done).toBeGreaterThan(flow[0].done)
     expect(throughput(records, buckets).reduce((a, b) => a + b, 0)).toBe(9)
   })
@@ -2529,7 +2541,7 @@ describe('store actions', () => {
     expect(split.toStage).toBe('inProgress')
     expect(split.note).toContain('lane split')
     const record = flowRecord(s().items.find((i) => i.id === 'st-signup-form')!, effectiveStage(s().lanes, dev.id))
-    expect(record.moves.map((m) => m.to)).toEqual(['notStarted', 'inProgress', 'inProgress'])
+    expect(record.moves.map((m) => m.to)).toEqual(['committed', 'inProgress', 'inProgress'])
   })
 
   it('a move entry written before stages were recorded still loads, and is not a move flow reads', () => {
@@ -2688,9 +2700,9 @@ describe('store actions', () => {
   it('stamps last updated on creation and on every card change', () => {
     const now = vi.spyOn(Date, 'now')
     try {
-      const backlog = laneByName('b-atlas', 'Backlog')
+      const committed = laneByName('b-atlas', 'Not Started')
       now.mockReturnValue(1_700_000_000_000)
-      s().addCard({ boardId: 'b-atlas', typeId: 't-story', laneId: backlog.id, title: 'Updated clock' })
+      s().addCard({ boardId: 'b-atlas', typeId: 't-story', laneId: committed.id, title: 'Updated clock' })
       const made = s().items.find((i) => i.title === 'Updated clock')!
       expect(made.updatedAt).toBe(1_700_000_000_000)
 
@@ -2700,7 +2712,7 @@ describe('store actions', () => {
       expect(updatedAt()).toBe(1_700_000_100_000)
 
       now.mockReturnValue(1_700_000_200_000)
-      s().moveCard(made.id, 'b-atlas', laneByName('b-atlas', 'Not Started').id)
+      s().moveCard(made.id, 'b-atlas', laneByName('b-atlas', 'Dev').id)
       expect(updatedAt()).toBe(1_700_000_200_000)
 
       now.mockReturnValue(1_700_000_300_000)
@@ -2952,17 +2964,15 @@ describe('store actions', () => {
     const laneOf = (id: string, boardId = 'b-portfolio') => s().placements.find((p) => p.itemId === id && p.boardId === boardId)!.laneId
     // The fixture's unplanned initiative: no descendants at all.
     expect(descendants('init-explore', graph())).toEqual([])
-    expect(laneOf('init-explore')).toBe(section('backlog').id)
+    expect(laneOf('init-explore')).toBe(section('committed').id)
 
     // It moves between sections, and back — the section is the only fact there is.
-    s().moveInitiative('init-explore', 'b-portfolio', section('notStarted').id)
-    expect(laneOf('init-explore')).toBe(section('notStarted').id)
-    s().moveInitiativeToIndex('init-explore', 'b-portfolio', section('inProgress').id, 0)
+    s().moveInitiative('init-explore', 'b-portfolio', section('inProgress').id)
     expect(laneOf('init-explore')).toBe(section('inProgress').id)
-    s().moveInitiative('init-explore', 'b-portfolio', section('backlog').id)
-    expect(laneOf('init-explore')).toBe(section('backlog').id)
+    s().moveInitiativeToIndex('init-explore', 'b-portfolio', section('committed').id, 0)
+    expect(laneOf('init-explore')).toBe(section('committed').id)
     // And it records where it went, like any other move.
-    expect((s().items.find((i) => i.id === 'init-explore')!.log ?? []).at(-1)).toMatchObject({ kind: 'moved', toStage: 'backlog' })
+    expect((s().items.find((i) => i.id === 'init-explore')!.log ?? []).at(-1)).toMatchObject({ kind: 'moved', toStage: 'committed' })
 
     // An initiative with work below still may not cross a section: the derivation governs.
     expect(descendants('init-signup', graph()).length).toBeGreaterThan(0)
@@ -2976,79 +2986,113 @@ describe('store actions', () => {
     expect(laneOf('init-signup', 'b-atlas')).toBe(atlasSection('inProgress').id)
   })
 
-  it('initiative kinds belong to a board, and None is the absence of one', () => {
-    s().selectBoard('b-atlas')
-    const kinds = () => s().boards.find((b) => b.id === 'b-atlas')!.initiativeTypes ?? []
-
-    // Nothing to start with: an empty list, and None is not an entry in it to delete.
-    expect(kinds()).toEqual([])
-    expect(boardInitiativeTypes(s().boards.find((b) => b.id === 'b-atlas'))).toEqual([])
-
-    s().addInitiativeType('b-atlas', '  Bet  ', '#0ea5e9', 'rocket')
-    expect(kinds()[0]).toMatchObject({ name: 'Bet', color: '#0ea5e9', icon: 'rocket' })
-    s().addInitiativeType('b-atlas', 'Programme', '#8b5cf6')
-    expect(kinds().map((k) => k.name)).toEqual(['Bet', 'Programme']) // trimmed on the way in
-    // Nothing may be called None — it would be a second thing meaning the same.
-    s().addInitiativeType('b-atlas', 'none', '#000000')
-    expect(kinds()).toHaveLength(2)
-    const bet = kinds()[0]
-
-    // A kind is given to an initiative, and to nothing else.
-    s().setInitiativeKind('init-signup', bet.id)
-    expect(s().items.find((i) => i.id === 'init-signup')!.initiativeTypeId).toBe(bet.id)
-    expect(s().items.find((i) => i.id === 'init-signup')!.typeId).toBe('t-initiative') // typeId is untouched
-    s().setInitiativeKind('st-email', bet.id)
-    expect(s().items.find((i) => i.id === 'st-email')!.initiativeTypeId).toBeUndefined()
-    // A kind from another board is allowed and resolves: an initiative can be placed on more than
-    // one board while its kind is item-level, so a label has to be readable wherever it is defined.
-    s().addInitiativeType('b-nova', 'Nova-only', '#22c55e')
-    const novaKind = s().boards.find((b) => b.id === 'b-nova')!.initiativeTypes![0].id
-    s().setInitiativeKind('init-signup', novaKind)
-    expect(initiativeTypeById(s().boards, s().items.find((i) => i.id === 'init-signup')!.initiativeTypeId)?.name).toBe('Nova-only')
-    s().setInitiativeKind('init-signup', bet.id)
-
-    // An id no board defines is refused: labels that cannot be read back are not labels.
-    s().setInitiativeKind('init-signup', 'kind-that-does-not-exist')
-    expect(s().items.find((i) => i.id === 'init-signup')!.initiativeTypeId).toBe(bet.id)
-    // None is the absence of a value, so clearing it is setting nothing.
-    s().setInitiativeKind('init-signup', undefined)
-    expect(s().items.find((i) => i.id === 'init-signup')!.initiativeTypeId).toBeUndefined()
-
-    // Renaming and recolouring show everywhere at once: nothing is copied onto the item.
-    s().setInitiativeKind('init-signup', bet.id)
-    s().updateInitiativeType('b-atlas', bet.id, { name: 'Bet on growth', color: '#f43f5e' })
-    expect(initiativeTypeById(s().boards, s().items.find((i) => i.id === 'init-signup')!.initiativeTypeId)?.name).toBe('Bet on growth')
-    s().updateInitiativeType('b-atlas', bet.id, { name: 'None' })
-    expect(initiativeTypeById(s().boards, bet.id)?.name).toBe('Bet on growth') // refused
-
-    // Removing a kind in use is refused, and the count says why.
-    expect(initiativesCarrying(s().items, bet.id)).toBe(1)
-    s().removeInitiativeType('b-atlas', bet.id)
-    expect(kinds().map((k) => k.name)).toEqual(['Bet on growth', 'Programme'])
-    s().setInitiativeKind('init-signup', undefined)
-    s().removeInitiativeType('b-atlas', bet.id)
-    expect(kinds().map((k) => k.name)).toEqual(['Programme'])
+  it('renames old initiative kinds to categories in migrations', () => {
+    const old = {
+      boards: [{ id: 'b-1', name: 'One', band: 'team', initiativeTypes: [{ id: 'k', name: 'Bet', color: '#0ea5e9' }] }],
+      boardTemplates: [{ id: 't-1', name: 'T', band: 'team', flows: [], lanes: [], initiativeTypes: [{ id: 'k', name: 'Bet', color: '#0ea5e9' }] }],
+      items: [{ id: 'i-1', title: 'Thing', typeId: 't-initiative', createdAt: 0, initiativeTypeId: 'k' }],
+      timelineFilters: { ...EMPTY_TIMELINE_FILTERS, categoryId: undefined, kindId: 'k' },
+      planningKindId: 'k',
+    }
+    const migrated = migrateState(old) as unknown as {
+      boards: Array<Record<string, unknown>>
+      boardTemplates: Array<Record<string, unknown>>
+      items: Array<Record<string, unknown>>
+      timelineFilters: Record<string, unknown>
+      planningCategoryId: string
+    }
+    expect(migrated.boards[0].initiativeTypes).toBeUndefined()
+    expect((migrated.boards[0].initiativeCategories as Array<{ name: string }>)[0].name).toBe('Bet')
+    expect((migrated.boardTemplates[0].initiativeCategories as Array<{ name: string }>)[0].name).toBe('Bet')
+    expect(migrated.items[0].initiativeCategoryId).toBe('k')
+    expect(migrated.items[0].initiativeTypeId).toBeUndefined()
+    expect(migrated.timelineFilters.kindId).toBeUndefined()
+    expect(migrated.timelineFilters.categoryId).toBe('k')
+    expect(migrated.planningCategoryId).toBe('k')
   })
 
-  it('a kind set on a selection lands on the initiatives in it and nowhere else', () => {
+  it('initiative categories belong to a board, and None is the absence of one', () => {
     s().selectBoard('b-atlas')
-    s().addInitiativeType('b-atlas', 'Bet', '#0ea5e9')
-    const bet = s().boards.find((b) => b.id === 'b-atlas')!.initiativeTypes![0]
-    const kindOf = (id: string) => s().items.find((i) => i.id === id)!.initiativeTypeId
+    const categories = () => s().boards.find((b) => b.id === 'b-atlas')!.initiativeCategories ?? []
 
-    // The menu acts on a selection, so the setter does too — and the rule is the same per item.
-    s().setItemsKind(['init-signup', 'st-email'], bet.id)
-    expect(kindOf('init-signup')).toBe(bet.id)
-    expect(kindOf('st-email')).toBeUndefined()
-    // …and clearing is the same gesture.
-    s().setItemsKind(['init-signup'], undefined)
-    expect(kindOf('init-signup')).toBeUndefined()
-    // An id no board defines is refused for the whole selection, not half-applied.
-    s().setItemsKind(['init-signup'], 'kind-that-does-not-exist')
-    expect(kindOf('init-signup')).toBeUndefined()
+    expect(categories()).toEqual([])
+    expect(boardInitiativeCategories(s().boards.find((b) => b.id === 'b-atlas'))).toEqual([])
+
+    s().addInitiativeCategory('b-atlas', '  Bet  ', '#0ea5e9', 'rocket')
+    expect(categories()[0]).toMatchObject({ name: 'Bet', color: '#0ea5e9', icon: 'rocket' })
+    s().addInitiativeCategory('b-atlas', 'Programme', '#8b5cf6')
+    expect(categories().map((c) => c.name)).toEqual(['Bet', 'Programme'])
+    s().addInitiativeCategory('b-atlas', 'none', '#000000')
+    expect(categories()).toHaveLength(2)
+    const bet = categories()[0]
+
+    s().setInitiativeCategory('init-signup', bet.id)
+    expect(s().items.find((i) => i.id === 'init-signup')!.initiativeCategoryId).toBe(bet.id)
+    expect(s().items.find((i) => i.id === 'init-signup')!.typeId).toBe('t-initiative')
+    s().setInitiativeCategory('st-email', bet.id)
+    expect(s().items.find((i) => i.id === 'st-email')!.initiativeCategoryId).toBeUndefined()
+    s().addInitiativeCategory('b-nova', 'Nova-only', '#22c55e')
+    const novaCategory = s().boards.find((b) => b.id === 'b-nova')!.initiativeCategories![0].id
+    s().setInitiativeCategory('init-signup', novaCategory)
+    expect(initiativeCategoryById(s().boards, s().items.find((i) => i.id === 'init-signup')!.initiativeCategoryId)?.name).toBe('Nova-only')
+    s().setInitiativeCategory('init-signup', bet.id)
+
+    s().setInitiativeCategory('init-signup', 'category-that-does-not-exist')
+    expect(s().items.find((i) => i.id === 'init-signup')!.initiativeCategoryId).toBe(bet.id)
+    s().setInitiativeCategory('init-signup', undefined)
+    expect(s().items.find((i) => i.id === 'init-signup')!.initiativeCategoryId).toBeUndefined()
+
+    s().setInitiativeCategory('init-signup', bet.id)
+    s().updateInitiativeCategory('b-atlas', bet.id, { name: 'Bet on growth', color: '#f43f5e' })
+    expect(initiativeCategoryById(s().boards, s().items.find((i) => i.id === 'init-signup')!.initiativeCategoryId)?.name).toBe('Bet on growth')
+    s().updateInitiativeCategory('b-atlas', bet.id, { name: 'None' })
+    expect(initiativeCategoryById(s().boards, bet.id)?.name).toBe('Bet on growth')
+
+    expect(initiativesCarryingCategory(s().items, bet.id)).toBe(1)
+    s().removeInitiativeCategory('b-atlas', bet.id)
+    expect(categories().map((c) => c.name)).toEqual(['Bet on growth', 'Programme'])
+    s().setInitiativeCategory('init-signup', undefined)
+    s().removeInitiativeCategory('b-atlas', bet.id)
+    expect(categories().map((c) => c.name)).toEqual(['Programme'])
   })
 
-  it('a kind changes nothing else: the same rollup, WIP, health and flow either way', () => {
+  it('a category set on a selection lands on the initiatives in it and nowhere else', () => {
+    s().selectBoard('b-atlas')
+    s().addInitiativeCategory('b-atlas', 'Bet', '#0ea5e9')
+    const bet = s().boards.find((b) => b.id === 'b-atlas')!.initiativeCategories![0]
+    const categoryOf = (id: string) => s().items.find((i) => i.id === id)!.initiativeCategoryId
+    s().setItemsCategory(['init-signup', 'st-email'], bet.id)
+    expect(categoryOf('init-signup')).toBe(bet.id)
+    expect(categoryOf('st-email')).toBeUndefined()
+    s().setItemsCategory(['init-signup'], undefined)
+    expect(categoryOf('init-signup')).toBeUndefined()
+    s().setItemsCategory(['init-signup'], 'category-that-does-not-exist')
+    expect(categoryOf('init-signup')).toBeUndefined()
+  })
+
+  it('a category belongs to a board: copied with it, and carried into a board made from a template', () => {
+    s().selectBoard('b-atlas')
+    s().addInitiativeCategory('b-atlas', 'Bet', '#0ea5e9')
+    const categoryId = s().boards.find((b) => b.id === 'b-atlas')!.initiativeCategories![0].id
+
+    s().duplicateBoard('b-atlas', 'Atlas two')
+    const copy = s().boards.find((b) => b.name === 'Atlas two')!
+    expect(copy.initiativeCategories!.map((c) => c.name)).toEqual(['Bet'])
+    expect(copy.initiativeCategories![0].id).not.toBe(categoryId)
+    s().updateInitiativeCategory(copy.id, copy.initiativeCategories![0].id, { name: 'Bet (copy)' })
+    expect(s().boards.find((b) => b.id === 'b-atlas')!.initiativeCategories![0].name).toBe('Bet')
+
+    s().saveBoardAsTemplate('b-atlas', 'Atlas flow')
+    const template = s().boardTemplates.find((t) => t.name === 'Atlas flow')!
+    expect(template.initiativeCategories?.map((c) => c.name)).toEqual(['Bet'])
+    s().addBoard('Atlas from template', undefined, false, template.id)
+    const made = s().boards.find((b) => b.name === 'Atlas from template')!
+    expect(made.initiativeCategories?.map((c) => c.name)).toEqual(['Bet'])
+    expect(made.initiativeCategories![0].id).not.toBe(template.initiativeCategories![0].id)
+    expect(made.initiativeCategories![0].id).not.toBe(categoryId)
+  })
+
+  it('a category changes nothing else: the same rollup, WIP, health and flow either way', () => {
     const snapshot = () => {
       const g = graph()
       return JSON.stringify({
@@ -3061,39 +3105,9 @@ describe('store actions', () => {
     }
     s().selectBoard('b-atlas')
     const before = snapshot()
-    s().addInitiativeType('b-atlas', 'Bet', '#0ea5e9')
-    s().setInitiativeKind('init-signup', s().boards.find((b) => b.id === 'b-atlas')!.initiativeTypes![0].id)
+    s().addInitiativeCategory('b-atlas', 'Bet', '#0ea5e9')
+    s().setInitiativeCategory('init-signup', s().boards.find((b) => b.id === 'b-atlas')!.initiativeCategories![0].id)
     expect(snapshot()).toBe(before)
-  })
-
-  it('a kind belongs to a board: copied with it, and carried into a board made from a template', () => {
-    s().selectBoard('b-atlas')
-    s().addInitiativeType('b-atlas', 'Bet', '#0ea5e9')
-    const kindId = s().boards.find((b) => b.id === 'b-atlas')!.initiativeTypes![0].id
-
-    // A copy of a board is a board: the kinds come across, with ids of their own, so renaming one
-    // board's Bet cannot rename the other's.
-    s().duplicateBoard('b-atlas', 'Atlas two')
-    const copy = s().boards.find((b) => b.name === 'Atlas two')!
-    expect(copy.initiativeTypes!.map((k) => k.name)).toEqual(['Bet'])
-    expect(copy.initiativeTypes![0].id).not.toBe(kindId)
-    s().updateInitiativeType(copy.id, copy.initiativeTypes![0].id, { name: 'Bet (copy)' })
-    expect(s().boards.find((b) => b.id === 'b-atlas')!.initiativeTypes![0].name).toBe('Bet')
-
-    // A template carries the board's kinds as its starting vocabulary, but a board made from it
-    // mints its own ids, so editing one board's Bet cannot rename another's.
-    s().saveBoardAsTemplate('b-atlas', 'Atlas flow')
-    const template = s().boardTemplates.find((t) => t.name === 'Atlas flow')!
-    expect(template.initiativeTypes?.map((k) => k.name)).toEqual(['Bet'])
-    s().addBoard('Atlas from template', undefined, false, template.id)
-    const made = s().boards.find((b) => b.name === 'Atlas from template')!
-    expect(made.initiativeTypes?.map((k) => k.name)).toEqual(['Bet'])
-    expect(made.initiativeTypes![0].id).not.toBe(template.initiativeTypes![0].id)
-    expect(made.initiativeTypes![0].id).not.toBe(kindId)
-
-    // Old state: a board without the field reads as no kinds at all.
-    const migrated = migrateState({ boards: [{ id: 'x', name: 'X', band: 'team' }] }) as { boards: Board[] }
-    expect(boardInitiativeTypes(migrated.boards[0])).toEqual([])
   })
 
   it('tags are the board’s own labels, a set on any item, and none of them is None', () => {
@@ -3443,28 +3457,27 @@ describe('store actions', () => {
   })
 
   it('lets a card move backwards out of a cell with open exit criteria without a notice', () => {
-    const ns = laneByName('b-atlas', 'Not Started')
-    const backlog = laneByName('b-atlas', 'Backlog')
-    s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }])
-    expect(s().moveCard('st-email', 'b-atlas', backlog.id)).toBe(true)
+    const dev = laneByName('b-atlas', 'Dev')
+    const committed = laneByName('b-atlas', 'Not Started')
+    s().setLaneExitCriteria(dev.id, [{ id: 'k1', text: 'Reviewed' }])
+    expect(s().moveCard('st-signup-form', 'b-atlas', committed.id)).toBe(true)
     expect(s().moveBlocked).toBeNull()
-    expect(s().placements.find((p) => p.itemId === 'st-email' && p.boardId === 'b-atlas')?.laneId).toBe(backlog.id)
+    expect(s().placements.find((p) => p.itemId === 'st-signup-form' && p.boardId === 'b-atlas')?.laneId).toBe(committed.id)
   })
 
   it('a bulk move out of a cell with open exit criteria refuses the whole selection', () => {
     useStore.setState({ boardId: 'b-atlas' })
     const ns = laneByName('b-atlas', 'Not Started')
-    const ip = laneByName('b-atlas', 'In Progress')
+    const dev = laneByName('b-atlas', 'Dev')
     s().setLaneExitCriteria(ns.id, [{ id: 'k1', text: 'Reviewed' }])
     const before = JSON.stringify(s().placements)
     // A card in another cell joins the selection: the blocked card refuses the group as a whole.
-    const other = s().placements.find((p) => p.boardId === 'b-atlas' && p.itemId !== 'st-email' && p.laneId !== ns.id)!
-    expect(s().moveCardsToLane([other.itemId, 'st-email'], ip.id)).toBe(false)
+    expect(s().moveCardsToLane(['st-sso', 'st-email'], dev.id)).toBe(false)
     expect(JSON.stringify(s().placements)).toBe(before)
     expect(s().moveBlocked).toMatchObject({
       boardId: 'b-atlas',
       headline: '2 cards were not moved',
-      message: 'Not Started has 1 unticked exit criterion.',
+      message: 'Committed has 1 unticked exit criterion.',
       criteria: [],
     })
     expect(s().moveBlocked?.itemId).toBeUndefined()
@@ -3480,7 +3493,7 @@ describe('store actions', () => {
     expect(s().moveBlocked).toMatchObject({
       boardId: 'b-atlas',
       headline: 'Email verification was not moved',
-      message: 'Not Started has 1 unticked exit criterion.',
+      message: 'Committed has 1 unticked exit criterion.',
       criteria: ['Reviewed'],
       itemId: 'st-email',
     })
@@ -3536,9 +3549,9 @@ describe('store actions', () => {
 
   it('removing an empty cell of a split leaves the other where it is, cards and all', () => {
     s().selectBoard('b-atlas')
-    const backlog = laneByName('b-atlas', 'Backlog')
-    s().splitLane(backlog.id, 'columns')
-    const cells = childrenOf(s().lanes, backlog.id)
+    const committed = laneByName('b-atlas', 'Not Started')
+    s().splitLane(committed.id, 'columns')
+    const cells = childrenOf(s().lanes, committed.id)
     expect(cells).toHaveLength(2)
     s().moveCard('st-email', 'b-atlas', cells[1].id)
 
@@ -3546,7 +3559,7 @@ describe('store actions', () => {
 
     // The survivor holds the card, so it is not folded away — a fold would lift that card into the
     // parent, which is a move. The split stays a split of one until somebody adds or empties it.
-    expect(childrenOf(s().lanes, backlog.id).map((c) => c.id)).toEqual([cells[1].id])
+    expect(childrenOf(s().lanes, committed.id).map((c) => c.id)).toEqual([cells[1].id])
     expect(s().placements.find((x) => x.itemId === 'st-email' && x.boardId === 'b-atlas')?.laneId).toBe(cells[1].id)
   })
 
@@ -3567,7 +3580,7 @@ describe('store actions', () => {
   it('the initiatives flow keeps its own rule: a cell retires with its initiative moved beside it', () => {
     s().selectBoard('b-atlas')
     // `init-signup` reads in the Not Started section; splitting it puts the initiative in cell A.
-    const section = topLevelLanes(s().lanes, flow('b-atlas', 'initiatives')).find((l) => l.stage === 'notStarted')!
+    const section = topLevelLanes(s().lanes, flow('b-atlas', 'initiatives')).find((l) => l.stage === 'committed')!
     s().splitLane(section.id, 'columns')
     const [cellA] = childrenOf(s().lanes, section.id)
     expect(s().placements.find((p) => p.itemId === 'init-signup' && p.boardId === 'b-atlas')!.laneId).toBe(cellA.id)
@@ -3694,7 +3707,7 @@ describe('store actions', () => {
     s().moveCard('st-signup-form', 'b-atlas', ns.id)
     // Held: no move yet, but a prompt was raised.
     expect(s().placements.find((p) => p.itemId === 'st-signup-form' && p.boardId === 'b-atlas')?.laneId).not.toBe(ns.id)
-    expect(s().wipPrompt?.laneName).toBe('Not Started')
+    expect(s().wipPrompt?.laneName).toBe('Committed')
     expect(s().wipPrompt?.limit).toBe(1)
 
     s().confirmWipPrompt('Signed off by the PO')
@@ -4278,14 +4291,14 @@ describe('the flows of a board', () => {
     s().selectBoard('b-atlas')
   })
 
-  it('gives a board another cards flow, with its own four typed columns', () => {
+  it('gives a board another cards flow, with its own three typed columns', () => {
     const id = s().addCardsFlow()!
     expect(id).toBeTruthy()
     const flow = s().flows.find((f) => f.id === id)!
     expect(flow).toMatchObject({ boardId: 'b-atlas', kind: 'cards', name: 'Cards Workflow 2', order: 2 })
     // Its own tree, starting where every flow starts — four typed columns, one cell each.
-    expect(s().lanes.filter((l) => l.flowId === id)).toHaveLength(5)
-    expect(topLevelLanes(s().lanes, id).map((l) => l.stage)).toEqual(['backlog', 'notStarted', 'inProgress', 'done'])
+    expect(s().lanes.filter((l) => l.flowId === id)).toHaveLength(4)
+    expect(topLevelLanes(s().lanes, id).map((l) => l.stage)).toEqual(['committed', 'inProgress', 'done'])
     // The work stays where it was: a new flow is an empty one.
     expect(leafLanes(s().lanes, id).every((l) => !s().placements.some((p) => p.laneId === l.id))).toBe(true)
   })
@@ -4467,7 +4480,7 @@ describe('the flows of a board', () => {
   it('finishing and filing follow the column, whichever flow it is in', () => {
     const support = s().addCardsFlow('Support')!
     const done = leafLanes(s().lanes, support).find((l) => l.stage === 'done')!
-    const backlog = leafLanes(s().lanes, support).find((l) => l.stage === 'backlog')!
+    const committed = leafLanes(s().lanes, support).find((l) => l.stage === 'committed')!
 
     // Done in the second flow is done: archived as completed, never discarded.
     s().moveCard('st-signup-form', 'b-atlas', done.id)
@@ -4477,8 +4490,8 @@ describe('the flows of a board', () => {
     expect(finished.log?.at(-1)?.kind).toBe('archived')
     expect(archiveOutcome(finished, graph())).toBe('completed')
 
-    // Backlog in the second flow is not done: filed away as discarded.
-    s().moveCard('st-email', 'b-atlas', backlog.id)
+    // Committed in the second flow is not done: filed away as discarded.
+    s().moveCard('st-email', 'b-atlas', committed.id)
     s().archiveItem('st-email')
     const open = s().items.find((i) => i.id === 'st-email')!
     expect(open.discarded).toBe(true)
@@ -4521,15 +4534,13 @@ describe('the flows of a board', () => {
     // Each flow arrives with its own four columns, and the initiatives flow is the template's.
     for (const flow of made) {
       expect(topLevelLanes(s().lanes, flow.id).map((l) => l.stage)).toEqual([
-        'backlog',
-        'notStarted',
+        'committed',
         'inProgress',
         'done',
       ])
     }
     expect(topLevelLanes(s().lanes, flow(copy.id, 'initiatives')).map((l) => l.stage)).toEqual([
-      'backlog',
-      'notStarted',
+      'committed',
       'inProgress',
       'done',
     ])
@@ -4542,16 +4553,14 @@ describe('the flows of a board', () => {
     const cards = template.flows.find((flow) => flow.kind === 'cards')!
     expect(cards).toMatchObject({ kind: 'cards', name: 'Cards', order: 1 })
     expect(template.lanes.filter((l) => l.flowKey === cards.key).map((l) => l.stage)).toEqual([
-      'backlog',
-      'notStarted',
+      'committed',
       'inProgress',
       'done',
     ])
     const initiatives = template.flows.find((flow) => flow.kind === 'initiatives')!
     expect(initiatives).toMatchObject({ kind: 'initiatives', name: 'Initiatives', order: 0 })
     expect(template.lanes.filter((l) => l.flowKey === initiatives.key).map((l) => l.stage)).toEqual([
-      'backlog',
-      'notStarted',
+      'committed',
       'inProgress',
       'done',
     ])
@@ -4587,16 +4596,16 @@ describe('the flows of a board', () => {
     const initiatives = stored.flows.find((flow) => flow.kind === 'initiatives')!
 
     // The editor hands back the whole draft: a stored order with cards first is normalised, and
-    // the design's settings — including its initiative kinds — land in one write.
+    // the design's settings land in one write.
     s().replaceBoardTemplate({
       ...stored,
       flows: [cards, initiatives],
-      initiativeTypes: [{ id: 'k-bet', name: 'Bet', color: '#0ea5e9' }],
+      initiativeCategories: [{ id: 'c-bet', name: 'Bet', color: '#0ea5e9' }],
     })
     const saved = s().boardTemplates.find((t) => t.id === id)!
     expect(saved.flows.map((flow) => flow.kind)).toEqual(['initiatives', 'cards'])
     expect(saved.flows.map((flow) => flow.order)).toEqual([0, 1])
-    expect(saved.initiativeTypes?.map((kind) => kind.name)).toEqual(['Bet'])
+    expect(saved.initiativeCategories?.map((c) => c.name)).toEqual(['Bet'])
 
     // A portfolio has no design of its own, so a save cannot turn a template into one.
     s().replaceBoardTemplate({ ...saved, band: 'portfolio' })
@@ -4620,13 +4629,13 @@ describe('initiative rank within a cell', () => {
     // b-portfolio, in the order the fixture placed them.
     const cellId = s().placements.find((p) => p.itemId === 'init-platform' && p.boardId === 'b-portfolio')!.laneId
     const order = () => placementsInOrder(s().placements, cellId).map((p) => p.itemId)
-    expect(order()).toEqual(['init-explore', 'init-platform'])
+    expect(order()).toEqual(['init-explore', 'init-onboarding', 'init-platform'])
     s().moveInitiativeToIndex('init-explore', 'b-portfolio', cellId, 1)
-    expect(order()).toEqual(['init-platform', 'init-explore'])
+    expect(order()).toEqual(['init-onboarding', 'init-explore', 'init-platform'])
     s().moveInitiativeToIndex('init-explore', 'b-portfolio', cellId, 0)
-    expect(order()).toEqual(['init-explore', 'init-platform'])
+    expect(order()).toEqual(['init-explore', 'init-onboarding', 'init-platform'])
     // The rewrite is dense: the ranks are 0..n-1, not the old numbers with a gap.
-    expect(s().placements.filter((p) => p.laneId === cellId).map((p) => p.rank ?? 0).sort((a, b) => a - b)).toEqual([0, 1])
+    expect(s().placements.filter((p) => p.laneId === cellId).map((p) => p.rank ?? 0).sort((a, b) => a - b)).toEqual([0, 1, 2])
   })
 
   it('another section\u2019s cell and a container are refused', () => {
@@ -4635,7 +4644,7 @@ describe('initiative rank within a cell', () => {
     // *may* cross — that carve-out has its own test.
     const doneCell = topLevelLanes(s().lanes, flow('b-delivery', 'initiatives')).find((l) => l.stage === 'done')!.id
     expect(descendants('init-efficiency', graph()).length).toBeGreaterThan(0)
-    expect(rollupOf('init-efficiency', graph()).bucket).toBe('notStarted')
+    expect(rollupOf('init-efficiency', graph()).bucket).toBe('committed')
     const before = JSON.stringify(s().placements)
     s().moveInitiativeToIndex('init-efficiency', 'b-delivery', doneCell, 0)
     expect(JSON.stringify(s().placements)).toBe(before)
@@ -5501,7 +5510,7 @@ describe('watching, and the demo inbox', () => {
   })
 
   it('subscribes the creator, and nobody else by default', () => {
-    const lane = leafLanes(s().lanes, flow('b-atlas')).find((l) => l.stage === 'backlog')!
+    const lane = leafLanes(s().lanes, flow('b-atlas')).find((l) => l.stage === 'committed')!
     s().addCard({ boardId: 'b-atlas', typeId: 't-story', laneId: lane.id, title: 'A watched card' })
     const card = s().items.find((item) => item.title === 'A watched card')!
 

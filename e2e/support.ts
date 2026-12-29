@@ -6,7 +6,7 @@ export const ATLAS = '/app?board=b-atlas'
 /** Open a board and wait for it to draw. A fresh context means an empty origin, so the demo seeds. */
 export async function openBoard(page: Page, url = ATLAS): Promise<void> {
   await page.goto(url)
-  await expect(lane(page, 'Backlog')).toBeVisible()
+  await expect(lane(page, 'Committed')).toBeVisible()
 }
 
 /**
@@ -59,7 +59,7 @@ export async function addExtraPeople(page: Page, count = 30): Promise<void> {
 
 /**
  * One cards flow, by the name its header shows. With no name, the board's first flow — which is
- * what every test written before boards could carry several means by "the Backlog".
+ * what every test written before boards could carry several means by "the board's first flow".
  */
 export function flowBand(page: Page, name?: string): Locator {
   return name
@@ -69,8 +69,8 @@ export function flowBand(page: Page, name?: string): Locator {
 
 /**
  * One lane of one cards flow, by the name its heading shows — the whole lane, which is its heading,
- * its cards and its footer. The band says which flow: a board may carry several, and two Backlogs
- * are not one Backlog.
+ * its cards and its footer. The band says which flow: a board may carry several, and two Committeds
+ * are not one Committed.
  */
 export function laneRegion(page: Page, name: string, flow?: string): Locator {
   // A cell, by the attribute that marks one. The lanes are a tree — nested items share their
@@ -98,7 +98,7 @@ export async function cardsIn(page: Page, name: string, flow?: string): Promise<
  * The one way in for new work: the footer button of a lane.
  *
  * The button repeats — every column has one — so it is found by the name a screen reader hears,
- * which is the lane's own: "Add card to Backlog".
+ * which is the lane's own: "Add card to Committed".
  */
 export async function addCardTo(page: Page, name: string, flow?: string): Promise<void> {
   await laneRegion(page, name, flow).getByRole('button', { name: `Add card to ${name}` }).click()
@@ -145,8 +145,8 @@ export async function dropBelow(page: Page, cardId: string, targetId: string): P
 }
 
 /** Drop a card at the foot of a lane, past its last card. */
-export async function dropAtEnd(page: Page, cardId: string, laneName: string): Promise<void> {
-  const box = await boxOf(lane(page, laneName))
+export async function dropAtEnd(page: Page, cardId: string, laneName: string, flow?: string): Promise<void> {
+  const box = await boxOf(lane(page, laneName, flow))
   await dragCardTo(page, cardId, { x: box.x + box.width / 2, y: box.y + box.height - 10 })
 }
 

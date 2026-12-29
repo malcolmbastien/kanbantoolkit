@@ -17,10 +17,12 @@ import {
   dependentsOf,
   descendants,
   lineageOf,
+  statusStageOf,
   type Graph,
 } from '@/domain/derive'
-import { boardInitiativeTypes, boardTags, canServeObjective, cardTypes, initiativeTypeById, isInitiativeItem, NONE_TYPE_ID, placementOn, portfolioBoardFor, tagsOf } from '@/domain/board'
+import { boardInitiativeCategories, boardTags, canServeObjective, cardTypes, initiativeCategoryById, isInitiativeItem, NONE_TYPE_ID, placementOn, portfolioBoardFor, tagsOf } from '@/domain/board'
 import { effectiveStage, lanePath, STAGE_LABELS } from '@/domain/lanes'
+import { commitTargets } from '@/domain/commit'
 import { ageDays } from '@/domain/filters'
 import { dueBeforeTargetWarning, dueDay, dueLabel, dueState, dueWhy } from '@/domain/due'
 import { targetWindowReversed } from '@/domain/dates'
@@ -45,7 +47,7 @@ const DescriptionEditor = lazy(() =>
 import { PRIORITY_META, PRIORITY_ORDER } from './PriorityBadge'
 import { DueChip } from './DueChip'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
-import { initiativeKindIconKey, issueTypeIconKey } from '@/domain/typeIcons'
+import { initiativeCategoryIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 import { FORMER_MEMBER, initialsOf, nameOfUser } from '@/domain/users'
 import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
@@ -126,8 +128,11 @@ const WELL_FIELD = 'pointer-coarse:py-0'
 const FIELD_TAP = 'pointer-coarse:min-h-11'
 const CHIP = 'flex select-none items-center gap-1 rounded-full py-0.5 pl-0.5 pr-1.5 text-meta font-medium text-slate-700 ring-1 ring-slate-200'
 
+/** The delivery stages the progress bar counts, in the order it reads them. */
+const STAGE_ORDER: Stage[] = ['committed', 'inProgress', 'done']
+
 /** The stages in the order a board reads them, which is the order the work below is listed in. */
-const STAGE_ORDER: Stage[] = ['backlog', 'notStarted', 'inProgress', 'done']
+const CHILD_STAGE_ORDER: Stage[] = ['ideas', 'explore', 'readyToCommit', 'committed', 'inProgress', 'done']
 
 /** The compact words a hierarchy child row uses for the attention signals. */
 const ROW_SIGNAL_LABEL: Record<string, string> = {
@@ -185,6 +190,7 @@ export function ItemPanel({ itemId }: Props) {
   const panelRef = useRef<HTMLElement>(null)
   const layer = usePanelLayer(panelRef, () => close(null))
   const setItemFields = useStore((s) => s.setItemFields)
+  const setInitiativeCategory = useStore((s) => s.setInitiativeCategory)
   const setDueDate = useStore((s) => s.setDueDate)
   const setExternalLink = useStore((s) => s.setExternalLink)
   const setParent = useStore((s) => s.setParent)
@@ -203,15 +209,21 @@ export function ItemPanel({ itemId }: Props) {
   const logTextEdit = useStore((s) => s.logTextEdit)
   const removeDependency = useStore((s) => s.removeDependency)
   const archiveItem = useStore((s) => s.archiveItem)
+  const commitOption = useStore((s) => s.commitOption)
+  const openCommitPicker = useStore((s) => s.openCommitPicker)
   const unarchiveItem = useStore((s) => s.unarchiveItem)
   const deleteItem = useStore((s) => s.deleteItem)
   const duplicateCard = useStore((s) => s.duplicateCard)
-  const setInitiativeKind = useStore((s) => s.setInitiativeKind)
   const setView = useStore((s) => s.setView)
   const toggleItemTag = useStore((s) => s.toggleItemTag)
   const addTag = useStore((s) => s.addTag)
   const askConfirm = useStore((s) => s.askConfirm)
+  const showDiscovery = useStore((s) => s.showDiscovery)
+  const showEndToEnd = useStore((s) => s.showEndToEnd)
   const boardSurface = useStore(isBoardSurface)
+  const workingSurface = boardSurface || showDiscovery
+  const readOnlyPanel = useStore((s) => s.readOnlyPanel)
+  const readOnlyEndToEnd = readOnlyPanel && showEndToEnd
   const showTimeline = useStore((s) => s.showTimeline)
   const addAssignee = useStore((s) => s.addAssignee)
   const boardId = useStore((s) => s.itemPanelBoardId ?? s.boardId)
@@ -248,10 +260,10 @@ export function ItemPanel({ itemId }: Props) {
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const [priorityOpen, setPriorityOpen] = useState(false)
   const [typeOpen, setTypeOpen] = useState(false)
-  const [kindOpen, setKindOpen] = useState(false)
+  const [categoryOpen, setCategoryOpen] = useState(false)
   const priorityMenuRef = useRef<HTMLDivElement>(null)
   const typeMenuRef = useRef<HTMLDivElement>(null)
-  const kindMenuRef = useRef<HTMLDivElement>(null)
+  const categoryMenuRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
   const [blockOpen, setBlockOpen] = useState(false)
   // Which warning's affected work is open. Closed by default: the chip row is the summary, and
@@ -363,7 +375,7 @@ export function ItemPanel({ itemId }: Props) {
     setDateError(undefined)
     setMoreOpen(false)
     setTypeOpen(false)
-    setKindOpen(false)
+    setCategoryOpen(false)
   }, [itemId])
   // A menu that covers the fields below gets out of the way when the person goes elsewhere. The
   // trigger is inside the wrapper, so its own click still toggles rather than closing twice.
@@ -386,15 +398,15 @@ export function ItemPanel({ itemId }: Props) {
     }
   }, [typeOpen])
   useEffect(() => {
-    if (!kindOpen) return
+    if (!categoryOpen) return
     const away = (event: PointerEvent) => {
-      if (!kindMenuRef.current?.contains(event.target as Node)) setKindOpen(false)
+      if (!categoryMenuRef.current?.contains(event.target as Node)) setCategoryOpen(false)
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
       event.stopPropagation()
-      setKindOpen(false)
+      setCategoryOpen(false)
     }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', escape, true)
@@ -402,7 +414,7 @@ export function ItemPanel({ itemId }: Props) {
       document.removeEventListener('pointerdown', away)
       document.removeEventListener('keydown', escape, true)
     }
-  }, [kindOpen])
+  }, [categoryOpen])
   // Priority obeys the same dismissal rules, so it cannot sit open under Type.
   useEffect(() => {
     if (!priorityOpen) return
@@ -460,7 +472,7 @@ export function ItemPanel({ itemId }: Props) {
     : penRefused
       ? { holderName: penRefused.holderName, mine: penRefused.holderId === account?.id }
       : undefined
-  const locked = Boolean(pen) || !canWrite || archived || offOwnBoard
+  const locked = Boolean(pen) || !canWrite || archived || offOwnBoard || readOnlyEndToEnd
   useEffect(() => {
     if (locked) setMoreOpen(false)
   }, [locked])
@@ -471,7 +483,7 @@ export function ItemPanel({ itemId }: Props) {
   // by itself the moment the person who had it closes the card.
   const present = Boolean(item)
   useEffect(() => {
-    if (!account || !present || !canWrite || archived || held || offOwnBoard) return
+    if (!account || !present || !canWrite || archived || held || offOwnBoard || readOnlyEndToEnd) return
     let live = true
     void takeLease(itemId).then((answer) => {
       if (!live) return
@@ -485,20 +497,20 @@ export function ItemPanel({ itemId }: Props) {
     return () => {
       live = false
     }
-  }, [account, present, itemId, canWrite, archived, held, offOwnBoard])
+  }, [account, present, itemId, canWrite, archived, held, offOwnBoard, readOnlyEndToEnd])
 
   // A refusal is a snapshot, not a verdict. If the presence feed never shows the holder — a hidden
   // tab that stopped polling, a lease that lapsed unseen — ask again rather than leaving the drawer
   // closed to this person for as long as it stays open.
   useEffect(() => {
-    if (!penRefused || held || !account || !canWrite || archived || offOwnBoard) return
+    if (!penRefused || held || !account || !canWrite || archived || offOwnBoard || readOnlyEndToEnd) return
     const timer = setInterval(() => {
       void takeLease(itemId).then((answer) => {
         if (answer.ok) setPenRefused(undefined)
       })
     }, 10_000)
     return () => clearInterval(timer)
-  }, [penRefused, held, account, itemId, canWrite, archived, offOwnBoard])
+  }, [penRefused, held, account, itemId, canWrite, archived, offOwnBoard, readOnlyEndToEnd])
 
   // A card just made asks for its title once. The placeholder is selected so typing replaces it,
   // and the request is consumed even if the field cannot take focus (a reader, a held card).
@@ -606,7 +618,7 @@ export function ItemPanel({ itemId }: Props) {
   // logs are the fallback; the reading itself never uses this for the card's own clocks.
   const [boardMoves, setBoardMoves] = useState<{ moves: BoardMove[]; truncated: boolean } | null | undefined>(undefined)
   useEffect(() => {
-    if (!boardSurface) {
+    if (!workingSurface) {
       setBoardMoves(null)
       return
     }
@@ -618,7 +630,7 @@ export function ItemPanel({ itemId }: Props) {
     return () => {
       live = false
     }
-  }, [boardId, boardSurface])
+  }, [boardId, workingSurface])
 
   /**
    * Every move this browser can see, keyed by card: the board's read plus each card's local log.
@@ -786,7 +798,7 @@ export function ItemPanel({ itemId }: Props) {
      and says "All boards" rather than pretending one flow is another. An initiative gets the
      rollup reading instead; it has no cycle of its own. */
   const boardPlacement = itemPlacements.find((placement) => placement.boardId === boardId)
-  const scoped = boardSurface && Boolean(boardPlacement)
+  const scoped = workingSurface && Boolean(boardPlacement)
   const scopedLog = scoped
     ? log.filter((entry) => entry.boardId === undefined || entry.boardId === boardId)
     : log
@@ -815,17 +827,17 @@ export function ItemPanel({ itemId }: Props) {
   // A copy lands in the original's cell, so Duplicate needs one: this card, in a cell of the
   // board in front of us. Everywhere else there is nothing for a copy to land on.
   const duplicateCell = placementOn(placements, item.id, boardId)
-  const canDuplicate = boardSurface && Boolean(duplicateCell)
-  const duplicateReason = boardSurface
+  const canDuplicate = workingSurface && Boolean(duplicateCell)
+  const duplicateReason = workingSurface
     ? 'This card is not in a cell on this board.'
     : 'Open this card from its board to copy it.'
-  // The kinds this board offers, and the one this initiative carries — which may come from
+  // The categories this board offers, and the one this initiative carries — which may come from
   // another board, since an initiative can be placed on more than one.
-  const kinds = boardInitiativeTypes(boards.find((b) => b.id === boardId))
+  const categories = boardInitiativeCategories(boards.find((b) => b.id === boardId))
   // Tags are the board's, and a board that defines none offers none — the select then says so.
   const boardTagList = boardTags(boards.find((b) => b.id === boardId))
   const itemTags = tagsOf(boards, item)
-  const kind = initiativeTypeById(boards, item.initiativeTypeId)
+  const category = initiativeCategoryById(boards, item.initiativeCategoryId)
   const typeName = (id: string) => issueTypes.find((t) => t.id === id)?.name ?? 'Item'
   const typeColor = (id: string) => issueTypes.find((t) => t.id === id)?.color ?? '#64748b'
   const userById = (id: string) => users.find((u) => u.id === id)
@@ -886,21 +898,22 @@ export function ItemPanel({ itemId }: Props) {
   // A Timeline of the card's own board is still that board's view: the drawer stays editable and
   // needs no off-board notice. A card from another board opened here still says where it lives.
   const sameBoardTimeline = showTimeline && itemBoard?.id === viewedBoardId
+  const sameBoardEndToEnd = showEndToEnd && itemBoard?.id === viewedBoardId
   // A board to go to only when it is not the one already in front of us.
-  const somewhereToGo = !sameBoardTimeline && (boardSurface === false || itemBoard?.id !== viewedBoardId)
+  const somewhereToGo = !sameBoardTimeline && !sameBoardEndToEnd && (workingSurface === false || itemBoard?.id !== viewedBoardId)
   // Where a card that is not on the board in front of the reader is actually coming from: a
   // program linked workflow, the external dependencies band, another surface, or nowhere visible.
   const noticeContext = useMemo(
     () =>
       somewhereToGo && itemBoard
-        ? offBoardContext(graph, boards, flows, issueTypes, viewedBoardId, item.id, boardSurface)
+        ? offBoardContext(graph, boards, flows, issueTypes, viewedBoardId, item.id, workingSurface)
         : null,
-    [somewhereToGo, itemBoard, items, edges, links, placements, lanes, boards, flows, issueTypes, viewedBoardId, item.id, boardSurface],
+    [somewhereToGo, itemBoard, items, edges, links, placements, lanes, boards, flows, issueTypes, viewedBoardId, item.id, workingSurface],
   )
   // Each initiative in the hierarchy reads as what it is and what its board calls it:
   // "Initiative · Bet" says more about a parent or a chain row than its title alone can.
-  const itemKindLabel = (node: Item) =>
-    [typeName(node.typeId), initiativeTypeById(boards, node.initiativeTypeId)?.name].filter(Boolean).join(' · ')
+  const itemTypeLabel = (node: Item) =>
+    [typeName(node.typeId), initiativeCategoryById(boards, node.initiativeCategoryId)?.name].filter(Boolean).join(' · ')
 
   /**
    * Take the reader to an item where it actually is: its board, the board's own view, then the
@@ -942,7 +955,7 @@ export function ItemPanel({ itemId }: Props) {
         ? `Open this card on ${itemBoard?.name ?? 'its board'} to view its connections`
         : connectionsOnItem
           ? 'Hide this item’s connections'
-          : boardSurface
+          : workingSurface
             ? 'Show this item’s connections'
             : `Open ${itemBoard?.name ?? 'its board'} and show this item’s connections`
 
@@ -958,7 +971,7 @@ export function ItemPanel({ itemId }: Props) {
       setConnectionScope(null)
       return
     }
-    if (!boardSurface && itemBoard) goTo(item.id)
+    if (!workingSurface && itemBoard) goTo(item.id)
     setConnectionScope(item.id)
   }
 
@@ -984,7 +997,7 @@ export function ItemPanel({ itemId }: Props) {
       ? lineage.map((node, index) => {
           const self = node.id === item.id
           const there = boardOf(node.id)
-          const kindLabel = self && node.typeId === NONE_TYPE_ID ? '' : itemKindLabel(node)
+          const kindLabel = self && node.typeId === NONE_TYPE_ID ? '' : itemTypeLabel(node)
           const step = (
             <span
               aria-hidden
@@ -1049,13 +1062,13 @@ export function ItemPanel({ itemId }: Props) {
     .filter((entry) => !entry.archived && entry.id !== item.id && !descendantIds.has(entry.id) && isInitiativeItem(entry, issueTypes))
     .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
     .map((entry) => {
-      const kind = initiativeTypeById(boards, entry.initiativeTypeId)?.name
+      const categoryName = initiativeCategoryById(boards, entry.initiativeCategoryId)?.name
       const there = boardOf(entry.id)?.name
       return {
         value: `initiative:${entry.id}`,
         kind: 'initiative',
         title: entry.title,
-        meta: [typeName(entry.typeId), kind, there].filter(Boolean).join(' · '),
+        meta: [typeName(entry.typeId), categoryName, there].filter(Boolean).join(' · '),
         disabled: mappedRoot,
         disabledReason: mappedRoot ? 'This initiative serves an objective. Choose No parent first to clear it.' : undefined,
       }
@@ -1312,7 +1325,7 @@ export function ItemPanel({ itemId }: Props) {
    * an action of its own keeps that action beside the name rather than making the row a button.
    */
   const itemRow = (c: Item, onOpen: () => void, opts: { onRemove?: () => void } = {}) => {
-    const bucket = model.rollup.get(c.id)?.bucket ?? 'backlog'
+    const bucket = statusStageOf(c.id, graph) ?? 'backlog'
     const there = boardOf(c.id)
     const away = there && there.id !== boardId
     const placement = placements.find((entry) => entry.itemId === c.id)
@@ -1337,7 +1350,7 @@ export function ItemPanel({ itemId }: Props) {
               {c.title}
             </button>
             <span data-child-kind className="mt-0.5 block truncate text-micro text-slate-600">
-              {itemKindLabel(c)}
+              {itemTypeLabel(c)}
             </span>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
               {away && (
@@ -1420,7 +1433,7 @@ export function ItemPanel({ itemId }: Props) {
    */
   const linkRow = (c: Item, opts: { onRemove?: () => void; context?: string } = {}) => {
     const there = boardOf(c.id)
-    const bucket = model.rollup.get(c.id)!.bucket
+    const bucket = statusStageOf(c.id, graph) ?? 'committed'
     return (
       <div key={c.id} className="group relative">
         <button
@@ -1582,7 +1595,7 @@ export function ItemPanel({ itemId }: Props) {
       ) : (
         <>
           <p data-flow-distribution className="mt-1.5 text-micro text-slate-600">
-            {initiativeReading.leaves.backlog} Backlog · {initiativeReading.leaves.notStarted} Not Started ·{' '}
+            {initiativeReading.leaves.committed} Committed ·{' '}
             {initiativeReading.leaves.inProgress} In Progress · {initiativeReading.leaves.done} Done
           </p>
           {initiativeReading.oldest && (
@@ -1739,6 +1752,32 @@ export function ItemPanel({ itemId }: Props) {
   ) : null
 
   const moreActions: CardAction[] = []
+  const optionPlacement = placements.find((placement) => placement.itemId === item.id && placement.boardId === boardId)
+  const optionLane = optionPlacement ? lanes.find((lane) => lane.id === optionPlacement.laneId) : undefined
+  const optionFlow = optionLane ? flows.find((flow) => flow.id === optionLane.flowId) : undefined
+  const canCommit =
+    !archived &&
+    !offOwnBoard &&
+    !readOnlyEndToEnd &&
+    may('item.write') &&
+    Boolean(item) &&
+    optionFlow?.kind === 'discovery' &&
+    optionLane !== undefined &&
+    effectiveStage(lanes, optionLane.id) === 'readyToCommit'
+  if (canCommit) {
+    moreActions.push({
+      key: 'commit',
+      label: 'Commit…',
+      icon: <ArrowRight size={13} aria-hidden />,
+      title: 'Commit this option into a delivery flow',
+      onSelect: () => {
+        const board = boards.find((entry) => entry.id === boardId)
+        const targets = commitTargets(flows, board)
+        if (targets.length === 1) commitOption(item.id, boardId, targets[0].id)
+        else openCommitPicker(item.id, boardId)
+      },
+    })
+  }
   if (!typeIsFixed) {
     moreActions.push({
       key: 'duplicate',
@@ -1805,7 +1844,8 @@ export function ItemPanel({ itemId }: Props) {
     !archived &&
     boardPlacement &&
     summaryFlowId &&
-    flows.find((flow) => flow.id === summaryFlowId)?.kind === 'cards'
+    (flows.find((flow) => flow.id === summaryFlowId)?.kind === 'cards' ||
+      flows.find((flow) => flow.id === summaryFlowId)?.kind === 'discovery')
       ? moveTargets(lanes, summaryFlowId).find((column) => column.id === boardPlacement.laneId)?.name
       : undefined
   const summaryParentTitle = attributed[0]?.title ?? parent?.title
@@ -2142,6 +2182,15 @@ export function ItemPanel({ itemId }: Props) {
       {archived && (
         <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-meta text-slate-700">
           Archived: read-only until you restore it.
+        </div>
+      )}
+
+      {readOnlyEndToEnd && !archived && !offOwnBoard && (
+        <div
+          data-panel-readonly
+          className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-meta text-slate-700"
+        >
+          End-to-end is a read-only view. Open the item on its board to edit it.
         </div>
       )}
 
@@ -2532,8 +2581,7 @@ export function ItemPanel({ itemId }: Props) {
                     <button
                       onClick={() => {
                         setTypeOpen(false)
-                        setKindOpen(false)
-                        setPriorityOpen((o) => !o)
+                                            setPriorityOpen((o) => !o)
                       }}
                       className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
                     >
@@ -2580,70 +2628,70 @@ export function ItemPanel({ itemId }: Props) {
                 </Field>
 
                 {isInitiative && (
-                  <Field label="Kind" bare>
-                    <div ref={kindMenuRef} className="relative w-full min-w-0">
+                  <Field label="Category" bare>
+                    <div ref={categoryMenuRef} className="relative w-full min-w-0">
                       <button
                         type="button"
-                        aria-label={`Kind: ${kind?.name ?? 'None'}`}
+                        aria-label={`Category: ${category?.name ?? 'None'}`}
                         aria-haspopup="listbox"
-                        aria-expanded={kindOpen}
-                        data-kind-id={item.initiativeTypeId ?? 'none'}
+                        aria-expanded={categoryOpen}
+                        data-category-id={item.initiativeCategoryId ?? 'none'}
                         onClick={() => {
                           setPriorityOpen(false)
                           setTypeOpen(false)
-                          setKindOpen((open) => !open)
+                          setCategoryOpen((open) => !open)
                         }}
                         className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
                       >
-                        {kind && <VocabularyMark icon={initiativeKindIconKey(kind)} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />}
-                        <span className="min-w-0 truncate">{kind?.name ?? 'None'}</span>
-                        <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', kindOpen && 'rotate-180')} />
+                        {category && <VocabularyMark icon={initiativeCategoryIconKey(category)} color={category.color} size={13} dotClassName="h-2.5 w-2.5" />}
+                        <span className="min-w-0 truncate">{category?.name ?? 'None'}</span>
+                        <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', categoryOpen && 'rotate-180')} />
                       </button>
 
-                      {kindOpen && (
+                      {categoryOpen && (
                         <div
                           role="listbox"
-                          aria-label="Kind"
+                          aria-label="Category"
                           className="absolute left-0 z-20 mt-1 w-max min-w-full max-w-[16rem] overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
                         >
                           <button
                             type="button"
                             role="option"
-                            aria-selected={!item.initiativeTypeId}
-                            onClick={() => { setInitiativeKind(item.id, undefined); setKindOpen(false) }}
+                            aria-selected={!item.initiativeCategoryId}
+                            onClick={() => { setInitiativeCategory(item.id, undefined); setCategoryOpen(false) }}
                             className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                           >
                             <span className="h-[13px] w-[13px] shrink-0" aria-hidden />
                             <span className="flex-1 truncate">None</span>
-                            {!item.initiativeTypeId && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
+                            {!item.initiativeCategoryId && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
                           </button>
-                          {kinds.map((k) => (
+                          {categories.map((c) => (
                             <button
-                              key={k.id}
+                              key={c.id}
                               type="button"
                               role="option"
-                              aria-selected={item.initiativeTypeId === k.id}
-                              data-kind-id={k.id}
-                              onClick={() => { setInitiativeKind(item.id, k.id); setKindOpen(false) }}
+                              aria-selected={item.initiativeCategoryId === c.id}
+                              data-category-id={c.id}
+                              onClick={() => { setInitiativeCategory(item.id, c.id); setCategoryOpen(false) }}
                               className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
-                              <VocabularyMark icon={initiativeKindIconKey(k)} color={k.color} size={13} dotClassName="h-2.5 w-2.5" />
-                              <span className="flex-1 truncate">{k.name}</span>
-                              {item.initiativeTypeId === k.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
+                              <VocabularyMark icon={initiativeCategoryIconKey(c)} color={c.color} size={13} dotClassName="h-2.5 w-2.5" />
+                              <span className="flex-1 truncate">{c.name}</span>
+                              {item.initiativeCategoryId === c.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
                             </button>
                           ))}
-                          {kind && !kinds.some((k) => k.id === kind.id) && (
+                          {category && !categories.some((c) => c.id === category.id) && (
                             <button
                               type="button"
                               role="option"
-                              aria-selected={item.initiativeTypeId === kind.id}
-                              onClick={() => { setInitiativeKind(item.id, kind.id); setKindOpen(false) }}
+                              aria-selected={item.initiativeCategoryId === category.id}
+                              onClick={() => { setInitiativeCategory(item.id, category.id); setCategoryOpen(false) }}
                               className="tap flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-700 hover:bg-slate-50"
                             >
-                              <VocabularyMark icon={initiativeKindIconKey(kind)} color={kind.color} size={13} dotClassName="h-2.5 w-2.5" />
-                              <span className="flex-1 truncate">{kind.name}</span>
+                              <VocabularyMark icon={initiativeCategoryIconKey(category)} color={category.color} size={13} dotClassName="h-2.5 w-2.5" />
+                              <span className="flex-1 truncate">{category.name}</span>
                               <span className="shrink-0 text-micro text-slate-500">another board</span>
-                              {item.initiativeTypeId === kind.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
+                              {item.initiativeCategoryId === category.id && <Check size={11} className="ml-auto shrink-0 text-indigo-600" />}
                             </button>
                           )}
                         </div>
@@ -2652,12 +2700,8 @@ export function ItemPanel({ itemId }: Props) {
                   </Field>
                 )}
 
-                {/* Type and Kind — the labels a card or an initiative wears. A card's type is the
-                    one you choose; an initiative's type is what makes it one, so it is fixed (the
-                    ⋯ menu says so) and only its kind is a choice. */}
-                {/* Type or Kind shares its row with Priority, each filling half the field grid,
-                    so the compact choices take one row instead of two. A card shows Type, an
-                    initiative shows Kind, never both.
+                {/* Type is the label a card wears. An initiative's type is what makes it one, so it
+                    is fixed (the ⋯ menu says so) and its row has only Priority.
 
                     The menu carries the type's colour, the way the card menu does: a label is
                     easier to recognise as a dot than as a word alone. "None" is left bare,
@@ -2673,8 +2717,7 @@ export function ItemPanel({ itemId }: Props) {
                         data-type-id={item.typeId}
                         onClick={() => {
                           setPriorityOpen(false)
-                          setKindOpen(false)
-                          setTypeOpen((open) => !open)
+                                                setTypeOpen((open) => !open)
                         }}
                         className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400')}
                       >
@@ -3315,13 +3358,13 @@ export function ItemPanel({ itemId }: Props) {
                         className="mt-2"
                         counts={{
                           total: hierarchy.progress.total,
-                          backlog: hierarchy.progress.backlog,
-                          notStarted: hierarchy.progress.notStarted,
+                          committed: hierarchy.progress.committed,
+                          ...(hierarchy.progress.backlog > 0 ? { backlog: hierarchy.progress.backlog } : {}),
                           inProgress: hierarchy.progress.inProgress,
                           done: hierarchy.progress.done,
                         }}
                       />
-                      <div className="mt-2 grid grid-cols-4 gap-1 phone:grid-cols-2 phone:gap-y-2">
+                      <div className="mt-2 grid grid-cols-3 gap-1 phone:grid-cols-2 phone:gap-y-2">
                         {STAGE_ORDER.map((stage) => (
                           <div key={stage} data-hierarchy-stage={stage} className="min-w-0 text-center" title={`${STAGE_LABELS[stage]}: ${stageCount(hierarchy.progress, stage)}`}>
                             <div className="text-body font-semibold tabular-nums text-slate-800">{stageCount(hierarchy.progress, stage)}</div>
@@ -3374,9 +3417,9 @@ export function ItemPanel({ itemId }: Props) {
                   </p>
                 ) : (
                   <div data-hierarchy-children className="space-y-1">
-                    {STAGE_ORDER.flatMap((stage) =>
+                    {CHILD_STAGE_ORDER.flatMap((stage) =>
                       children
-                        .filter((c) => model.rollup.get(c.id)?.bucket === stage)
+                        .filter((c) => statusStageOf(c.id, graph) === stage)
                         .map((c) => itemRow(c, () => close(c.id))),
                     )}
                   </div>
@@ -3497,7 +3540,7 @@ export function ItemPanel({ itemId }: Props) {
           The composer lives where the conversation is, in Comments. It is outside the fieldset on
           purpose: `item.comment` is a Viewer's, so the one control a read-only role keeps is the
           one it may actually use. An archived card takes no new notes. */}
-      {tab === 'comments' && !archived && !offOwnBoard && (
+      {tab === 'comments' && !archived && !offOwnBoard && !readOnlyEndToEnd && (
       <div className="shrink-0 border-t border-slate-200 bg-surface px-4 py-2.5 short:sticky short:bottom-0 short:z-10">
         <div className="relative flex items-center gap-2">
           {picker && (
@@ -3672,8 +3715,10 @@ function ColumnControl({ itemId, boardId, disabled }: { itemId: string; boardId:
 
   const laneId = placementOn(placements, itemId, boardId)?.laneId
   const flowId = lanes.find((l) => l.id === laneId)?.flowId
-  // A card read on another board, or sitting outside a cards flow, has no column here to change.
-  if (!laneId || !flowId || flows.find((f) => f.id === flowId)?.kind !== 'cards') return null
+  // A card read on another board, or sitting outside a cards or discovery flow, has no column here
+  // to change. Within discovery the control rearranges options inside their own flow.
+  const columnFlowKind = flows.find((f) => f.id === flowId)?.kind
+  if (!laneId || !flowId || (columnFlowKind !== 'cards' && columnFlowKind !== 'discovery')) return null
   const columns = moveTargets(lanes, flowId)
   const current = columns.find((c) => c.id === laneId)
   if (!current) return null

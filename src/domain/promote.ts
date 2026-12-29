@@ -10,9 +10,7 @@
  * tags, dates, checklist, links, dependencies, parent, log — and wears the reserved Initiative
  * type. The **type label** is the one thing it gives up, so the old one is named in its history
  * rather than silently lost. The **placement** on this board leaves the cards flow and lands in the
- * initiatives flow's section for the card's own stage, first cell, appended. The kind is left unset:
- * a board's kinds are a vocabulary a person chooses, and inventing one from the old type would be a
- * second label pretending to be the first.
+ * initiatives flow's section for the card's own stage, first cell, appended.
  *
  * It is not a move: `moveCard` would refuse a card entering an initiatives cell, and `moveInitiative`
  * would refuse a section crossing. A card changing what it *is* is its own act, which is why
@@ -156,8 +154,8 @@ export function promoteToInitiative(
     item: {
       ...planned.item,
       typeId: initiativeType,
-      // A card cannot carry a kind; clearing one here also repairs a record that somehow had one.
-      initiativeTypeId: undefined,
+      // A card cannot carry a category; clearing one here also repairs a record that somehow had one.
+      initiativeCategoryId: undefined,
       log: [...(planned.item.log ?? []), log],
     },
     placement: { ...planned.placement, laneEnteredAt: context.at },

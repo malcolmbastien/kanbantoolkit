@@ -35,9 +35,11 @@ export const initialView: ViewState = {
   showMetrics: false,
   showPlanning: false,
   showWorkMap: false,
+  showDiscovery: false,
+  showEndToEnd: false,
   flowWindow: DEFAULT_FLOW_WINDOW,
   planningWindow: DEFAULT_PLANNING_WINDOW,
-  planningKindId: null,
+  planningCategoryId: null,
   metricsFlowId: null,
   metricsTypeId: null,
   metricsServiceBasis: DEFAULT_SERVICE_BASIS,
@@ -81,6 +83,8 @@ export const initialView: ViewState = {
   wipPrompt: null,
   moveBlocked: null,
   cardMenu: null,
+  commitPick: null,
+  readOnlyPanel: false,
 }
 
 export const initialInbox: InboxState = {
@@ -99,7 +103,7 @@ export const isBoardSurface = (
   s: Pick<
     ViewState,
     'showDashboard' | 'showTimeline' | 'showArchive' | 'showBoards' | 'showToday' | 'showFiles' | 'showMetrics' | 'showPlanning' | 'showWorkMap' | 'showSearch' | 'showAdmin'
-  >,
+  > & { showDiscovery?: boolean; showEndToEnd?: boolean },
 ): boolean =>
   !s.showDashboard &&
   !s.showTimeline &&
@@ -110,5 +114,7 @@ export const isBoardSurface = (
   !s.showMetrics &&
   !s.showPlanning &&
   !s.showWorkMap &&
+  !s.showDiscovery &&
+  !s.showEndToEnd &&
   !s.showSearch &&
   !s.showAdmin

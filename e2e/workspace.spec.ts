@@ -90,10 +90,11 @@ test('a template makes a board, instead of a dropdown in the new-board dialog', 
   await dialog.getByLabel('New board name').fill('Upstream and downstream')
   await dialog.getByRole('button', { name: 'Create board' }).click()
 
-  // One cards flow, drawn as one workflow: discovery and delivery in the same four stages.
+  // One cards flow, drawn as one workflow: templates carry delivery stages only, so old
+  // Backlog stages and their cells are dropped while the remaining cells survive.
   await expect(page.locator('[data-flow-band][data-flow-name="End to end"]')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-flow-band][data-flow-name="Downstream"]')).toHaveCount(0)
-  for (const name of ['Idea', 'Value analysis', 'Concept', 'Incoming', 'Ready to Pull', 'Next', 'Being Pulled', 'Analysis', 'Development', 'Test', 'UAT', 'Pulled', 'Ready to Deploy']) {
+  for (const name of ['Ready to Pull', 'Next', 'Being Pulled', 'Analysis', 'Development', 'Test', 'UAT', 'Pulled', 'Ready to Deploy']) {
     await expect(laneRegion(page, name, 'End to end')).toBeVisible()
   }
 })
@@ -119,7 +120,7 @@ test('the starter collection includes non-software pipelines that make usable bo
   await dialog.getByLabel('New board name').fill('Spring campaign')
   await dialog.getByRole('button', { name: 'Create board' }).click()
   await expect(page.locator('[data-flow-band][data-flow-name="Campaigns"]')).toBeVisible({ timeout: 20_000 })
-  for (const name of ['Ideas', 'Briefed', 'Scheduled', 'Creating', 'Review', 'Live', 'Measured']) {
+  for (const name of ['Briefed', 'Scheduled', 'Creating', 'Review', 'Live', 'Measured']) {
     await expect(laneRegion(page, name, 'Campaigns')).toBeVisible()
   }
 })
@@ -137,7 +138,7 @@ test('New template opens the template editor, and Cancel discards it', async ({ 
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Untitled template/ })).toHaveCount(0)
 
-  // Save keeps it. The same editor sets its name, type, flow, initiative kinds and card types.
+  // Save keeps it. The same editor sets its name, type, flow, initiative categories and card types.
   await page.getByRole('button', { name: /New template/ }).click()
   await expect(dialog).toBeVisible()
   await dialog.getByRole('textbox', { name: 'Template name' }).fill('Probe Design')
@@ -149,22 +150,22 @@ test('New template opens the template editor, and Cancel discards it', async ({ 
   // Templates describe what a team draws and what a program arranges; a portfolio is a reading of
   // the work, not a design of its own.
   await dialog.getByLabel('Template board type').selectOption('program')
-  await dialog.getByRole('button', { name: 'Edit New kind appearance' }).click()
-  await expect(dialog.getByRole('group', { name: 'New kind colour presets' }).getByRole('button')).toHaveCount(18)
-  await expect(dialog.getByRole('group', { name: 'New kind icon' }).getByRole('button', { name: 'Default icon' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Edit New category appearance' }).click()
+  await expect(dialog.getByRole('group', { name: 'New category colour presets' }).getByRole('button')).toHaveCount(18)
+  await expect(dialog.getByRole('group', { name: 'New category icon' }).getByRole('button', { name: 'Default icon' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await dialog.getByLabel('New initiative kind name').fill('Bet')
-  await dialog.getByRole('button', { name: 'Add kind' }).click()
+  await dialog.getByLabel('New initiative category name').fill('Bet')
+  await dialog.getByRole('button', { name: 'Add category' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   const card = page.getByRole('button', { name: /Probe Design/ })
   await expect(card).toBeVisible()
   await expect(card).toContainText('Program')
 
-  // The kind was part of the draft, so it is part of the saved design.
+  // The category was part of the draft, so it is part of the saved design.
   await card.click()
   const saved = page.getByRole('dialog', { name: 'Template: Probe Design' })
-  await expect(saved.getByText('Initiative kinds')).toBeVisible()
+  await expect(saved.getByText('Initiative categories')).toBeVisible()
   await expect(saved.getByText('Bet', { exact: true })).toBeVisible()
 })
 
@@ -198,7 +199,7 @@ test('objectives live on the portfolio board, not in the top bar', async ({ page
   await expect(page.getByText('Strategy map')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Map an initiative' }).first()).toBeVisible()
   // Board is the only view, so even its tab is gone; the board picker remains.
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Board', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Delivery', exact: true })).toHaveCount(0)
   // A portfolio is read for objectives, not for the board reports underneath it.
   for (const name of ['Dashboard', 'Timeline', 'Archive']) {
     await expect(page.getByRole('banner').getByRole('button', { name, exact: true })).toHaveCount(0)
@@ -282,7 +283,7 @@ test('the exported file is the workspace, and importing it into a clean origin r
     const a = await first.newPage()
     await openBoard(a)
     // One change, so the round trip proves the file rather than the demo both contexts share.
-    await addCardTo(a, 'Backlog')
+    await addCardTo(a, 'Committed')
     const exported = await stored(a)
     await openWorkspace(a)
 
@@ -374,12 +375,12 @@ test('a template lane marked Queue arrives on the board made from it', async ({ 
   // The cards flow is drawn after the initiatives flow. Its In Progress lane defaults to Active;
   // marking it Queue shows the mark in the editor header, and a board made from it keeps it.
   const cardsFlow = dialog.locator('[data-template-flow]').nth(1)
-  await cardsFlow.getByRole('button', { name: 'Column properties' }).nth(2).click()
+  await cardsFlow.getByRole('button', { name: 'Column properties' }).nth(1).click()
   const settings = page.locator('[data-lane-settings]')
   await expect(settings.getByLabel('Kind')).toHaveValue('active')
   await settings.getByLabel('Kind').selectOption('queue')
   await settings.getByRole('button', { name: 'Done' }).click()
-  await expect(cardsFlow.getByRole('img', { name: 'Queue' })).toHaveCount(2 + 1)
+  await expect(cardsFlow.getByRole('img', { name: 'Queue' })).toHaveCount(1 + 1)
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
 
   // Use the template: the new board's In Progress lane wears the queue mark it inherited.

@@ -116,7 +116,7 @@ test('a board card reads the work, and its doors have names', async ({ page }) =
   const reading = card.locator('[data-board-reading="b-atlas"]')
   await expect(reading).toContainText(/\d+ open/)
   const open = reading.locator('[data-board-reading-stat="open"]')
-  await expect(open).toContainText('12 open')
+  await expect(open).toContainText('9 open')
   await expect(open.locator('svg')).toBeVisible()
   const blocked = reading.locator('[data-board-reading-stat="blocked"]')
   await expect(blocked).toContainText('2 blocked')

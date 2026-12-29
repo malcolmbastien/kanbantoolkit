@@ -1,4 +1,5 @@
 import type { Graph } from './derive'
+import { effectiveStage, isDeliveryWorkStage } from './lanes'
 import type { Item } from './types'
 
 /**
@@ -36,6 +37,11 @@ function spanOf(item: Item): ChildWindow | undefined {
  */
 export function childWindowsOf(graph: Graph): ReadonlyMap<string, ChildWindow> {
   const itemsById = new Map(graph.items.map((item) => [item.id, item]))
+  const deliveryIds = new Set(
+    graph.placements
+      .filter((placement) => isDeliveryWorkStage(effectiveStage(graph.lanes, placement.laneId)))
+      .map((placement) => placement.itemId),
+  )
   const childrenById = new Map<string, string[]>()
   for (const edge of graph.edges) {
     if (edge.kind !== 'decomposition') continue
@@ -58,7 +64,7 @@ export function childWindowsOf(graph: Graph): ReadonlyMap<string, ChildWindow> {
     let end: string | undefined
     for (const childId of new Set(childrenById.get(id) ?? [])) {
       const child = itemsById.get(childId)
-      if (!child || child.archived) continue
+      if (!child || child.archived || !deliveryIds.has(childId)) continue
       for (const span of [spanOf(child), windowOf(childId)]) {
         if (!span) continue
         if (!start || span.start < start) start = span.start

@@ -288,7 +288,13 @@ function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
     const maxX = Math.max(...nodes.map((node) => node.x + node.width / 2))
     const minY = Math.min(...nodes.map((node) => node.y - node.height / 2))
     const maxY = Math.max(...nodes.map((node) => node.y + node.height / 2))
-    total += (maxX - minX + (maxY - minY)) * 0.7
+    const width = maxX - minX
+    const height = maxY - minY
+    // Span and area keep the whole graph compact. Without the area term, clearing one crossing
+    // between disconnected clusters can pay for pushing them hundreds of pixels apart, leaving a
+    // tall empty canvas that the fit view shrinks to nothing.
+    total += (width + height) * 0.7
+    total += width * height * 0.0025
     return total
   }
 
@@ -417,6 +423,89 @@ function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
     return false
   }
 
+  // Translating a whole connected component clears a crossing between two clusters that no
+  // single-card move can fix without passing through an overlap with its own neighbours. Each
+  // move is accepted only when the cost improves, so the compactness terms still keep the
+  // canvas small; local search then settles the translated nodes against their own cluster.
+  const components = () => {
+    const adjacency = new Map<Point, Set<Point>>()
+    for (const node of nodes) adjacency.set(node, new Set())
+    for (const edge of edges) {
+      adjacency.get(edge.a)?.add(edge.b)
+      adjacency.get(edge.b)?.add(edge.a)
+    }
+    const seen = new Set<Point>()
+    const groups: Point[][] = []
+    for (const node of nodes) {
+      if (seen.has(node)) continue
+      const group: Point[] = []
+      const stack = [node]
+      seen.add(node)
+      while (stack.length > 0) {
+        const current = stack.pop()!
+        group.push(current)
+        for (const next of adjacency.get(current) ?? []) {
+          if (seen.has(next)) continue
+          seen.add(next)
+          stack.push(next)
+        }
+      }
+      groups.push(group)
+    }
+    return groups
+  }
+  const geometryIssues = () => {
+    const intersections = edgeIntersections(edges, nodes)
+    return intersections.edgeCrossings + intersections.blockedEdges
+  }
+  const translateComponents = () => {
+    if (!full && !medium) return false
+    const groups = components()
+    if (groups.length <= 1) return false
+    const before = geometryIssues()
+    const rings = full ? [60, 120, 180, 240, 300, 360] : medium ? [120, 240, 360] : [180]
+    const angles = full ? 24 : medium ? 12 : 8
+    const baseCost = cost()
+    let bestCost = baseCost
+    let bestGroup = -1
+    let bestX = 0
+    let bestY = 0
+    for (let index = 0; index < groups.length; index++) {
+      const group = groups[index]
+      const base = group.map((node) => ({ node, x: node.x, y: node.y }))
+      for (const radius of rings) {
+        for (let step = 0; step < angles; step++) {
+          const angle = (2 * Math.PI * step) / angles
+          const offsetX = Math.cos(angle) * radius
+          const offsetY = Math.sin(angle) * radius
+          for (const { node, x, y } of base) {
+            node.x = x + offsetX
+            node.y = y + offsetY
+          }
+          if (geometryIssues() < before) {
+            const candidate = cost() + radius * 0.2
+            if (candidate < bestCost - 0.01) {
+              bestCost = candidate
+              bestGroup = index
+              bestX = offsetX
+              bestY = offsetY
+            }
+          }
+        }
+      }
+      for (const { node, x, y } of base) {
+        node.x = x
+        node.y = y
+      }
+    }
+    if (bestGroup < 0) return false
+    for (const node of groups[bestGroup]) {
+      node.x += bestX
+      node.y += bestY
+    }
+    return true
+  }
+
   if (full) {
     // Deterministic annealing over larger jumps escapes local minima where one card is boxed in
     // by its neighbours. A fixed LCG makes the schedule reproducible.
@@ -461,6 +550,10 @@ function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
 
   for (let pass = 0; pass < 6; pass++) {
     if (!relocateProblemNodes()) break
+  }
+  for (let pass = 0; pass < 6 && geometryIssues() > 0; pass++) {
+    if (!translateComponents()) break
+    localSearch()
   }
 }
 

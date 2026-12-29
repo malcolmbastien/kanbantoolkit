@@ -242,7 +242,7 @@ export function periodPortfolioSummary(rows: PortfolioRow[], periodId: string): 
 }
 
 /** The order the focused objective's mapped initiatives read in: active first, delivered last. */
-export const OBJECTIVE_INITIATIVE_STAGES: Stage[] = ['inProgress', 'notStarted', 'backlog', 'done']
+export const OBJECTIVE_INITIATIVE_STAGES: Stage[] = ['inProgress', 'committed', 'notStarted', 'backlog', 'done']
 
 /** The row's single derived reading in the mapped-initiative list. */
 export type ObjectiveInitiativeState = 'rolledUp' | 'completed' | 'unassigned' | 'scheduled' | 'backlog' | 'onSchedule'
@@ -308,7 +308,7 @@ export function objectiveInitiativeRows(
     } else if (!hasOwner) {
       state = 'unassigned'
       tone = 'muted'
-    } else if (stage === 'notStarted') {
+    } else if (stage === 'committed' || stage === 'notStarted') {
       state = 'scheduled'
       tone = 'muted'
     } else if (stage === 'backlog') {

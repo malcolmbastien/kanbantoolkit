@@ -1,26 +1,24 @@
 import { decompositionChildren, decompositionParent, descendants, rollupOf, type Graph, type RollupBucket } from './derive'
 import { withFreshCriterionIds } from './exitCriteria'
-import { childrenOf, leafLanes, leavesUnder, rootLane } from './lanes'
+import { childrenOf, effectiveStage, isDiscoveryStage, leafLanes, leavesUnder, rootLane } from './lanes'
 import { cardsFlows, initiativesFlow } from './flows'
 import { templateFlowsInOrder } from './template'
 import type { BoardModel } from './boardModel'
-import type { Board, BoardBand, BoardFlow, BoardTemplate, BoardWorkflowLink, InitiativeType, IssueType, Item, Lane, Placement, Tag } from './types'
+import type { Board, BoardBand, BoardFlow, BoardTemplate, BoardWorkflowLink, InitiativeCategory, IssueType, Item, Lane, Placement, Tag } from './types'
 
-/** The kinds a board offers, in the order it lists them. An absent list is simply empty. */
-export function boardInitiativeTypes(board: Board | undefined): InitiativeType[] {
-  return board?.initiativeTypes ?? []
+/** The initiative categories a board offers, in the order it lists them. */
+export function boardInitiativeCategories(board: Board | undefined): InitiativeCategory[] {
+  return board?.initiativeCategories ?? []
 }
 
 /**
  * A label by id, wherever it is defined.
  *
- * An item can be placed on more than one board while its label is item-level, so a kind or a tag
- * defined on one board can be read on another: resolve by id across all of them. Nothing is
+ * An item can be placed on more than one board while its label is item-level, so a category or a
+ * tag defined on one board can be read on another: resolve by id across all of them. Nothing is
  * returned when the definition is gone — a board deleted while items placed on it live on — so a
  * surface renders nothing rather than a raw id. The name and colour are never copied onto the
  * item, because a label renamed has to rename everywhere at once.
- *
- * Kinds and tags share this rule exactly; only the lists they are read from differ.
  */
 function labelById<T extends { id: string }>(lists: (T[] | undefined)[], id: string | undefined): T | undefined {
   if (!id) return undefined
@@ -31,9 +29,9 @@ function labelById<T extends { id: string }>(lists: (T[] | undefined)[], id: str
   return undefined
 }
 
-/** An initiative kind by id — see `labelById`. */
-export function initiativeTypeById(boards: Board[], id: string | undefined): InitiativeType | undefined {
-  return labelById(boards.map((b) => b.initiativeTypes), id)
+/** An initiative category by id — see `labelById`. */
+export function initiativeCategoryById(boards: Board[], id: string | undefined): InitiativeCategory | undefined {
+  return labelById(boards.map((b) => b.initiativeCategories), id)
 }
 
 /** A tag by id — see `labelById`. */
@@ -46,9 +44,9 @@ export function boardTags(board: Board | undefined): Tag[] {
   return board?.tags ?? []
 }
 
-/** How many items carry a kind — what a refusal has to be able to say out loud. */
-export function initiativesCarrying(items: Item[], kindId: string): number {
-  return items.filter((i) => i.initiativeTypeId === kindId).length
+/** How many items carry a category — what a refusal has to be able to say out loud. */
+export function initiativesCarryingCategory(items: Item[], categoryId: string): number {
+  return items.filter((i) => i.initiativeCategoryId === categoryId).length
 }
 
 /** An item's tags, resolved wherever they are defined and in the order it carries them. */
@@ -96,7 +94,7 @@ export function boardInitiatives(
   issueTypes: IssueType[],
 ): Item[] {
   const onBoard = graph.placements
-    .filter((p) => p.boardId === boardId)
+    .filter((p) => p.boardId === boardId && !isDiscoveryStage(effectiveStage(graph.lanes, p.laneId)))
     .map((p) => graph.items.find((i) => i.id === p.itemId))
     .filter((i): i is Item => Boolean(i))
   const initiativeTypeId = issueTypes.find((t) => t.name === 'Initiative')?.id
@@ -203,8 +201,8 @@ export function templateFromBoard(id: string, name: string, board: Board, lanes:
       ...(l.description ? { description: l.description } : {}),
       ...(l.kind ? { kind: l.kind } : {}),
     })),
-    ...(board.initiativeTypes?.length
-      ? { initiativeTypes: board.initiativeTypes.map((kind) => ({ ...kind })) }
+    ...(board.initiativeCategories?.length
+      ? { initiativeCategories: board.initiativeCategories.map((category) => ({ ...category })) }
       : {}),
     ...(board.band === 'team' && board.defaultCardTypeId ? { defaultCardTypeId: board.defaultCardTypeId } : {}),
     ...(board.band === 'team' && board.wipEnforcement ? { wipEnforcement: board.wipEnforcement } : {}),
@@ -306,9 +304,13 @@ export function duplicateBoard(
 
   const { archived: _archived, archivedAt: _archivedAt, ...rest } = board
   const id = uid()
-  // The kinds come across with the design, with fresh ids: two boards may each have a "Bet", and
-  // renaming one must not rename the other. (No item comes across, so nothing has to be remapped.)
-  const kindIds = new Map((board.initiativeTypes ?? []).map((t) => [t.id, uid()] as const))
+  // The categories come across with the design, with fresh ids: two boards may each have a
+  // "Bet", and renaming one must not rename the other. (No item comes across, so nothing has to
+  // be remapped.)
+  const categoryIds = new Map((board.initiativeCategories ?? []).map((t) => [t.id, uid()] as const))
+  // The tags come across with the design, with fresh ids: two boards may each have a
+  // "security" tag, and renaming one must not rename the other. (No item comes across, so
+  // nothing has to be remapped.)
   const tagIds = new Map((board.tags ?? []).map((t) => [t.id, uid()] as const))
   return {
     board: {
@@ -318,8 +320,8 @@ export function duplicateBoard(
       ...(board.linkedWorkflows
         ? { linkedWorkflows: board.linkedWorkflows.map((link) => ({ ...link })) }
         : {}),
-      ...(board.initiativeTypes
-        ? { initiativeTypes: board.initiativeTypes.map((t) => ({ ...t, id: kindIds.get(t.id)! })) }
+      ...(board.initiativeCategories
+        ? { initiativeCategories: board.initiativeCategories.map((t) => ({ ...t, id: categoryIds.get(t.id)! })) }
         : {}),
       ...(board.tags ? { tags: board.tags.map((t) => ({ ...t, id: tagIds.get(t.id)! })) } : {}),
       },
@@ -730,7 +732,7 @@ export function canSetParent(childId: string, parentId: string, graph: Graph, is
 /**
  * The built-in type that means “no type”.
  *
- * It is a real issue type rather than an absence — unlike a kind, which uses `undefined` — because
+ * It is a real issue type rather than an absence — unlike a category, which uses `undefined` — because
  * an item's type is required in the model and is what tells a card from an initiative. It is always
  * offered, and it is never renamed or removed: the settings screen shows it as built-in.
  */
@@ -749,7 +751,7 @@ export function isReservedType(typeId: string | undefined, types: IssueType[]): 
  * The Initiative type is **reserved**: it is not a card type, it is what makes an item an
  * initiative, and the initiatives workflow reads it. So an initiative cannot be retyped
  * into a card type, and no card can be retyped into an initiative. Refused, never
- * corrected — an item silently changing kind would be worse than the action failing.
+ * corrected — an item silently changing category would be worse than the action failing.
  */
 export function canRetype(item: Item, nextTypeId: string, types: IssueType[]): boolean {
   return !isReservedType(item.typeId, types) && !isReservedType(nextTypeId, types)

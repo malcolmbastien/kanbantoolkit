@@ -100,7 +100,7 @@ const refused = (outcome: ReturnType<typeof promoteToInitiative>): string => {
 
 describe('a card becoming an initiative', () => {
   it('keeps the item and its whole record, and gives up only its card type', () => {
-    const before = item({ initiativeTypeId: 'k-legacy' })
+    const before = item()
     const outcome = promoteToInitiative('i-card', 'b', slice({ items: [before] }), context)
     expect(outcome.kind).toBe('promoted')
     if (outcome.kind !== 'promoted') return
@@ -108,7 +108,6 @@ describe('a card becoming an initiative', () => {
     const { item: after } = outcome
     expect(after.id).toBe('i-card')
     expect(after.typeId).toBe('t-init')
-    expect(after.initiativeTypeId).toBeUndefined()
     expect(after).toMatchObject({
       title: before.title,
       description: before.description,
