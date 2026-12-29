@@ -42,6 +42,31 @@ operational ground.
   dashed frames, Delivery uses solid frames, and Ready to commit keeps its dashed queue-gate
   treatment. Labels, icons and text carry the meaning wherever a mark is small.
 
+
+## Delivery progress and charts — Stitch follow-up
+
+A later Google Stitch review (**Delivery Views — Progress & Chart Colour Specification**, project
+`448764971023719070`) found the Delivery progress bars and charts hard to read semantically: the
+bright blue/orange/emerald bar next to one another looked like the columns rather than a familiar
+not-started → in-progress → done sequence. Delivery progress and charts now use a separate,
+semantic chart palette; the six board column families above stay unchanged.
+
+| Role | Stitch token | Light | Dark |
+| --- | --- | --- | --- |
+| **Committed / Not started** | Cool Slate | `#94a3b8` | `#cbd5e1` |
+| **In Progress** | Calm Indigo | `#4f46e5` | `#818cf8` |
+| **Done** | Muted Sage | `#15803d` | `#4ade80` |
+| **Neutral track** | Chart Track | `#e2e8f0` | `#334155` |
+| **Gridlines** | Chart Grid | `#f1f5f9` | `#1e293b` |
+| **Axis text** | Chart Axis | `#64748b` | `#94a3b8` |
+
+Stitch preferred this candidate over slate/blue/green because indigo and sage keep stronger hue and
+luminance separation under protanopia and deuteranopia, while slate stays perceptually neutral for
+work that has not started. The palette is shared by the initiative progress bars, the Cumulative
+Flow diagram, the drawer's Flow split, status pips and dashboard chart marks; column headers,
+stage chips and the Timeline keep their column stage families. The tokens live in `src/index.css`
+as `--color-chart-{committed,in-progress,done,track,grid,axis}` with dark overrides in `src/dark.css`.
+
 ## Discovery columns on warm paper
 
 On the warm `#f4f2ed` Discovery canvas the pale light column washes blended into the paper. The
@@ -112,8 +137,9 @@ The palette lives in one place in the client: `src/lib/colors.ts`.
 - **Headers, surfaces and ink** use the Tailwind family steps in `STAGE_COLUMN` and the related
   stage maps. `src/dark.css` carries the dark ramps for the stone (warm taupe) and orange families
   and the initiative-section tint tokens for In Progress orange.
-- **Stage marks** — chips, pills, bucket dots and header dots — read the same families through
-  `stageChip`, `STAGE_PILL`, `STAGE_DOT` and `BUCKET_DOT`.
+- **Stage marks** — chips, pills and header dots — read the same families through `stageChip`,
+  `STAGE_PILL` and `STAGE_DOT`; progress pips (`BUCKET_DOT`) and chart marks read `STAGE_STACK`'s
+  semantic chart palette.
 - **Discovery chrome** reads `--color-discovery-bar*` tokens defined in `src/index.css` and
   `src/dark.css`; the warm canvas and dot grid use `--color-discovery-ground` and
   `--color-discovery-dot`.

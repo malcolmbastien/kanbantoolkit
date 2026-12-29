@@ -33,7 +33,7 @@ import { LaneInfo } from '../LaneInfo'
 // The column-properties popover is opened by a control, so its form code is not part of the first
 // board download. The lane header's info button stays static — it is on every lane.
 const LaneSettings = lazy(() => import('../LaneSettings').then((module) => ({ default: module.LaneSettings })))
-// Discovery's hand-off action is only needed once the Ready to commit column draws it.
+// Discovery's per-card hand-off action is only needed once a Ready to commit option draws it.
 const SendToDelivery = lazy(() => import('../SendToDelivery').then((module) => ({ default: module.SendToDelivery })))
 
 /** The lane header row: the name truly centred, with the edge controls pinned left and right. */
@@ -1189,10 +1189,14 @@ export function LaneBox({
               (typeOf(c.typeId).name !== 'Initiative' || c.id === currentParent)) ||
               (ctx.childPickId !== null &&
                 (typeOf(c.typeId).name === 'Initiative' || ctx.model.parentOf.get(c.id) === ctx.childPickId)))
-          return {
-            id: c.id,
-            ...(group ? { group } : {}),
-            node: (
+          const sendable =
+            ctx.discovery &&
+            ctx.interactive &&
+            !ctx.editMode &&
+            stage === 'readyToCommit' &&
+            !filteredOut &&
+            !picking
+          const cardNode = (
             <Card
               key={c.id}
               item={c}
@@ -1239,6 +1243,31 @@ export function LaneBox({
                 ...(exitCriteria ? { exitCriteria } : {}),
               }}
             />
+          )
+          return {
+            id: c.id,
+            ...(group ? { group } : {}),
+            node: sendable ? (
+              <div data-send-row={c.id} className="flex min-w-0 items-center gap-1">
+                <div className="min-w-0 flex-1">{cardNode}</div>
+                <Suspense
+                  fallback={
+                    <span
+                      aria-hidden
+                      className={cn('shrink-0', ctx.detail === 'mini' ? 'h-6 w-6' : 'h-8 w-8')}
+                    />
+                  }
+                >
+                  <SendToDelivery
+                    boardId={ctx.boardId}
+                    itemId={c.id}
+                    title={c.title}
+                    compact={ctx.detail === 'mini'}
+                  />
+                </Suspense>
+              </div>
+            ) : (
+              cardNode
             ),
           }
         })}
@@ -1254,13 +1283,6 @@ export function LaneBox({
                 >
                   <Plus size={14} strokeWidth={2} className="shrink-0" /> Add option
                 </button>
-              ) : stage === 'readyToCommit' ? (
-                <Suspense fallback={null}>
-                  <SendToDelivery
-                    boardId={ctx.boardId}
-                    options={arranged.map(({ card }) => ({ id: card.id, title: card.title }))}
-                  />
-                </Suspense>
               ) : null
             ) : stage === 'committed' ? (
               /* The way to make work in the first stage — compact, not a full-width block. A lane's

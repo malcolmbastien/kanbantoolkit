@@ -282,7 +282,7 @@ Rules that need writing down and testing:
 
 - **One toolbar** above the panels: range, flow, and the definition of the four headline numbers.
 - Panels in the current visual language: white card, uppercase title, one line of explanation.
-  Charts use the shared stage palette (`STAGE_STACK`), the root columns' Blue, Orange and Emerald hues and the same three colours as initiative progress bars; no new palette.
+  Delivery charts and progress marks use the semantic chart palette (`STAGE_STACK`) from Stitch's Delivery Views review: Slate for Committed/Not Started, Indigo for In Progress and Sage Green for Done, with themed track, gridline and axis tokens (`--color-chart-*`). Board columns and chips keep their six-family stage palette.
 - Every dot and every aging row opens the card panel.
 - The empty and thin states are sentences, not blank axes: what is missing, and what would make it
   appear.

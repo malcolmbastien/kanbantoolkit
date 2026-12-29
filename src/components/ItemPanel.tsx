@@ -51,7 +51,7 @@ import { DueChip } from './DueChip'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
 import { initiativeCategoryIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 import { FORMER_MEMBER, initialsOf, nameOfUser } from '@/domain/users'
-import { chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
+import { BUCKET_DOT, chipColors, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_DOT, STAGE_STACK, stageChip, TAG_PALETTE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useReturnFocus } from '@/lib/useDialogFocus'
 import { usePresence, heldByOther } from '@/lib/presence'
@@ -1064,7 +1064,14 @@ export function ItemPanel({ itemId }: Props) {
   const descendantIds = new Set(descendants(item.id, graph))
   const mappedRoot = Boolean(isInitiative && attributed.length > 0)
   const initiativeOptions: ParentOption[] = items
-    .filter((entry) => !entry.archived && entry.id !== item.id && !descendantIds.has(entry.id) && isInitiativeItem(entry, issueTypes))
+    .filter(
+      (entry) =>
+        !entry.archived &&
+        entry.id !== item.id &&
+        !descendantIds.has(entry.id) &&
+        !inDiscovery(entry.id, graph) &&
+        isInitiativeItem(entry, issueTypes),
+    )
     .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
     .map((entry) => {
       const categoryName = initiativeCategoryById(boards, entry.initiativeCategoryId)?.name
@@ -1703,7 +1710,7 @@ export function ItemPanel({ itemId }: Props) {
         {cardReading.committedAt !== undefined && <> · Committed {dayLabel(cardReading.committedAt)}</>} ·{' '}
         {currentCell} for {spanLabel(cardReading.currentMs)}
       </p>
-      <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden>
+      <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-chart-track" aria-hidden>
         {cardReading.segments
           .filter((entry) => entry.ms > 0)
           .map((entry) => (
@@ -1716,7 +1723,7 @@ export function ItemPanel({ itemId }: Props) {
       <div className="mt-2 space-y-1">
         {cardReading.segments.map((entry) => (
           <div key={entry.stage} data-flow-stage={entry.stage} className="flex items-center gap-2 text-micro text-slate-700">
-            <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[entry.stage])} />
+            <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', BUCKET_DOT[entry.stage])} />
             <span className="min-w-0 flex-1 truncate">{STAGE_LABELS[entry.stage]}</span>
             <span className="tabular-nums text-slate-600">{entry.ms > 0 ? spanLabel(entry.ms) : '—'}</span>
             <span className="w-9 text-right tabular-nums text-slate-500">{Math.round(entry.share * 100)}%</span>
@@ -2512,7 +2519,7 @@ export function ItemPanel({ itemId }: Props) {
                               className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium"
                               style={{ backgroundColor: chip.background, color: chip.color }}
                             >
-                              <TypeIcon icon={tag.icon} size={11} reserve />
+                              <TypeIcon icon={tag.icon} size={11} />
                               {tag.name}
                             </span>
                           )
@@ -2784,18 +2791,20 @@ export function ItemPanel({ itemId }: Props) {
                   </Field>
                 )}
 
-                <Field
-                  label="Parent"
-                  className="col-span-2"
-                  bare
-                  hint={
-                    mappedRoot
-                      ? `Serves ${attributed[0]?.title ?? 'an objective'}. Choose No parent to clear the objective before picking an initiative.`
-                      : undefined
-                  }
-                >
-                  <ParentPicker value={parentValue} options={parentOptions} onChange={chooseParent} />
-                </Field>
+                {!discoveryItem && (
+                  <Field
+                    label="Parent"
+                    className="col-span-2"
+                    bare
+                    hint={
+                      mappedRoot
+                        ? `Serves ${attributed[0]?.title ?? 'an objective'}. Choose No parent to clear the objective before picking an initiative.`
+                        : undefined
+                    }
+                  >
+                    <ParentPicker value={parentValue} options={parentOptions} onChange={chooseParent} />
+                  </Field>
+                )}
 
                 <Field label="People" className="col-span-2" bare>
                   {/* One field holds the people and the way to add one: the chips wrap inside the
@@ -2861,7 +2870,7 @@ export function ItemPanel({ itemId }: Props) {
                           className="flex select-none items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium"
                           style={{ backgroundColor: chip.background, color: chip.color }}
                         >
-                          <TypeIcon icon={t.icon} size={11} reserve />
+                          <TypeIcon icon={t.icon} size={11} />
                           {t.name}
                           <button
                             onClick={() => toggleItemTag(boardId, item.id, t.id)}

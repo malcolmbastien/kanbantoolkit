@@ -75,7 +75,7 @@ test('Discovery is a working view with three fixed stages and creates an untyped
   await expect(ideas.locator('[data-card-id]').last()).toContainText('New option')
 })
 
-test('Discovery wears a warm scratchpad canvas, a mode bar, dashed lanes and a Send to Delivery action', async ({ page }) => {
+test('Discovery wears a warm scratchpad canvas, a mode bar and dashed lanes', async ({ page }) => {
   await page.goto(ATLAS_DISCOVERY)
   const view = page.locator('[data-discovery-view]')
   await expect(view).toHaveAttribute('data-discovery-canvas', 'true')
@@ -133,15 +133,39 @@ test('Discovery wears a warm scratchpad canvas, a mode bar, dashed lanes and a S
   const [barBox, modeBox, optionBox] = await Promise.all([toolbar.boundingBox(), mode.boundingBox(), option.boundingBox()])
   expect(optionBox!.x).toBeLessThan(barBox!.x + barBox!.width / 2)
   expect(optionBox!.x - (modeBox!.x + modeBox!.width)).toBeLessThan(24)
-  const send = laneRegion(page, 'Ready to commit', 'Discovery').getByRole('button', { name: /Send to Delivery/ })
-  await expect(send).toBeVisible()
-  await expect(send).toBeDisabled()
 
   // Delivery keeps its flat operational ground and solid lane framing.
   await page.getByRole('button', { name: 'Delivery', exact: true }).click()
   const delivery = page.locator('[data-board-density]')
   expect(await delivery.evaluate((element) => getComputedStyle(element).backgroundImage)).toBe('none')
   expect(await laneRegion(page, 'Committed', 'Cards').evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe('solid')
+})
+
+test('switching between Discovery and Delivery slides the entering board in', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  await expect(page.locator('[data-discovery-view]')).toBeVisible()
+  const main = page.locator('main')
+
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
+  // The sideways slide is clipped by the view stage, so no horizontal scrollbar flashes while it runs.
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0)
+  const delivery = main.locator('[data-view-transition="discovery-to-delivery"]')
+  await expect(delivery).toBeVisible()
+  expect(await delivery.evaluate((element) => getComputedStyle(element).animationName)).toBe('view-enter-forward')
+  await expect(page.locator('[data-workflow="initiatives"]')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Discovery', exact: true }).click()
+  const discovery = main.locator('[data-view-transition="delivery-to-discovery"]')
+  await expect(discovery).toBeVisible()
+  expect(await discovery.evaluate((element) => getComputedStyle(element).animationName)).toBe('view-enter-back')
+  await expect(page.locator('[data-discovery-view]')).toBeVisible()
+
+  // Moving to another view is not a Discovery/Delivery swap and arrives without the slide class.
+  await page.getByRole('button', { name: 'Flow', exact: true }).click()
+  await expect(page.locator('[data-flow-view]')).toBeVisible()
+  await expect(page.locator('[data-view-transition]')).toHaveCount(0)
 })
 
 test('Discovery Activity and Filters wear the same quiet control chrome as the rest of the bar', async ({ page }) => {
@@ -204,26 +228,118 @@ test('Discovery keeps its warm sub-nav and canvas in the dark theme', async ({ p
   }
 })
 
-test('Send to Delivery lists multiple ready options and sends the chosen one into delivery', async ({ page }) => {
+test('each Ready to commit card carries its own Send to Delivery action to its right', async ({ page }) => {
   await page.goto(ATLAS_DISCOVERY)
   const optionId = 'st-pricing-experiment'
   const otherId = 'st-trial-funnel'
   await moveToReady(page, optionId)
   await moveToReady(page, otherId)
-  const send = laneRegion(page, 'Ready to commit', 'Discovery').getByRole('button', { name: /Send to Delivery/ })
-  await expect(send).toBeEnabled()
+  const ready = laneRegion(page, 'Ready to commit', 'Discovery')
+  await expect(ready.locator('[data-send-to-delivery]')).toHaveCount(2)
+  // The action belongs to the card: each button sits to the right of its own card.
+  for (const id of [optionId, otherId]) {
+    const card = ready.locator(`[data-card-id="${id}"]`)
+    const button = ready.locator(`[data-send-to-delivery="${id}"]`)
+    await expect(button).toBeVisible()
+    const cardBox = (await card.boundingBox())!
+    const buttonBox = (await button.boundingBox())!
+    expect(buttonBox.x, `${id} action sits to the right of its card`).toBeGreaterThanOrEqual(cardBox.x + cardBox.width)
+  }
+  // No column-level hand-off action remains at the foot of Ready to commit.
+  await expect(ready.locator('[data-lane-id] > [data-send-to-delivery]')).toHaveCount(0)
+
+  const send = ready.getByRole('button', { name: 'Send “Split the pricing experiment framework” to Delivery' })
+  await expect(send).toHaveAttribute('title', 'Send “Split the pricing experiment framework” to Delivery')
   await send.click()
-  const menu = page.locator('[data-send-to-delivery-menu]')
-  await expect(menu).toBeVisible()
-  await expect(menu.getByRole('menuitem')).toHaveCount(2)
-  await menu.getByRole('menuitem', { name: /Split the pricing experiment framework/ }).click()
+  // The action is for this one card, so there is no list of ready options to choose from.
+  await expect(page.locator('[data-send-to-delivery-menu]')).toHaveCount(0)
   const picker = page.locator('[data-commit-picker]')
   await expect(picker).toBeVisible()
   await picker.getByRole('button', { name: /^Cards\s+cards/ }).click()
   await expect(page.locator(`[data-card-id="${optionId}"]`)).toHaveCount(0)
-  await expect(laneRegion(page, 'Ready to commit', 'Discovery').locator(`[data-card-id="${otherId}"]`)).toBeVisible()
+  await expect(ready.locator(`[data-card-id="${otherId}"]`)).toBeVisible()
+  await expect(ready.locator(`[data-send-to-delivery="${otherId}"]`)).toBeVisible()
   await page.getByRole('button', { name: 'Delivery', exact: true }).click()
   await expect(laneRegion(page, 'Committed', 'Cards').locator(`[data-card-id="${optionId}"]`)).toBeVisible()
+})
+
+test('discovery options disable parent actions and stay out of parent and dependency pickers', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const optionId = 'st-pricing-experiment'
+  const menu = await openCardMenu(page, optionId)
+  // A seeded option has a legacy parent edge; both hierarchy actions are disabled, not offered.
+  await expect(menu.getByRole('button', { name: 'Set parent…' })).toBeDisabled()
+  await expect(menu.getByRole('button', { name: 'Remove parent' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+
+  await page.locator(`[data-card-id="${optionId}"]`).click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await openOverviewDetails(panel)
+  await expect(panel.locator('[data-field="Parent"]')).toHaveCount(0)
+  await expect(panel.locator('[data-parent-picker]')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
+  await expect(panel.getByRole('heading', { name: 'Dependencies' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Add a dependency' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  // A delivery card's dependency picker does not offer discovery options to link to.
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
+  await page.locator('[data-card-id="st-payment-retries"]').click()
+  const deliveryPanel = page.locator('[data-item-panel]')
+  await deliveryPanel.getByRole('button', { name: 'Relationships', exact: true }).click()
+  await deliveryPanel.getByRole('button', { name: 'Add a dependency' }).click()
+  const picker = page.locator('[data-item-picker]')
+  const search = picker.getByLabel('Search items')
+  for (const term of ['usage-based', 'pricing experiment', 'trial funnel']) {
+    await search.fill(term)
+    await expect(picker.getByRole('option')).toHaveCount(0)
+    await expect(picker).not.toContainText(term)
+  }
+})
+
+test('Discovery bulk controls move options within discovery and send ready options together', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const readyId = 'st-pricing-experiment'
+  const otherReadyId = 'st-trial-funnel'
+  await moveToReady(page, readyId)
+  await moveToReady(page, otherReadyId)
+
+  // A mixed selection cannot cross the commitment gate: only all-ready selections can be sent.
+  const ready = laneRegion(page, 'Ready to commit', 'Discovery')
+  const ideas = laneRegion(page, 'Ideas', 'Discovery')
+  await ready.locator(`[data-card-id="${readyId}"]`).click({ modifiers: ['Shift'] })
+  await ideas.locator('[data-card-id="st-usage-billing"]').click({ modifiers: ['Shift'] })
+  const bulk = page.locator('[data-bulk-actions]')
+  await expect(bulk).toContainText('2 selected')
+  await expect(bulk.locator('[data-bulk-field="delivery"]')).toHaveCount(0)
+  await expect(bulk.locator('[data-bulk-field="roll-up"]')).toHaveCount(0)
+  await expect(bulk.getByLabel('Roll up to')).toHaveCount(0)
+  await bulk.getByTitle('Clear the selection (Esc)').click()
+
+  // Two Ready to commit options offer a bulk delivery action and discovery-only lane choices.
+  await ready.locator(`[data-card-id="${readyId}"]`).click({ modifiers: ['Shift'] })
+  await ready.locator(`[data-card-id="${otherReadyId}"]`).click({ modifiers: ['Shift'] })
+  await expect(bulk).toContainText('2 selected')
+  await expect(bulk.getByLabel('Roll up to')).toHaveCount(0)
+  await expect(bulk.getByLabel('Move to board')).toHaveCount(0)
+  const laneOptions = await bulk.getByLabel('Move to lane').locator('option').allTextContents()
+  expect(laneOptions).toEqual(['lane…', 'Ideas', 'Explore', 'Ready to commit'])
+  const send = bulk.locator('[data-bulk-send-to-delivery]')
+  await expect(send).toBeVisible()
+  await send.click()
+
+  const picker = page.locator('[data-commit-picker]')
+  await expect(picker).toBeVisible()
+  await expect(picker).toHaveAccessibleName('Send 2 options to Delivery')
+  await picker.getByRole('button', { name: /^Cards\s+cards/ }).click()
+  await expect(page.locator('[data-bulk-actions]')).toHaveCount(0)
+  await expect(ready.locator(`[data-card-id="${readyId}"]`)).toHaveCount(0)
+  await expect(ready.locator(`[data-card-id="${otherReadyId}"]`)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Delivery', exact: true }).click()
+  const committed = laneRegion(page, 'Committed', 'Cards')
+  await expect(committed.locator(`[data-card-id="${readyId}"]`)).toBeVisible()
+  await expect(committed.locator(`[data-card-id="${otherReadyId}"]`)).toBeVisible()
 })
 
 test('Discovery offers the board reading controls and narrows its options', async ({ page }) => {
@@ -245,9 +361,32 @@ test('Discovery offers the board reading controls and narrows its options', asyn
   await expect(connections).toHaveAttribute('aria-pressed', 'true')
   await connections.click()
   await page.goto('/app?board=b-nova&view=discovery')
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      return Boolean(raw && JSON.parse(raw).state?.items?.some((item: { id: string }) => item.id === 'st-cost-attribution'))
+    } catch {
+      return false
+    }
+  })
+  // A legacy hierarchy edge between two rendered options is drawn over the Discovery flow.
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const parsed = JSON.parse(localStorage.getItem(key)!) as { state?: { edges?: Array<Record<string, unknown>> } }
+    parsed.state?.edges?.push({
+      id: 'e-discovery-legacy-link',
+      kind: 'decomposition',
+      from: 'st-cost-attribution',
+      to: 'st-audit-backfill',
+    })
+    localStorage.setItem(key, JSON.stringify(parsed))
+  })
+  await page.reload()
   const novaBar = page.locator('[data-discovery-view] [data-discovery-toolbar]')
   await novaBar.locator('[data-connections-toggle]').click()
   await expect(page.locator('[data-connection-links]')).toBeVisible()
+  await expect(page.locator('[data-connection-link="e-discovery-legacy-link"]')).toHaveAttribute('data-connection-kind', 'hierarchy')
+  await expect(page.locator('[data-connection-kind="dependency"]')).toHaveCount(0)
   await page.goto(ATLAS_DISCOVERY)
   await expect(view).toBeVisible()
 
@@ -592,7 +731,7 @@ test('discarding an option files it as Discarded and restoring returns it to its
   await expect(laneRegion(page, 'Explore', 'Discovery').locator(`[data-card-id="${id}"]`)).toBeVisible()
 })
 
-test('Timeline, Flow, Planning, Work map and Dashboard read delivery work only', async ({ page }) => {
+test('Timeline, Flow, Planning and Dashboard read delivery work only while Work map groups Discovery people', async ({ page }) => {
   const optionTitles = [
     'Add usage-based billing events',
     'Split the pricing experiment framework',
@@ -617,6 +756,7 @@ test('Timeline, Flow, Planning, Work map and Dashboard read delivery work only',
   await page.goto('/app?board=b-atlas&view=workmap')
   await expect(page.locator('[data-workmap]')).toBeVisible()
   for (const title of optionTitles) await expect(page.locator('[data-workmap]')).not.toContainText(title)
+  await expect(page.locator('[data-workmap-node="discovery"]')).toHaveCount(1)
   await expect(page.locator('[data-workmap]')).not.toContainText('Jonah Tran')
 
   await page.goto('/app?board=b-atlas&view=dashboard')

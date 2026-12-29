@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, ArchiveX, CalendarClock, CalendarDays, Check, CheckSquare, ChevronDown, Flag, MoreHorizontal, Shapes, Tag, Trash2, TriangleAlert, X } from 'lucide-react'
+import { Archive, ArchiveX, ArrowRight, CalendarClock, CalendarDays, Check, CheckSquare, ChevronDown, Flag, MoreHorizontal, Shapes, Tag, Trash2, TriangleAlert, X } from 'lucide-react'
 import { boardTags, canSetParent, cardTypes, defaultDropLane, isInitiativeItem, NONE_TYPE_ID, parentRefusal, type ParentRefusal } from '@/domain/board'
 import { isComplete, descendants, type Graph } from '@/domain/derive'
-import { lanePath, leafLanes } from '@/domain/lanes'
+import { effectiveStage, lanePath, leafLanes } from '@/domain/lanes'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { useStore } from '@/store'
-import { cardsFlows } from '@/domain/flows'
+import { cardsFlows, flowTitle } from '@/domain/flows'
+import { commitTargets } from '@/domain/commit'
 import { filingConfirm, filingWord, type FilingKind } from '@/lib/filing'
 import { targetWindowReversed } from '@/domain/dates'
 import { chipColors } from '@/lib/colors'
@@ -260,6 +261,7 @@ function BulkGroup({
 const PARENT_REFUSAL: Record<ParentRefusal, string> = {
   missing: 'Nothing changed: that initiative is no longer available.',
   archived: 'Nothing changed: filed-away work cannot be a parent.',
+  discovery: 'Nothing changed: discovery options have no parent until committed.',
   serves_objective: 'Nothing changed: a mapped initiative has to stay top-level.',
   self: 'Nothing changed: an item cannot be its own parent.',
   not_initiative: 'Nothing changed: a parent must be an initiative.',
@@ -280,6 +282,10 @@ export function BulkActions() {
   const issueTypes = useStore((s) => s.issueTypes)
   const moveCardsToLane = useStore((s) => s.moveCardsToLane)
   const moveCardsToBoard = useStore((s) => s.moveCardsToBoard)
+  const commitOption = useStore((s) => s.commitOption)
+  const commitOptions = useStore((s) => s.commitOptions)
+  const openCommitPicker = useStore((s) => s.openCommitPicker)
+  const openCommitPickerFor = useStore((s) => s.openCommitPickerFor)
   const boards = useStore((s) => s.boards)
   const setItemsType = useStore((s) => s.setItemsType)
   const setItemsPriority = useStore((s) => s.setItemsPriority)
@@ -337,15 +343,25 @@ export function BulkActions() {
   // The selection's board is the one it is drawn on, or the source board behind a linked band.
   const placedOn = (id: string) => multiSelect.every((itemId) => placements.some((p) => p.itemId === itemId && p.boardId === id))
   const boardId = placedOn(currentBoardId) ? currentBoardId : boards.find((b) => placedOn(b.id))?.id ?? currentBoardId
+  const selectionPlaces = multiSelect.map((id) => {
+    const placement = placements.find((p) => p.itemId === id && p.boardId === boardId)
+    const lane = placement ? lanes.find((l) => l.id === placement.laneId) : undefined
+    const flow = lane ? flows.find((f) => f.id === lane.flowId) : undefined
+    return { lane, flow, stage: lane ? effectiveStage(lanes, lane.id) : undefined }
+  })
   const discoverySelection =
-    multiSelect.length > 0 &&
-    multiSelect.every((id) => {
-      const placement = placements.find((p) => p.itemId === id && p.boardId === boardId)
-      const lane = placement ? lanes.find((l) => l.id === placement.laneId) : undefined
-      const flow = lane ? flows.find((f) => f.id === lane.flowId) : undefined
-      return flow?.kind === 'discovery'
-    })
-  const leaves = cardsFlows(flows, boardId).flatMap((flow) => leafLanes(lanes, flow.id))
+    multiSelect.length > 0 && selectionPlaces.every((entry) => entry.flow?.kind === 'discovery')
+  // A delivery send needs every selected option at the gate; a mixed discovery selection can
+  // move within discovery but cannot half-cross into delivery.
+  const readySelection =
+    discoverySelection && selectionPlaces.every((entry) => entry.stage === 'readyToCommit')
+  const discoveryFlowId = discoverySelection ? selectionPlaces[0]?.flow?.id : undefined
+  const leaves = discoveryFlowId
+    ? leafLanes(lanes, discoveryFlowId)
+    : cardsFlows(flows, boardId).flatMap((flow) => leafLanes(lanes, flow.id))
+  const sendTargets = readySelection
+    ? commitTargets(flows, boards.find((board) => board.id === boardId))
+    : []
   // The boards this one can hand work to, each labelled with the cell it would land in — the
   // destination is not a mystery to be discovered after the move.
   const elsewhere = boards
@@ -485,6 +501,17 @@ export function BulkActions() {
     </span>
   )
 
+  const sendSelected = () => {
+    if (!readySelection || sendTargets.length === 0) return
+    if (sendTargets.length === 1) {
+      if (count === 1) commitOption(multiSelect[0], boardId, sendTargets[0].id)
+      else commitOptions(multiSelect, boardId, sendTargets[0].id)
+      return
+    }
+    if (count === 1) openCommitPicker(multiSelect[0], boardId)
+    else openCommitPickerFor(multiSelect, boardId)
+  }
+
   const moveFields = (
     <>
       <BulkField label="Lane" field="lane" className="min-w-[8rem] flex-1">
@@ -493,32 +520,58 @@ export function BulkActions() {
           onChange={(e) => e.target.value && moveCardsToLane(multiSelect, e.target.value, undefined, boardId)}
           className={SELECT_CLS}
           aria-label="Move to lane"
-          title="Move every selected card to a lane"
+          title={discoverySelection ? 'Move every selected option to a discovery cell' : 'Move every selected card to a lane'}
         >
           <option value="">lane…</option>
-          {/* Several cards flows put the same column names in different trees, so the destination
-              is grouped by flow rather than left to a name that appears twice. */}
-          {cardsFlows(flows, boardId).length > 1
-            ? cardsFlows(flows, boardId).map((flow) => (
-                <optgroup key={flow.id} label={flow.name}>
-                  {leafLanes(lanes, flow.id).map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {lanePath(lanes, l.id).join(' / ')}
-                    </option>
-                  ))}
-                </optgroup>
-              ))
-            : leaves.map((l) => (
+          {/* Discovery moves stay in its own flow; delivery's several cards flows group their
+              same-named columns by flow rather than leaving a name that appears twice. */}
+          {discoverySelection
+            ? leaves.map((l) => (
                 <option key={l.id} value={l.id}>
                   {lanePath(lanes, l.id).join(' / ')}
                 </option>
-              ))}
+              ))
+            : cardsFlows(flows, boardId).length > 1
+              ? cardsFlows(flows, boardId).map((flow) => (
+                  <optgroup key={flow.id} label={flow.name}>
+                    {leafLanes(lanes, flow.id).map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {lanePath(lanes, l.id).join(' / ')}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))
+              : leaves.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {lanePath(lanes, l.id).join(' / ')}
+                  </option>
+                ))}
         </select>
       </BulkField>
 
+      {/* Ready to commit options can cross the commitment gate together, into one delivery flow. */}
+      {readySelection && sendTargets.length > 0 && (
+        <BulkField label="Delivery" field="delivery" className="min-w-[10rem] flex-1">
+          <button
+            type="button"
+            data-bulk-send-to-delivery
+            onClick={sendSelected}
+            title={
+              sendTargets.length === 1
+                ? `Send ${count === 1 ? 'this option' : `these ${count} options`} to ${flowTitle(sendTargets[0])}`
+                : `Send ${count === 1 ? 'this option' : `these ${count} options`} to a delivery flow`
+            }
+            className={cn(PRIMARY_CLS, 'flex w-full items-center justify-center gap-1.5')}
+          >
+            Send to Delivery <ArrowRight size={14} aria-hidden />
+          </button>
+        </BulkField>
+      )}
+
       {/* Handing work to another board, which is a different act from moving it within this
-          one: the cards leave, and where they land is that board's own answer. */}
-      {elsewhere.length > 0 && (
+          one: the cards leave, and where they land is that board's own answer. Discovery options
+          stay on their own board; they cross only through the commitment gate above. */}
+      {!discoverySelection && elsewhere.length > 0 && (
         <BulkField label="Board" field="board" className="min-w-[12rem] flex-1">
           <span className="flex min-w-0 items-center gap-1">
             <select
@@ -791,13 +844,16 @@ export function BulkActions() {
   const organizeFields = (
     <>
       {/* Hierarchy is not retyping: an initiative can be a child of another, so this control
-          is offered for every selection, initiatives included. */}
-      {parentBlock ? (
+          is offered for every delivery selection, initiatives included. Discovery options do not
+          roll up; they are organized by type and tags until committed. */}
+      {!discoverySelection && (parentBlock ? (
         <span role="status" className="flex items-start gap-1.5 rounded-md bg-indigo-50 px-2 py-1 text-meta font-medium text-indigo-900">
           <TriangleAlert size={13} className="mt-0.5 shrink-0" />
           {parentBlock.reason === 'serves_objective'
             ? `${parentBlock.item?.title ?? 'One item'} serves ${blockedObjective?.title ?? 'an objective'}; clear its objective before rolling it up.`
-            : `${parentBlock.item?.title ?? 'One item'} cannot take a parent.`}
+            : parentBlock.reason === 'discovery'
+              ? `${parentBlock.item?.title ?? 'One discovery option'} has no parent until it is committed.`
+              : `${parentBlock.item?.title ?? 'One item'} cannot take a parent.`}
         </span>
       ) : parentCandidates.length > 0 && (
         <BulkField label="Roll up to" field="roll-up">
@@ -829,7 +885,7 @@ export function BulkActions() {
             </span>
           )}
         </BulkField>
-      )}
+      ))}
 
       <BulkField label="Assign" field="assign">
         <span className="flex min-w-0 items-center gap-1">

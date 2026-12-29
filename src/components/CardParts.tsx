@@ -12,7 +12,7 @@ import { Ban, Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, Target, 
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeCategory, Item, Tag } from '@/domain/types'
-import { cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_COLOR, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
+import { cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_STACK, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { isTypeIconKey, typeIconKey } from '@/domain/typeIcons'
 import { TypeIcon } from './TypeIcon'
@@ -618,7 +618,7 @@ export function ChecklistPill({
       <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200" title={`${pct}% of the sub-tasks done`}>
         <span
           className="block h-full rounded-full transition-all"
-          style={{ width: `${pct}%`, backgroundColor: done === total ? STAGE_COLOR.done : STAGE_COLOR.inProgress }}
+          style={{ width: `${pct}%`, backgroundColor: done === total ? STAGE_STACK.done : STAGE_STACK.inProgress }}
         />
       </span>
     </span>

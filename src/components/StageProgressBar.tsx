@@ -88,7 +88,7 @@ export function StageProgressBar({
       role="img"
       aria-label={`${counts.done} of ${counts.total} ${noun} done — ${summary}`}
       title={`${counts.done} of ${counts.total} done · ${summary}`}
-      className={cn('flex w-full overflow-hidden rounded-full bg-slate-200', height, className)}
+      className={cn('flex w-full overflow-hidden rounded-full bg-chart-track', height, className)}
     >
       {parts.map((segment) => (
         <span

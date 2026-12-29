@@ -192,7 +192,8 @@ task-master list            # terminal 2
   categories and the reserved Initiative type, through
   `typeIconKey`/`issueTypeIconKey`/`initiativeCategoryIconKey`, on every card face, Compact accent,
   menu, picker, filter, search and settings list. Tags keep their own `VocabularyMark` rule: a
-  chosen icon in colour or the colour dot, never both; the built-in None stays bare.
+  chosen icon in colour or the colour dot, never both; the built-in None stays bare, and a tag with
+  no icon reserves no blank slot beside its name in drawer chips, summary tags or search results.
   `AppearancePicker` and `VocabularyAppearancePicker` put colour and icon in one combined popup
   behind the entry's own mark: eighteen colour presets plus **Default icon** for card types and
   initiative categories (clearing the custom icon returns to the default glyph) or **No icon** for
@@ -348,7 +349,10 @@ task-master list            # terminal 2
   `view=board`, and End-to-end (`view=end-to-end`) is read-only; phone view access shares
   `boardViews`. Options reuse the existing card types or None (default), never the reserved
   Initiative type or initiative categories until committed to Initiatives. Discovery options have
-  no dependency links in either direction: type and tags organize them until commitment. The pure `commitOption`
+  no dependency links in either direction and no parent: type and tags organize them until
+  commitment. `parentRefusal`/`canSetParent` refuse an option as child or parent, the card menu
+  disables **Set parent** and **Remove parent**, the drawer omits **Parent** and **Dependencies**,
+  and the parent and dependency pickers exclude options. The pure `commitOption`
   rule (`src/domain/commit.ts`) is the only crossing: it requires Ready to commit, checks exit
   criteria and the target Cards flow's WIP policy, rewrites the one existing placement, logs the
   crossing, and on Initiatives applies the reserved type while recording the old type. Every own
@@ -364,16 +368,24 @@ task-master list            # terminal 2
   warm ink and a mode pill with its helper note, deeper discovery column washes/300-step headers/
   400–500-step dashed borders, and the same standard amber **At limit** and rose **Over WIP limit**
   warning treatment as Delivery, plus
-  a **Send to Delivery →** footer action on Ready to commit that sends one ready option or lists
-  several; its sub-nav carries the same controls as Delivery — level of detail,
+  a per-card **Send to Delivery** arrow action to the right of each Ready to commit option that
+  sends that option; the Discovery bulk bar moves options within discovery, never offers roll-up or
+  board moves, and sends a selection together when every option is in Ready to commit, through
+  **Send to Delivery**; switching between Discovery and Delivery slides and fades the entering
+  board in directionally (Delivery from the right, Discovery from the left, 240ms; reduced-motion
+  makes it instant), while other view changes do not animate; its sub-nav carries the same controls as Delivery — level of detail,
   Connections, Activity, Filters (narrowing and counting discovery options), Edit layout and Board
   settings — with the same handheld sheet, and Activity and Filters keep the standard quiet
   slate/indigo control chrome rather than the warm Discovery active fill; Delivery keeps its flat
   ground, solid frames and rose breach. Delivery rollup/status, timeline (rows, markers, tray and
-  counts), Planning, Flow (including Program linked workflows and lead/cycle/efficiency clocks),
-  Work map (nodes, people, inspector) and Dashboard/health (rows, attention, warning inputs) use
-  `isDeliveryWorkStage` / the delivery predicates and ignore discovery work entirely. Discovery
-  options keep only explicit, relational and user-entered-date warnings — **Blocked**, waiting,
+  counts), Planning, Flow (including Program linked workflows and lead/cycle/efficiency clocks)
+  and Dashboard/health (rows, attention, warning inputs) use `isDeliveryWorkStage` / the delivery
+  predicates and ignore discovery work entirely. The Work map keeps its delivery initiative nodes
+  and connections to live delivery work only, but groups people assigned to live discovery options
+  into one larger amber dashed **Discovery** group node — never one node per option and never an
+  option title — in Map, as the full-width first List card, in the overview and in its
+  selectable-people inspector; a person's inspector shows Discovery as one row with the live option
+  count. Discovery options keep only explicit, relational and user-entered-date warnings — **Blocked**, waiting,
   due dates, **Due before target**, late sub-tasks and **Late start** — and never draw delivery
   aging (`Nd in lane`/`Stale`) or **Unowned**.
 - **At Mini on a wide window the top-level columns share the board width equally.** The cards
@@ -1028,15 +1040,18 @@ task-master list            # terminal 2
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
-- **Stage columns use six distinct colour families.** Ideas is slate, Explore yellow-gold, Ready to
-  commit warm taupe (stone), Committed blue, In Progress burnt terracotta and Done emerald; legacy
-  Backlog aliases Ideas and Not Started aliases Committed. `STAGE_COLOR`, `STAGE_ACCENT`,
-  `STAGE_STACK`, `STAGE_BAR`, `STAGE_COLUMN`, `STAGE_PILL`, `STAGE_DOT`, `BUCKET_DOT` and
-  `stageChip` read the shared stage palette in light and dark, and every surface keeps the same
-  family. Reserved signals stay separate — rose for Blocked / WIP breach (Discovery and Delivery
-  alike), amber for warnings — and stage identity never relies on colour alone (names, dashed
-  Discovery/solid Delivery frames, queue gate). See
-  [docs/stage-colour-style-guide.md](docs/stage-colour-style-guide.md).
+- **Stage columns use six distinct colour families; Delivery charts use a semantic chart palette.**
+  Ideas is slate, Explore yellow-gold, Ready to commit warm taupe (stone), Committed blue, In
+  Progress burnt terracotta and Done emerald; legacy Backlog aliases Ideas and Not Started aliases
+  Committed. `STAGE_COLOR`, `STAGE_ACCENT`, `STAGE_BAR`, `STAGE_COLUMN`, `STAGE_PILL`, `STAGE_DOT`
+  and `stageChip` read the shared column stage palette in light and dark. Delivery progress bars,
+  the Cumulative Flow diagram, the drawer Flow split and progress pips (`STAGE_STACK`, `BUCKET_DOT`)
+  use Google Stitch's semantic chart palette (project `448764971023719070`): slate for not-started
+  Committed work, indigo for In Progress and sage green for Done, with `--color-chart-{track,grid,axis}`
+  for chart furniture; columns, chips and the Timeline keep their column families. Reserved signals
+  stay separate — rose for Blocked / WIP breach (Discovery and Delivery alike), amber for warnings —
+  and stage identity never relies on colour alone (names, dashed Discovery/solid Delivery frames,
+  queue gate). See [docs/stage-colour-style-guide.md](docs/stage-colour-style-guide.md).
 - **The dark theme redefines what a colour step means; a class names a role.** Under `.dark`
   every Tailwind step keeps its job and changes its value (`src/dark.css`), so a component is
   written once and there is **no `dark:` variant** anywhere. That holds only while a class says

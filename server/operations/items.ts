@@ -305,6 +305,9 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
   }
 
   const parentId = typeof body.parentId === 'string' ? body.parentId : undefined
+  if (parentId && laneKind === 'discovery') {
+    return no(422, 'parent_invalid', 'a discovery option has no parent until it is committed', { field: 'parentId' })
+  }
   if (parentId) {
     // The same rule the drop preview reads: the parent is an initiative, and an item is never its
     // own ancestor.
@@ -591,6 +594,9 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
   }
   if (body.parentId !== undefined) {
     const parentId = body.parentId === null ? undefined : String(body.parentId)
+    if (inDiscovery(itemId, state)) {
+      return no(422, 'parent_invalid', 'a discovery option has no parent until it is committed', { field: 'parentId' })
+    }
     // The domain decides, exactly as it does for a drop.
     if (parentId && !canSetParent(itemId, parentId, state, state.issueTypes)) {
       return no(422, 'parent_invalid', 'a parent must be an initiative, and nothing can be its own ancestor', { field: 'parentId' })
@@ -1111,6 +1117,9 @@ export async function setParentItem(caller: OpCaller, itemId: string, parentId: 
   }
 
   const state = await readWorkspace(caller.db, caller.workspaceId)
+  if (inDiscovery(itemId, state)) {
+    return no(422, 'parent_invalid', 'a discovery option has no parent until it is committed', { field: 'parentId' })
+  }
   if (parentId && !canSetParent(itemId, parentId, state, state.issueTypes)) {
     return no(422, 'parent_invalid', 'a parent must be an initiative, and nothing can be its own ancestor', { field: 'parentId' })
   }

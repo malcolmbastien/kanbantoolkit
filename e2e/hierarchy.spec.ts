@@ -49,7 +49,7 @@ test('an initiative reads progress and planned dates above its children', async 
     await bar
       .locator('[data-stage-segment]')
       .evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor)),
-  ).toEqual(['rgb(194, 65, 12)', 'rgb(29, 78, 216)'])
+  ).toEqual(['rgb(79, 70, 229)', 'rgb(148, 163, 184)'])
 
   // Progress below is only the detailed progress reading: no warning chips, no filter group.
   await expect(panel.locator('[data-hierarchy-flag]')).toHaveCount(0)
@@ -137,10 +137,14 @@ test('Add a dependency sits under Depends on, before Waiting on this', async ({ 
   expect(addBox.y + addBox.height).toBeLessThanOrEqual(waitingBox.y)
 })
 
-test('a discovery option has no Dependencies section', async ({ page }) => {
+test('a discovery option has no parent or Dependencies controls', async ({ page }) => {
   const panel = await hierarchyOf(page, '/app?board=b-nova&item=st-cost-attribution')
   await expect(panel.getByRole('heading', { name: 'Dependencies' })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Add a dependency' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Overview', exact: true }).click()
+  await openOverviewDetails(panel)
+  await expect(panel.locator('[data-field="Parent"]')).toHaveCount(0)
+  await expect(panel.locator('[data-parent-picker]')).toHaveCount(0)
 })
 
 test('a parented item shows its parent once, with aligned board links, and edits it from Overview', async ({ page }) => {

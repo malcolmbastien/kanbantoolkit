@@ -13,6 +13,7 @@ import type { Database } from '../db'
 import { refusalFor, requireWorkspace } from '../access'
 import type { Item, ItemLogEntry } from '../../src/domain/types'
 import { canSetParent } from '../../src/domain/board'
+import { inDiscovery } from '../../src/domain/derive'
 import { WORKSPACE_ID } from '../auth/session'
 import { itemBelongsElsewhere, readGraph, readItem, readItemsByIds, readUsers, readVocabularyRev, readWorkspace } from './read'
 import { REQUIRED_SCHEMA, WORKSPACE_SCHEMA } from './schema'
@@ -660,6 +661,9 @@ export function workspaceRoutes(runtime: Runtime) {
     const beforeGraph = await readGraph(allowed.db, allowed.workspaceId)
 
     const stored = { ...authored, rev: baseRev + 1, updatedAt: Date.now() }
+    if (changesParent && current && inDiscovery(id, beforeGraph)) {
+      return c.json({ error: 'a discovery option has no parent until it is committed' }, 422)
+    }
     if (changesParent && parentId) {
       // A new card is not in the graph yet; the domain's rule is asked about the card being made.
       const known = current ? beforeGraph : { ...beforeGraph, items: [...beforeGraph.items, stored] }

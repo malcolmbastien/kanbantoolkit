@@ -171,17 +171,20 @@ The only file-away action on an option in any discovery stage SHALL be **Discard
 
 ### Requirement: Discovery wears its own exploratory surface
 
-The Discovery view SHALL wear a warm dot-grid scratchpad canvas, a warm parchment **Discovery Mode** sub-nav bar with a 2px warm-stone bottom stripe and warm ink, its helper note **shape and validate ideas before committing to Delivery**, and dashed column frames; Delivery stays flat and solid-framed. Discovery SHALL use the standard rose **Over WIP limit** hazard and amber **At limit** WIP readings. Ready to commit SHALL offer **Send to Delivery →** to commit one option or list several.
+The Discovery view SHALL wear a warm dot-grid scratchpad canvas, a warm parchment **Discovery Mode**
+sub-nav bar with a 2px warm-stone bottom stripe and warm ink, its helper note **shape and validate
+ideas before committing to Delivery**, and dashed column frames; Delivery stays flat and
+solid-framed. Discovery SHALL use the standard rose **Over WIP limit** hazard and amber **At limit**
+WIP readings.
 
 #### Scenario: Entering Discovery
 
 - **WHEN** a person opens a Team or Program board's Discovery view
 - **THEN** the canvas is warm and dotted, the sub-nav bar is warm parchment with a stone stripe and helper note, and the column frames are dashed
-- **AND** Ready to commit shows **Send to Delivery →**
 
 #### Scenario: Sending an option
 
-- **WHEN** a ready option is sent with **Send to Delivery →**
+- **WHEN** a ready option is sent with its **Send to Delivery →** action
 - **THEN** it opens the destination picker (or commits to the single destination)
 - **AND** Delivery is unchanged except for the committed work
 
@@ -251,7 +254,11 @@ health and rollup flags SHALL NOT apply to options.
 
 ### Requirement: Delivery readings ignore discovery work
 
-Discovery options, discovery moves, discovery assignments and abandoned discovery work SHALL NOT appear in, be counted by or affect any delivery-only reading: Timeline, Planning, Flow, Work map, or the Dashboard's Initiatives, Needs attention, health and delivery rollups. The Dashboard's Time in column SHALL show the Discovery flow separately as its own option counts and ages, without treating them as delivery work.
+Discovery options, moves, assignments and abandoned work SHALL NOT appear in or affect Timeline,
+Planning, Flow, or Dashboard Initiatives, Needs attention, health and delivery rollups. Work map
+SHALL show discovery contributors only through its single Discovery group, never in delivery
+initiative nodes or counts. Dashboard Time in column SHALL show Discovery separately as its own
+option counts and ages.
 
 #### Scenario: A dated option
 
@@ -267,7 +274,8 @@ Discovery options, discovery moves, discovery assignments and abandoned discover
 #### Scenario: An assigned option
 
 - **WHEN** a person is assigned only to a discovery option
-- **THEN** Work map does not show that person or the option
+- **THEN** Timeline, Planning, Flow and Dashboard delivery readings do not show that person or the option
+- **AND** the Work map shows the person only under the Discovery group, never an initiative connection
 
 #### Scenario: Abandoned before commitment
 
@@ -324,12 +332,113 @@ bottom of Ideas, and later moves, reorders or chosen sorts SHALL treat it like a
 
 ### Requirement: Discovery options are organized by type and tags, not dependencies
 
-Discovery options SHALL NOT have dependency links in either direction. They MAY carry a card type,
-None, and tags; those labels remain the way options are organized before commitment. A discovery
-option committed into delivery starts with no dependency links from its time in discovery.
+Discovery options SHALL NOT have dependency links or a parent while in discovery, and SHALL NOT be
+offered as a parent or dependency to other items. They MAY carry a card type, None, and tags; those
+labels organize them before commitment. The card menu SHALL disable **Set parent** and **Remove
+parent**, and the drawer SHALL omit **Parent** and **Dependencies** controls. API parent writes on
+a discovery option SHALL be refused. A committed option keeps no discovery dependency links.
 
 #### Scenario: Organizing options
 
 - **WHEN** a person sets an option's type or adds a tag in discovery
 - **THEN** the label is saved as usual
-- **AND** no dependency control is offered on the option
+- **AND** no dependency or parent control is offered on the option
+
+#### Scenario: Disabled hierarchy actions on an option
+
+- **WHEN** a person opens a discovery option's card menu
+- **THEN** Set parent and Remove parent are disabled
+- **AND** no child-card action is offered
+
+#### Scenario: Discovery options stay out of other items' pickers
+
+- **WHEN** a person opens another item's parent selector or Add a dependency picker
+- **THEN** discovery options are not offered
+
+#### Scenario: Parent writes are refused
+
+- **WHEN** a client tries to set or clear a parent on a discovery option
+- **THEN** the write is refused and no edge changes
+
+### Requirement: Ready to commit sends each option from beside its card
+
+Each option in **Ready to commit** SHALL carry a **Send to Delivery** arrow action to the right of
+its card, and the column footer SHALL NOT draw a hand-off button. It SHALL commit that one option,
+opening the destination picker or committing at once when the board has one destination, with no
+option-selection menu. Other options, edit mode, read-only and dimmed context SHALL NOT offer the
+action.
+
+#### Scenario: Several ready options
+
+- **WHEN** two options sit in Ready to commit
+- **THEN** each card has its own **Send to Delivery** action to its right
+- **AND** the column has no hand-off button at its foot
+- **AND** pressing one card's action sends that card without asking which option
+
+#### Scenario: One ready card on a Program board
+
+- **WHEN** a person presses a ready option's action on a Program board
+- **THEN** it commits to the board's single Initiatives flow
+
+#### Scenario: Not ready to send
+
+- **WHEN** an option sits in Ideas or Explore, or the Discovery view is read-only or in edit layout
+- **THEN** no per-card Send to Delivery action is drawn for it
+
+### Requirement: Discovery bulk selection offers only discovery actions
+
+A bulk selection whose options all sit in a discovery flow SHALL move within the discovery flow, and
+SHALL NOT offer **Roll up to** or moving the selection to another board. When every selected option
+is in **Ready to commit**, the bulk bar SHALL offer **Send to Delivery**; when the selection mixes
+stages or includes an option outside Ready to commit, that action SHALL NOT be offered.
+
+#### Scenario: Moving discovery options in bulk
+
+- **WHEN** a person selects discovery options and opens the bulk bar's lane list
+- **THEN** it lists only discovery cells
+- **AND** Roll up to and the board move control are not offered
+
+#### Scenario: Sending several ready options
+
+- **WHEN** every selected option is in Ready to commit
+- **THEN** the bulk bar offers Send to Delivery
+- **AND** choosing a delivery flow sends every selected option together
+- **AND** the selection clears
+
+#### Scenario: A selection that cannot all cross
+
+- **WHEN** the selection includes an option in Ideas or Explore
+- **THEN** the bulk bar does not offer Send to Delivery
+
+#### Scenario: A refusal changes nothing
+
+- **WHEN** any selected option cannot be committed to the chosen destination
+- **THEN** no option in the selection is committed
+
+### Requirement: Switching between Discovery and Delivery sweeps the entering board in
+
+A direct switch between a board's **Discovery** and **Delivery** views SHALL animate the entering
+view with a directional slide and fade: Delivery enters from the right, Discovery from the left,
+over roughly 240ms. Other view changes SHALL arrive without the slide, and reduced motion SHALL make
+the swap instant. The board data, URL contract and focus rules SHALL not change.
+
+#### Scenario: Opening Delivery from Discovery
+
+- **WHEN** a person switches from Discovery to Delivery on the same board
+- **THEN** the Delivery view slides in from the right and fades in
+- **AND** the URL and board state reflect Delivery immediately
+
+#### Scenario: Returning to Discovery
+
+- **WHEN** a person switches from Delivery back to Discovery
+- **THEN** the Discovery view slides in from the left and fades in
+
+#### Scenario: Another view
+
+- **WHEN** a person switches from Discovery or Delivery to another board view
+- **THEN** the incoming view arrives without the Discovery/Delivery slide
+
+#### Scenario: Reduced motion
+
+- **WHEN** the system asks for reduced motion
+- **THEN** the view swap happens instantly without the slide

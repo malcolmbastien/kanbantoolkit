@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, X } from 'lucide-react'
+import { Lightbulb, List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, X } from 'lucide-react'
 import { BUCKET_DOT, STAGE_DOT, STAGE_PILL, stageChip } from '@/lib/colors'
 import { effectiveStage, isDeliveryWorkStage, STAGE_LABELS } from '@/domain/lanes'
 import {
   buildWorkMap,
+  discoveryWorkNode,
+  initiativeWorkNodes,
   matchWorkMap,
   peopleOnWork,
   personNodeOf,
   workNodeOf,
   workOfPerson,
+  type WorkMapDiscoveryNode,
+  type WorkMapInitiativeNode,
   type WorkMapPersonNode,
   type WorkMapWorkNode,
 } from '@/domain/workMap'
@@ -32,10 +36,10 @@ interface Transform {
 }
 
 /**
- * The Work map: a read-only view of a team board's live initiatives and the people assigned to
- * them, directly or through their cards. It is derived in the domain from existing work — cards
- * stay abstracted and never become nodes, and a card with no initiative parent contributes
- * nothing.
+ * The Work map: a read-only view of a team board's live initiatives, its Discovery group and the
+ * people assigned to them, directly or through their cards. It is derived in the domain from
+ * existing work — cards and options stay abstracted and never become nodes, and a delivery card
+ * with no initiative parent contributes nothing.
  */
 export function WorkMapView({ boardId }: { boardId: string }) {
   const phone = usePhone()
@@ -55,6 +59,8 @@ export function WorkMapView({ boardId }: { boardId: string }) {
     [boardId, items, edges, placements, lanes, issueTypes, users],
   )
   const layout = useMemo(() => layoutWorkMap(map), [map])
+  const initiatives = useMemo(() => initiativeWorkNodes(map), [map])
+  const discovery = discoveryWorkNode(map)
   const graph = useMemo(() => ({ items, edges, links, placements, lanes }), [items, edges, links, placements, lanes])
 
   const [view, setView] = useState<'map' | 'list'>(() => (phone ? 'list' : 'map'))
@@ -126,8 +132,8 @@ export function WorkMapView({ boardId }: { boardId: string }) {
             </p>
             <h2 className="mt-0.5 text-heading font-semibold tracking-tight text-slate-900">Who’s working on what?</h2>
             <p className="mt-1 max-w-2xl text-meta leading-snug text-slate-600">
-              The team’s live initiatives and the people working on them — directly assigned, or through the cards
-              that roll up beneath them.
+              The team’s live initiatives and the people working on them — directly assigned, through the cards that
+              roll up beneath them, or together in one Discovery group.
             </p>
           </div>
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
@@ -149,8 +155,8 @@ export function WorkMapView({ boardId }: { boardId: string }) {
                     if (first) setSelectedId(first)
                   }
                 }}
-                placeholder="Find a person or initiative…"
-                aria-label="Find a person or initiative"
+                placeholder="Find a person or group…"
+                aria-label="Find a person or group"
                 className="h-8 w-full rounded-md border border-slate-300 bg-surface pl-8 pr-8 text-meta text-slate-700 outline-none transition placeholder:text-slate-500 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200 pointer-coarse:min-h-11"
               />
               {query && (
@@ -195,9 +201,18 @@ export function WorkMapView({ boardId }: { boardId: string }) {
 
       <div data-workmap-summary className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200 bg-surface px-4 py-2 text-micro text-slate-600">
         <span data-workmap-count="initiatives" className="inline-flex items-baseline gap-1">
-          <strong className="font-semibold tabular-nums text-slate-800">{map.initiatives.length}</strong>{' '}
-          {map.initiatives.length === 1 ? 'initiative' : 'initiatives'}
+          <strong className="font-semibold tabular-nums text-slate-800">{initiatives.length}</strong>{' '}
+          {initiatives.length === 1 ? 'initiative' : 'initiatives'}
         </span>
+        {discovery && (
+          <>
+            <span aria-hidden>·</span>
+            <span data-workmap-count="discovery" className="inline-flex items-baseline gap-1">
+              <strong className="font-semibold tabular-nums text-slate-800">{discovery.personNodeIds.length}</strong> in
+              Discovery
+            </span>
+          </>
+        )}
         <span aria-hidden>·</span>
         <span data-workmap-count="people" className="inline-flex items-baseline gap-1">
           <strong className="font-semibold tabular-nums text-slate-800">{map.people.length}</strong>{' '}
@@ -221,10 +236,10 @@ export function WorkMapView({ boardId }: { boardId: string }) {
           {empty ? (
             <div data-workmap-empty className="m-3 grid flex-1 place-items-center rounded-xl border border-dashed border-slate-300 bg-surface p-6 text-center">
               <div className="max-w-sm">
-                <h3 className="text-title font-semibold text-slate-800">No live initiatives on this board yet</h3>
+                <h3 className="text-title font-semibold text-slate-800">No live initiatives or Discovery work yet</h3>
                 <p className="mt-1 text-meta leading-snug text-slate-600">
-                  Add an initiative on the board to map who is working on what. Cards without an initiative parent stay
-                  off this map.
+                  Add an initiative or assign a live discovery option to map who is working on what. Delivery cards
+                  without an initiative parent stay off this map.
                 </p>
               </div>
             </div>
@@ -255,7 +270,14 @@ export function WorkMapView({ boardId }: { boardId: string }) {
           aria-label="Work map details"
           className="shrink-0 border-t border-slate-300 bg-surface p-4 lg:h-full lg:w-[300px] lg:overflow-y-auto lg:border-l lg:border-t-0"
         >
-          {selectedWork ? (
+          {selectedWork?.kind === 'discovery' ? (
+            <DiscoveryInspector
+              discovery={selectedWork}
+              map={map}
+              onSelect={select}
+              selectedId={selectedId}
+            />
+          ) : selectedWork ? (
             <WorkInspector
               work={selectedWork}
               map={map}
@@ -272,26 +294,51 @@ export function WorkMapView({ boardId }: { boardId: string }) {
               <p className="mt-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-meta leading-snug text-slate-600">
                 Select a person or an initiative to trace its links. Click empty space or press Escape to clear.
               </p>
+              {discovery && (
+                <>
+                  <h3 className="mt-4 text-micro font-semibold uppercase tracking-wide text-slate-600">
+                    Discovery group
+                  </h3>
+                  <button
+                    type="button"
+                    data-workmap-overview-discovery
+                    onClick={() => select(discovery.id)}
+                    className="tap mt-2 flex w-full items-center gap-2 rounded-lg border border-dashed border-amber-400 bg-amber-50/70 px-2 py-1.5 text-left text-meta text-amber-950 transition hover:border-amber-500 hover:bg-amber-50"
+                  >
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-amber-100 text-amber-800 ring-1 ring-amber-300" aria-hidden>
+                      <Lightbulb size={12} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">Discovery</span>
+                    <span className="shrink-0 text-micro text-amber-800">
+                      {discovery.personNodeIds.length} {discovery.personNodeIds.length === 1 ? 'person' : 'people'}
+                    </span>
+                  </button>
+                </>
+              )}
               <h3 className="mt-4 text-micro font-semibold uppercase tracking-wide text-slate-600">
                 Initiatives on this map
               </h3>
-              <ul className="mt-2 space-y-1">
-                {map.initiatives.map((work) => (
-                  <li key={work.id}>
-                    <button
-                      type="button"
-                      onClick={() => select(work.id)}
-                      className="tap flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
-                    >
-                      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[work.stage])} aria-hidden />
-                      <span className="min-w-0 flex-1 truncate font-medium">{work.title}</span>
-                      <span className="shrink-0 text-micro text-slate-600">
-                        {work.personNodeIds.length} {work.personNodeIds.length === 1 ? 'person' : 'people'}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {initiatives.length === 0 ? (
+                <p className="mt-2 text-meta text-slate-600">No live initiatives on this board yet.</p>
+              ) : (
+                <ul className="mt-2 space-y-1">
+                  {initiatives.map((work) => (
+                    <li key={work.id}>
+                      <button
+                        type="button"
+                        onClick={() => select(work.id)}
+                        className="tap flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                      >
+                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[work.stage])} aria-hidden />
+                        <span className="min-w-0 flex-1 truncate font-medium">{work.title}</span>
+                        <span className="shrink-0 text-micro text-slate-600">
+                          {work.personNodeIds.length} {work.personNodeIds.length === 1 ? 'person' : 'people'}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </aside>
@@ -304,8 +351,78 @@ function personUser(person: WorkMapPersonNode) {
   return { name: person.name, avatarUrl: person.avatarUrl }
 }
 
-function stageWord(stage: WorkMapWorkNode['stage']) {
+function stageWord(stage: WorkMapInitiativeNode['stage']) {
   return STAGE_LABELS[stage]
+}
+
+function DiscoveryInspector({
+  discovery,
+  map,
+  onSelect,
+  selectedId,
+}: {
+  discovery: WorkMapDiscoveryNode
+  map: ReturnType<typeof buildWorkMap>
+  onSelect: (id: string) => void
+  selectedId: string | null
+}) {
+  const people = peopleOnWork(map, discovery.id)
+  const options = discovery.optionIds.length
+  return (
+    <div>
+      <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">Selected group</p>
+      <div className="mt-1 flex items-start gap-2">
+        <span
+          className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-dashed border-amber-400 bg-amber-50 text-amber-800"
+          aria-hidden
+        >
+          <Lightbulb size={16} />
+        </span>
+        <div className="min-w-0">
+          <h3 className="break-words text-title font-semibold leading-snug text-slate-900">Discovery</h3>
+          <p data-workmap-discovery-count className="text-micro text-amber-800">
+            {discovery.personNodeIds.length} {discovery.personNodeIds.length === 1 ? 'person' : 'people'} · {options} live{' '}
+            {options === 1 ? 'option' : 'options'}
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-meta leading-snug text-slate-600">
+        People assigned to live discovery options on this board, kept together as one group instead of one node per
+        option.
+      </p>
+      <h4 className="mt-4 text-micro font-semibold uppercase tracking-wide text-slate-600">
+        People{' '}
+        <span className="ml-1 rounded-full bg-amber-100 px-1.5 font-semibold tabular-nums text-amber-900 ring-1 ring-amber-300">
+          {people.length}
+        </span>
+      </h4>
+      <ul data-workmap-discovery-people className="mt-2 space-y-1">
+        {people.map((person) => {
+          const selected = selectedId === person.id
+          return (
+            <li key={person.id}>
+              <button
+                type="button"
+                data-workmap-discovery-person={person.personId}
+                onClick={() => onSelect(person.id)}
+                title={`Select ${person.name}`}
+                aria-pressed={selected}
+                className={cn(
+                  'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
+                  selected
+                    ? 'border-indigo-300 bg-indigo-50 font-semibold text-indigo-800'
+                    : 'border-slate-200 bg-surface text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40',
+                )}
+              >
+                <PersonAvatar user={personUser(person)} gone={person.gone} small />
+                <span className="min-w-0 flex-1 truncate">{person.name}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
 }
 
 function WorkInspector({
@@ -316,7 +433,7 @@ function WorkInspector({
   onSelect,
   onOpenInitiative,
 }: {
-  work: WorkMapWorkNode
+  work: WorkMapInitiativeNode
   map: ReturnType<typeof buildWorkMap>
   graph: Parameters<typeof buildBoardModel>[0]
   users: Parameters<typeof InitiativeInvolvement>[0]['users']
@@ -410,6 +527,7 @@ function PersonInspector({
   const groups = useMemo(
     () =>
       work.map((node) => {
+        if (node.kind === 'discovery') return { work: node, direct: false, items: [] as typeof graph.items }
         const involvement = initiativeInvolvement(node.itemId, graph)
         const entry = involvement.people.find((candidate) => candidate.personId === person.personId)
         return {
@@ -427,8 +545,8 @@ function PersonInspector({
         <PersonAvatar user={personUser(person)} gone={person.gone} className="h-10 w-10" />
         <div className="min-w-0">
           <h3 className="truncate text-title font-semibold text-slate-900">{person.name}</h3>
-          <p className="text-micro text-slate-600">
-            {work.length} {work.length === 1 ? 'initiative' : 'initiatives'}
+          <p data-person-work-count className="text-micro text-slate-600">
+            {work.length} {work.length === 1 ? 'connection' : 'connections'}
           </p>
         </div>
       </div>
@@ -437,24 +555,31 @@ function PersonInspector({
       </h4>
       {work.length === 0 ? (
         <p className="mt-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-meta text-slate-600">
-          No live initiative is connected to this person.
+          No live initiative or Discovery work is connected to this person.
         </p>
       ) : (
         <ul className="mt-2 space-y-2">
           {groups.map(({ work: node, direct, items }) => {
             const selected = selectedId === node.id
+            const discovery = node.kind === 'discovery'
+            const groupKey = discovery ? 'discovery' : node.itemId
             return (
               <li
                 key={node.id}
-                data-inspector-work-group={node.itemId}
+                data-inspector-work-group={groupKey}
+                data-inspector-discovery={discovery ? 'true' : undefined}
                 className={cn(
                   'overflow-hidden rounded-xl border bg-surface shadow-sm transition',
-                  selected ? 'border-indigo-300 ring-2 ring-indigo-200' : 'border-slate-200',
+                  selected
+                    ? 'border-indigo-300 ring-2 ring-indigo-200'
+                    : discovery
+                      ? 'border-dashed border-amber-400'
+                      : 'border-slate-200',
                 )}
               >
                 <button
                   type="button"
-                  data-inspector-work={node.itemId}
+                  data-inspector-work={groupKey}
                   onClick={() => onSelect(node.id)}
                   title={`Select ${node.title}`}
                   aria-pressed={selected}
@@ -463,12 +588,25 @@ function PersonInspector({
                     selected ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-indigo-50/40',
                   )}
                 >
-                  <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-md', STAGE_PILL[node.stage])} aria-hidden>
-                    <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[node.stage])} />
-                  </span>
+                  {discovery ? (
+                    <span
+                      className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-amber-100 text-amber-800 ring-1 ring-amber-300"
+                      aria-hidden
+                    >
+                      <Lightbulb size={12} />
+                    </span>
+                  ) : (
+                    <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-md', STAGE_PILL[node.stage])} aria-hidden>
+                      <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[node.stage])} />
+                    </span>
+                  )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{node.title}</span>
-                    <span className="block text-micro text-slate-600">{stageWord(node.stage)}</span>
+                    <span className="block text-micro text-slate-600">
+                      {discovery
+                        ? `${node.optionIds.length} live ${node.optionIds.length === 1 ? 'option' : 'options'}`
+                        : stageWord(node.stage)}
+                    </span>
                   </span>
                   {direct && (
                     <span
@@ -480,7 +618,7 @@ function PersonInspector({
                     </span>
                   )}
                 </button>
-                {items.length > 0 && (
+                {!discovery && items.length > 0 && (
                   <ul
                     data-inspector-person-work={node.itemId}
                     className="space-y-0.5 border-t border-slate-100 px-3 py-2"
@@ -510,8 +648,8 @@ function PersonInspector({
       )}
       <p className="mt-4 text-micro leading-snug text-slate-600">
         <strong className="font-semibold text-slate-700">Direct</strong> marks an initiative assigned to this
-        person; the work beneath lists their live cards under it. Counts show the initiatives they are connected
-        to.
+        person; the work beneath lists their live cards under it. Counts include <strong className="font-semibold text-slate-700">Discovery</strong> as one
+        group when the person is assigned to live discovery options.
       </p>
     </div>
   )
@@ -540,11 +678,12 @@ function WorkMapList({
       return { work, people: workMatch && query ? peopleOn : matchingPeople }
     })
     .filter((entry): entry is { work: WorkMapWorkNode; people: WorkMapPersonNode[] } => Boolean(entry))
+    .sort((a, b) => Number(b.work.kind === 'discovery') - Number(a.work.kind === 'discovery'))
 
   if (visible.length === 0) {
     return (
       <div data-workmap-list-empty className="m-3 grid flex-1 place-items-center rounded-xl border border-dashed border-slate-300 bg-surface p-6 text-center">
-        <p className="text-meta text-slate-600">No initiatives or people match this search.</p>
+        <p className="text-meta text-slate-600">No initiatives, Discovery work or people match this search.</p>
       </div>
     )
   }
@@ -555,6 +694,110 @@ function WorkMapList({
         {visible.map(({ work, people: workPeople }) => {
           const workMatch = matches?.workNodeIds.has(work.id)
           const workSelected = selectedId === work.id
+          const personList = (
+            <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2">
+              {workPeople.length === 0 ? (
+                <li className="text-micro text-slate-600">No one assigned yet</li>
+              ) : (
+                workPeople.map((person) => {
+                  const personSelected = selectedId === person.id
+                  const match = matches?.personNodeIds.has(person.id)
+                  return (
+                    <li key={person.id}>
+                      <button
+                        type="button"
+                        data-workmap-list-person={person.personId}
+                        onClick={() => onSelect(person.id)}
+                        aria-pressed={personSelected}
+                        className={cn(
+                          'tap flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-micro transition',
+                          personSelected
+                            ? 'bg-indigo-100 font-semibold text-indigo-800'
+                            : 'text-slate-700 hover:bg-slate-100',
+                          matches && !match && !workMatch && 'opacity-40',
+                        )}
+                      >
+                        <PersonAvatar user={personUser(person)} gone={person.gone} small />
+                        <span className="min-w-0 flex-1 truncate">{person.name}</span>
+                        <span className="shrink-0 text-slate-600">
+                          {people.get(person.id)?.workNodeIds.length ?? 0}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })
+              )}
+            </ul>
+          )
+          if (work.kind === 'discovery') {
+            const options = work.optionIds.length
+            return (
+              <article
+                key={work.id}
+                data-workmap-list-discovery={map.boardId}
+                className={cn(
+                  'rounded-xl border-2 border-dashed p-3 transition md:col-span-2',
+                  workSelected
+                    ? 'border-indigo-400 bg-indigo-50/40 ring-2 ring-indigo-200'
+                    : 'border-amber-400 bg-amber-50/60',
+                  matches && !workMatch && workPeople.length === 0 && 'opacity-40',
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelect(work.id)}
+                  aria-pressed={workSelected}
+                  className="tap flex min-w-0 w-full items-start gap-2 text-left"
+                >
+                  <span
+                    className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border border-amber-300 bg-amber-100 text-amber-800"
+                    aria-hidden
+                  >
+                    <Lightbulb size={15} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-title font-semibold leading-snug text-amber-950">Discovery</span>
+                    <span className="mt-0.5 block text-micro text-amber-800">
+                      {workPeople.length} {workPeople.length === 1 ? 'person' : 'people'} · {options} live{' '}
+                      {options === 1 ? 'option' : 'options'}
+                    </span>
+                  </span>
+                </button>
+                <ul
+                  data-workmap-list-discovery-people
+                  className="mt-3 grid gap-1 border-t border-amber-200/70 pt-2 sm:grid-cols-2"
+                >
+                  {workPeople.map((person) => {
+                    const personSelected = selectedId === person.id
+                    const match = matches?.personNodeIds.has(person.id)
+                    return (
+                      <li key={person.id}>
+                        <button
+                          type="button"
+                          data-workmap-list-person={person.personId}
+                          onClick={() => onSelect(person.id)}
+                          aria-pressed={personSelected}
+                          className={cn(
+                            'tap flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-micro transition',
+                            personSelected
+                              ? 'bg-indigo-100 font-semibold text-indigo-800'
+                              : 'text-amber-950 hover:bg-amber-100/70',
+                            matches && !match && !workMatch && 'opacity-40',
+                          )}
+                        >
+                          <PersonAvatar user={personUser(person)} gone={person.gone} small />
+                          <span className="min-w-0 flex-1 truncate">{person.name}</span>
+                          <span className="shrink-0 text-amber-800">
+                            {people.get(person.id)?.workNodeIds.length ?? 0}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </article>
+            )
+          }
           return (
             <article
               key={work.id}
@@ -584,39 +827,7 @@ function WorkMapList({
                   </span>
                 </button>
               </div>
-              <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2">
-                {workPeople.length === 0 ? (
-                  <li className="text-micro text-slate-600">No one assigned yet</li>
-                ) : (
-                  workPeople.map((person) => {
-                    const personSelected = selectedId === person.id
-                    const match = matches?.personNodeIds.has(person.id)
-                    return (
-                      <li key={person.id}>
-                        <button
-                          type="button"
-                          data-workmap-list-person={person.personId}
-                          onClick={() => onSelect(person.id)}
-                          aria-pressed={personSelected}
-                          className={cn(
-                            'tap flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-micro transition',
-                            personSelected
-                              ? 'bg-indigo-100 font-semibold text-indigo-800'
-                              : 'text-slate-700 hover:bg-slate-100',
-                            matches && !match && !workMatch && 'opacity-40',
-                          )}
-                        >
-                          <PersonAvatar user={personUser(person)} gone={person.gone} small />
-                          <span className="min-w-0 flex-1 truncate">{person.name}</span>
-                          <span className="shrink-0 text-slate-600">
-                            {people.get(person.id)?.workNodeIds.length ?? 0}
-                          </span>
-                        </button>
-                      </li>
-                    )
-                  })
-                )}
-              </ul>
+              {personList}
             </article>
           )
         })}
@@ -911,6 +1122,58 @@ function WorkMapCanvas({
           const selected = selectedId === work.id
           const dim = nodeDim(work.id)
           const isMatch = nodeMatch(work.id)
+          if (work.kind === 'discovery') {
+            const options = work.optionIds.length
+            return (
+              <button
+                key={work.id}
+                type="button"
+                data-workmap-node="discovery"
+                data-workmap-discovery={map.boardId}
+                data-workmap-discovery-count={work.personNodeIds.length}
+                data-workmap-selected={selected ? 'true' : undefined}
+                data-workmap-match={isMatch ? 'true' : undefined}
+                data-workmap-dim={dim ? 'true' : undefined}
+                aria-pressed={selected}
+                title={`Discovery: ${work.personNodeIds.length} ${work.personNodeIds.length === 1 ? 'person' : 'people'}, ${options} live ${options === 1 ? 'option' : 'options'}`}
+                onClick={() => onSelect(work.id)}
+                style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
+                className={cn(
+                  'workmap-node workmap-discovery absolute z-[2] flex items-center gap-2.5 rounded-2xl border-2 border-dashed px-3 text-left shadow-sm transition duration-150 motion-reduce:transition-none',
+                  selected
+                    ? 'border-indigo-500 bg-surface ring-2 ring-indigo-300'
+                    : isMatch
+                      ? 'border-amber-400 bg-amber-50/80 ring-2 ring-amber-200'
+                      : 'border-amber-400 bg-amber-50/70 hover:border-amber-500 hover:bg-amber-50',
+                  dim && 'opacity-35',
+                )}
+              >
+                <span
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-300 bg-amber-100 text-amber-800"
+                  aria-hidden
+                >
+                  <Lightbulb size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-meta font-bold text-amber-950">Discovery</span>
+                  <span className="block truncate text-micro text-amber-800">
+                    {options} live {options === 1 ? 'option' : 'options'}
+                  </span>
+                </span>
+                <span className="sr-only">
+                  Discovery group, {work.personNodeIds.length} {work.personNodeIds.length === 1 ? 'person' : 'people'},{' '}
+                  {options} live {options === 1 ? 'option' : 'options'}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-micro font-bold tabular-nums text-amber-900 ring-1 ring-amber-300"
+                  title={`${work.personNodeIds.length} people`}
+                >
+                  {work.personNodeIds.length}
+                </span>
+              </button>
+            )
+          }
           return (
             <button
               key={work.id}
@@ -969,7 +1232,7 @@ function WorkMapCanvas({
               data-workmap-match={isMatch ? 'true' : undefined}
               data-workmap-dim={dim ? 'true' : undefined}
               aria-pressed={selected}
-              title={`${person.name}, ${person.workNodeIds.length} ${person.workNodeIds.length === 1 ? 'initiative' : 'initiatives'}`}
+              title={`${person.name}, ${person.workNodeIds.length} ${person.workNodeIds.length === 1 ? 'connection' : 'connections'}`}
               onClick={() => onSelect(person.id)}
               style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
               className={cn(
@@ -999,7 +1262,7 @@ function WorkMapCanvas({
               </span>
               <span className="max-w-full truncate text-micro font-semibold leading-tight text-slate-700">{person.name}</span>
               <span className="sr-only">
-                , {person.workNodeIds.length} {person.workNodeIds.length === 1 ? 'initiative' : 'initiatives'}
+                , {person.workNodeIds.length} {person.workNodeIds.length === 1 ? 'connection' : 'connections'}
               </span>
             </button>
           )
@@ -1007,6 +1270,15 @@ function WorkMapCanvas({
       </div>
 
       <div className="pointer-events-none absolute bottom-3 left-3 z-[4] flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-surface/95 px-2.5 py-1.5 text-micro text-slate-600 shadow-md backdrop-blur-sm">
+        <span data-workmap-legend="discovery" className="inline-flex items-center gap-1.5">
+          <span
+            className="grid h-4 w-4 place-items-center rounded border border-dashed border-amber-400 bg-amber-50 text-amber-800"
+            aria-hidden
+          >
+            <Lightbulb size={10} />
+          </span>
+          Discovery group
+        </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="grid h-4 w-4 place-items-center rounded bg-violet-50 text-violet-800 ring-1 ring-violet-300" aria-hidden>
             <span className="h-1.5 w-1.5 rounded-full bg-solid-violet-600" />
@@ -1019,7 +1291,7 @@ function WorkMapCanvas({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0 w-5 border-t-2 border-indigo-400" aria-hidden />
-          Works on (direct or via cards)
+          Works on (direct, via cards or in Discovery)
         </span>
       </div>
 
@@ -1061,7 +1333,7 @@ function WorkMapCanvas({
           data-workmap-no-match
           className="pointer-events-none absolute left-1/2 top-3 z-[4] -translate-x-1/2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-meta font-medium text-amber-900 shadow-sm"
         >
-          No initiatives or people match “{query}”.
+          No initiatives, Discovery work or people match “{query}”.
         </p>
       )}
       {viewTitle(map)}
@@ -1070,9 +1342,13 @@ function WorkMapCanvas({
 }
 
 function viewTitle(map: ReturnType<typeof buildWorkMap>) {
+  const initiatives = initiativeWorkNodes(map)
+  const discovery = discoveryWorkNode(map)
   return (
     <span className="sr-only">
-      {map.initiatives.length} initiatives and {map.people.length} people on this work map.
+      {initiatives.length} {initiatives.length === 1 ? 'initiative' : 'initiatives'}
+      {discovery ? `, ${discovery.personNodeIds.length} in Discovery` : ''} and {map.people.length}{' '}
+      {map.people.length === 1 ? 'person' : 'people'} on this work map.
     </span>
   )
 }

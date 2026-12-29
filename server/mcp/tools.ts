@@ -343,7 +343,7 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'set_parent',
     description:
-      'Roll an item up to an initiative, or detach it with null. The rule is the app’s: the parent must be an initiative, an item has at most one parent, and nothing can be its own ancestor — a cycle is refused rather than half-applied. Returns the item and its new parent.',
+      'Roll an item up to an initiative, or detach it with null. The rule is the app’s: the parent must be an initiative, an item has at most one parent, nothing can be its own ancestor, and a discovery option has no parent (nor can it be a parent) until committed — a cycle or discovery parent is refused rather than half-applied. Returns the item and its new parent.',
     scope: 'items:write',
     action: 'item.write',
     inputSchema: object(

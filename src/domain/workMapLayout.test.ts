@@ -14,9 +14,10 @@ const map = (initiativeIds: string[], people: Array<[string, string[]]>): WorkMa
     boardId: 'b-atlas',
     initiatives: initiativeIds.map((id) => ({
       id: `work:${id}`,
+      kind: 'initiative' as const,
       itemId: id,
       title: id,
-      stage: 'inProgress',
+      stage: 'inProgress' as const,
       personNodeIds: people.filter(([, workIds]) => workIds.includes(id)).map(([personId]) => `person:${personId}`),
     })),
     people: people.map(([id, workIds]) => ({
@@ -68,6 +69,40 @@ describe('layoutWorkMap', () => {
       edgeCrossings: 0,
       blockedEdges: 0,
     })
+  })
+
+  it('lays out the Discovery group as a larger group node without overlaps', () => {
+    const base = map(['one'], [['maya', ['one']]])
+    const discoveryId = 'discovery:b-atlas'
+    const graph: WorkMap = {
+      ...base,
+      initiatives: [
+        ...base.initiatives,
+        {
+          id: discoveryId,
+          kind: 'discovery',
+          title: 'Discovery',
+          optionIds: ['opt-a'],
+          personNodeIds: ['person:maya'],
+        },
+      ],
+      people: base.people.map((person) => ({
+        ...person,
+        workNodeIds: [...person.workNodeIds, discoveryId],
+      })),
+      edges: [
+        ...base.edges,
+        { id: `${discoveryId}|person:maya`, workNodeId: discoveryId, personNodeId: 'person:maya' },
+      ],
+    }
+    const laid = layoutWorkMap(graph)
+    expect(laid.nodes[discoveryId].kind).toBe('discovery')
+    expect(workMapLayoutMetrics(laid, graph.edges)).toEqual({
+      nodeOverlaps: 0,
+      edgeCrossings: 0,
+      blockedEdges: 0,
+    })
+    expect(layoutWorkMap(graph)).toEqual(laid)
   })
 
   it('stays bounded for an empty graph and still lays out initiatives with no people', () => {

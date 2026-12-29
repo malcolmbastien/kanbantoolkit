@@ -24,7 +24,7 @@ import { ATTENTION_TILES, boardAttention, linkedBoardAttention, type AttentionKe
 import { HEALTH_META, initiativeHealth, type HealthFlagInfo } from '@/domain/health'
 import { effectiveStage, rootLane, STAGE_LABELS, subtreeIds, topLevelLanes } from '@/domain/lanes'
 import { laneAges, medianOf, STALE_AFTER_DAYS } from '@/domain/filters'
-import { BAND_ACCENT, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_COLOR, stageChip } from '@/lib/colors'
+import { BAND_ACCENT, FLAG_BADGE, FLAG_BADGE_SHAPE, STAGE_STACK, stageChip } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { usePhone } from '@/lib/viewport'
@@ -739,7 +739,7 @@ export function ManagementDashboard({ boardId }: { boardId: string }) {
                         return (
                           <div key={lane.id} data-column-cell={`${flow.id}:${stage}`} className="bg-surface px-4 py-2.5">
                             <span className="flex items-center gap-1.5 text-meta text-slate-600">
-                              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: STAGE_COLOR[stage] }} />
+                              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: STAGE_STACK[stage] }} />
                               <span className="truncate">{name}</span>
                             </span>
                             <div

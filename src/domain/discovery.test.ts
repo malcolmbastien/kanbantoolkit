@@ -217,7 +217,7 @@ describe('discovery work stays out of delivery management readings', () => {
     expect(childWindowsOf(graph).get(initiative.id)).toEqual({ start: '2026-10-01', end: '2026-10-05' })
   })
 
-  it('leaves Work map nodes and people to delivery work only', () => {
+  it('groups discovery contributors into one Discovery node without making options or delivery nodes', () => {
     const { graph, state } = fixtureWithOption()
     const person: User = { id: 'u-discovery-only', name: 'Discovery Only' }
     const users = [...state.users, person]
@@ -250,11 +250,16 @@ describe('discovery work stays out of delivery management readings', () => {
       issueTypes: state.issueTypes,
       users,
     })
-    expect(after.people.some((node) => node.personId === person.id)).toBe(false)
-    expect(after.people.map((node) => node.personId)).toEqual(before.people.map((node) => node.personId))
-    const work = after.initiatives.find((node) => node.itemId === 'init-signup')!
+    // The option sits below an initiative, but discovery work never attaches people to a delivery
+    // initiative; instead the person joins the single Discovery group.
+    const work = after.initiatives.find((node) => node.kind === 'initiative' && node.itemId === 'init-signup')!
     expect(work.personNodeIds.some((id) => id.includes(person.id))).toBe(false)
-    expect(after.initiatives.some((node) => node.itemId === option.id)).toBe(false)
+    expect(after.initiatives.some((node) => node.kind === 'initiative' && node.itemId === option.id)).toBe(false)
+    const discovery = after.initiatives.find((node) => node.kind === 'discovery')!
+    expect(discovery.optionIds).toContain(option.id)
+    expect(discovery.personNodeIds).toContain(`person:${person.id}`)
+    expect(after.people.some((node) => node.personId === person.id)).toBe(true)
+    expect(before.initiatives.some((node) => node.kind === 'initiative' && node.itemId === option.id)).toBe(false)
   })
 
   it('leaves initiative health, board attention and planning untouched by a blocked overdue option', () => {

@@ -1,4 +1,4 @@
-import { decompositionChildren, decompositionParent, descendants, rollupOf, type Graph, type RollupBucket } from './derive'
+import { decompositionChildren, decompositionParent, descendants, inDiscovery, rollupOf, type Graph, type RollupBucket } from './derive'
 import { withFreshCriterionIds } from './exitCriteria'
 import { childrenOf, effectiveStage, isDiscoveryStage, leafLanes, leavesUnder, rootLane } from './lanes'
 import { cardsFlows, initiativesFlow } from './flows'
@@ -690,7 +690,7 @@ export function isInitiativeItem(item: Item | undefined, types: IssueType[]): bo
  * an initiative mapped to an objective has to stay a root, or its leaves would count under two
  * outcomes and its own rollup would disagree with the objective's percentage.
  */
-export type ParentRefusal = 'missing' | 'archived' | 'serves_objective' | 'self' | 'not_initiative' | 'cycle'
+export type ParentRefusal = 'missing' | 'archived' | 'discovery' | 'serves_objective' | 'self' | 'not_initiative' | 'cycle'
 
 /**
  * Why `childId` may not roll up to `parentId`, or `undefined` when it may.
@@ -713,12 +713,16 @@ export function parentRefusal(
   // A filed-away item is read-only and off the board; it is not a parent to roll work up to, and
   // it cannot be given one either. Existing hierarchy stays — only a new link is refused.
   if (child.archived) return 'archived'
+  // Discovery options stay pre-commitment: organized by type and tags, with no parent — and no
+  // option may be chosen as another item's parent either.
+  if (inDiscovery(childId, graph)) return 'discovery'
   if (graph.edges.some((edge) => edge.kind === 'attribution' && edge.to === childId)) return 'serves_objective'
   if (parentId === null) return undefined
   if (childId === parentId) return 'self'
   const parent = graph.items.find((i) => i.id === parentId)
   if (!parent) return 'missing'
   if (parent.archived) return 'archived'
+  if (inDiscovery(parentId, graph)) return 'discovery'
   if (!isInitiativeItem(parent, issueTypes)) return 'not_initiative'
   if (descendants(childId, graph).includes(parentId)) return 'cycle'
   return undefined

@@ -952,12 +952,12 @@ export function CycleScatter({
         aria-label="Cycle time against the date work was delivered"
       >
         {/* The frame and the two ends of the y axis. */}
-        <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} stroke="var(--color-slate-300)" />
-        <line x1={plot.left} x2={plot.left} y1={plot.top} y2={plot.bottom} stroke="var(--color-slate-300)" />
-        <text x={plot.left - 6} y={plot.bottom + 3} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
+        <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} stroke="var(--color-chart-track)" />
+        <line x1={plot.left} x2={plot.left} y1={plot.top} y2={plot.bottom} stroke="var(--color-chart-track)" />
+        <text x={plot.left - 6} y={plot.bottom + 3} textAnchor="end" fontSize={fontSize} fill="var(--color-chart-axis)">
           0d
         </text>
-        <text x={plot.left - 6} y={plot.top + 3} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
+        <text x={plot.left - 6} y={plot.top + 3} textAnchor="end" fontSize={fontSize} fill="var(--color-chart-axis)">
           {cap}d
         </text>
 
@@ -1048,10 +1048,10 @@ export function CycleScatter({
           )
         })}
 
-        <text x={plot.left} y={height - 4} fontSize={fontSize} fill="var(--color-slate-500)">
+        <text x={plot.left} y={height - 4} fontSize={fontSize} fill="var(--color-chart-axis)">
           {shortDate(from)}
         </text>
-        <text x={plot.right} y={height - 4} textAnchor="end" fontSize={fontSize} fill="var(--color-slate-500)">
+        <text x={plot.right} y={height - 4} textAnchor="end" fontSize={fontSize} fill="var(--color-chart-axis)">
           {shortDate(to)}
         </text>
       </svg>

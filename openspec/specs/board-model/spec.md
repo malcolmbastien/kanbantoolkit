@@ -256,7 +256,10 @@ While Edit layout is open, **Save** SHALL be disabled for as long as the design 
 
 ### Requirement: A tag may carry an icon beside its name
 
-A tag SHALL be a name and a colour, and MAY carry one icon from the curated set. When set, it SHALL stand beside the tag's name in the tag's colour wherever the tag is read beside its colour; when absent or unknown, nothing SHALL be drawn in its place. It SHALL NOT affect filtering, status, rollup or metrics.
+A tag SHALL be a name and a colour, and MAY carry one icon from the curated set. When set, it SHALL
+stand beside the tag's name in the tag's colour wherever read beside its colour; when absent or
+unknown, nothing SHALL be drawn or reserved in its place, including drawer summary and field chips
+and search tags. It SHALL NOT affect filtering, status, rollup or metrics.
 
 #### Scenario: A shield beside security
 
@@ -268,6 +271,7 @@ A tag SHALL be a name and a colour, and MAY carry one icon from the curated set.
 
 - **WHEN** a tag carries no icon
 - **THEN** its chips, picker rows and filter rows read exactly as they did before
+- **AND** no blank slot is reserved before its name in drawer chips, summary tags or search results
 
 #### Scenario: The icon is chosen where tags are
 
@@ -1278,25 +1282,34 @@ strings. Dimming for an active card pick SHALL remain unchanged.
 - **THEN** the highlight and connector strings are removed
 - **AND** no cards are left dimmed
 
-### Requirement: Progress bars and the Cumulative Flow diagram share the root stage palette
+### Requirement: Progress bars and the Cumulative Flow diagram share the Delivery chart palette
 
-An initiative’s stacked stage progress bar and the Flow view’s **Cumulative Flow** diagram SHALL use the same colours as the root stage columns: Slate for legacy Backlog, Blue for Committed/Not Started, Orange for In Progress and Emerald for Done, at the lighter stacked-display step. The bar SHALL keep its Done → In Progress → Not Started → Backlog order, counts, labels and accessible text. Chips, pips and stage marks SHALL keep the same six-family coding.
+An initiative's stacked stage progress bar and the Flow view's **Cumulative Flow** diagram SHALL use
+the semantic Delivery chart palette from Google Stitch's Delivery Views review: Slate for
+Committed/Not Started, Indigo for In Progress and Sage Green for Done, in both themes. The bar SHALL
+keep its Done → In Progress → Not Started → Backlog order, counts, labels and accessible text, and
+its neutral track, chart gridlines and chart axis text SHALL use the themed chart furniture tokens.
 
 #### Scenario: Progress bar segments match the cumulative flow legend
 
 - **WHEN** an initiative has leaves in all four stages and its progress bar is drawn
-- **THEN** each segment’s colour equals the same stage’s band in the Cumulative Flow diagram
-- **AND** each segment uses the root column’s Slate, Blue, Orange or Emerald hue
-- **AND** the bar’s segment order and accessible counts are unchanged
+- **THEN** each segment's colour equals the same stage's band in the Cumulative Flow diagram
+- **AND** each segment uses the chart palette's Slate, Indigo or Green hue
+- **AND** the bar's segment order and accessible counts are unchanged
 
 #### Scenario: Other stage marks keep their hue coding
 
-- **WHEN** a person reads the initiative card’s pips, the root columns or the stage chip beside the progress bar
-- **THEN** those marks keep the same stage hue families rather than introducing another palette
+- **WHEN** a person reads the initiative card's pips, the drawer Flow split or the dashboard chart marks
+- **THEN** those marks use the same Delivery chart palette
+- **AND** board columns, stage chips and the Timeline legend keep their six-family column palette
 
 ### Requirement: Stage columns use six distinct colour families
 
-The six top-level stage columns SHALL use distinct colour families: Ideas Slate, Explore Yellow, Ready to commit Warm Taupe, Committed Blue, In Progress Orange and Done Emerald; Backlog aliases Ideas and Not Started aliases Committed. Every stage surface and mark SHALL read the same family in light and dark. Rose stays Blocked / WIP breach in both flows and amber warnings. Names, dashed Discovery solid Delivery frames and queue-gate cues SHALL keep identity from relying on colour alone.
+The six top-level stage columns SHALL use distinct colour families: Ideas Slate, Explore Yellow,
+Ready to commit Warm Taupe, Committed Blue, In Progress Orange and Done Emerald; Backlog aliases
+Ideas and Not Started aliases Committed. Columns, chips and the Timeline SHALL keep that family in
+both themes; Delivery chart marks use their separate chart palette. Rose stays Blocked/WIP breach
+and amber warnings; names, dashed/solid frames and queue gates keep colour from being the only cue.
 
 #### Scenario: The six stage columns
 
@@ -1306,8 +1319,9 @@ The six top-level stage columns SHALL use distinct colour families: Ideas Slate,
 
 #### Scenario: Stage marks agree
 
-- **WHEN** a stage appears on a column, a stage chip, a pip, a progress bar and the Timeline legend
-- **THEN** each mark uses the same stage family as its column
+- **WHEN** a stage appears on a column, a stage chip or the Timeline legend
+- **THEN** each uses the same column stage family
+- **AND** progress bars and pips use the Delivery chart palette instead of the column family
 
 #### Scenario: A status signal is not a stage hue
 

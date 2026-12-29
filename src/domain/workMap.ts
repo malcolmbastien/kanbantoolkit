@@ -1,17 +1,19 @@
 import { boardInitiatives } from './board'
-import { effectiveStage, isDeliveryWorkStage } from './lanes'
+import { effectiveStage, isDeliveryWorkStage, isDiscoveryStage } from './lanes'
 import { lineageOf, rollupOf, type Graph } from './derive'
 import { initialsOf, peopleOf } from './users'
 import type { Edge, IssueType, Item, Lane, Placement, Stage, User } from './types'
 
 /**
- * The Work map's derived graph: live initiatives on one team board and the people working on
- * them.
+ * The Work map's derived graph: live initiatives on one team board, one aggregated Discovery
+ * group, and the people working on them.
  *
  * Cards are abstracted — they never become nodes. A person is connected to an initiative when
- * they are assigned to the initiative itself or to a live card that rolls up beneath it on this
- * board; a card with no initiative parent (or only an initiative from another board) contributes
- * nothing, and a person who only works on such cards does not appear. Everything is derived from
+ * they are assigned to the initiative itself or to a live delivery card that rolls up beneath it
+ * on this board; a delivery card with no initiative parent (or only an initiative from another
+ * board) contributes nothing. Live discovery options are not nodes either: everyone assigned to
+ * one is connected to a single **Discovery** group instead, so people who only shape options are
+ * still part of the map without turning every option into a node. Everything is derived from
  * existing assignments, placements and decomposition edges: nothing is stored, and a board switch
  * or edit is seen on the next read.
  */
@@ -26,15 +28,27 @@ export interface WorkMapInput {
   users: User[]
 }
 
-export interface WorkMapWorkNode {
-  /** Stable graph id: `work:<itemId>`. */
+interface WorkMapWorkBase {
+  /** Stable graph id: `work:<itemId>` for an initiative, `discovery:<boardId>` for the group. */
   id: string
-  itemId: string
   title: string
-  stage: Stage
-  /** Person node ids connected to this initiative, in deterministic order. */
+  /** Person node ids connected to this work, in deterministic order. */
   personNodeIds: string[]
 }
+
+export interface WorkMapInitiativeNode extends WorkMapWorkBase {
+  kind: 'initiative'
+  itemId: string
+  stage: Stage
+}
+
+export interface WorkMapDiscoveryNode extends WorkMapWorkBase {
+  kind: 'discovery'
+  /** The live discovery options assigned to this board, in placement order. */
+  optionIds: string[]
+}
+
+export type WorkMapWorkNode = WorkMapInitiativeNode | WorkMapDiscoveryNode
 
 export interface WorkMapPersonNode {
   /** Stable graph id: `person:<userId>`. */
@@ -45,7 +59,7 @@ export interface WorkMapPersonNode {
   avatarUrl?: string
   /** The account behind the assignment was removed; the work still names them. */
   gone: boolean
-  /** Work node ids this person is connected to, in initiative placement order. */
+  /** Work node ids this person is connected to, in initiative placement order, Discovery last. */
   workNodeIds: string[]
 }
 
@@ -57,12 +71,14 @@ export interface WorkMapEdge {
 
 export interface WorkMap {
   boardId: string
+  /** Initiative nodes in placement order, followed by the Discovery group when it has people. */
   initiatives: WorkMapWorkNode[]
   people: WorkMapPersonNode[]
   edges: WorkMapEdge[]
 }
 
 export const workNodeId = (itemId: string) => `work:${itemId}`
+export const discoveryWorkNodeId = (boardId: string) => `discovery:${boardId}`
 export const personNodeId = (userId: string) => `person:${userId}`
 
 const assigneeIds = (item: Item): string[] => [...new Set(item.assignees ?? [])].filter(Boolean)
@@ -74,8 +90,8 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
   const initiativeIds = new Set(initiatives.map((item) => item.id))
   const subtaskTypeId = issueTypes.find((type) => type.name === 'Sub-task')?.id
 
-  // Live cards placed on this board, in placement order. A card's place is the board's own work;
-  // cards elsewhere do not leak in through the hierarchy.
+  // Live delivery cards placed on this board, in placement order. A card's place is the board's
+  // own work; cards elsewhere do not leak in through the hierarchy.
   const seenCards = new Set<string>()
   const cards: Item[] = []
   for (const placement of placements) {
@@ -87,6 +103,20 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
     if (item.archived || item.typeId === subtaskTypeId || initiativeIds.has(item.id)) continue
     if (initiativeIds.size === 0) continue
     cards.push(item)
+  }
+
+  // Live discovery options placed on this board, in placement order. Only explicit discovery
+  // stages count: legacy Backlog delivery work is not a discovery option.
+  const seenOptions = new Set<string>()
+  const options: Item[] = []
+  for (const placement of placements) {
+    if (placement.boardId !== boardId || seenOptions.has(placement.itemId)) continue
+    const item = items.find((candidate) => candidate.id === placement.itemId)
+    if (!item || seenOptions.has(item.id)) continue
+    if (!isDiscoveryStage(effectiveStage(lanes, placement.laneId))) continue
+    seenOptions.add(item.id)
+    if (item.archived || item.typeId === subtaskTypeId) continue
+    options.push(item)
   }
 
   // The board initiatives a card rolls up to, in ancestor order (root first). A card with no
@@ -104,30 +134,7 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
   const edgeKeys = new Set<string>()
   const outputEdges: WorkMapEdge[] = []
 
-  for (const initiative of initiatives) {
-    const workId = workNodeId(initiative.id)
-    const personIds: string[] = []
-    const seenPeople = new Set<string>()
-    const addPerson = (personId: string) => {
-      if (!personId || seenPeople.has(personId)) return
-      seenPeople.add(personId)
-      personIds.push(personId)
-    }
-
-    for (const personId of assigneeIds(initiative)) addPerson(personId)
-    for (const card of cards) {
-      if (!cardInitiativeIds.get(card.id)?.includes(initiative.id)) continue
-      for (const personId of assigneeIds(card)) addPerson(personId)
-    }
-
-    workNodes.push({
-      id: workId,
-      itemId: initiative.id,
-      title: initiative.title,
-      stage: rollupOf(initiative.id, graph).bucket,
-      personNodeIds: personIds.map(personNodeId),
-    })
-
+  const connect = (workId: string, personIds: string[]) => {
     for (const personId of personIds) {
       const personNode = personNodeId(personId)
       let person = peopleById.get(personNode)
@@ -153,6 +160,58 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
     }
   }
 
+  for (const initiative of initiatives) {
+    const workId = workNodeId(initiative.id)
+    const personIds: string[] = []
+    const seenPeople = new Set<string>()
+    const addPerson = (personId: string) => {
+      if (!personId || seenPeople.has(personId)) return
+      seenPeople.add(personId)
+      personIds.push(personId)
+    }
+
+    for (const personId of assigneeIds(initiative)) addPerson(personId)
+    for (const card of cards) {
+      if (!cardInitiativeIds.get(card.id)?.includes(initiative.id)) continue
+      for (const personId of assigneeIds(card)) addPerson(personId)
+    }
+
+    const node: WorkMapInitiativeNode = {
+      id: workId,
+      kind: 'initiative',
+      itemId: initiative.id,
+      title: initiative.title,
+      stage: rollupOf(initiative.id, graph).bucket,
+      personNodeIds: personIds.map(personNodeId),
+    }
+    workNodes.push(node)
+    connect(workId, personIds)
+  }
+
+  // Discovery is one group rather than a node per option. It exists only when someone is attached
+  // to a live option, so a board with no discovery contributions reads exactly as before.
+  const discoveryPersonIds: string[] = []
+  const seenDiscoveryPeople = new Set<string>()
+  for (const option of options) {
+    for (const personId of assigneeIds(option)) {
+      if (seenDiscoveryPeople.has(personId)) continue
+      seenDiscoveryPeople.add(personId)
+      discoveryPersonIds.push(personId)
+    }
+  }
+  if (discoveryPersonIds.length > 0) {
+    const workId = discoveryWorkNodeId(boardId)
+    const node: WorkMapDiscoveryNode = {
+      id: workId,
+      kind: 'discovery',
+      title: 'Discovery',
+      optionIds: options.map((option) => option.id),
+      personNodeIds: discoveryPersonIds.map(personNodeId),
+    }
+    workNodes.push(node)
+    connect(workId, discoveryPersonIds)
+  }
+
   return {
     boardId,
     initiatives: workNodes,
@@ -161,8 +220,19 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
   }
 }
 
-export const isWorkNodeId = (id: string | null | undefined): boolean => Boolean(id?.startsWith('work:'))
+export const isWorkNodeId = (id: string | null | undefined): boolean =>
+  Boolean(id?.startsWith('work:') || id?.startsWith('discovery:'))
 export const isPersonNodeId = (id: string | null | undefined): boolean => Boolean(id?.startsWith('person:'))
+export const isDiscoveryWorkNode = (node: WorkMapWorkNode): node is WorkMapDiscoveryNode =>
+  node.kind === 'discovery'
+
+/** The delivery initiatives on a map, without the Discovery group. */
+export const initiativeWorkNodes = (map: WorkMap): WorkMapInitiativeNode[] =>
+  map.initiatives.filter((node): node is WorkMapInitiativeNode => node.kind === 'initiative')
+
+/** The single Discovery group, when at least one person works on a live discovery option. */
+export const discoveryWorkNode = (map: WorkMap): WorkMapDiscoveryNode | undefined =>
+  map.initiatives.find(isDiscoveryWorkNode)
 
 export function workNodeOf(map: WorkMap, id: string | null | undefined): WorkMapWorkNode | undefined {
   return id && isWorkNodeId(id) ? map.initiatives.find((node) => node.id === id) : undefined

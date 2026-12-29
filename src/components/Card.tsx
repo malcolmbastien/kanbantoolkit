@@ -2,7 +2,7 @@ import { Fragment, memo, useCallback, useLayoutEffect, useRef, useState, type Re
 import { createPortal } from 'react-dom'
 import { ArrowLeftRight, Ban, Check, CornerDownRight, Layers, Link2, ListChecks, Lock, Target, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { BUCKET_DOT, cardTypeColors, softChipColors, STAGE_COLOR, tintOn } from '@/lib/colors'
+import { BUCKET_DOT, cardTypeColors, softChipColors, STAGE_STACK, tintOn } from '@/lib/colors'
 import type { BoardDetail } from '@/domain/boardDetail'
 import { NONE_TYPE_ID } from '@/domain/board'
 import { STAGE_LABELS } from '@/domain/lanes'
@@ -1732,7 +1732,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                     className="block h-full transition-all"
                     style={{
                       width: `${Math.round((summary.checklist.done / summary.checklist.total) * 100)}%`,
-                      backgroundColor: summary.checklist.done === summary.checklist.total ? STAGE_COLOR.done : STAGE_COLOR.inProgress,
+                      backgroundColor: summary.checklist.done === summary.checklist.total ? STAGE_STACK.done : STAGE_STACK.inProgress,
                     }}
                   />
                 </span>

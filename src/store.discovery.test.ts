@@ -86,6 +86,36 @@ describe('discovery flow and board ownership', () => {
   })
 })
 
+describe('discovery options have no parent', () => {
+  beforeEach(() => resetToFixture())
+
+  it('refuses setting, removing and bulk-rolling a parent of a discovery option', () => {
+    const optionId = addOption()
+    const parentOf = (id: string) =>
+      s().edges.find((edge) => edge.kind === 'decomposition' && edge.to === id)?.from
+    expect(parentOf(optionId)).toBeUndefined()
+
+    s().setParent(optionId, 'init-signup')
+    expect(parentOf(optionId)).toBeUndefined()
+    // A legacy decomposition edge is readable history, but cannot be removed while in discovery.
+    useStore.setState((state) => ({
+      edges: [...state.edges, { id: 'e-legacy-discovery-parent', kind: 'decomposition' as const, from: 'init-signup', to: optionId }],
+    }))
+    s().setParent(optionId, null)
+    expect(parentOf(optionId)).toBe('init-signup')
+    expect(s().setParents([optionId], 'init-billing')).toBe(false)
+    expect(parentOf(optionId)).toBe('init-signup')
+  })
+
+  it('refuses to create a child card with a parent in a discovery cell', () => {
+    const ideas = laneOf('b-atlas', 'discovery', 'Ideas')
+    const count = s().items.length
+    s().addCard({ boardId: 'b-atlas', typeId: NONE_TYPE_ID, laneId: ideas.id, title: 'Nested option', parentId: 'init-signup' })
+    expect(s().items).toHaveLength(count)
+    expect(s().edges.some((edge) => edge.kind === 'decomposition' && edge.to === 'nested')).toBe(false)
+  })
+})
+
 describe('commitment through the store', () => {
   beforeEach(() => resetToFixture())
 
@@ -161,6 +191,46 @@ describe('commitment through the store', () => {
     const committed = laneOf('b-atlas', 'cards', 'Committed')
     expect(s().moveCard(id, 'b-atlas', committed.id)).toBe(false)
     expect(s().placements.find((p) => p.itemId === id && p.boardId === 'b-atlas')?.laneId).toBe(ideas.id)
+  })
+
+  it('commits several ready options together and clears the selection', () => {
+    const first = addOption()
+    const second = addOption()
+    moveOption(first, 'b-atlas', 'Ready to commit')
+    moveOption(second, 'b-atlas', 'Ready to commit')
+    s().toggleMultiSelect(first)
+    s().toggleMultiSelect(second)
+    const target = cardsFlows(s().flows, 'b-atlas')[0]
+    const committedLane = leafLanes(s().lanes, target.id).find((lane) => lane.stage === 'committed')!.id
+
+    expect(s().commitOptions([first, second], 'b-atlas', target.id)).toMatchObject({
+      kind: 'committed',
+      itemIds: [first, second],
+    })
+    for (const id of [first, second]) {
+      expect(s().placements.find((p) => p.itemId === id && p.boardId === 'b-atlas')?.laneId).toBe(committedLane)
+      expect(s().items.find((item) => item.id === id)?.log?.at(-1)).toMatchObject({
+        kind: 'moved',
+        fromStage: 'readyToCommit',
+        toStage: 'committed',
+      })
+    }
+    expect(s().multiSelect).toEqual([])
+  })
+
+  it('refuses a bulk send when any option is not Ready to commit and changes nothing', () => {
+    const ready = addOption()
+    const stillIdeas = addOption()
+    moveOption(ready, 'b-atlas', 'Ready to commit')
+    const target = cardsFlows(s().flows, 'b-atlas')[0]
+    const before = JSON.stringify(s().placements)
+
+    expect(s().commitOptions([ready, stillIdeas], 'b-atlas', target.id)).toMatchObject({
+      kind: 'refused',
+      itemId: stillIdeas,
+    })
+    expect(JSON.stringify(s().placements)).toBe(before)
+    expect(s().items.find((item) => item.id === ready)?.log?.some((entry) => entry.kind === 'moved' && entry.toStage === 'committed')).toBe(false)
   })
 
   it('keeps a discovery option on its board rather than moving it to another board', () => {

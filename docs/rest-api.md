@@ -124,7 +124,8 @@ and `blocked: false` clears it. A `blockedReason` without `blocked` is refused r
 A **dependency** says one item waits on another: `POST /items/{id}/dependencies` with
 `{ "dependsOn": "i-…", "reason": "Ships with it" }`. It runs **across** the decomposition, never along
 it — the same rule the picker and the drop preview read (`canDepend`), so a self-link, a link to a
-parent or descendant, and any link that would close a loop are refused rather than half-applied. The
+parent or descendant, any link touching a discovery option, and any link that would close a loop are
+refused rather than half-applied. A discovery option also has no parent until it is committed. The
 dependent item's history records the link and its revision moves; `GET /items/{id}` answers both
 directions as `dependsOn` (what it waits for) and `blocks` (what waits on it). Adding a link twice is
 the same link, not a second one.
@@ -224,7 +225,7 @@ and is pruned after a day.
 | `422` | `wip_blocked` | the lane's policy is `block` and it is at its limit |
 | `422` | `reason_required` | the lane's policy is `justify`; send `reason` |
 | `422` | `section_fixed` | an initiative's section is derived from its work; the move would cross one |
-| `422` | `parent_invalid` | a parent must be an initiative, and nothing is its own ancestor |
+| `422` | `parent_invalid` | a parent must be an initiative, nothing is its own ancestor, and a discovery option has no parent until committed |
 | `422` | `invalid` | a field this route will not take |
 | `429` | `rate_limited` | the minute is spent; `details.retryAfter` |
 

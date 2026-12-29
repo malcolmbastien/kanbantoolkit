@@ -466,10 +466,10 @@ export const BUCKET_DOT: Record<Stage, string> = {
   ideas: 'bg-slate-400',
   explore: 'bg-solid-yellow-500',
   readyToCommit: 'bg-stone-500',
-  notStarted: 'bg-blue-400',
-  committed: 'bg-blue-400',
-  inProgress: 'bg-solid-orange-500',
-  done: 'bg-solid-emerald-500',
+  notStarted: 'bg-slate-400',
+  committed: 'bg-slate-400',
+  inProgress: 'bg-solid-indigo-500',
+  done: 'bg-solid-green-600',
 }
 
 /** Top accent colour for a top-level column, by workflow stage. */
@@ -585,12 +585,21 @@ export const INITIATIVE_STAGE_COLUMN: Record<Stage, (typeof STAGE_COLUMN)[Stage]
 }
 
 /**
- * The stage colours for a *stacked* display, where bands sit against one another rather than
- * beside a label: the Cumulative Flow diagram, initiative progress bars and the drawer's Flow
- * split. They are the same stage hues as `STAGE_COLOR` — no separate chart palette — so a stage
- * reads the same on the board, on a progress bar and in the Flow view.
+ * The Delivery chart and progress palette, from Google Stitch's Delivery Views colour review:
+ * neutral slate for queued/not-started work, confident indigo for work under way and sage green
+ * for delivery. The cumulative flow diagram, initiative progress bars, the drawer's Flow split
+ * and status pips share it, while board columns and chips keep their six-family stage coding.
  */
-export const STAGE_STACK: Record<Stage, string> = STAGE_COLOR
+export const STAGE_STACK: Record<Stage, string> = {
+  backlog: 'var(--color-chart-committed, #94a3b8)',
+  ideas: 'var(--color-chart-committed, #94a3b8)',
+  explore: STAGE_COLOR.explore,
+  readyToCommit: STAGE_COLOR.readyToCommit,
+  notStarted: 'var(--color-chart-committed, #94a3b8)',
+  committed: 'var(--color-chart-committed, #94a3b8)',
+  inProgress: 'var(--color-chart-in-progress, #4f46e5)',
+  done: 'var(--color-chart-done, #15803d)',
+}
 
 /**
  * A lane body, tinted by the stage it belongs to. The stage is then legible from the
@@ -661,7 +670,7 @@ export const STAGE_DOT: Record<Stage, string> = {
  * answers, in the three colours the ramp gives them and the grey it starts from.
  */
 export function statusDot(status: { resolved: boolean; started: boolean }): string {
-  return status.resolved ? 'bg-solid-emerald-600' : status.started ? 'bg-solid-orange-500' : 'bg-slate-400'
+  return status.resolved ? 'bg-solid-green-600' : status.started ? 'bg-solid-indigo-500' : 'bg-slate-400'
 }
 
 /**

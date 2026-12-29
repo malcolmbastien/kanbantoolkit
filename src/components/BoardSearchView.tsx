@@ -801,7 +801,7 @@ function CardBoardSearchView({ boardId }: { boardId: string }) {
                                     className="inline-flex max-w-[120px] items-center gap-1 truncate rounded px-1 py-px text-micro font-semibold"
                                     style={{ backgroundColor: colors.background, color: colors.color }}
                                   >
-                                    <TypeIcon icon={tag.icon} size={10} reserve />
+                                    <TypeIcon icon={tag.icon} size={10} />
                                     {tag.name}
                                   </span>
                                 )

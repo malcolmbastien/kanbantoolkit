@@ -22,7 +22,7 @@ import {
   Unlink,
 } from 'lucide-react'
 import { boardCardTypeId, boardInitiativeCategories, cardTypes, defaultDropLane, initiativeCategoryById, isAggregating, isInitiativeItem, isPortfolio, NONE_TYPE_ID, parentRefusal, placementOn } from '@/domain/board'
-import { decompositionParent, descendants, isComplete } from '@/domain/derive'
+import { decompositionParent, descendants, inDiscovery, isComplete } from '@/domain/derive'
 import { PRIORITY_META, PRIORITY_ORDER, type Priority } from './PriorityBadge'
 import { effectiveStage, lanePath, leafLanes } from '@/domain/lanes'
 import { cn } from '@/lib/utils'
@@ -129,6 +129,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
   const graph = { items, edges, links, placements, lanes }
   // The same question the drawer and the store ask. A mapped initiative has no parent pick to
   // offer — starting one that the write will refuse is a dead end, not a hierarchy edit.
+  const discoveryItem = single && only ? inDiscovery(only.id, graph) : false
   const parentLock = single ? parentRefusal(only.id, null, graph, issueTypes) : undefined
   const mappedObjective =
     parentLock === 'serves_objective'
@@ -162,7 +163,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
   const childLane = board && !aggregating ? defaultDropLane(board, flows, lanes, boardId) : undefined
   // The type and the lane are one answer: a card needs both, and neither is usable alone.
   const childTarget =
-    single && isInitiativeItem(only, issueTypes) && !aggregating && may('item.write') && childTypeId && childLane
+    single && !discoveryItem && isInitiativeItem(only, issueTypes) && !aggregating && may('item.write') && childTypeId && childLane
       ? { typeId: childTypeId, laneId: childLane.id }
       : undefined
   // A selection moves within its own family: cards between cards flows, discovery options between
@@ -819,7 +820,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         title={single ? (only?.title ?? 'Card') : `${count} cards`}
         menu
         lead={
-          (held || (single && !portfolio && parentLock)) && (
+          (held || (single && !portfolio && parentLock && parentLock !== 'discovery')) && (
             <>
               {held && (
                 <p className="mx-4 my-2 rounded-lg bg-amber-50 px-3 py-2 text-meta text-amber-900">
@@ -827,7 +828,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
                   theirs until they close it.
                 </p>
               )}
-              {single && !portfolio && parentLock && (
+              {single && !portfolio && parentLock && parentLock !== 'discovery' && (
                 <p role="status" className="mx-4 my-2 rounded-lg bg-indigo-50 px-3 py-2 text-meta text-indigo-900">
                   {parentLock === 'serves_objective'
                     ? `Serves ${mappedObjective?.title ?? 'an objective'}. A mapped initiative stays top-level; clear its objective before setting a parent.`
@@ -844,9 +845,17 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         {canSelect && (
           <SheetItem icon={icon(<CheckSquare size={18} />)} label="Select" onSelect={() => act(() => toggleMultiSelect(only!.id), false)} />
         )}
-        {single && !portfolio && !parentLock && (
+        {single && !portfolio && (discoveryItem ? (
+          <SheetItem
+            icon={icon(<CornerDownRight size={18} />)}
+            label="Set parent…"
+            hint="Discovery options stay pre-commitment"
+            disabled
+            onSelect={() => {}}
+          />
+        ) : !parentLock ? (
           <SheetItem icon={icon(<CornerDownRight size={18} />)} label="Set parent…" onSelect={() => act(() => startParentPick(only!.id))} />
-        )}
+        ) : null)}
         {childTarget && (
           <SheetItem
             icon={icon(<Plus size={18} />)}
@@ -856,16 +865,24 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
             }
           />
         )}
-        {single && only && isInitiativeItem(only, issueTypes) && !aggregating && (
+        {single && only && !discoveryItem && isInitiativeItem(only, issueTypes) && !aggregating && (
           <SheetItem
             icon={icon(<CornerDownRight size={18} className="-scale-x-100" />)}
             label="Connect a card…"
             onSelect={() => act(() => startChildPick(only.id))}
           />
         )}
-        {single && only && decompositionParent(only.id, edges) && (
+        {single && only && decompositionParent(only.id, edges) && (discoveryItem ? (
+          <SheetItem
+            icon={icon(<Unlink size={18} />)}
+            label="Remove parent"
+            hint="Discovery options stay pre-commitment"
+            disabled
+            onSelect={() => {}}
+          />
+        ) : (
           <SheetItem icon={icon(<Unlink size={18} />)} label="Remove parent" onSelect={() => act(() => setParent(only.id, null))} />
-        )}
+        ))}
         {canCommit && <SheetItem icon={icon(<ArrowUpRight size={18} />)} label="Commit to" trailing={more} onSelect={deeper('commit')} />}
         {canPromote && <SheetItem icon={icon(<ArrowUpRight size={18} />)} label="Convert to initiative" onSelect={() => act(requestPromote)} />}
         <SheetItem
@@ -955,7 +972,18 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         {/* Lineage, for one card: point at the initiative it rolls up to, rather than hunting
             for it in a list of every item by name. A portfolio reads outcomes, not the
             decomposition under them, so it does not offer the hierarchy edit. */}
-        {single && !portfolio && (parentLock ? (
+        {single && !portfolio && (discoveryItem ? (
+          <button
+            disabled
+            title="Discovery options stay pre-commitment: they have no parent until committed."
+            className={cn(ITEM, 'cursor-not-allowed opacity-50')}
+          >
+            <span className="shrink-0 text-slate-400">
+              <CornerDownRight size={13} />
+            </span>
+            <span className="flex-1">Set parent…</span>
+          </button>
+        ) : parentLock ? (
           <p role="status" className="mx-2.5 mb-1 rounded-md bg-indigo-50 px-2 py-1 text-meta text-indigo-900">
             {parentLock === 'serves_objective'
               ? `Serves ${mappedObjective?.title ?? 'an objective'}. A mapped initiative stays top-level; clear its objective before setting a parent.`
@@ -996,7 +1024,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         {/* The same edge, named from the initiative: you are looking at an outcome and want to
             pull work under it, which is when the connection is actually in your head. Not on an
             aggregating board, which renders no cards workflow — there would be nothing to pick. */}
-        {single && only && isInitiativeItem(only, issueTypes) && !aggregating && (
+        {single && only && !discoveryItem && isInitiativeItem(only, issueTypes) && !aggregating && (
           <button className={ITEM} onClick={() => run(() => startChildPick(only.id))}>
             <span className="shrink-0 text-slate-600">
               <CornerDownRight size={13} className="-scale-x-100" />
@@ -1005,8 +1033,15 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           </button>
         )}
         {single && only && decompositionParent(only.id, edges) && (
-          <button className={ITEM} onClick={() => run(() => setParent(only.id, null))}>
-            <span className="shrink-0 text-slate-600">
+          <button
+            disabled={discoveryItem}
+            title={discoveryItem ? 'Discovery options stay pre-commitment: they have no parent until committed.' : undefined}
+            className={cn(ITEM, discoveryItem && 'cursor-not-allowed opacity-50')}
+            onClick={() => {
+              if (!discoveryItem) run(() => setParent(only.id, null))
+            }}
+          >
+            <span className={cn('shrink-0', discoveryItem ? 'text-slate-400' : 'text-slate-600')}>
               <Unlink size={13} />
             </span>
             <span className="flex-1">Remove parent</span>

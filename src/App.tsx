@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BoardView } from './components/BoardView'
 import { StorageBanner } from './components/StorageBanner'
 import { QuarantineBanner } from './components/QuarantineBanner'
@@ -95,6 +95,25 @@ export default function App() {
   const showBoardActivity = useStore((s) => s.showBoardActivity)
   const view = useStore(viewOf)
   const heading = headingFor({ view, board: boards.find((board) => board.id === boardId)?.name })
+  // Discovery sits to the left of Delivery: moving between the two sweeps the entering board
+  // in from the side it lives on, while a fade keeps the shared cards feeling like one board.
+  // Other view changes arrive without motion; the stylesheet's reduced-motion rule makes this
+  // instant when the system asks for less movement.
+  const [viewSwap, setViewSwap] = useState<'forward' | 'back' | null>(null)
+  const priorView = useRef(view)
+  useLayoutEffect(() => {
+    const previous = priorView.current
+    priorView.current = view
+    if (previous === 'discovery' && view === 'board') setViewSwap('forward')
+    else if (previous === 'board' && view === 'discovery') setViewSwap('back')
+    else setViewSwap(null)
+  }, [view])
+  const viewSwapLabel =
+    viewSwap === 'forward'
+      ? 'discovery-to-delivery'
+      : viewSwap === 'back'
+        ? 'delivery-to-discovery'
+        : undefined
   // The filter panel belongs to the board surface: it narrows one board, so it does not trail
   // into the dashboard, timeline, archive, objectives, the workspace or My work. Leaving for a
   // view keeps the choice — coming back shows it again.
@@ -444,6 +463,16 @@ export default function App() {
           )}
           <ErrorBoundary key={view} label={heading}>
             <Suspense fallback={<ViewLoading />}>
+              <div className="h-full min-h-0 overflow-x-clip">
+                <div
+                  key={view}
+                  data-view-transition={viewSwapLabel}
+                  className={cn(
+                    'h-full min-h-0',
+                    viewSwap === 'forward' && 'view-swap-forward',
+                    viewSwap === 'back' && 'view-swap-back',
+                  )}
+                >
               {showToday ? (
                 <TodayView />
               ) : showFiles ? (
@@ -490,6 +519,8 @@ export default function App() {
                   onOpenBoardSettings={toggleBoardSettings}
                 />
               )}
+                </div>
+              </div>
             </Suspense>
           </ErrorBoundary>
         </main>

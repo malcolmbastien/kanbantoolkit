@@ -15,5 +15,7 @@ describe('stage progress bars', () => {
       expect(html).toContain(`data-stage-segment="${stage}"`)
       expect(html).toContain(`background-color:${STAGE_STACK[stage]}`)
     }
+    // The neutral track carries the Stitch chart token rather than a column family.
+    expect(html).toContain('bg-chart-track')
   })
 })

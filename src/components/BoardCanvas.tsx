@@ -3,7 +3,7 @@ import { DragLayer } from './DragLayer'
 import { insertionIndex } from '@/lib/dropIndex'
 import { parentTargetUnder } from '@/lib/dropTarget'
 import type { Graph } from '@/domain/derive'
-import { boardCardTypeId, NONE_TYPE_ID } from '@/domain/board'
+import { boardCardTypeId, canSetParent, NONE_TYPE_ID } from '@/domain/board'
 import { exitCriteriaMoveBlock } from '@/domain/exitCriteria'
 import { detailFor, type BoardDetail } from '@/domain/boardDetail'
 import { cardGroupingFor, cardSortFor, type CardGrouping, type CardSort } from '@/domain/boardView'
@@ -362,7 +362,8 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
         if (
           picked &&
           !isInitiative(picked.typeId) &&
-          model.parentOf.get(itemId) !== childPick
+          model.parentOf.get(itemId) !== childPick &&
+          canSetParent(itemId, childPick, graph, issueTypes)
         ) {
           setParent(itemId, childPick)
           cancelChildPick()
@@ -371,7 +372,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
       }
       if (parentPick) {
         const picked = items.find((i) => i.id === itemId)
-        if (picked && isInitiative(picked.typeId)) {
+        if (picked && isInitiative(picked.typeId) && canSetParent(parentPick, itemId, graph, issueTypes)) {
           setParent(parentPick, itemId)
           cancelParentPick()
         }

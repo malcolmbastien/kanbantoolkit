@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { buildWorkMap, matchWorkMap, peopleOnWork, personNodeOf, workNodeOf, workOfPerson } from './workMap'
+import {
+  buildWorkMap,
+  discoveryWorkNode,
+  discoveryWorkNodeId,
+  initiativeWorkNodes,
+  matchWorkMap,
+  peopleOnWork,
+  personNodeOf,
+  workNodeOf,
+  workOfPerson,
+} from './workMap'
 import type { Edge, IssueType, Item, Lane, Placement, User } from './types'
 
 const issueTypes: IssueType[] = [
@@ -55,7 +65,7 @@ describe('buildWorkMap', () => {
   const map = buildWorkMap({ boardId: 'b-atlas', items, edges, placements, lanes, issueTypes, users })
 
   it('shows only live board initiatives and people assigned to them or their cards', () => {
-    expect(map.initiatives.map((node) => node.itemId)).toEqual(['init-signup', 'init-billing', 'init-empty'])
+    expect(initiativeWorkNodes(map).map((node) => node.itemId)).toEqual(['init-signup', 'init-billing', 'init-empty'])
     expect(peopleOnWork(map, workNodeOf(map, 'work:init-signup')!.id).map((person) => person.personId)).toEqual([
       'u-maya',
       'u-riley',
@@ -65,8 +75,13 @@ describe('buildWorkMap', () => {
     // Orphan-card-only people, sub-tasks and archived cards do not appear.
     expect(map.people.map((person) => person.personId)).toEqual(['u-maya', 'u-riley', 'u-diego'])
     expect(map.edges).toHaveLength(4)
-    expect(workOfPerson(map, 'person:u-riley').map((node) => node.itemId)).toEqual(['init-signup', 'init-billing'])
-    expect(workNodeOf(map, 'work:init-signup')?.stage).toBe('inProgress')
+    expect(workOfPerson(map, 'person:u-riley').map((node) => (node.kind === 'initiative' ? node.itemId : 'discovery'))).toEqual([
+      'init-signup',
+      'init-billing',
+    ])
+    const signup = workNodeOf(map, 'work:init-signup')
+    expect(signup?.kind).toBe('initiative')
+    if (signup?.kind === 'initiative') expect(signup.stage).toBe('inProgress')
   })
 
   it('dedupes repeated assignments and rolls people up through nested initiatives on this board', () => {
@@ -104,13 +119,85 @@ describe('buildWorkMap', () => {
       issueTypes,
       users,
     })
-    expect(built.initiatives.map((node) => node.itemId)).toEqual(['init-active'])
+    expect(initiativeWorkNodes(built).map((node) => node.itemId)).toEqual(['init-active'])
     expect(built.people).toHaveLength(1)
     expect(personNodeOf(built, built.people[0].id)).toMatchObject({
       name: 'Former member',
       initials: 'FM',
       gone: true,
     })
+  })
+
+  it('aggregates people on live discovery options into one Discovery group, never option nodes', () => {
+    const discoveryLanes: Lane[] = [
+      ...lanes,
+      { id: 'l-ideas', boardId: 'b-atlas', parentId: null, order: 0, name: 'Ideas', flowId: 'f-discovery', stage: 'ideas' },
+      { id: 'l-explore', boardId: 'b-atlas', parentId: null, order: 1, name: 'Explore', flowId: 'f-discovery', stage: 'explore' },
+      { id: 'l-ready', boardId: 'b-atlas', parentId: null, order: 2, name: 'Ready to commit', flowId: 'f-discovery', stage: 'readyToCommit' },
+    ]
+    const initiative = item('init-one', 'One initiative', 't-initiative', { assignees: ['u-maya'] })
+    const deliveryCard = item('card-one', 'Delivery card', 't-story', { assignees: ['u-riley'] })
+    const optionA = item('opt-a', 'Option A', 't-story', { assignees: ['u-diego'] })
+    const optionB = item('opt-b', 'Option B', 't-none', { assignees: ['u-diego', 'u-riley'] })
+    const archivedOption = item('opt-old', 'Archived option', 't-story', { assignees: ['u-nobody'], archived: true })
+    const subOption = item('opt-sub', 'Sub option', 't-subtask', { assignees: ['u-nobody'] })
+    const otherOption = item('opt-other', 'Other board option', 't-story', { assignees: ['u-nobody'] })
+    const placeIn = (itemId: string, laneId: string, boardId = 'b-atlas'): Placement => ({
+      ...place(itemId, boardId),
+      laneId,
+    })
+    const built = buildWorkMap({
+      boardId: 'b-atlas',
+      items: [initiative, deliveryCard, optionA, optionB, archivedOption, subOption, otherOption],
+      edges: [edge('init-one', 'card-one'), edge('init-one', 'opt-a')],
+      placements: [
+        place('init-one'),
+        place('card-one'),
+        placeIn('opt-a', 'l-explore'),
+        placeIn('opt-b', 'l-ready'),
+        placeIn('opt-old', 'l-ideas'),
+        placeIn('opt-sub', 'l-ideas'),
+        placeIn('opt-other', 'l-ideas', 'b-nova'),
+      ],
+      lanes: discoveryLanes,
+      issueTypes,
+      users,
+    })
+    expect(initiativeWorkNodes(built).map((node) => node.itemId)).toEqual(['init-one'])
+    const discovery = discoveryWorkNode(built)!
+    expect(discovery.id).toBe(discoveryWorkNodeId('b-atlas'))
+    expect(discovery.title).toBe('Discovery')
+    expect(discovery.optionIds).toEqual(['opt-a', 'opt-b'])
+    expect(peopleOnWork(built, discovery.id).map((person) => person.personId)).toEqual(['u-diego', 'u-riley'])
+    expect(new Set(discovery.personNodeIds).size).toBe(discovery.personNodeIds.length)
+    // A discovery option decomposed under an initiative does not attach its people to the
+    // delivery initiative; they connect through the Discovery group only.
+    expect(peopleOnWork(built, 'work:init-one').map((person) => person.personId)).toEqual(['u-maya', 'u-riley'])
+    expect(workOfPerson(built, 'person:u-diego').map((node) => node.kind)).toEqual(['discovery'])
+    expect(workOfPerson(built, 'person:u-riley').map((node) => node.kind)).toEqual(['initiative', 'discovery'])
+    expect(built.initiatives.some((node) => node.kind === 'initiative' && ['opt-a', 'opt-b'].includes(node.itemId))).toBe(false)
+    const byDiscovery = matchWorkMap(built, 'discovery')!
+    expect([...byDiscovery.workNodeIds]).toEqual([discovery.id])
+    expect([...byDiscovery.personNodeIds].sort()).toEqual(['person:u-diego', 'person:u-riley'])
+  })
+
+  it('has no Discovery group when no live discovery option has an assignee', () => {
+    const unassigned = item('opt-empty', 'Unassigned option', 't-story')
+    const built = buildWorkMap({
+      boardId: 'b-atlas',
+      items: [unassigned],
+      edges: [],
+      placements: [{ ...place('opt-empty'), laneId: 'l-ideas' }],
+      lanes: [
+        ...lanes,
+        { id: 'l-ideas', boardId: 'b-atlas', parentId: null, order: 0, name: 'Ideas', flowId: 'f-discovery', stage: 'ideas' },
+      ],
+      issueTypes,
+      users,
+    })
+    expect(discoveryWorkNode(built)).toBeUndefined()
+    expect(built.initiatives).toEqual([])
+    expect(built.people).toEqual([])
   })
 
   it('is deterministic and empty honestly', () => {

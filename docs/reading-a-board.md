@@ -3,9 +3,10 @@
 A board has columns, a discovery flow where offered, one or more delivery cards flows, initiatives
 that roll work up, a side drawer for the detail, and external dependencies for work that lives
 somewhere else. Delivery readings — the Dashboard’s Initiatives and Needs attention readings,
-Timeline, Planning, Flow, Work map and delivery rollups — ignore discovery options entirely. A team
-dashboard’s **Time in column** reads the Discovery flow’s own option counts and ages separately,
-beside its cards flows.
+Timeline, Planning, Flow and delivery rollups — ignore discovery options entirely. The Work map
+keeps its delivery initiative connections delivery-only too, while people assigned to live
+discovery options still appear together in one **Discovery** group. A team dashboard’s **Time in
+column** reads the Discovery flow’s own option counts and ages separately, beside its cards flows.
 
 <img src="img/guide/board-overview.webp" alt="The Team Atlas board with its discovery flow and delivery flows, each with its typed columns" width="1100">
 
@@ -38,8 +39,10 @@ The **Discovery** view reads as a warm neutral scratchpad: a subtle dot-grid can
 parchment **Discovery Mode** sub-nav bar with a 2px warm-stone bottom stripe, warm ink and its
 pill, a helper note “shape and validate ideas before committing to Delivery”, deeper column
 washes/headers and dashed column frames, the same amber **At limit** and rose **Over WIP limit**
-WIP readings as Delivery, and a **Send to Delivery →** action in the **Ready to
-commit** column. Discovery's sub-nav offers the same reading controls as Delivery — level of
+WIP readings as Delivery, and a **Send to Delivery →** arrow action to the right of each option in
+the **Ready to commit** column. The Discovery bulk bar moves options within discovery and offers
+**Send to Delivery** when every selected option is in Ready to commit; it does not offer roll-up or
+moving discovery options to another board. Discovery's sub-nav offers the same reading controls as Delivery — level of
 detail, Connections, Activity, Filters (narrowing the options), Edit layout and Board settings —
 with the same handheld sheet; Activity and Filters keep the standard slate and indigo control
 chrome used by the rest of the bar rather than the warm Discovery fill. Delivery keeps its flat
@@ -216,14 +219,18 @@ Every **team** board has a read-only **Work map** view between **Flow** and **Ar
 `?view=workmap`. A program or portfolio board does not offer it: those surfaces coordinate work that
 lives elsewhere rather than a team's own cards.
 
-The map answers *who is working on what?* It shows the board's live initiatives and the **people**
+The map answers *who is working on what?* It shows the board's live initiatives, one **Discovery**
+group when someone is assigned to a live discovery option on the board, and the **people**
 connected to them, and it **abstracts cards**. A person is connected to an initiative when they are
-assigned to the initiative itself or to a live card that rolls up beneath it on this board. A card
-with no initiative ancestor on this board contributes nothing, so a person who only works on such
-cards does not appear; cards never become nodes. Archived work is left out, repeated assignments
-make one connection, and an account missing from the directory reads **Former member**. The graph
-is derived from the workspace's existing items, placements, assignments and decomposition edges —
-there is no Work map table, field, migration or saved layout.
+assigned to the initiative itself or to a live delivery card that rolls up beneath it on this board.
+A delivery card with no initiative ancestor on this board contributes nothing, so a person who only
+works on such cards does not appear; cards never become nodes. Individual discovery options never
+become nodes either: everyone assigned to a live discovery option on the board connects once to the
+single Discovery group, so discovery-only contributors are still on the map without one node per
+option and without option titles. Archived work is left out, repeated assignments make one
+connection, and an account missing from the directory reads **Former member**. The graph is derived
+from the workspace's existing items, placements, assignments and decomposition edges — there is no
+Work map table, field, migration or saved layout.
 
 - **Map** lays the graph out as a small, deterministic force diagram: connected people and
   initiatives cluster together, people spread across several initiatives sit between them, and
@@ -232,27 +239,33 @@ there is no Work map table, field, migration or saved layout.
   crossings and keep edges from passing behind unrelated cards — including relocating one boxed-in
   card to a nearby clear pocket, or shifting a whole connected cluster when no single card can
   clear a crossing between clusters — and each edge bends
-  around cards when its direct line would cross one. A person's badge counts the initiatives they are
-  connected to. Selecting a person or initiative lights its connections and recedes the rest; the
-  inspector groups a person's connected initiatives, marking direct assignment with a compact
-  **Direct** badge in the initiative header and listing the live work beneath each assigned to
-  them, or, for an initiative, shows **Everyone involved** — the same
+  around cards when its direct line would cross one. The Discovery group is a larger amber dashed
+  card with a lightbulb mark and its people count. A person's badge counts their connections, with
+  Discovery counting as one. Selecting a person, initiative or the Discovery group lights its
+  connections and recedes the rest; the inspector groups a person's connected initiatives, marking
+  direct assignment with a compact **Direct** badge in the initiative header and listing the live
+  work beneath each assigned to them, plus one Discovery row with the live option count when they
+  shape options, or, for an initiative, shows **Everyone involved** — the same
   reading as the Relationships tab, with each person's work beneath their name and unassigned leaf
-  work under **Unassigned**. Selecting a listed person who is on the map switches to their links.
+  work under **Unassigned**. Selecting the Discovery group names it with its people and live option
+  count and lists each connected person as a selectable node, with no option titles and no **Open
+  initiative** action. Selecting a listed person who is on the map switches to their links.
   A selected initiative's **Open initiative** action opens its full item drawer beside the map
   without losing the selection or the Work map reading. The graph can be panned by dragging — including a right-button drag from
   anywhere on the canvas, even over a node — zoomed by wheel, pinch or the zoom buttons, and fit
   back to the surface; while a pointer pan or pinch is in progress the map follows the pointer
   directly, without easing, and transitions are dropped under reduced motion.
 - **List** is the equivalent reading grouped by initiative, with the people on each and their
-  allocation counts. It carries the same search, selection and inspector, and it is the default on
-  a phone; **Map** remains one tap away. On a phone the view sits in **More**, and the map keeps a
-  fixed surface so panning it never scrolls the page.
-- **Search** finds a person or initiative; matches and their links stay lit while the rest recede.
-  Pressing Escape clears the search first, then the selection; clicking empty map space also clears
-  the selection.
-- With no live initiative placed on the board, the view says so and explains that cards without an
-  initiative parent stay off the map. Nothing in either view edits the board.
+  allocation counts, and the Discovery group as one full-width card above the initiatives. It
+  carries the same search, selection and inspector, and it is the default on a phone; **Map** stays
+  one tap away. On a phone the view sits in **More**, and the map keeps a fixed surface so panning
+  it never scrolls the page.
+- **Search** finds a person, initiative or the Discovery group; matches and their links stay lit
+  while the rest recede. Pressing Escape clears the search first, then the selection; clicking empty
+  map space also clears the selection.
+- With no live initiative and no Discovery group on the board, the view says so and explains that
+  delivery cards without an initiative parent stay off the map. Nothing in either view edits the
+  board.
 
 ## Search: a jump and a reading
 
@@ -526,7 +539,9 @@ chip.
   last ancestor row of that chain, and every board link in the table — the objective row's and
   each ancestor row's — aligns at the same right edge. Relationships has no separate **Parent** section and no parent or objective controls: the
   **Parent** selector in Overview's expanded Details is where a parent or objective is chosen, and its **No parent**
-  clears either. A card's selector lists initiatives only; an initiative's also lists objectives. The work below follows. For
+  clears either. A card's selector lists initiatives only; an initiative's also lists objectives. A
+  discovery option has no **Parent** selector and its card menu disables **Set parent…** and
+  **Remove parent** until it is committed. The work below follows. For
   an initiative **Progress below** is a detailed view of the progress bar — its percentage, item
   and stage counts and the waiting/working/finished split, followed by the planned and actual
   dates — before the direct children; risks and warnings stay in the drawer's warning summary
@@ -536,8 +551,10 @@ chip.
   own chain and dependencies, and no **Breaks down into** section: only an initiative can be a parent,
   so a card never breaks down into anything. A dependency links two delivery items and
   says one waits for the other. It runs **across** the hierarchy, never along it: a card cannot wait on
-  its own parent or on anything below it. Discovery options carry no dependencies in either direction;
-  organize them with types and tags until they commit to delivery. A link that would close a loop is refused rather than
+  its own parent or on anything below it. Discovery options carry no dependencies in either direction
+  and no parent; organize them with types and tags until they commit to delivery. Parent and
+  dependency pickers never offer discovery options, and a discovery option's Relationships tab shows
+  no **Dependencies** controls. A link that would close a loop is refused rather than
   corrected. The picker is a searchable list that offers only the items the link would be accepted
   for: active work. An archived item — completed, cancelled or discarded — is not offered as a dependency, and an archived item
   cannot be given one. A parent link still points only at an active initiative, and the selector
@@ -631,8 +648,8 @@ and the roll-up label says what it rolls up to.*
 ### Card pips
 
 The small coloured squares across an initiative card are its **direct children**, one pip each, in
-the same order as the progress bar below them: **Done** (emerald), **In Progress** (orange), then
-**Committed** (blue).
+the same order as the progress bar below them: **Done** (green), **In Progress** (indigo), then
+**Committed** (slate).
 
 - A pip is a way into that child: clicking it opens the child and, on a board, brings it into view.
   If the child's workflow band or a column above its cell is folded, opening the pip unfolds it.
@@ -668,11 +685,10 @@ counts once — however many levels of decomposition sit above it — and an arc
 completed still counts, so filing away finished work does not lower a parent's progress.
 **Cancelled** delivery items and **discarded** discovery options are not in the counts at all —
 dropped without claiming the work was finished — so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
-count. The same bar, in the same order and the shared stage palette, is drawn on the card face, at
-**Summary**, and under the drawer's **Relationships** tab: emerald for Done, orange for In Progress
-and blue for Committed — the root columns' own hues, and the same three colours as the
-**Cumulative Flow** diagram in the Flow view. The child pips beside it keep the board's
-stage accents. At **Summary** the bar and percentage stand without an item-count line; the count
+count. The same bar, in the same order and the Delivery chart palette, is drawn on the card face,
+at **Summary**, and under the drawer's **Relationships** tab: sage green for Done, indigo for In
+Progress and neutral slate for Committed — the same three colours as the **Cumulative Flow**
+diagram in the Flow view. The child pips beside it use the same chart palette. At **Summary** the bar and percentage stand without an item-count line; the count
 stays in the bar's accessible name and in the drawer's reading.
 
 On an initiative the due date, **Done** stamp, tags and people sit in the footer band, with a

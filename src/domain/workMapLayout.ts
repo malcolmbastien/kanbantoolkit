@@ -15,13 +15,15 @@ import type { WorkMap, WorkMapEdge } from './workMap'
  * testable in isolation.
  */
 
+export type WorkMapLayoutKind = 'work' | 'discovery' | 'person'
+
 export interface WorkMapLayoutNode {
   id: string
   x: number
   y: number
   width: number
   height: number
-  kind: 'work' | 'person'
+  kind: WorkMapLayoutKind
 }
 
 export interface WorkMapLayout {
@@ -42,6 +44,8 @@ export interface WorkMapLayoutMetrics {
 export const WORKMAP_PADDING = 36
 export const WORKMAP_WORK_WIDTH = 248
 export const WORKMAP_WORK_HEIGHT = 78
+export const WORKMAP_DISCOVERY_WIDTH = 288
+export const WORKMAP_DISCOVERY_HEIGHT = 86
 export const WORKMAP_PERSON_WIDTH = 124
 export const WORKMAP_PERSON_HEIGHT = 78
 const NODE_GAP = 18
@@ -60,7 +64,7 @@ interface Point {
   y: number
   vx: number
   vy: number
-  kind: 'work' | 'person'
+  kind: WorkMapLayoutKind
   width: number
   height: number
 }
@@ -71,12 +75,15 @@ interface EdgeLink {
   b: Point
 }
 
-const sizeOf = (kind: 'work' | 'person') =>
-  kind === 'work'
-    ? { width: WORKMAP_WORK_WIDTH, height: WORKMAP_WORK_HEIGHT }
-    : { width: WORKMAP_PERSON_WIDTH, height: WORKMAP_PERSON_HEIGHT }
+const sizeOf = (kind: WorkMapLayoutKind) =>
+  kind === 'person'
+    ? { width: WORKMAP_PERSON_WIDTH, height: WORKMAP_PERSON_HEIGHT }
+    : kind === 'discovery'
+      ? { width: WORKMAP_DISCOVERY_WIDTH, height: WORKMAP_DISCOVERY_HEIGHT }
+      : { width: WORKMAP_WORK_WIDTH, height: WORKMAP_WORK_HEIGHT }
 
-const chargeOf = (kind: 'work' | 'person') => (kind === 'work' ? WORK_CHARGE : PERSON_CHARGE)
+const chargeOf = (kind: WorkMapLayoutKind) =>
+  kind === 'person' ? PERSON_CHARGE : kind === 'discovery' ? WORK_CHARGE * 1.15 : WORK_CHARGE
 
 const lengthOf = (x: number, y: number) => Math.hypot(x, y)
 
@@ -567,14 +574,15 @@ export function layoutWorkMap(map: WorkMap): WorkMapLayout {
   const workRadius = Math.max(135, 86 * Math.sqrt(Math.max(1, workCount)))
   map.initiatives.forEach((work, index) => {
     const angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(1, workCount)
-    const size = sizeOf('work')
+    const kind: WorkMapLayoutKind = work.kind === 'discovery' ? 'discovery' : 'work'
+    const size = sizeOf(kind)
     points.set(work.id, {
       id: work.id,
       x: Math.cos(angle) * workRadius,
       y: Math.sin(angle) * workRadius,
       vx: 0,
       vy: 0,
-      kind: 'work',
+      kind,
       ...size,
     })
   })
@@ -680,7 +688,7 @@ export function layoutWorkMap(map: WorkMap): WorkMapLayout {
       y: point.y + offsetY - point.height / 2,
       width: point.width,
       height: point.height,
-      kind: 'work',
+      kind: entry.kind === 'discovery' ? 'discovery' : 'work',
     }
   }
   for (const entry of map.people) {

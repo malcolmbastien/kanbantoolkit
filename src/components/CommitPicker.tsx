@@ -11,6 +11,7 @@ export function CommitPicker() {
   const pick = useStore((s) => s.commitPick)
   const close = useStore((s) => s.closeCommitPicker)
   const commit = useStore((s) => s.commitOption)
+  const commitOptions = useStore((s) => s.commitOptions)
   const items = useStore((s) => s.items)
   const boards = useStore((s) => s.boards)
   const flows = useStore((s) => s.flows)
@@ -30,17 +31,25 @@ export function CommitPicker() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [pick, close])
+  const ids = pick ? (pick.itemIds ?? (pick.itemId ? [pick.itemId] : [])) : []
   useEffect(() => {
     setError(undefined)
     setReason('')
-  }, [pick?.itemId, pick?.held?.laneId])
+  }, [pick?.itemId, pick?.itemIds?.join('|'), pick?.held?.laneId])
   if (!pick || !may('item.write')) return null
-  const item = items.find((entry) => entry.id === pick.itemId)
+  const item = ids.length === 1 ? items.find((entry) => entry.id === ids[0]) : undefined
   const board = boards.find((entry) => entry.id === pick.boardId)
-  if (!item || !board) return null
+  if (!board || ids.length === 0 || (ids.length === 1 && !item)) return null
+  const heading = ids.length === 1 ? `Commit “${item?.title}”` : `Send ${ids.length} options to Delivery`
   const targets = commitTargets(flows, board)
   const targetId = pick.targetFlowId ?? targets[0]?.id
   const run = (flowId: string, why?: string) => {
+    if (pick.itemIds) {
+      const outcome = commitOptions(pick.itemIds, pick.boardId, flowId)
+      if (outcome.kind === 'refused') setError(outcome.message)
+      return
+    }
+    if (!pick.itemId) return
     const outcome = commit(pick.itemId, pick.boardId, flowId, why)
     if (outcome.kind === 'refused') setError(outcome.refusal.message)
   }
@@ -48,9 +57,9 @@ export function CommitPicker() {
     <div className="fixed inset-0 z-[60] grid place-items-center bg-scrim/30 p-4" data-commit-picker-scrim onMouseDown={(event) => {
       if (event.target === event.currentTarget) close()
     }}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Commit ${item.title}`} data-commit-picker className="w-full max-w-sm rounded-lg border border-slate-200 bg-surface p-3 text-meta text-slate-800 shadow-2xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={heading} data-commit-picker className="w-full max-w-sm rounded-lg border border-slate-200 bg-surface p-3 text-meta text-slate-800 shadow-2xl">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-body font-semibold text-slate-900">Commit “{item.title}”</h2>
+          <h2 className="text-body font-semibold text-slate-900">{heading}</h2>
           <button type="button" onClick={close} aria-label="Close" className="tap rounded p-1 text-slate-500 hover:bg-slate-100">
             <X size={14} />
           </button>

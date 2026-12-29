@@ -192,7 +192,7 @@ Writes:
 | `update_item` | `items:write` | a missing or stale `baseRev`, returning the current item; a change of type into or out of Initiative or Sub-task (`invalid`); a `size`; a `createdById`; a date that is not a real `YYYY-MM-DD` day, or a target window that would run backwards; a parent that is not an initiative, or would make a cycle; a card a person has open (`423`) |
 | `move_item` | `items:write` | a card moving forward out of a cell with unticked exit criteria; a `block` lane at its limit; a `justify` lane without a reason; a card into an initiatives cell, or an initiative into a cards cell; an initiative across its section |
 | `convert_to_initiative` | `items:write` | an item that is already an initiative; a filed-away card; a portfolio board; a card not placed on that board; a board with no initiatives cell for the card's stage |
-| `set_parent` | `items:write` | a parent that is not an initiative, the item itself, or one of its own descendants |
+| `set_parent` | `items:write` | a parent that is not an initiative, the item itself, one of its own descendants, or a discovery option (as child or parent) |
 | `add_dependency` | `items:write` | a self-link, a link along the decomposition (parent or descendant), a link that would close a loop, or a dependent item a person has open (`423`) |
 | `remove_dependency` | `items:write` | two items that are not linked; a dependent item a person has open (`423`) |
 | `block_item` | `items:write` | a missing or stale `baseRev`; a card a person has open (`423`) |
@@ -242,7 +242,7 @@ read:
 | `wip_blocked` | the lane is full, and its board does not let work over the limit | move elsewhere, or ask someone to free space |
 | `reason_required` | the lane needs a reason to accept the card | repeat the move with the reason |
 | `section_fixed` | an initiative cannot leave its section | move it within the section |
-| `parent_invalid` | the parent is not an initiative, or would create a cycle | choose a different parent |
+| `parent_invalid` | the parent is not an initiative, would create a cycle, or touches a discovery option | choose a different parent, or commit the option first |
 | `stale` | the item changed since you read it; the answer includes the current item | read the new revision and decide again |
 | `role_forbidden` | your role does not allow this change | ask an administrator, or use a different account |
 | `invalid` | a field is missing or not allowed | correct the field named in `details` |

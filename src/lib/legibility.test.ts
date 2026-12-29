@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CONTRAST_FLOOR, DARK_SURFACE, STAGE_COLOR, chipColors, contrastRatio, softChipColors, softChipColorsHex, TAG_PALETTE, themed, tintOn, tintOnHex } from './colors'
+import { CONTRAST_FLOOR, DARK_SURFACE, STAGE_COLOR, STAGE_STACK, chipColors, contrastRatio, softChipColors, softChipColorsHex, TAG_PALETTE, themed, tintOn, tintOnHex } from './colors'
 import darkCss from '../dark.css?raw'
+import indexCss from '../index.css?raw'
 import { cn } from './utils'
 import { createFixture } from '../domain/fixture'
 
@@ -191,6 +192,35 @@ describe('legibility', () => {
     for (const [name, stage, light, dark] of accents) {
       expect(darkCss, `dark ${name}`).toMatch(new RegExp(`--color-stage-${name}:\\s*${dark};`))
       expect(STAGE_COLOR[stage], `light ${name}`).toBe(`var(--color-stage-${name}, ${light})`)
+    }
+  })
+
+  it('defines the Delivery progress and chart palette in both themes', () => {
+    // Google Stitch's Delivery Views review (project 448764971023719070): neutral slate for
+    // not-started work, indigo for work under way, sage green for done, plus chart furniture.
+    const tokens = [
+      ['committed', '#94a3b8', '#cbd5e1'],
+      ['in-progress', '#4f46e5', '#818cf8'],
+      ['done', '#15803d', '#4ade80'],
+    ] as const
+    for (const [name, light, dark] of tokens) {
+      expect(indexCss, `light ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${light};`))
+      expect(darkCss, `dark ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${dark};`))
+    }
+    expect(STAGE_STACK.committed).toBe('var(--color-chart-committed, #94a3b8)')
+    expect(STAGE_STACK.inProgress).toBe('var(--color-chart-in-progress, #4f46e5)')
+    expect(STAGE_STACK.done).toBe('var(--color-chart-done, #15803d)')
+    for (const [name, light, dark] of [
+      ['track', '#e2e8f0', '#334155'],
+      ['grid', '#f1f5f9', '#1e293b'],
+      ['axis', '#64748b', '#94a3b8'],
+    ] as const) {
+      expect(indexCss, `light ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${light};`))
+      expect(darkCss, `dark ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${dark};`))
+    }
+    // The three chart marks stay distinguishable on the white light canvas and dark surface.
+    for (const [light, dark] of [['#94a3b8', '#ffffff'], ['#4f46e5', '#ffffff'], ['#15803d', '#ffffff'], ['#cbd5e1', '#272e39'], ['#818cf8', '#272e39'], ['#4ade80', '#272e39']] as const) {
+      expect(contrastRatio(light, dark)).toBeGreaterThanOrEqual(2.2)
     }
   })
 

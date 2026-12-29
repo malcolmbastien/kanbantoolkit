@@ -237,8 +237,9 @@ Every Team and Program board owns one **Discovery** flow with three fixed stages
 **Explore** and **Ready to commit** — and its delivery flows use three fixed stages: **Committed**,
 **In Progress** and **Done**. The stage belongs to the column, so a card's status is never a word
 somebody chose; the shape inside a stage is the team's. Discovery options are not delivery work:
-they stay out of delivery rollup, status, Timeline, Planning, Flow, Work map and the Dashboard’s
-Initiatives and Needs attention readings; a team dashboard’s **Time in column** shows the
+they stay out of delivery rollup, status, Timeline, Planning, Flow and the Dashboard’s Initiatives
+and Needs attention readings, while the Work map shows only the people assigned to live options
+together as one **Discovery** group, never the options individually; a team dashboard’s **Time in column** shows the
 Discovery flow’s own option counts and ages beside the cards flows. An
 option crosses into delivery only from Ready to commit — through **Commit to** in the card menu or
 **Commit…** in the drawer — into one of the board's own delivery flows. Options reuse the workspace
@@ -489,7 +490,9 @@ closes it back to **More**. An unfinished delivery card offers **Cancel**, sendi
 Archive recorded as **Cancelled** with any optional reason. A discovery option offers only
 **Discard** (never **Cancel**, **Archive** or **Delete**); discarding sends it to the board's Archive
 recorded as **Discarded** with any optional reason. Discovery options carry no dependencies in either
-direction; organize them with types and tags until they are committed to delivery. **Overview** opens with a compact **Details** summary — status and column,
+direction and no parent; organize them with types and tags until they are committed to delivery.
+Their card menu disables **Set parent…** and **Remove parent**, and the drawer omits **Parent** and
+**Dependencies** controls. **Overview** opens with a compact **Details** summary — status and column,
 priority, type for a card, parent, people and, when set, tags, target window, due date, external
 link and the creator — with **Expand** / **Collapse** turning that summary into the editable version
 of the same facts in the same order, plus any unset fields, with nothing repeated. When
@@ -610,7 +613,8 @@ dropdown grouped into **Objectives** and **Initiatives** for initiatives (a card
 **Initiatives**, since cards cannot serve objectives), each naming what it is with its period and
 board or its category and board; it lists all applicable choices (disabled choices say why) and offers
 **No parent** to clear either. **Set parent…** accepts any visible initiative the hierarchy rule allows,
-including a linked band's initiative on a programme board. While a parent or child pick is running,
+including a linked band's initiative on a programme board. Discovery options have no Parent selector,
+**Set parent…** or **Remove parent** control until committed. While a parent or child pick is running,
 the card menu stays closed until the pick finishes, Escape cancels it, or its Cancel button ends it.
 
 ## The views
@@ -628,9 +632,11 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   counting them), **Edit layout** and **Board settings** — with the same responsive handheld sheet.
   **Activity** and **Filters** wear the same quiet slate and indigo controls as the rest of the bar,
   not the warm Discovery fill used by **Option**.
-  The Ready to commit column carries a **Send to Delivery →** action:
-  with one option it opens the delivery destination picker (or commits straight away on a Program
-  board's single destination), and with several it lists them first. From Ready to commit, the
+  Each Ready to commit card carries a **Send to Delivery →** arrow action to its right: it sends
+  that option, opening the delivery destination picker (or committing straight away on a Program
+  board's single destination). Selecting several Ready to commit options with Shift adds **Send to
+  Delivery** to the bulk bar so they can cross together; discovery bulk controls move options within
+  its own flow, never roll them up or move them to another board. From Ready to commit, the
   card menu also offers **Commit to** as a nested destination menu listing the board's delivery
   flows; the drawer's **Commit…** action opens the destination picker. A Team board lists its
   Cards flows and its Initiatives flow, while a Program board has only its one Initiatives flow.
@@ -642,6 +648,9 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
 - **End-to-end** is an unlisted read-only composition opened only by an explicit
   `view=end-to-end` link: discovery stages, the commitment gate and the board's delivery flows in
   one reading, with no edit controls.
+- Swapping between **Discovery** and **Delivery** slides the entering board in from its side of
+  the pair — Delivery from the right, Discovery from the left — as it fades in. Other views arrive
+  without the slide, and reduced-motion settings make the swap instant.
 - **Dashboard** — the board's delivery initiatives at a glance (discovery options and abandoned
   options raise no row, signal or warning): work progress, the target plan, the due
   date and their health, each read as its own fact. A team dashboard's **Time in column** reads
@@ -758,19 +767,24 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   board's Flow compares its linked workflows at a high level; both are explained in
   [Lean metrics](metrics.md).
 - **Work map** — on a **team** board only, the board's live delivery initiatives mapped to the people
-  assigned to them directly or through the cards that roll up beneath them. Cards stay on the
-  board; a card with no initiative parent contributes nobody, and people only on such cards do not
-  appear. Choose **Map** to see people and initiatives as connected nodes, or **List** for the same
-  reading grouped by initiative (the default on a phone). Use the search field to light a person
-  or initiative and their links, select a node to read its inspector, and clear the selection with
-  Escape or a click on empty map space. An initiative's inspector shows **Everyone involved** like
-  the Relationships tab — each person with the work they carry beneath them, and unassigned leaf
-  work at the end. A person's inspector groups the initiatives they are connected to: a compact
-  **Direct** badge in an initiative's header marks their direct assignment, and the live work
-  beneath it assigned to them is listed under the header. With an
-  initiative selected, **Open initiative** opens its full item drawer beside the map. The map pans by left- or right-button dragging, including a
-  right-button drag started over a node, and zooms by wheel, pinch or the zoom and Fit map controls. The view is read-only and derived live; nothing is saved there. Program and
-  portfolio boards do not offer it.
+  assigned to them directly or through the cards that roll up beneath them, plus one **Discovery**
+  group for people assigned to live discovery options on the board (never one node per option, and
+  option titles stay off the map). Cards stay on the board; a delivery card with no initiative
+  parent contributes nobody, and people only on such cards do not appear unless they also work in
+  Discovery. Choose **Map** to see people, initiatives and Discovery as connected nodes, or
+  **List** for the same reading grouped by initiative with Discovery as one full-width card at the
+  top (the default on a phone). Use the search field to light a person, initiative or the Discovery
+  group and their links, select a node to read its inspector, and clear the selection with Escape
+  or a click on empty map space. An initiative's inspector shows **Everyone involved** like the
+  Relationships tab — each person with the work they carry beneath them, and unassigned leaf work
+  at the end. A person's inspector groups the initiatives they are connected to, with Discovery as
+  one row carrying its live option count; a compact **Direct** badge in an initiative's header
+  marks their direct assignment, and the live work beneath it assigned to them is listed under the
+  header. Selecting the Discovery group lists its people, each selectable. With an initiative
+  selected, **Open initiative** opens its full item drawer beside the map. The map pans by left- or
+  right-button dragging, including a right-button drag started over a node, and zooms by wheel,
+  pinch or the zoom and Fit map controls. The view is read-only and derived live; nothing is saved
+  there. Program and portfolio boards do not offer it.
 - **Flow** — reads delivery flows only; discovery options and moves before commitment enter no
   chart or clock. On a team board, lead time (committed to done) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,

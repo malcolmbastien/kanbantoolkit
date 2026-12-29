@@ -1035,6 +1035,23 @@ describe('why an item cannot take a parent', () => {
     expect(canSetParent('init-activation', 'init-growth', graph, s.issueTypes)).toBe(false)
   })
 
+  it('refuses a discovery option as a child or as a parent', () => {
+    // st-ratelimit sits in Team Nova's discovery Ideas cell.
+    expect(parentRefusal('st-ratelimit', null, graph, s.issueTypes)).toBe('discovery')
+    expect(canSetParent('st-ratelimit', 'init-identity', graph, s.issueTypes)).toBe(false)
+    // A stale initiative placed in discovery is not offered as another item's parent either.
+    const ideas = s.lanes.find((lane) => lane.boardId === 'b-nova' && lane.stage === 'ideas')!
+    const staleGraph = {
+      ...graph,
+      placements: [
+        ...graph.placements,
+        { id: 'p-stale-discovery-init', boardId: 'b-nova', itemId: 'init-growth', laneId: ideas.id, rank: 0 },
+      ],
+    }
+    expect(parentRefusal('st-signup-form', 'init-growth', staleGraph, s.issueTypes)).toBe('discovery')
+    expect(canSetParent('st-signup-form', 'init-growth', staleGraph, s.issueTypes)).toBe(false)
+  })
+
   it('still lets an unmapped initiative roll up, and refuses the rest for their own reasons', () => {
     expect(parentRefusal('init-growth', 'init-efficiency', graph, s.issueTypes)).toBeUndefined()
     expect(parentRefusal('init-growth', 'init-growth', graph, s.issueTypes)).toBe('self')

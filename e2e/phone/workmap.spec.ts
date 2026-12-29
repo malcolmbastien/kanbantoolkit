@@ -23,7 +23,7 @@ test('the Work map is under More on a phone and opens as a read-only list', asyn
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   expect(await smallTargets(page, { within: '[data-workmap]' })).toEqual([])
   expect(await smallFields(page)).toEqual([])
-  await expect(page.getByRole('searchbox', { name: 'Find a person or initiative' })).toBeVisible()
+  await expect(page.getByRole('searchbox', { name: 'Find a person or group' })).toBeVisible()
 })
 
 test('the Work map switches to the graph and keeps touch controls usable', async ({ page }) => {
@@ -34,6 +34,7 @@ test('the Work map switches to the graph and keeps touch controls usable', async
   const canvas = workmap.locator('[data-workmap-canvas]')
   await expect(canvas).toBeVisible()
   await expect(workmap.locator('[data-workmap-node="work"]')).toHaveCount(4)
+  await expect(workmap.locator('[data-workmap-node="discovery"]')).toHaveCount(1)
   await expect(workmap.locator('[data-workmap-node="person"]')).toHaveCount(4)
 
   // A touch selects a person and updates the inspector; the canvas is usable without moving

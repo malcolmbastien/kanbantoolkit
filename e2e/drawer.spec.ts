@@ -128,6 +128,12 @@ test('the Details summary adds tags, dates, a due promise and a link only when t
 
   // Seeded tags and a target window join the summary; an empty due date and link do not.
   await expect(summary.locator('[data-overview-summary-tag]')).toHaveCount(2)
+  // A tag with no icon shows no reserved blank at the start of its chip.
+  const customerSummaryTag = summary.locator('[data-overview-summary-tag]', { hasText: 'customer-facing' })
+  await expect(customerSummaryTag.locator('[data-type-icon], [data-type-icon-slot]')).toHaveCount(0)
+  await expect(
+    summary.locator('[data-overview-summary-tag]', { hasText: 'security' }).locator('[data-type-icon]'),
+  ).toBeVisible()
   await expect(summary.getByText('Tags', { exact: true })).toBeVisible()
   await expect(summary.getByText('Target start', { exact: true })).toBeVisible()
   await expect(summary.getByText('Target end', { exact: true })).toBeVisible()
@@ -537,6 +543,7 @@ test('a tag or person chip is removed only by its remove control', async ({ page
   const customer = tags.locator('[data-item-tag]', { hasText: 'customer-facing' })
   await expect(security).toBeVisible()
   await expect(customer).toBeVisible()
+  await expect(customer.locator('[data-type-icon], [data-type-icon-slot]')).toHaveCount(0)
 
   // Pressing a chip's words is not its remove control — even though a field wrapper used to
   // forward that press to the first remove button, clearing the wrong tag.

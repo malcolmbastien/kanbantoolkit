@@ -339,6 +339,39 @@ describe('discovery and commitment over the API', () => {
     expect(links).toHaveLength(0)
   })
 
+  it('refuses parent changes on a discovery option through the API', async () => {
+    const site = await world()
+    const person = await site.signIn('editor@example.com')
+    const call = await site.token(person)
+    const id = await createOption(call)
+
+    const initiativeResponse = await call('/items', {
+      method: 'POST',
+      body: body({ boardId: 'b-team', laneId: 'init-committed', title: 'Outcome', typeId: 't-init' }),
+    })
+    expect(initiativeResponse.status).toBe(201)
+    const initiative = (await initiativeResponse.json()) as { item: { id: string } }
+
+    const createWithParent = await call('/items', {
+      method: 'POST',
+      body: body({ boardId: 'b-team', laneId: 'ideas', title: 'Nested option', parentId: initiative.item.id }),
+    })
+    expect(createWithParent.status).toBe(422)
+
+    const row = await site.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?1', [id])
+    const updateSet = await call(`/items/${id}`, {
+      method: 'PATCH',
+      body: body({ baseRev: row?.rev ?? 1, parentId: initiative.item.id }),
+    })
+    expect(updateSet.status).toBe(422)
+    const updateRemove = await call(`/items/${id}`, {
+      method: 'PATCH',
+      body: body({ baseRev: row?.rev ?? 1, parentId: null }),
+    })
+    expect(updateRemove.status).toBe(422)
+    expect(await site.db.all('SELECT 1 FROM edges WHERE kind = ?1', ['decomposition'])).toEqual([])
+  })
+
   it('refuses dragging delivery work back into discovery through the move route', async () => {
     const site = await world()
     const person = await site.signIn('editor@example.com')

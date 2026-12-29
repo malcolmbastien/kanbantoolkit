@@ -1,12 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, movesBackward, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
+import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isDiscoveryStage, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, movesBackward, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
 import { commitOption as commitOptionOperation, type CommitOutcome } from '@/domain/commit'
 import { criterionTextOf, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
 import { boardTags, canDesignBoard, canLinkWorkflow, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, initiativeCategoryById, initiativesCarryingCategory, isAggregating, isPortfolio, duplicateBoard as copyBoardDesign, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
-import { canDepend, canPlaceInSection, decompositionParent, descendants, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
+import { canDepend, canPlaceInSection, decompositionParent, descendants, inDiscovery, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
   canRenameFlow,
@@ -211,11 +211,19 @@ export interface CardMenuState {
 }
 
 export interface CommitPickState {
-  itemId: string
+  /** One option being committed; absent for a bulk selection. */
+  itemId?: string
+  /** A bulk selection of ready options, sent together to one destination. */
+  itemIds?: string[]
   boardId: string
   targetFlowId?: string
   held?: { laneId: string; laneName: string; limit: number; message: string }
 }
+
+/** What a bulk commit answered: every option landed, or nothing changed and why. */
+export type CommitOptionsOutcome =
+  | { kind: 'committed'; itemIds: string[]; targetFlowName: string }
+  | { kind: 'refused'; itemId: string; message: string; held?: boolean }
 
 /** Whose browser this is: My work reads it. Persisted with the workspace like the users it points into. */
 interface WorkspaceIdentity {
@@ -675,6 +683,8 @@ export interface Actions {
   openCardMenu: (itemId: string, x: number, y: number, boardId?: string) => void
   closeCardMenu: () => void
   openCommitPicker: (itemId: string, boardId: string) => void
+  /** Open the delivery destination picker for a whole selection of ready options. */
+  openCommitPickerFor: (itemIds: string[], boardId: string) => void
   closeCommitPicker: () => void
 
   addObjective: (title: string, periodId: string) => string | undefined
@@ -843,6 +853,8 @@ export interface Actions {
   promoteToInitiative: (itemId: string) => boolean
   /** Commit a discovery option into one own delivery flow. */
   commitOption: (itemId: string, boardId: string, targetFlowId?: string, reason?: string) => CommitOutcome
+  /** Commit a whole selection of Ready to commit options into one delivery flow, all or nothing. */
+  commitOptions: (itemIds: string[], boardId: string, targetFlowId?: string) => CommitOptionsOutcome
   /**
    * Give an initiative its category — or `undefined` for None. Refused for anything that is not an
    * initiative, and for an id no board defines: the rule is the model's, not the panel's.
@@ -1449,9 +1461,15 @@ export const useStore = create<Store>()(
       clearFilters: () => set({ filters: NO_FILTERS }),
       toggleBoundary: (id) => set({ boundaryId: get().boundaryId === id ? null : id }),
 
-      startParentPick: (itemId) => set({ parentPickId: itemId, cardMenu: null }),
+      startParentPick: (itemId) => {
+        if (inDiscovery(itemId, get())) return
+        set({ parentPickId: itemId, cardMenu: null })
+      },
       cancelParentPick: () => set({ parentPickId: null }),
-      startChildPick: (itemId) => set({ childPickId: itemId, cardMenu: null }),
+      startChildPick: (itemId) => {
+        if (inDiscovery(itemId, get())) return
+        set({ childPickId: itemId, cardMenu: null })
+      },
       cancelChildPick: () => set({ childPickId: null }),
 
       toggleMultiSelect: (id) => {
@@ -1505,6 +1523,8 @@ export const useStore = create<Store>()(
       },
       closeCardMenu: () => set({ cardMenu: null }),
       openCommitPicker: (itemId, boardId) => set({ commitPick: { itemId, boardId }, cardMenu: null }),
+      openCommitPickerFor: (itemIds, boardId) =>
+        set({ commitPick: { ...(itemIds.length === 1 ? { itemId: itemIds[0] } : { itemIds: [...itemIds] }), boardId }, cardMenu: null }),
       closeCommitPicker: () => set({ commitPick: null }),
 
       moveCardsToBoard: (itemIds, targetBoardId, sourceBoardId) => {
@@ -3081,6 +3101,7 @@ export const useStore = create<Store>()(
         const id = uid()
         // The parent is judged against a graph that already holds the card, so the domain's own
         // rule answers — and a refused parent creates nothing rather than a fragment.
+        if (parentId && isDiscoveryStage(effectiveStage(state.lanes, laneId))) return
         if (parentId) {
           const known = {
             items: [...state.items, { id, title, typeId, createdAt: 0 }],
@@ -3220,6 +3241,73 @@ export const useStore = create<Store>()(
         void appendHistory(itemId, addedLog(state, { items }, itemId))
         announce(`Committed “${outcome.item.title}” to ${outcome.targetFlow.name}.`)
         return outcome
+      },
+
+      commitOptions: (itemIds, boardId, targetFlowId) => {
+        const state = get()
+        const ids = [...new Set(itemIds)]
+        if (ids.length === 0) return { kind: 'refused', itemId: '', message: 'no options selected' }
+        let slice = {
+          items: state.items,
+          boards: state.boards,
+          placements: state.placements,
+          lanes: state.lanes,
+          flows: state.flows,
+          issueTypes: state.issueTypes,
+        }
+        const at = Date.now()
+        const author = currentAuthor()
+        const committed: Array<Extract<CommitOutcome, { kind: 'committed' }>> = []
+        for (const itemId of ids) {
+          const outcome = commitOptionOperation(
+            slice,
+            { itemId, boardId, ...(targetFlowId ? { targetFlowId } : {}) },
+            { at, ...(author ? { by: author } : {}), id: uid },
+          )
+          if (outcome.kind !== 'committed') {
+            const title = state.items.find((entry) => entry.id === itemId)?.title ?? 'The option'
+            const count = ids.length
+            if (outcome.kind === 'held') {
+              announce(`Commit held: ${outcome.message} Commit options one at a time to record a reason.`)
+              return { kind: 'refused', itemId, message: outcome.message, held: true }
+            }
+            announce(
+              `${count} option${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} not sent: ${title} — ${outcome.refusal.message}`,
+            )
+            return { kind: 'refused', itemId, message: outcome.refusal.message }
+          }
+          committed.push(outcome)
+          slice = {
+            ...slice,
+            items: slice.items.map((entry) => (entry.id === itemId ? outcome.item : entry)),
+            placements: slice.placements.map((placement) =>
+              placement.id === outcome.placement.id ? outcome.placement : placement,
+            ),
+          }
+        }
+        const byItem = new Map(committed.map((outcome) => [outcome.item.id, outcome]))
+        const replaced = state.placements.map((placement) => byItem.get(placement.itemId)?.placement.id === placement.id
+          ? byItem.get(placement.itemId)!.placement
+          : placement)
+        const rankById = new Map<string, number>()
+        for (const laneId of new Set(committed.flatMap((outcome) => [outcome.fromLaneId, outcome.toLaneId]))) {
+          placementsInOrder(replaced.filter((placement) => placement.laneId === laneId), laneId).forEach(
+            (placement, index) => rankById.set(placement.id, index),
+          )
+        }
+        const placements = replaced.map((placement) =>
+          rankById.has(placement.id) ? { ...placement, rank: rankById.get(placement.id)! } : placement,
+        )
+        const items = writeItems(state, (entry) => byItem.get(entry.id)?.item ?? entry)
+        set({ items, placements, multiSelect: [], commitPick: null })
+        for (const outcome of committed) {
+          void appendHistory(outcome.item.id, addedLog(state, { items }, outcome.item.id))
+        }
+        const targetName = committed[0]?.targetFlow.name ?? 'Delivery'
+        announce(
+          `Committed ${committed.length} option${committed.length === 1 ? '' : 's'} to ${targetName}.`,
+        )
+        return { kind: 'committed', itemIds: committed.map((outcome) => outcome.item.id), targetFlowName: targetName }
       },
 
       setInitiativeCategory: (itemId, categoryId) => get().setItemsCategory([itemId], categoryId),
@@ -4002,10 +4090,20 @@ export const useStore = create<Store>()(
         // lives in `canSetParent`, where a drop preview reads it too. Refused rather than
         // corrected, and refused *before* the old parent is dropped: asking for something
         // impossible must not quietly detach the item instead.
-        const refusal = parentId ? parentRefusal(childId, parentId, state, state.issueTypes) : undefined
+        const refusal = parentId
+          ? parentRefusal(childId, parentId, state, state.issueTypes)
+          : inDiscovery(childId, state)
+            ? 'discovery'
+            : undefined
         const after = parentId && !refusal ? parentId : undefined
         const child = state.items.find((i) => i.id === childId)?.title ?? 'The item'
         const target = state.items.find((i) => i.id === parentId)?.title ?? 'that item'
+        // Discovery options stay organized by type and tags: they have no parent while in
+        // discovery, and removing one from a legacy decomposition is refused the same way.
+        if (refusal === 'discovery') {
+          announce(`${child} is a discovery option: it has no parent until it is committed.`)
+          return
+        }
         // A mapped initiative is a root by rule: its leaves are the objective's work, and giving it
         // a parent would count the same work under another outcome — and leave the initiative's own
         // rollup and the objective's percentage disagreeing. Refused rather than corrected: clear it
